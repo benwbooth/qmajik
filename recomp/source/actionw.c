@@ -1,57 +1,83 @@
 #include "gstate.h"
 /* W wear-equipment action recovered from MAJIK.EXE. */
 
+/* Item record (recomp/NAMING.md item family). */
 struct wear_item {
     struct wear_item far *next;
     struct wear_item far *previous;
-    char unused_0008[5];
+    unsigned int level;         /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
     unsigned char row;
     unsigned char column;
-    unsigned char variant;
-    unsigned int flags;
-    unsigned char type;
-    unsigned char group;
-    void far *records;
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10: 0x1 next item is fastened on */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    void far *effects;          /* +0x14: the item's effect chain */
 };
 
+/* The sixteen equipment slots; captions at nd005+0x12da run right hand,
+   left hand, shield arm, belt, head, neck, hands, feet, wrists, fingers,
+   armor, cloak. */
 struct wear_equipment {
     struct wear_item far *slots[16];
 };
 
+/* Head of the 28-byte stats block; the fumble check totals effect 0x41e
+   over the second base stat (not pinned to a named attribute). */
 struct wear_stats {
-    char unused_0000[7];
-    unsigned char resistance;
+    unsigned char stat_copy[6];
+    unsigned char base_stat_first;
+    unsigned char base_stat_second;
 };
 
+/* Partial view of a creature record (recomp/NAMING.md). */
 struct wear_actor {
-    char unused_0000[0x14];
-    struct wear_stats far *stats;
-    struct wear_item far *inventory;
-    struct wear_equipment far *equipment;
-    char unused_0020[4];
-    int action_count;
-    char unused_0026[5];
+    struct wear_actor far *next;
+    struct wear_actor far *previous;
+    void far *effects;          /* +0x08: the creature's own effect chain */
+    void far *active_state;     /* +0x0c: header flags/tag words */
+    void far *quarry;           /* +0x10 */
+    struct wear_stats far *stats;       /* +0x14 */
+    struct wear_item far *pack;         /* +0x18: carried-inventory chain */
+    struct wear_equipment far *equipment;       /* +0x1c */
+    unsigned char spare_bytes[4];       /* +0x20: cleared on reuse; no recovered reader */
+    int action_count;           /* +0x24: turn credit spent by acting */
+    unsigned char variant;      /* +0x26 */
+    unsigned char kind_index;   /* +0x27 */
+    unsigned char level;        /* +0x28 */
+    unsigned char armour;       /* +0x29 */
+    unsigned char shield;       /* +0x2a */
     unsigned char row;
     unsigned char column;
-    char unused_002d[3];
-    unsigned char state_flags;
+    unsigned char state_flags;  /* +0x2d */
+    unsigned char glyph;        /* +0x2e */
+    unsigned char temperament;  /* +0x2f */
+    unsigned char modes;        /* +0x30: 0x4 blocked by the shopkeeper, 0x10 flying */
 };
 
+/* View of the game-state block: only the hero pointer at +0x143 is read. */
 struct wear_shared_state {
-    char unused_0000[0x143];
-    struct wear_actor far *current_actor;
+    unsigned char state_before_hero[0x143];
+    struct wear_actor far *hero;        /* +0x143 (0x4_06B3): the hero pointer */
 };
 
+/* 33-byte variant descriptor (catalog 7): the category word's low ten
+   bits name wear locations; flag 0x4000 marks an item that fastens onto
+   a worn one (a pin) instead of filling a slot. */
 struct wear_descriptor {
-    char unused_0000[0x1d];
-    unsigned int slot_flags;
-    unsigned int chain_flags;
+    unsigned char dice_and_pointer_fields[0x1d];
+    unsigned int categories;    /* +0x1d */
+    unsigned int flags;         /* +0x1f */
 };
 
+/* Eleven-byte kind entry from a class table (catalog 7). */
 struct wear_definition {
-    char unused_0000[5];
-    struct wear_descriptor far *descriptors;
-    char unused_0009[2];
+    unsigned char undecoded[5];
+    struct wear_descriptor far *descriptors;    /* +0x05 */
+    unsigned int rank_flags;    /* +0x09 */
 };
 
 extern unsigned char nd003a;
@@ -117,25 +143,32 @@ static char wear_prefix[] = "You put on the";
 static char far *wear_pack_suffix = wear_pack_suffix_text;
 #endif
 
+/* W command: wear an item from the pack or a hand. A pin (descriptor
+   flag 0x4000) is appended to the fastened chain of a worn item picked
+   through select_actor_hand_slot (at most eight links); anything else
+   goes to the free slot its category bits name, and a shield-arm item
+   (category bit 0x100) also displaces the left hand's load into the
+   pack. Tag 0x3eb lets a held item refuse to leave the hand; 0x3ee runs
+   its departure and kind 0x3e9 its on-wear effects. */
 int action_w(struct wear_actor far *actor)
 {
     struct wear_item far *selected;
     struct wear_item far * far *equipment_cursor;
     struct wear_item far *chain_cursor;
     struct wear_descriptor far *descriptor;
-    struct wear_definition far *definition;
+    struct wear_definition far *kind_entry;
     register int index;
 
-    if (actor == special_shared.current_actor &&
-        (actor->state_flags & 4) != 0) {
+    if (actor == special_shared.hero &&
+        (actor->modes & 4) != 0) {
         write_message_line(action_blocked_message);
         goto failed;
     }
-    if (actor->inventory == 0) {
+    if (actor->pack == 0) {
         write_message_line(wear_no_pack);
         goto failed;
     }
-    if ((actor->state_flags & 0x10) != 0) {
+    if ((actor->modes & 0x10) != 0) {
         write_message_line(wear_while_flying);
         goto failed;
     }
@@ -150,9 +183,9 @@ int action_w(struct wear_actor far *actor)
     }
 
     equipment_cursor = actor->equipment->slots;
-    definition = &definition_groups[selected->group][selected->type];
-    descriptor = &definition->descriptors[selected->variant];
-    if ((descriptor->chain_flags & 0x4000) == 0)
+    kind_entry = &definition_groups[selected->item_class][selected->kind];
+    descriptor = &kind_entry->descriptors[selected->variant];
+    if ((descriptor->flags & 0x4000) == 0)
         goto regular_item;
 
     if ((index = select_actor_hand_slot(actor)) < 0) {
@@ -170,9 +203,11 @@ int action_w(struct wear_actor far *actor)
 
     if (actor->equipment->slots[0] != selected &&
         actor->equipment->slots[1] != selected) {
+        /* Fumble roll: d100 against six times the effect-0x41e total
+           over the second base stat. */
         if (random_below(100) >
             total_actor_effect(actor, 0x41e,
-                               actor->stats->resistance) * 6) {
+                               actor->stats->base_stat_second) * 6) {
             write_message_line(wear_twitch);
             place_current_linked_target(actor);
         }
@@ -191,6 +226,8 @@ int action_w(struct wear_actor far *actor)
     }
     visit_chained_owner_actions(selected, 0x3ee);
     chain_cursor = *equipment_cursor;
+    /* (flags | 1) is always non-zero, so this walks to the chain's last
+       link -- kept as recovered. */
     while (chain_cursor->next != 0 &&
            (chain_cursor->flags | 1) != 0)
         chain_cursor = chain_cursor->next;
@@ -214,7 +251,7 @@ regular_item_selected:
         actor->equipment->slots[1] != selected) {
         if (random_below(100) >
             total_actor_effect(actor, 0x41e,
-                               actor->stats->resistance) * 6) {
+                               actor->stats->base_stat_second) * 6) {
             write_message_line(wear_twitch);
             place_current_linked_target(actor);
         }
@@ -233,7 +270,7 @@ regular_item_selected:
     }
     visit_chained_owner_actions(selected, 0x3ee);
 
-    if ((descriptor->slot_flags & 0x100) != 0) {
+    if ((descriptor->categories & 0x100) != 0) {
         if (actor->equipment->slots[1] != 0) {
             if (visit_chained_owner_actions(
                     actor->equipment->slots[1], 0x3eb) == 0)

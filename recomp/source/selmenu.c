@@ -1,23 +1,32 @@
 #include "gstate.h"
 /* Keyed actor-selection menu recovered from MAJIK.EXE. */
 
+/* Pool record view: the kind word's top bit says the low fifteen bits
+   index the master variant table. */
 struct selection_actor {
-    char unused_00[8];
-    unsigned int kind;
+    struct selection_actor far *next;
+    struct selection_actor far *previous;
+    unsigned int kind;          /* +0x08 */
 };
 
+/* One 64-byte menu slot: the selection key (the label's first
+   character) and the record it stands for. */
 struct selection_entry {
     char key;
-    char unused_01[59];
+    char label_tail[59];
     struct selection_actor far *actor;
 };
 
+/* One 33-byte master-variant-table entry (0x4_CA50, catalog 7): the
+   name pointer at +0x05 and the number the detail format prints. */
 struct selection_definition {
-    char unused_00;
-    unsigned char marker;
-    char unused_02[3];
-    char far *name;
-    char unused_09[24];
+    unsigned char opening;      /* +0x00 */
+    unsigned char detail;       /* +0x01: printed as "%s (%d)" after the name */
+    unsigned char undecoded[2]; /* +0x02 */
+    unsigned char glyph;        /* +0x04 */
+    char far *name;             /* +0x05 */
+    unsigned char handler_fields[24];   /* +0x09: expiry flags, strength, handler,
+                                           run tags (catalog 7) */
 };
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
@@ -34,12 +43,16 @@ struct selection_entry selection_entries[1];
 extern unsigned char display_mode;
 extern unsigned char type_data_tail;
 extern char far shared_message_buffer[];
+/* The master variant table, anchored on the public behind it. */
 #define selection_definitions \
     ((struct selection_definition far *)(&type_data_tail - 4257U))
+/* Display-block words (catalog 12): step across, text colour, step
+   down, char height. */
 #define selection_x (*(int far *)(&display_mode + 26U))
 #define selection_color (*(int far *)(&display_mode + 44U))
 #define selection_y_base (*(int far *)(&display_mode + 50U))
 #define selection_y_step (*(int far *)(&display_mode + 56U))
+/* DGROUP+0x60: the one-character string the key echo draws through. */
 #define selection_key_echo \
     (*(char far *)(QMAJIK_GAME_DATA_BASE + 96U))
 #define selection_message shared_message_buffer
@@ -73,6 +86,11 @@ char selection_entry_format[] = "%s";
 char selection_detail_format[1] = {0};
 #endif
 
+/* Show the "[a - x ? esc]" prompt for the current selection list and
+   read the pick; '?' draws the full page. Entries whose record kind has
+   the top bit set also print the master-variant name, with its detail
+   number when show_details asks ("%s (%d)"). Answers the picked entry's
+   record, or null. */
 struct selection_actor far *select_actor_from_menu(
     char far *prompt, int show_details)
 {
@@ -126,7 +144,7 @@ struct selection_actor far *select_actor_from_menu(
                                 .name,
                             selection_definitions[
                                 result->kind & 0x7fff]
-                                .marker);
+                                .detail);
                     } else {
                         sprintf(
                             selection_message, selection_entry_format,

@@ -5,6 +5,7 @@ struct node {
     struct node far *previous;
 };
 
+/* Unlink a record from its doubly linked list and clear both links. */
 int unlink_node(struct node far *record)
 {
     if (record->previous != 0)

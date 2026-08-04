@@ -1,20 +1,30 @@
 /* Uppercase-P pack action recovered from MAJIK.EXE. */
 
+/* Opaque view of an item record; this action never reads its fields. */
 struct pack_item {
-    char unused_0000[1];
+    char opaque;
 };
 
+/* The first three of the sixteen equipment slots; the captions at
+   nd005+0x12da name them right hand, left hand, shield arm. */
 struct pack_hands {
-    struct pack_item far *primary;
-    struct pack_item far *secondary;
-    struct pack_item far *paired;
+    struct pack_item far *right_hand;
+    struct pack_item far *left_hand;
+    struct pack_item far *shield_arm;
 };
 
+/* Partial view of a creature record (recomp/NAMING.md). */
 struct pack_actor {
-    char unused_0000[0x1c];
-    struct pack_hands far *hands;
-    char unused_0020[4];
-    int action_count;
+    struct pack_actor far *next;
+    struct pack_actor far *previous;
+    void far *effects;          /* +0x08: the creature's own effect chain */
+    void far *active_state;     /* +0x0c: header flags/tag words */
+    void far *quarry;           /* +0x10 */
+    void far *stats;            /* +0x14 */
+    void far *pack;             /* +0x18: carried-inventory chain */
+    struct pack_hands far *hands;       /* +0x1c: equipment-slot pointers */
+    unsigned char spare_bytes[4];       /* +0x20: cleared on reuse; no recovered reader */
+    int action_count;           /* +0x24: turn credit spent by acting */
 };
 
 extern void far *select_actor_item_by_mask();
@@ -48,6 +58,9 @@ static char far *pack_suffix = pack_suffix_text;
 static char far *pack_nothing = pack_nothing_text;
 #endif
 
+/* P command: move an item held in a hand into the pack. A strapped item
+   (filling the left hand and the shield arm) must be taken off instead;
+   tag 0x3eb lets the item's own chain veto leaving the hand. */
 int action_p_upper(struct pack_actor far *actor)
 {
     struct pack_item far *selected;
@@ -65,7 +78,7 @@ int action_p_upper(struct pack_actor far *actor)
     }
 
     hands = actor->hands;
-    if (hands->secondary == selected && hands->paired == selected) {
+    if (hands->left_hand == selected && hands->shield_arm == selected) {
         strcpy(message_buffer, pack_remove_prefix);
         strcat(message_buffer, format_item_display_name(selected));
         strcat(message_buffer, pack_remove_suffix);
@@ -73,20 +86,20 @@ int action_p_upper(struct pack_actor far *actor)
         return 0;
     }
 
-    if (hands->primary == selected) {
-        if (visit_chained_owner_actions(hands->primary, 0x3eb) != 0)
+    if (hands->right_hand == selected) {
+        if (visit_chained_owner_actions(hands->right_hand, 0x3eb) != 0)
             return 1;
         insert_inventory_chain(actor, selected);
-        hands->primary = 0;
-        if (hands->secondary == selected)
-            hands->secondary = 0;
+        hands->right_hand = 0;
+        if (hands->left_hand == selected)
+            hands->left_hand = 0;
     }
 
-    if (hands->secondary == selected) {
-        if (visit_chained_owner_actions(hands->secondary, 0x3eb) != 0)
+    if (hands->left_hand == selected) {
+        if (visit_chained_owner_actions(hands->left_hand, 0x3eb) != 0)
             return 1;
         insert_inventory_chain(actor, selected);
-        hands->secondary = 0;
+        hands->left_hand = 0;
     }
 
     strcpy(message_buffer, pack_article);

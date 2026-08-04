@@ -1,49 +1,80 @@
 #include "gstate.h"
 /* T throw-item action recovered from MAJIK.EXE. */
 
+/* Partial view of a pool record: the kind-10 quantity effect keeps its
+   count in the magnitude word at +0x12. */
 struct throw_record {
     struct throw_record far *next;
-    char unused_0004[0x0e];
-    int amount;
+    struct throw_record far *previous;
+    unsigned int kind;          /* +0x08: record kind, the find-by-kind key */
+    unsigned int handler;       /* +0x0a */
+    unsigned int flags;         /* +0x0c */
+    unsigned int tag;           /* +0x0e */
+    unsigned int strength;      /* +0x10 */
+    int amount;                 /* +0x12: magnitude -- the quantity carried */
 };
 
+/* Item record (recomp/NAMING.md item family). */
 struct throw_item {
     struct throw_item far *next;
     struct throw_item far *previous;
-    char unused_0008[5];
+    unsigned int level;         /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
     unsigned char row;
     unsigned char column;
-    char unused_000f[5];
-    struct throw_record far *records;
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10 */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    struct throw_record far *effects;   /* +0x14: the item's effect chain */
 };
 
+/* The first two of the sixteen equipment slots; the captions at
+   nd005+0x12da name them right hand and left hand. */
 struct throw_hands {
-    struct throw_item far *primary;
-    struct throw_item far *secondary;
+    struct throw_item far *right_hand;
+    struct throw_item far *left_hand;
 };
 
+/* Head of the 28-byte stats block; the fumble check totals effect 0x41e
+   over the second base stat (not pinned to a named attribute). */
 struct throw_stats {
-    char unused_0000[7];
-    unsigned char resistance;
+    unsigned char stat_copy[6];
+    unsigned char base_stat_first;
+    unsigned char base_stat_second;
 };
 
+/* Partial view of a creature record (recomp/NAMING.md). */
 struct throw_actor {
-    char unused_0000[0x14];
-    struct throw_stats far *stats;
-    char unused_0018[4];
-    struct throw_hands far *hands;
-    char unused_0020[4];
-    int action_count;
-    char unused_0026[5];
+    struct throw_actor far *next;
+    struct throw_actor far *previous;
+    void far *effects;          /* +0x08: the creature's own effect chain */
+    void far *active_state;     /* +0x0c: header flags/tag words */
+    void far *quarry;           /* +0x10 */
+    struct throw_stats far *stats;      /* +0x14 */
+    void far *pack;             /* +0x18: carried-inventory chain */
+    struct throw_hands far *hands;      /* +0x1c: equipment-slot pointers */
+    unsigned char spare_bytes[4];       /* +0x20: cleared on reuse; no recovered reader */
+    int action_count;           /* +0x24: turn credit spent by acting */
+    unsigned char variant;      /* +0x26 */
+    unsigned char kind_index;   /* +0x27 */
+    unsigned char level;        /* +0x28 */
+    unsigned char armour;       /* +0x29 */
+    unsigned char shield;       /* +0x2a */
     unsigned char row;
     unsigned char column;
-    char unused_002d[3];
-    unsigned char state_flags;
+    unsigned char state_flags;  /* +0x2d */
+    unsigned char glyph;        /* +0x2e */
+    unsigned char temperament;  /* +0x2f */
+    unsigned char modes;        /* +0x30: 0x4 blocked by the shopkeeper */
 };
 
+/* View of the game-state block: only the hero pointer at +0x143 is read. */
 struct throw_shared_state {
-    char unused_0000[0x143];
-    struct throw_actor far *current_actor;
+    unsigned char state_before_hero[0x143];
+    struct throw_actor far *hero;       /* +0x143 (0x4_06B3): the hero pointer */
 };
 
 #define special_shared \
@@ -88,18 +119,21 @@ static char throw_nothing[] = "Nothing thrown.";
 static char throw_no_hands[] = "You have no hands!";
 #endif
 
+/* t command: pick an item and a target square, split one off a stack
+   when needed, then hand the flight to create_effect406. Tag 0x3eb lets
+   a held item refuse to leave the hand; 0x3ee runs its departure. */
 int action_t(struct throw_actor far *actor)
 {
     struct throw_item far *item;
     struct throw_item far *thrown;
-    struct throw_record far *record;
+    struct throw_record far *quantity;
     unsigned int far *row_pointer;
     unsigned int far *column_pointer;
     unsigned int row;
     unsigned int column;
 
-    if (actor == special_shared.current_actor &&
-        (actor->state_flags & 4) != 0) {
+    if (actor == special_shared.hero &&
+        (actor->modes & 4) != 0) {
         write_message_line(action_blocked_message);
         goto failed;
     }
@@ -120,50 +154,52 @@ int action_t(struct throw_actor far *actor)
         goto failed;
     }
 
-    if ((actor->hands->primary == item &&
-         visit_chained_owner_actions(actor->hands->primary,
+    if ((actor->hands->right_hand == item &&
+         visit_chained_owner_actions(actor->hands->right_hand,
                                      0x3eb) != 0) ||
-        (actor->hands->secondary == item &&
-         actor->hands->primary != item &&
-         visit_chained_owner_actions(actor->hands->secondary,
+        (actor->hands->left_hand == item &&
+         actor->hands->right_hand != item &&
+         visit_chained_owner_actions(actor->hands->left_hand,
                                      0x3eb) != 0)) {
         actor->action_count += actor_minimum_value(actor);
         goto succeeded;
     }
 
-    record = find_record_by_key_8(item->records, 10);
-    if (record == 0 || record->amount == 1) {
-        if (actor->hands->primary != item &&
-            actor->hands->secondary != item) {
+    quantity = find_record_by_key_8(item->effects, 10);
+    if (quantity == 0 || quantity->amount == 1) {
+        if (actor->hands->right_hand != item &&
+            actor->hands->left_hand != item) {
+            /* Fumble roll: d100 against six times the effect-0x41e
+               total over the second base stat. */
             if (random_below(100) >
                 total_actor_effect(actor, 0x41e,
-                                   actor->stats->resistance) * 6) {
+                                   actor->stats->base_stat_second) * 6) {
                 write_message_line(throw_twitch);
                 place_current_linked_target(actor);
             }
             unlink_actor_node(actor, item);
         }
-        if (actor->hands->primary == item) {
-            actor->hands->primary = 0;
-            if (actor->hands->secondary == item)
-                actor->hands->secondary = 0;
+        if (actor->hands->right_hand == item) {
+            actor->hands->right_hand = 0;
+            if (actor->hands->left_hand == item)
+                actor->hands->left_hand = 0;
         }
-        if (actor->hands->secondary == item)
-            actor->hands->secondary = 0;
+        if (actor->hands->left_hand == item)
+            actor->hands->left_hand = 0;
 
         item->row = actor->row;
         item->column = actor->column;
         thrown = item;
     } else {
-        --record->amount;
+        --quantity->amount;
         thrown = clone_object_record(item);
         thrown->row = actor->row;
         thrown->column = actor->column;
-        record = find_record_by_key_8(thrown->records, 10);
-        if (thrown->records == record)
-            thrown->records = record->next;
-        unlink_node(record);
-        recycle_node_chain(record);
+        quantity = find_record_by_key_8(thrown->effects, 10);
+        if (thrown->effects == quantity)
+            thrown->effects = quantity->next;
+        unlink_node(quantity);
+        recycle_node_chain(quantity);
     }
 
     write_message_line(throw_succeeded);

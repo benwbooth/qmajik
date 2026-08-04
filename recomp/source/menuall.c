@@ -5,23 +5,32 @@
 
 /* Linked-record cleanup recovered from MAJIK.EXE. */
 
+/* Pool record view: the six header words, then the contents chain the
+   record keeps at +0x14 (recomp/NAMING.md). */
 struct cleanup_node {
     struct cleanup_node far *next;
     struct cleanup_node far *previous;
-    char unused[12];
-    void far *payload;
+    unsigned int kind;          /* +0x08 */
+    unsigned int handler;       /* +0x0a */
+    unsigned int flags;         /* +0x0c */
+    unsigned int tag;           /* +0x0e */
+    unsigned int strength;      /* +0x10 */
+    unsigned int magnitude;     /* +0x12 */
+    void far *contents;         /* +0x14: the list hanging beneath the record */
 };
 
 extern int recycle_node_chain();
 extern int release_pooled_chain();
 
+/* Unlink a record from its list, recycle everything hanging beneath it,
+   then release the record itself to the pool. */
 int unlink_and_recycle_record(struct cleanup_node far *record)
 {
     if (record->previous != 0)
         record->previous->next = record->next;
     if (record->next != 0)
         record->next->previous = record->previous;
-    recycle_node_chain(record->payload);
+    recycle_node_chain(record->contents);
     release_pooled_chain(record);
     return 0;
 }

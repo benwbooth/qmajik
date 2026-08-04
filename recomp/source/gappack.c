@@ -1,29 +1,45 @@
 /* Unnamed filtered pack-selection menu recovered from MAJIK.EXE. */
 
+/* 33-byte variant descriptor (catalog 7): only the category word at
+   +0x1d is matched against the caller's filter. */
 struct unnamed_pack_entry {
-    char unused_00[29];
-    unsigned int filter_flags;
-    char unused_1f[2];
+    unsigned char dice_and_pointer_fields[0x1d];
+    unsigned int categories;    /* +0x1d */
+    unsigned int flags;         /* +0x1f */
 };
 
+/* Eleven-byte kind entry from a class table (catalog 7). */
 struct unnamed_pack_definition {
-    char unused_00[5];
-    struct unnamed_pack_entry far *entries;
-    char unused_09[2];
+    unsigned char undecoded[5];
+    struct unnamed_pack_entry far *descriptors;  /* +0x05 */
+    unsigned int rank_flags;    /* +0x09 */
 };
 
+/* Item record (recomp/NAMING.md item family). */
 struct unnamed_pack_object {
     struct unnamed_pack_object far *next;
-    char unused_04[11];
-    unsigned char entry_index;
-    unsigned int flags;
-    unsigned char definition_index;
-    unsigned char group_index;
+    struct unnamed_pack_object far *previous;
+    unsigned int level;         /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;
+    unsigned char column;
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10: 0x1 next item fastened on, 0x10 buried in a pile */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
 };
 
+/* Partial view of a creature record: only the pack chain at +0x18. */
 struct unnamed_pack_owner {
-    char unused_00[24];
-    struct unnamed_pack_object far *pack;
+    struct unnamed_pack_owner far *next;
+    struct unnamed_pack_owner far *previous;
+    void far *effects;          /* +0x08 */
+    void far *active_state;     /* +0x0c */
+    void far *quarry;           /* +0x10 */
+    void far *stats;            /* +0x14 */
+    struct unnamed_pack_object far *pack;       /* +0x18: carried-inventory chain */
 };
 
 extern unsigned char nd003a;
@@ -34,22 +50,26 @@ extern int clear_screen_entries();
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern void far *select_menu_list_record();
 
+/* List the pack under an "In pack" prompt and let the player pick one.
+   With a non-zero filter only items whose descriptor categories overlap
+   it are shown; buried items (flag 0x10) stay hidden and each fastened
+   run (flag 0x1 chains) counts as one entry. */
 void far *select_unnamed_pack_object(struct unnamed_pack_owner far *owner,
                                      register int filter)
 {
-    struct unnamed_pack_entry far *entry;
-    struct unnamed_pack_definition far *definition;
+    struct unnamed_pack_entry far *descriptor;
+    struct unnamed_pack_definition far *kind_entry;
     struct unnamed_pack_object far *object;
 
     clear_screen_entries();
     if (owner->pack != 0) {
         object = owner->pack;
         while (object != 0) {
-            definition = &pack_definition_groups[object->group_index]
-                             [object->definition_index];
-            entry = &definition->entries[object->entry_index];
+            kind_entry = &pack_definition_groups[object->item_class]
+                             [object->kind];
+            descriptor = &kind_entry->descriptors[object->variant];
             if (filter != 0) {
-                if ((entry->filter_flags & filter) != 0)
+                if ((descriptor->categories & filter) != 0)
                     goto include_object;
             }
             if (filter != 0)

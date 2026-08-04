@@ -1,27 +1,59 @@
 #include "gstate.h"
 /* Zap-item keyboard action recovered from MAJIK.EXE. */
 
+/* Pool record view of the kind-12 charges effect: the count lives in
+   the magnitude word at +0x12. */
 struct action_z_effect {
-    char unused_0000[0x12];
-    int charges;
+    struct action_z_effect far *next;
+    struct action_z_effect far *previous;
+    unsigned int kind;          /* +0x08: record kind, the find-by-kind key */
+    unsigned int handler;       /* +0x0a */
+    unsigned int flags;         /* +0x0c */
+    unsigned int tag;           /* +0x0e */
+    unsigned int strength;      /* +0x10 */
+    int charges;                /* +0x12: magnitude -- charges left */
 };
 
+/* Item record view: only the effect chain at +0x14 is read. */
 struct action_z_item {
-    char unused_0000[0x14];
-    void far *effects;
+    struct action_z_item far *next;
+    struct action_z_item far *previous;
+    unsigned int level;         /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;
+    unsigned char column;
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10 */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    void far *effects;          /* +0x14: the item's effect chain */
 };
 
+/* Partial view of a creature record (recomp/NAMING.md). */
 struct action_z_actor {
-    char unused_0000[8];
-    void far *records;
-    char unused_000c[8];
-    void far *attributes;
-    char unused_0018[4];
-    void far *hands;
-    char unused_0020[4];
-    int action_count;
-    char unused_0026[0x0a];
-    unsigned char flags;
+    struct action_z_actor far *next;
+    struct action_z_actor far *previous;
+    void far *effects;          /* +0x08: the creature's own effect chain */
+    void far *active_state;     /* +0x0c: header flags/tag words */
+    void far *quarry;           /* +0x10 */
+    void far *stats;            /* +0x14 */
+    void far *pack;             /* +0x18: carried-inventory chain */
+    void far *hands;            /* +0x1c: equipment-slot pointers */
+    unsigned char spare_bytes[4];       /* +0x20: cleared on reuse; no recovered reader */
+    int action_count;           /* +0x24: turn credit spent by acting */
+    unsigned char variant;      /* +0x26 */
+    unsigned char kind_index;   /* +0x27 */
+    unsigned char level;        /* +0x28 */
+    unsigned char armour;       /* +0x29 */
+    unsigned char shield;       /* +0x2a */
+    unsigned char row;
+    unsigned char column;
+    unsigned char state_flags;  /* +0x2d */
+    unsigned char glyph;        /* +0x2e */
+    unsigned char temperament;  /* +0x2f */
+    unsigned char modes;        /* +0x30: 0x4 blocked by the shopkeeper */
 };
 
 #define current_actor \
@@ -54,15 +86,18 @@ static char action_z_no_charges[] = "No charges on this puppy!";
 static char action_z_zero_charges[] = "Zero charges left!";
 #endif
 
+/* z command: zap a wand (items passing category mask 0x8000). A kind-0x89
+   effect on the actor means confusion; the item needs a kind-12 charges
+   effect with charges left, and tag 0x3fc fires the zap itself. */
 int action_z(struct action_z_actor far *actor)
 {
     struct action_z_effect far *effect;
     struct action_z_item far *item;
-    if (actor == current_actor && (actor->flags & 4) != 0) {
+    if (actor == current_actor && (actor->modes & 4) != 0) {
         write_message_line(action_z_blocked);
         goto done;
     }
-    if (find_record_by_key_8(actor->records, 0x89) != 0) {
+    if (find_record_by_key_8(actor->effects, 0x89) != 0) {
         write_message_line(action_z_confused);
         goto done;
     }

@@ -1,71 +1,105 @@
 #include "gstate.h"
 /* D drop-item action recovered from MAJIK.EXE. */
 
+/* Partial view of a pool record: the kind-10 quantity effect keeps its
+   count in the magnitude word at +0x12. */
 struct drop_record {
     struct drop_record far *next;
-    char unused_0004[0x0e];
-    int amount;
+    struct drop_record far *previous;
+    unsigned int kind;          /* +0x08: record kind, the find-by-kind key */
+    unsigned int handler;       /* +0x0a: handler table index */
+    unsigned int flags;         /* +0x0c */
+    unsigned int tag;           /* +0x0e: second identifier */
+    unsigned int strength;      /* +0x10 */
+    int amount;                 /* +0x12: magnitude -- the quantity carried */
 };
 
+/* Item record (recomp/NAMING.md item family). */
 struct drop_item {
     struct drop_item far *next;
     struct drop_item far *previous;
-    char unused_0008[5];
+    unsigned int level;         /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
     unsigned char row;
     unsigned char column;
     unsigned char variant;
-    unsigned int flags;
-    unsigned char type;
-    unsigned char group;
-    struct drop_record far *records;
+    unsigned int flags;         /* +0x10: 0x1 next item fastened on, 0x10 buried in a pile */
+    unsigned char kind;         /* +0x12: kind within the class table */
+    unsigned char item_class;   /* +0x13: which class table */
+    struct drop_record far *effects;    /* +0x14: the item's effect chain */
 };
 
+/* The first three of the sixteen equipment slots; the captions at
+   nd005+0x12da name them right hand, left hand, shield arm. */
 struct drop_hands {
-    struct drop_item far *primary;
-    struct drop_item far *secondary;
-    struct drop_item far *paired;
+    struct drop_item far *right_hand;
+    struct drop_item far *left_hand;
+    struct drop_item far *shield_arm;
 };
 
+/* Head of the 28-byte stats block: six working copies, then the six base
+   stats; the fumble check totals effect 0x41e over the second base stat.
+   Which named attribute each of the six is has not been pinned down. */
 struct drop_stats {
-    char unused_0000[7];
-    unsigned char resistance;
+    unsigned char stat_copy[6];
+    unsigned char base_stat_first;
+    unsigned char base_stat_second;
 };
 
+/* Partial view of a creature record (recomp/NAMING.md). */
 struct drop_actor {
-    char unused_0000[0x14];
-    struct drop_stats far *stats;
-    char unused_0018[4];
-    struct drop_hands far *hands;
-    char unused_0020[4];
-    int action_count;
-    char unused_0026[5];
+    struct drop_actor far *next;
+    struct drop_actor far *previous;
+    void far *effects;          /* +0x08: the creature's own effect chain */
+    void far *active_state;     /* +0x0c: header flags/tag words */
+    void far *quarry;           /* +0x10 */
+    struct drop_stats far *stats;       /* +0x14 */
+    void far *pack;             /* +0x18: carried-inventory chain */
+    struct drop_hands far *hands;       /* +0x1c: equipment-slot pointers */
+    unsigned char spare_bytes[4];       /* +0x20: cleared on reuse; no recovered reader */
+    int action_count;           /* +0x24: turn credit spent by acting */
+    unsigned char variant;      /* +0x26 */
+    unsigned char kind_index;   /* +0x27 */
+    unsigned char level;        /* +0x28 */
+    unsigned char armour;       /* +0x29 */
+    unsigned char shield;       /* +0x2a */
     unsigned char row;
     unsigned char column;
 };
 
+/* One eight-byte grid entry (recomp/NAMING.md grid entry). */
 struct drop_cell {
-    unsigned int objects;
-    unsigned int actors;
-    unsigned int fields;
-    unsigned int terrain;
+    unsigned int floor_list;    /* +0x00: indexes the owner/floor list table at 0x4_0ACA */
+    unsigned int creature;      /* +0x02: indexes the creature list table at 0x4_0ACE */
+    unsigned int record_list;   /* +0x04: indexes the record list table at 0x4_0AD2 */
+    unsigned int terrain;       /* +0x06: the position's kind word */
 };
 
 typedef struct drop_cell drop_map_row[50];
 
+/* View of the game-state block at DGROUP+0: only the grid pointer at
+   +0x108 is read here. */
 struct drop_shared_state {
-    char unused_0000[0x108];
-    drop_map_row far *map;
+    unsigned char state_before_grid[0x108];
+    drop_map_row far *map;      /* +0x108: the 100x50 grid */
 };
 
+/* 33-byte variant descriptor (catalog 7): only the flag word at +0x1f
+   is read here. */
 struct drop_descriptor {
-    char unused_0000[0x1f];
-    unsigned int flags;
+    unsigned char dice_and_pointer_fields[0x1d];  /* armour dice, rank/grade/appearance,
+                                                     enchantment and property pointers */
+    unsigned int categories;    /* +0x1d: category word; low ten bits name wear locations */
+    unsigned int flags;         /* +0x1f: behaviour flags */
 };
 
+/* Eleven-byte kind entry from a class table (catalog 7). */
 struct drop_definition {
-    char unused_0000[5];
-    struct drop_descriptor far *descriptors;
-    char unused_0009[2];
+    unsigned char undecoded[5];         /* the five bytes before the variant-table pointer */
+    struct drop_descriptor far *descriptors;    /* +0x05 */
+    unsigned int rank_flags;    /* +0x09 */
 };
 
 extern unsigned char nd003a;
@@ -129,15 +163,19 @@ static char drop_put_prefix[] = "You put the";
 static char drop_twitch[] = "your hands twitch";
 #endif
 
+/* d command: pick an item, ask how many when it is a stack, offer any
+   container on the square (an item whose descriptor carries flag 0x8000
+   and whose chain holds a kind-0x53 effect), then drop the item -- or the
+   split-off part of the stack -- into the container or onto the floor. */
 int action_d(struct drop_actor far *actor)
 {
     struct drop_item far *selected;
     struct drop_item far *ground_item;
     struct drop_item far *copy;
     struct drop_descriptor far *descriptor;
-    struct drop_definition far *definition;
+    struct drop_definition far *kind_entry;
     int use_container;
-    struct drop_record far *amount_record;
+    struct drop_record far *quantity;
     char input[8];
     register int amount;
     register int key;
@@ -151,8 +189,10 @@ int action_d(struct drop_actor far *actor)
     if (selected == 0)
         goto nothing_dropped;
 
-    if (actor->hands->secondary == selected &&
-        actor->hands->paired == selected) {
+    /* An item filling both the left hand and the shield arm is strapped
+       on and must be taken off first. */
+    if (actor->hands->left_hand == selected &&
+        actor->hands->shield_arm == selected) {
         strcpy(message_buffer, drop_remove_first);
         strcat(message_buffer, format_item_display_name(selected));
         strcat(message_buffer, drop_remove_suffix);
@@ -161,12 +201,12 @@ int action_d(struct drop_actor far *actor)
     }
 
     amount = 1;
-    if ((amount_record = find_record_by_key_8(
-             selected->records, 10)) != 0 &&
-        amount_record->amount > 1) {
+    if ((quantity = find_record_by_key_8(
+             selected->effects, 10)) != 0 &&
+        quantity->amount > 1) {
         write_message_line(format_item_display_name(selected));
         sprintf(message_buffer, drop_amount_prompt,
-                       amount_record->amount);
+                       quantity->amount);
         write_message_line(message_buffer);
         read_text_input(input);
         amount = atol(input);
@@ -176,16 +216,16 @@ int action_d(struct drop_actor far *actor)
 
     use_container = 0;
     ground_item = special_object_lists[
-        special_shared.map[actor->row][actor->column].objects];
+        special_shared.map[actor->row][actor->column].floor_list];
     goto scan_condition;
 
 scan_body:
-    definition = &definition_groups[ground_item->group]
-                                   [ground_item->type];
-    descriptor = &definition->descriptors[ground_item->variant];
+    kind_entry = &definition_groups[ground_item->item_class]
+                                   [ground_item->kind];
+    descriptor = &kind_entry->descriptors[ground_item->variant];
     if ((descriptor->flags & 0x8000) == 0)
         goto advance_noncontainer;
-    if (find_record_by_key_8(ground_item->records, 0x53) == 0)
+    if (find_record_by_key_8(ground_item->effects, 0x53) == 0)
         goto advance_one;
 
     strcpy(message_buffer, drop_container_prefix);
@@ -248,28 +288,30 @@ scan_condition:
         goto scan_body;
 
 scan_done:
-    if (actor->hands->primary == selected ||
-        actor->hands->secondary == selected)
+    if (actor->hands->right_hand == selected ||
+        actor->hands->left_hand == selected)
         goto held_item;
 
+    /* Fumble roll for items pulled out of the pack: d100 against six
+       times the effect-0x41e total over the second base stat. */
     if (random_below(100) >
         total_actor_effect(actor, 0x41e,
-                           actor->stats->resistance) * 6) {
+                           actor->stats->base_stat_second) * 6) {
         write_message_line(drop_twitch);
         place_current_linked_target(actor);
     }
-    if (amount_record != 0 && amount_record->amount > amount) {
+    if (quantity != 0 && quantity->amount > amount) {
         copy = clone_object_record(selected);
         copy->row = actor->row;
         copy->column = actor->column;
         visit_chained_owner_actions(copy, 0x3f0);
-        amount_record->amount -= amount;
-        if ((amount_record = find_record_by_key_8(
-                 copy->records, 10)) != 0) {
+        quantity->amount -= amount;
+        if ((quantity = find_record_by_key_8(
+                 copy->effects, 10)) != 0) {
             if (amount > 1)
-                amount_record->amount = amount;
+                quantity->amount = amount;
             else
-                detach_and_free_object_run(copy, amount_record);
+                detach_and_free_object_run(copy, quantity);
         }
         selected = copy;
         goto place_result;
@@ -278,29 +320,33 @@ scan_done:
     goto detach_complete;
 
 held_item:
+    /* Tag 0x3eb asks the held item's chain whether it may leave the
+       hand; a non-zero answer refuses (the turn is still spent). */
     if (visit_chained_owner_actions(selected, 0x3eb) != 0)
         goto succeeded;
-    if (amount_record != 0 && amount_record->amount > amount) {
+    if (quantity != 0 && quantity->amount > amount) {
         copy = clone_object_record(selected);
         copy->row = actor->row;
         copy->column = actor->column;
-        amount_record->amount -= amount;
-        if ((amount_record = find_record_by_key_8(
-                 copy->records, 10)) != 0) {
+        quantity->amount -= amount;
+        if ((quantity = find_record_by_key_8(
+                 copy->effects, 10)) != 0) {
             if (amount > 1)
-                amount_record->amount = amount;
+                quantity->amount = amount;
             else
-                detach_and_free_object_run(copy, amount_record);
+                detach_and_free_object_run(copy, quantity);
         }
         selected = copy;
         goto detach_complete;
     }
-    if (actor->hands->primary == selected)
-        actor->hands->primary = 0;
-    if (actor->hands->secondary == selected)
-        actor->hands->secondary = 0;
+    if (actor->hands->right_hand == selected)
+        actor->hands->right_hand = 0;
+    if (actor->hands->left_hand == selected)
+        actor->hands->left_hand = 0;
 
 detach_complete:
+    /* Tag 0x3ee runs the departure handlers (counterpart of the 0x3f0
+       an arrival runs). */
     visit_chained_owner_actions(selected, 0x3ee);
 
 place_result:

@@ -1,8 +1,19 @@
 /* Equipment-list keyboard action recovered from MAJIK.EXE. */
 
+/*
+ * Partial view of a creature record (recomp/NAMING.md): only the
+ * equipment-slot pointer at +0x1c is read here; the fields ahead of it
+ * document the shared layout.
+ */
 struct action_e_actor {
-    char unused_0000[0x1c];
-    void far *slots;
+    struct action_e_actor far *next;
+    struct action_e_actor far *previous;
+    void far *effects;          /* +0x08: the creature's own effect chain */
+    void far *active_state;     /* +0x0c: header flags/tag words, read as one field elsewhere */
+    void far *quarry;           /* +0x10: what it has fixed on */
+    void far *stats;            /* +0x14: 28-byte stats/kind block */
+    void far *pack;             /* +0x18: carried-inventory chain */
+    void far *slots;            /* +0x1c: sixteen equipment-slot pointers, null where empty */
 };
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
@@ -26,6 +37,9 @@ char action_e_equipment[] = "Equipment:";
 char action_e_no_limbs[] = "You have no limbs!";
 #endif
 
+/* E command: list everything the actor has equipped (mask 0 passes every
+   slot) and offer the selection menu; without a slot array there are no
+   limbs to wear anything on. */
 int action_e(struct action_e_actor far *actor)
 {
     if (actor->slots != 0) {

@@ -1,24 +1,36 @@
 #include "gstate.h"
 /* Paged record-selection list recovered from MAJIK.EXE. */
 
+/* One 64-byte menu slot of the caption block, seen as its selection key
+   (the label's first character) plus the record it stands for. */
 struct menu_list_entry {
     unsigned char key;
-    char unused_01[59];
+    char label_tail[59];
     void far *record;
 };
 
+/* View of the display setup block at 0x5_1940 (catalog 12), anchored on
+   the video-class word the linker knows as display_mode. */
 struct menu_list_screen {
-    char unused_0000[0x971];
-    int display_mode;
-    char unused_0973[0x18];
-    int cursor_x;
-    char unused_098d[0x10];
-    int draw_context;
-    char unused_099f[4];
-    int cursor_y;
-    char unused_09a5[4];
-    int row_height;
-    char unused_09ab[0x0a];
+    unsigned char setup_head[0x971];    /* glyph remap, layer table, view frame */
+    int video_class;            /* 0x5_22b1: 0 CGA mono, 1 EGA/VGA, 2 CGA colour */
+    void far *tile_images[6];   /* 0x5_22b3: tile images (the sixth is the box image) */
+    int step_across;            /* 0x5_22cb: a square's pixel step across */
+    unsigned char region_fields[6];     /* 0x5_22cd: region-square count and friends */
+    int message_x;              /* 0x5_22d3 */
+    int char_width;             /* 0x5_22d5: measured from "A", widened by one */
+    unsigned char pen_spares[2];        /* 0x5_22d7 */
+    int ring_colour;            /* 0x5_22d9 */
+    int inner_colour;           /* 0x5_22db */
+    int text_colour;            /* 0x5_22dd: the colour menu text draws in */
+    unsigned char undecoded[2]; /* 0x5_22df */
+    int second_colour;          /* 0x5_22e1 */
+    int step_down;              /* 0x5_22e3: a square's pixel step down */
+    unsigned char between_steps[4];     /* 0x5_22e5 */
+    int char_height;            /* 0x5_22e9 */
+    int run_limit;              /* 0x5_22eb */
+    int third_colour;           /* 0x5_22ed */
+    unsigned char trailing[6];  /* 0x5_22ef */
 };
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
@@ -39,6 +51,7 @@ extern char far shared_message_buffer[];
     (*(struct menu_list_screen far *)                                \
          ((unsigned char far *)&display_mode - 2417U))
 #define menu_list_buffer shared_message_buffer
+/* DGROUP+0x60: the one-character string the key echo draws through. */
 #define menu_list_last_key \
     (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + 96U))
 
@@ -77,6 +90,11 @@ char menu_list_prompt[] = "[";
 char menu_list_entry_format[] = "%s";
 #endif
 
+/* Show the "[a - x]" prompt for the current menu list and read the pick.
+   '?' opens the full page view (fourteen entries a page, SPACE and '-'
+   turn pages, entries clipped to fifty-six characters); the key echoes
+   through the one-character buffer at DGROUP+0x60. Answers the record
+   whose entry key matches, or null. */
 void far *select_menu_list_record(char far *prompt, int silent)
 {
     int line;
@@ -105,7 +123,7 @@ void far *select_menu_list_record(char far *prompt, int silent)
         write_message_line(menu_list_buffer);
         key = (unsigned char)read_key_code();
         menu_list_last_key = key;
-        draw_game_text(menu_list_screen.draw_context,
+        draw_game_text(menu_list_screen.text_colour,
                        &menu_list_last_key);
     } else {
         key = '?';
@@ -124,14 +142,14 @@ void far *select_menu_list_record(char far *prompt, int silent)
         while (index < last_index + 1) {
             text_width = 0;
             moveto(
-                menu_list_screen.cursor_x,
-                (menu_list_screen.row_height / 2 + 5) * line++ +
-                    menu_list_screen.cursor_y);
+                menu_list_screen.step_across,
+                (menu_list_screen.char_height / 2 + 5) * line++ +
+                    menu_list_screen.step_down);
             sprintf(menu_list_buffer,
                              menu_list_entry_format,
                              &menu_list_entries[index].key);
             text_width = strlen(menu_list_buffer);
-            draw_game_text(menu_list_screen.draw_context,
+            draw_game_text(menu_list_screen.text_colour,
                            menu_list_buffer);
             if (menu_list_entries[index].record == 0)
                 break;
@@ -143,7 +161,7 @@ void far *select_menu_list_record(char far *prompt, int silent)
                 menu_list_buffer[
                     strlen(menu_list_buffer) -
                     (text_width - 56)] = 0;
-            draw_game_text(menu_list_screen.draw_context,
+            draw_game_text(menu_list_screen.text_colour,
                            menu_list_buffer);
             ++index;
         }
@@ -159,7 +177,7 @@ void far *select_menu_list_record(char far *prompt, int silent)
         write_message_line(menu_list_buffer);
         key = (unsigned char)read_and_echo_key();
         menu_list_last_key = key;
-        draw_game_text(menu_list_screen.draw_context,
+        draw_game_text(menu_list_screen.text_colour,
                        &menu_list_last_key);
 
         if (key == 0x1b)

@@ -1,35 +1,41 @@
 /* Linked object-record cloning recovered from MAJIK.EXE. */
 
+/* Effect record hanging from an item's +0x14 chain: the shared header
+   words, all copied verbatim into the clone. */
 struct detail_record {
-    struct detail_record far *previous;
     struct detail_record far *next;
-    int value_08;
-    int value_0a;
-    int value_0c;
-    int value_0e;
-    int value_10;
-    int value_12;
+    struct detail_record far *previous;
+    int kind;                   /* +0x08: record kind */
+    int handler;                /* +0x0a: handler table index */
+    int flags;                  /* +0x0c */
+    int tag;                    /* +0x0e: second identifier */
+    int strength;               /* +0x10 */
+    int magnitude;              /* +0x12 */
 };
 
+/* Item record (recomp/NAMING.md item family). */
 struct object_record {
-    struct object_record far *previous;
     struct object_record far *next;
-    int value_08;
-    unsigned char value_0a;
-    unsigned char value_0b;
-    unsigned char value_0c;
-    unsigned char value_0d;
-    unsigned char value_0e;
-    unsigned char value_0f;
-    int value_10;
-    unsigned char value_12;
-    unsigned char value_13;
-    struct detail_record far *details;
+    struct object_record far *previous;
+    int level;                  /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f */
+    int flags;                  /* +0x10 */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    struct detail_record far *effects;  /* +0x14: the item's effect chain */
 };
 
 extern struct object_record far *allocate_record_24(void);
 extern struct detail_record far *allocate_common_node(void);
 
+/* Duplicate an item record and its whole effect chain. Every item field
+   is copied; the copied effects are prepended one by one, so the clone's
+   chain comes out in reverse order. The clone starts unlinked. */
 void far *clone_object_record(source)
 struct object_record far *source;
 {
@@ -38,34 +44,34 @@ struct object_record far *source;
     struct detail_record far *copy_detail;
 
     copy = allocate_record_24();
-    copy->previous = 0;
     copy->next = 0;
-    copy->value_08 = source->value_08;
-    copy->value_0a = source->value_0a;
-    copy->value_0b = source->value_0b;
-    copy->value_0c = source->value_0c;
-    copy->value_0d = source->value_0d;
-    copy->value_0e = source->value_0e;
-    copy->value_0f = source->value_0f;
-    copy->value_10 = source->value_10;
-    copy->value_12 = source->value_12;
-    copy->value_13 = source->value_13;
+    copy->previous = 0;
+    copy->level = source->level;
+    copy->quality = source->quality;
+    copy->appearance = source->appearance;
+    copy->grade = source->grade;
+    copy->row = source->row;
+    copy->column = source->column;
+    copy->variant = source->variant;
+    copy->flags = source->flags;
+    copy->kind = source->kind;
+    copy->item_class = source->item_class;
 
-    source_detail = source->details;
+    source_detail = source->effects;
     while (source_detail != 0) {
         copy_detail = allocate_common_node();
-        copy_detail->previous = copy->details;
-        if (copy->details != 0)
-            copy_detail->previous->next = copy_detail;
-        copy->details = copy_detail;
-        copy_detail->next = 0;
-        copy_detail->value_08 = source_detail->value_08;
-        copy_detail->value_0a = source_detail->value_0a;
-        copy_detail->value_0c = source_detail->value_0c;
-        copy_detail->value_0e = source_detail->value_0e;
-        copy_detail->value_10 = source_detail->value_10;
-        copy_detail->value_12 = source_detail->value_12;
-        source_detail = source_detail->previous;
+        copy_detail->next = copy->effects;
+        if (copy->effects != 0)
+            copy_detail->next->previous = copy_detail;
+        copy->effects = copy_detail;
+        copy_detail->previous = 0;
+        copy_detail->kind = source_detail->kind;
+        copy_detail->handler = source_detail->handler;
+        copy_detail->flags = source_detail->flags;
+        copy_detail->tag = source_detail->tag;
+        copy_detail->strength = source_detail->strength;
+        copy_detail->magnitude = source_detail->magnitude;
+        source_detail = source_detail->next;
     }
     return copy;
 }
