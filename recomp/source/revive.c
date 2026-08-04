@@ -81,12 +81,12 @@ extern int write_message_line();
 extern int random_below();
 extern int total_actor_effect();
 extern int place_current_linked_target();
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 extern long find_visible_actor();
-extern int remove_actor_effect_chain();
-extern int select_record_mode();
+extern int detach_and_free_effect();
+extern int set_record_state();
 extern int refresh_actor_view_edges();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 
 static char still_stunned_message[] = "you are still stunned!";
 static char player_revives_message[] = "you revive!";
@@ -109,7 +109,7 @@ int update_actor_revival(struct actor_record far *actor, void far *effect)
         place_current_linked_target(actor);
 
     /* kind 0x7e: only its bearers may revive here */
-    if (find_record_by_key_8(actor->effects, 0x7e) != 0 &&
+    if (find_record_by_kind(actor->effects, 0x7e) != 0 &&
         random_below(10) < 6) {
         if (shared_actor_state.current_actor == actor)
             write_message_line(player_revives_message);
@@ -117,13 +117,13 @@ int update_actor_revival(struct actor_record far *actor, void far *effect)
                                     shared_actor_state.current_actor->column,
                                     actor->row, actor->column) != 0)
             write_message_line(actor_revives_message);
-        remove_actor_effect_chain(actor, effect);
+        detach_and_free_effect(actor, effect);
     }
 
     if ((actor->state_flags & 4) != 0)
-        select_record_mode(actor, 1);
+        set_record_state(actor, 1);
     if (shared_actor_state.current_actor == actor)
         refresh_actor_view_edges(actor);
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 }

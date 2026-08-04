@@ -235,7 +235,7 @@
     {
       "entry": "1305:1AF5",
       "image_offset": 51781,
-      "name": "_clear_unnamed_far_tables",
+      "name": "_clear_square_list_tables",
       "evidence": "recovered standalone far-table clearing pass in an opaque code gap"
     },
     {
@@ -259,19 +259,19 @@
     {
       "entry": "0C2D:0A11",
       "image_offset": 19425,
-      "name": "_choose_unnamed_direction",
+      "name": "_choose_direction_away",
       "evidence": "recovered randomized direction selector in an opaque code gap"
     },
     {
       "entry": "35D5:000A",
       "image_offset": 220506,
-      "name": "_find_unnamed_command",
+      "name": "_find_name_template_by_letter",
       "evidence": "recovered command-character lookup in an opaque code gap"
     },
     {
       "entry": "361C:0002",
       "image_offset": 221634,
-      "name": "_pad_unnamed_text",
+      "name": "_pad_line_to_forty",
       "evidence": "recovered fixed-width text padding in an opaque code gap"
     },
     {
@@ -283,19 +283,19 @@
     {
       "entry": "344E:000C",
       "image_offset": 214252,
-      "name": "_find_and_unlink_unnamed_node",
+      "name": "_take_holder_of_record",
       "evidence": "recovered keyed-list lookup and removal in an opaque code gap"
     },
     {
       "entry": "1178:0002",
       "image_offset": 71554,
-      "name": "_choose_unnamed_value_band",
+      "name": "_intelligence_shortfall_band",
       "evidence": "recovered five-band value selector in an opaque code gap"
     },
     {
       "entry": "345E:0002",
       "image_offset": 214498,
-      "name": "_remove_special_unnamed_wide_link",
+      "name": "_remove_stale_holders",
       "evidence": "recovered wide-link filtering pass in an opaque code gap"
     },
     {
@@ -325,7 +325,7 @@
     {
       "entry": "3589:000E",
       "image_offset": 219294,
-      "name": "_calculate_unnamed_effect_value",
+      "name": "_appraise_item",
       "evidence": "recovered definition and actor-effect value calculation in an opaque code gap"
     },
     {
@@ -343,7 +343,7 @@
     {
       "entry": "0595:0009",
       "image_offset": 22873,
-      "name": "_wait_for_unnamed_continue",
+      "name": "_wait_for_continue_key",
       "evidence": "recovered continue-prompt key wait in an opaque code gap"
     },
     {
@@ -571,7 +571,7 @@
     {
       "entry": "2D5C:0CB6",
       "image_offset": 156022,
-      "name": "_action_y_upper",
+      "name": "_yell_at_tamed_monster",
       "evidence": "verified _player_input_loop call target"
     },
     {
@@ -596,7 +596,7 @@
       "entry": "3054:2F57",
       "image_offset": 177047,
       "name": "_action_w_for_actor",
-      "evidence": "verified _action_y_upper direct-call target missed by the original callgraph"
+      "evidence": "verified _yell_at_tamed_monster direct-call target missed by the original callgraph"
     },
     {
       "entry": "3054:2FE4",

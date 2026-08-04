@@ -30,8 +30,8 @@ struct object_record {
     struct detail_record far *effects;  /* +0x14: the item's effect chain */
 };
 
-extern struct object_record far *allocate_record_24(void);
-extern struct detail_record far *allocate_common_node(void);
+extern struct object_record far *allocate_item_record(void);
+extern struct detail_record far *allocate_pool_record(void);
 
 /* Duplicate an item record and its whole effect chain. Every item field
    is copied; the copied effects are prepended one by one, so the clone's
@@ -43,7 +43,7 @@ struct object_record far *source;
     struct detail_record far *source_detail;
     struct detail_record far *copy_detail;
 
-    copy = allocate_record_24();
+    copy = allocate_item_record();
     copy->next = 0;
     copy->previous = 0;
     copy->level = source->level;
@@ -59,7 +59,7 @@ struct object_record far *source;
 
     source_detail = source->effects;
     while (source_detail != 0) {
-        copy_detail = allocate_common_node();
+        copy_detail = allocate_pool_record();
         copy_detail->next = copy->effects;
         if (copy->effects != 0)
             copy_detail->next->previous = copy_detail;

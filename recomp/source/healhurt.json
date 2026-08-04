@@ -30,10 +30,10 @@
         },
         {
           "executable_value_le": 69015379,
-          "meaning": "linker-selected reference to _add_random_rolls",
+          "meaning": "linker-selected reference to _roll_dice_total",
           "mz_relocation": true,
           "public_offset": 76,
-          "target_name": "_add_random_rolls"
+          "target_name": "_roll_dice_total"
         },
         {
           "executable_value_le": 256383563,

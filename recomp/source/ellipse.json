@@ -76,7 +76,7 @@
           "meaning": "linker-selected reference to _clear_ellipse_position",
           "mz_relocation": true,
           "public_offset": 208,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 122561396,
@@ -104,7 +104,7 @@
           "meaning": "linker-selected reference to _clear_ellipse_position",
           "mz_relocation": true,
           "public_offset": 301,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 122561396,
@@ -132,7 +132,7 @@
           "meaning": "linker-selected reference to _clear_ellipse_position",
           "mz_relocation": true,
           "public_offset": 394,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 122561396,
@@ -160,7 +160,7 @@
           "meaning": "linker-selected reference to _clear_ellipse_position",
           "mz_relocation": true,
           "public_offset": 487,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 122561396,
@@ -181,7 +181,7 @@
           "meaning": "linker-selected reference to _mark_ellipse_position",
           "mz_relocation": true,
           "public_offset": 606,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 122561396,
@@ -202,7 +202,7 @@
           "meaning": "linker-selected reference to _mark_ellipse_position",
           "mz_relocation": true,
           "public_offset": 672,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 122561396,
@@ -223,7 +223,7 @@
           "meaning": "linker-selected reference to _mark_ellipse_position",
           "mz_relocation": true,
           "public_offset": 738,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 122561396,
@@ -244,11 +244,11 @@
           "meaning": "linker-selected reference to _mark_ellipse_position",
           "mz_relocation": true,
           "public_offset": 804,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         }
       ],
       "image_offset": 34793,
-      "public": "_update_elliptical_terrain"
+      "public": "_blast_close_circle"
     }
   ],
   "schema": 1,

@@ -64,13 +64,13 @@ struct sight_shared_state {
 struct sight_shared_state sight_shared;
 #endif
 typedef struct sight_actor far * far *sight_actor_table;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 /* The creature-list table at image 0x40ACE, one far pointer a slot. */
 #define sight_actor_lists \
-    (*(sight_actor_table *)(&actor_detach_error + 4U))
-extern int evaluate_record_target();          /* concealment/stealth score */
+    (*(sight_actor_table *)(&floor_list_table + 4U))
+extern int effective_seeing();          /* concealment/stealth score */
 extern int cell_transmits_sight(int row, int column);
-extern int calculate_cell_value(int row, int column);  /* noticing roll */
+extern int noticing_roll(int row, int column);  /* noticing roll */
 
 /* CREATURE_IN_VIEW (MAJIK+0x5071): can the creature standing at
    (start_row, start_column) see the one at (target_row, target_column)?
@@ -111,7 +111,7 @@ struct sight_actor far *find_visible_actor(int start_row, int start_column,
         ignores_obstacles = 1;
     else
         ignores_obstacles = 0;
-    threshold = evaluate_record_target(source_actor);
+    threshold = effective_seeing(source_actor);
     threshold = 100 - threshold;
     delta_row = target_row - row;
     delta_column = target_column - column;
@@ -169,7 +169,7 @@ struct sight_actor far *find_visible_actor(int start_row, int start_column,
         return 0;
     target_actor =
         sight_actor_lists[sight_shared.grid[row][column].creature_list];
-    if (target_actor == 0 || calculate_cell_value(row, column) < threshold)
+    if (target_actor == 0 || noticing_roll(row, column) < threshold)
         return 0;
     if ((target_actor->state_flags & 0x20) != 0) {
         if ((source_actor->state_flags & 0x40) == 0)

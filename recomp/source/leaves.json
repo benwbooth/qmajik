@@ -163,7 +163,7 @@
         }
       ],
       "image_offset": 47488,
-      "public": "_set_cell_state"
+      "public": "_mark_square"
     },
     {
       "expected_fixups": [
@@ -194,7 +194,7 @@
         }
       ],
       "image_offset": 22819,
-      "public": "_add_random_rolls"
+      "public": "_roll_dice_total"
     },
     {
       "expected_fixups": [

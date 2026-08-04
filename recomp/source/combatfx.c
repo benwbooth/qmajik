@@ -72,7 +72,7 @@ struct combat_record {
 
 typedef struct combat_cell combat_row[50];
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define combat_map \
     (*(combat_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 #define combat_clock (*(int far *)(QMAJIK_GAME_DATA_BASE + 286U))
@@ -81,7 +81,7 @@ extern unsigned char actor_detach_error;
 #define hero \
     (*(struct combat_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
 #define combat_floor_heads \
-    (*(struct combat_floor_record far * far * far *)&actor_detach_error)
+    (*(struct combat_floor_record far * far * far *)&floor_list_table)
 
 #ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
 extern void apply_combat_record(struct combat_actor far *actor,
@@ -103,7 +103,7 @@ char combat_reinforcement_message[] = "the trapkeeper arrives!";
    fall, spikes past 5, a stun (kind 0x801f) past 10, poison past 15, a
    boulder past 20 — and past 25 a trapkeeper spawns beside the victim,
    fixed on the hero and linked into the creature list. */
-int apply_escalating_combat_effect(struct combat_actor far *actor,
+int apply_pit_trap(struct combat_actor far *actor,
                                    struct combat_source far *source)
 {
     struct combat_actor far *cursor;
@@ -151,9 +151,9 @@ int apply_escalating_combat_effect(struct combat_actor far *actor,
 
     if (damage > 10) {
         write_message_line(combat_record_message);
-        record = create_word_record(0x801f, 0, damage, 0, 0);
+        record = make_record(0x801f, 0, damage, 0, 0);
         apply_combat_record(actor, record);
-        recycle_node_chain(record);
+        free_record_chain(record);
     }
 
     if (damage > 15) {
@@ -181,12 +181,12 @@ int apply_escalating_combat_effect(struct combat_actor far *actor,
 
     new_actor = 0;
     while (new_actor == 0) {
-        new_actor = create_class_object(random_below(22) - 1,
+        new_actor = create_creature(random_below(22) - 1,
                                         -1, -1, damage);
     }
 
     new_actor->target = hero;
-    select_record_mode(new_actor, 1);
+    set_record_state(new_actor, 1);
     new_actor->turn = combat_clock + 1;
     find_open_position(row_pointer, column_pointer);
     place_cell_payload(*row_pointer, *column_pointer, new_actor);

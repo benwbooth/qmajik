@@ -281,7 +281,7 @@
           "meaning": "linker-selected reference to _deity_actor_cost",
           "mz_relocation": true,
           "public_offset": 451,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         }
       ],
       "image_offset": 244393,

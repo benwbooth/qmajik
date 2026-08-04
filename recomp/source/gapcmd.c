@@ -7,7 +7,7 @@ extern unsigned char far nd005;
 
 /* Return the index of the first of the fifty-two template strings whose
    first character matches; falls off the table (52) with no match. */
-int find_unnamed_command(char command)
+int find_name_template_by_letter(char command)
 {
     char text[4];
     register int index;

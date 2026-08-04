@@ -42,8 +42,8 @@ struct circle_shared_state {
     (*(struct circle_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern int rand(void);
 extern int position_in_bounds(int row, int column);
-extern int mark_cell_six();
-extern int set_cell_kind();
+extern int reset_square();
+extern int set_square_kind();
 
 /* Blast a circle around a point (MAJIK+0x08063; the shims'
    blast_wide_circle, the mapall TU's carve_circular_room). The reach is
@@ -55,7 +55,7 @@ extern int set_cell_kind();
    indices have already passed the radius when its guard is read, so it
    can never run - but the density roll before the loops still moves the
    shared generator on, which is why it is kept. */
-int update_variable_circle(int center_row, int center_column)
+int blast_wide_circle(int center_row, int center_column)
 {
     int radius;
     int would_scatter;
@@ -83,7 +83,7 @@ int update_variable_circle(int center_row, int center_column)
                                           [center_column + column_delta].terrain ==
                         2)
                         hit_something = 1;
-                    mark_cell_six(center_row + row_delta,
+                    reset_square(center_row + row_delta,
                                           center_column + column_delta, 0);
                 }
                 if (position_in_bounds(center_row - row_delta,
@@ -92,7 +92,7 @@ int update_variable_circle(int center_row, int center_column)
                                           [center_column + column_delta].terrain ==
                         2)
                         hit_something = 1;
-                    mark_cell_six(center_row - row_delta,
+                    reset_square(center_row - row_delta,
                                           center_column + column_delta, 0);
                 }
                 if (position_in_bounds(center_row + row_delta,
@@ -101,7 +101,7 @@ int update_variable_circle(int center_row, int center_column)
                                           [center_column - column_delta].terrain ==
                         2)
                         hit_something = 1;
-                    mark_cell_six(center_row + row_delta,
+                    reset_square(center_row + row_delta,
                                           center_column - column_delta, 0);
                 }
                 if (position_in_bounds(center_row - row_delta,
@@ -110,7 +110,7 @@ int update_variable_circle(int center_row, int center_column)
                                           [center_column - column_delta].terrain ==
                         2)
                         hit_something = 1;
-                    mark_cell_six(center_row - row_delta,
+                    reset_square(center_row - row_delta,
                                           center_column - column_delta, 0);
                 }
             }
@@ -124,22 +124,22 @@ int update_variable_circle(int center_row, int center_column)
         if (position_in_bounds(center_row + row_delta,
                                   center_column + column_delta) &&
             rand() % 10 < 1)
-            set_cell_kind(center_row + row_delta,
+            set_square_kind(center_row + row_delta,
                                  center_column + column_delta, 8, 0);
         if (position_in_bounds(center_row - row_delta,
                                   center_column + column_delta) &&
             rand() % 10 < 1)
-            set_cell_kind(center_row - row_delta,
+            set_square_kind(center_row - row_delta,
                                  center_column + column_delta, 8, 0);
         if (position_in_bounds(center_row + row_delta,
                                   center_column - column_delta) &&
             rand() % 10 < 1)
-            set_cell_kind(center_row + row_delta,
+            set_square_kind(center_row + row_delta,
                                  center_column - column_delta, 8, 0);
         if (position_in_bounds(center_row - row_delta,
                                   center_column - column_delta) &&
             rand() % 10 < 1)
-            set_cell_kind(center_row - row_delta,
+            set_square_kind(center_row - row_delta,
                                  center_column - column_delta, 8, 0);
     }
     return hit_something;

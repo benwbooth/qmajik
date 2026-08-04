@@ -77,8 +77,8 @@ struct focus_state_record {
     (*(struct focus_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below(int upper);
 extern int populate_actors();
-extern int remove_actor_effect_chain();
-extern int actor_minimum_value();
+extern int detach_and_free_effect();
+extern int pace_after_effects();
 
 /* Breeder-effect handler: 17 times in 20 the acting creature spawns one
    more of its own kind, variant, and level beside itself (the first two
@@ -99,10 +99,10 @@ int apply_random_focus_action(int unused_1, int unused_2,
                          focus_state.acting_creature->column);
     if (focus_state.acting_creature != focus_state.hero) {
         if (random_below(20) < 14)
-            remove_actor_effect_chain(focus_state.acting_creature, effect);
+            detach_and_free_effect(focus_state.acting_creature, effect);
     }
     focus_state.acting_creature->stored_moves +=
-        actor_minimum_value(focus_state.acting_creature);
+        pace_after_effects(focus_state.acting_creature);
     return 1;
 }
 
@@ -120,9 +120,9 @@ int apply_source_focus_action(struct source_record far *source,
                          row, column);
     if (focus_state.acting_creature != focus_state.hero &&
         random_below(20) < 5)
-        remove_actor_effect_chain(focus_state.acting_creature, source);
+        detach_and_free_effect(focus_state.acting_creature, source);
     if (focus_state.acting_creature != focus_state.hero)
         focus_state.acting_creature->stored_moves +=
-            actor_minimum_value(focus_state.acting_creature);
+            pace_after_effects(focus_state.acting_creature);
     return 1;
 }

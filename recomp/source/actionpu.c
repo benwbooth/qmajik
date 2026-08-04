@@ -27,15 +27,15 @@ struct pack_actor {
     int action_count;           /* +0x24: turn credit spent by acting */
 };
 
-extern void far *select_actor_item_by_mask();
-extern int visit_chained_owner_actions();
+extern void far *select_held_item_by_category();
+extern int run_tag_items();
 extern int insert_inventory_chain();
 extern char far *format_item_display_name();
 extern int strcpy();
 extern int strcat();
 extern int write_message_line(char far *text);
 extern int play_sound_effect();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
@@ -71,7 +71,7 @@ int action_p_upper(struct pack_actor far *actor)
         return 0;
     }
 
-    selected = select_actor_item_by_mask(actor, 0);
+    selected = select_held_item_by_category(actor, 0);
     if (selected == 0) {
         write_message_line(pack_nothing);
         return 0;
@@ -87,7 +87,7 @@ int action_p_upper(struct pack_actor far *actor)
     }
 
     if (hands->right_hand == selected) {
-        if (visit_chained_owner_actions(hands->right_hand, 0x3eb) != 0)
+        if (run_tag_items(hands->right_hand, 0x3eb) != 0)
             return 1;
         insert_inventory_chain(actor, selected);
         hands->right_hand = 0;
@@ -96,7 +96,7 @@ int action_p_upper(struct pack_actor far *actor)
     }
 
     if (hands->left_hand == selected) {
-        if (visit_chained_owner_actions(hands->left_hand, 0x3eb) != 0)
+        if (run_tag_items(hands->left_hand, 0x3eb) != 0)
             return 1;
         insert_inventory_chain(actor, selected);
         hands->left_hand = 0;
@@ -107,7 +107,7 @@ int action_p_upper(struct pack_actor far *actor)
     strcat(message_buffer, pack_suffix);
     write_message_line(message_buffer);
     play_sound_effect(0);
-    actor->action_count += actor_minimum_value(actor);
+    actor->action_count += pace_after_effects(actor);
     return 1;
 }
 

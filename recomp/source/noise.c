@@ -10,8 +10,8 @@ extern unsigned rand(void);
 extern void sound(int frequency);
 extern void nosound(void);
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
-extern unsigned int near delay_scale;
-#define tick_divisor delay_scale
+extern unsigned int near machine_pace;
+#define tick_divisor machine_pace
 #else
 unsigned tick_divisor;
 #endif

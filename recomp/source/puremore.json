@@ -22,7 +22,7 @@
       ]
     },
     {
-      "public": "_count_sequence_values",
+      "public": "_count_value_pairs",
       "image_offset": 57945,
       "expected_fixups": [
         {
@@ -34,7 +34,7 @@
       ]
     },
     {
-      "public": "_count_sequence_groups",
+      "public": "_count_rank_groups_within",
       "image_offset": 58083,
       "expected_fixups": [
         {
@@ -52,7 +52,7 @@
       ]
     },
     {
-      "public": "_sequence_group_offset",
+      "public": "_rank_group_offset",
       "image_offset": 58205,
       "expected_fixups": [
         {

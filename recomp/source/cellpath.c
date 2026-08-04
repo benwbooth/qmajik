@@ -49,7 +49,7 @@ struct object_node far * far *floor_object_table;
 void far *unused_object_table;
 struct object_node far * far *object_table;
 #endif
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int random_below(int limit);
 extern int position_in_bounds(int row, int column);
 #ifndef QMAJIK_CELL_TRANSLATION_UNIT
@@ -93,7 +93,7 @@ scan_object:
     effects = cursor->effects;
     if (effects == 0)
         goto next_object;
-    if (find_record_by_key_8(effects, 0x45c) == 0)
+    if (find_record_by_kind(effects, 0x45c) == 0)
         goto next_object;
 
 blocked:
@@ -141,7 +141,7 @@ int cell_transmits_sight(int row, int column)
     goto test_object;
 
 scan_object:
-    if (find_record_by_key_8(cursor->effects, 0x45c) != 0)
+    if (find_record_by_kind(cursor->effects, 0x45c) != 0)
         goto blocked;
     cursor = cursor->next;
 
@@ -156,7 +156,7 @@ check_floor:
         CELLPATH_SHARED_MAP_STATE.map_cells[row][column].record_list];
     if (floor_object == 0)
         goto accepted;
-    if (find_record_by_key_8(floor_object, 0x45c) == 0)
+    if (find_record_by_kind(floor_object, 0x45c) == 0)
         goto next_floor_object;
 
 blocked:
@@ -203,7 +203,7 @@ int place_cell_payload(int row, int column, void far *payload)
                          .map_cells[selected_row][selected_column]
                          .floor_list]) != 0) {
                 while (cursor != 0) {
-                    if (find_record_by_key_8(cursor->effects, 0x45c) != 0)
+                    if (find_record_by_kind(cursor->effects, 0x45c) != 0)
                         occupied = 1;
                     cursor = cursor->next;
                 }

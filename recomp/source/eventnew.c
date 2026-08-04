@@ -23,7 +23,7 @@ int current_tick;                     /* 0x4068E: the game clock */
 #endif
 #ifndef QMAJIK_CANONICAL_EVENT_DECLS
 extern struct event_record far *allocate_event_record(void);
-extern int prepend_link(struct event_record far *record);
+extern int enqueue_event(struct event_record far *record);
 #endif
 
 /* SCHEDULE_EVENT (MAJIK+0x68AE): builds an event due `delay` ticks from
@@ -43,7 +43,7 @@ int create_event_record(int repeat_period, void far *first, void far *second,
     record->second_argument = second;
     record->first_argument = first;
     record->integer_argument = integer_argument;
-    prepend_link(record);
+    enqueue_event(record);
     return 0;
 }
 #endif

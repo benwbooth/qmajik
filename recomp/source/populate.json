@@ -47,8 +47,8 @@
           "public_offset": 201,
           "executable_value_le": 64127,
           "mz_relocation": false,
-          "target_name": "_count_level_items",
-          "meaning": "linker-selected reference to _count_level_items"
+          "target_name": "_count_templates_within_level",
+          "meaning": "linker-selected reference to _count_templates_within_level"
         },
         {
           "public_offset": 215,
@@ -61,7 +61,7 @@
           "public_offset": 248,
           "executable_value_le": 256379933,
           "mz_relocation": true,
-          "target_name": "_create_class_object",
+          "target_name": "_create_creature",
           "meaning": "linker-selected reference to _create_population_actor"
         },
         {
@@ -75,14 +75,14 @@
           "public_offset": 294,
           "executable_value_le": 793854457,
           "mz_relocation": true,
-          "target_name": "_select_record_mode",
+          "target_name": "_set_record_state",
           "meaning": "linker-selected reference to _select_population_mode"
         },
         {
           "public_offset": 314,
           "executable_value_le": 793854457,
           "mz_relocation": true,
-          "target_name": "_select_record_mode",
+          "target_name": "_set_record_state",
           "meaning": "linker-selected reference to _select_population_mode"
         },
         {
@@ -96,7 +96,7 @@
           "public_offset": 424,
           "executable_value_le": 793854457,
           "mz_relocation": true,
-          "target_name": "_select_record_mode",
+          "target_name": "_set_record_state",
           "meaning": "linker-selected reference to _select_population_mode"
         },
         {
@@ -117,14 +117,14 @@
           "public_offset": 485,
           "executable_value_le": 64127,
           "mz_relocation": false,
-          "target_name": "_count_level_items",
-          "meaning": "linker-selected reference to _count_level_items"
+          "target_name": "_count_templates_within_level",
+          "meaning": "linker-selected reference to _count_templates_within_level"
         },
         {
           "public_offset": 510,
           "executable_value_le": 256379933,
           "mz_relocation": true,
-          "target_name": "_create_class_object",
+          "target_name": "_create_creature",
           "meaning": "linker-selected reference to _create_population_actor"
         },
         {
@@ -138,22 +138,22 @@
           "public_offset": 567,
           "executable_value_le": 793854457,
           "mz_relocation": true,
-          "target_name": "_select_record_mode",
+          "target_name": "_set_record_state",
           "meaning": "linker-selected reference to _select_population_mode"
         },
         {
           "public_offset": 587,
           "executable_value_le": 793854457,
           "mz_relocation": true,
-          "target_name": "_select_record_mode",
+          "target_name": "_set_record_state",
           "meaning": "linker-selected reference to _select_population_mode"
         },
         {
           "public_offset": 641,
           "executable_value_le": 218175276,
           "mz_relocation": true,
-          "target_name": "_create_random_records",
-          "meaning": "linker-selected reference to _create_random_records"
+          "target_name": "_drop_hoard",
+          "meaning": "linker-selected reference to _drop_hoard"
         },
         {
           "public_offset": 688,

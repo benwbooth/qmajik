@@ -56,7 +56,7 @@ struct shared_actor_state_record {
 
 #define shared_actor_state \
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char type_table[];
+extern unsigned char master_variant_table[];
 extern int random_below();
 extern int sprintf();
 extern int write_message_line();
@@ -78,7 +78,7 @@ int report_lingering_status(struct actor_record far *actor,
             sprintf(
                 message_buffer, lingering_status_format,
                 *(char far * far *)(
-                    type_table + (effect->kind & 0x7fff) * 33 + 0x1b));
+                    master_variant_table + (effect->kind & 0x7fff) * 33 + 0x1b));
             write_message_line(message_buffer);
         }
     }

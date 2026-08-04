@@ -36,12 +36,12 @@ struct shared_map_state_record {
     map_row far *grid;                  /* +0x108: the 100x50 grid of 8-byte squares */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
 /* The floor-list table at 0x40ACA (catalog section 9). */
 #define object_table \
-    (*(struct map_object far * far * far *)&actor_detach_error)
+    (*(struct map_object far * far * far *)&floor_list_table)
 extern int random_below(int limit);
 extern int position_in_bounds(int row, int column);
 

@@ -17,10 +17,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 25,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 675546817,
@@ -31,10 +31,10 @@
         },
         {
           "executable_value_le": 69018913,
-          "meaning": "linker-selected reference to _create_at_head_8",
+          "meaning": "linker-selected reference to _prepend_effect_record",
           "mz_relocation": true,
           "public_offset": 92,
-          "target_name": "_create_at_head_8"
+          "target_name": "_prepend_effect_record"
         },
         {
           "executable_value_le": 465311856,
@@ -78,31 +78,31 @@
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 74,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 196,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 255,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 349,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 183829292,

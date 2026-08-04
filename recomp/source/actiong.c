@@ -78,7 +78,7 @@ extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern struct get_item far *select_menu_list_record(
     char far *prompt, int silent);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern char far *format_item_display_name(struct get_item far *item);
 extern void sprintf(char far *destination, char far *format, ...);
 extern char far *read_text_input(char far *text);
@@ -90,18 +90,18 @@ extern int detach_and_free_object_run(struct get_item far *item,
 extern int unlink_actor_node(struct get_actor far *actor,
                              struct get_item far *item);
 extern int report_cell_group_failure(char far *name);
-extern int visit_chained_owner_actions(struct get_item far *item,
+extern int run_tag_items(struct get_item far *item,
                                        int wanted_kind);
 extern int insert_inventory_chain(struct get_actor far *actor,
                                   struct get_item far *item);
 extern void strcpy(char far *destination, char far *source);
 extern void strcat(char far *destination, char far *source);
-extern struct get_item far *select_actor_item_by_mask(
+extern struct get_item far *select_held_item_by_category(
     struct get_actor far *actor, unsigned int mask);
 extern int play_sound_effect(int effect);
 extern int walk_mutating_effects(struct get_item far *item,
                                  int wanted_kind);
-extern int actor_minimum_value(struct get_actor far *actor);
+extern int pace_after_effects(struct get_actor far *actor);
 
 #ifndef QMAJIK_C38740_DATA_OWNER
 static char get_no_hands[] = "monster has no hands or is crippled";
@@ -179,7 +179,7 @@ nothing_in_pack:
         goto nothing_removed;
 
     amount = 1;
-    if ((amount_record = find_record_by_key_8(
+    if ((amount_record = find_record_by_kind(
              SELECTED->effects, 10)) != 0 &&
         amount_record->magnitude > 1) {
         write_message_line(format_item_display_name(SELECTED));
@@ -215,9 +215,9 @@ nothing_in_pack:
         copy = clone_object_record(SELECTED);
         copy->row = actor->row;
         copy->column = actor->column;
-        visit_chained_owner_actions(copy, 0x3f0);
+        run_tag_items(copy, 0x3f0);
         amount_record->magnitude -= amount;
-        if ((amount_record = find_record_by_key_8(
+        if ((amount_record = find_record_by_kind(
                  copy->effects, 10)) != 0) {
             if (amount > 1)
                 amount_record->magnitude = amount;
@@ -242,7 +242,7 @@ nothing_in_pack:
 
         if (hand_state == 1 || hand_state == 3 ||
             hand_state == 5 || hand_state == 11) {
-            if (visit_chained_owner_actions(hands->right_hand,
+            if (run_tag_items(hands->right_hand,
                                             0x3eb) != 0)
                 goto restore_selected;
             insert_inventory_chain(actor, hands->right_hand);
@@ -253,7 +253,7 @@ nothing_in_pack:
             write_message_line(message_buffer);
         }
         if (hand_state == 2 || hand_state == 3) {
-            if (visit_chained_owner_actions(hands->left_hand,
+            if (run_tag_items(hands->left_hand,
                                             0x3eb) != 0)
                 goto restore_selected;
             insert_inventory_chain(actor, hands->left_hand);
@@ -288,7 +288,7 @@ nothing_in_pack:
         hands->right_hand = SELECTED;
 
     if (hand_state == 7) {
-        if (visit_chained_owner_actions(hands->right_hand, 0x3eb) != 0)
+        if (run_tag_items(hands->right_hand, 0x3eb) != 0)
             goto restore_selected;
         insert_inventory_chain(actor, hands->right_hand);
         strcpy(message_buffer, get_article);
@@ -301,9 +301,9 @@ nothing_in_pack:
 
     if (hand_state == 3) {
         write_message_line(get_which_hand);
-        copy = select_actor_item_by_mask(actor, 0);
+        copy = select_held_item_by_category(actor, 0);
         if (hands->right_hand == copy) {
-            if (visit_chained_owner_actions(hands->right_hand,
+            if (run_tag_items(hands->right_hand,
                                             0x3eb) != 0)
                 goto restore_selected;
             insert_inventory_chain(actor, hands->right_hand);
@@ -314,7 +314,7 @@ nothing_in_pack:
             write_message_line(message_buffer);
             hands->right_hand = SELECTED;
         } else if (hands->left_hand == copy) {
-            if (visit_chained_owner_actions(hands->left_hand,
+            if (run_tag_items(hands->left_hand,
                                             0x3eb) != 0)
                 goto restore_selected;
             insert_inventory_chain(actor, hands->left_hand);
@@ -332,7 +332,7 @@ nothing_in_pack:
     }
 
     if (hand_state == 11) {
-        if (visit_chained_owner_actions(hands->left_hand, 0x3eb) != 0) {
+        if (run_tag_items(hands->left_hand, 0x3eb) != 0) {
 restore_selected:
             insert_inventory_chain(actor, SELECTED);
             goto action_finished;
@@ -358,7 +358,7 @@ item_taken:
     walk_mutating_effects(SELECTED, 0x3ec);
 
 action_finished:
-    actor->action_count += actor_minimum_value(actor);
+    actor->action_count += pace_after_effects(actor);
     return 1;
 
 nothing_removed:

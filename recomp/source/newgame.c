@@ -27,13 +27,13 @@ struct newgame_actor {
     unsigned char state_flags;  /* +0x2d: bit 1 = awake and hunting */
 };
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern unsigned char m34_source_slots;
 extern char far shared_message_buffer[];
 /* Display setup words (base 0x5_1940): message x, char height, text colour. */
-#define newgame_message_x (*(int far *)(&display_mode + 34U))
-#define newgame_char_height (*(int far *)(&display_mode + 56U))
-#define newgame_text_color (*(int far *)(&display_mode + 44U))
+#define newgame_message_x (*(int far *)(&video_class + 34U))
+#define newgame_char_height (*(int far *)(&video_class + 56U))
+#define newgame_text_color (*(int far *)(&video_class + 44U))
 #define hero \
     (*(struct newgame_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
 /* Party slot array (m34f90.c): slot 0 carries the player, slot 1 is
@@ -54,10 +54,10 @@ extern int write_message_line(char far *message);
 extern int read_and_echo_key(void);
 extern void draw_six_line_panel(void);
 extern int random_below(int upper);
-extern struct newgame_actor far *create_class_object(
+extern struct newgame_actor far *create_creature(
     int first, int kind, int third, int fourth);
 extern void apply_all_related_records(struct newgame_actor far *actor);
-extern void far *create_generated_actor(int item_class, int kind,
+extern void far *manufacture_item(int item_class, int kind,
                                         int variant_index, int level,
                                         int enchantment_index,
                                         int property_group);
@@ -120,7 +120,7 @@ int setup_new_game(void)
     }
 
 create_actor:
-    actor = create_class_object(
+    actor = create_creature(
         0, newgame_actor_kinds[random_below(16) - 1], 0, 20);
     apply_all_related_records(actor);
     actor->state_flags |= 1;
@@ -137,25 +137,25 @@ create_actor:
 
     insert_inventory_chain(
         actor,
-        create_generated_actor(2, -1, -1, 31 - random_below(8), -1, -1));
+        manufacture_item(2, -1, -1, 31 - random_below(8), -1, -1));
 
     for (index = 0; index < 4; ++index) {
         insert_inventory_chain(
             actor,
-            create_generated_actor(3, -1, -1, 31 - random_below(8), -1, -1));
+            manufacture_item(3, -1, -1, 31 - random_below(8), -1, -1));
     }
 
     for (index = 0; index < 5; ++index) {
         insert_inventory_chain(
             actor,
-            create_generated_actor(1, random_below(7) - 1, -1,
+            manufacture_item(1, random_below(7) - 1, -1,
                                    31 - random_below(8), -1, -1));
     }
 
     for (index = 0; index < 5; ++index) {
         insert_inventory_chain(
             actor,
-            create_generated_actor(
+            manufacture_item(
                 1, newgame_item_kinds[random_below(10) - 1], -1,
                 31 - random_below(8), -1, -1));
     }

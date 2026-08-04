@@ -40,11 +40,11 @@ struct removal_actor {
     (*(struct removal_actor far * far *)(QMAJIK_GAME_DATA_BASE + 319U))
 extern int remove_actor_from_cell();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 #endif
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 extern int write_message_line(char far *message);
-extern int update_cell_object_at();
+extern int remove_creature_at();
 
 #ifdef QMAJIK_NATIVE_DATA_C0F48
 #define missing_owner_record ((char near *)&nd004 + 17365)
@@ -54,7 +54,7 @@ static char missing_owner_record[] =
 #endif
 
 /* Releases a creature without a death: remove_actor_from_cell (bound to
-   purge_actor_effect_95 in the umbrella unit) frees its name slots, then
+   release_name_slots in the umbrella unit) frees its name slots, then
    every living creature clearing quarry links at it is unlinked, and each
    follower loses its leader link and the leader-bond effects (kinds 0x58,
    0x59, 0x81; a missing 0x58 is reported).  Finally its square is
@@ -74,21 +74,21 @@ int remove_parley_actor(struct removal_actor far *actor)
             scan->quarry = 0;
         if (scan->leader == actor) {
             scan->leader = 0;
-            record = find_record_by_key_8(scan->effects, 0x58);
+            record = find_record_by_kind(scan->effects, 0x58);
             if (record != 0)
-                remove_actor_effect_chain(scan, record);
+                detach_and_free_effect(scan, record);
             else
                 write_message_line(missing_owner_record);
-            record = find_record_by_key_8(scan->effects, 0x59);
+            record = find_record_by_kind(scan->effects, 0x59);
             if (record != 0)
-                remove_actor_effect_chain(scan, record);
-            record = find_record_by_key_8(scan->effects, 0x81);
+                detach_and_free_effect(scan, record);
+            record = find_record_by_kind(scan->effects, 0x81);
             if (record != 0)
-                remove_actor_effect_chain(scan, record);
+                detach_and_free_effect(scan, record);
         }
         scan = scan->next;
     }
 
-    update_cell_object_at(actor->row, actor->column);
+    remove_creature_at(actor->row, actor->column);
     return 0;
 }

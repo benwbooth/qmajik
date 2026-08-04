@@ -38,15 +38,15 @@ int level_view_left;           /* 0x40686: first map column shown */
 
 extern int cleardevice();
 extern int draw_dungeon_level_heading();
-extern int process_all_stages();
+extern int refresh_creature_panel();
 extern int clear_terrain_grid();
 extern void generate_level_map(void);
-extern int merge_source_lists(int row, int column);
+extern int replant_party(int row, int column);
 extern int write_message_line(char far *message);
 extern int clamp_panel_column(int row);      /* caps a view row at 76 */
 extern int clamp_panel_row(int column);      /* caps a view column at 34 */
 extern int redraw_map_viewport();
-extern void create_level_effects(void);
+extern void ensure_level_events(void);
 extern void refresh_actor_view_edges();
 
 static char deep_dungeon_message[] = "you are deep in the dungeon";
@@ -61,12 +61,12 @@ int initialize_level(void)
 
     cleardevice();
     draw_dungeon_level_heading();
-    process_all_stages(current_actor);
+    refresh_creature_panel(current_actor);
     saved_display_updates = display_updates_enabled;
     display_updates_enabled = 0;
     clear_terrain_grid();
     generate_level_map();
-    merge_source_lists(0, 0);
+    replant_party(0, 0);
     draw_dungeon_level_heading();
     write_message_line(deep_dungeon_message);
 
@@ -76,7 +76,7 @@ int initialize_level(void)
     level_view_left = current_actor->column - 8;
     level_view_left = clamp_panel_row(level_view_left);
     redraw_map_viewport(level_view_top, level_view_left, 1);
-    create_level_effects();
+    ensure_level_events();
     refresh_actor_view_edges(current_actor);
     display_updates_enabled = saved_display_updates;
     return 0;

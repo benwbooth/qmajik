@@ -106,19 +106,19 @@ struct position_action_definition position_action_definitions[177];
 position_handler position_handlers[1];
 #endif
 
-extern unsigned char actor_detach_error;
-extern unsigned char display_mode;
+extern unsigned char floor_list_table;
+extern unsigned char video_class;
 #define position_shared \
     (*(struct position_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define position_screen                                            \
     (*(struct position_screen_state far *)                          \
-         ((unsigned char far *)&display_mode - 2417U))
+         ((unsigned char far *)&video_class - 2417U))
 #define position_object_groups \
-    (*(void far * far * near *)&actor_detach_error)
+    (*(void far * far * near *)&floor_list_table)
 #define position_actor_groups \
-    (*(void far * far * near *)(&actor_detach_error + 4U))
+    (*(void far * far * near *)(&floor_list_table + 4U))
 extern int position_is_in_view(int row, int column);
-extern int path_reaches_coordinate();
+extern int can_see_coordinate();
 extern void moveto(int x, int y);
 extern void draw_game_text();
 
@@ -152,7 +152,7 @@ int execute_position_callbacks(struct position_record far *position,
 
     if (glyph != 0 &&
         position_is_in_view(row, column) != 0 &&
-        path_reaches_coordinate(position_shared.hero,
+        can_see_coordinate(position_shared.hero,
                                 row, column) != 0) {
         moveto(
             (position->row - position_shared.view_row + 1) *
@@ -208,7 +208,7 @@ int execute_cell_position_callbacks(register int row, register int column,
     if ((position_shared.display[row][column].flags & 2) != 0) {
         if (glyph != 0 &&
             position_is_in_view(row, column) != 0 &&
-            path_reaches_coordinate(position_shared.hero,
+            can_see_coordinate(position_shared.hero,
                                     row, column) != 0) {
             moveto(
                 (row - position_shared.view_row + 1) *

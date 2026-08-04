@@ -12,7 +12,7 @@ struct unnamed_keyed_node {
 
 /* Take from the list the first holder whose held-record pointer
    (+0x0e) matches, unlinked but not freed; null when none does. */
-struct unnamed_keyed_node far *find_and_unlink_unnamed_node(
+struct unnamed_keyed_node far *take_holder_of_record(
     struct unnamed_keyed_node far * far *head, void far *key)
 {
     struct unnamed_keyed_node far *cursor;

@@ -6,7 +6,7 @@
 #define view_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
 
 extern int draw_dungeon_level_heading(void);
-extern int process_all_stages(void far *context);
+extern int refresh_creature_panel(void far *context);
 extern int redraw_map_viewport(int row, int column, int force);
 
 /* Redraw the whole play screen: the dungeon heading, every panel stage
@@ -15,6 +15,6 @@ extern int redraw_map_viewport(int row, int column, int force);
 void redraw_current_game_screen(int ignored)
 {
     draw_dungeon_level_heading();
-    process_all_stages(current_actor);
+    refresh_creature_panel(current_actor);
     redraw_map_viewport(view_row, view_column, 1);
 }

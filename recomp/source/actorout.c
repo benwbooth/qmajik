@@ -81,18 +81,18 @@ extern unsigned char nd003a;
 #define effect_action_table \
     ((void far * far *)(&nd003a + 16944U))
 extern int detach_object_chain();
-extern int path_reaches_coordinate();
+extern int can_see_coordinate();
 extern int strcpy();
 extern int strcat();
 extern int write_message_line();
 extern char far *format_item_display_name();
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 #else
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 #endif
 extern int clear_bytes();
-extern int release_pooled_chain();
+extern int release_item_chain();
 
 char actor_removal_prefix[] = "The";
 char actor_removal_suffix[] = " is destroyed";
@@ -120,7 +120,7 @@ void far *remove_actor_record(struct actor_record far *actor,
         detach_object_chain(actor);
 
     if (announce_source != 0 &&
-        path_reaches_coordinate(shared_actor_state.current_actor,
+        can_see_coordinate(shared_actor_state.current_actor,
                       actor->row, actor->column) != 0) {
         strcpy(actor_removal_message,
                             actor_removal_prefix);
@@ -132,10 +132,10 @@ void far *remove_actor_record(struct actor_record far *actor,
 
     cursor = actor;
     while (cursor != 0) {
-        if ((effect = find_record_by_key_8(cursor->effects, 0x95)) != 0)
+        if ((effect = find_record_by_kind(cursor->effects, 0x95)) != 0)
             clear_bytes(effect_action_table[effect->magnitude], 0x28);
         cursor = cursor->next;
     }
-    release_pooled_chain(actor);
+    release_item_chain(actor);
     return 0;
 }

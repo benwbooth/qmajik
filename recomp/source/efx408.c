@@ -86,7 +86,7 @@ struct effect408_shared_state {
 
 #define shared_effect408_state \
     (*(struct effect408_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern void far *create_at_head_8();
+extern void far *prepend_effect_record();
 extern int create_event_record();
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct effect408_record far *create_effect408_record(
@@ -112,14 +112,14 @@ char effect408_actor_suffix[] = " is blessed";
    and a timed hero marker (kind 0x49) - schedule its expiry (amount*30 +
    30 turns, event kind 0x8e), blink '+' over its square, and report who
    was blessed. */
-int apply_effect408(struct effect408_actor far *actor,
+int apply_blessing(struct effect408_actor far *actor,
                     struct effect408_source far *source)
 {
     struct effect408_record far *second;
     struct effect408_record far *first;
     struct effect408_record far *third;
 
-    first = create_at_head_8(actor, 0x7f, 0,
+    first = prepend_effect_record(actor, 0x7f, 0,
                                    source->amount / 4 + 1, 0x408, 0);
     first->active = 1;
     create_event_record(0, actor, 0, 0, first,

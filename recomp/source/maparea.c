@@ -42,19 +42,19 @@ struct shared_map_state_record {
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int position_in_bounds(int row, int column);
-extern int set_cell_kind();
-extern int mark_cell_six();
-extern int populate_terrain_cell();
+extern int set_square_kind();
+extern int reset_square();
+extern int place_door();
 
 /* Wall an eleven-by-eleven enclosure around a point (MAJIK+0x099E4; the
    shims' wall_enclosure): the outer box is written walled (kind 3) and
    the nine-by-nine inside reset to plain, so the wall that remains is
    the one-square ring between them; carved squares (kind 8) are left
    alone by both passes. On the first dungeon level only, an entrance
-   (populate_terrain_cell, the placer at 1511:000D) lands in the middle
+   (place_door, the placer at 1511:000D) lands in the middle
    of a side wall - column plus five when entrance_side is nought, minus
    five otherwise. */
-int transform_map_area(int center_row, int center_column, int entrance_side)
+int wall_enclosure(int center_row, int center_column, int entrance_side)
 {
     register int row;
     register int column;
@@ -64,7 +64,7 @@ int transform_map_area(int center_row, int center_column, int entrance_side)
              column <= center_column + 5; ++column) {
             if (position_in_bounds(row, column) &&
                 shared_map_state.grid[row][column].terrain != 8)
-                set_cell_kind(row, column, 3, 0);
+                set_square_kind(row, column, 3, 0);
         }
     }
     for (row = center_row - 4; row <= center_row + 4; ++row) {
@@ -72,15 +72,15 @@ int transform_map_area(int center_row, int center_column, int entrance_side)
              column <= center_column + 4; ++column) {
             if (position_in_bounds(row, column) &&
                 shared_map_state.grid[row][column].terrain != 8)
-                mark_cell_six(row, column, 0);
+                reset_square(row, column, 0);
         }
     }
     if (shared_map_state.dungeon_level == 1) {
         if (entrance_side == 0)
-            populate_terrain_cell(center_row, center_column + 5,
+            place_door(center_row, center_column + 5,
                                 shared_map_state.dungeon_level);
         else
-            populate_terrain_cell(center_row, center_column - 5,
+            place_door(center_row, center_column - 5,
                                 shared_map_state.dungeon_level);
     }
     return 0;

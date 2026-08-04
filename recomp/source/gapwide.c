@@ -35,7 +35,7 @@ struct unnamed_wide_link {
 /* Walk a holder list and unlink every holder whose held creature is
    gone (state 0x80) or whose held item or plain record has been
    released back to its pool (flags word 0x80). */
-int remove_special_unnamed_wide_link(
+int remove_stale_holders(
     struct unnamed_wide_link far * far *head)
 {
     struct unnamed_wide_link far *current;
@@ -54,7 +54,7 @@ int remove_special_unnamed_wide_link(
         if (current->held_record != 0 && current->held_record->flags == 0x80)
             remove = 1;
         if (remove)
-            unlink_wide_link(head, current);
+            recycle_event(head, current);
         current = next;
     }
     return 0;

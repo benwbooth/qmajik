@@ -1,6 +1,6 @@
 /* Structured layout: a lattice of walled buildings, recovered from MAJIK.EXE. */
 
-extern int build_map_border(void);
+extern int wall_the_border(void);
 extern int normalize_map_state_six(void);
 extern int random_below(int limit);
 extern int build_square_map_feature(int row, int column);
@@ -20,7 +20,7 @@ int scatter_small_map_features(void)
     register int row;
     register int column;
 
-    build_map_border();
+    wall_the_border();
     for (row = 0; row < 4; ++row) {
         for (column = 0; column < 9; ++column) {
             if (random_below(10) < 6 && column <= 7) {

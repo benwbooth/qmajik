@@ -74,9 +74,9 @@ struct shared_actor_state {
 extern void apply_update_values(int kind, int variant, int level,
                                 int count, int row, int column);
 #endif
-extern int actor_minimum_value();
+extern int pace_after_effects();
 extern int random_below(int limit);
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 
 /* Respawn-effect handler: stocks kind-2 creatures at the effect's
    magnitude level, count taken from the population census.  A non-hero
@@ -88,9 +88,9 @@ int update_focused_actor(struct update_record far *record,
     apply_update_values(2, -1, record->magnitude, -1, row, column);
     if (shared_actor_state.acting_creature != shared_actor_state.hero) {
         shared_actor_state.acting_creature->stored_moves +=
-            actor_minimum_value(shared_actor_state.acting_creature);
+            pace_after_effects(shared_actor_state.acting_creature);
         if (random_below(0x14) < 5)
-            remove_actor_effect_chain(shared_actor_state.acting_creature,
+            detach_and_free_effect(shared_actor_state.acting_creature,
                                       record);
     }
     return 1;

@@ -140,7 +140,7 @@
           "meaning": "linker-selected reference to _actor_observes_position",
           "mz_relocation": true,
           "public_offset": 159,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 979,
@@ -334,7 +334,7 @@
           "meaning": "linker-selected reference to _focus_actor_value",
           "mz_relocation": true,
           "public_offset": 345,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 16471,
@@ -486,7 +486,7 @@
           "meaning": "linker-selected reference to _actor_observes_position",
           "mz_relocation": true,
           "public_offset": 159,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 979,
@@ -680,7 +680,7 @@
           "meaning": "linker-selected reference to _focus_actor_value",
           "mz_relocation": true,
           "public_offset": 345,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 16471,
@@ -832,7 +832,7 @@
           "meaning": "linker-selected reference to _actor_observes_position",
           "mz_relocation": true,
           "public_offset": 159,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 979,
@@ -1026,7 +1026,7 @@
           "meaning": "linker-selected reference to _focus_actor_value",
           "mz_relocation": true,
           "public_offset": 345,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 16471,

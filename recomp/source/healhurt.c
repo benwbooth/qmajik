@@ -83,7 +83,7 @@ struct shared_actor_state_record {
 #define shared_actor_state \
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int write_message_line();
-extern int add_random_rolls(int count, int sides, int bonus);
+extern int roll_dice_total(int count, int sides, int bonus);
 extern void far *destroy_actor();
 extern int draw_hit_points(struct actor_record far *actor);
 
@@ -103,7 +103,7 @@ int apply_healing_or_pain(struct actor_record far *actor,
         actor->actor_kind == 6 || actor->actor_kind == 9) {
         write_message_line(pain_message);
         actor->status->hit_points -=
-            add_random_rolls(1, effect->amount / 6 + 1, 6);
+            roll_dice_total(1, effect->amount / 6 + 1, 6);
         if (actor->status->hit_points < 0)
             destroy_actor(actor);
     } else {

@@ -84,19 +84,19 @@ extern struct eat_item far *notify_matching_items(
     struct eat_actor far *actor, unsigned int primary_mask,
     unsigned int secondary_mask);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 #endif
 extern int unlink_actor_node(void far *actor, void far *item);
-extern int visit_action_nodes(void far *records, int kind, void far *owner);
+extern int any_effect_handles(void far *records, int kind, void far *owner);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern char far *format_item_display_name(void far *item);
 #endif
 extern int write_message_line(char far *message);
-extern int release_pooled_chain(struct eat_item far *item);
+extern int release_item_chain(struct eat_item far *item);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern int actor_minimum_value(void far *actor);
+extern int pace_after_effects(void far *actor);
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_C172
@@ -124,7 +124,7 @@ int action_e_upper(struct eat_actor far *actor)
         clear_screen_entries();
         item = notify_matching_items(actor, 0x4000, 0);
         if (item != 0) {
-            record = find_record_by_key_8(item->effects, 10);
+            record = find_record_by_kind(item->effects, 10);
             if (record == 0 || record->quantity == 1) {
                 if (actor->hands->right_hand != item &&
                     actor->hands->left_hand != item) {
@@ -136,23 +136,23 @@ int action_e_upper(struct eat_actor far *actor)
                     actor->hands->right_hand = 0;
                 if (actor->hands->left_hand == item)
                     actor->hands->left_hand = 0;
-                visit_action_nodes(item->effects, 0x3ff, item);
-                visit_action_nodes(item->effects, 0x41c, item);
+                any_effect_handles(item->effects, 0x3ff, item);
+                any_effect_handles(item->effects, 0x41c, item);
                 strcpy(message_buffer, eat_prefix);
                 strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
-                release_pooled_chain(item);
+                release_item_chain(item);
             } else {
                 --record->quantity;
-                visit_action_nodes(item->effects, 0x3ff, item);
-                visit_action_nodes(item->effects, 0x41c, item);
+                any_effect_handles(item->effects, 0x3ff, item);
+                any_effect_handles(item->effects, 0x41c, item);
                 strcpy(message_buffer, eat_prefix);
                 strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
             }
-            actor->stored_moves += actor_minimum_value(actor);
+            actor->stored_moves += pace_after_effects(actor);
             return 1;
         }
     } else {

@@ -10,7 +10,7 @@ struct shared_panel_record {
     int dungeon_level;          /* +0x120: "DunLev %d" */
 };
 
-/* Display setup block view (display_mode - 0x971 = 0x5_1940, catalog 12). */
+/* Display setup block view (video_class - 0x971 = 0x5_1940, catalog 12). */
 struct display_constants_record {
     char before_panel_gap[0x0e];
     int panel_gap;              /* +0x0e (0x5_194E): squares between view and panel */
@@ -22,15 +22,15 @@ struct display_constants_record {
     int char_height;            /* +0x9a9 (0x5_22E9) */
 };
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern char far shared_message_buffer[];
 #define shared_panel \
     (*(struct shared_panel_record far *)QMAJIK_GAME_DATA_BASE)
 #define display_constants                                      \
     (*(struct display_constants_record far *)                  \
-          ((unsigned char far *)&display_mode - 2417U))
+          ((unsigned char far *)&video_class - 2417U))
 #define message_buffer shared_message_buffer
-extern void draw_repeated_cell(int column, int count);
+extern void draw_image_run(int column, int count);
 extern void moveto(int x, int y);
 extern void sprintf(char far *destination, char far *format, ...);
 extern void draw_game_text(int color, char far *message);
@@ -46,7 +46,7 @@ static char dungeon_level_format[] = "DunLev %d";
    the view height, scaled by the square step across. */
 int draw_dungeon_level_heading(void)
 {
-    draw_repeated_cell(shared_panel.view_height +
+    draw_image_run(shared_panel.view_height +
                          display_constants.panel_gap,
                      1);
     moveto((shared_panel.view_height +

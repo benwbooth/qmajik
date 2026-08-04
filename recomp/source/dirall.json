@@ -30,7 +30,7 @@
       ]
     },
     {
-      "public": "_choose_unnamed_direction",
+      "public": "_choose_direction_away",
       "image_offset": 19425,
       "expected_fixups": [
         {

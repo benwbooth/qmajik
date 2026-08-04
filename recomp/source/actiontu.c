@@ -111,16 +111,16 @@ extern int clear_screen_entries(void);
 extern int draw_actor_inventory();
 extern void far *select_menu_list_record();
 extern int write_message_line(char far *text);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int show_generic_fatal_message(int first, int second);
-extern int visit_chained_owner_actions();
-extern int visit_action_nodes();
+extern int run_tag_items();
+extern int any_effect_handles();
 extern int insert_inventory_chain();
 extern int play_sound_effect();
 extern int strcpy();
 extern int strcat();
 extern char far *format_item_display_name();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define takeoff_prompt ((char near *)&nd005 + 5951)
@@ -185,7 +185,7 @@ selected_item:
         while (chain_cursor != 0) {
             chain_cursor->row = actor->row;
             chain_cursor->column = actor->column;
-            if (find_record_by_key_8(chain_cursor->effects, 0x80) != 0) {
+            if (find_record_by_kind(chain_cursor->effects, 0x80) != 0) {
                 show_generic_fatal_message(0, 0);
                 goto finished;
             }
@@ -194,7 +194,7 @@ selected_item:
             else
                 chain_cursor = 0;
         }
-        if (visit_chained_owner_actions(selected, 0x3ea) != 0)
+        if (run_tag_items(selected, 0x3ea) != 0)
             goto finished;
     }
 
@@ -202,7 +202,7 @@ selected_item:
     kind_entry = &definition_groups[selected->item_class][selected->kind];
     descriptor = &kind_entry->descriptors[selected->variant];
     if ((descriptor->flags & 0x4000) != 0) {
-        if (visit_action_nodes(selected->effects, 0x3ea,
+        if (any_effect_handles(selected->effects, 0x3ea,
                                selected) != 0)
             goto finished;
         if ((selected->flags & 1) == 0)
@@ -223,7 +223,7 @@ selected_item:
 
     selected->row = actor->row;
     selected->column = actor->column;
-    visit_chained_owner_actions(selected, 0x3f0);
+    run_tag_items(selected, 0x3f0);
     insert_inventory_chain(actor, selected);
     play_sound_effect(0);
     strcpy(message_buffer, takeoff_prefix);
@@ -231,7 +231,7 @@ selected_item:
     write_message_line(message_buffer);
 
 finished:
-    actor->action_count += actor_minimum_value(actor);
+    actor->action_count += pace_after_effects(actor);
     return 1;
 }
 

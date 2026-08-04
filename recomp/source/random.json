@@ -36,7 +36,7 @@
       ]
     },
     {
-      "public": "_random_centered",
+      "public": "_centred_roll",
       "image_offset": 31373,
       "expected_fixups": [
         {

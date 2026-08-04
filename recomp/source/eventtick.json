@@ -505,7 +505,7 @@
           "meaning": "linker-selected reference to _update_actor",
           "mz_relocation": true,
           "public_offset": 643,
-          "target_name": "_process_all_stages"
+          "target_name": "_refresh_creature_panel"
         },
         {
           "executable_value_le": 64,
@@ -619,7 +619,7 @@
           "meaning": "linker-selected reference to _find_spatial_record",
           "mz_relocation": true,
           "public_offset": 797,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 16471,
@@ -647,7 +647,7 @@
           "meaning": "linker-selected reference to _remove_spatial_record",
           "mz_relocation": true,
           "public_offset": 834,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 64,
@@ -687,7 +687,7 @@
           "meaning": "linker-selected reference to _create_map_record",
           "mz_relocation": true,
           "public_offset": 912,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 16471,
@@ -771,7 +771,7 @@
           "meaning": "linker-selected reference to _release_map_record",
           "mz_relocation": true,
           "public_offset": 1042,
-          "target_name": "_recycle_node_chain"
+          "target_name": "_free_record_chain"
         },
         {
           "executable_value_le": 122553715,
@@ -895,7 +895,7 @@
           "meaning": "linker-selected reference to _update_actor",
           "mz_relocation": true,
           "public_offset": 1198,
-          "target_name": "_process_all_stages"
+          "target_name": "_refresh_creature_panel"
         },
         {
           "executable_value_le": 64,
@@ -977,7 +977,7 @@
           "meaning": "linker-selected reference to _alter_actor_stat",
           "mz_relocation": true,
           "public_offset": 1319,
-          "target_name": "_create_random_records"
+          "target_name": "_drop_hoard"
         },
         {
           "executable_value_le": 409,
@@ -1043,7 +1043,7 @@
           "meaning": "linker-selected reference to _create_map_record",
           "mz_relocation": true,
           "public_offset": 1422,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 16471,
@@ -1078,7 +1078,7 @@
           "meaning": "linker-selected reference to _release_map_record",
           "mz_relocation": true,
           "public_offset": 1467,
-          "target_name": "_recycle_node_chain"
+          "target_name": "_free_record_chain"
         },
         {
           "executable_value_le": 64,
@@ -1118,7 +1118,7 @@
           "meaning": "linker-selected reference to _allocate_actor",
           "mz_relocation": true,
           "public_offset": 1539,
-          "target_name": "_create_class_object"
+          "target_name": "_create_creature"
         },
         {
           "executable_value_le": 16471,
@@ -1365,7 +1365,7 @@
           "meaning": "linker-selected reference to _allocate_actor",
           "mz_relocation": true,
           "public_offset": 1981,
-          "target_name": "_create_class_object"
+          "target_name": "_create_creature"
         },
         {
           "executable_value_le": 16471,
@@ -1488,7 +1488,7 @@
         }
       ],
       "image_offset": 240986,
-      "public": "_advance_timed_world_events"
+      "public": "_deity_favor_tick"
     }
   ],
   "schema": 1,

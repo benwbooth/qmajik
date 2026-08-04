@@ -113,7 +113,7 @@
         }
       ],
       "image_offset": 57901,
-      "public": "_count_threshold_records"
+      "public": "_count_rank_entries_within"
     },
     {
       "expected_fixups": [
@@ -125,7 +125,7 @@
         }
       ],
       "image_offset": 210697,
-      "public": "_select_record_mode"
+      "public": "_set_record_state"
     },
     {
       "expected_fixups": [

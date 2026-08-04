@@ -150,15 +150,15 @@ struct parley_shared_state {
 
 /*
  * View of the display setup block at 0x5_1940 (catalog section 12),
- * anchored below the video-class byte the code calls display_mode.
+ * anchored below the video-class byte the code calls video_class.
  */
 struct parley_display_constants {
     char display_setup_head[0x98b];     /* glyph remap, layer table, view frame ... */
-    int cell_width;                     /* +0x98b: pixel step across per square (0x5_22CB) */
+    int step_across;                     /* +0x98b: pixel step across per square (0x5_22CB) */
     char message_metrics[0x10];         /* +0x98d: message x, char width, ring/inner colours */
     int text_color;                     /* +0x99d: text colour (0x5_22DD) */
     char more_colour_words[4];          /* +0x99f: second/step colour words */
-    int cell_height;                    /* +0x9a3: pixel step down per square/menu row (0x5_22E3) */
+    int step_down;                    /* +0x9a3: pixel step down per square/menu row (0x5_22E3) */
 };
 
 #ifdef QMAJIK_C284_TRANSLATION_UNIT
@@ -172,9 +172,9 @@ struct parley_display_constants {
    places at 0x4_4C67, section 7). */
 #define definition_groups \
     ((struct parley_definition far * far *)(&nd003a + 16765U))
-/* The master variant table (0x4_CA50), addressed off type_data_tail. */
+/* The master variant table (0x4_CA50), addressed off master_variant_table_end. */
 #define spell_definitions \
-    ((struct parley_spell_definition far *)(&type_data_tail - 4257U))
+    ((struct parley_spell_definition far *)(&master_variant_table_end - 4257U))
 #define special_shared \
     (*(struct parley_shared_state far *)QMAJIK_GAME_DATA_BASE)
 typedef struct parley_actor far * far *parley_actor_table;
@@ -182,13 +182,13 @@ typedef struct parley_record far * far *parley_field_table;
 /* +4 / +8 are the creature and record list tables at 0x4_0ACE and
    0x4_0AD2 (catalog section 9). */
 #define special_actor_lists \
-    (*(parley_actor_table far *)(&actor_detach_error + 4U))
+    (*(parley_actor_table far *)(&floor_list_table + 4U))
 #define special_field_lists \
-    (*(parley_field_table far *)(&actor_detach_error + 8U))
-/* display_mode is the video-class byte at 0x5_22B1 (catalog 12). */
+    (*(parley_field_table far *)(&floor_list_table + 8U))
+/* video_class is the video-class byte at 0x5_22B1 (catalog 12). */
 #define display_constants \
     (*(struct parley_display_constants far *) \
-         ((unsigned char far *)&display_mode - 2417U))
+         ((unsigned char far *)&video_class - 2417U))
 #define message_buffer ((char far *)shared_message_buffer)
 #else
 extern struct parley_definition far spellbook_definition;
@@ -206,12 +206,12 @@ extern int write_message_line();
 extern int random_below(int upper);
 extern int strcpy();
 extern int strcat();
-extern void far *add_actor_record();
+extern void far *attach_item_effect();
 extern int play_sound_effect();
 extern int remove_parley_actor(struct parley_actor far *actor);
 extern int pick_map_target(struct parley_actor far *actor,
                            int far *row, int far *column);
-extern void far *create_at_head_8();
+extern void far *prepend_effect_record();
 extern int copy_visible_terrain(int window);
 extern int clear_screen_rows(int window);
 extern int redraw_screen_rows(int window);
@@ -223,15 +223,15 @@ extern unsigned int read_key_code(void);
 extern int read_and_echo_key(void);
 extern char far *show_random_rumor(void);
 extern int give_parley_change(struct parley_actor far *actor, int amount);
-extern int remove_actor_effect_chain(struct parley_actor far *actor,
+extern int detach_and_free_effect(struct parley_actor far *actor,
                                      struct parley_record far *record);
-extern int place_map_object(int row, int column,
+extern int place_on_map(int row, int column,
                             struct parley_item far *item);
 extern int add_object_chain_to_cell(int row, int column,
                                     struct parley_item far *item);
 extern void far *remove_actor_record(struct parley_item far *item,
                                      void far *announce_source);
-extern void far *create_word_record();
+extern void far *make_record();
 extern int insert_node_after();
 extern int create_event_record(
     int zero, struct parley_actor far *actor, int second_zero,
@@ -511,7 +511,7 @@ int action_h(struct parley_actor far *actor)
         write_message_line(parley_refused);
         goto failed;
     }
-    if (find_record_by_key_8(
+    if (find_record_by_kind(
             special_field_lists[
                 special_shared.map[actor->row][actor->column].fields],
             0x98) != 0) {
@@ -525,7 +525,7 @@ int action_h(struct parley_actor far *actor)
         action_count = 5;
 
     if ((temper_record =
-             find_record_by_key_8(target->effects, 0x6d)) != 0)
+             find_record_by_kind(target->effects, 0x6d)) != 0)
         disposition = temper_record->magnitude;
     else
         disposition = 5;
@@ -534,9 +534,9 @@ int action_h(struct parley_actor far *actor)
         write_message_line(parley_angry);
         if (disposition == 0)
             target->quarry = actor;
-        actor->stored_moves += actor_minimum_value(actor);
+        actor->stored_moves += pace_after_effects(actor);
         if (temper_record == 0)
-            create_at_head_8(target, 0x6d, 0, disposition, 0, 0);
+            prepend_effect_record(target, 0x6d, 0, disposition, 0, 0);
         else
             temper_record->magnitude = disposition;
         goto succeeded;
@@ -554,8 +554,8 @@ int action_h(struct parley_actor far *actor)
     item_value = 0;
 parley_menu:
     clear_screen_rows(0x10);
-    moveto(display_constants.cell_width,
-           display_constants.cell_height);
+    moveto(display_constants.step_across,
+           display_constants.step_down);
     sprintf(message_buffer, parley_title);
     draw_game_text(display_constants.text_color, message_buffer);
     play_sound_effect(0x10);
@@ -566,9 +566,9 @@ parley_menu:
     index = 0;
     while (index < action_count) {
         moveto(
-            display_constants.cell_width,
-            (index + 2) * display_constants.cell_height +
-                display_constants.cell_height);
+            display_constants.step_across,
+            (index + 2) * display_constants.step_down +
+                display_constants.step_down);
         sprintf(message_buffer, actions[index]);
         draw_game_text(display_constants.text_color, message_buffer);
         ++index;
@@ -580,12 +580,12 @@ parley_menu:
         strcat(message_buffer, parley_breaks_off);
         if (disposition < 1) {
             target->modes &= 0xfe;
-            select_record_mode(target, 1);
+            set_record_state(target, 1);
             target->quarry = actor;
             strcat(message_buffer, parley_attacks);
         }
         if (temper_record == 0)
-            create_at_head_8(target, 0x6d, 0, disposition, 0, 0);
+            prepend_effect_record(target, 0x6d, 0, disposition, 0, 0);
         write_message_line(message_buffer);
         write_message_line(parley_continue);
         read_and_echo_key();
@@ -594,7 +594,7 @@ parley_menu:
         goto continue_parley;
 
 spend_turn:
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     goto succeeded;
 
 continue_parley:
@@ -605,13 +605,13 @@ continue_parley:
     switch (key) {
     case 0x1b:
         redraw_screen_rows(0x10);
-        actor->stored_moves += actor_minimum_value(actor);
-        record = find_record_by_key_8(target->effects, 0x84);
+        actor->stored_moves += pace_after_effects(actor);
+        record = find_record_by_kind(target->effects, 0x84);
         if (record == 0)
             goto succeeded;
         give_parley_change(actor, record->magnitude);
         write_message_line(parley_change);
-        remove_actor_effect_chain(target, record);
+        detach_and_free_effect(target, record);
         goto succeeded;
 
     case 'i':
@@ -631,16 +631,16 @@ continue_parley:
             disposition = 0;
             if (temper_record == 0) {
 create_hostile_record:
-                create_at_head_8(target, 0x6d, 0, disposition, 0, 0);
+                prepend_effect_record(target, 0x6d, 0, disposition, 0, 0);
                 goto make_hostile;
             }
             goto update_hostile_record;
         }
         write_message_line(parley_free_attack);
-        target->stored_moves += actor_minimum_value(target);
+        target->stored_moves += pace_after_effects(target);
         disposition = 1;
         if (temper_record == 0)
-            create_at_head_8(target, 0x6d, 0, disposition, 0, 0);
+            prepend_effect_record(target, 0x6d, 0, disposition, 0, 0);
         else
             temper_record->magnitude = disposition;
         redraw_screen_rows(0x10);
@@ -698,7 +698,7 @@ update_hostile_record:
                 temper_record->magnitude = disposition;
 make_hostile:
                 target->quarry = actor;
-                actor->stored_moves += actor_minimum_value(actor);
+                actor->stored_moves += pace_after_effects(actor);
                 redraw_screen_rows(0x10);
 succeeded:
                 return 1;
@@ -723,11 +723,11 @@ succeeded:
             goto parley_menu;
         }
         if (actor->hands->primary == selected &&
-            visit_action_nodes(actor->hands->primary->effects,
+            any_effect_handles(actor->hands->primary->effects,
                                0x3eb, actor) != 0)
             goto parley_menu;
         if (actor->hands->secondary == selected &&
-            visit_action_nodes(actor->hands->secondary->effects,
+            any_effect_handles(actor->hands->secondary->effects,
                                0x3eb, actor) != 0)
             goto parley_menu;
 
@@ -751,7 +751,7 @@ succeeded:
         definition = definition_groups[selected->class] + selected->kind;
         descriptor = definition->descriptors + selected->variant;
         item_value += descriptor->value;
-        if ((record = find_record_by_key_8(
+        if ((record = find_record_by_kind(
                  selected->effects, 0x80)) != 0) {
             remove_actor_record(selected, (void far *)1);
 decrement_disposition_twice:
@@ -786,9 +786,9 @@ decrement_disposition_twice:
         write_message_line(parley_join);
         target->owner = actor;
         target->quarry = 0;
-        position_record = create_at_head_8(
+        position_record = prepend_effect_record(
             target, 0x58, 0, 1, 0x414, 0x94);
-        record = create_word_record(0x59, 0, 0x190, 0x3fe, 0x76);
+        record = make_record(0x59, 0, 0x190, 0x3fe, 0x76);
         insert_node_after(position_record, record);
         if (difference < -5)
             sufficient = 6000;
@@ -865,7 +865,7 @@ show_buy_price:
         }
         if (answer != 'y')
             goto parley_menu;
-        record = find_record_by_key_8(target->effects, 0x84);
+        record = find_record_by_kind(target->effects, 0x84);
         if (record != 0) {
             if (record->magnitude - item_value < 0) {
                 write_message_line(parley_not_enough_credit);
@@ -893,7 +893,7 @@ show_buy_price:
             if (descriptor->value == 0)
                 goto show_sell_price;
             item_value += descriptor->value + selected->level * 50;
-            record = find_record_by_key_8(selected->effects, 10);
+            record = find_record_by_kind(selected->effects, 10);
             if (record != 0)
                 item_value *= record->magnitude;
             record = selected->effects;
@@ -906,7 +906,7 @@ show_buy_price:
             }
         } else {
             item_value += descriptor->value;
-            record = find_record_by_key_8(selected->effects, 10);
+            record = find_record_by_kind(selected->effects, 10);
             if (record != 0)
                 item_value *= record->magnitude;
         }
@@ -924,9 +924,9 @@ show_sell_price:
             write_message_line(parley_own_stock);
             goto decrement_disposition;
         }
-        record = find_record_by_key_8(target->effects, 0x84);
+        record = find_record_by_kind(target->effects, 0x84);
         if (record == 0)
-            record = create_at_head_8(target, 0x84, 0, 0, 0, 0);
+            record = prepend_effect_record(target, 0x84, 0, 0, 0, 0);
         record->magnitude += item_value / 2 + 1;
         if (actor->hands->primary == selected)
             actor->hands->primary = 0;
@@ -935,19 +935,19 @@ show_sell_price:
         else
             unlink_actor_node(actor, selected);
         selected->flags |= 4;
-        place_map_object(actor->row, actor->column, selected);
+        place_on_map(actor->row, actor->column, selected);
         write_message_line(parley_business);
         goto parley_menu;
 
     case 'c':
         if (action_count < 8)
             goto parley_menu;
-        record = find_record_by_key_8(target->effects, 0x84);
+        record = find_record_by_kind(target->effects, 0x84);
         while (record != 0) {
             if (record->handler == 0)
                 break;
             record = record->next;
-            record = find_record_by_key_8(record, 0x84);
+            record = find_record_by_kind(record, 0x84);
         }
         if (record != 0) {
             strcpy(message_buffer, parley_credit_prefix);
@@ -1065,7 +1065,7 @@ missing_book:
         return 0;
     }
 
-    if (find_record_by_key_8(item->effects, *spells | 0x8000) != 0) {
+    if (find_record_by_kind(item->effects, *spells | 0x8000) != 0) {
         write_message_line(already_has_spell);
         return 0;
     }
@@ -1074,7 +1074,7 @@ missing_book:
     strcpy(message_buffer, give_spell_prefix);
     strcat(message_buffer, spell_definitions[*spells].name);
     write_message_line(message_buffer);
-    add_actor_record(item, *spells | 0x8000,
+    attach_item_effect(item, *spells | 0x8000,
                      spell_definitions[*spells].strength,
                      spell_definitions[*spells].level, 0x417,
                      spell_definitions[*spells].handler);

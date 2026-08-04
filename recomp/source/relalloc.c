@@ -11,7 +11,7 @@ char saved_bundle_overflow_message[] = "fe1";
    pointers, 64 bytes): reuse the newest entry of the saved-bundle
    stack when one is parked there, otherwise take fresh pool bytes
    ("get_equip1" on exhaustion). */
-void far * far *allocate_pointer_bundle(void)
+void far * far *allocate_equipment_slots(void)
 {
     void far * far *result;
     void far * far *bundle;

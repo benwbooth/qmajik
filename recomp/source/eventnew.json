@@ -12,7 +12,7 @@
         {"public_offset": 8, "executable_value_le": 16471, "mz_relocation": true, "meaning": "game data-segment base"},
         {"public_offset": 13, "executable_value_le": 69019561, "mz_relocation": true, "meaning": "same-module event-record allocator call"},
         {"public_offset": 24, "executable_value_le": 286, "mz_relocation": false, "meaning": "current-tick data offset"},
-        {"public_offset": 104, "executable_value_le": 69019475, "mz_relocation": true, "target_name": "_prepend_link", "meaning": "far list-prepend call"}
+        {"public_offset": 104, "executable_value_le": 69019475, "mz_relocation": true, "target_name": "_enqueue_event", "meaning": "far list-prepend call"}
       ]
     },
     {

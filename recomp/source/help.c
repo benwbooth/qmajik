@@ -6,13 +6,13 @@
 
 /* Presentation-context metrics (recomp/NAMING-catalog.md section 12). */
 #define help_step_down \
-    (*(int far *)((unsigned char far *)&display_mode + 50U))  /* 0x522E3 */
+    (*(int far *)((unsigned char far *)&video_class + 50U))  /* 0x522E3 */
 #define help_char_width \
-    (*(int far *)((unsigned char far *)&display_mode + 34U))  /* 0x522D5 */
+    (*(int far *)((unsigned char far *)&video_class + 34U))  /* 0x522D5 */
 #define help_text_color \
-    (*(int far *)((unsigned char far *)&display_mode + 44U))  /* 0x522DD */
+    (*(int far *)((unsigned char far *)&video_class + 44U))  /* 0x522DD */
 #define help_char_height \
-    (*(int far *)((unsigned char far *)&display_mode + 56U))  /* 0x522E9 */
+    (*(int far *)((unsigned char far *)&video_class + 56U))  /* 0x522E9 */
 
 #ifdef QMAJIK_NATIVE_DATA_C041
 #define help_view_top (*(int near *)QMAJIK_ND000_ADDRESS(276))
@@ -67,7 +67,7 @@ int unused;
     cleardevice();
     draw_layered_viewport_border();
     redraw_map_viewport(help_view_top, help_view_left, 1);
-    process_all_stages(help_hero);
+    refresh_creature_panel(help_hero);
     draw_dungeon_level_heading();
     return 0;
 }

@@ -73,7 +73,7 @@ struct object_node far * far *object_groups;
 #define object_categories \
     ((struct object_category far *)(&nd003a + 16765U))
 
-extern int visit_chained_owner_actions(void far *node, int flags);
+extern int run_tag_items(void far *node, int flags);
 extern int report_cell_group_failure(char far *message);
 
 char object_head_error[] = "lmi1";
@@ -93,7 +93,7 @@ int detach_object_chain(struct object_node far *record)
     struct object_definition far *definition;
 
     object_display[record->row].cells[record->column].flags |= 1;
-    visit_chained_owner_actions(record, 0x3ee);
+    run_tag_items(record, 0x3ee);
     cursor = object_groups[
         object_grid[record->row].cells[record->column].floor_list];
     if (cursor == 0)

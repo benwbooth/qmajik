@@ -63,11 +63,11 @@ struct chase_row {
 
 extern int object_ai_turn();
 #ifdef QMAJIK_FREE_ACTOR_TRANSLATION_UNIT
-#define perform_distant_chase(actor, order)                              \
+#define release_strayed_follower(actor, order)                              \
     release_bound_actor((struct actor_record far *)(actor),             \
                         (struct effect_record far *)(order))
 #else
-extern void perform_distant_chase(struct chase_actor far *actor,
+extern void release_strayed_follower(struct chase_actor far *actor,
                                   struct chase_order far *order);
 #endif
 extern long find_visible_actor(int first_row, int first_column,
@@ -84,9 +84,9 @@ extern int direction_from_delta(int row_difference,
     (*(struct chase_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 typedef struct chase_actor far *chase_actor_pointer;
 typedef chase_actor_pointer far *chase_actor_table;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define chase_actor_groups \
-    (*(chase_actor_table *)(&actor_detach_error + 4U))
+    (*(chase_actor_table *)(&floor_list_table + 4U))
 extern char far shared_message_buffer[];
 #define chase_message shared_message_buffer
 
@@ -94,13 +94,13 @@ char chase_flinch_format[] = "the %s yells that he needs a target!";
 char chase_missing_actor[] = "can't see 'em boss!";
 
 /* One turn of a tamed follower: break the bond when it has strayed
-   more than fifteen squares from its owner (perform_distant_chase is
+   more than fifteen squares from its owner (release_strayed_follower is
    release_bound_actor in this translation unit); a hunting follower
    fights its quarry, asking the player for a new one when the quarry
    is gone and its base intelligence reaches ten; otherwise it steps to
    keep the order's standoff distance from its owner. Confusion (a
    kind-0x89 effect) can replace all of that with a random stumble. */
-int choose_chase_action(struct chase_actor far *actor,
+int tamed_follower_turn(struct chase_actor far *actor,
                         struct chase_order far *order)
 {
     int row;
@@ -114,13 +114,13 @@ int choose_chase_action(struct chase_actor far *actor,
     column_pointer = &column;
     row = column = 0;
 
-    if (find_record_by_key_8(actor->effects, 0x89) == 0 ||
+    if (find_record_by_kind(actor->effects, 0x89) == 0 ||
         choose_random_action(actor, order) != 0) {
         if ((actor->row - actor->owner->row) *
                 (actor->row - actor->owner->row) +
             (actor->column - actor->owner->column) *
                 (actor->column - actor->owner->column) > 225) {
-            perform_distant_chase(actor, order);
+            release_strayed_follower(actor, order);
             goto default_action;
         }
         if ((actor->state_flags & 1) != 0) {

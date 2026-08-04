@@ -19,8 +19,8 @@
           "public_offset": 21,
           "executable_value_le": 735453751,
           "mz_relocation": true,
-          "target_name": "_actor_minimum_value",
-          "meaning": "linker-selected reference to _actor_minimum_value"
+          "target_name": "_pace_after_effects",
+          "meaning": "linker-selected reference to _pace_after_effects"
         },
         {
           "public_offset": 35,
@@ -103,15 +103,15 @@
           "public_offset": 208,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
-          "meaning": "linker-selected reference to _find_record_by_key_8"
+          "target_name": "_find_record_by_kind",
+          "meaning": "linker-selected reference to _find_record_by_kind"
         },
         {
           "public_offset": 245,
           "executable_value_le": 69018913,
           "mz_relocation": true,
-          "target_name": "_create_at_head_8",
-          "meaning": "linker-selected reference to _create_at_head_8"
+          "target_name": "_prepend_effect_record",
+          "meaning": "linker-selected reference to _prepend_effect_record"
         },
         {
           "public_offset": 254,
@@ -130,8 +130,8 @@
           "public_offset": 283,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
-          "meaning": "linker-selected reference to _find_record_by_key_8"
+          "target_name": "_find_record_by_kind",
+          "meaning": "linker-selected reference to _find_record_by_kind"
         },
         {
           "public_offset": 306,
@@ -371,8 +371,8 @@
           "public_offset": 717,
           "executable_value_le": 69020194,
           "mz_relocation": true,
-          "target_name": "_remove_actor_effect_chain",
-          "meaning": "linker-selected reference to _remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect",
+          "meaning": "linker-selected reference to _detach_and_free_effect"
         },
         {
           "public_offset": 725,
@@ -392,8 +392,8 @@
           "public_offset": 768,
           "executable_value_le": 793854457,
           "mz_relocation": true,
-          "target_name": "_select_record_mode",
-          "meaning": "linker-selected reference to _select_record_mode"
+          "target_name": "_set_record_state",
+          "meaning": "linker-selected reference to _set_record_state"
         },
         {
           "public_offset": 776,
@@ -490,12 +490,12 @@
           "public_offset": 958,
           "executable_value_le": 69020194,
           "mz_relocation": true,
-          "target_name": "_remove_actor_effect_chain",
-          "meaning": "linker-selected reference to _remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect",
+          "meaning": "linker-selected reference to _detach_and_free_effect"
         }
       ],
       "image_offset": 167247,
-      "public": "_update_actor_tracking"
+      "public": "_shopkeeper_track_customer"
     }
   ],
   "schema": 1,

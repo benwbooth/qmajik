@@ -381,7 +381,7 @@
         }
       ],
       "image_offset": 50611,
-      "public": "_adjacent_cell_matches"
+      "public": "_matching_cell_near_step"
     }
   ],
   "schema": 1,

@@ -90,14 +90,14 @@ extern char far shared_message_buffer[];
 extern int __abs__(int value);
 extern int write_message_line(char far *message);
 extern char far *describe_related_owner(void far *actor);
-extern int visit_chained_owner_actions(void far *owner, int kind);
-extern int actor_minimum_value(void far *actor);
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern int run_tag_items(void far *owner, int kind);
+extern int pace_after_effects(void far *actor);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern int unlink_actor_node(void far *actor, void far *item);
 extern void far *clone_object_record(void far *object);
 extern void unlink_node(struct thrown_record far *record);
-extern int recycle_node_chain(void far *record);
-extern int path_reaches_coordinate(void far *actor, int row, int column);
+extern int free_record_chain(void far *record);
+extern int can_see_coordinate(void far *actor, int row, int column);
 extern int sprintf(char far *destination, char far *format, ...);
 extern char far *format_item_display_name(void far *item);
 extern int strcat(char far *destination, char far *source);
@@ -159,15 +159,15 @@ int throw_actor_item(struct throwing_actor far *actor)
         return 0;
 
     if ((actor->hands->right_hand == item &&
-         visit_chained_owner_actions(actor->hands->right_hand, 0x3eb) != 0) ||
+         run_tag_items(actor->hands->right_hand, 0x3eb) != 0) ||
         (actor->hands->left_hand == item &&
          actor->hands->right_hand != item &&
-         visit_chained_owner_actions(actor->hands->left_hand, 0x3eb) != 0)) {
-        actor->stored_moves += actor_minimum_value(actor);
+         run_tag_items(actor->hands->left_hand, 0x3eb) != 0)) {
+        actor->stored_moves += pace_after_effects(actor);
         return 1;
     }
 
-    record = find_record_by_key_8(item->effects, 10);
+    record = find_record_by_kind(item->effects, 10);
     if (record == 0 || record->quantity == 1) {
         if (actor->hands->right_hand != item &&
             actor->hands->left_hand != item)
@@ -189,14 +189,14 @@ int throw_actor_item(struct throwing_actor far *actor)
         result = clone_object_record(item);
         result->row = actor->row;
         result->column = actor->column;
-        record = find_record_by_key_8(result->effects, 10);
+        record = find_record_by_kind(result->effects, 10);
         if (result->effects == record)
             result->effects = record->next;
         unlink_node(record);
-        recycle_node_chain(record);
+        free_record_chain(record);
     }
 
-    if (path_reaches_coordinate(throwing_hero,
+    if (can_see_coordinate(throwing_hero,
                                   actor->row, actor->column) != 0) {
         sprintf(throwing_message_buffer,
                                 throwing_message_format,
@@ -208,7 +208,7 @@ int throw_actor_item(struct throwing_actor far *actor)
 
     create_effect406(actor, result, actor->target->row,
                       actor->target->column);
-    actor->stored_moves += actor_minimum_value(actor) / 2 + 1;
+    actor->stored_moves += pace_after_effects(actor) / 2 + 1;
     return 1;
 }
 

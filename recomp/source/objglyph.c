@@ -123,18 +123,18 @@ struct glyph_screen_state {
 
 #define glyph_shared \
     (*(struct glyph_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char display_mode;
-/* display_mode is the video-class byte at flat 0x522B1; the setup block
+extern unsigned char video_class;
+/* video_class is the video-class byte at flat 0x522B1; the setup block
    starts 2417 bytes before it (0x51940). */
 #define glyph_screen \
     (*(struct glyph_screen_state far *) \
-      ((unsigned char far *)&display_mode - 2417U))
-extern unsigned char actor_detach_error;
-/* &actor_detach_error anchors the list-table region: +0 is the pointer to
+      ((unsigned char far *)&video_class - 2417U))
+extern unsigned char floor_list_table;
+/* &floor_list_table anchors the list-table region: +0 is the pointer to
    the floor-list table (0x40ACA), whose slots head each square's chain of
    lying records. */
 #define glyph_object_groups \
-    (*(struct glyph_object far * far * far *)&actor_detach_error)
+    (*(struct glyph_object far * far * far *)&floor_list_table)
 extern unsigned char nd003a;
 /* Per-class tables of 11-byte kind-glyph entries (pointer table at
    nd003a+16765, just past the terrain glyph entries at nd003a+16578). */

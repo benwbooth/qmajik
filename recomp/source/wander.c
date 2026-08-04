@@ -70,7 +70,7 @@ extern unsigned char nd000a;
 extern int random_below();
 extern int update_actor_awareness(struct actor_record far *actor);
 extern int object_attempt_step();
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 extern int update_actor_rest();
 extern int write_message_line();
 extern int object_attempt_step();
@@ -128,7 +128,7 @@ int update_actor_wandering(struct actor_record far *actor,
         if (actor->leader == 0) {
             result = update_actor_awareness(actor);
             if (result != 0)
-                remove_actor_effect_chain(actor, action);
+                detach_and_free_effect(actor, action);
         }
         update_actor_rest(actor);
     } else {
@@ -163,7 +163,7 @@ direction_ready:
             goto search_directions;
 
 remove_action:
-        remove_actor_effect_chain(actor, action);
+        detach_and_free_effect(actor, action);
         goto finished;
 
 search_directions:

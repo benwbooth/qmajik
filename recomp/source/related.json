@@ -29,14 +29,14 @@
           "public_offset": 37,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
+          "target_name": "_find_record_by_kind",
           "meaning": "far related-record lookup call"
         },
         {
           "public_offset": 65,
           "executable_value_le": 69020194,
           "mz_relocation": true,
-          "target_name": "_remove_actor_effect_chain",
+          "target_name": "_detach_and_free_effect",
           "meaning": "far related-record application call"
         }
       ]

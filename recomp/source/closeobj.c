@@ -81,16 +81,16 @@ extern char far shared_message_buffer[];
     (*(struct close_variant far *)(&nd003a + 16622U))
 #define close_message_buffer shared_message_buffer
 extern int play_sound_effect(int effect);
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern int write_message_line(char far *message);
 extern int detach_and_free_object_run(void far *owner, void far *record);
-extern void far *create_at_head_20(void far *owner, int kind, int strength, int magnitude, int tag, int handler);
-extern void far *create_word_record(int kind, int strength, int magnitude, int tag, int handler);
+extern void far *prepend_contents_record(void far *owner, int kind, int strength, int magnitude, int tag, int handler);
+extern void far *make_record(int kind, int strength, int magnitude, int tag, int handler);
 extern int insert_node_after(void far *position, void far *record);
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern char far *format_item_display_name(void far *item);
-extern int actor_minimum_value(void far *actor);
+extern int pace_after_effects(void far *actor);
 #ifdef QMAJIK_NATIVE_DATA_C172
 #define missing_close_record_message ((char near *)&nd006 + 877)
 #define close_message_prefix ((char near *)&nd006 + 881)
@@ -113,14 +113,14 @@ int close_special_object(struct close_actor far *actor,
     struct close_record far *created;
 
     play_sound_effect(0);
-    record = find_record_by_key_8(object->effects, 0x53);
+    record = find_record_by_kind(object->effects, 0x53);
     if (record == 0) {
         write_message_line(missing_close_record_message);
         goto close_finished;
     }
 
     detach_and_free_object_run(object, record);
-    created = create_at_head_20(object, 0x54, 0, 1, 0, 0);
+    created = prepend_contents_record(object, 0x54, 0, 1, 0, 0);
 
     if (close_kind_tables[object->item_class] + object->kind ==
             &first_door_kind ||
@@ -129,12 +129,12 @@ int close_special_object(struct close_actor far *actor,
         close_kind_tables[object->item_class] + object->kind ==
             &third_door_kind) {
         created->flags = 1;
-        record = create_word_record(0x54, 0, 1, 0x3ed, 0x79);
+        record = make_record(0x54, 0, 1, 0x3ed, 0x79);
         insert_node_after(created, record);
         record->flags = 1;
-        created = create_word_record(0x45c, 0, 1, 0, 0);
+        created = make_record(0x45c, 0, 1, 0, 0);
         insert_node_after(record, created);
-        record = create_word_record(0x91, 0, 0xce, 0x413, 0);
+        record = make_record(0x91, 0, 0xce, 0x413, 0);
         insert_node_after(created, record);
         close_display[object->row][object->column].flags |= 1;
     }
@@ -146,7 +146,7 @@ int close_special_object(struct close_actor far *actor,
     }
 
 close_finished:
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 0;
 }
 

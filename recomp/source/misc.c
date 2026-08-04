@@ -74,7 +74,7 @@ struct threshold_record {
 
 /* Count leading descriptors whose rank passes the gate, up to a cap
    (image 0xE22D; the factory's count_entries_within_rank). */
-int count_threshold_records(struct threshold_record far *record,
+int count_rank_entries_within(struct threshold_record far *record,
                             int threshold, int maximum)
 {
     int count;
@@ -111,7 +111,7 @@ struct mode_record {
 
 /* Select one of the three mutually exclusive low state bits, clearing
    the other two (image 0x33709; catalog SET_STATE). */
-int select_record_mode(struct mode_record far *record, int mode)
+int set_record_state(struct mode_record far *record, int mode)
 {
     switch (mode) {
     case 1:

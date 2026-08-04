@@ -6,7 +6,7 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_choose_unnamed_direction",
+      "public": "_choose_direction_away",
       "image_offset": 19425,
       "expected_fixups": [
         {"public_offset": 10, "executable_value_le": 16471, "mz_relocation": true, "meaning": "module data-segment base"},

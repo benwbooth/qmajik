@@ -68,7 +68,7 @@
         }
       ],
       "image_offset": 85395,
-      "public": "_select_actor_hand_slot"
+      "public": "_select_pin_anchor_slot"
     },
     {
       "expected_fixups": [
@@ -118,7 +118,7 @@
         }
       ],
       "image_offset": 85605,
-      "public": "_find_available_hand_slot"
+      "public": "_find_free_equipment_slot"
     }
   ],
   "schema": 1,

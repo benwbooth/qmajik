@@ -31,17 +31,17 @@
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": true,
           "public_offset": 68,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 14,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": false,
           "public_offset": 75,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 1346,
@@ -105,10 +105,10 @@
         },
         {
           "executable_value_le": 69015379,
-          "meaning": "linker-selected reference to _add_random_rolls",
+          "meaning": "linker-selected reference to _roll_dice_total",
           "mz_relocation": true,
           "public_offset": 170,
-          "target_name": "_add_random_rolls"
+          "target_name": "_roll_dice_total"
         },
         {
           "executable_value_le": 256383563,

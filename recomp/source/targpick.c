@@ -51,7 +51,7 @@ struct display_setup_layout {
     unsigned int step_down;         /* +0x9a3 square's pixel step down (0x5_22E3) */
 };
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern unsigned int option_flash_rate;
 extern int option_dwell_rate;
 #define picker_shared (*(struct picker_shared_state far *)QMAJIK_GAME_DATA_BASE)
@@ -66,8 +66,8 @@ extern int option_dwell_rate;
 #define parked_glyph        picker_shared.parked_glyph
 #define first_cursor_delay  option_flash_rate
 #define second_cursor_delay option_dwell_rate
-#define step_across   (*(unsigned int far *)(&display_mode + 26U))
-#define step_down     (*(unsigned int far *)(&display_mode + 50U))
+#define step_across   (*(unsigned int far *)(&video_class + 26U))
+#define step_down     (*(unsigned int far *)(&video_class + 50U))
 
 #ifdef QMAJIK_NATIVE_DATA_C1BBC
 #define target_prompt ((char near *)&nd007 + 136)

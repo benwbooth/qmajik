@@ -83,7 +83,7 @@
           "meaning": "linker-selected reference to _clear_circle_position",
           "mz_relocation": true,
           "public_offset": 228,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 122561396,
@@ -111,7 +111,7 @@
           "meaning": "linker-selected reference to _clear_circle_position",
           "mz_relocation": true,
           "public_offset": 321,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 122561396,
@@ -139,7 +139,7 @@
           "meaning": "linker-selected reference to _clear_circle_position",
           "mz_relocation": true,
           "public_offset": 414,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 122561396,
@@ -167,7 +167,7 @@
           "meaning": "linker-selected reference to _clear_circle_position",
           "mz_relocation": true,
           "public_offset": 507,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 122561396,
@@ -188,7 +188,7 @@
           "meaning": "linker-selected reference to _mark_circle_position",
           "mz_relocation": true,
           "public_offset": 616,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 122561396,
@@ -209,7 +209,7 @@
           "meaning": "linker-selected reference to _mark_circle_position",
           "mz_relocation": true,
           "public_offset": 682,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 122561396,
@@ -230,7 +230,7 @@
           "meaning": "linker-selected reference to _mark_circle_position",
           "mz_relocation": true,
           "public_offset": 748,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 122561396,
@@ -251,11 +251,11 @@
           "meaning": "linker-selected reference to _mark_circle_position",
           "mz_relocation": true,
           "public_offset": 814,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         }
       ],
       "image_offset": 32867,
-      "public": "_update_variable_circle"
+      "public": "_blast_wide_circle"
     }
   ],
   "schema": 1,

@@ -19,8 +19,8 @@ struct cleanup_node {
     void far *contents;         /* +0x14: the list hanging beneath the record */
 };
 
-extern int recycle_node_chain();
-extern int release_pooled_chain();
+extern int free_record_chain();
+extern int release_item_chain();
 
 /* Unlink a record from its list, recycle everything hanging beneath it,
    then release the record itself to the pool. */
@@ -30,8 +30,8 @@ int unlink_and_recycle_record(struct cleanup_node far *record)
         record->previous->next = record->next;
     if (record->next != 0)
         record->next->previous = record->previous;
-    recycle_node_chain(record->contents);
-    release_pooled_chain(record);
+    free_record_chain(record->contents);
+    release_item_chain(record);
     return 0;
 }
 
@@ -107,7 +107,7 @@ int unlink_and_recycle_record(struct cleanup_node far *record)
 #include "acti.c"
 #include "actionpu.c"
 #include "receq.c"
-#define inventory_items_match records_are_different
+#define inventory_items_match items_do_not_stack
 #include "invadd.c"
 #undef inventory_items_match
 #include "gappack.c"

@@ -24,13 +24,13 @@
           "public_offset": 25,
           "executable_value_le": 183831088,
           "mz_relocation": true,
-          "target_name": "_set_cell_state",
+          "target_name": "_mark_square",
           "meaning": "far cell-clearing call"
         }
       ]
     },
     {
-      "public": "_build_map_border",
+      "public": "_wall_the_border",
       "image_offset": 38854,
       "expected_fixups": [
         {
@@ -57,7 +57,7 @@
           "public_offset": 33,
           "executable_value_le": 183831294,
           "mz_relocation": true,
-          "target_name": "_set_cell_kind",
+          "target_name": "_set_square_kind",
           "meaning": "first left-edge far call"
         },
         {
@@ -78,7 +78,7 @@
           "public_offset": 60,
           "executable_value_le": 183831294,
           "mz_relocation": true,
-          "target_name": "_set_cell_kind",
+          "target_name": "_set_square_kind",
           "meaning": "right-edge far call"
         },
         {
@@ -99,7 +99,7 @@
           "public_offset": 96,
           "executable_value_le": 183831294,
           "mz_relocation": true,
-          "target_name": "_set_cell_kind",
+          "target_name": "_set_square_kind",
           "meaning": "top-edge far call"
         },
         {
@@ -120,7 +120,7 @@
           "public_offset": 123,
           "executable_value_le": 183831294,
           "mz_relocation": true,
-          "target_name": "_set_cell_kind",
+          "target_name": "_set_square_kind",
           "meaning": "bottom-edge far call"
         }
       ]

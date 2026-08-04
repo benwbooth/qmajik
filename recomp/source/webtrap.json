@@ -120,17 +120,17 @@
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": true,
           "public_offset": 241,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 10,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": false,
           "public_offset": 248,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 16471,

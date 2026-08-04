@@ -26,14 +26,14 @@
           "public_offset": 40,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
+          "target_name": "_find_record_by_kind",
           "meaning": "linker-selected reference to _find_attack_record"
         },
         {
           "public_offset": 67,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
+          "target_name": "_find_record_by_kind",
           "meaning": "linker-selected reference to _find_attack_record"
         },
         {
@@ -61,7 +61,7 @@
           "public_offset": 261,
           "executable_value_le": 69015379,
           "mz_relocation": true,
-          "target_name": "_add_random_rolls",
+          "target_name": "_roll_dice_total",
           "meaning": "linker-selected reference to _calculate_equipment_bonus"
         },
         {
@@ -82,7 +82,7 @@
           "public_offset": 441,
           "executable_value_le": 69015379,
           "mz_relocation": true,
-          "target_name": "_add_random_rolls",
+          "target_name": "_roll_dice_total",
           "meaning": "linker-selected reference to _calculate_equipment_bonus"
         },
         {
@@ -117,7 +117,7 @@
           "public_offset": 610,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
+          "target_name": "_find_record_by_kind",
           "meaning": "linker-selected reference to _find_attack_record"
         },
         {
@@ -371,14 +371,14 @@
           "public_offset": 976,
           "executable_value_le": 793854457,
           "mz_relocation": true,
-          "target_name": "_select_record_mode",
+          "target_name": "_set_record_state",
           "meaning": "linker-selected reference to _repair_attack_actor"
         },
         {
           "public_offset": 990,
           "executable_value_le": 735453751,
           "mz_relocation": true,
-          "target_name": "_actor_minimum_value",
+          "target_name": "_pace_after_effects",
           "meaning": "linker-selected reference to _calculate_attack_delay"
         }
       ],

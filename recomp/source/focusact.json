@@ -174,7 +174,7 @@
           "meaning": "linker-selected reference to _transfer_focus_action",
           "mz_relocation": true,
           "public_offset": 196,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 16471,
@@ -202,7 +202,7 @@
           "meaning": "linker-selected reference to _actor_value_delta",
           "mz_relocation": true,
           "public_offset": 219,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 16471,
@@ -319,7 +319,7 @@
           "meaning": "linker-selected reference to _transfer_focus_action",
           "mz_relocation": true,
           "public_offset": 132,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 16471,
@@ -389,7 +389,7 @@
           "meaning": "linker-selected reference to _actor_value_delta",
           "mz_relocation": true,
           "public_offset": 188,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 16471,

@@ -101,11 +101,11 @@ struct yell_definition {
 #define special_shared (*(struct yell_shared_state *)QMAJIK_GAME_DATA_BASE)
 typedef struct yell_actor far * far *yell_actor_table;
 typedef struct yell_order far * far *yell_field_table;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define special_actor_lists \
-    (*(yell_actor_table *)(&actor_detach_error + 4U))
+    (*(yell_actor_table *)(&floor_list_table + 4U))
 #define special_field_lists \
-    (*(yell_field_table *)(&actor_detach_error + 8U))
+    (*(yell_field_table *)(&floor_list_table + 8U))
 extern unsigned char nd003a;
 #define definition_groups \
     ((struct yell_definition far * far *)(&nd003a + 16765U))
@@ -118,15 +118,15 @@ extern struct yell_item far *exchange_object(
     struct yell_actor far *source, struct yell_actor far *destination);
 extern int unlink_actor_node(struct yell_actor far *actor,
                              struct yell_item far *item);
-extern int visit_action_nodes(struct yell_order far *records,
+extern int any_effect_handles(struct yell_order far *records,
                               int wanted_kind,
                               struct yell_item far *context);
 extern char far *format_item_display_name(struct yell_item far *item);
-extern int place_map_object(int row, int column,
+extern int place_on_map(int row, int column,
                             struct yell_item far *item);
 extern void far *remove_actor_record(struct yell_item far *item,
                                      void far *announce_source);
-extern int actor_minimum_value(struct yell_actor far *actor);
+extern int pace_after_effects(struct yell_actor far *actor);
 extern int getch(void);
 extern int read_and_echo_key(void);
 extern int action_c(struct yell_actor far *actor);
@@ -173,7 +173,7 @@ static char yell_cannot_see[] = "it can't seem to see the enemy!";
    at yourself retargets every tamed monster at once. Blocked by
    confusion (kind 0x89) and by silence fields (kind 0x98, catalog 8)
    on either square. */
-int action_y_upper(struct yell_actor far *actor)
+int yell_at_tamed_monster(struct yell_actor far *actor)
 {
     int row;
     int column;
@@ -190,7 +190,7 @@ int action_y_upper(struct yell_actor far *actor)
     register int key;
     register int exchange_key;
 
-    if (find_record_by_key_8(actor->effects, 0x89) != 0) {
+    if (find_record_by_kind(actor->effects, 0x89) != 0) {
         write_message_line(yell_confused);
         return 0;
     }
@@ -208,11 +208,11 @@ int action_y_upper(struct yell_actor far *actor)
         return 0;
     }
 
-    if (find_record_by_key_8(
+    if (find_record_by_kind(
             special_field_lists[
                 special_shared.map[slave->row][slave->column].record_list],
             0x98) != 0 ||
-        find_record_by_key_8(
+        find_record_by_kind(
             special_field_lists[
                 special_shared.map[actor->row][actor->column].record_list],
             0x98) != 0) {
@@ -226,17 +226,17 @@ int action_y_upper(struct yell_actor far *actor)
         if ((slave->state_flags & 2) == 0)
             return 0;
         write_message_line(yell_wakes_exclaim);
-        select_record_mode(slave, 1);
+        set_record_state(slave, 1);
         return 0;
     }
 
     if ((slave->state_flags & 2) != 0 &&
         slave != special_shared.hero) {
         write_message_line(yell_wakes);
-        select_record_mode(slave, 1);
+        set_record_state(slave, 1);
     }
 
-    if (find_record_by_key_8(slave->effects, 0x89) != 0) {
+    if (find_record_by_kind(slave->effects, 0x89) != 0) {
         write_message_line(yell_slave_confused);
         return 0;
     }
@@ -261,7 +261,7 @@ int action_y_upper(struct yell_actor far *actor)
             if (slave->owner == special_shared.hero &&
                 slave != target) {
                 slave->quarry = target;
-                order = find_record_by_key_8(slave->effects, 0x58);
+                order = find_record_by_kind(slave->effects, 0x58);
                 if (order != 0) {
                     order->handler = 0x94;
                     order->magnitude = 2;
@@ -305,7 +305,7 @@ exchange_process_choice:
         break;
     default:
         write_message_line(yell_exchange_nothing);
-        order = find_record_by_key_8(slave->effects, 0x58);
+        order = find_record_by_kind(slave->effects, 0x58);
         if (order != 0) {
             order->handler = 0x94;
             order->magnitude = 2;
@@ -328,22 +328,22 @@ exchange_process_choice:
             unlink_actor_node(exchange_destination, item);
             item->row = slave->row;
             item->column = slave->column;
-            visit_action_nodes(item->effects, 0x3ff, item);
+            any_effect_handles(item->effects, 0x3ff, item);
             strcpy(message_buffer, yell_eats_prefix);
             strcat(message_buffer, format_item_display_name(item));
             write_message_line(message_buffer);
-            place_map_object(slave->row, slave->column, item);
+            place_on_map(slave->row, slave->column, item);
             remove_actor_record(item, (void far *)1L);
         }
     }
 
 exchange_cost:
-    actor->stored_moves += actor_minimum_value(actor) / 6 + 1;
+    actor->stored_moves += pace_after_effects(actor) / 6 + 1;
     write_message_line(yell_more_exchange);
     if ((exchange_key = getch()) == 0x1b) {
 exchange_done:
         redraw_current_game_screen();
-        order = find_record_by_key_8(slave->effects, 0x58);
+        order = find_record_by_kind(slave->effects, 0x58);
         order->handler = 0x94;
         order->magnitude = 2;
         ++actor->stored_moves;
@@ -354,7 +354,7 @@ exchange_done:
     goto exchange_heading;
 
 order_target:
-    order = find_record_by_key_8(slave->effects, 0x58);
+    order = find_record_by_kind(slave->effects, 0x58);
     if (slave != target)
         goto set_new_target;
 
@@ -369,7 +369,7 @@ command_prompt:
     case 'g':
 command_get:
         action_g(slave);
-        actor->stored_moves += actor_minimum_value(actor) / 6 + 1;
+        actor->stored_moves += pace_after_effects(actor) / 6 + 1;
         write_message_line(yell_more_command);
         key = read_and_echo_key();
         if (key == 'y')
@@ -379,7 +379,7 @@ command_get:
     case 'w':
 command_wear:
         action_w_for_actor(slave);
-        actor->stored_moves += actor_minimum_value(actor) / 6 + 1;
+        actor->stored_moves += pace_after_effects(actor) / 6 + 1;
         write_message_line(yell_more_command);
         key = read_and_echo_key();
         if (key == 'y')
@@ -389,7 +389,7 @@ command_wear:
     case 't':
 command_take_off:
         action_t_for_actor(slave);
-        actor->stored_moves += actor_minimum_value(actor) / 6 + 1;
+        actor->stored_moves += pace_after_effects(actor) / 6 + 1;
         write_message_line(yell_more_command);
         key = read_and_echo_key();
         if (key == 'y')
@@ -404,7 +404,7 @@ command_take_off:
     default:
         write_message_line(yell_untargeted);
         slave->quarry = 0;
-        actor->stored_moves += actor_minimum_value(actor) / 6 + 1;
+        actor->stored_moves += pace_after_effects(actor) / 6 + 1;
         write_message_line(yell_follows);
         order->handler = 0x94;
         write_message_line(yell_standoff);
@@ -432,6 +432,6 @@ set_new_target:
     }
 
 action_finished:
-    actor->stored_moves += actor_minimum_value(actor) / 6 + 1;
+    actor->stored_moves += pace_after_effects(actor) / 6 + 1;
     return 1;
 }

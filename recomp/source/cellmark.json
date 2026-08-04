@@ -122,10 +122,10 @@
         },
         {
           "executable_value_le": 69013800,
-          "meaning": "linker-selected reference to _path_reaches_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate",
           "mz_relocation": true,
           "public_offset": 172,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 1058,

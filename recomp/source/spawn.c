@@ -24,7 +24,7 @@ extern void create_event_record(int first, int second, int third,
    queue, creating it with a period of 700 minus three per level when
    it is missing; past level 50 a faster kind-0xad event (320 minus
    three per level) is queued alongside it. */
-int create_level_effects(void)
+int ensure_level_events(void)
 {
     struct event_record far *node;
 

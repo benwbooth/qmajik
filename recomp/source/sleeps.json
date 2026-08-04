@@ -166,7 +166,7 @@
           "meaning": "linker-selected reference to _update_actor_link",
           "mz_relocation": true,
           "public_offset": 228,
-          "target_name": "_select_record_mode"
+          "target_name": "_set_record_state"
         }
       ],
       "image_offset": 245797,
@@ -310,7 +310,7 @@
           "meaning": "linker-selected reference to _update_actor_link",
           "mz_relocation": true,
           "public_offset": 208,
-          "target_name": "_select_record_mode"
+          "target_name": "_set_record_state"
         }
       ],
       "image_offset": 246062,

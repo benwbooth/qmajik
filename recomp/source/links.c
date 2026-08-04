@@ -17,7 +17,7 @@ struct link_record far *link_head;    /* 0x406A1: the event-queue head */
 #endif
 
 /* ENQUEUE_EVENT (MAJIK+0x6923): prepends a record to the event queue. */
-int prepend_link(struct link_record far *record)
+int enqueue_event(struct link_record far *record)
 {
     if (record != 0) {
         record->next = link_head;
@@ -55,11 +55,11 @@ struct queued_event far *freed_event_head;   /* 0x40693: the spare-event list */
 int freed_event_count;                       /* 0x4066E: spare events on hand */
 #endif
 
-int prepend_wide_link(struct queued_event far *record);
+int free_event(struct queued_event far *record);
 
 /* The event pump's unlink (MAJIK+0x6A3C): detaches an event from the
    queue and pushes it onto the spare-event list. */
-int unlink_wide_link(struct queued_event far * far *head,
+int recycle_event(struct queued_event far * far *head,
                      struct queued_event far *record)
 {
     if (record != 0) {
@@ -71,14 +71,14 @@ int unlink_wide_link(struct queued_event far * far *head,
             *head = record->next;
         record->next = 0;
         record->previous = 0;
-        prepend_wide_link(record);
+        free_event(record);
     }
     return 0;
 }
 
 /* MAJIK+0x6AE0: clears the three argument pointers and prepends the
    record to the spare-event list, counting it. */
-int prepend_wide_link(struct queued_event far *record)
+int free_event(struct queued_event far *record)
 {
     if (record != 0) {
         record->third_argument = 0;

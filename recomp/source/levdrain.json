@@ -382,7 +382,7 @@
           "meaning": "linker-selected reference to _redraw_drained_actor",
           "mz_relocation": true,
           "public_offset": 1082,
-          "target_name": "_process_all_stages"
+          "target_name": "_refresh_creature_panel"
         },
         {
           "executable_value_le": 16471,
@@ -410,7 +410,7 @@
           "meaning": "linker-selected reference to _refresh_drained_player",
           "mz_relocation": true,
           "public_offset": 1135,
-          "target_name": "_draw_energy_points"
+          "target_name": "_draw_experience"
         }
       ],
       "image_offset": 160392,

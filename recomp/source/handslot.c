@@ -91,7 +91,7 @@ static char handslot_prompt[] = "Use which hand? ";
    belt, head, armor, and cloak -- the places a pin fastens to), each
    suffixed with its slot caption, and answer the picked slot's index,
    or -1 when nothing is chosen. */
-int select_actor_hand_slot(struct handslot_actor far *actor)
+int select_pin_anchor_slot(struct handslot_actor far *actor)
 {
     struct handslot_item far *selected;
     struct handslot_item far * far *slot;
@@ -127,7 +127,7 @@ int select_actor_hand_slot(struct handslot_actor far *actor)
    its descriptor names a wear location, and the route table walks from
    that location's first slot through its fallbacks. Answers the free
    slot, -1 when every candidate is taken, 0 when no bit matched. */
-int find_available_hand_slot(struct handslot_actor far *actor,
+int find_free_equipment_slot(struct handslot_actor far *actor,
                              struct handslot_item far *item)
 {
     struct handslot_item far * far *slot;

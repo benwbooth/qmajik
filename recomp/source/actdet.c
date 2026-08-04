@@ -57,7 +57,7 @@ struct actor_display_row {
     struct actor_display_cell cells[50];
 };
 
-extern int far display_mode;
+extern int far video_class;
 /* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
 #define actor_display \
     (*(struct actor_display_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
@@ -85,15 +85,15 @@ struct map_actor far * far *actor_groups;
     (*(long far *)(QMAJIK_GAME_DATA_BASE + 272U))
 /* A square's pixel steps across/down (0x5_22CB / 0x5_22E3). */
 #define step_across \
-    (*(int far *)((unsigned char far *)&display_mode + 26U))
+    (*(int far *)((unsigned char far *)&video_class + 26U))
 #define step_down \
-    (*(int far *)((unsigned char far *)&display_mode + 50U))
+    (*(int far *)((unsigned char far *)&video_class + 50U))
 /* The one-character string glyphs are drawn through (DGROUP+0x60). */
 #define glyph_text (*(char far *)(QMAJIK_GAME_DATA_BASE + 96U))
 
-extern int visit_owner_actions(void far *actor, int flags);
-extern int visit_chained_owner_actions(void far *node, int flags);
-extern int path_reaches_coordinate(struct map_actor far *actor,
+extern int run_tag_holder(void far *actor, int flags);
+extern int run_tag_items(void far *node, int flags);
+extern int can_see_coordinate(struct map_actor far *actor,
                                    int row, int column);
 extern int position_is_in_view(int row, int column);
 extern int map_cell_glyph(int row, int column);
@@ -122,19 +122,19 @@ int detach_actor_from_cell(struct map_actor far *actor)
     row = actor->row;
     column = actor->column;
     actor_display[actor->row].cells[actor->column].flags |= 1;
-    visit_owner_actions(actor, 0x3ee);
+    run_tag_holder(actor, 0x3ee);
 
     if (actor->slots != 0) {
         if (actor->slots->next != 0) {
             actor->slots->next->row = (unsigned char)row;
             actor->slots->next->column = (unsigned char)column;
-            visit_chained_owner_actions(actor->slots->next, 0x3ee);
+            run_tag_items(actor->slots->next, 0x3ee);
         }
         if (actor->slots->previous != 0) {
             if (actor->slots->next != actor->slots->previous) {
                 actor->slots->previous->row = (unsigned char)row;
                 actor->slots->previous->column = (unsigned char)column;
-                visit_chained_owner_actions(actor->slots->previous,
+                run_tag_items(actor->slots->previous,
                                             0x3ee);
             }
         }
@@ -155,7 +155,7 @@ int detach_actor_from_cell(struct map_actor far *actor)
                 actor->column = (unsigned char)column;
             }
 
-            if (path_reaches_coordinate(hero, row, column) != 0 &&
+            if (can_see_coordinate(hero, row, column) != 0 &&
                 position_is_in_view(row, column) != 0) {
                 glyph = map_cell_glyph(row, column);
                 actor_display[row].cells[column].glyph = glyph & 0xff;

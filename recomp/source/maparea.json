@@ -41,7 +41,7 @@
           "meaning": "linker-selected reference to _mark_map_position",
           "mz_relocation": true,
           "public_offset": 85,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 38996,
@@ -69,7 +69,7 @@
           "meaning": "linker-selected reference to _clear_map_position",
           "mz_relocation": true,
           "public_offset": 184,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 16471,
@@ -104,7 +104,7 @@
           "meaning": "linker-selected reference to _place_room_boundary",
           "mz_relocation": true,
           "public_offset": 253,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 16471,
@@ -125,11 +125,11 @@
           "meaning": "linker-selected reference to _place_room_boundary",
           "mz_relocation": true,
           "public_offset": 283,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         }
       ],
       "image_offset": 39396,
-      "public": "_transform_map_area"
+      "public": "_wall_enclosure"
     }
   ],
   "schema": 1,

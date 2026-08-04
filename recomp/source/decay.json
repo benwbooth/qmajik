@@ -24,10 +24,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 85,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 393,
@@ -51,10 +51,10 @@
         },
         {
           "executable_value_le": 863962983,
-          "meaning": "linker-selected reference to _recycle_node_chain",
+          "meaning": "linker-selected reference to _free_record_chain",
           "mz_relocation": true,
           "public_offset": 166,
-          "target_name": "_recycle_node_chain"
+          "target_name": "_free_record_chain"
         },
         {
           "executable_value_le": 16471,

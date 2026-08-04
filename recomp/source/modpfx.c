@@ -61,7 +61,7 @@ struct generation_template generation_templates[1];
 
 extern struct actor_value_node far *allocate_actor_value(void);
 
-void add_actor_record(struct actor_record far *actor, int value_8,
+void attach_item_effect(struct actor_record far *actor, int value_8,
                       int value_16, int value_18, int value_14,
                       int value_10)
 {
@@ -86,7 +86,7 @@ int unused_actor_generation_helper(int unused)
     return 0;
 }
 
-int count_actor_definitions(struct actor_definition far *definitions,
+int count_entries_within_rank(struct actor_definition far *definitions,
                             int level, int maximum)
 {
     int count;
@@ -98,7 +98,7 @@ int count_actor_definitions(struct actor_definition far *definitions,
     return count;
 }
 
-int count_equipment_choices(struct actor_definition far *definition,
+int count_paired_entries(struct actor_definition far *definition,
                             int unused_level)
 {
     int far *value;
@@ -117,7 +117,7 @@ int count_equipment_choices(struct actor_definition far *definition,
     return count;
 }
 
-int actor_variant_count(int category)
+int count_table_entries(int category)
 {
     int count;
     struct actor_variant_group far *entry;
@@ -131,7 +131,7 @@ int actor_variant_count(int category)
     return count;
 }
 
-int count_record_lists(struct actor_definition far *definition,
+int count_groups_within_rank(struct actor_definition far *definition,
                        int maximum_level)
 {
     int far *value;
@@ -156,7 +156,7 @@ int count_record_lists(struct actor_definition far *definition,
     return count;
 }
 
-int choose_record_list(struct actor_definition far *definition,
+int position_of_group(struct actor_definition far *definition,
                        int wanted_group)
 {
     int far *value;

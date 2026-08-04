@@ -78,7 +78,7 @@ extern int total_actor_effect();
    MAJIK+0x2DF97): the kind's pace trait adjusted by every kind-0x418 pace
    effect, never below 1 -- or below 2 for the hero, who is never slowed to
    a crawl the way anything else can be. */
-int actor_minimum_value(struct actor_record far *actor)
+int pace_after_effects(struct actor_record far *actor)
 {
     register int value;
 

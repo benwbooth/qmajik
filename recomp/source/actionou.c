@@ -15,13 +15,13 @@ extern int sprintf(char far *destination, char far *format, ...);
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern unsigned int near option_flash_rate;
 extern int near option_dwell_rate;
-extern int near option_message_screen_type;
+extern int near option_scroll_early;
 extern int near option_sound_enabled;
 extern int near option_pictures_enabled;
 #else
 unsigned int option_flash_rate = 2000;
 int option_dwell_rate = 2000;
-int option_message_screen_type;
+int option_scroll_early;
 int option_sound_enabled = 1;
 int option_pictures_enabled = 1;
 #endif
@@ -61,7 +61,7 @@ int action_o_upper(void far *unused_actor)
     write_message_line(option_message_prompt);
     key = read_key_code();
     if (key == 'y')
-        option_message_screen_type = 1 - option_message_screen_type;
+        option_scroll_early = 1 - option_scroll_early;
     else if (key == 27)
         return 0;
 

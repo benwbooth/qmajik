@@ -54,10 +54,10 @@ struct shared_actor_state_record {
 
 #define shared_actor_state \
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern void far *create_generated_actor(int group, int type,
+extern void far *manufacture_item(int group, int type,
                                           int first, int value,
                                           int second, int third);
-extern int place_map_object();
+extern int place_on_map();
 extern int apply_light();
 
 /* Drop a factory-made light-bearing object (class 9, kind 2) on the
@@ -70,8 +70,8 @@ int apply_scaled_effect_one(struct amount_record far *source,
 {
     void far *record;
 
-    record = create_generated_actor(9, 2, 0, 1, -1, -1);
-    place_map_object(row, column, record);
+    record = manufacture_item(9, 2, 0, 1, -1, -1);
+    place_on_map(row, column, record);
     if (shared_actor_state.focus_actor !=
         shared_actor_state.hero)
         source->amount *= 10;
@@ -88,8 +88,8 @@ int apply_scaled_effect_two(struct amount_record far *source,
 {
     void far *record;
 
-    record = create_generated_actor(9, 2, 0, 1, -1, -1);
-    place_map_object(row, column, record);
+    record = manufacture_item(9, 2, 0, 1, -1, -1);
+    place_on_map(row, column, record);
     if (shared_actor_state.focus_actor !=
         shared_actor_state.hero)
         source->amount *= 10;

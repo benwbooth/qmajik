@@ -6,7 +6,7 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_sweep_unreferenced_ref14",
+      "public": "_reclaim_freed_records",
       "image_offset": 213555,
       "expected_fixups": [
         {"public_offset": 9, "executable_value_le": 20795, "mz_relocation": true, "meaning": "game data-segment base"},
@@ -28,7 +28,7 @@
       ]
     },
     {
-      "public": "_sweep_unreferenced_ref18",
+      "public": "_reclaim_released_items",
       "image_offset": 213255,
       "expected_fixups": [
         {"public_offset": 9, "executable_value_le": 20795, "mz_relocation": true, "meaning": "game data-segment base"},
@@ -50,7 +50,7 @@
       ]
     },
     {
-      "public": "_sweep_unreferenced_ref22",
+      "public": "_reclaim_released_creatures",
       "image_offset": 212955,
       "expected_fixups": [
         {"public_offset": 9, "executable_value_le": 20795, "mz_relocation": true, "meaning": "game data-segment base"},
@@ -78,14 +78,14 @@
         {"public_offset": 9, "executable_value_le": 20795, "mz_relocation": true, "meaning": "module data-segment base"},
         {"public_offset": 35, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_c041k1_data_prefix", "meaning": "related-list head segment for collection"},
         {"public_offset": 39, "executable_value_le": 305, "mz_relocation": false, "target_name": "_c041k1_data_prefix", "meaning": "related-list head offset for collection"},
-        {"public_offset": 43, "executable_value_le": 888735588, "mz_relocation": true, "target_name": "_link_source_record", "meaning": "far reference-collection call"},
+        {"public_offset": 43, "executable_value_le": 888735588, "mz_relocation": true, "target_name": "_gather_square_records", "meaning": "far reference-collection call"},
         {"public_offset": 57, "executable_value_le": 20845, "mz_relocation": true, "target_name": "_m34_source_slots", "meaning": "reference-source table segment"},
         {"public_offset": 64, "executable_value_le": 424, "mz_relocation": false, "target_name": "_m34_source_slots", "meaning": "reference-source table offset"},
         {"public_offset": 81, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_c041k1_data_prefix", "meaning": "related-list head segment for traversal"},
         {"public_offset": 88, "executable_value_le": 305, "mz_relocation": false, "target_name": "_c041k1_data_prefix", "meaning": "related-list head offset for traversal"},
         {"public_offset": 117, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_c041k1_data_prefix", "meaning": "related-list head segment for unlink"},
         {"public_offset": 121, "executable_value_le": 305, "mz_relocation": false, "target_name": "_c041k1_data_prefix", "meaning": "related-list head offset for unlink"},
-        {"public_offset": 125, "executable_value_le": 69019756, "mz_relocation": true, "target_name": "_unlink_wide_link", "meaning": "far related-record unlink call"},
+        {"public_offset": 125, "executable_value_le": 69019756, "mz_relocation": true, "target_name": "_recycle_event", "meaning": "far related-record unlink call"},
         {"public_offset": 156, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_c041k1_data_prefix", "meaning": "related-list head segment for replacement"},
         {"public_offset": 163, "executable_value_le": 307, "mz_relocation": false, "target_name": "_c041k1_data_prefix", "meaning": "related-list head segment-word offset"},
         {"public_offset": 167, "executable_value_le": 305, "mz_relocation": false, "target_name": "_c041k1_data_prefix", "meaning": "related-list head offset-word offset"}

@@ -75,9 +75,9 @@ struct apply_display_cell {
 
 typedef struct apply_display_cell apply_display_row[50];
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 #define apply_definitions \
-    ((struct apply_definition far *)(&type_data_tail - 4257U))
+    ((struct apply_definition far *)(&master_variant_table_end - 4257U))
 #define apply_display_map \
     (*(apply_display_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
 #define apply_actor_head \
@@ -120,7 +120,7 @@ int apply_definition_effect(struct apply_actor far *actor,
     record = 0;
 
     if ((apply_definitions[definition].flags & 0x1000) != 0) {
-        record = find_record_by_key_8(
+        record = find_record_by_kind(
             actor->records, apply_definitions[definition].record_kind);
         if (record != 0)
             return 0;
@@ -135,7 +135,7 @@ int apply_definition_effect(struct apply_actor far *actor,
     }
 
     if ((apply_definitions[definition].flags & 2) != 0)
-        record = find_record_by_key_8(
+        record = find_record_by_kind(
             actor->records, apply_definitions[definition].record_kind);
 
     amount = source->amount;
@@ -167,11 +167,11 @@ int apply_definition_effect(struct apply_actor far *actor,
                 ? apply_definitions[definition].strength
                 : 0;
 
-        record = create_at_head_8(
+        record = prepend_effect_record(
             actor, apply_definitions[definition].record_kind,
             record_strength, amount, tag_value,
             apply_definitions[definition].record_handler);
-        secondary = create_word_record(0x49, 0, definition, 0, 0);
+        secondary = make_record(0x49, 0, definition, 0, 0);
         insert_node_after(record, secondary);
         record->flags |= 1;
     }

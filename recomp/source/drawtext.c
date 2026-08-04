@@ -11,17 +11,17 @@ extern void outtextxy(int x, int y, char far *text);
 extern int draw_packed_glyph();
 /* The chosen rubble glyph as a word (CHOSEN_RUBBLE, GAME_DATA+0x0a,
    flat 0x4057A); it picks which rubble tile stands in for 0xfa. */
-#define map_code_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
+#define chosen_rubble_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
-extern void far * near startup_images[6];
+extern void far * near tile_images[6];
 extern int near text_colour;
-#define map_code_images startup_images
-#define special_map_image startup_images[5]
+#define rubble_tiles tile_images
+#define wall_tile tile_images[5]
 #define graphics_text_color text_colour
 #else
-void far *map_code_images[5];
-void far *special_map_image;
+void far *rubble_tiles[5];
+void far *wall_tile;
 int graphics_text_color;
 #endif
 
@@ -44,7 +44,7 @@ int draw_game_text(int color, char far *text)
     if (code == (char)0xfa || code == (char)0xf2 ||
         code == (char)0xf3 || code == (char)0xf4 ||
         code == (char)0xf5) {
-        switch (map_code_word) {
+        switch (chosen_rubble_word) {
         case 0xf2:
             tile_index = 0;
             break;
@@ -61,9 +61,9 @@ int draw_game_text(int color, char far *text)
             tile_index = 4;
             break;
         }
-        putimage(getx(), gety(), map_code_images[tile_index], 0);
+        putimage(getx(), gety(), rubble_tiles[tile_index], 0);
     } else if (code == (char)0xdb) {
-        putimage(getx(), gety(), special_map_image, 0);
+        putimage(getx(), gety(), wall_tile, 0);
     } else {
         draw_packed_glyph(getx(), gety(), (unsigned char)code);
     }
@@ -90,7 +90,7 @@ int draw_game_text_at(int color, int x, int y, char far *text)
     if (code == (char)0xfa || code == (char)0xf2 ||
         code == (char)0xf3 || code == (char)0xf4 ||
         code == (char)0xf5) {
-        switch (map_code_word) {
+        switch (chosen_rubble_word) {
         case 0xf2:
             tile_index = 0;
             break;
@@ -107,9 +107,9 @@ int draw_game_text_at(int color, int x, int y, char far *text)
             tile_index = 4;
             break;
         }
-        putimage(x, y, map_code_images[tile_index], 0);
+        putimage(x, y, rubble_tiles[tile_index], 0);
     } else if (code == (char)0xdb) {
-        putimage(x, y, special_map_image, 0);
+        putimage(x, y, wall_tile, 0);
     } else {
         draw_packed_glyph(x, y, (unsigned char)code);
     }

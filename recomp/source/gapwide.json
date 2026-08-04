@@ -6,11 +6,11 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_remove_special_unnamed_wide_link",
+      "public": "_remove_stale_holders",
       "image_offset": 214498,
       "expected_fixups": [
         {"public_offset": 9, "executable_value_le": 20795, "mz_relocation": true, "meaning": "module data-segment base"},
-        {"public_offset": 142, "executable_value_le": 69019756, "mz_relocation": true, "target_name": "_unlink_wide_link", "meaning": "wide-link unlink helper"}
+        {"public_offset": 142, "executable_value_le": 69019756, "mz_relocation": true, "target_name": "_recycle_event", "meaning": "wide-link unlink helper"}
       ]
     }
   ]

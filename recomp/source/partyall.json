@@ -19,12 +19,12 @@
           "public_offset": 13,
           "executable_value_le": 863961099,
           "mz_relocation": true,
-          "target_name": "_allocate_common_node",
-          "meaning": "linker-selected reference to _allocate_common_node"
+          "target_name": "_allocate_pool_record",
+          "meaning": "linker-selected reference to _allocate_pool_record"
         }
       ],
       "image_offset": 57738,
-      "public": "_add_actor_record"
+      "public": "_attach_item_effect"
     },
     {
       "expected_fixups": [
@@ -48,7 +48,7 @@
         }
       ],
       "image_offset": 57901,
-      "public": "_count_actor_definitions"
+      "public": "_count_entries_within_rank"
     },
     {
       "expected_fixups": [
@@ -60,7 +60,7 @@
         }
       ],
       "image_offset": 57945,
-      "public": "_count_equipment_choices"
+      "public": "_count_paired_entries"
     },
     {
       "expected_fixups": [
@@ -78,7 +78,7 @@
         }
       ],
       "image_offset": 58027,
-      "public": "_actor_variant_count"
+      "public": "_count_table_entries"
     },
     {
       "expected_fixups": [
@@ -96,7 +96,7 @@
         }
       ],
       "image_offset": 58083,
-      "public": "_count_record_lists"
+      "public": "_count_groups_within_rank"
     },
     {
       "expected_fixups": [
@@ -108,7 +108,7 @@
         }
       ],
       "image_offset": 58205,
-      "public": "_choose_record_list"
+      "public": "_position_of_group"
     },
     {
       "expected_fixups": [
@@ -288,8 +288,8 @@
           "public_offset": 676,
           "executable_value_le": 565379321,
           "mz_relocation": true,
-          "target_name": "_create_word_record",
-          "meaning": "linker-selected reference to _create_word_record"
+          "target_name": "_make_record",
+          "meaning": "linker-selected reference to _make_record"
         },
         {
           "public_offset": 703,
@@ -302,8 +302,8 @@
           "public_offset": 721,
           "executable_value_le": 183836237,
           "mz_relocation": true,
-          "target_name": "_place_map_object",
-          "meaning": "linker-selected reference to _place_map_object"
+          "target_name": "_place_on_map",
+          "meaning": "linker-selected reference to _place_on_map"
         },
         {
           "public_offset": 756,
@@ -348,19 +348,19 @@
           "public_offset": 83,
           "executable_value_le": 218175414,
           "mz_relocation": true,
-          "target_name": "_create_generated_actor",
-          "meaning": "linker-selected reference to _create_generated_actor"
+          "target_name": "_manufacture_item",
+          "meaning": "linker-selected reference to _manufacture_item"
         },
         {
           "public_offset": 116,
           "executable_value_le": 183836237,
           "mz_relocation": true,
-          "target_name": "_place_map_object",
-          "meaning": "linker-selected reference to _place_map_object"
+          "target_name": "_place_on_map",
+          "meaning": "linker-selected reference to _place_on_map"
         }
       ],
       "image_offset": 59196,
-      "public": "_create_random_records"
+      "public": "_drop_hoard"
     },
     {
       "expected_fixups": [
@@ -394,15 +394,15 @@
           "public_offset": 209,
           "executable_value_le": 863961922,
           "mz_relocation": true,
-          "target_name": "_allocate_record_24",
-          "meaning": "linker-selected reference to _allocate_record_24"
+          "target_name": "_allocate_item_record",
+          "meaning": "linker-selected reference to _allocate_item_record"
         },
         {
           "public_offset": 412,
           "executable_value_le": 69015379,
           "mz_relocation": true,
-          "target_name": "_add_random_rolls",
-          "meaning": "linker-selected reference to _add_random_rolls"
+          "target_name": "_roll_dice_total",
+          "meaning": "linker-selected reference to _roll_dice_total"
         },
         {
           "public_offset": 480,
@@ -428,15 +428,15 @@
           "public_offset": 624,
           "executable_value_le": 69015379,
           "mz_relocation": true,
-          "target_name": "_add_random_rolls",
-          "meaning": "linker-selected reference to _add_random_rolls"
+          "target_name": "_roll_dice_total",
+          "meaning": "linker-selected reference to _roll_dice_total"
         },
         {
           "public_offset": 693,
           "executable_value_le": 69015379,
           "mz_relocation": true,
-          "target_name": "_add_random_rolls",
-          "meaning": "linker-selected reference to _add_random_rolls"
+          "target_name": "_roll_dice_total",
+          "meaning": "linker-selected reference to _roll_dice_total"
         },
         {
           "public_offset": 779,
@@ -504,22 +504,22 @@
           "public_offset": 1213,
           "executable_value_le": 19621,
           "mz_relocation": true,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 1220,
           "executable_value_le": 11,
           "mz_relocation": false,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 1234,
           "executable_value_le": 565379321,
           "mz_relocation": true,
-          "target_name": "_create_word_record",
-          "meaning": "linker-selected reference to _create_word_record"
+          "target_name": "_make_record",
+          "meaning": "linker-selected reference to _make_record"
         },
         {
           "public_offset": 1277,
@@ -543,40 +543,40 @@
           "public_offset": 1423,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
-          "meaning": "linker-selected reference to _find_record_by_key_8"
+          "target_name": "_find_record_by_kind",
+          "meaning": "linker-selected reference to _find_record_by_kind"
         },
         {
           "public_offset": 1453,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
-          "meaning": "linker-selected reference to _find_record_by_key_8"
+          "target_name": "_find_record_by_kind",
+          "meaning": "linker-selected reference to _find_record_by_kind"
         },
         {
           "public_offset": 1495,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
-          "meaning": "linker-selected reference to _find_record_by_key_8"
+          "target_name": "_find_record_by_kind",
+          "meaning": "linker-selected reference to _find_record_by_kind"
         },
         {
           "public_offset": 1522,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
-          "meaning": "linker-selected reference to _find_record_by_key_8"
+          "target_name": "_find_record_by_kind",
+          "meaning": "linker-selected reference to _find_record_by_kind"
         },
         {
           "public_offset": 1571,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
-          "meaning": "linker-selected reference to _find_record_by_key_8"
+          "target_name": "_find_record_by_kind",
+          "meaning": "linker-selected reference to _find_record_by_kind"
         }
       ],
       "image_offset": 59334,
-      "public": "_create_generated_actor"
+      "public": "_manufacture_item"
     },
     {
       "expected_fixups": [
@@ -675,7 +675,7 @@
         }
       ],
       "image_offset": 61079,
-      "public": "_inspect_thirteen_link_chain"
+      "public": "_check_gem_win_condition"
     },
     {
       "expected_fixups": [
@@ -689,15 +689,15 @@
           "public_offset": 95,
           "executable_value_le": 565379321,
           "mz_relocation": true,
-          "target_name": "_create_word_record",
-          "meaning": "linker-selected reference to _create_word_record"
+          "target_name": "_make_record",
+          "meaning": "linker-selected reference to _make_record"
         },
         {
           "public_offset": 189,
           "executable_value_le": 565379321,
           "mz_relocation": true,
-          "target_name": "_create_word_record",
-          "meaning": "linker-selected reference to _create_word_record"
+          "target_name": "_make_record",
+          "meaning": "linker-selected reference to _make_record"
         },
         {
           "public_offset": 351,
@@ -717,15 +717,15 @@
           "public_offset": 368,
           "executable_value_le": 19621,
           "mz_relocation": true,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 375,
           "executable_value_le": 2,
           "mz_relocation": false,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 394,
@@ -752,15 +752,15 @@
           "public_offset": 426,
           "executable_value_le": 19621,
           "mz_relocation": true,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 433,
           "executable_value_le": 13,
           "mz_relocation": false,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 447,
@@ -780,15 +780,15 @@
           "public_offset": 464,
           "executable_value_le": 19621,
           "mz_relocation": true,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 471,
           "executable_value_le": 11,
           "mz_relocation": false,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 478,
@@ -808,8 +808,8 @@
           "public_offset": 492,
           "executable_value_le": 565379321,
           "mz_relocation": true,
-          "target_name": "_create_word_record",
-          "meaning": "linker-selected reference to _create_word_record"
+          "target_name": "_make_record",
+          "meaning": "linker-selected reference to _make_record"
         },
         {
           "public_offset": 536,
@@ -843,15 +843,15 @@
           "public_offset": 571,
           "executable_value_le": 19621,
           "mz_relocation": true,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 578,
           "executable_value_le": 2,
           "mz_relocation": false,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 612,
@@ -871,15 +871,15 @@
           "public_offset": 629,
           "executable_value_le": 19621,
           "mz_relocation": true,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 636,
           "executable_value_le": 2,
           "mz_relocation": false,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 655,
@@ -906,15 +906,15 @@
           "public_offset": 687,
           "executable_value_le": 19621,
           "mz_relocation": true,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 694,
           "executable_value_le": 13,
           "mz_relocation": false,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 708,
@@ -934,15 +934,15 @@
           "public_offset": 725,
           "executable_value_le": 19621,
           "mz_relocation": true,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 732,
           "executable_value_le": 11,
           "mz_relocation": false,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 739,
@@ -962,8 +962,8 @@
           "public_offset": 753,
           "executable_value_le": 565379321,
           "mz_relocation": true,
-          "target_name": "_create_word_record",
-          "meaning": "linker-selected reference to _create_word_record"
+          "target_name": "_make_record",
+          "meaning": "linker-selected reference to _make_record"
         },
         {
           "public_offset": 797,
@@ -997,19 +997,19 @@
           "public_offset": 832,
           "executable_value_le": 19621,
           "mz_relocation": true,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         },
         {
           "public_offset": 839,
           "executable_value_le": 2,
           "mz_relocation": false,
-          "target_name": "_type_data_tail",
-          "meaning": "linker-selected reference to _type_data_tail"
+          "target_name": "_master_variant_table_end",
+          "meaning": "linker-selected reference to _master_variant_table_end"
         }
       ],
       "image_offset": 61359,
-      "public": "_generate_layered_party"
+      "public": "_manufacture_spell_library"
     }
   ],
   "schema": 1,

@@ -104,15 +104,15 @@ int update_actor_rest(struct actor_record far *actor)
             draw_mana(actor);
         }
 
-        if ((effect = find_record_by_key_8(actor->effects, 0x97)) != 0) {
-            remove_actor_effect_chain(actor, effect);
+        if ((effect = find_record_by_kind(actor->effects, 0x97)) != 0) {
+            detach_and_free_effect(actor, effect);
             if (shared_actor_state.hero == actor) {
                 write_message_line(less_tired_message);
                 draw_hit_points(actor);
             }
         }
 
-        actor->stored_moves += actor_minimum_value(actor) * 2;
+        actor->stored_moves += pace_after_effects(actor) * 2;
         if (shared_actor_state.hero == actor)
             refresh_actor_view_edges(actor);
     }

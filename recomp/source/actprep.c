@@ -30,20 +30,20 @@ struct actor_record {
 #else
 extern void initialize_actor_state(struct actor_record far *actor);
 #endif
-extern int actor_minimum_value();     /* the creature's pace/speed */
+extern int pace_after_effects();     /* the creature's pace/speed */
 extern int object_ai_turn(struct actor_record far *actor);
 
 /* The creature turn (MAJIK+0x55F9): a banked (asleep) creature only
    re-rolls its noticing check and banks its pace as turn credit;
    anything else notices once while it still has no quarry, then takes
    its AI turn. */
-int prepare_actor_state(struct actor_record far *actor)
+int creature_turn(struct actor_record far *actor)
 {
     register int result;
 
     if (actor->state_flags & 2) {
         initialize_actor_state(actor);
-        actor->stored_moves += actor_minimum_value(actor);
+        actor->stored_moves += pace_after_effects(actor);
         return 0;
     }
 

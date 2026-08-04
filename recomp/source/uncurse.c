@@ -38,7 +38,7 @@ struct focus_state_record {
 
 #define focus_state \
     (*(struct focus_state_record *)QMAJIK_GAME_DATA_BASE)
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int detach_and_free_object_run();
 extern int write_message_line(char far *message);
 
@@ -55,12 +55,12 @@ int remove_item_curse(struct item_owner far *cursed_item,
     struct item_record far *curse;
     int remaining = source->magnitude;
 
-    curse = (struct item_record far *)find_record_by_key_8(cursed_item->effects, 0x80);
+    curse = (struct item_record far *)find_record_by_kind(cursed_item->effects, 0x80);
     while (curse != 0 && remaining > 0) {
         remaining = remaining - curse->magnitude;
         if (remaining >= 0) {
             detach_and_free_object_run(cursed_item, curse);
-            curse = (struct item_record far *)find_record_by_key_8(cursed_item->effects, 0x80);
+            curse = (struct item_record far *)find_record_by_kind(cursed_item->effects, 0x80);
         }
     }
     if (focus_state.acting_creature == focus_state.hero) {

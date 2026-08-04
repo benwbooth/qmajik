@@ -55,8 +55,8 @@ extern int write_message_line();
 extern int strcpy();
 extern int strcat();
 extern char far *describe_related_owner();
-extern void far *find_record_by_key_8();
-extern void apply_escalating_wound();
+extern void far *find_record_by_kind();
+extern void apply_pool_immersion();
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char flinch_message_buffer[157];
@@ -81,11 +81,11 @@ int process_flinch(struct actor_record far *actor, void far *source)
         write_message_line(flinch_message_buffer);
     }
 
-    if (find_record_by_key_8(actor->effects, 0x5d) != 0) {
+    if (find_record_by_kind(actor->effects, 0x5d) != 0) {
         if (shared_actor_state.hero == actor)
             write_message_line(flinch_message_blocked);
     } else {
-        apply_escalating_wound(actor, source);
+        apply_pool_immersion(actor, source);
     }
     return 0;
 }

@@ -41,26 +41,26 @@ struct mapwalk_shared_state {
     int dungeon_level;         /* +0x120: "DunLev" (0x40690) */
 };
 
-/* actor_detach_error is the linker's anchor for the list-table region
+/* floor_list_table is the linker's anchor for the list-table region
    at 0x40ACA; its first far pointer is the floor list table. */
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define mapwalk_shared \
     (*(struct mapwalk_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define mapwalk_object_heads \
-    (*(void far * far * far *)&actor_detach_error)
+    (*(void far * far * far *)&floor_list_table)
 extern int rand(void);
 extern int mapwalk_random_below(int limit);
-extern int adjacent_cell_matches(int row, int column,
+extern int matching_cell_near_step(int row, int column,
                                     int direction, int mode);
-extern int set_cell_state();
-extern int populate_terrain_cell();
+extern int mark_square();
+extern int place_door();
 
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 /* Carve a bouncing corridor maze (MAJIK+0x093B0; the generator's style
    one). From (1,25) it walks runs of d20/level+1 steps, marking each
-   square occupied (kind 2) and burying a find (populate_terrain_cell,
+   square occupied (kind 2) and burying a find (place_door,
    the placer at 1511:000D) one step in 100/200/6000 by depth. Hitting
    the border ends the run and advances the bounce direction through the
    reflection table; after each run the walk alternates between that
@@ -85,7 +85,7 @@ int generate_expanding_map_paths(void)
     row = 1;
     column = 25;
     if (column > 0 && column < 50)
-        set_cell_state(row, column, 0);
+        mark_square(row, column, 0);
     direction = (mapwalk_random_below(0x12) % 3) * 3;
     run_length = mapwalk_random_below(0x14) / mapwalk_shared.dungeon_level + 1;
     bounce_direction = 6;
@@ -118,9 +118,9 @@ int generate_expanding_map_paths(void)
 
                 if (mapwalk_random_below(find_rarity) < 2 &&
                     mapwalk_shared.grid[row][column].terrain != 6)
-                    populate_terrain_cell(row, column,
+                    place_door(row, column,
                                            mapwalk_shared.dungeon_level);
-                set_cell_state(row, column, 0);
+                mark_square(row, column, 0);
             }
             steps_taken++;
         }
@@ -143,7 +143,7 @@ int generate_expanding_map_paths(void)
 /* Trace a vein (MAJIK+0x09073; the shims' trace_veins): a self-avoiding
    walk from the grid's centre (50,25) marking squares occupied until
    the budget - level*50+100 unless a count was asked - runs out. Each
-   step is probed first (adjacent_cell_matches, 0x0C5B3): a blocked step
+   step is probed first (matching_cell_near_step, 0x0C5B3): a blocked step
    marks nothing, re-rolls the direction in the caller's style, and
    still counts. Every seventeenth blocked step in total drops the
    walker onto a random marked square whose floor slot is empty, burying
@@ -152,7 +152,7 @@ int generate_expanding_map_paths(void)
    and re-aims three draws in ten. Styles: 1 rook-wise (even
    directions), 2 bishop-wise (odd, middle rerolled), 3 any of the nine
    (middle rerolled). */
-int generate_directional_mapwalk(int style, int requested_marks)
+int trace_veins(int style, int requested_marks)
 {
     int column;
     int blocked_steps;
@@ -188,7 +188,7 @@ int generate_directional_mapwalk(int style, int requested_marks)
 
     done = 0;
     while (done == 0) {
-        if (adjacent_cell_matches(
+        if (matching_cell_near_step(
                 row + mapwalk_shared.row_steps[direction],
                 column + mapwalk_shared.column_steps[direction],
                 direction, 2) == 1) {
@@ -223,13 +223,13 @@ int generate_directional_mapwalk(int style, int requested_marks)
                    because the original reads it. */
                 if (requested_marks == 0 &&
                     mapwalk_shared.grid[row][column].terrain != 6)
-                    populate_terrain_cell(row, column,
+                    place_door(row, column,
                                            mapwalk_shared.dungeon_level);
             }
         } else {
             row = mapwalk_shared.row_steps[direction] + row;
             column = mapwalk_shared.column_steps[direction] + column;
-            set_cell_state(row, column, mapwalk_shared.dungeon_level);
+            mark_square(row, column, mapwalk_shared.dungeon_level);
 
             if (mapwalk_shared.dungeon_level < 10)
                 find_rarity = 100;
@@ -241,7 +241,7 @@ int generate_directional_mapwalk(int style, int requested_marks)
                marked - read and kept all the same. */
             if (mapwalk_random_below(find_rarity) < 2 &&
                 mapwalk_shared.grid[row][column].terrain != 6)
-                populate_terrain_cell(row, column, mapwalk_shared.dungeon_level);
+                place_door(row, column, mapwalk_shared.dungeon_level);
 
             if (rand() % 10 <= 2) {
                 switch (style) {

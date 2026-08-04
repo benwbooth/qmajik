@@ -43,7 +43,7 @@
         }
       ],
       "image_offset": 216981,
-      "public": "_evaluate_record_target"
+      "public": "_effective_seeing"
     },
     {
       "expected_fixups": [
@@ -55,10 +55,10 @@
         },
         {
           "executable_value_le": 218173818,
-          "meaning": "linker-selected reference to _add_actor_record",
+          "meaning": "linker-selected reference to _attach_item_effect",
           "mz_relocation": true,
           "public_offset": 38,
-          "target_name": "_add_actor_record"
+          "target_name": "_attach_item_effect"
         }
       ],
       "image_offset": 148331,
@@ -194,10 +194,10 @@
         },
         {
           "executable_value_le": 69018913,
-          "meaning": "linker-selected reference to _create_at_head_8",
+          "meaning": "linker-selected reference to _prepend_effect_record",
           "mz_relocation": true,
           "public_offset": 53,
-          "target_name": "_create_at_head_8"
+          "target_name": "_prepend_effect_record"
         }
       ],
       "image_offset": 183893,
@@ -213,14 +213,14 @@
         },
         {
           "executable_value_le": 863961099,
-          "meaning": "linker-selected reference to _allocate_common_node",
+          "meaning": "linker-selected reference to _allocate_pool_record",
           "mz_relocation": true,
           "public_offset": 13,
-          "target_name": "_allocate_common_node"
+          "target_name": "_allocate_pool_record"
         }
       ],
       "image_offset": 138281,
-      "public": "_create_word_record"
+      "public": "_make_record"
     }
   ],
   "schema": 1,

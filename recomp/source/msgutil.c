@@ -2,7 +2,7 @@
 /* Message-area helpers, dice, and record preparation recovered from MAJIK.EXE. */
 
 /*
- * Partial view of the display blocks anchored on the public display_mode
+ * Partial view of the display blocks anchored on the public video_class
  * (the video-class word at 0x522B1): the setup block at 0x51940 runs into
  * the presentation context at 0x522Bx (see recomp/NAMING-catalog.md s.12).
  * Only the fields this file reads are load-bearing; the rest is split out
@@ -74,14 +74,14 @@ struct game_display_state_record {
     int message_line;              /* +0x139: which message line is next (0x406A9) */
 };
 
-extern int display_mode;
+extern int video_class;
 #define display_constants \
     (*(struct display_constants_record far *) \
-          ((unsigned char far *)&display_mode - 2417U))
+          ((unsigned char far *)&video_class - 2417U))
 #define game_display_state \
     (*(struct game_display_state_record far *)QMAJIK_GAME_DATA_BASE)
 #define message_panel_limit \
-    (*(int far *)((unsigned char far *)&display_mode - 2405U))
+    (*(int far *)((unsigned char far *)&video_class - 2405U))
 
 extern void putimage(int left, int top, void far *pattern, int border);
 extern void getimage(int left, int top, int right, int bottom,
@@ -127,7 +127,7 @@ struct msgutil_state_record {
 #define cell_group_error_text ((char near *)&nd001 + 136)
 #define cell_object_group_error_text ((char near *)&nd001 + 141)
 #define misc_group_error_text ((char near *)&nd001 + 146)
-#define msgutil_state (*(struct msgutil_state_record near *)&nd001)
+#define mapall_module_data (*(struct msgutil_state_record near *)&nd001)
 #else
 char fatal_text_one[] = "You run into the wall!";
 char fatal_text_two[] = "The door is closed!";
@@ -136,7 +136,7 @@ char cell_group_error_text[] = "noMa";
 char cell_object_group_error_text[] = "noMi";
 char misc_group_error_text[] = "noMm";
 
-struct msgutil_state_record msgutil_state = {
+struct msgutil_state_record mapall_module_data = {
     {0, 2, 3, 6, 1, 5, 9, 4, 7, 8},
     0,
     fatal_text_one,
@@ -207,7 +207,7 @@ int scroll_message_area(void)
                    (game_display_state.panel_row + 1) *
                        display_constants.step_down,
                    game_display_state.region_buffer, 0);
-        length = msgutil_state.last_message_length;
+        length = mapall_module_data.last_message_length;
         if (display_constants.video_style == 2)
             length = length << 1;
         for (column = 0; column < length + 3; ++column) {
@@ -225,7 +225,7 @@ int scroll_message_area(void)
 /* Run the wipe tile across a panel line from the given cell to the run
    limit (MAJIK+0x0774E; the shims' draw_image_run). The 0x35-column
    style widens the run to 0x3e past the panel limit. */
-int draw_repeated_cell(int column, int row)
+int draw_image_run(int column, int row)
 {
     register int index;
     register int limit;
@@ -277,9 +277,9 @@ int write_message_line(char far *text)
                 game_display_state.message_line);
     draw_game_text(display_constants.text_color, text);
     ++game_display_state.message_line;
-    msgutil_state.last_message_length = strlen(text);
-    if (msgutil_state.last_message_length >= message_panel_limit)
-        msgutil_state.last_message_length = message_panel_limit - 1;
+    mapall_module_data.last_message_length = strlen(text);
+    if (mapall_module_data.last_message_length >= message_panel_limit)
+        mapall_module_data.last_message_length = message_panel_limit - 1;
     if (continuation[0] == '\0')
         return 0;
     if (display_constants.scroll_early != 0) {
@@ -295,7 +295,7 @@ int write_message_line(char far *text)
                 game_display_state.message_line);
     draw_game_text(display_constants.text_color, continuation);
     ++game_display_state.message_line;
-    msgutil_state.last_message_length = strlen(continuation);
+    mapall_module_data.last_message_length = strlen(continuation);
     return 0;
 }
 
@@ -303,7 +303,7 @@ int write_message_line(char far *text)
 int show_fatal_message_one(void)
 {
     play_sound_effect(5);
-    write_message_line(msgutil_state.wall_message);
+    write_message_line(mapall_module_data.wall_message);
     return 0;
 }
 
@@ -311,14 +311,14 @@ int show_fatal_message_one(void)
 int show_fatal_message_two(void)
 {
     play_sound_effect(5);
-    write_message_line(msgutil_state.door_closed_message);
+    write_message_line(mapall_module_data.door_closed_message);
     return 0;
 }
 
 /* Show "A trap went off!", silently. */
 int show_fatal_message_three(void)
 {
-    write_message_line(msgutil_state.trap_message);
+    write_message_line(mapall_module_data.trap_message);
     return 0;
 }
 
@@ -344,7 +344,7 @@ int random_below(int upper)
 }
 
 /* A roll of the given width centred on base (MAJIK+0x07A8D). */
-int random_centered(int base, int width)
+int centred_roll(int base, int width)
 {
     return random_below(width) + base - width / 2;
 }
@@ -352,7 +352,7 @@ int random_centered(int base, int width)
 /* Prepare a pool record (MAJIK+0x07AB3): fill the header words - kind
    at +0x08, strength at +0x10, magnitude at +0x12, tag at +0x0e,
    handler at +0x0a - and clear both chain links. */
-int initialize_words(int far *record, int kind, int strength,
+int prepare_record(int far *record, int kind, int strength,
                      int magnitude, int tag, int handler)
 {
     record[4] = kind;

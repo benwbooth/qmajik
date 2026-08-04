@@ -45,7 +45,7 @@ struct shared_position_record {
     (*(struct shared_position_record far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below();
 extern int write_message_line();
-extern int select_record_mode();
+extern int set_record_state();
 extern int object_attempt_step();
 extern int update_actor_rest();
 
@@ -63,7 +63,7 @@ int possibly_escape_charm(void far *actor)
     if (random_below(20) < 2) {
         if (shared_position.hero == actor) {
             write_message_line(charmed_text);
-            select_record_mode(actor, 1);
+            set_record_state(actor, 1);
         }
         while ((direction = random_below(9)) == 5)
             ;

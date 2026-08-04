@@ -52,17 +52,17 @@
         },
         {
           "executable_value_le": 218175414,
-          "meaning": "linker-selected reference to _create_generated_actor",
+          "meaning": "linker-selected reference to _manufacture_item",
           "mz_relocation": true,
           "public_offset": 128,
-          "target_name": "_create_generated_actor"
+          "target_name": "_manufacture_item"
         },
         {
           "executable_value_le": 183836237,
-          "meaning": "linker-selected reference to _place_map_object",
+          "meaning": "linker-selected reference to _place_on_map",
           "mz_relocation": true,
           "public_offset": 146,
-          "target_name": "_place_map_object"
+          "target_name": "_place_on_map"
         },
         {
           "executable_value_le": 16471,
@@ -143,10 +143,10 @@
         },
         {
           "executable_value_le": 69013800,
-          "meaning": "linker-selected reference to _path_reaches_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate",
           "mz_relocation": true,
           "public_offset": 234,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 1038,

@@ -136,10 +136,10 @@
         },
         {
           "executable_value_le": 85395,
-          "meaning": "linker-selected reference to _select_actor_hand_slot",
+          "meaning": "linker-selected reference to _select_pin_anchor_slot",
           "mz_relocation": false,
           "public_offset": 292,
-          "target_name": "_select_actor_hand_slot"
+          "target_name": "_select_pin_anchor_slot"
         },
         {
           "executable_value_le": 5850,
@@ -210,31 +210,31 @@
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 575,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 643,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 687,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 85605,
-          "meaning": "linker-selected reference to _find_available_hand_slot",
+          "meaning": "linker-selected reference to _find_free_equipment_slot",
           "mz_relocation": false,
           "public_offset": 799,
-          "target_name": "_find_available_hand_slot"
+          "target_name": "_find_free_equipment_slot"
         },
         {
           "executable_value_le": 5898,
@@ -292,38 +292,38 @@
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 1019,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 1087,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 1128,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 1189,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _actor_minimum_value",
+          "meaning": "linker-selected reference to _pace_after_effects",
           "mz_relocation": true,
           "public_offset": 1207,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 310065461,
@@ -533,17 +533,17 @@
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _actor_minimum_value",
+          "meaning": "linker-selected reference to _pace_after_effects",
           "mz_relocation": true,
           "public_offset": 1554,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 218177159,
-          "meaning": "linker-selected reference to _inspect_thirteen_link_chain",
+          "meaning": "linker-selected reference to _check_gem_win_condition",
           "mz_relocation": true,
           "public_offset": 1578,
-          "target_name": "_inspect_thirteen_link_chain"
+          "target_name": "_check_gem_win_condition"
         }
       ],
       "image_offset": 85823,

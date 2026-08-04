@@ -149,20 +149,20 @@
  * scatter_random_kind25_deductions is the room darkener (0x9C9F).
  */
 #define random_one_to random_below
-#define set_map_border_walls build_map_border
+#define set_map_border_walls wall_the_border
 #define carve_random_walk_corridors generate_expanding_map_paths
-#define walk_scatter_features generate_directional_mapwalk
+#define walk_scatter_features trace_veins
 #define carve_random_room carve_random_map_rectangle
-#define carve_circular_room update_variable_circle
-#define carve_disk_with_pillars update_radial_terrain
-#define carve_directional_wedge paint_directional_wedge
-#define carve_rect_room_with_block clear_random_map_area
-#define carve_spoke_room scatter_cells_around
+#define carve_circular_room blast_wide_circle
+#define carve_disk_with_pillars blast_circle
+#define carve_directional_wedge dig_corridor
+#define carve_rect_room_with_block carve_room
+#define carve_spoke_room blast_around
 #define carve_radial_wedges_and_scatter place_surrounding_map_features
-#define carve_small_circular_room update_elliptical_terrain
-#define carve_room_and_populate spawn_seven_records
+#define carve_small_circular_room blast_close_circle
+#define carve_room_and_populate stock_enclosure_room
 #define carve_bresenham_corridor generate_terrain_path
-#define scatter_random_kind25_deductions generate_level_traps
+#define scatter_random_kind25_deductions darken_rooms
 #define replace_cell_state_6_with_2 normalize_map_state_six
 #define set_inner_cells_state_8_to_3 normalize_inner_map_state_eight
 #define scatter_random_object_groups populate_random_linked_records
@@ -198,7 +198,7 @@
 #define carve_map_line generate_terrain_path
 #include "maprect.c"
 #undef carve_map_line
-#define initialize_map_grid release_all_map_objects
+#define initialize_map_grid raze_the_map
 #define build_structured_map scatter_small_map_features
 #define build_varied_map generate_large_map
 #include "mapsetup.c"

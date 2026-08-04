@@ -31,7 +31,7 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 extern int sprintf();
 extern int write_message_line();
-extern void select_record_mode();
+extern void set_record_state();
 
 static char opens_eyes_format[] = "the %s opens his eyes!";
 static char falls_asleep_format[] = "the %s falls asleep!";
@@ -57,7 +57,7 @@ int wake_matching_actors(void)
                         write_message_line(message_buffer);
                     }
                     actor->quarry = shared_actor_state.hero;
-                    select_record_mode(actor, 1);
+                    set_record_state(actor, 1);
                 }
             }
         }
@@ -85,7 +85,7 @@ int put_matching_actors_to_sleep(void)
                     write_message_line(message_buffer);
                 }
                 actor->quarry = 0;
-                select_record_mode(actor, 2);
+                set_record_state(actor, 2);
             }
         }
         actor = actor->next;

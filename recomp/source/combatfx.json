@@ -60,15 +60,15 @@
           "public_offset": 139,
           "executable_value_le": 16556,
           "mz_relocation": true,
-          "target_name": "_actor_detach_error",
-          "meaning": "linker-selected reference to _actor_detach_error"
+          "target_name": "_floor_list_table",
+          "meaning": "linker-selected reference to _floor_list_table"
         },
         {
           "public_offset": 146,
           "executable_value_le": 10,
           "mz_relocation": false,
-          "target_name": "_actor_detach_error",
-          "meaning": "linker-selected reference to _actor_detach_error"
+          "target_name": "_floor_list_table",
+          "meaning": "linker-selected reference to _floor_list_table"
         },
         {
           "public_offset": 168,
@@ -134,8 +134,8 @@
           "public_offset": 350,
           "executable_value_le": 565379321,
           "mz_relocation": true,
-          "target_name": "_create_word_record",
-          "meaning": "linker-selected reference to _create_word_record"
+          "target_name": "_make_record",
+          "meaning": "linker-selected reference to _make_record"
         },
         {
           "public_offset": 371,
@@ -148,8 +148,8 @@
           "public_offset": 385,
           "executable_value_le": 863962983,
           "mz_relocation": true,
-          "target_name": "_recycle_node_chain",
-          "meaning": "linker-selected reference to _recycle_node_chain"
+          "target_name": "_free_record_chain",
+          "meaning": "linker-selected reference to _free_record_chain"
         },
         {
           "public_offset": 398,
@@ -215,8 +215,8 @@
           "public_offset": 593,
           "executable_value_le": 256379933,
           "mz_relocation": true,
-          "target_name": "_create_class_object",
-          "meaning": "linker-selected reference to _create_class_object"
+          "target_name": "_create_creature",
+          "meaning": "linker-selected reference to _create_creature"
         },
         {
           "public_offset": 615,
@@ -243,8 +243,8 @@
           "public_offset": 648,
           "executable_value_le": 793854457,
           "mz_relocation": true,
-          "target_name": "_select_record_mode",
-          "meaning": "linker-selected reference to _select_record_mode"
+          "target_name": "_set_record_state",
+          "meaning": "linker-selected reference to _set_record_state"
         },
         {
           "public_offset": 656,
@@ -332,7 +332,7 @@
         }
       ],
       "image_offset": 199848,
-      "public": "_apply_escalating_combat_effect"
+      "public": "_apply_pit_trap"
     }
   ],
   "schema": 1,

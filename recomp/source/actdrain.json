@@ -58,10 +58,10 @@
         },
         {
           "executable_value_le": 69020194,
-          "meaning": "linker-selected reference to _remove_actor_effect_chain",
+          "meaning": "linker-selected reference to _detach_and_free_effect",
           "mz_relocation": true,
           "public_offset": 130,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 16471,

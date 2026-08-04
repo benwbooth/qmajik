@@ -39,15 +39,15 @@ struct spawn_shared_state {
     struct spawn_actor far *hero;            /* +0x143 the hero pointer (0x406B3) */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
 #define spawn_shared \
     (*(struct spawn_shared_state far *)QMAJIK_GAME_DATA_BASE)
-/* The creature-list table pointer at 0x40ACE (actor_detach_error + 4):
+/* The creature-list table pointer at 0x40ACE (floor_list_table + 4):
    one far pointer -- the creature standing there -- per slot.  The name
    is kept for the umbrella units that #undef it. */
 #define spawn_terrain_definitions \
-    (*(void far * far * far *)(&actor_detach_error + 4U))
+    (*(void far * far * far *)(&floor_list_table + 4U))
 extern int pick_map_target();
 extern int write_message_line();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
@@ -55,10 +55,10 @@ extern struct spawn_actor far *create_spawn_actor(
     void far *kind, int variant, int strength);
 #endif
 extern int random_below(int limit);
-extern void far *find_record_by_key_8();
-extern int remove_actor_effect_chain();
+extern void far *find_record_by_kind();
+extern int detach_and_free_effect();
 extern int play_sound_effect();
-extern int select_record_mode();
+extern int set_record_state();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void prepare_spawn_coordinates(int far *row, int far *column);
 #endif
@@ -101,7 +101,7 @@ struct timed_effect_shared_state {
     (*(struct timed_effect_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define timed_effect_text_buffer shared_message_buffer
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-extern struct class_object far *create_class_object();
+extern struct class_object far *create_creature();
 #endif
 extern int find_open_position();
 extern int place_cell_payload();
@@ -124,14 +124,14 @@ int spawn_timed_context_effect(void)
     int row;
     int column;
 
-    record = create_class_object(7, -1, -1, random_below(10) + 0x14);
+    record = create_creature(7, -1, -1, random_below(10) + 0x14);
     if (record == 0) {
         strcpy(timed_effect_text_buffer, timed_effect_failed);
         write_message_line(timed_effect_text_buffer);
         goto finished;
     }
 
-    if (path_reaches_coordinate(
+    if (can_see_coordinate(
             timed_effect_shared.hero,
             timed_effect_shared.acting_creature->row,
             timed_effect_shared.acting_creature->column) != 0)
@@ -143,12 +143,12 @@ int spawn_timed_context_effect(void)
     *column_pointer = timed_effect_shared.acting_creature->column;
     find_open_position(row_pointer, column_pointer);
 
-    select_record_mode(record, 1);
+    set_record_state(record, 1);
     record->stored_moves =
-        actor_minimum_value(record) + timed_effect_shared.game_clock;
+        pace_after_effects(record) + timed_effect_shared.game_clock;
     if (timed_effect_shared.acting_creature != timed_effect_shared.hero)
         timed_effect_shared.acting_creature->stored_moves +=
-            actor_minimum_value(timed_effect_shared.acting_creature);
+            pace_after_effects(timed_effect_shared.acting_creature);
 
     place_cell_payload(*row_pointer, *column_pointer, record);
     record->next = timed_effect_shared.creatures_alive;
@@ -237,12 +237,12 @@ int column_argument;
         created = create_spawn_actor(kind, -1, strength);
         if (created != 0) {
             if (random_below(100) < 51) {
-                if ((related = find_record_by_key_8(
+                if ((related = find_record_by_kind(
                          created->effects, 0x8095)) != 0)
-                    remove_actor_effect_chain(created, related);
+                    detach_and_free_effect(created, related);
             }
             play_sound_effect(13);
-            select_record_mode(created, 1);
+            set_record_state(created, 1);
             created->stored_moves = spawn_shared.game_clock + 2;
             created->quarry = spawn_shared.acting_creature->quarry;
             prepare_spawn_coordinates(row_address, column_address);

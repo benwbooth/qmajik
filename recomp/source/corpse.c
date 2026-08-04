@@ -120,19 +120,19 @@ struct kind_property {
     char expiry_fields[18];             /* +0x0f: on-lying/on-creature/always/expiry data */
 };
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The master variant table (0x4CA50), reached through the tail anchor. */
 #define kind_properties \
     ((struct kind_property far *) \
-         ((unsigned char far *)&type_data_tail - 4257U))
+         ((unsigned char far *)&master_variant_table_end - 4257U))
 /* Strength and handler for the default 0x8092 entry below; the macro
    names are pinned by the fragment manifests. */
 #define default_entry_value_10 \
-    (*(int far *)(&type_data_tail + 572U))
+    (*(int far *)(&master_variant_table_end + 572U))
 #define default_entry_value_0a \
-    (*(int far *)(&type_data_tail + 574U))
-extern struct linked_entry far *allocate_common_node(void);
-extern int select_record_mode();
+    (*(int far *)(&master_variant_table_end + 574U))
+extern struct linked_entry far *allocate_pool_record(void);
+extern int set_record_state();
 
 /* Formats "<template name> corpse" from the kind-0x8d record's stored
    creature coordinates.  The name is built in a stack buffer whose
@@ -163,7 +163,7 @@ int add_described_entry(struct linked_entry_owner far *owner,
 {
     struct linked_entry far *entry;
 
-    entry = allocate_common_node();
+    entry = allocate_pool_record();
     entry->kind = descriptor->kind;
     entry->magnitude = value;
     entry->tag = descriptor->tag;
@@ -192,7 +192,7 @@ int add_default_entry(struct linked_entry_owner far *owner)
 {
     struct linked_entry far *entry;
 
-    entry = allocate_common_node();
+    entry = allocate_pool_record();
     entry->kind = 0x8092;
     entry->magnitude = owner->level;
     entry->tag = 0x3f3;
@@ -204,6 +204,6 @@ int add_default_entry(struct linked_entry_owner far *owner)
     if (owner->effects != 0)
         entry->next->previous = entry;
     owner->effects = entry;
-    select_record_mode(owner, 1);
+    set_record_state(owner, 1);
     return 0;
 }

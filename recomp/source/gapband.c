@@ -25,7 +25,7 @@ struct unnamed_value_owner {
    quarry's into five bands of a fifth of the quarry's score each: band
    0 is the closest fifth, band 4 the farthest.  Answers 0 when the
    creature is not the weaker one (or no band brackets the shortfall). */
-int choose_unnamed_value_band(struct unnamed_value_owner far *owner)
+int intelligence_shortfall_band(struct unnamed_value_owner far *owner)
 {
     register int band;
     register int step;

@@ -17,10 +17,10 @@
         },
         {
           "executable_value_le": 3,
-          "meaning": "linker-selected reference to _type_table",
+          "meaning": "linker-selected reference to _master_variant_table",
           "mz_relocation": false,
           "public_offset": 50,
-          "target_name": "_type_table"
+          "target_name": "_master_variant_table"
         },
         {
           "executable_value_le": 134382,
@@ -62,10 +62,10 @@
         },
         {
           "executable_value_le": 3,
-          "meaning": "linker-selected reference to _type_table",
+          "meaning": "linker-selected reference to _master_variant_table",
           "mz_relocation": false,
           "public_offset": 50,
-          "target_name": "_type_table"
+          "target_name": "_master_variant_table"
         },
         {
           "executable_value_le": 134382,

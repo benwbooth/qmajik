@@ -15,16 +15,16 @@ struct effect_node {
 typedef int (far *action_node_handler)(void far *context,
                                        struct effect_node far *node);
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define action_node_handlers \
-    ((action_node_handler far *)(&type_data_tail + 1584U))
+    ((action_node_handler far *)(&master_variant_table_end + 1584U))
 
 /* ANY_EFFECT_HANDLES (MAJIK+0x7321): walks an effect chain and calls the
    handler of every record carrying the wanted tag; a handler returning
    non-zero stops the walk and answers 1. Records travel in runs (flag
    bit 1 chains them); a run head marked 0x80 is skipped past. */
-int visit_action_nodes(struct effect_node far *node, int wanted_tag,
+int any_effect_handles(struct effect_node far *node, int wanted_tag,
                        void far *context)
 {
     struct effect_node far *next;
@@ -100,7 +100,7 @@ extern unsigned char nd003a;
 /* RUN_TAG_ITEMS (MAJIK+0x73F3): runs the wanted tag over an item's effect
    chain and over the items chained behind it (flag bit 1), until a freed
    record or a descriptor whose 0x8000 flag says effects stop here. */
-int visit_chained_owner_actions(struct tagged_item far *record,
+int run_tag_items(struct tagged_item far *record,
                                 int wanted_tag)
 {
     struct variant_descriptor far *descriptor;
@@ -117,7 +117,7 @@ int visit_chained_owner_actions(struct tagged_item far *record,
     if ((descriptor->flags & 0x8000) != 0)
         stop = 1;
     while (record != 0) {
-        answer = visit_action_nodes(record->effects, wanted_tag, record);
+        answer = any_effect_handles(record->effects, wanted_tag, record);
         if (record->flags == 0x80)
             break;
         if (stop != 0)
@@ -138,8 +138,8 @@ struct effect_holder {
 
 /* RUN_TAG_HOLDER (MAJIK+0x74BE): runs the wanted tag over a holder's own
    effect chain; the answer is discarded. */
-int visit_owner_actions(struct effect_holder far *owner, int wanted_tag)
+int run_tag_holder(struct effect_holder far *owner, int wanted_tag)
 {
-    visit_action_nodes(owner->effects, wanted_tag, owner);
+    any_effect_handles(owner->effects, wanted_tag, owner);
     return 0;
 }

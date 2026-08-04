@@ -13,17 +13,17 @@ typedef unsigned char byte;
     (*(int far *)((char far *)(pointer) + (offset)))
 /* Square pixel steps from the presentation context (0x522CB/0x522E3). */
 #define input_step_across \
-    (*(int far *)((unsigned char far *)&display_mode + 26U))
+    (*(int far *)((unsigned char far *)&video_class + 26U))
 #define input_step_down \
-    (*(int far *)((unsigned char far *)&display_mode + 50U))
+    (*(int far *)((unsigned char far *)&video_class + 50U))
 /* Cursor-blink spin counts in the display setup block (0x51950/0x51952). */
 #define first_cursor_delay \
-    (*(int far *)((unsigned char far *)&display_mode - 2401U))
+    (*(int far *)((unsigned char far *)&video_class - 2401U))
 #define second_cursor_delay \
-    (*(int far *)((unsigned char far *)&display_mode - 2399U))
+    (*(int far *)((unsigned char far *)&video_class - 2399U))
 
 extern int random_below(int limit);
-extern int actor_minimum_value();     /* the creature's pace/speed */
+extern int pace_after_effects();     /* the creature's pace/speed */
 extern int write_message_line(char far *message);
 extern unsigned read_key_code(void);
 extern void clear_message_area(void);
@@ -84,7 +84,7 @@ extern int action_r_upper(char far *actor);
 extern int action_s_upper(char far *actor);
 extern int action_t_upper(char far *actor);
 extern int action_w_upper(char far *actor);
-extern int action_y_upper(char far *actor);
+extern int yell_at_tamed_monster(char far *actor);
 extern void update_actor_directed_walk(char far *actor, long action);
 extern int choose_actor_direction(char far *actor);
 #ifndef QMAJIK_VIEW_TRANSLATION_UNIT
@@ -142,7 +142,7 @@ int player_input_loop(char far *actor)
     movement_scrambled = 0;
     acted = 0;
     if (random_below(0x14) < 8 &&
-        (scratch = actor_minimum_value(actor)) > 0x1b) {
+        (scratch = pace_after_effects(actor)) > 0x1b) {
         scratch = 0;
         while (scratch != 'y' && scratch != 'n') {
             write_message_line(overspeed_message);
@@ -156,7 +156,7 @@ int player_input_loop(char far *actor)
     draw_time();
     /* A kind-0x89 effect on the hero's own chain (+0x08) scrambles
        every directed step. */
-    if (find_record_by_key_8(*(long far *)((char far *)actor + 8), 0x89) != 0)
+    if (find_record_by_kind(*(long far *)((char far *)actor + 8), 0x89) != 0)
         movement_scrambled = 1;
     if (actor_is_animating(actor) == 0)
         animate_targeting(BYTE_AT(actor, 0x2b), BYTE_AT(actor, 0x2c),
@@ -217,7 +217,7 @@ int player_input_loop(char far *actor)
         case 'w': turn_spent = action_w(actor); goto interacted;
         case 'W': turn_spent = action_w_upper(actor); goto command_done;
         case 'T': turn_spent = action_t_upper(actor); goto interacted;
-        case 'Y': turn_spent = action_y_upper(actor); goto command_done;
+        case 'Y': turn_spent = yell_at_tamed_monster(actor); goto command_done;
         case 'z': turn_spent = action_z(actor); goto interacted;
         case 'o': turn_spent = action_o(actor); goto interacted;
         case 'q': turn_spent = action_q(actor); goto interacted;
@@ -228,7 +228,7 @@ int player_input_loop(char far *actor)
             run_direction = choose_actor_direction(actor);
             if (run_direction == 0)
                 goto command_done;
-            run_effect = create_at_head_8(actor, 0x1a, 0, run_direction, 0x414, 0x69);
+            run_effect = prepend_effect_record(actor, 0x1a, 0, run_direction, 0x414, 0x69);
             update_actor_directed_walk(actor, run_effect);
             goto action_completed;
         case 'c': turn_spent = action_c(actor); goto interacted;
@@ -332,7 +332,7 @@ redraw:
 
 command_done:
         if (acted)
-            process_all_stages(actor);
+            refresh_creature_panel(actor);
         if (key == 0x147 || key == 0x14f || key == 0x149 || key == 0x151 ||
             key == 0x14b || key == 0x14d || key == 0x148 || key == 0x150 ||
             key == 0x14 || key == 0x2e)

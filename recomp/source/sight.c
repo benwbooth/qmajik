@@ -13,21 +13,21 @@
 /* Game-state slots (catalog 11): hero +0x143, screen grid +0x13b, view
    corner +0x114/+0x116, wipe image +0x110, parked glyph +0x60; the two
    pixel steps live in the display setup block (catalog 12). */
-extern unsigned char display_mode;
+extern unsigned char video_class;
 #define hero \
     (*(struct creature far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
 #define terrain_table \
     (*(byte far * near *)(QMAJIK_GAME_DATA_BASE + 315U))
 #define view_top (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
 #define view_left (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
-#define step_across (*(int far *)(&display_mode + 26U))
-#define step_down (*(int far *)(&display_mode + 50U))
+#define step_across (*(int far *)(&video_class + 26U))
+#define step_down (*(int far *)(&video_class + 50U))
 #define wipe_image \
     (*(void far * near *)(QMAJIK_GAME_DATA_BASE + 272U))
 #define parked_glyph (*(char far *)(QMAJIK_GAME_DATA_BASE + 96U))
 
-extern int evaluate_record_target();
-extern int calculate_cell_value(int row, int column);
+extern int effective_seeing();
+extern int noticing_roll(int row, int column);
 extern unsigned int map_cell_glyph(int row, int column);
 extern int position_is_in_view(int row, int column);
 extern void putimage(int x, int y, void far *image, int operation);
@@ -136,11 +136,11 @@ int keep_sight_line_current(int row, int column,
         through_walls = 1;
     if (hero->other_flags & CANNOT_SEE)
         blind = 1;
-    notice_threshold = evaluate_record_target(hero);
+    notice_threshold = effective_seeing(hero);
     notice_threshold = 100 - notice_threshold;
 
     noticed = 0;
-    if (calculate_cell_value(row, column) > notice_threshold && !blind)
+    if (noticing_roll(row, column) > notice_threshold && !blind)
         noticed = 1;
     KEEP_SQUARE_CURRENT();
 
@@ -187,7 +187,7 @@ int keep_sight_line_current(int row, int column,
         }
 
         noticed = 0;
-        if (calculate_cell_value(row, column) > notice_threshold && !blind)
+        if (noticing_roll(row, column) > notice_threshold && !blind)
             noticed = 1;
         KEEP_SQUARE_CURRENT();
         if (!through_walls && !cell_transmits_sight(row, column))

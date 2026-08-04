@@ -24,38 +24,38 @@
         },
         {
           "executable_value_le": 19621,
-          "meaning": "linker-selected reference to _type_data_tail",
+          "meaning": "linker-selected reference to _master_variant_table_end",
           "mz_relocation": true,
           "public_offset": 49,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 3,
-          "meaning": "linker-selected reference to _type_data_tail",
+          "meaning": "linker-selected reference to _master_variant_table_end",
           "mz_relocation": false,
           "public_offset": 56,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 91,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 129,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 161,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 501755502,
@@ -94,10 +94,10 @@
         },
         {
           "executable_value_le": 863962983,
-          "meaning": "linker-selected reference to _recycle_node_chain",
+          "meaning": "linker-selected reference to _free_record_chain",
           "mz_relocation": true,
           "public_offset": 390,
-          "target_name": "_recycle_node_chain"
+          "target_name": "_free_record_chain"
         },
         {
           "executable_value_le": 16471,

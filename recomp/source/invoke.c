@@ -89,25 +89,25 @@ extern int menu_list_count;
 extern unsigned char far nd005;
 #define action_blocked_message (*(char far * far *)(&nd005 + 20))
 #define menu_list_count (*(int far *)(&nd005 + 3780))
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The master variant table lies 4257 bytes before the type-data tail
    anchor; 5841 bytes past the table sits the handler table (0x4_E121,
    catalog 8). */
 #define master_variants \
-    ((struct master_variant far *)(&type_data_tail - 4257U))
+    ((struct master_variant far *)(&master_variant_table_end - 4257U))
 #define invoke_handlers \
-    ((innate_handler far *)((&type_data_tail - 4257U) + 5841U))
+    ((innate_handler far *)((&master_variant_table_end - 4257U) + 5841U))
 
 extern int write_message_line(char far *message);
-extern void far *find_record_by_key_8();
-extern struct innate_effect far *find_record_by_key_14(void far *records,
+extern void far *find_record_by_kind();
+extern struct innate_effect far *find_record_by_tag(void far *records,
                                                        int tag);
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern struct innate_item far *select_menu_list_record(char far *prompt,
                                                         int silent);
 extern int play_sound_effect(int sound);
-extern int actor_minimum_value();
+extern int pace_after_effects();
 
 #ifdef QMAJIK_NATIVE_DATA_C1BBC
 #define innate_confused ((char near *)&nd007 + 1027)
@@ -145,7 +145,7 @@ int invoke_innate_action(struct innate_actor far *actor)
         write_message_line(action_blocked_message);
         return 0;
     }
-    if (find_record_by_key_8(actor->effects, 0x89) != 0) {
+    if (find_record_by_kind(actor->effects, 0x89) != 0) {
         write_message_line(innate_confused);
         return 0;
     }
@@ -157,7 +157,7 @@ int invoke_innate_action(struct innate_actor far *actor)
     for (index = 0; index < 16; ++index) {
         item = *slot;
         while (item != 0) {
-            if (find_record_by_key_14(item->effects, 0x417) != 0)
+            if (find_record_by_tag(item->effects, 0x417) != 0)
                 add_text_list_entry(item, 0);
             item = item->next;
         }
@@ -173,7 +173,7 @@ int invoke_innate_action(struct innate_actor far *actor)
         return 0;
     }
 
-    effect = find_record_by_key_14(item->effects, 0x417);
+    effect = find_record_by_tag(item->effects, 0x417);
     while (effect != 0) {
         index = effect->kind & 0x7fff;
         write_message_line(master_variants[index].name);
@@ -189,11 +189,11 @@ int invoke_innate_action(struct innate_actor far *actor)
         if ((actor->state_flags & 0x80) != 0)
             return 1;
         actor->stats->mana -= master_variants[index].mana_cost;
-        effect = find_record_by_key_14(effect->next, 0x417);
+        effect = find_record_by_tag(effect->next, 0x417);
     }
 
 done:
-    actor->stored_moves += actor_minimum_value(actor) / 2 + 1;
+    actor->stored_moves += pace_after_effects(actor) / 2 + 1;
     return 1;
 }
 

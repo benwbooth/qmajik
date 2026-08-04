@@ -41,7 +41,7 @@ int mark_wall_cell(void far *record, int row, int column)
         map_state.map_cells[row][column].terrain = 3;
         map_state.display_cells[row][column].flags |= 1;
         if (map_state.focus == map_state.hero &&
-            path_reaches_coordinate(map_state.focus, row, column) != 0)
+            can_see_coordinate(map_state.focus, row, column) != 0)
             write_message_line(wall_message);
     }
     return 0;

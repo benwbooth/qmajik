@@ -188,10 +188,10 @@
         },
         {
           "executable_value_le": 388038669,
-          "meaning": "linker-selected reference to _select_special_item",
+          "meaning": "linker-selected reference to _list_pack_spellbooks",
           "mz_relocation": true,
           "public_offset": 426,
-          "target_name": "_select_special_item"
+          "target_name": "_list_pack_spellbooks"
         },
         {
           "executable_value_le": 18964,
@@ -256,10 +256,10 @@
         },
         {
           "executable_value_le": 388038873,
-          "meaning": "linker-selected reference to _select_flagged_node",
+          "meaning": "linker-selected reference to _list_spellbook_pages",
           "mz_relocation": true,
           "public_offset": 521,
-          "target_name": "_select_flagged_node"
+          "target_name": "_list_spellbook_pages"
         },
         {
           "executable_value_le": 18964,
@@ -363,10 +363,10 @@
         },
         {
           "executable_value_le": 310052975,
-          "meaning": "linker-selected reference to _select_actor_from_menu",
+          "meaning": "linker-selected reference to _select_ability_from_menu",
           "mz_relocation": true,
           "public_offset": 755,
-          "target_name": "_select_actor_from_menu"
+          "target_name": "_select_ability_from_menu"
         },
         {
           "executable_value_le": 793,
@@ -390,10 +390,10 @@
         },
         {
           "executable_value_le": 863962814,
-          "meaning": "linker-selected reference to _release_pooled_chain",
+          "meaning": "linker-selected reference to _release_item_chain",
           "mz_relocation": true,
           "public_offset": 906,
-          "target_name": "_release_pooled_chain"
+          "target_name": "_release_item_chain"
         },
         {
           "executable_value_le": 908399177,
@@ -423,10 +423,10 @@
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 1005,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 218177035,
@@ -437,31 +437,31 @@
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 1066,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 19621,
-          "meaning": "linker-selected reference to _type_data_tail",
+          "meaning": "linker-selected reference to _master_variant_table_end",
           "mz_relocation": true,
           "public_offset": 1099,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 13,
-          "meaning": "linker-selected reference to _type_data_tail",
+          "meaning": "linker-selected reference to _master_variant_table_end",
           "mz_relocation": false,
           "public_offset": 1106,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 1125,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 218177035,
@@ -491,24 +491,24 @@
         },
         {
           "executable_value_le": 19621,
-          "meaning": "linker-selected reference to _type_data_tail",
+          "meaning": "linker-selected reference to _master_variant_table_end",
           "mz_relocation": true,
           "public_offset": 1214,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 7,
-          "meaning": "linker-selected reference to _type_data_tail",
+          "meaning": "linker-selected reference to _master_variant_table_end",
           "mz_relocation": false,
           "public_offset": 1221,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 5,
-          "meaning": "linker-selected reference to _type_data_tail",
+          "meaning": "linker-selected reference to _master_variant_table_end",
           "mz_relocation": false,
           "public_offset": 1226,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 20239,

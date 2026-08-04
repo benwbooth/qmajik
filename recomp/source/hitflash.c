@@ -73,7 +73,7 @@ struct impact_shared_state {
 extern int random_below();
 extern int position_is_in_view();
 extern int play_sound_effect();
-extern int path_reaches_coordinate();
+extern int can_see_coordinate();
 extern int putimage();
 extern int moveto();
 extern int map_cell_glyph();
@@ -85,14 +85,14 @@ extern void destroy_impacted_source(struct impact_source far *source,
 
 #define impact_shared \
     (*(struct impact_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char display_mode;
-/* display_mode is the video-class byte at flat 0x522B1; the words 26 and
+extern unsigned char video_class;
+/* video_class is the video-class byte at flat 0x522B1; the words 26 and
    50 bytes past it are the square's pixel steps across (0x522CB) and down
    (0x522E3) -- catalog section 12. */
 #define impact_step_across \
-    (*(unsigned int far *)(&display_mode + 26U))
+    (*(unsigned int far *)(&video_class + 26U))
 #define impact_step_down \
-    (*(unsigned int far *)(&display_mode + 50U))
+    (*(unsigned int far *)(&video_class + 50U))
 
 static char restored_character[] = "~";
 
@@ -115,7 +115,7 @@ int apply_visible_impact(struct impact_source far *source,
         if (random_below(10) < 4 &&
             position_is_in_view(source->row, source->column) != 0) {
             play_sound_effect(12);
-            if (path_reaches_coordinate(impact_shared.hero,
+            if (can_see_coordinate(impact_shared.hero,
                                         source->row, source->column) != 0) {
                 /* rows step across the screen, columns step down */
                 putimage(

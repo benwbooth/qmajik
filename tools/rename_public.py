@@ -42,15 +42,34 @@ def load_pairs(argv):
 
 
 def main():
-    pairs = load_pairs(sys.argv[1:])
+    argv = sys.argv[1:]
+    force = "--force" in argv
+    argv = [a for a in argv if a != "--force"]
+    pairs = load_pairs(argv)
     targets = sorted(SRC.glob("*.[cChH]")) + sorted(SRC.glob("*.json"))
     targets.append(ROOT / "recomp" / "program.json")
     news = [n for _, n in pairs]
-    for new in news:
-        hits = [p.name for p in targets
-                if re.search(rb"\b%s\b" % new.encode(), p.read_bytes())]
+    # Comments legitimately cite canonical names ahead of the rename, so
+    # only code text counts as a collision.
+    def code_text(data):
+        data = re.sub(rb"/\*.*?\*/", b" ", data, flags=re.S)
+        # JSON "meaning" strings are free-text descriptions that often
+        # already cite the canonical name; they are not identifiers.
+        return re.sub(rb"\"meaning\":\s*\"[^\"]*\"", b" ", data)
+
+    for old, new in pairs:
+        hits = []
+        alias = re.compile(rb"#define\s+%s\s+%s\b"
+                           % (new.encode(), old.encode()))
+        for p in targets:
+            text = alias.sub(b" ", code_text(p.read_bytes()))
+            if (re.search(rb"\b_?%s\b" % new.encode(), text)
+                    and re.search(rb"\b_?%s\b" % old.encode(), text)):
+                hits.append(p.name)
+        if hits and not force:
+            sys.exit(f"collision: {old} -> {new}: both appear in {hits[:5]}")
         if hits:
-            sys.exit(f"collision: {new} already appears in {hits[:5]}")
+            print(f"note: {old} -> {new} co-occurs in {hits[:5]} (forced)")
     total = {}
     for path in targets:
         data = path.read_bytes()

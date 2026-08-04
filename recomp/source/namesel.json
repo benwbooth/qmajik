@@ -148,7 +148,7 @@
         }
       ],
       "image_offset": 161543,
-      "public": "_select_named_entry"
+      "public": "_summon_monster_by_name"
     }
   ],
   "schema": 1,

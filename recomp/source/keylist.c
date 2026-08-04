@@ -18,7 +18,7 @@ struct keyed_link {
 
 /* Take from the list the first holder whose held-creature pointer
    (+0x16) matches, unlinked but not freed; null when none does. */
-struct keyed_link far *take_node_by_key_22(
+struct keyed_link far *take_holder_of_creature(
     struct keyed_link far * far *head, void far *key)
 {
     struct keyed_link far *node;
@@ -36,7 +36,7 @@ struct keyed_link far *take_node_by_key_22(
 
 /* Take from the list the first holder whose held-item pointer (+0x12)
    matches, unlinked but not freed; null when none does. */
-struct keyed_link far *take_node_by_key_18(
+struct keyed_link far *take_holder_of_item(
     struct keyed_link far * far *head, void far *key)
 {
     struct keyed_link far *node;

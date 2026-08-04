@@ -52,9 +52,9 @@ extern struct shared_actor_state_record shared_actor_state;
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int kbhit(void);
 extern int getch(void);
-extern void remove_actor_effect_chain(struct actor_record far *actor,
+extern void detach_and_free_effect(struct actor_record far *actor,
                                       struct action_record far *action);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int random_below(int upper);
 extern int object_attempt_step(struct actor_record far *actor, int direction);
 extern int refresh_actor_view_edges();
@@ -78,12 +78,12 @@ int update_actor_directed_walk(struct actor_record far *actor,
 
     if ((key = kbhit()) != 0 &&
         (key = getch()) == 27) {
-        remove_actor_effect_chain(actor, action);
+        detach_and_free_effect(actor, action);
         ++actor->stored_moves;
         return 1;
     }
 
-    if (find_record_by_key_8(actor->effects, 0x89) != 0) {
+    if (find_record_by_kind(actor->effects, 0x89) != 0) {
         while ((direction = random_below(9)) == 5)
             ;
     } else {
@@ -97,19 +97,19 @@ int update_actor_directed_walk(struct actor_record far *actor,
         adjustment = adjust_scrolling_view(actor->row, actor->column,
                                            direction, 4, actor->glyph);
         if (adjustment != 0) {
-            remove_actor_effect_chain(actor, action);
+            detach_and_free_effect(actor, action);
             return 1;
         }
     }
 
     if (move_result == 0) {
-        remove_actor_effect_chain(actor, action);
+        detach_and_free_effect(actor, action);
         adjust_scrolling_view(actor->row, actor->column,
                               direction, 4, actor->glyph);
     } else {
         if ((adjustment =
                  select_terrain_direction(actor, action->direction)) < 0)
-            remove_actor_effect_chain(actor, action);
+            detach_and_free_effect(actor, action);
         if (adjustment > 0)
             action->direction = adjustment;
         if (move_result != 0)

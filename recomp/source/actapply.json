@@ -129,14 +129,14 @@
           "meaning": "linker-selected reference to _apply_actor_groups",
           "mz_relocation": true,
           "public_offset": 473,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 14,
           "meaning": "linker-selected reference to _apply_actor_groups",
           "mz_relocation": false,
           "public_offset": 480,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 17,
@@ -175,14 +175,14 @@
           "meaning": "linker-selected reference to _apply_object_groups",
           "mz_relocation": true,
           "public_offset": 592,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 10,
           "meaning": "linker-selected reference to _apply_object_groups",
           "mz_relocation": false,
           "public_offset": 599,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 15,
@@ -240,7 +240,7 @@
           "meaning": "linker-selected reference to _apply_actor_minimum_value",
           "mz_relocation": true,
           "public_offset": 750,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         }
       ],
       "image_offset": 127145,

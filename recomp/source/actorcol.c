@@ -86,10 +86,10 @@ struct collision_shared_state {
 #define collision_shared \
     (*(struct collision_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern int play_sound_effect();
-extern int visit_owner_actions();
+extern int run_tag_holder();
 extern int write_message_line();
-extern int select_record_mode();
-extern void far * find_record_by_key_8();
+extern int set_record_state();
+extern void far * find_record_by_kind();
 extern int random_below();
 extern void far * destroy_actor();
 extern int draw_hit_points();
@@ -108,14 +108,14 @@ int resolve_actor_collision(struct collision_actor far *flying,
                             struct collision_actor far *struck)
 {
     play_sound_effect(2);
-    visit_owner_actions(struck, 0x405);
-    visit_owner_actions(flying, 0x402);
+    run_tag_holder(struck, 0x405);
+    run_tag_holder(flying, 0x402);
 
     if (collision_shared.hero == struck) {
         write_message_line(monster_hits_player);
         if ((struck->state_flags & 4) != 0) {
-            /* state bit 4: mid-spellcast; back to mode 1 (see select_record_mode) */
-            select_record_mode(struck, 1);
+            /* state bit 4: mid-spellcast; back to mode 1 (see set_record_state) */
+            set_record_state(struck, 1);
             write_message_line(spellcast_interrupted);
         }
     }
@@ -128,7 +128,7 @@ int resolve_actor_collision(struct collision_actor far *flying,
          collision_shared.hero == flying) &&
         (flying->link == 0 || collision_shared.hero != struck)) {
         /* kind 0x0b: the in-flight effect */
-        if (find_record_by_key_8(flying->effects, 0x0b) != 0) {
+        if (find_record_by_kind(flying->effects, 0x0b) != 0) {
             if (random_below(50) < 35) {
                 struck->stats->hit_points -=
                     random_below((flying->shield / 50) << 3);

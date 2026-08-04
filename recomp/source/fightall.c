@@ -211,7 +211,7 @@ char far *impact_suffixes[5] = {
 #undef age_resistance
 
 #define create_move_effect create_effect406
-#define move_actor_minimum_value actor_minimum_value
+#define move_actor_minimum_value pace_after_effects
 #include "objmove.c"
 #undef move_actor_minimum_value
 #undef create_move_effect

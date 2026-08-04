@@ -45,7 +45,7 @@ struct feeding_actor {
 struct feeding_record {
     struct feeding_record far *next;
     struct feeding_record far *previous;
-    unsigned int kind;              /* +0x08 searched by find_record_by_key_8 */
+    unsigned int kind;              /* +0x08 searched by find_record_by_kind */
     unsigned int handler;           /* +0x0a */
     unsigned int flags;             /* +0x0c */
     unsigned int tag;               /* +0x0e */
@@ -71,22 +71,22 @@ struct feeding_shared_state {
     struct feeding_actor far *hero;         /* +0x143 the hero pointer */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern unsigned char nd003a;
 #define feeding_shared \
     (*(struct feeding_shared_state far *)QMAJIK_GAME_DATA_BASE)
 /* The creature lists at 0x4_0ACE. */
 #define feeding_creature_lists \
-    (*(struct feeding_actor far * far * far *)(&actor_detach_error + 4U))
+    (*(struct feeding_actor far * far * far *)(&floor_list_table + 4U))
 /* Per-class kind-table pointers (the class-table region at 0x4_4C67). */
 #define feeding_class_tables \
     ((struct feeding_kind_entry far * far *)(&nd003a + 16765U))
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int write_message_line(char far *message);
 extern int play_sound_effect(int mode);
 extern int random_below(int limit);
 extern int destroy_actor();
-extern void far *create_at_head_8();
+extern void far *prepend_effect_record();
 
 #ifdef QMAJIK_NATIVE_DATA_C1BBC
 #define player_less_hungry ((char near *)&nd007 + 179)
@@ -128,7 +128,7 @@ int feed_actor(struct feeding_item far *item)
 
     actor = feeding_creature_lists[
         feeding_shared.map[item->row][item->column].creature];
-    hunger = find_record_by_key_8(actor->effects, 0x59);
+    hunger = find_record_by_kind(actor->effects, 0x59);
     food = feeding_class_tables[item->class][item->kind].descriptors;
     food = food + item->variant;
     hunger->fullness += food->nutrition;
@@ -160,9 +160,9 @@ int feed_actor(struct feeding_item far *item)
         else
             write_message_line(actor_bloated);
 
-        if (find_record_by_key_8(actor->effects, 0x81) == 0)
-            create_at_head_8(actor, 0x81, 0, 1, 0x3fe, 0x86);
-        create_at_head_8(actor, 0x81, 0, 1, 0x418, 0);
+        if (find_record_by_kind(actor->effects, 0x81) == 0)
+            prepend_effect_record(actor, 0x81, 0, 1, 0x3fe, 0x86);
+        prepend_effect_record(actor, 0x81, 0, 1, 0x418, 0);
     } else if (hunger->fullness > 400) {
         if (feeding_shared.hero == actor)
             write_message_line(player_stuffed);

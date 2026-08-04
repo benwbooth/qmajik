@@ -31,24 +31,24 @@
         },
         {
           "executable_value_le": 69022446,
-          "meaning": "linker-selected reference to _visit_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_holder",
           "mz_relocation": true,
           "public_offset": 90,
-          "target_name": "_visit_owner_actions"
+          "target_name": "_run_tag_holder"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 179,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_chained_owner_actions",
+          "meaning": "linker-selected reference to _run_tag_items",
           "mz_relocation": true,
           "public_offset": 292,
-          "target_name": "_visit_chained_owner_actions"
+          "target_name": "_run_tag_items"
         },
         {
           "executable_value_le": 16471,
@@ -162,10 +162,10 @@
         },
         {
           "executable_value_le": 69013800,
-          "meaning": "linker-selected reference to _path_reaches_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate",
           "mz_relocation": true,
           "public_offset": 606,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 69016115,
@@ -232,17 +232,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _display_mode",
+          "meaning": "linker-selected reference to _video_class",
           "mz_relocation": true,
           "public_offset": 724,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 2467,
-          "meaning": "linker-selected reference to _display_mode",
+          "meaning": "linker-selected reference to _video_class",
           "mz_relocation": false,
           "public_offset": 731,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 16471,
@@ -260,17 +260,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _display_mode",
+          "meaning": "linker-selected reference to _video_class",
           "mz_relocation": true,
           "public_offset": 749,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 2443,
-          "meaning": "linker-selected reference to _display_mode",
+          "meaning": "linker-selected reference to _video_class",
           "mz_relocation": false,
           "public_offset": 756,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 5820,
@@ -295,17 +295,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _display_mode",
+          "meaning": "linker-selected reference to _video_class",
           "mz_relocation": true,
           "public_offset": 782,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 2467,
-          "meaning": "linker-selected reference to _display_mode",
+          "meaning": "linker-selected reference to _video_class",
           "mz_relocation": false,
           "public_offset": 789,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 16471,
@@ -323,17 +323,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _display_mode",
+          "meaning": "linker-selected reference to _video_class",
           "mz_relocation": true,
           "public_offset": 807,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 2443,
-          "meaning": "linker-selected reference to _display_mode",
+          "meaning": "linker-selected reference to _video_class",
           "mz_relocation": false,
           "public_offset": 814,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 4550,

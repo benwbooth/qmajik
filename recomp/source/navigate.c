@@ -35,7 +35,7 @@ struct shared_navigation_state_record {
 #define shared_navigation_state \
     (*(struct shared_navigation_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int cell_accepts_object(int row, int column);
-extern int path_reaches_coordinate(struct actor_record far *actor,
+extern int can_see_coordinate(struct actor_record far *actor,
                                    int row, int column);
 extern int direction_from_delta(int row_delta, int column_delta);
 #ifdef QMAJIK_NAV_TRANSLATION_UNIT
@@ -51,7 +51,7 @@ extern int try_actor_direction_fallbacks(struct actor_record far *actor,
    away from the quarry, or away from the hero when nothing has been
    fixed on.  The pick is handed to the fallback ladder, which veers
    around blocked squares. */
-void choose_actor_navigation(struct actor_record far *actor)
+void choose_retreat_direction(struct actor_record far *actor)
 {
     register int direction;
     register int candidate;
@@ -69,7 +69,7 @@ void choose_actor_navigation(struct actor_record far *actor)
                         actor->column +
                             shared_navigation_state.column_delta[candidate]) !=
                         0 &&
-                    path_reaches_coordinate(
+                    can_see_coordinate(
                         actor->quarry,
                         actor->row +
                             shared_navigation_state.row_delta[candidate],

@@ -433,7 +433,7 @@
         }
       ],
       "image_offset": 59334,
-      "public": "_create_generated_actor"
+      "public": "_manufacture_item"
     },
     {
       "expected_fixups": [
@@ -767,7 +767,7 @@
         }
       ],
       "image_offset": 61359,
-      "public": "_generate_layered_party"
+      "public": "_manufacture_spell_library"
     }
   ],
   "schema": 1,

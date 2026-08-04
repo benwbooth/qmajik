@@ -57,7 +57,7 @@ struct shared_actor_state_record {
 #define shared_actor_state \
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
 #endif
-extern int visit_chained_owner_actions();
+extern int run_tag_items();
 extern int add_object_chain_to_cell();
 
 /* Partial creature view: effect chain at +0x08, quarry at +0x10. */
@@ -79,11 +79,11 @@ extern int move_toward_linked_actor();
 int confused_wander_or_pursue_tick(struct behavior_actor far *actor,
                                    void far *record)
 {
-    if (find_record_by_key_8(actor->effects, 0x89) != 0)
+    if (find_record_by_kind(actor->effects, 0x89) != 0)
         return choose_random_action(actor, record);
 
     if (actor->quarry != 0) {
-        record = create_at_head_8(actor, 0x1a, 0, 0, 0x414, 0xa6);
+        record = prepend_effect_record(actor, 0x1a, 0, 0, 0x414, 0xa6);
         move_toward_linked_actor(actor, record);
         return 1;
     }
@@ -104,7 +104,7 @@ int place_current_linked_target(struct actor_record far *actor)
     if (shared_actor_state.hero == actor) {
         target = actor->targets->primary;
         if (target != 0) {
-            if (visit_chained_owner_actions(target, 0x3eb) == 0) {
+            if (run_tag_items(target, 0x3eb) == 0) {
                 actor->targets->primary = 0;
                 if (actor->targets->secondary == target)
                     actor->targets->secondary = 0;
@@ -114,10 +114,10 @@ int place_current_linked_target(struct actor_record far *actor)
         }
         if (target == 0) {
             target = actor->targets->secondary;
-            if (visit_chained_owner_actions(target, 0x3eb) != 0)
+            if (run_tag_items(target, 0x3eb) != 0)
                 return 0;
             if (actor->targets->secondary == actor->targets->tertiary) {
-                if (visit_chained_owner_actions(target, 0x3ea) != 0)
+                if (run_tag_items(target, 0x3ea) != 0)
                     return 0;
                 actor->targets->tertiary = 0;
             }
@@ -126,7 +126,7 @@ int place_current_linked_target(struct actor_record far *actor)
         if (target != 0) {
             target->row = actor->row;
             target->column = actor->column;
-            visit_chained_owner_actions(target, 0x3ee);
+            run_tag_items(target, 0x3ee);
             add_object_chain_to_cell(actor->row, actor->column, target);
         }
     }

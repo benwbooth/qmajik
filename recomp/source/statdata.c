@@ -59,7 +59,7 @@ struct stat_data_layout {
     char visible_effect_suffix[11];
     char silenced_message[18];
     char muffled_spell_message[26];
-    char feel_protected_message[19];   /* moreact.c knows it by its old public name message_04d7 */
+    char feel_protected_message[19];   /* moreact.c knows it by its old public name feel_protected_message */
     char protection_player_message[18];
     char protection_suffix[14];
     char first_linked_effect_message[20];

@@ -45,7 +45,7 @@ struct object_node far * far *place_object_table;
 #endif
 extern int random_below(int limit);
 extern int position_in_bounds(int row, int column);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 #ifndef QMAJIK_CELL_TRANSLATION_UNIT
 extern void add_object_to_cell(int row, int column,
                                struct object_node far *object);
@@ -56,7 +56,7 @@ extern void add_object_to_cell(int row, int column,
    kind-0x45c (blocks-placement) floor items; stamps the item's
    square and attaches it to the floor list, which runs its arrival
    actions. */
-int place_map_object(int row, int column,
+int place_on_map(int row, int column,
                      struct object_node far *object)
 {
     int selected_row;
@@ -86,7 +86,7 @@ int place_map_object(int row, int column,
                              .map_cells[selected_row][selected_column]
                              .floor_list]) != 0) {
                     while (cursor != 0) {
-                        if (find_record_by_key_8(cursor->effects, 0x45c) != 0)
+                        if (find_record_by_kind(cursor->effects, 0x45c) != 0)
                             occupied = 1;
                         cursor = cursor->next;
                     }

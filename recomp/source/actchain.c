@@ -29,10 +29,10 @@ struct leaving_effect {
 typedef void (far *action_callback)(struct chain_owner far *owner,
                                     struct leaving_effect far *record);
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define action_callbacks \
-    ((action_callback far *)(&type_data_tail + 1584U))
+    ((action_callback far *)(&master_variant_table_end + 1584U))
 #ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
 #define finish_action_chain(owner, first)                               \
     detach_and_free_object_run((struct object_run_owner far *)(owner),  \
@@ -46,7 +46,7 @@ extern void finish_action_chain(struct chain_owner far *owner,
    chain -- the counterpart of the tag 0x3f0 an arrival runs -- then
    detaches and frees the run. Returns 1 when the owner or the chain is
    already freed, 0 otherwise. */
-int dispatch_action_chain(struct chain_owner far *owner,
+int run_leaving_handlers(struct chain_owner far *owner,
                           struct leaving_effect far *record)
 {
     struct leaving_effect far *first;

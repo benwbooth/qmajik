@@ -17,21 +17,21 @@ extern void farfree(void far *block);
 char reaction_format[] = "%s.";
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern char near splash_hercules[];
-extern char near first_resource_name[];
-extern char near third_resource_name[];
-extern int near display_mode;
-#define reaction_description splash_hercules
-char reaction_first[] = "hrc";
-#define reaction_second third_resource_name
-#define reaction_third first_resource_name
-char reaction_other[] = "cgb";
-#define reaction_message_variant display_mode
+extern char near cga_tile_set[];
+extern char near ega_tile_set[];
+extern int near video_class;
+#define hercules_driver_name splash_hercules
+char hercules_extension[] = "hrc";
+#define reaction_second ega_tile_set
+#define reaction_third cga_tile_set
+char cga_mono_extension[] = "cgb";
+#define reaction_message_variant video_class
 #else
-char reaction_description[] = "HERC";
-char reaction_first[] = "hrc";
+char hercules_driver_name[] = "HERC";
+char hercules_extension[] = "hrc";
 char reaction_second[] = "ega";
 char reaction_third[] = "cga";
-char reaction_other[] = "cgb";
+char cga_mono_extension[] = "cgb";
 int reaction_message_variant;
 #endif
 
@@ -51,14 +51,14 @@ int load_reaction_resource(void far *name, void far *position)
 
     sprintf(shared_message_buffer, reaction_format, name);
     if (reaction_message_variant == 1) {
-        if (!text_different(getdrivername(), reaction_description))
-            strcat(shared_message_buffer, reaction_first);
+        if (!text_different(getdrivername(), hercules_driver_name))
+            strcat(shared_message_buffer, hercules_extension);
         else
             strcat(shared_message_buffer, reaction_second);
     } else if (reaction_message_variant == 2) {
         strcat(shared_message_buffer, reaction_third);
     } else {
-        strcat(shared_message_buffer, reaction_other);
+        strcat(shared_message_buffer, cga_mono_extension);
     }
 
     if ((handle = open(shared_message_buffer, 0x8004)) != -1) {

@@ -98,7 +98,7 @@ struct bash_shared_state {
 };
 
 extern unsigned char nd000a;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define bash_column_delta ((int far *)(&nd000a - 20))
 #define bash_row_delta ((int far *)(&nd000a))
 #define bash_map \
@@ -107,10 +107,10 @@ extern unsigned char actor_detach_error;
     (*(bash_display_row far * far *) \
          (QMAJIK_GAME_DATA_BASE + 315U))
 #define special_object_lists \
-    (*(struct bash_record far * far * far *)&actor_detach_error)
+    (*(struct bash_record far * far * far *)&floor_list_table)
 #define special_actor_lists \
     (*(struct bash_actor far * far * far *) \
-         (&actor_detach_error + 4U))
+         (&floor_list_table + 4U))
 
 extern int write_message_line(char far *message);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
@@ -120,23 +120,23 @@ extern int resolve_actor_attack(struct bash_actor far *actor,
                                 struct bash_actor far *target);
 extern int play_sound_effect(int effect);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 #endif
 extern int random_below(int upper);
 extern int intercept_damage_with_shield();
-extern void far *create_word_record(int kind, int strength, int magnitude, int tag, int handler);
+extern void far *make_record(int kind, int strength, int magnitude, int tag, int handler);
 extern int apply_definition_effect(struct bash_actor far *actor,
                                    struct bash_record far *effect);
-extern int recycle_node_chain(void far *record);
+extern int free_record_chain(void far *record);
 extern void far *destroy_actor(void far *actor);
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern void far *select_menu_list_record(char far *prompt, int silent);
 extern void far *remove_actor_record(void far *actor, void far *source);
 extern int detach_and_free_object_run(void far *owner, void far *record);
-extern int visit_chained_owner_actions(void far *owner, int kind);
+extern int run_tag_items(void far *owner, int kind);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern int actor_minimum_value(void far *actor);
+extern int pace_after_effects(void far *actor);
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_C172
@@ -208,7 +208,7 @@ int action_b(struct bash_actor far *actor)
         play_sound_effect(5);
         if (actor->hands != 0 &&
             (selected = actor->hands->shield) != 0 &&
-            find_record_by_key_8(selected->effects, 0x8e) == 0) {
+            find_record_by_kind(selected->effects, 0x8e) == 0) {
             write_message_line(bash_target_with_shield);
             intercept_damage_with_shield(actor, random_below(8));
             target->stats->hit_points -= random_below(8);
@@ -216,17 +216,17 @@ int action_b(struct bash_actor far *actor)
             write_message_line(bash_target);
             target->stats->hit_points -= random_below(4);
             if (random_below(20) < 3) {
-                effect = create_word_record(
+                effect = make_record(
                     0x801f, 0, actor->level / 3 + 1, 0, 0);
                 apply_definition_effect(actor, effect);
-                recycle_node_chain(effect);
+                free_record_chain(effect);
             }
         }
         if (random_below(20) < 3) {
-            effect = create_word_record(
+            effect = make_record(
                 0x801f, 0, actor->level / 3 + 1, 0, 0);
             apply_definition_effect(target, effect);
-            recycle_node_chain(effect);
+            free_record_chain(effect);
         }
         if (target->stats->hit_points < 0)
             destroy_actor(target);
@@ -244,7 +244,7 @@ int action_b(struct bash_actor far *actor)
     goto scan_condition;
 
 scan_body:
-    if ((effect = find_record_by_key_8(cursor->effects, 0x55)) == 0 &&
+    if ((effect = find_record_by_kind(cursor->effects, 0x55)) == 0 &&
         (cursor->flags & 0x10) == 0) {
         ++direction;
         add_text_list_entry(cursor, 0);
@@ -278,7 +278,7 @@ object_selected:
     play_sound_effect(5);
     if (actor->hands != 0 &&
         (cursor = actor->hands->shield) != 0 &&
-        find_record_by_key_8(cursor->effects, 0x8e) == 0) {
+        find_record_by_kind(cursor->effects, 0x8e) == 0) {
         write_message_line(bash_with_shield);
         intercept_damage_with_shield(actor, random_below(8));
         selected->quality -= random_below(8);
@@ -286,10 +286,10 @@ object_selected:
         write_message_line(bash_target);
         selected->quality -= random_below(4);
         if (random_below(20) < 2) {
-            effect = create_word_record(
+            effect = make_record(
                 0x801f, 0, actor->level / 3 + 1, 0, 0);
             apply_definition_effect(actor, effect);
-            recycle_node_chain(effect);
+            free_record_chain(effect);
         }
         if (random_below(20) < 4) {
             write_message_line(bash_ouch);
@@ -310,16 +310,16 @@ object_selected:
         remove_actor_record(selected, (void far *)1L);
     }
 
-    if ((found = find_record_by_key_8(selected->effects, 0x57)) != 0 &&
+    if ((found = find_record_by_kind(selected->effects, 0x57)) != 0 &&
         random_below(20) < 5) {
         play_sound_effect(9);
         write_message_line(bash_break_lock);
         detach_and_free_object_run(selected, found);
     }
-    visit_chained_owner_actions(selected, 0x3ed);
+    run_tag_items(selected, 0x3ed);
 
 succeeded:
-    actor->stored_moves += actor_minimum_value(actor) / 3 + 1;
+    actor->stored_moves += pace_after_effects(actor) / 3 + 1;
 
 action_done:
     return 1;

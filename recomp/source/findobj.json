@@ -76,14 +76,14 @@
           "meaning": "linker-selected reference to _object_table",
           "mz_relocation": true,
           "public_offset": 205,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 10,
           "meaning": "linker-selected reference to _object_table",
           "mz_relocation": false,
           "public_offset": 212,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         }
       ],
       "image_offset": 64530,

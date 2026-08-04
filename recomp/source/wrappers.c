@@ -43,13 +43,13 @@ struct allocated_words {
     int words[10];
 };
 
-extern void far *allocate_common_node();
+extern void far *allocate_pool_record();
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x21b3
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 /* Allocate a pool record and fill its header (image 0x21C29; catalog
    MAKE_RECORD), clearing both chain links. */
-void far *create_word_record(kind, strength, magnitude, tag, handler)
+void far *make_record(kind, strength, magnitude, tag, handler)
 int kind;
 int strength;
 int magnitude;
@@ -58,7 +58,7 @@ int handler;
 {
     struct allocated_words far *record;
 
-    record = allocate_common_node();
+    record = allocate_pool_record();
     record->words[4] = kind;
     record->words[8] = strength;
     record->words[9] = magnitude;
@@ -104,7 +104,7 @@ extern int total_actor_effect();
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x34f9
 /* A creature's stealth (image 0x34F95; catalog STEALTH): the stealth
    trait byte plus the total of its kind-0x410 effects. */
-int evaluate_record_target(struct targeted_record far *record)
+int effective_seeing(struct targeted_record far *record)
 {
     register int answer;
 
@@ -126,7 +126,7 @@ struct value_record {
     int magnitude;                     /* +0x12 magnitude word */
 };
 
-extern void far *add_actor_record();
+extern void far *attach_item_effect();
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x21b3
 extern void dispatch_item_action(void far *record, int first, int second);
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
@@ -135,7 +135,7 @@ extern void dispatch_item_action(void far *record, int first, int second);
 int create_record_effect(void far *owner,
                          struct value_record far *record)
 {
-    add_actor_record(owner, 0x3c, 0, record->magnitude, 0x3ff, 0x80);
+    attach_item_effect(owner, 0x3c, 0, record->magnitude, 0x3ff, 0x80);
     return 0;
 }
 #endif
@@ -204,7 +204,7 @@ struct guarded_record {
     unsigned char state_flags;         /* +0x2d state bits; 0x80 = no longer there */
 };
 
-extern void far * create_at_head_8();
+extern void far * prepend_effect_record();
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x2bd6
 /* Unless the creature is gone, attach a kind-0x8014 effect (master
@@ -215,7 +215,7 @@ int apply_guarded_effect(struct guarded_record far *record,
 {
     if ((record->state_flags & 0x80) != 0)
         return 1;
-    create_at_head_8(record, 0x8014, 0, value->magnitude, 0x3fe, 0x2d);
+    prepend_effect_record(record, 0x8014, 0, value->magnitude, 0x3fe, 0x2d);
     return 0;
 }
 #endif

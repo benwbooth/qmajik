@@ -64,7 +64,7 @@ struct shared_actor_state_record {
 
 #define shared_actor_state \
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int detach_and_free_object_run();
 extern int finish_item_poisoning();
 extern int write_message_line();
@@ -83,7 +83,7 @@ int apply_actor_linked_effects(struct source_record far *source)
 {
     struct linked_record far *record;
 
-    record = find_record_by_key_8(source->effects_offset,
+    record = find_record_by_kind(source->effects_offset,
                                   source->effects_segment, 0x801d);
     if (record != 0) {
         detach_and_free_object_run(source, record);
@@ -91,7 +91,7 @@ int apply_actor_linked_effects(struct source_record far *source)
             write_message_line(first_linked_effect_message);
     }
 
-    record = find_record_by_key_8(source->effects_offset,
+    record = find_record_by_kind(source->effects_offset,
                                   source->effects_segment, 0x3c);
     if (record != 0) {
         detach_and_free_object_run(source, record);
@@ -99,13 +99,13 @@ int apply_actor_linked_effects(struct source_record far *source)
             write_message_line(second_linked_effect_message);
     }
 
-    record = find_record_by_key_8(source->effects_offset,
+    record = find_record_by_kind(source->effects_offset,
                                   source->effects_segment, 0x3d);
     if (record != 0) {
         record->kind = 0x8032;
         finish_item_poisoning(source, record);
         detach_and_free_object_run(source, record);
-        record = find_record_by_key_8(source->effects_offset,
+        record = find_record_by_kind(source->effects_offset,
                                       source->effects_segment, 0x3e);
         detach_and_free_object_run(source, record);
     }

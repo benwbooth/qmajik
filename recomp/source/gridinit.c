@@ -4,14 +4,14 @@
 #ifndef QMAJIK_GRIDINIT_COMMON
 #define QMAJIK_GRIDINIT_COMMON
 
-extern int set_cell_state();
-extern int set_cell_kind();
+extern int mark_square();
+extern int set_square_kind();
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
-/* Flood the whole 100x50 grid open: set_cell_state marks every square
+/* Flood the whole 100x50 grid open: mark_square marks every square
    occupied floor (kind 2); its extra argument is ignored by the
    callee. */
 int clear_all_cells(void)
@@ -21,7 +21,7 @@ int clear_all_cells(void)
 
     for (row = 0; row < 100; ++row)
         for (column = 0; column < 50; ++column)
-            set_cell_state(row, column, 0);
+            mark_square(row, column, 0);
     return 0;
 }
 #endif
@@ -31,17 +31,17 @@ int clear_all_cells(void)
    mapall TU's set_map_border_walls): write the carved-wall kind (8)
    along all four edges. The dungeon level rides along as an extra
    argument the callee ignores. */
-int build_map_border(void)
+int wall_the_border(void)
 {
     register int index;
 
     for (index = 0; index < 100; ++index) {
-        set_cell_kind(index, 0, 8, current_level);
-        set_cell_kind(index, 49, 8, current_level);
+        set_square_kind(index, 0, 8, current_level);
+        set_square_kind(index, 49, 8, current_level);
     }
     for (index = 0; index < 50; ++index) {
-        set_cell_kind(0, index, 8, current_level);
-        set_cell_kind(99, index, 8, current_level);
+        set_square_kind(0, index, 8, current_level);
+        set_square_kind(99, index, 8, current_level);
     }
     return 0;
 }

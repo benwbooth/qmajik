@@ -46,11 +46,11 @@ struct spawn_shared_state {
     (*(struct spawn_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern int position_is_open(int row, int column);
 extern int fatal_error();
-extern int transform_map_area(int row, int column, int entrance_side);
+extern int wall_enclosure(int row, int column, int entrance_side);
 extern void create_level_cell_entity(int row, int column);
 extern int random_below(int upper);
-extern void far *create_generated_actor();
-extern int place_map_object();
+extern void far *manufacture_item();
+extern int place_on_map();
 
 /* "bds1": a leftover debug marker the give-up path prints. */
 #ifdef QMAJIK_NATIVE_DATA_MAP
@@ -65,10 +65,10 @@ char invalid_spawn_position[] = "bds1";
    runs. One d7 picks what the room holds - class 6, class 5, or class 1
    with a fixed kind (14, 0, or 8; the maker chooses when it is -1) -
    and seven of it are made at the dungeon level by the maker
-   (create_generated_actor: class, kind, variant, level, and two choices
+   (manufacture_item: class, kind, variant, level, and two choices
    left to it), flagged with item-flag bit 4, and set down on open
    squares rolled within four rows and three columns of the centre. */
-int spawn_seven_records(row, column)
+int stock_enclosure_room(row, column)
 int row;
 int column;
 {
@@ -81,7 +81,7 @@ int column;
 
     if (position_is_open(row, column) == 0)
         fatal_error(invalid_spawn_position);
-    index = transform_map_area(row, column, 0);
+    index = wall_enclosure(row, column, 0);
     create_level_cell_entity(row, column);
 
     /* The rolls four and five share one branch: kind < 5 || kind < 6
@@ -106,7 +106,7 @@ int column;
     }
 
     for (index = 0; index < 7; ++index) {
-        record = create_generated_actor(item_class, item_kind, -1,
+        record = manufacture_item(item_class, item_kind, -1,
                                      shared_spawn_state.dungeon_level, -1, -1);
         if (record != 0) {
             record->flags |= 4;
@@ -117,7 +117,7 @@ int column;
                 candidate_row = (4 - random_below(8)) + row;
                 candidate_column = (3 - random_below(6)) + column;
             }
-            place_map_object(candidate_row, candidate_column, record);
+            place_on_map(candidate_row, candidate_column, record);
         }
     }
     return 0;

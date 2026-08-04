@@ -32,7 +32,7 @@ struct gameinit_data_prefix gameinit_data_prefix = {
 /* Historical external names recovered from the linked call/data targets;
    the fragment manifests still reference them, so the aliases stay. */
 #define allocate_game_storage farmalloc
-#define gameinit_out_of_memory reset_and_select_mode_one
+#define gameinit_out_of_memory out_of_memory_exit
 #define initialize_game_buffer clear_bytes
 #define initialize_graphics_runtime delay
 #define initialize_terminal_state initialize_graphics_resources
@@ -91,34 +91,34 @@ struct gameinit_option_state {
     int video_class;                       /* 0 CGA mono, 1 EGA/VGA, 2 CGA colour */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern unsigned char nd003a;
-extern unsigned char display_mode;
+extern unsigned char video_class;
 #define gameinit_options                                            \
     (*(struct gameinit_option_state far *)                           \
-         ((unsigned char far *)&display_mode - 2417U))
+         ((unsigned char far *)&video_class - 2417U))
 #define gameinit_pools \
     (*(struct gameinit_pool_state far *) \
-          ((unsigned char far *)&actor_detach_error - 10U))
+          ((unsigned char far *)&floor_list_table - 10U))
 #define gameinit_buffers \
     (*(struct gameinit_buffer_state far *) \
           ((unsigned char far *)&nd003a - 10U))
 extern int common_allocated_count;
-extern int common_free_count;
+extern int spare_record_count;
 extern int record_24_allocated_count;
-extern int record_24_free_count;
+extern int spare_item_count;
 extern int large_record_allocated_count;
-extern int large_record_free_count;
-extern int recycle_count;
-extern int pooled_node_count;
-extern int released_large_count;
+extern int spare_creature_count;
+extern int freed_record_count;
+extern int released_item_count;
+extern int released_creature_count;
 extern int saved_bundle_count;
-extern long common_free_head;
-extern long record_24_free_head;
-extern long large_record_free_head;
-extern long recycle_head;
-extern long pooled_node_head;
-extern long released_large_head;
+extern long spare_record_head;
+extern long spare_item_head;
+extern long spare_creature_head;
+extern long freed_record_head;
+extern long released_item_head;
+extern long released_creature_head;
 
 extern void far *allocate_game_storage(unsigned long bytes);
 extern void gameinit_out_of_memory();
@@ -247,22 +247,22 @@ void main(void)
 
     initialize_graphics_runtime(1);
     gameinit_untraced_word = 0;
-    common_free_count = 0;
-    record_24_free_count = 0;
-    large_record_free_count = 0;
+    spare_record_count = 0;
+    spare_item_count = 0;
+    spare_creature_count = 0;
     gameinit_spare_event_count = 0;
-    recycle_count = 0;
-    pooled_node_count = 0;
-    released_large_count = 0;
+    freed_record_count = 0;
+    released_item_count = 0;
+    released_creature_count = 0;
     common_allocated_count = 0;
     record_24_allocated_count = 0;
     large_record_allocated_count = 0;
-    common_free_head = 0L;
-    record_24_free_head = 0L;
-    large_record_free_head = 0L;
-    recycle_head = 0L;
-    pooled_node_head = 0L;
-    released_large_head = 0L;
+    spare_record_head = 0L;
+    spare_item_head = 0L;
+    spare_creature_head = 0L;
+    freed_record_head = 0L;
+    released_item_head = 0L;
+    released_creature_head = 0L;
     saved_bundle_count = 0;
     gameinit_spare_event_segment = 0;
     gameinit_spare_event_offset = 0;
@@ -366,16 +366,16 @@ struct list_record;
 struct prepared_record;
 struct view_record;
 struct event_record;
-extern void far *find_record_by_key_8();
-extern struct prepared_record far *create_at_head_8();
+extern void far *find_record_by_kind();
+extern struct prepared_record far *prepend_effect_record();
 extern struct event_record far *allocate_event_record();
-extern int prepend_link();
+extern int enqueue_event();
 extern int record_is_in_view(struct view_record far *record);
 extern int far draw_game_text(int mode, char far *text);
 extern void far moveto();
 extern void far putimage();
 extern int draw_layered_viewport_border();
-extern int process_all_stages();
+extern int refresh_creature_panel();
 extern int object_attempt_step();
 extern int redraw_map_viewport();
 

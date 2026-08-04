@@ -10,11 +10,11 @@ extern int report_cell_group_failure(char far *text);
     (*(char far * near *)((unsigned char near *)&nd007 + 0))
 #define pool_remaining \
     (*(unsigned near *)((unsigned char near *)&nd007 + 4))
-#define message_0303 ((char near *)&nd007 + 771)
+#define pool_out_of_memory ((char near *)&nd007 + 771)
 #else
 char far *pool_next;
 unsigned pool_remaining;
-char message_0303[] = "out of memory";
+char pool_out_of_memory[] = "out of memory";
 #endif
 
 /* Hand out the bytes (rounded up to even) from the current block,
@@ -31,7 +31,7 @@ void far *allocate_from_pool(unsigned bytes)
     if (size > pool_remaining) {
         pool_next = farmalloc(0x1000L);
         if (pool_next == 0)
-            report_cell_group_failure(message_0303);
+            report_cell_group_failure(pool_out_of_memory);
         pool_remaining = 0x1000;
     }
     result = pool_next;

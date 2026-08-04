@@ -126,16 +126,16 @@ extern int count_class_definitions(int kind_index, int level);
 extern int count_class_forms(struct class_definition far *definition,
                              int level);
 #endif
-extern struct class_object far *allocate_large_record(void);
+extern struct class_object far *allocate_creature_record(void);
 /* Fills the prepare_record slots: kind to +0x08, strength to +0x10,
    magnitude to +0x12, tag to +0x0e, handler to +0x0a. */
-extern void create_at_head_8(struct class_object far *object, int kind,
+extern void prepend_effect_record(struct class_object far *object, int kind,
                              int strength, int magnitude, int tag,
                              int handler);
 /* Argument order follows the template's hit-dice fields (catalog
    section 5): base, then dice count, then faces. */
-extern int add_random_rolls(int base, int count, int faces);
-extern void far *allocate_pointer_bundle(void);
+extern int roll_dice_total(int base, int count, int faces);
+extern void far *allocate_equipment_slots(void);
 extern int initialize_creature_extras();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void add_class_attribute(struct class_object far *object,
@@ -156,7 +156,7 @@ extern void add_class_attribute(struct class_object far *object,
    4 + level d4.  Equipped kinds (trait bit 4) get a slot bundle and an
    outfit, and every set bit in the six grant words (plus the usable
    bits of traits and flags) attaches its table's effect template. */
-struct class_object far *create_class_object(kind_index, variant, form, level)
+struct class_object far *create_creature(kind_index, variant, form, level)
 int kind_index;
 int variant;
 int form;
@@ -191,7 +191,7 @@ int level;
     root = current = 0;
     for (copies = (definition->flags & 0xc00) >> 10;
          copies >= 0; --copies) {
-        current = allocate_large_record();
+        current = allocate_creature_record();
         if (root == 0) {
             root = current;
             current->leader = 0;
@@ -232,7 +232,7 @@ int level;
                 index = count_class_forms(definition, level);
                 form = index == 0 ? 0 : random_below(index) - 1;
             }
-            create_at_head_8(current, 0x1c, 0, form, 0, 0);
+            prepend_effect_record(current, 0x1c, 0, form, 0, 0);
         }
 
         levelled_pace = 1;
@@ -253,7 +253,7 @@ int level;
                 (definition->shield *
                  (current->level / 10)) / 4;
             current->statistics->maximum_hit_points =
-                add_random_rolls(definition->hit_dice_base,
+                roll_dice_total(definition->hit_dice_base,
                                 definition->hit_dice_count +
                                     current->level / 10,
                                 definition->hit_dice_faces);
@@ -269,15 +269,15 @@ int level;
                 current->statistics->experience =
                     definition->experience + current->level * 250;
                 if (current->level > 10)
-                    create_at_head_8(current, 0x50, 0,
+                    prepend_effect_record(current, 0x50, 0,
                                      current->level, 0, 0);
                 if (current->level > 16)
                     current->state_flags |= 0x40;
                 if (current->level > 20)
-                    create_at_head_8(current, 0x41, 0,
+                    prepend_effect_record(current, 0x41, 0,
                                      current->level, 0, 0);
                 if (current->level > 25)
-                    create_at_head_8(current, 9, 0,
+                    prepend_effect_record(current, 9, 0,
                                      current->level, 0, 0);
 
                 if (current_generation_level < 20)
@@ -321,7 +321,7 @@ int level;
             current->armour = definition->armour;
             current->shield = definition->shield;
             current->statistics->maximum_hit_points =
-                add_random_rolls(definition->hit_dice_base,
+                roll_dice_total(definition->hit_dice_base,
                                 definition->hit_dice_count,
                                 definition->hit_dice_faces);
             current->statistics->hit_points =
@@ -350,12 +350,12 @@ int level;
         current->statistics->stat_copy[5] = current->statistics->stat_base[5];
 
         current->statistics->morale =
-            (unsigned char)add_random_rolls(4, level, 4);
+            (unsigned char)roll_dice_total(4, level, 4);
         current->statistics->mana =
             current->statistics->morale;
 
         if ((definition->traits & 4) != 0) {
-            current->equipment_slots = allocate_pointer_bundle();
+            current->equipment_slots = allocate_equipment_slots();
             initialize_creature_extras(current, level);
         }
 

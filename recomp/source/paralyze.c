@@ -78,13 +78,13 @@ struct paralyzation_shared_state {
 
 #define shared_paralyzation_state \
     (*(struct paralyzation_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern int select_record_mode();
+extern int set_record_state();
 extern int write_message_line();
 extern long find_visible_actor();
 extern int random_below();
-extern void far *find_record_by_key_8();
-extern int remove_actor_effect_chain();
-extern int actor_minimum_value();
+extern void far *find_record_by_kind();
+extern int detach_and_free_effect();
+extern int pace_after_effects();
 extern int record_is_in_view();
 extern int adjust_scrolling_view(int row, int column, int direction,
                                  int mode, unsigned char glyph);
@@ -104,7 +104,7 @@ char paralyzation_resist_actor[] = "it resists paralyzation!";
 int update_paralyzed_actor(struct paralyzed_actor far *actor,
                            struct paralyzation_source far *source)
 {
-    select_record_mode(actor, 1);
+    set_record_state(actor, 1);
     if (shared_paralyzation_state.hero == actor) {
         write_message_line(paralyzation_player_message);
     } else if (find_visible_actor(
@@ -115,7 +115,7 @@ int update_paralyzed_actor(struct paralyzed_actor far *actor,
         write_message_line(paralyzation_actor_message);
     }
 
-    if (find_record_by_key_8(actor->effects, 0x5e) != 0 &&
+    if (find_record_by_kind(actor->effects, 0x5e) != 0 &&
         random_below(10) < 6) {
         if (shared_paralyzation_state.hero == actor) {
             write_message_line(paralyzation_resist_player);
@@ -125,10 +125,10 @@ int update_paralyzed_actor(struct paralyzed_actor far *actor,
                        actor->row, actor->column) != 0L) {
             write_message_line(paralyzation_resist_actor);
         }
-        remove_actor_effect_chain(actor, source);
+        detach_and_free_effect(actor, source);
     }
 
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     if (shared_paralyzation_state.hero == actor) {
         if (record_is_in_view(shared_paralyzation_state.hero) ==
             0) {

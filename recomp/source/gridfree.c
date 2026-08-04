@@ -31,22 +31,22 @@ struct shared_map_state_record {
     map_row far *grid;         /* +0x108: the 100x50 map grid (0x40678) */
 };
 
-/* actor_detach_error is the linker's anchor for the list-table region
+/* floor_list_table is the linker's anchor for the list-table region
    at 0x40ACA: +0 the floor lists, +4 the creature lists (0x40ACE), +8
    the record/room lists (0x40AD2). */
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
 #define first_object_table \
-    (*(void far * far * far *)&actor_detach_error)
+    (*(void far * far * far *)&floor_list_table)
 #define second_object_table \
-    (*(void far * far * far *)(&actor_detach_error + 8U))
+    (*(void far * far * far *)(&floor_list_table + 8U))
 #define third_object_table \
-    (*(void far * far * far *)(&actor_detach_error + 4U))
-extern int set_cell_kind();
+    (*(void far * far * far *)(&floor_list_table + 4U))
+extern int set_square_kind();
 extern int remove_cell_object();
 extern int remove_map_cell_link();
-extern int update_cell_object_at();
+extern int remove_creature_at();
 extern void rebuild_related_references(void);
 
 /* Raze the map (MAJIK+0x095AB; the shims' raze_the_map, the mapall TU's
@@ -54,14 +54,14 @@ extern void rebuild_related_references(void);
    release whatever hangs off it - the floor chain, the room-slot record
    chain, and the creature entry, each through its own list table - then
    let rebuild_related_references settle what pointed at them. */
-int release_all_map_objects(void)
+int raze_the_map(void)
 {
     register int row;
     register int column;
 
     for (row = 0; row < 100; ++row) {
         for (column = 0; column < 50; ++column) {
-            set_cell_kind(row, column, 3, 0);
+            set_square_kind(row, column, 3, 0);
             if (first_object_table[
                     shared_map_state.grid[row][column].floor_slot] != 0)
                 remove_cell_object(row, column);
@@ -70,7 +70,7 @@ int release_all_map_objects(void)
                 remove_map_cell_link(row, column);
             if (third_object_table[
                     shared_map_state.grid[row][column].creature_slot] != 0)
-                update_cell_object_at(row, column);
+                remove_creature_at(row, column);
         }
     }
     rebuild_related_references();

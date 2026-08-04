@@ -86,7 +86,7 @@ struct disarm_shared_state {
 };
 
 extern unsigned char nd000a;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define disarm_column_delta ((int far *)(&nd000a - 20))
 #define disarm_row_delta ((int far *)(&nd000a))
 #define disarm_map \
@@ -95,14 +95,14 @@ extern unsigned char actor_detach_error;
     (*(struct disarm_actor far * far *) \
          (QMAJIK_GAME_DATA_BASE + 323U))
 #define special_object_lists \
-    (*(struct disarm_item far * far * far *)&actor_detach_error)
+    (*(struct disarm_item far * far * far *)&floor_list_table)
 extern char far *action_blocked_message;
 extern unsigned char far nd005;
 #define action_blocked_message (*(char far * far *)(&nd005 + 20))
 
 extern int write_message_line(char far *message);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern int choose_actor_direction(struct disarm_actor far *actor);
 #endif
 extern int clear_screen_entries(void);
@@ -117,8 +117,8 @@ extern int total_actor_effect(void far *actor, int kind, int value);
 #endif
 extern int detach_and_free_object_run(void far *owner, void far *record);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern int visit_action_nodes(void far *records, int kind, void far *owner);
-extern int actor_minimum_value(void far *actor);
+extern int any_effect_handles(void far *records, int kind, void far *owner);
+extern int pace_after_effects(void far *actor);
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_C172
@@ -159,7 +159,7 @@ int action_d_upper(struct disarm_actor far *actor)
         write_message_line(action_blocked_message);
     } else if ((actor->modes & 0x10) != 0) {
         write_message_line(disarm_flying);
-    } else if (find_record_by_key_8(actor->effects, 0x89) != 0) {
+    } else if (find_record_by_kind(actor->effects, 0x89) != 0) {
         write_message_line(disarm_confused);
     } else {
         direction = choose_actor_direction(actor);
@@ -173,9 +173,9 @@ int action_d_upper(struct disarm_actor far *actor)
                 disarm_map[target_row][target_column].object_list];
             clear_screen_entries();
             while (item != 0) {
-                if ((record = find_record_by_key_8(
+                if ((record = find_record_by_kind(
                          item->effects, 0x56)) != 0) {
-                    if ((record = find_record_by_key_8(
+                    if ((record = find_record_by_kind(
                              item->effects, 0x55)) == 0) {
                         ++direction;
                         add_text_list_entry(item, 0);
@@ -206,18 +206,18 @@ selected_trap:
                            actor->stats->dexterity) * 2) {
         play_sound_effect(9);
         write_message_line(disarm_success);
-        record = find_record_by_key_8(selected->effects, 0x56);
+        record = find_record_by_kind(selected->effects, 0x56);
         while (record->previous != 0 &&
                (record->previous->flags & 1) != 0)
             record = record->previous;
         detach_and_free_object_run(selected, record);
     } else {
-        visit_action_nodes(selected->effects, 0x45e, actor);
+        any_effect_handles(selected->effects, 0x45e, actor);
         if ((actor->state_flags & 0x80) == 0)
-            visit_action_nodes(selected->effects, 0x45f, actor);
+            any_effect_handles(selected->effects, 0x45f, actor);
     }
     if ((actor->state_flags & 0x80) == 0)
-        actor->stored_moves += actor_minimum_value(actor) * 2;
+        actor->stored_moves += pace_after_effects(actor) * 2;
     return 1;
 }
 

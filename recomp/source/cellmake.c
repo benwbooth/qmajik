@@ -50,13 +50,13 @@ struct cellmake_item {
     void far *records;                    /* +0x14 the item's effect chain */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define shared_cellmake_state \
     (*(struct cellmake_map_state far *)QMAJIK_GAME_DATA_BASE)
 #define cellmake_item_groups \
-    (*(struct cellmake_item far * far * far *)&actor_detach_error)
+    (*(struct cellmake_item far * far * far *)&floor_list_table)
 #define cellmake_actor_groups \
-    (*(void far * far * far *)(&actor_detach_error + 4U))
+    (*(void far * far * far *)(&floor_list_table + 4U))
 
 /* Create a class-8 item at the square unless one carrying a kind-0x93
    effect already lies there (list index 0x18 when the hero is acting,
@@ -71,25 +71,25 @@ int create_item_in_empty_cell(struct cellmake_source far *source,
     item = cellmake_item_groups[
         shared_cellmake_state.cells[row][column].item_group];
     while (item != 0) {
-        if (find_record_by_key_8(item->records, 0x93) != 0)
+        if (find_record_by_kind(item->records, 0x93) != 0)
             return 0;
         item = item->next;
     }
 
     if (shared_cellmake_state.focus_actor ==
         shared_cellmake_state.hero) {
-        item = create_generated_actor(8, 0, 1, source->amount, -1, 0x18);
+        item = manufacture_item(8, 0, 1, source->amount, -1, 0x18);
     } else {
-        item = create_generated_actor(8, 0, 1, source->amount, -1, 0x15);
+        item = manufacture_item(8, 0, 1, source->amount, -1, 0x15);
     }
     add_object_chain_to_cell(row, column, item);
 
     actor = cellmake_actor_groups[
         shared_cellmake_state.cells[row][column].actor_group];
     if (actor != 0 && shared_cellmake_state.hero == actor)
-        visit_action_nodes(item->records, 0x45e, actor);
+        any_effect_handles(item->records, 0x45e, actor);
     if (actor != 0)
-        visit_action_nodes(item->records, 0x3f1, actor);
+        any_effect_handles(item->records, 0x3f1, actor);
     return 1;
 }
 

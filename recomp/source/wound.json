@@ -162,8 +162,8 @@
           "public_offset": 218,
           "executable_value_le": 735453751,
           "mz_relocation": true,
-          "target_name": "_actor_minimum_value",
-          "meaning": "linker-selected reference to _actor_minimum_value"
+          "target_name": "_pace_after_effects",
+          "meaning": "linker-selected reference to _pace_after_effects"
         },
         {
           "public_offset": 243,
@@ -238,8 +238,8 @@
           "public_offset": 363,
           "executable_value_le": 69013800,
           "mz_relocation": true,
-          "target_name": "_path_reaches_coordinate",
-          "meaning": "linker-selected reference to _path_reaches_coordinate"
+          "target_name": "_can_see_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate"
         },
         {
           "public_offset": 379,
@@ -403,8 +403,8 @@
           "public_offset": 540,
           "executable_value_le": 69013800,
           "mz_relocation": true,
-          "target_name": "_path_reaches_coordinate",
-          "meaning": "linker-selected reference to _path_reaches_coordinate"
+          "target_name": "_can_see_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate"
         },
         {
           "public_offset": 553,
@@ -513,15 +513,15 @@
           "public_offset": 646,
           "executable_value_le": 735453751,
           "mz_relocation": true,
-          "target_name": "_actor_minimum_value",
-          "meaning": "linker-selected reference to _actor_minimum_value"
+          "target_name": "_pace_after_effects",
+          "meaning": "linker-selected reference to _pace_after_effects"
         },
         {
           "public_offset": 672,
           "executable_value_le": 69019208,
           "mz_relocation": true,
-          "target_name": "_find_record_by_key_8",
-          "meaning": "linker-selected reference to _find_record_by_key_8"
+          "target_name": "_find_record_by_kind",
+          "meaning": "linker-selected reference to _find_record_by_kind"
         },
         {
           "public_offset": 729,
@@ -582,8 +582,8 @@
           "public_offset": 800,
           "executable_value_le": 69013800,
           "mz_relocation": true,
-          "target_name": "_path_reaches_coordinate",
-          "meaning": "linker-selected reference to _path_reaches_coordinate"
+          "target_name": "_can_see_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate"
         },
         {
           "public_offset": 813,
@@ -731,7 +731,7 @@
         }
       ],
       "image_offset": 174631,
-      "public": "_apply_escalating_wound"
+      "public": "_apply_pool_immersion"
     }
   ],
   "schema": 1,

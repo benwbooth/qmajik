@@ -108,10 +108,10 @@
         },
         {
           "executable_value_le": 218868,
-          "meaning": "linker-selected reference to _link_source_record",
+          "meaning": "linker-selected reference to _gather_square_records",
           "mz_relocation": false,
           "public_offset": 131,
-          "target_name": "_link_source_record"
+          "target_name": "_gather_square_records"
         },
         {
           "executable_value_le": 424,
@@ -121,7 +121,7 @@
         }
       ],
       "image_offset": 220071,
-      "public": "_rebuild_source_lists"
+      "public": "_detach_party_for_transit"
     },
     {
       "expected_fixups": [
@@ -158,10 +158,10 @@
         },
         {
           "executable_value_le": 218569,
-          "meaning": "linker-selected reference to _link_source_pair",
+          "meaning": "linker-selected reference to _place_near_actor",
           "mz_relocation": false,
           "public_offset": 66,
-          "target_name": "_link_source_pair"
+          "target_name": "_place_near_actor"
         },
         {
           "executable_value_le": 16471,
@@ -290,7 +290,7 @@
         }
       ],
       "image_offset": 220242,
-      "public": "_merge_source_lists"
+      "public": "_replant_party"
     }
   ],
   "schema": 1,

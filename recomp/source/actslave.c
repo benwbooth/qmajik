@@ -110,12 +110,12 @@ extern int draw_actor_inventory(struct slave_actor far *actor,
                                 unsigned int display_mask);
 extern struct slave_item far *select_menu_list_record(
     char far *prompt, int silent);
-extern int select_actor_hand_slot(struct slave_actor far *actor);
-extern int find_available_hand_slot(struct slave_actor far *actor,
+extern int select_pin_anchor_slot(struct slave_actor far *actor);
+extern int find_free_equipment_slot(struct slave_actor far *actor,
                                     struct slave_item far *item);
 extern int random_below(int upper);
 extern int place_current_linked_target(struct slave_actor far *actor);
-extern int visit_chained_owner_actions(void far *item, int wanted_kind);
+extern int run_tag_items(void far *item, int wanted_kind);
 extern int show_generic_fatal_message(int first, int second);
 extern char far *format_item_display_name(struct slave_item far *item);
 extern int walk_mutating_effects(struct slave_item far *item,
@@ -225,7 +225,7 @@ int wear_selected_item(struct slave_actor far *actor,
     if ((descriptor->descriptor_flags & 0x4000) == 0)
         goto regular_item;
 
-    if ((index = select_actor_hand_slot(actor)) < 0) {
+    if ((index = select_pin_anchor_slot(actor)) < 0) {
         write_message_line(nothing_to_fast);
         goto failed;
     }
@@ -242,7 +242,7 @@ int wear_selected_item(struct slave_actor far *actor,
     goto equipped;
 
 regular_item:
-    if ((index = find_available_hand_slot(actor, selected)) < 0) {
+    if ((index = find_free_equipment_slot(actor, selected)) < 0) {
         write_message_line(no_place_to_put);
         goto failed;
     }
@@ -257,7 +257,7 @@ regular_item_selected:
 
     if ((descriptor->categories & 0x100) != 0) {
         if (actor->equipment->slots[1] != 0) {
-            if (visit_chained_owner_actions(
+            if (run_tag_items(
                     actor->equipment->slots[1], 0x3eb) != 0)
                 goto finished;
             insert_inventory_chain(actor, actor->equipment->slots[1]);
@@ -288,7 +288,7 @@ equipped:
     walk_mutating_effects(selected, 0x3e9);
 
 finished:
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
 succeeded:
     return 1;
 }
@@ -305,17 +305,17 @@ int detach_selected_item(struct slave_actor far *actor,
         goto zero_return;
     }
     if (actor->equipment->slots[0] == selected) {
-        if (visit_chained_owner_actions(selected, 0x3eb) != 0)
+        if (run_tag_items(selected, 0x3eb) != 0)
             goto finished;
         actor->equipment->slots[0] = 0;
     }
     if (actor->equipment->slots[1] != selected)
         goto zero_return;
-    if (visit_chained_owner_actions(selected, 0x3eb) == 0)
+    if (run_tag_items(selected, 0x3eb) == 0)
         goto clear_secondary;
 
 finished:
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 
 clear_secondary:
@@ -352,7 +352,7 @@ int takeoff_selected_item(struct slave_actor far *actor,
             else
                 chain_cursor = 0;
         }
-        if (visit_chained_owner_actions(selected, 0x3ea) != 0)
+        if (run_tag_items(selected, 0x3ea) != 0)
             goto finished;
     }
 
@@ -360,7 +360,7 @@ int takeoff_selected_item(struct slave_actor far *actor,
     definition = &definition_groups[selected->class][selected->kind];
     descriptor = &definition->descriptors[selected->variant];
     if ((descriptor->descriptor_flags & 0x4000) != 0) {
-        if (visit_action_nodes(selected->effects, 0x3ea,
+        if (any_effect_handles(selected->effects, 0x3ea,
                                selected) != 0)
             goto finished;
         if ((selected->flags & 1) == 0)
@@ -388,7 +388,7 @@ int takeoff_selected_item(struct slave_actor far *actor,
     write_message_line(message_buffer);
 
 finished:
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 }
 

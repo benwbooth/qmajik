@@ -35,19 +35,19 @@ struct status_action_shared {
     struct status_action_actor far *hero;       /* +0x143 */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define status_action_state \
     (*(struct status_action_shared far *)QMAJIK_GAME_DATA_BASE)
 #define status_action_creature_lists \
     (*(struct status_action_actor far * far * far *) \
-          (&actor_detach_error + 4U))
+          (&floor_list_table + 4U))
 
 extern int pick_map_target(struct status_action_actor far *actor,
                            unsigned int far *row,
                            unsigned int far *column);
 extern void far *find_visible_actor(int start_row, int start_column,
                                     int target_row, int target_column);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int write_message_line(char far *message);
 extern int initialize_alternate_text_layout(void);
 #ifndef QMAJIK_C38740
@@ -56,7 +56,7 @@ extern int draw_monster_status_screen(struct status_action_actor far *actor);
 extern int initialize_graphics_text_layout(void);
 extern int redraw_map_viewport(int row, int column, int mode);
 #ifndef QMAJIK_C38740
-extern int process_all_stages(struct status_action_actor far *actor);
+extern int refresh_creature_panel(struct status_action_actor far *actor);
 #endif
 extern int draw_dungeon_level_heading(void);
 
@@ -91,14 +91,14 @@ int action_s_upper(struct status_action_actor far *actor)
         } else {
             if (actor == status_action_state.hero ||
                 actor->owner == status_action_state.hero ||
-                find_record_by_key_8(
+                find_record_by_kind(
                     status_action_state.hero->effects, 0xa8) != 0) {
                 initialize_alternate_text_layout();
                 draw_monster_status_screen(actor);
                 initialize_graphics_text_layout();
                 redraw_map_viewport(status_action_state.view_top,
                                     status_action_state.view_left, 1);
-                process_all_stages(status_action_state.hero);
+                refresh_creature_panel(status_action_state.hero);
                 draw_dungeon_level_heading();
             } else {
                 write_message_line(status_action_no_knowledge);

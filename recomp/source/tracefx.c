@@ -92,11 +92,11 @@ struct trace_shared_state {
 /* Display setup block view (base 0x51940; catalog 12). */
 struct trace_graphics_state {
     char before_cell_width[0x98b];        /* driver and layout state — unread here */
-    int cell_width;                       /* +0x98b square pixel step across (0x522CB) */
+    int step_across;                       /* +0x98b square pixel step across (0x522CB) */
     char before_ring_colour[0x0c];        /* unread here */
     int ring_colour;                      /* +0x999 colour traced glyphs are drawn in (0x522D9) */
     char before_cell_height[8];           /* unread here */
-    int cell_height;                      /* +0x9a3 square pixel step down (0x522E3) */
+    int step_down;                      /* +0x9a3 square pixel step down (0x522E3) */
 };
 
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
@@ -112,20 +112,20 @@ extern struct trace_graphics_state far trace_graphics;
 extern unsigned long far * far trace_object_table;
 extern unsigned long far * far trace_actor_table;
 
-extern unsigned char actor_detach_error;
-extern unsigned char display_mode;
+extern unsigned char floor_list_table;
+extern unsigned char video_class;
 #define trace_shared \
     (*(struct trace_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define trace_graphics                                             \
     (*(struct trace_graphics_state far *)                           \
-         ((unsigned char far *)&display_mode - 2417U))
+         ((unsigned char far *)&video_class - 2417U))
 #define trace_object_table \
-    (*(unsigned long far * near *)&actor_detach_error)
+    (*(unsigned long far * near *)&floor_list_table)
 #define trace_actor_table \
-    (*(unsigned long far * near *)(&actor_detach_error + 4U))
+    (*(unsigned long far * near *)(&floor_list_table + 4U))
 
 extern int position_is_in_view(int row, int column);
-extern int path_reaches_coordinate();
+extern int can_see_coordinate();
 extern void moveto(int x, int y);
 extern void draw_game_text();
 
@@ -204,16 +204,16 @@ int trace_grid_effect(struct trace_source far *source,
 
         if (position_is_in_view(*row, *column) == 0)
             goto trace_callbacks;
-        if (path_reaches_coordinate(trace_shared.hero,
+        if (can_see_coordinate(trace_shared.hero,
                                     *row, *column) == 0)
             goto trace_callbacks;
 
         if (glyph != 0) {
             moveto(
                 (*row - trace_shared.view_row + 1) *
-                    trace_graphics.cell_width,
+                    trace_graphics.step_across,
                 (*column - trace_shared.view_column + 1) *
-                    trace_graphics.cell_height);
+                    trace_graphics.step_down);
             trace_shared.output_glyph = (char)glyph;
             draw_game_text(trace_graphics.ring_colour,
                            &trace_shared.output_glyph);

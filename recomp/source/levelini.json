@@ -47,7 +47,7 @@
           "meaning": "linker-selected reference to _focus_display_on",
           "mz_relocation": true,
           "public_offset": 29,
-          "target_name": "_process_all_stages"
+          "target_name": "_refresh_creature_panel"
         },
         {
           "executable_value_le": 108,
@@ -77,10 +77,10 @@
         },
         {
           "executable_value_le": 888736962,
-          "meaning": "linker-selected reference to _merge_source_lists",
+          "meaning": "linker-selected reference to _replant_party",
           "mz_relocation": true,
           "public_offset": 60,
-          "target_name": "_merge_source_lists"
+          "target_name": "_replant_party"
         },
         {
           "executable_value_le": 947126361,
@@ -179,10 +179,10 @@
         },
         {
           "executable_value_le": 986185739,
-          "meaning": "linker-selected reference to _create_level_effects",
+          "meaning": "linker-selected reference to _ensure_level_events",
           "mz_relocation": true,
           "public_offset": 162,
-          "target_name": "_create_level_effects"
+          "target_name": "_ensure_level_events"
         },
         {
           "executable_value_le": 325,

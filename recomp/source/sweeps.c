@@ -74,7 +74,7 @@ int recycle_count_26;
 /* Reclaim released creature records (0x5_1584): move each one no
    holder still points at (+0x16) onto the spare-creature list at
    0x5_1580. */
-int sweep_unreferenced_ref22(void)
+int reclaim_released_creatures(void)
 {
     register int referenced;
     struct released_record far *node;
@@ -118,7 +118,7 @@ int sweep_unreferenced_ref22(void)
 /* Reclaim released item/owner records (0x5_157C): move each one no
    holder still points at (+0x12) onto the spare-owner list at
    0x5_1572. */
-int sweep_unreferenced_ref18(void)
+int reclaim_released_items(void)
 {
     register int referenced;
     struct released_record far *node;
@@ -162,7 +162,7 @@ int sweep_unreferenced_ref18(void)
 /* Reclaim freed plain records (the free list at 0x5_1578): move each
    one no holder still points at (+0x0e) onto the spare-record list at
    0x5_156E. */
-int sweep_unreferenced_ref14(void)
+int reclaim_freed_records(void)
 {
     register int referenced;
     struct released_record far *node;
@@ -229,7 +229,7 @@ int rebuild_related_references(void)
     collected = 0;
     goto source_condition;
 source_body:
-    link_source_record(&record_holders, &collected, source);
+    gather_square_records(&record_holders, &collected, source);
 source_condition:
     source = reference_source_table[index].source;
     ++index;
@@ -239,13 +239,13 @@ source_condition:
     cursor = record_holders;
     while (cursor != 0) {
         next = cursor->next;
-        unlink_wide_link(&record_holders, cursor);
+        recycle_event(&record_holders, cursor);
         cursor = next;
     }
     record_holders = collected;
 
-    sweep_unreferenced_ref22();
-    sweep_unreferenced_ref18();
-    sweep_unreferenced_ref14();
+    reclaim_released_creatures();
+    reclaim_released_items();
+    reclaim_freed_records();
     return 0;
 }

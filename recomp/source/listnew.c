@@ -26,23 +26,23 @@ struct record_holder {
     struct prepared_record far *contents;   /* +0x14 */
 };
 
-extern struct prepared_record far *allocate_common_node(void);
+extern struct prepared_record far *allocate_pool_record(void);
 /* prepare_record: writes kind/strength/magnitude/tag/handler and clears
    both links. */
-extern int initialize_words(int far *record, int kind, int strength,
+extern int prepare_record(int far *record, int kind, int strength,
                             int magnitude, int tag, int handler);
 
 /* LINK_EFFECT (MAJIK+0x66F1): makes a record and prepends it to the
    owner's effect chain at +0x08 (a creature's own effects). */
-struct prepared_record far *create_at_head_8(struct record_holder far *owner,
+struct prepared_record far *prepend_effect_record(struct record_holder far *owner,
                                           int kind, int strength,
                                           int magnitude, int tag,
                                           int handler)
 {
     struct prepared_record far *record;
 
-    record = allocate_common_node();
-    initialize_words((int far *)record, kind, strength, magnitude,
+    record = allocate_pool_record();
+    prepare_record((int far *)record, kind, strength, magnitude,
                      tag, handler);
     record->next = owner->effects;
     if (record->next != 0)
@@ -52,15 +52,15 @@ struct prepared_record far *create_at_head_8(struct record_holder far *owner,
 }
 
 /* MAJIK+0x6767: the same, onto the owner's contents chain at +0x14. */
-struct prepared_record far *create_at_head_20(struct record_holder far *owner,
+struct prepared_record far *prepend_contents_record(struct record_holder far *owner,
                                            int kind, int strength,
                                            int magnitude, int tag,
                                            int handler)
 {
     struct prepared_record far *record;
 
-    record = allocate_common_node();
-    initialize_words((int far *)record, kind, strength, magnitude,
+    record = allocate_pool_record();
+    prepare_record((int far *)record, kind, strength, magnitude,
                      tag, handler);
     record->next = owner->contents;
     if (record->next != 0)
@@ -96,17 +96,17 @@ struct owner_holder {
     struct owner_node far *contents;    /* +0x14 */
 };
 
-extern struct owner_node far *allocate_value_node(void);
+extern struct owner_node far *allocate_owner_record(void);
 
 /* MAJIK+0xE18A: makes an owner record, fills its header fields (flags
    cleared), and prepends it to the owner's contents chain at +0x14. */
-void create_value_node(struct owner_holder far *owner, int kind,
+void prepend_owner_record(struct owner_holder far *owner, int kind,
                        int strength, int magnitude, int tag,
                        int handler)
 {
     struct owner_node far *record;
 
-    record = allocate_value_node();
+    record = allocate_owner_record();
     record->kind = kind;
     record->magnitude = magnitude;
     record->tag = tag;

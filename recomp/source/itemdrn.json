@@ -20,7 +20,7 @@
           "meaning": "linker-selected reference to _find_record",
           "mz_relocation": true,
           "public_offset": 41,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 16471,
@@ -188,7 +188,7 @@
         }
       ],
       "image_offset": 161769,
-      "public": "_apply_item_vitality_drain"
+      "public": "_drain_aura_bearer"
     }
   ],
   "schema": 1,

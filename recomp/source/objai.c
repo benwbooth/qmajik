@@ -89,24 +89,24 @@ struct ai_result {
 typedef int (far *ai_handler)(struct ai_actor far *actor,
                               struct ai_action far *action);
 
-extern unsigned char actor_detach_error;
-extern unsigned char type_data_tail;
+extern unsigned char floor_list_table;
+extern unsigned char master_variant_table_end;
 #define ai_grid \
     (*(struct ai_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 /* The floor-list table at 0x40ACA (catalog section 9). */
 #define ai_feature_groups \
-    (*(volatile unsigned long far * far *)&actor_detach_error)
+    (*(volatile unsigned long far * far *)&floor_list_table)
 #ifdef QMAJIK_NATIVE_DATA_C0F48
 #define ai_filter_results (*(struct ai_result near (*)[21])((unsigned char near *)&nd004 + 13764))
 #else
 struct ai_result ai_filter_results[21];
 #endif
 #define ai_handlers \
-    ((ai_handler far *)(&type_data_tail + 1584U))
+    ((ai_handler far *)(&master_variant_table_end + 1584U))
 
 extern void update_actor_awareness(struct ai_actor far *actor);
 extern int random_below(int maximum);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern void detach_object_chain(struct ai_feature far *feature);
 extern int insert_inventory_chain();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
@@ -117,7 +117,7 @@ extern long find_visible_actor();
 extern int collect_filter_nodes(struct ai_actor far *actor, unsigned mask);
 #endif
 extern int write_message_line(char far *message);
-extern int actor_minimum_value();
+extern int pace_after_effects();
 extern void update_actor_rest(struct ai_actor far *actor);
 
 #ifdef QMAJIK_NATIVE_DATA_C0F48
@@ -166,10 +166,10 @@ int object_ai_turn(struct ai_actor far *actor)
         if ((floor_item = ai_feature_groups[
                 ai_grid[actor->row].cells[actor->column].floor_slot]) != 0 &&
             ((struct ai_feature far *)floor_item)->appearance < 50 &&
-            find_record_by_key_8(
+            find_record_by_kind(
                 ((struct ai_feature far *)floor_item)->effects,
                 0x55) == 0 &&
-            find_record_by_key_8(
+            find_record_by_kind(
                 ((struct ai_feature far *)floor_item)->effects,
                 0x56) == 0 &&
             (actor->modes & 0x20) == 0 &&
@@ -295,7 +295,7 @@ third_retry:
     goto third_retry;
 
 no_candidates:
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 
 third_action:

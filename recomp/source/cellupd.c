@@ -40,16 +40,16 @@ struct shared_map_state_record {
     display_row far *display_cells;       /* +0x13b screen/terrain grid pointer */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
 #define object_table \
-    (*(void far * far * near *)(&actor_detach_error + 8U))
+    (*(void far * far * near *)(&floor_list_table + 8U))
 extern int position_in_bounds(int row, int column);
 #ifndef QMAJIK_EFFECT_TRANSLATION_UNIT
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 #endif
-extern void far *create_word_record();
+extern void far *make_record();
 extern void add_node_chain_to_cell(int row, int column,
                                    struct amount_record far *record);
 extern void remove_cell_link(int row, int column,
@@ -65,12 +65,12 @@ int update_cell_record_amount(int row, int column, int kind,
     struct amount_record far *record;
 
     if (position_in_bounds(row, column) != 0) {
-        record = find_record_by_key_8(
+        record = find_record_by_kind(
             object_table[
                 shared_map_state.map_cells[row][column].record_group],
             kind);
         if (record == 0) {
-            record = create_word_record(kind, 0, 0, 0, 0);
+            record = make_record(kind, 0, 0, 0, 0);
             add_node_chain_to_cell(row, column, record);
         }
         if (record != 0) {

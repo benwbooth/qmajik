@@ -15,12 +15,11 @@ struct packed_picture {
    bytes into the tile-set name buffer (gfxinit.c). */
 #define picture_records \
     ((struct packed_picture near (*)[3])(tile_set_name + 5))
-#define continue_picture_loading display_mode
-#define picture_base_name tile_set_name
+#define continue_picture_loading video_class
 #else
 struct packed_picture picture_records[70][3];
 int continue_picture_loading;
-char picture_base_name[] = "";
+char tile_set_name[] = "";
 #endif
 
 extern char far shared_message_buffer[];
@@ -65,7 +64,7 @@ int load_packed_pictures(void)
     register int kind;
 
     sprintf(picture_message_buffer, picture_name_format,
-            picture_base_name);
+            tile_set_name);
     strcat(picture_message_buffer, picture_extension);
     /* Turbo C open flags: O_RDWR|O_CREAT|O_BINARY, S_IREAD|S_IWRITE. */
     handle = open(picture_message_buffer, 0x8104, 0x180);

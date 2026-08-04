@@ -67,14 +67,14 @@ struct dirpath_object {
 extern struct dirpath_shared_state dirpath_shared;
 extern struct dirpath_object far * far *dirpath_object_groups;
 extern void far * far *dirpath_actor_groups;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define dirpath_shared \
     (*(struct dirpath_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define dirpath_object_groups \
-    (*(struct dirpath_object far * far * near *)&actor_detach_error)
+    (*(struct dirpath_object far * far * near *)&floor_list_table)
 #define dirpath_actor_groups \
-    (*(void far * far * near *)(&actor_detach_error + 4U))
-extern void far *find_record_by_key_8();
+    (*(void far * far * near *)(&floor_list_table + 4U))
+extern void far *find_record_by_kind();
 #ifdef QMAJIK_PATH_TRANSLATION_UNIT
 #define classify_direction_terrain count_adjacent_kind_two
 #define direction_position_is_valid has_four_kind_transitions
@@ -113,7 +113,7 @@ int select_terrain_direction(struct dirpath_actor far *actor,
 
     if (dirpath_object_groups[
             dirpath_shared.map[actor->row][actor->column].object_group] != 0) {
-        if (find_record_by_key_8(
+        if (find_record_by_kind(
                 dirpath_object_groups[
                     dirpath_shared.map[actor->row][actor->column].object_group]
                     ->records,

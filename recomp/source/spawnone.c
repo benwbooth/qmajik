@@ -48,10 +48,10 @@ struct shared_map_state_record {
     int room_value;                       /* +0x120 the dungeon level word ("DunLev") */
 };
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
-#define effect_variants ((struct effect_variant far *)(&type_data_tail - 4257U))
+#define effect_variants ((struct effect_variant far *)(&master_variant_table_end - 4257U))
 extern int random_below(int limit);
 
 /* Spawn one area record on a random open square of the visible screen:
@@ -76,7 +76,7 @@ int spawn_random_single_record(void)
 
     scaled_value = (shared_map_state.room_value / 4 + 1) /
         effect_variants[kind & 0x7fff].divisor;
-    record = create_word_record(kind, 0,
+    record = make_record(kind, 0,
                                 shared_map_state.room_value / 4 + 1,
                                 0, 0);
 
@@ -86,7 +86,7 @@ int spawn_random_single_record(void)
     } while (shared_map_state.map_cells[row][column].kind != 2);
 
     apply_bounded_area(record, scaled_value, row, column);
-    recycle_node_chain(record);
+    free_record_chain(record);
     return 0;
 }
 

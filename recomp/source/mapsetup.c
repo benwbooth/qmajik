@@ -2,7 +2,7 @@
 /* Top-level map-generation selector recovered from MAJIK.EXE. */
 
 extern int random_below(int upper);
-extern int select_random_map_code(void);
+extern int choose_rubble_glyph(void);
 extern int initialize_map_grid(void);
 extern int clear_all_cells(void);
 extern int build_structured_map(void);
@@ -14,7 +14,7 @@ extern int spawn_four_origin_records(int level);
 extern unsigned char nd003a;
 /* The two homes of the level's rubble glyph (see mapcode.c). */
 #define map_code_byte (*(unsigned char far *)(&nd003a + 16600U))
-#define map_code_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
+#define chosen_rubble_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
 /* Roll which of the three layouts this level gets, and build it. Two in
@@ -29,7 +29,7 @@ extern unsigned char nd003a;
 int generate_level_map(void)
 {
     if (random_below(20) < 3) {
-        map_code_word = map_code_byte = 0xfa;
+        chosen_rubble_word = map_code_byte = 0xfa;
         initialize_map_grid();
         clear_all_cells();
         build_structured_map();
@@ -39,7 +39,7 @@ int generate_level_map(void)
     if (random_below(20) >= 3)
         goto finish_mode_zero;
 
-    select_random_map_code();
+    choose_rubble_glyph();
     initialize_map_grid();
     create_random_map_paths();
     populate_generated_actors(current_level);
@@ -49,7 +49,7 @@ finish_mode_one:
     goto map_ready;
 
 finish_mode_zero:
-    select_random_map_code();
+    choose_rubble_glyph();
     initialize_map_grid();
     build_varied_map();
     populate_generated_actors(current_level);

@@ -38,7 +38,7 @@ struct direction_link {
 
 extern struct direction_link far direction_links[];
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define grid_cells \
     (*(struct grid_row far * near *)(QMAJIK_GAME_DATA_BASE + 264U))
 #define direction_columns ((int far *)(QMAJIK_GAME_DATA_BASE + 16U))
@@ -105,9 +105,9 @@ int has_four_kind_transitions(int row, int column)
 
 extern struct item_node far * far *item_groups;
 extern int far current_level;
-/* The record-list table pointer at 0x40AD2 (actor_detach_error + 8). */
+/* The record-list table pointer at 0x40AD2 (floor_list_table + 8). */
 #define item_groups \
-    (*(struct item_node far * far * near *)(&actor_detach_error + 8U))
+    (*(struct item_node far * far * near *)(&floor_list_table + 8U))
 /* Dungeon level at DGROUP+0x120 (0x40690). */
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
@@ -116,7 +116,7 @@ extern int far current_level;
    magnitude of a kind-0x25 (light) record on the square's record list,
    plus a base that falls with depth (100/75/50/25 at levels
    <7/<12/<17/deeper). */
-int calculate_cell_value(int row, int column)
+int noticing_roll(int row, int column)
 {
     struct item_node far *node;
     register int value;

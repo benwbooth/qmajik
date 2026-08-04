@@ -96,7 +96,7 @@
           "meaning": "linker-selected reference to _paint_wedge_cell",
           "mz_relocation": true,
           "public_offset": 234,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 16471,
@@ -180,7 +180,7 @@
           "meaning": "linker-selected reference to _paint_wedge_cell",
           "mz_relocation": true,
           "public_offset": 404,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 16471,
@@ -247,7 +247,7 @@
         }
       ],
       "image_offset": 35786,
-      "public": "_paint_directional_wedge"
+      "public": "_dig_corridor"
     }
   ],
   "schema": 1,

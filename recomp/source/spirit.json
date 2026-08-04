@@ -17,17 +17,17 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 28,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 69020194,
-          "meaning": "linker-selected reference to _remove_actor_effect_chain",
+          "meaning": "linker-selected reference to _detach_and_free_effect",
           "mz_relocation": true,
           "public_offset": 56,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 900,

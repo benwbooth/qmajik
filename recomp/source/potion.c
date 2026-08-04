@@ -59,9 +59,9 @@ struct potion_definition {
     unsigned int record_handler;          /* +0x1f handler stored into created records */
 };
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 #define potion_definitions \
-    ((struct potion_definition far *)(&type_data_tail - 4257U))
+    ((struct potion_definition far *)(&master_variant_table_end - 4257U))
 #ifndef potion_message_buffer
 extern char far shared_message_buffer[];
 #define potion_message_buffer shared_message_buffer
@@ -90,7 +90,7 @@ int apply_potion_effect(struct potion_actor far *actor,
 
     definition = item->definition & 0x7fff;
     effect = 0;
-    effect = find_record_by_key_8(
+    effect = find_record_by_kind(
         actor->effects, potion_definitions[definition].effect_kind);
     if (effect == 0) {
         write_message_line(potion_no_effect);

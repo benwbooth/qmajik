@@ -39,14 +39,14 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _map_code_word",
+          "meaning": "linker-selected reference to _chosen_rubble_word",
           "mz_relocation": true,
           "public_offset": 37,
           "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 10,
-          "meaning": "linker-selected reference to _map_code_word",
+          "meaning": "linker-selected reference to _chosen_rubble_word",
           "mz_relocation": false,
           "public_offset": 43,
           "target_name": "_c041k1_data_prefix"
@@ -81,10 +81,10 @@
         },
         {
           "executable_value_le": 122567109,
-          "meaning": "linker-selected reference to _select_random_map_code",
+          "meaning": "linker-selected reference to _choose_rubble_glyph",
           "mz_relocation": true,
           "public_offset": 74,
-          "target_name": "_select_random_map_code"
+          "target_name": "_choose_rubble_glyph"
         },
         {
           "executable_value_le": 38315,
@@ -144,10 +144,10 @@
         },
         {
           "executable_value_le": 122567109,
-          "meaning": "linker-selected reference to _select_random_map_code",
+          "meaning": "linker-selected reference to _choose_rubble_glyph",
           "mz_relocation": true,
           "public_offset": 126,
-          "target_name": "_select_random_map_code"
+          "target_name": "_choose_rubble_glyph"
         },
         {
           "executable_value_le": 38315,

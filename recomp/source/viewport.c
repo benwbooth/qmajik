@@ -12,8 +12,8 @@ struct terrain_row {
     struct terrain_cell cells[50];
 };
 
-extern unsigned char display_mode;
-#define display_mode_value (*(int far *)&display_mode)
+extern unsigned char video_class;
+#define display_mode_value (*(int far *)&video_class)
 /* The view corner (0x4_0684/0x4_0686). */
 #define view_row (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
 #define view_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))

@@ -37,14 +37,14 @@
           "public_offset": 45,
           "executable_value_le": 218175414,
           "mz_relocation": true,
-          "target_name": "_create_generated_actor",
+          "target_name": "_manufacture_item",
           "meaning": "generated-actor constructor"
         },
         {
           "public_offset": 71,
           "executable_value_le": 183836237,
           "mz_relocation": true,
-          "target_name": "_place_map_object",
+          "target_name": "_place_on_map",
           "meaning": "map-object placement"
         }
       ]

@@ -82,7 +82,7 @@
 #define visible_effect_suffix stat_data.visible_effect_suffix
 #define silenced_message stat_data.silenced_message
 #define muffled_spell_message stat_data.muffled_spell_message
-#define message_04d7 stat_data.feel_protected_message
+#define feel_protected_message stat_data.feel_protected_message
 #define protection_message_buffer shared_message_buffer
 #define protection_prefix stat_data.shared_actor_prefix
 #define protection_player_message stat_data.protection_player_message
@@ -182,7 +182,7 @@
 #undef shared_actor_state_record
 #undef amount_record
 
-#define create_effect408_record create_word_record
+#define create_effect408_record make_record
 #define link_effect408_records insert_node_after
 #define mark_effect408_position blink_map_position
 #include "efx408.c"
@@ -200,7 +200,7 @@
 #undef shared_actor_state_record
 #undef actor_record
 
-#define create_curseapp_record create_word_record
+#define create_curseapp_record make_record
 #define link_curseapp_records insert_node_after
 #define mark_curseapp_position blink_map_position
 #include "curseapp.c"
@@ -291,7 +291,7 @@
 #undef shared_actor_state_record
 #undef actor_record
 
-#define allocate_generated_field create_word_record
+#define allocate_generated_field make_record
 #define link_generated_fields insert_node_after
 #include "fieldnew.c"
 #undef link_generated_fields
@@ -317,7 +317,7 @@
 #define QMAJIK_SEGMENT 0x21b3
 #include "farwrap.c"
 #undef QMAJIK_SEGMENT
-#define create_light_record create_word_record
+#define create_light_record make_record
 #define link_light_records insert_node_after
 #include "lightfx.c"
 #undef link_light_records
@@ -363,7 +363,7 @@
 #define QMAJIK_SEGMENT 0x21b3
 #include "moreact.c"
 #undef QMAJIK_SEGMENT
-#define create_protection_record create_word_record
+#define create_protection_record make_record
 #define link_protection_records insert_node_after
 #define mark_protection_position blink_map_position
 #include "protect.c"
@@ -415,7 +415,7 @@
 #define map_cell poison_map_cell
 #define map_row poison_map_row
 #define source_record poison_source_record
-#define create_effect_record create_word_record
+#define create_effect_record make_record
 #define link_effect_records insert_node_after
 #define poisoned_message poison_effect_message
 #include "poisonfx.c"
@@ -447,7 +447,7 @@
 #include "gstate.h"
 /* Contiguous default-frame modules at the end of C21B3. */
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern int play_sound_effect();
 extern void detach_actor_from_cell();
 extern void moveto();

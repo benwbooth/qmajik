@@ -69,8 +69,8 @@ struct type_definition {
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #else
-extern struct type_definition type_table[];
-#define QMAJIK_TYPE_BYTES type_table
+extern struct type_definition master_variant_table[];
+#define QMAJIK_TYPE_BYTES master_variant_table
 #endif
 #endif
 extern int apply_bounded_area();

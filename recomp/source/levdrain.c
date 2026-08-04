@@ -89,8 +89,8 @@ extern int resolve_actor_attack(struct drain_actor far *actor,
 extern void destroy_actor();
 extern int random_below(int limit);
 extern void draw_level(struct drain_actor far *actor);
-extern int process_all_stages();
-extern void draw_energy_points(struct drain_actor far *actor);
+extern int refresh_creature_panel();
+extern void draw_experience(struct drain_actor far *actor);
 
 static char drain_attack_format[] = "the %s leans closer!";
 static char drain_player_message[] = "your life force fades!";
@@ -231,7 +231,7 @@ int drain_experience_level(struct drain_actor far *actor,
                 }
 
                 draw_level(actor);
-                process_all_stages(actor);
+                refresh_creature_panel(actor);
             }
         } else {
             finished = 1;
@@ -239,6 +239,6 @@ int drain_experience_level(struct drain_actor far *actor,
     }
 
     if (drain_shared.hero == actor)
-        draw_energy_points(actor);
+        draw_experience(actor);
     return 1;
 }

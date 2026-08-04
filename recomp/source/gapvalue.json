@@ -6,7 +6,7 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_calculate_unnamed_effect_value",
+      "public": "_appraise_item",
       "image_offset": 219294,
       "expected_fixups": [
         {"public_offset": 9, "executable_value_le": 20845, "mz_relocation": true, "meaning": "module data-segment base"},
@@ -16,7 +16,7 @@
         {"public_offset": 122, "executable_value_le": 16775, "mz_relocation": false, "target_name": "_nd003a", "meaning": "definition-group table offset for special-table test"},
         {"public_offset": 153, "executable_value_le": 13189, "mz_relocation": false, "target_name": "_nd003a", "meaning": "special entry-table offset"},
         {"public_offset": 156, "executable_value_le": 16558, "mz_relocation": true, "target_name": "_nd003a", "meaning": "special entry-table segment"},
-        {"public_offset": 182, "executable_value_le": 69019208, "mz_relocation": true, "target_name": "_find_record_by_key_8", "meaning": "amount-record lookup"},
+        {"public_offset": 182, "executable_value_le": 69019208, "mz_relocation": true, "target_name": "_find_record_by_kind", "meaning": "amount-record lookup"},
         {"public_offset": 217, "executable_value_le": 16230, "mz_relocation": true, "target_name": "LXMUL@", "meaning": "special amount long multiplication"},
         {"public_offset": 358, "executable_value_le": 735453846, "mz_relocation": true, "target_name": "_total_actor_effect", "meaning": "actor-effect aggregation"},
         {"public_offset": 394, "executable_value_le": 16230, "mz_relocation": true, "target_name": "LXMUL@", "meaning": "adjustment long multiplication"},

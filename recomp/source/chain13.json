@@ -92,7 +92,7 @@
         }
       ],
       "image_offset": 61079,
-      "public": "_inspect_thirteen_link_chain"
+      "public": "_check_gem_win_condition"
     }
   ],
   "schema": 1,

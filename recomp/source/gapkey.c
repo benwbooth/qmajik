@@ -2,10 +2,10 @@
 
 #include <stdio.h>
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 /* The presentation context's text colour (image 0x522DD). */
 #define continue_text_color \
-    (*(int far *)((unsigned char far *)&display_mode + 44U))
+    (*(int far *)((unsigned char far *)&video_class + 44U))
 
 #ifdef QMAJIK_NATIVE_DATA_C041
 #define continue_prompt ((char near *)QMAJIK_ND000_ADDRESS(457))
@@ -15,7 +15,7 @@ extern unsigned char display_mode;
 
 /* Flushes stdin, prints the continue prompt at the top corner, and
    blocks on getc for the RETURN; the key itself is discarded. */
-int wait_for_unnamed_continue(void)
+int wait_for_continue_key(void)
 {
     char key;
 

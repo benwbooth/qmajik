@@ -62,19 +62,19 @@ struct reveal_shared_state {
     struct reveal_display_row far *display; /* +0x13b screen/terrain grid pointer */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern unsigned char nd003a;
-extern unsigned char display_mode;
+extern unsigned char video_class;
 #define shared_reveal_state \
     (*(struct reveal_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define reveal_cell_heads \
-    (*(struct reveal_record far * far * far *)&actor_detach_error)
+    (*(struct reveal_record far * far * far *)&floor_list_table)
 #define reveal_definitions \
     ((struct reveal_definition far * far * far)(&nd003a + 16765U))
 #define reveal_row_scale \
-    (*(unsigned int far *)(&display_mode + 26U))
+    (*(unsigned int far *)(&video_class + 26U))
 #define reveal_column_scale \
-    (*(unsigned int far *)(&display_mode + 50U))
+    (*(unsigned int far *)(&video_class + 50U))
 
 /* Reveal a hidden hazard on the square: find the floor record with a
    kind-0x8085 effect but no kind-0x55 concealment, put its kind's
@@ -89,8 +89,8 @@ int reveal_hidden_hazard(int record_offset, int record_segment,
     record = reveal_cell_heads[
         shared_reveal_state.cells[row].cells[column].list_index];
     while (record != 0) {
-        if (find_record_by_key_8(record->records, 0x55) == 0 &&
-            find_record_by_key_8(record->records, 0x8085) != 0) {
+        if (find_record_by_kind(record->records, 0x55) == 0 &&
+            find_record_by_kind(record->records, 0x8085) != 0) {
             shared_reveal_state.display[row].cells[column].glyph =
                 reveal_definitions[record->category][record->subtype].glyph;
             if (position_is_in_view(row, column) != 0) {

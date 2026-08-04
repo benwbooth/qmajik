@@ -72,11 +72,11 @@ struct web_shared_state {
     struct web_actor far *hero;           /* +0x143 the hero pointer */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define shared_web_state \
     (*(struct web_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define web_cell_heads \
-    (*(struct web_record far * far * far *)&actor_detach_error)
+    (*(struct web_record far * far * far *)&floor_list_table)
 #ifndef web_message_buffer
 extern char far shared_message_buffer[];
 #define web_message_buffer shared_message_buffer

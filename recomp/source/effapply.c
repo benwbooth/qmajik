@@ -108,14 +108,14 @@ struct effect_shared_state {
     struct effect_actor far *hero;        /* +0x143 the hero pointer */
 };
 
-extern unsigned char actor_detach_error;
-extern unsigned char type_data_tail;
+extern unsigned char floor_list_table;
+extern unsigned char master_variant_table_end;
 #define effect_shared \
     (*(struct effect_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define effect_actor_groups \
-    (*(struct effect_actor far * far * far *)(&actor_detach_error + 4U))
+    (*(struct effect_actor far * far * far *)(&floor_list_table + 4U))
 #define effect_definitions \
-    ((struct effect_definition far *)(&type_data_tail - 4257U))
+    ((struct effect_definition far *)(&master_variant_table_end - 4257U))
 extern int effect_random(int limit);
 
 #ifndef effect_no_longer
@@ -172,7 +172,7 @@ int apply_actor_effect(struct effect_source far *source,
     if ((effect_definitions[definition].flags & 0x400) != 0)
         mark_terrain_grid();
 
-    effect = find_record_by_key_8(
+    effect = find_record_by_kind(
         actor->effects, effect_definitions[definition].effect_kind);
     while (effect != 0) {
         if ((effect_definitions[definition].flags & 2) != 0) {
@@ -193,24 +193,24 @@ int apply_actor_effect(struct effect_source far *source,
                    (effect->linked->flags & 1) != 0)
                 effect = effect->linked;
 remove_effect:
-            remove_actor_effect_chain(actor, effect);
+            detach_and_free_effect(actor, effect);
             goto repair_actor_flags;
         }
-        effect = find_record_by_key_8(
+        effect = find_record_by_kind(
             effect->next, effect_definitions[definition].effect_kind);
     }
     return 0;
 
 repair_actor_flags:
     if ((effect_definitions[definition].flags & 0x4000) != 0 &&
-        find_record_by_key_8(
+        find_record_by_kind(
             actor->effects,
             effect_definitions[definition].effect_kind) == 0)
         actor->state_flags &=
             ~effect_definitions[definition].actor_flag_mask;
 
     if ((effect_definitions[definition].flags & 0x8000) != 0 &&
-        find_record_by_key_8(
+        find_record_by_kind(
             actor->effects,
             effect_definitions[definition].effect_kind) == 0)
         actor->modes &=

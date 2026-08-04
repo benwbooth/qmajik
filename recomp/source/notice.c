@@ -48,16 +48,16 @@ struct notice_row {
 struct notice_actor far *notice_hero;
 struct notice_row far *notice_map;
 #endif
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 /* The record-list table at image 0x40AD2, one far pointer a slot. */
 #define notice_field_groups \
-    (*(void far * far * far *)(&actor_detach_error + 8U))
+    (*(void far * far * far *)(&floor_list_table + 8U))
 extern char far shared_message_buffer[];
 #define notice_message shared_message_buffer
 
 extern int random_below(int upper);
-extern void far *find_record_by_key_8();
-extern void select_record_mode(struct notice_actor far *actor, int state);
+extern void far *find_record_by_kind();
+extern void set_record_state(struct notice_actor far *actor, int state);
 struct sight_actor;
 extern struct sight_actor far *find_visible_actor(
     int first_row, int first_column, int second_row, int second_column);
@@ -110,27 +110,27 @@ int update_actor_awareness(struct notice_actor far *actor)
 
     if (random_below(40) < 2 && distance_squared <= 100 &&
         (actor->state_flags & 2) != 0) {
-        if (find_record_by_key_8(
+        if (find_record_by_kind(
                 notice_field_groups[
                     notice_map[notice_hero->row]
                         .cells[notice_hero->column]
                         .record_list],
                 0x98) == 0 &&
             (notice_hero->modes & 0x10) == 0)
-            select_record_mode(actor, 1);
+            set_record_state(actor, 1);
     }
 
     if (actor->quarry != 0 && (actor->quarry->state_flags & 0x80) == 0)
-        select_record_mode(actor, 1);
+        set_record_state(actor, 1);
 
     if (distance_squared <= 9 && (actor->state_flags & 2) != 0) {
-        if (find_record_by_key_8(
+        if (find_record_by_kind(
                 notice_field_groups[
                     notice_map[notice_hero->row]
                         .cells[notice_hero->column]
                         .record_list],
                 0x98) != 0 ||
-            find_record_by_key_8(
+            find_record_by_kind(
                 notice_field_groups[
                     notice_map[actor->row]
                         .cells[actor->column]
@@ -148,7 +148,7 @@ int update_actor_awareness(struct notice_actor far *actor)
                        notice_hero->column) != 0 &&
                    (notice_hero->modes & 0x10) == 0) {
             write_message_line(notice_awoke_message);
-            select_record_mode(actor, 1);
+            set_record_state(actor, 1);
         }
     }
 

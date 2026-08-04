@@ -24,7 +24,7 @@
         }
       ],
       "image_offset": 57738,
-      "public": "_add_actor_record"
+      "public": "_attach_item_effect"
     },
     {
       "expected_fixups": [
@@ -48,7 +48,7 @@
         }
       ],
       "image_offset": 57901,
-      "public": "_count_actor_definitions"
+      "public": "_count_entries_within_rank"
     },
     {
       "expected_fixups": [
@@ -60,7 +60,7 @@
         }
       ],
       "image_offset": 57945,
-      "public": "_count_equipment_choices"
+      "public": "_count_paired_entries"
     },
     {
       "expected_fixups": [
@@ -78,7 +78,7 @@
         }
       ],
       "image_offset": 58027,
-      "public": "_actor_variant_count"
+      "public": "_count_table_entries"
     },
     {
       "expected_fixups": [
@@ -96,7 +96,7 @@
         }
       ],
       "image_offset": 58083,
-      "public": "_count_record_lists"
+      "public": "_count_groups_within_rank"
     },
     {
       "expected_fixups": [
@@ -108,7 +108,7 @@
         }
       ],
       "image_offset": 58205,
-      "public": "_choose_record_list"
+      "public": "_position_of_group"
     }
   ],
   "schema": 1,

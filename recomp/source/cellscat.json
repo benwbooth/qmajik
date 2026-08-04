@@ -83,7 +83,7 @@
           "meaning": "linker-selected reference to _mark_scatter_cell",
           "mz_relocation": true,
           "public_offset": 250,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 122561396,
@@ -139,7 +139,7 @@
           "meaning": "linker-selected reference to _mark_scatter_cell",
           "mz_relocation": true,
           "public_offset": 433,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 31315,
@@ -237,11 +237,11 @@
           "meaning": "linker-selected reference to _mark_scatter_cell",
           "mz_relocation": true,
           "public_offset": 607,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         }
       ],
       "image_offset": 36325,
-      "public": "_scatter_cells_around"
+      "public": "_blast_around"
     }
   ],
   "schema": 1,

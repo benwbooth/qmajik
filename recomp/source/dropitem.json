@@ -119,10 +119,10 @@
         },
         {
           "executable_value_le": 863962814,
-          "meaning": "linker-selected reference to _release_pooled_chain",
+          "meaning": "linker-selected reference to _release_item_chain",
           "mz_relocation": true,
           "public_offset": 423,
-          "target_name": "_release_pooled_chain"
+          "target_name": "_release_item_chain"
         },
         {
           "executable_value_le": 908399177,
@@ -146,7 +146,7 @@
         }
       ],
       "image_offset": 209421,
-      "public": "_drop_inventory_item"
+      "public": "_apply_potion_to_held_item"
     }
   ],
   "schema": 1,

@@ -57,8 +57,8 @@ extern char far shared_message_buffer[];
 #define tame_message_buffer shared_message_buffer
 extern void read_text_input(char far *buffer);
 extern int atol(char far *buffer);
-extern void far *create_at_head_8();
-extern void far *create_word_record();
+extern void far *prepend_effect_record();
+extern void far *make_record();
 extern int insert_node_after();
 extern int create_event_record();
 
@@ -111,9 +111,9 @@ struct tame_actor far *monster;
     distance = distance <= 0 ? 1 : distance;
     distance = distance > 10 ? 10 : distance;
 
-    order = create_at_head_8(
+    order = prepend_effect_record(
         monster, 0x58, 0, distance, 0x414, 0x94);
-    bond = (struct tame_record far *)create_word_record(0x59, 0, 400, 0x3fe, 0x76);
+    bond = (struct tame_record far *)make_record(0x59, 0, 400, 0x3fe, 0x76);
     insert_node_after(order, bond);
 
     /* distance is reused as the event delay from here on. */
@@ -122,7 +122,7 @@ struct tame_actor far *monster;
     create_event_record(0, monster, 0, 0, order,
                         distance + 1, 0x93, 0);
     monster->quarry = 0;
-    select_record_mode(monster, 1);
+    set_record_state(monster, 1);
     tame_shared.display[monster->row][monster->column].flags |= 1;
     return 1;
 }

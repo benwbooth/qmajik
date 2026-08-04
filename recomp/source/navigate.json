@@ -87,10 +87,10 @@
         },
         {
           "executable_value_le": 69013800,
-          "meaning": "linker-selected reference to _path_reaches_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate",
           "mz_relocation": true,
           "public_offset": 216,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 69011837,
@@ -143,7 +143,7 @@
         }
       ],
       "image_offset": 166724,
-      "public": "_choose_actor_navigation"
+      "public": "_choose_retreat_direction"
     }
   ],
   "schema": 1,

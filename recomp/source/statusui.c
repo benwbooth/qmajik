@@ -38,7 +38,7 @@ struct shared_panel_record {
     struct actor_record far *acting_creature;   /* +0x135 */
 };
 
-/* Display setup block view (display_mode - 0x971 = 0x5_1940, catalog 12). */
+/* Display setup block view (video_class - 0x971 = 0x5_1940, catalog 12). */
 struct display_constants_record {
     char before_panel_gap[0x0e];
     int panel_gap;              /* +0x0e (0x5_194E) */
@@ -90,18 +90,18 @@ struct text_input_state_record {
     int length;
 };
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern unsigned char nd001a;
 extern char far shared_message_buffer[];
 #define shared_panel \
     (*(struct shared_panel_record far *)QMAJIK_GAME_DATA_BASE)
 #define display_constants                                      \
     (*(struct display_constants_record far *)                  \
-          ((unsigned char far *)&display_mode - 2417U))
+          ((unsigned char far *)&video_class - 2417U))
 #define text_input_state \
     (*(struct text_input_state_record far *)&nd001a)
 #define message_buffer shared_message_buffer
-extern void draw_repeated_cell(int column, int count);
+extern void draw_image_run(int column, int count);
 extern void moveto(int x, int y);
 extern void sprintf(char far *destination, char far *format, ...);
 extern void draw_game_text(int color, char far *message);
@@ -134,7 +134,7 @@ static char decoded_rumor_text[] = "you decode it, it says:";
 /* Panel line 2: current hit points ("HPS:%d"). */
 int draw_hit_points(struct actor_record far *actor)
 {
-    draw_repeated_cell(shared_panel.view_height +
+    draw_image_run(shared_panel.view_height +
                          display_constants.panel_gap,
                      2);
     moveto((shared_panel.view_height +
@@ -148,9 +148,9 @@ int draw_hit_points(struct actor_record far *actor)
 }
 
 /* Panel line 3: experience points ("EPS:%lu" - the stats dword at +0x14). */
-int draw_energy_points(struct actor_record far *actor)
+int draw_experience(struct actor_record far *actor)
 {
-    draw_repeated_cell(shared_panel.view_height +
+    draw_image_run(shared_panel.view_height +
                          display_constants.panel_gap,
                      3);
     moveto((shared_panel.view_height +
@@ -166,7 +166,7 @@ int draw_energy_points(struct actor_record far *actor)
 /* Panel line 4: the creature's level ("LEV:%d"). */
 int draw_level(struct actor_record far *actor)
 {
-    draw_repeated_cell(shared_panel.view_height +
+    draw_image_run(shared_panel.view_height +
                          display_constants.panel_gap,
                      4);
     moveto((shared_panel.view_height +
@@ -182,7 +182,7 @@ int draw_level(struct actor_record far *actor)
    armour base at stats+0x1b. */
 int draw_armor_class(struct actor_record far *actor)
 {
-    draw_repeated_cell(shared_panel.view_height +
+    draw_image_run(shared_panel.view_height +
                          display_constants.panel_gap,
                      5);
     moveto((shared_panel.view_height +
@@ -199,7 +199,7 @@ int draw_armor_class(struct actor_record far *actor)
 /* Panel line 6: mana ("MANA:%d"). */
 int draw_mana(struct actor_record far *actor)
 {
-    draw_repeated_cell(shared_panel.view_height +
+    draw_image_run(shared_panel.view_height +
                          display_constants.panel_gap,
                      6);
     moveto((shared_panel.view_height +
@@ -214,7 +214,7 @@ int draw_mana(struct actor_record far *actor)
 /* Panel line 7: the game clock ("TIME:%u"). */
 int draw_time(struct actor_record far *actor)
 {
-    draw_repeated_cell(shared_panel.view_height +
+    draw_image_run(shared_panel.view_height +
                          display_constants.panel_gap,
                      7);
     moveto((shared_panel.view_height +

@@ -103,14 +103,14 @@ struct drop_definition {
 };
 
 extern unsigned char nd003a;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
 #define special_shared \
     (*(struct drop_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define definition_groups \
     ((struct drop_definition far * far *)(&nd003a + 16765U))
 #define special_object_lists \
-    (*(struct drop_item far * far * near *)&actor_detach_error)
+    (*(struct drop_item far * far * near *)&floor_list_table)
 #define message_buffer shared_message_buffer
 
 extern int clear_screen_entries(void);
@@ -123,18 +123,18 @@ extern int sprintf(char far *destination, char far *format, ...);
 extern int read_text_input(char far *buffer);
 extern int atol(char far *buffer);
 extern int read_key_code();
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int random_below(int upper);
 extern int total_actor_effect();
 extern int place_current_linked_target();
 extern int unlink_actor_node();
 extern void far *clone_object_record();
 extern int detach_and_free_object_run();
-extern int visit_chained_owner_actions();
-extern int place_map_object(int row, int column,
+extern int run_tag_items();
+extern int place_on_map(int row, int column,
                              struct drop_item far *item);
 extern int play_sound_effect(int effect);
-extern int actor_minimum_value();
+extern int pace_after_effects();
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define drop_remove_first ((char near *)&nd005 + 6097)
@@ -201,7 +201,7 @@ int action_d(struct drop_actor far *actor)
     }
 
     amount = 1;
-    if ((quantity = find_record_by_key_8(
+    if ((quantity = find_record_by_kind(
              selected->effects, 10)) != 0 &&
         quantity->amount > 1) {
         write_message_line(format_item_display_name(selected));
@@ -225,7 +225,7 @@ scan_body:
     descriptor = &kind_entry->descriptors[ground_item->variant];
     if ((descriptor->flags & 0x8000) == 0)
         goto advance_noncontainer;
-    if (find_record_by_key_8(ground_item->effects, 0x53) == 0)
+    if (find_record_by_kind(ground_item->effects, 0x53) == 0)
         goto advance_one;
 
     strcpy(message_buffer, drop_container_prefix);
@@ -304,9 +304,9 @@ scan_done:
         copy = clone_object_record(selected);
         copy->row = actor->row;
         copy->column = actor->column;
-        visit_chained_owner_actions(copy, 0x3f0);
+        run_tag_items(copy, 0x3f0);
         quantity->amount -= amount;
-        if ((quantity = find_record_by_key_8(
+        if ((quantity = find_record_by_kind(
                  copy->effects, 10)) != 0) {
             if (amount > 1)
                 quantity->amount = amount;
@@ -322,14 +322,14 @@ scan_done:
 held_item:
     /* Tag 0x3eb asks the held item's chain whether it may leave the
        hand; a non-zero answer refuses (the turn is still spent). */
-    if (visit_chained_owner_actions(selected, 0x3eb) != 0)
+    if (run_tag_items(selected, 0x3eb) != 0)
         goto succeeded;
     if (quantity != 0 && quantity->amount > amount) {
         copy = clone_object_record(selected);
         copy->row = actor->row;
         copy->column = actor->column;
         quantity->amount -= amount;
-        if ((quantity = find_record_by_key_8(
+        if ((quantity = find_record_by_kind(
                  copy->effects, 10)) != 0) {
             if (amount > 1)
                 quantity->amount = amount;
@@ -347,7 +347,7 @@ held_item:
 detach_complete:
     /* Tag 0x3ee runs the departure handlers (counterpart of the 0x3f0
        an arrival runs). */
-    visit_chained_owner_actions(selected, 0x3ee);
+    run_tag_items(selected, 0x3ee);
 
 place_result:
     if (use_container != 0) {
@@ -366,7 +366,7 @@ place_result:
         strcat(message_buffer,
                     format_item_display_name(ground_item));
     } else {
-        place_map_object(actor->row, actor->column, selected);
+        place_on_map(actor->row, actor->column, selected);
         strcpy(message_buffer, drop_prefix);
         strcat(message_buffer, format_item_display_name(selected));
     }
@@ -374,7 +374,7 @@ place_result:
     write_message_line(message_buffer);
 
 succeeded:
-    actor->action_count += actor_minimum_value(actor);
+    actor->action_count += pace_after_effects(actor);
     return 1;
 }
 

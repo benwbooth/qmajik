@@ -45,10 +45,10 @@
         },
         {
           "executable_value_le": 310067224,
-          "meaning": "linker-selected reference to _total_actor_inventory_value",
+          "meaning": "linker-selected reference to _actor_weight",
           "mz_relocation": true,
           "public_offset": 92,
-          "target_name": "_total_actor_inventory_value"
+          "target_name": "_actor_weight"
         },
         {
           "executable_value_le": 735453846,
@@ -183,17 +183,17 @@
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": true,
           "public_offset": 372,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 14,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": false,
           "public_offset": 379,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 16471,
@@ -425,17 +425,17 @@
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": true,
           "public_offset": 847,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 14,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": false,
           "public_offset": 854,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 16471,
@@ -488,10 +488,10 @@
         },
         {
           "executable_value_le": 793854457,
-          "meaning": "linker-selected reference to _select_record_mode",
+          "meaning": "linker-selected reference to _set_record_state",
           "mz_relocation": true,
           "public_offset": 999,
-          "target_name": "_select_record_mode"
+          "target_name": "_set_record_state"
         },
         {
           "executable_value_le": 16471,
@@ -585,17 +585,17 @@
         },
         {
           "executable_value_le": 888734954,
-          "meaning": "linker-selected reference to _compute_actor_link_tier",
+          "meaning": "linker-selected reference to _attack_speed_tier",
           "mz_relocation": true,
           "public_offset": 1200,
-          "target_name": "_compute_actor_link_tier"
+          "target_name": "_attack_speed_tier"
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _actor_minimum_value",
+          "meaning": "linker-selected reference to _pace_after_effects",
           "mz_relocation": true,
           "public_offset": 1216,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 183835498,
@@ -620,10 +620,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 1305,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 16471,
@@ -834,24 +834,24 @@
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": true,
           "public_offset": 1829,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 10,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": false,
           "public_offset": 1836,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 1879,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 16471,
@@ -876,10 +876,10 @@
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _actor_minimum_value",
+          "meaning": "linker-selected reference to _pace_after_effects",
           "mz_relocation": true,
           "public_offset": 1917,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 183832699,
@@ -939,17 +939,17 @@
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": true,
           "public_offset": 2034,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 10,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": false,
           "public_offset": 2041,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 218169782,
@@ -960,10 +960,10 @@
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _actor_minimum_value",
+          "meaning": "linker-selected reference to _pace_after_effects",
           "mz_relocation": true,
           "public_offset": 2090,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         }
       ],
       "image_offset": 78768,

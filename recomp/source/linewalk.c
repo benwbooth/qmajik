@@ -52,15 +52,15 @@ struct line_screen_state {
     unsigned int column_scale;            /* +0x9a3 square pixel step down (0x522E3) */
 };
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 #define line_shared \
     (*(struct line_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define line_screen                                                \
     (*(struct line_screen_state far *)                              \
-         ((unsigned char far *)&display_mode - 2417U))
+         ((unsigned char far *)&video_class - 2417U))
 extern int __abs__(int value);
 extern int position_is_in_view(int row, int column);
-extern int path_reaches_coordinate();
+extern int can_see_coordinate();
 extern void moveto(int x, int y);
 extern void draw_game_text();
 #ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
@@ -139,7 +139,7 @@ int walk_visible_coordinate_line(int far *row_pointer,
         }
 
         if (position_is_in_view(*row_pointer, *column_pointer) != 0 &&
-            path_reaches_coordinate(line_shared.hero,
+            can_see_coordinate(line_shared.hero,
                                     *row_pointer, *column_pointer) != 0 &&
             glyph != 0) {
             moveto(

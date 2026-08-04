@@ -28,20 +28,19 @@ extern void setusercharsize(int first_numerator, int first_denominator,
 extern int textheight(char far *text);
 extern int textwidth(char far *text);
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
-#define finish_graphics_text_layout draw_layered_viewport_border
 #else
-extern void finish_graphics_text_layout(void);
+extern void draw_layered_viewport_border(void);
 #endif
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 /* Aliases the recovered bodies use for the gfxinit.c publics:
-   graphics_mode is the video class; text_layout_marker the message
+   graphics_mode is the video class; message_line_limit the message
    line limit; the numerator/denominator pairs are the view frame fed
    to setusercharsize; text_metric_one/two the character height and
    message x; text_marker_one..four the cell step down, step across,
    region squares, and run limit. */
-extern int near display_mode;
-extern int near text_layout_marker;
+extern int near video_class;
+extern int near message_line_limit;
 extern void far * near first_local_pointer;
 extern void far * near second_local_pointer;
 extern int near viewport_left;
@@ -49,29 +48,29 @@ extern int near viewport_top;
 extern int near viewport_right;
 extern int near viewport_bottom;
 extern void far * near third_local_pointer;
-extern int near panel_rows;
-extern int near resource_stride;
-extern int near cell_height;
-extern int near cell_width;
-extern int near map_rows;
-extern int near text_row_height;
-extern char near first_driver_name[];
-#define graphics_mode display_mode
+extern int near char_height;
+extern int near message_x;
+extern int near step_down;
+extern int near step_across;
+extern int near region_squares;
+extern int near run_limit;
+extern char near cga_driver_name[];
+#define graphics_mode video_class
 #define first_numerator viewport_left
 #define second_numerator viewport_top
 #define first_denominator viewport_right
 #define second_denominator viewport_bottom
-#define text_metric_one panel_rows
-#define text_metric_two resource_stride
-#define text_marker_one cell_height
-#define text_marker_two cell_width
-#define text_marker_three map_rows
-#define text_marker_four text_row_height
+#define text_metric_one char_height
+#define text_metric_two message_x
+#define text_marker_one step_down
+#define text_marker_two step_across
+#define text_marker_three region_squares
+#define text_marker_four run_limit
 #define text_height_sample (continue_line + 22)
-#define text_width_sample (first_driver_name + 2)
+#define text_width_sample (cga_driver_name + 2)
 #else
 int graphics_mode;
-int text_layout_marker;
+int message_line_limit;
 void far *first_local_pointer;
 void far *second_local_pointer;
 int first_numerator;
@@ -104,7 +103,7 @@ int initialize_graphics_text_layout(void)
 
     if (graphics_mode == 2) {
         setgraphmode(0);
-        text_layout_marker = 0x23;
+        message_line_limit = 0x23;
         first_numerator = 0x11;
         first_denominator = 0x72;
         settextjustify(0, 2);
@@ -141,7 +140,7 @@ int initialize_graphics_text_layout(void)
  * The reverse switch: back to graph mode 4 (640x200), 60-character
  * lines, cell measured from the sample letters, the image sets
  * swapped back, and the layered border redrawn
- * (finish_graphics_text_layout is draw_layered_viewport_border).
+ * (draw_layered_viewport_border is draw_layered_viewport_border).
  */
 int initialize_alternate_text_layout(void)
 {
@@ -149,7 +148,7 @@ int initialize_alternate_text_layout(void)
 
     if (graphics_mode == 2) {
         setgraphmode(4);
-        text_layout_marker = 0x3c;
+        message_line_limit = 0x3c;
         first_numerator = 0x12;
         first_denominator = 0x30;
         settextjustify(0, 2);
@@ -176,7 +175,7 @@ int initialize_alternate_text_layout(void)
 
         text_marker_three = 0x1e;
         text_marker_four = 0x35;
-        finish_graphics_text_layout();
+        draw_layered_viewport_border();
     }
     return 0;
 }

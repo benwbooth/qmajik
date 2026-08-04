@@ -68,12 +68,12 @@ struct shared_actor_state_record {
 
 #define shared_actor_state \
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern int path_reaches_coordinate();
+extern int can_see_coordinate();
 extern int strcpy();
 extern int strcat();
 extern char far *format_item_display_name(struct actor_record far *actor);
 extern int write_message_line();
-extern void dispatch_action_chain(struct actor_record far *actor,
+extern void run_leaving_handlers(struct actor_record far *actor,
                                struct effect_record far *effect);
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
@@ -92,7 +92,7 @@ int report_visible_effect(struct actor_record far *actor,
 {
     if (actor != 0 && actor->flags != 0x80 && effect->flags != 0x80 &&
         actor->row != 0 && actor->column != 0) {
-        if (path_reaches_coordinate(shared_actor_state.hero,
+        if (can_see_coordinate(shared_actor_state.hero,
                              actor->row, actor->column) != 0) {
             if (effect->kind == -32752)
                 strcpy(visible_effect_message,
@@ -106,7 +106,7 @@ int report_visible_effect(struct actor_record far *actor,
                               visible_effect_suffix);
             write_message_line(visible_effect_message);
         }
-        dispatch_action_chain(actor, effect);
+        run_leaving_handlers(actor, effect);
     }
     return 1;
 }

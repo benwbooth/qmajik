@@ -109,6 +109,6 @@ int update_deity_prayer(struct deity_actor far *actor)
     deity_records[selected_deity].favor =
         deity_records[selected_deity].favor > 100
             ? 100 : deity_records[selected_deity].favor;
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 }

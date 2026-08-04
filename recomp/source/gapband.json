@@ -10,7 +10,7 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_choose_unnamed_value_band",
+      "public": "_intelligence_shortfall_band",
       "image_offset": 71554,
       "expected_fixups": [
         {

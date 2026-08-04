@@ -33,15 +33,15 @@ extern unsigned char nd001a;
          (QMAJIK_GAME_DATA_BASE + 319U))
 
 extern int random_below(int upper);
-extern int count_level_items(int kind, int level);
+extern int count_templates_within_level(int kind, int level);
 struct class_object;
-extern struct class_object far *create_class_object();
-extern int select_record_mode();
+extern struct class_object far *create_creature();
+extern int set_record_state();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void add_population_default(struct population_actor far *actor);
 #endif
 extern int find_open_position(int far *row, int far *column);
-extern int create_random_records();
+extern int drop_hoard();
 extern int place_cell_payload();
 
 /* Stocks a level with creatures: level*2+8 of them, capped at thirty
@@ -92,13 +92,13 @@ int populate_level_actors(int level, int fixed_kind)
             if (fixed_kind == 0)
                 kind = random_below(22) - 1;
 
-            variant = count_level_items(kind, level / 3 + 1);
+            variant = count_templates_within_level(kind, level / 3 + 1);
             if (variant != 0)
                 variant = random_below(variant) - 1;
             else
                 variant = -1;
 
-            actor = create_class_object(
+            actor = create_creature(
                 kind, variant, -1, level / 3 + 1);
             if (actor == 0) {
                 --index;
@@ -106,9 +106,9 @@ int populate_level_actors(int level, int fixed_kind)
             }
 
             if (random_below(20) < 11)
-                select_record_mode(actor, 1);
+                set_record_state(actor, 1);
             else
-                select_record_mode(actor, 2);
+                set_record_state(actor, 2);
 
             if (level > 30 && band_remaining == 0 &&
                 actor->level > (level - 30) / 2) {
@@ -116,16 +116,16 @@ int populate_level_actors(int level, int fixed_kind)
                 band_remaining = band_remaining > 10 ? 10 : band_remaining;
                 band_level = actor->level;
                 band_leader = actor;
-                select_record_mode(band_leader, 1);
+                set_record_state(band_leader, 1);
                 add_population_default(band_leader);
             }
         } else {
             if (random_below(10) < 5)
                 band_level = band_level - band_level / 4 + 1;
 
-            variant = count_level_items(kind, band_level);
+            variant = count_templates_within_level(kind, band_level);
             variant = variant - 1;
-            actor = create_class_object(
+            actor = create_creature(
                 kind, variant, -1, band_level);
             if (actor == 0) {
                 --index;
@@ -135,13 +135,13 @@ int populate_level_actors(int level, int fixed_kind)
             }
 
             if (random_below(20) < 7)
-                select_record_mode(actor, 1);
+                set_record_state(actor, 1);
             else
-                select_record_mode(actor, 2);
+                set_record_state(actor, 2);
 
             --band_remaining;
             if (band_remaining == 0) {
-                create_random_records(
+                drop_hoard(
                     band_leader->level, band_leader->level / 3 + 1,
                     band_leader->row, band_leader->column);
             }

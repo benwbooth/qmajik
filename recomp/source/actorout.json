@@ -45,10 +45,10 @@
         },
         {
           "executable_value_le": 69013800,
-          "meaning": "linker-selected reference to _path_reaches_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate",
           "mz_relocation": true,
           "public_offset": 95,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 26,
@@ -99,10 +99,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 221,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 16558,
@@ -134,10 +134,10 @@
         },
         {
           "executable_value_le": 863962814,
-          "meaning": "linker-selected reference to _release_pooled_chain",
+          "meaning": "linker-selected reference to _release_item_chain",
           "mz_relocation": true,
           "public_offset": 303,
-          "target_name": "_release_pooled_chain"
+          "target_name": "_release_item_chain"
         }
       ],
       "image_offset": 179563,

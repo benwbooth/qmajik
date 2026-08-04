@@ -15,10 +15,10 @@ struct change_item {
 
 struct change_actor;
 
-extern struct change_item far *create_generated_actor(
+extern struct change_item far *manufacture_item(
     int item_class, int kind, int variant_index,
     int level, int enchantment_index, int property_group);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int insert_inventory_chain();
 
 /* Pay an amount out in coins: one class-7 kind-2 item per denomination
@@ -39,9 +39,9 @@ int give_parley_change(struct change_actor far *actor, int amount)
     while (index < 4) {
         count = amount / denomination;
         if (count != 0) {
-            item = create_generated_actor(
+            item = manufacture_item(
                 7, 2, denomination_variant, 1, -1, -1);
-            record = find_record_by_key_8(item->effects, 10);
+            record = find_record_by_kind(item->effects, 10);
             if (record != 0)
                 record->magnitude = count;
             insert_inventory_chain(actor, item);

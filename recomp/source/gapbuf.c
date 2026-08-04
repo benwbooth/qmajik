@@ -12,7 +12,7 @@ extern int far report_cell_group_failure(char far *name);
 
 /* Pad the string with spaces out to forty characters (one 40-column
    text line). */
-int pad_unnamed_text(char far *text)
+int pad_line_to_forty(char far *text)
 {
     register int length;
 

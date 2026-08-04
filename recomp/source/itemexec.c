@@ -104,17 +104,17 @@ struct item_definition item_definitions[177];
 item_handler item_handlers[1];
 #endif
 
-extern unsigned char actor_detach_error;
-extern unsigned char display_mode;
+extern unsigned char floor_list_table;
+extern unsigned char video_class;
 #define item_shared \
     (*(struct item_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define item_screen                                                \
     (*(struct item_screen_state far *)                              \
-         ((unsigned char far *)&display_mode - 2417U))
+         ((unsigned char far *)&video_class - 2417U))
 #define item_cell_groups \
-    (*(void far * far * near *)&actor_detach_error)
+    (*(void far * far * near *)&floor_list_table)
 extern int position_is_in_view(int row, int column);
-extern int path_reaches_coordinate();
+extern int can_see_coordinate();
 extern void moveto(int x, int y);
 extern void draw_game_text();
 
@@ -144,7 +144,7 @@ int execute_item_callbacks(struct item_actor far *actor,
 
     if (glyph != 0 &&
         position_is_in_view(row, column) != 0 &&
-        path_reaches_coordinate(item_shared.hero, row, column) != 0) {
+        can_see_coordinate(item_shared.hero, row, column) != 0) {
         moveto(
             (row - item_shared.view_row + 1) * item_screen.row_scale,
             (column - item_shared.view_column + 1) *

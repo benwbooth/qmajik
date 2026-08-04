@@ -114,9 +114,9 @@ struct examine_menu_screen {
     int video_class;            /* 0 CGA mono, 1 EGA/VGA, 2 CGA colour */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern unsigned char nd003a;
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern char far shared_message_buffer[];
 #define examine_map \
     (*(examine_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
@@ -124,13 +124,13 @@ extern char far shared_message_buffer[];
     (*(struct examine_actor far * far *) \
          (QMAJIK_GAME_DATA_BASE + 323U))
 #define special_object_lists \
-    (*(struct examine_object far * far * far *)&actor_detach_error)
+    (*(struct examine_object far * far * far *)&floor_list_table)
 #define special_actor_lists \
     (*(struct examine_actor far * far * far *) \
-         (&actor_detach_error + 4U))
+         (&floor_list_table + 4U))
 #define special_field_lists \
     (*(struct examine_object far * far * far *) \
-         (&actor_detach_error + 8U))
+         (&floor_list_table + 8U))
 #define definition_groups \
     ((struct examine_definition far * far *) \
          (&nd003a + 16765U))
@@ -142,21 +142,21 @@ extern unsigned char far nd005;
 #define menu_list_count (*(int far *)(&nd005 + 3780))
 #define menu_list_screen \
     (*(struct examine_menu_screen far *) \
-         ((unsigned char far *)&display_mode - 2417U))
+         ((unsigned char far *)&video_class - 2417U))
 #define message_buffer shared_message_buffer
 
 extern int pick_map_target(struct examine_actor far *actor,
                            int far *row, int far *column);
-extern int calculate_cell_value(int row, int column);
-extern int evaluate_record_target(void far *record);
-extern int path_reaches_coordinate(void far *actor, int row, int column);
+extern int noticing_roll(int row, int column);
+extern int effective_seeing(void far *record);
+extern int can_see_coordinate(void far *actor, int row, int column);
 extern int write_message_line(char far *message);
 extern int random_below(int upper);
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern char far *describe_related_owner(void far *actor);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 #endif
 extern int blink_visible_target(struct examine_actor far *actor);
 extern long find_visible_actor(int first_row, int first_column, int second_row, int second_column);
@@ -273,12 +273,12 @@ int action_x(struct examine_actor far *actor)
     column_pointer = &column;
     if (pick_map_target(actor, row_pointer, column_pointer) == 0)
         goto failed;
-    if (calculate_cell_value(*row_pointer, *column_pointer) <=
-        100 - evaluate_record_target(actor)) {
+    if (noticing_roll(*row_pointer, *column_pointer) <=
+        100 - effective_seeing(actor)) {
         write_message_line(examine_darkness);
         goto failed;
     }
-    if (path_reaches_coordinate(actor, *row_pointer,
+    if (can_see_coordinate(actor, *row_pointer,
                                 *column_pointer) == 0) {
         write_message_line(examine_cannot_see);
         goto failed;
@@ -311,7 +311,7 @@ failed:
         if ((target->state_flags & 1) != 0) {
             found_condition = 0;
             strcpy(message_buffer, examine_looks);
-            if (find_record_by_key_8(target->effects, 0x4a) != 0) {
+            if (find_record_by_kind(target->effects, 0x4a) != 0) {
                 strcat(message_buffer, examine_stunned);
                 found_condition = 1;
             }
@@ -319,11 +319,11 @@ failed:
                 strcat(message_buffer, examine_blinded);
                 found_condition = 1;
             }
-            if (find_record_by_key_8(target->effects, 0x4b) != 0) {
+            if (find_record_by_kind(target->effects, 0x4b) != 0) {
                 strcat(message_buffer, examine_paralyzed);
                 found_condition = 1;
             }
-            if (find_record_by_key_8(target->effects, 0x89) != 0) {
+            if (find_record_by_kind(target->effects, 0x89) != 0) {
                 strcat(message_buffer, examine_confused);
                 found_condition = 1;
             }
@@ -381,7 +381,7 @@ failed:
                 write_message_line(message_buffer);
             }
         }
-        if ((status = find_record_by_key_8(
+        if ((status = find_record_by_kind(
                  target->effects, 0x59)) != 0 &&
             status->satiation < 100)
             write_message_line(examine_hungry);
@@ -398,7 +398,7 @@ failed:
 scan_body:
     definition = &definition_groups[cursor->item_class][cursor->kind];
     descriptor = &definition->descriptors[cursor->variant];
-    if (find_record_by_key_8(cursor->effects, 0x55) != 0) {
+    if (find_record_by_kind(cursor->effects, 0x55) != 0) {
         if ((descriptor->flags & 0x8000) != 0) {
             while (cursor != 0) {
                 if (cursor->next != 0 &&
@@ -419,7 +419,7 @@ scan_body:
         definition = &definition_groups[cursor->item_class][cursor->kind];
         descriptor = &definition->descriptors[cursor->variant];
         if ((descriptor->flags & 0x8000) != 0 &&
-            find_record_by_key_8(cursor->effects, 0x54) != 0) {
+            find_record_by_kind(cursor->effects, 0x54) != 0) {
             while (cursor != 0) {
                 if (cursor->next != 0 &&
                     (cursor->next->flags & 0x10) == 0)
@@ -457,14 +457,14 @@ scan_condition:
         write_message_line(message_buffer);
         goto succeeded;
     }
-    if (find_record_by_key_8(
+    if (find_record_by_kind(
             special_field_lists[
                 examine_map[*row_pointer][*column_pointer].fields],
             0x46) != 0) {
         write_message_line(examine_cloud);
         goto succeeded;
     }
-    if (find_record_by_key_8(
+    if (find_record_by_kind(
             special_field_lists[
                 examine_map[*row_pointer][*column_pointer].fields],
             0x429) != 0) {

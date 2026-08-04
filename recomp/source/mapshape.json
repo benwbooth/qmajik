@@ -20,7 +20,7 @@
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 51,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -34,14 +34,14 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 79,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 183831294,
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 109,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -55,14 +55,14 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 137,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 183831294,
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 169,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -76,14 +76,14 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 197,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 183831294,
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 229,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -97,35 +97,35 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 257,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 320,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 346,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 370,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 396,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         }
       ],
       "image_offset": 42909,
@@ -144,7 +144,7 @@
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 51,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -158,14 +158,14 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 79,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 183831294,
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 109,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -179,14 +179,14 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 137,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 183831294,
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 169,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -200,14 +200,14 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 197,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 183831294,
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 229,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -221,35 +221,35 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 257,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 320,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 346,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 370,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 396,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         }
       ],
       "image_offset": 43321,
@@ -268,7 +268,7 @@
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 51,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -282,14 +282,14 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 79,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 183831294,
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 109,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -303,14 +303,14 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 137,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 183831294,
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 169,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -324,14 +324,14 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 197,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 183831294,
           "meaning": "linker-selected reference to _set_map_cell",
           "mz_relocation": true,
           "public_offset": 229,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         },
         {
           "executable_value_le": 31315,
@@ -345,14 +345,14 @@
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 257,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
           "public_offset": 322,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 16471,
@@ -387,7 +387,7 @@
           "meaning": "linker-selected reference to _fill_map_room",
           "mz_relocation": true,
           "public_offset": 371,
-          "target_name": "_create_random_records"
+          "target_name": "_drop_hoard"
         }
       ],
       "image_offset": 43733,

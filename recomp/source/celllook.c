@@ -62,11 +62,11 @@ struct look_shared_state {
     struct look_object far *hero;       /* +0x143: the hero pointer */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
 #define look_shared (*(struct look_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define look_creature_lists \
-    (*(struct look_object far * far * far *)(&actor_detach_error + 4U))
+    (*(struct look_object far * far * far *)(&floor_list_table + 4U))
 #ifdef QMAJIK_NATIVE_DATA_C0D
 #define look_categories ((struct look_category near *)((unsigned char near *)&nd003 + 16775))
 #else
@@ -111,14 +111,14 @@ int inspect_current_cell(struct look_object far *object)
             cursor = object;
             count = 0;
             while (cursor != 0) {
-                if (find_record_by_key_8(cursor->effects, 0x55) == 0) {
+                if (find_record_by_kind(cursor->effects, 0x55) == 0) {
                     ++count;
                     object = cursor;
                     definition = &look_categories[cursor->item_class]
                                       .definitions[cursor->kind];
                     descriptor = &definition->descriptors[cursor->variant];
                     if ((descriptor->flags & 0x8000) != 0) {
-                        if (find_record_by_key_8(cursor->effects, 0x54) != 0) {
+                        if (find_record_by_kind(cursor->effects, 0x54) != 0) {
                             /* pile anchor with a kind-0x54 effect: skip
                                to the bottom of the buried pile */
                             while (cursor != 0) {
@@ -159,7 +159,7 @@ int inspect_current_cell(struct look_object far *object)
             }
 
             if (count != 0) {
-                if (path_reaches_coordinate(
+                if (can_see_coordinate(
                         look_shared.hero,
                         object->row, object->column) == 0) {
                     write_message_line(stumble_message);
@@ -172,7 +172,7 @@ int inspect_current_cell(struct look_object far *object)
 
                 if ((look_shared.hero->modes & 0x20) != 0 ||
                     (look_shared.hero->modes & 0x10) != 0) {
-                    if (path_reaches_coordinate(
+                    if (can_see_coordinate(
                             look_shared.hero,
                             object->row, object->column) == 0)
                         return 0;

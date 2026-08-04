@@ -52,7 +52,7 @@ struct shared_map_state_record {
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below(int limit);
-extern void far *create_word_record();
+extern void far *make_record();
 extern void insert_node_after(struct generated_record far *first,
                                    struct generated_record far *second);
 extern int add_node_chain_to_cell();
@@ -60,7 +60,7 @@ extern void create_chained_cell_entity(int row, int column);
 
 /* Scatter three-record chains over twenty-five open-floor squares (the
    mapall TU's scatter_random_object_groups; run for the rare
-   floor-scatter maps only). Each chain - built by create_word_record
+   floor-scatter maps only). Each chain - built by make_record
    with (kind, strength, magnitude, tag, handler) - is a kind-0x429
    record (tag 0x45E, handler 0x11, magnitude d10), a kind-0x47 record
    whose magnitude packs the square as (row << 8) | column, and a
@@ -82,14 +82,14 @@ int populate_random_linked_records()
             column = random_below(48) + 1;
         } while (shared_map_state.grid[row][column].terrain != 2);
 
-        first = create_word_record(0x429, 0, random_below(10),
+        first = make_record(0x429, 0, random_below(10),
                                         0x45e, 0x11);
         first->flags |= 1;
-        second = create_word_record(0x47, 0,
+        second = make_record(0x47, 0,
                                          (row << 8) | column, 0, 0);
         insert_node_after(first, second);
         second->flags |= 1;
-        third = create_word_record(0x48, 0, 0xa7, 0x413, 0);
+        third = make_record(0x48, 0, 0xa7, 0x413, 0);
         insert_node_after(second, third);
         add_node_chain_to_cell(row, column, first);
 

@@ -51,15 +51,15 @@ struct transformation_shared_state {
     (*(struct transformation_shared_state *)QMAJIK_GAME_DATA_BASE)
 extern char far shared_message_buffer[];
 #define transformation_message_buffer shared_message_buffer
-extern void far *find_record_by_key_8(void far *effects, int kind);
+extern void far *find_record_by_kind(void far *effects, int kind);
 extern int random_below(int limit);
 extern long find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
 extern char far *describe_related_owner();
 extern int sprintf();
 extern int write_message_line();
-extern void create_at_head_8();
-extern void select_record_mode();
+extern void prepend_effect_record();
+extern void set_record_state();
 
 char transformation_format[] =
     "the %s gets hairier, faster and stronger!";
@@ -79,7 +79,7 @@ int transform_random_actors(void)
         actor = shared_transformation_state.creatures;
         while (actor != 0) {
             if (((record = (struct transformation_record far *)
-                     find_record_by_key_8(actor->effects, 0x1c))
+                     find_record_by_kind(actor->effects, 0x1c))
                      == 0 || record->magnitude != 0x1b) &&
                 (actor->kind_index == 0 || actor->kind_index == 2 ||
                  actor->kind_index == 13 || actor->kind_index == 14) &&
@@ -99,15 +99,15 @@ int transform_random_actors(void)
                 }
 
                 actor->glyph = 0x61;
-                create_at_head_8(actor, 0x1c, 0, 0x1b, 0, 0);
-                create_at_head_8(actor, 0x9c, 0, 1, 0, 0);
+                prepend_effect_record(actor, 0x1c, 0, 0x1b, 0, 0);
+                prepend_effect_record(actor, 0x9c, 0, 1, 0, 0);
                 actor->stats->pace = actor->stats->pace / 3 + 1;
                 actor->stats->damage = actor->stats->damage << 1;
                 actor->stats->strength = actor->stats->strength << 1;
                 actor->stats->to_hit = actor->stats->to_hit << 1;
                 actor->quarry =
                     shared_transformation_state.hero;
-                select_record_mode(actor, 1);
+                set_record_state(actor, 1);
             }
             actor = actor->next;
         }

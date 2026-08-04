@@ -94,11 +94,11 @@ struct shared_actor_state_record {
 
 #define shared_actor_state \
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define effect_variants \
-    ((struct effect_variant far *)(&type_data_tail - 4257U))
+    ((struct effect_variant far *)(&master_variant_table_end - 4257U))
 extern char far *describe_related_owner();
 extern int sprintf();
 extern int write_message_line();

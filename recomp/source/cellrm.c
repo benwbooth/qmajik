@@ -44,8 +44,8 @@ static char cellrm_prefix[2] = {'b', 'd'};
 /* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
 #define screen_grid \
     (*(struct dirty_row far * far *)((unsigned char far *)&gameinit_data_prefix + 0x131))
-extern int recycle_node_chain();
-#define release_chain_record recycle_node_chain
+extern int free_record_chain();
+#define release_chain_record free_record_chain
 
 /* Unlink a record (and the bit-1-grouped records after it) from its
    square's record list, fix the list-table slot — freeing the slot

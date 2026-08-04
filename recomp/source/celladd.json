@@ -53,7 +53,7 @@
         {"public_offset": 406, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_c041k1_data_prefix", "meaning": "terrain grid segment for group replacement"},
         {"public_offset": 413, "executable_value_le": 264, "mz_relocation": false, "target_name": "_c041k1_data_prefix", "meaning": "terrain grid offset for group replacement"},
         {"public_offset": 437, "executable_value_le": 10, "mz_relocation": false, "meaning": "cell-object group table pointer offset for replacement"},
-        {"public_offset": 493, "executable_value_le": 69022243, "mz_relocation": true, "target_name": "_visit_chained_owner_actions", "meaning": "far cell-object chain finalization call"}
+        {"public_offset": 493, "executable_value_le": 69022243, "mz_relocation": true, "target_name": "_run_tag_items", "meaning": "far cell-object chain finalization call"}
       ]
     }
   ]

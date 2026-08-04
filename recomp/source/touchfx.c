@@ -49,8 +49,8 @@ struct source_record {
     int level;                  /* +0x12 magnitude, read as the touch level */
 };
 
-extern void far *create_at_head_8();
-extern void far *create_word_record();
+extern void far *prepend_effect_record();
+extern void far *make_record();
 extern int insert_node_after();
 extern int create_event_record();
 extern int blink_map_position(unsigned char glyph, int row, int column);
@@ -67,28 +67,28 @@ int create_actor_touch_effect(struct actor_record far *actor,
     struct word_record far *child;
     struct word_record far *primary;
 
-    primary = (struct word_record far *)create_at_head_8(actor, 0xa5, 0, source->level,
+    primary = (struct word_record far *)prepend_effect_record(actor, 0xa5, 0, source->level,
                                0x405, 0x8e);
     primary->flags = 1;
 
-    child = (struct word_record far *)create_word_record(
+    child = (struct word_record far *)make_record(
         0xa5, 0, 5, 0x40b, 0x83);
     insert_node_after(primary, child);
 
     create_event_record(0, actor, (void far *)0, primary,
                         source->level * 10, 0x8e, 0);
 
-    child = (struct word_record far *)create_word_record(
+    child = (struct word_record far *)make_record(
         0xa5, 0, 1, 0x40e, 0);
     insert_node_after(primary, child);
     child->flags = 1;
 
-    child = (struct word_record far *)create_word_record(
+    child = (struct word_record far *)make_record(
         0xa5, 0, source->level, 0x408, 0);
     insert_node_after(primary, child);
     child->flags = 1;
 
-    child = (struct word_record far *)create_word_record(
+    child = (struct word_record far *)make_record(
         0xa5, 0, source->level / 3 + 1, 0x409, 0);
     insert_node_after(primary, child);
 

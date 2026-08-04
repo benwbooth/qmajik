@@ -75,23 +75,23 @@ struct phase_shared_state {
 };
 
 /* Partial view of the display-constants block ahead of the public
-   display_mode word: square pixel width at display_mode+26 and height at
-   display_mode+50 (the offsets blink.c and redraw.c also use). */
+   video_class word: square pixel width at video_class+26 and height at
+   video_class+50 (the offsets blink.c and redraw.c also use). */
 struct phase_screen_state {
     unsigned char option_block[0x971];   /* option/display data ahead of the mode word */
     int mode;                            /* +0x971: the display-mode word itself */
     char mode_tail[0x18];                /* +0x973: role unrecorded */
-    unsigned int cell_width;             /* +0x98b: square pixel width */
+    unsigned int step_across;             /* +0x98b: square pixel width */
     char width_tail[12];                 /* +0x98d: role unrecorded */
     int draw_mode;                       /* +0x999: text draw mode */
     char draw_tail[8];                   /* +0x99b: role unrecorded */
-    unsigned int cell_height;            /* +0x9a3: square pixel height */
+    unsigned int step_down;            /* +0x9a3: square pixel height */
 };
 
 #define phase_shared (*(struct phase_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define phase_screen                                                \
     (*(struct phase_screen_state far *)                              \
-         ((unsigned char far *)&display_mode - 2417U))
+         ((unsigned char far *)&video_class - 2417U))
 extern int random_below(int upper);
 
 static char phase_message[] = "you phase away";
@@ -115,15 +115,15 @@ int phase_actor_away(struct phase_actor far *actor)
 
     if (phase_shared.hero == actor) {
         moveto(
-            (row - phase_shared.view_top + 1) * phase_screen.cell_width,
+            (row - phase_shared.view_top + 1) * phase_screen.step_across,
             (column - phase_shared.view_left + 1) *
-                phase_screen.cell_height);
+                phase_screen.step_down);
         display_code = map_cell_glyph(row, column);
         if (position_is_in_view(row, column) != 0) {
             putimage(
-                (row - phase_shared.view_top + 1) * phase_screen.cell_width,
+                (row - phase_shared.view_top + 1) * phase_screen.step_across,
                 (column - phase_shared.view_left + 1) *
-                    phase_screen.cell_height,
+                    phase_screen.step_down,
                 phase_shared.wipe_image, 0);
             phase_shared.glyph_echo = (unsigned char)display_code;
             draw_game_text(0, &phase_shared.glyph_echo);

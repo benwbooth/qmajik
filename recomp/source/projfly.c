@@ -98,23 +98,23 @@ struct projectile_timing {
     unsigned int column_scale;            /* +0x9a3 square pixel step down */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern unsigned char nd003a;
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern int option_dwell_rate;
 #define projectile_runtime \
     (*(struct projectile_runtime far *)QMAJIK_GAME_DATA_BASE)
 #define projectile_glyph_groups \
     ((struct glyph_entry far * far * far)(&nd003a + 16765U))
 #define hit_floor_heads \
-    (*(volatile unsigned long far * far * far *)&actor_detach_error)
+    (*(volatile unsigned long far * far * far *)&floor_list_table)
 #define hit_creature_heads \
-    (*(volatile unsigned long far * far * far *)(&actor_detach_error + 4U))
+    (*(volatile unsigned long far * far * far *)(&floor_list_table + 4U))
 #define projectile_row_scale \
-    (*(unsigned int far *)(&display_mode + 26U))
-#define projectile_style (*(int far *)(&display_mode + 40U))
+    (*(unsigned int far *)(&video_class + 26U))
+#define projectile_style (*(int far *)(&video_class + 40U))
 #define projectile_column_scale \
-    (*(unsigned int far *)(&display_mode + 50U))
+    (*(unsigned int far *)(&video_class + 50U))
 
 /* Fly a projectile along the line to the destination packed in the
    record after the flight record (row<<8|column), pacing itself to
@@ -149,14 +149,14 @@ int projectile_fly_to_target(struct projectile far *projectile,
     register int row;
     register int column;
 
-    if (path_reaches_coordinate(
+    if (can_see_coordinate(
             projectile_runtime.hero,
             projectile->row, projectile->column) != 0)
         play_sound_effect(10);
 
     if (flight != 0) {
         if (flight->value == 0) {
-            place_map_object(projectile->row, projectile->column,
+            place_on_map(projectile->row, projectile->column,
                              projectile);
             goto release;
         }
@@ -224,7 +224,7 @@ int projectile_fly_to_target(struct projectile far *projectile,
             if ((hit_object_address = hit_creature_heads[
                     projectile_runtime.world[row].cells[column]
                         .object_group]) != 0 &&
-                dispatch_linked_effects(
+                run_to_hit_handlers(
                     (void far *)hit_object_address, projectile, 0) != 0) {
                 resolve_item_impact(
                     (void far *)hit_object_address, projectile);
@@ -241,7 +241,7 @@ int projectile_fly_to_target(struct projectile far *projectile,
                 goto retire;
             }
 
-            place_map_object(previous_row, previous_column, projectile);
+            place_on_map(previous_row, previous_column, projectile);
             goto retire;
         }
 
@@ -249,7 +249,7 @@ int projectile_fly_to_target(struct projectile far *projectile,
             return 0;
 
         if (position_is_in_view(row, column) != 0 &&
-            path_reaches_coordinate(
+            can_see_coordinate(
                 projectile_runtime.hero, row, column) != 0) {
             moveto(
                 (row - projectile_runtime.row_origin + 1) *
@@ -292,7 +292,7 @@ int projectile_fly_to_target(struct projectile far *projectile,
         delta_column = target_column - column;
     }
 
-    place_map_object(row, column, projectile);
+    place_on_map(row, column, projectile);
 
 retire:
     if (projectile->state == 0x80)

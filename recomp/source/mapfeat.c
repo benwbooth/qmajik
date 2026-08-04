@@ -10,17 +10,17 @@ struct direction_link {
 };
 
 extern int random_below(int upper);
-extern int paint_directional_wedge(int row, int column, int direction,
+extern int dig_corridor(int row, int column, int direction,
                              int distance);
 #define direction_links \
     ((struct direction_link far *)(QMAJIK_GAME_DATA_BASE + 56U))
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
-extern int create_random_records();
+extern int drop_hoard();
 
 /* Dig four corridors out of a point at right angles and drop a hoard
    there (the mapall TU's carve_radial_wedges_and_scatter). The reach is
    d5+5 and the first direction a d9 with the middle rerolled; each
-   further arm is the ring's next-of-next. The hoard (create_random_records,
+   further arm is the ring's next-of-next. The hoard (drop_hoard,
    the dropper at 1511:172C) is level/20+1 pieces made at level+2.
    Answers whether any arm met something already marked. */
 int place_surrounding_map_features(int row, int column)
@@ -36,11 +36,11 @@ int place_surrounding_map_features(int row, int column)
         ;
 
     for (arm = 0; arm < 4; ++arm) {
-        if (paint_directional_wedge(row, column, direction, reach) != 0)
+        if (dig_corridor(row, column, direction, reach) != 0)
             hit_something = 1;
         direction = direction_links[direction_links[direction].next].next;
     }
-    create_random_records(current_level + 2,
+    drop_hoard(current_level + 2,
                                   current_level / 20 + 1,
                                   row, column);
     return hit_something;

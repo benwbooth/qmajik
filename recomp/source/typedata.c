@@ -1,10 +1,10 @@
 /*
  * Type-definition data recovered from MAJIK.EXE segment 4CA5 (image
- * 0x4CA50).  type_table is the master variant table: 129 entries of 33
+ * 0x4CA50).  master_variant_table is the master variant table: 129 entries of 33
  * bytes, indexed by a record's kind word (low fifteen bits); see
  * recomp/NAMING-catalog.md section 7 for the entry layout (divisor
  * +0x03, glyph +0x04, name +0x05, handlers +0x0d..+0x13).  The
- * type_data_tail blob that follows carries the handler table (at
+ * master_variant_table_end blob that follows carries the handler table (at
  * +1584, image 0x4E121), message strings, and shared scratch words.
  * The initializers and the b####/p#### tail fields are GENERATED from
  * the binary by tools — do not hand-edit or rename them.
@@ -22,12 +22,12 @@ struct type_definition_data {
     unsigned char suffix[2];
 };
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 
 #define TYPE_DATA_POINTER(offset) \
-    ((char far *)(&type_data_tail + ((offset) - TYPE_TABLE_BYTES)))
+    ((char far *)(&master_variant_table_end + ((offset) - TYPE_TABLE_BYTES)))
 
-struct type_definition_data type_table[TYPE_TABLE_ENTRIES] = {
+struct type_definition_data master_variant_table[TYPE_TABLE_ENTRIES] = {
     {{0x01, 0x01, 0x01, 0x01, 0x00},
       TYPE_DATA_POINTER(0x19e5),
       {0x10, 0x00, 0x09, 0x10, 0x8a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
@@ -677,17 +677,17 @@ struct type_definition_data type_table[TYPE_TABLE_ENTRIES] = {
 
 /*
  * Remainder of the type-definition segment, with every embedded far
- * pointer expressed as a linker fixup: data pointers are type_table-
+ * pointer expressed as a linker fixup: data pointers are master_variant_table-
  * relative and code pointers name the recovered handler functions.
  */
 extern int accumulate_record_value();
-extern int activate_level_item();
-extern int add_cell_amount();
+extern int identify_item_by_level();
+extern int add_cell_light();
 extern int add_high_level_value();
 extern int add_low_level_value();
 extern int add_scaled_charge();
 extern int adjust_scrolling_view();
-extern int advance_timed_world_events();
+extern int deity_favor_tick();
 extern int apply_action_at_position();
 extern int apply_actor_action();
 extern int apply_actor_boost();
@@ -707,18 +707,18 @@ extern int apply_current_record_two();
 extern int apply_current_record_zero();
 extern int apply_definition_effect();
 extern int apply_definition_spell();
-extern int apply_effect408();
+extern int apply_blessing();
 extern int apply_effect_at_actor_position();
 extern int apply_effect_at_compact_position();
 extern int apply_effect_if_type_matches();
 extern int apply_entity_pending_command();
-extern int apply_escalating_combat_effect();
-extern int apply_escalating_wound();
+extern int apply_pit_trap();
+extern int apply_pool_immersion();
 extern int apply_fear();
 extern int apply_fleeing_if_vulnerable();
 extern int apply_guarded_effect();
 extern int apply_healing_or_pain();
-extern int apply_item_vitality_drain();
+extern int drain_aura_bearer();
 extern int apply_kind_80_action();
 extern int apply_light();
 extern int apply_noxious_gas();
@@ -743,8 +743,8 @@ extern int begin_actor_touch();
 extern int change_focus_glyph_a();
 extern int change_focus_glyph_b();
 extern int change_focus_glyph_v();
-extern int choose_actor_navigation();
-extern int choose_chase_action();
+extern int choose_retreat_direction();
+extern int tamed_follower_turn();
 extern int choose_random_action();
 extern int clear_blindness_status();
 extern int clear_food_abuse();
@@ -768,10 +768,10 @@ extern int dispatch_kind_descriptor();
 extern int drain_experience_level();
 extern int drain_positioned_actor();
 extern int draw_six_line_panel();
-extern int drop_inventory_item();
+extern int apply_potion_to_held_item();
 extern int execute_cell_position_callbacks();
 extern int execute_item_callbacks();
-extern int execute_map_target();
+extern int teleport_group_action();
 extern int execute_position_callbacks();
 extern int execute_selected_action();
 extern int feed_actor();
@@ -804,7 +804,7 @@ extern int regenerate_focus_actor();
 extern int release_bound_actor();
 extern int relocate_actor();
 extern int relocate_feature_distant();
-extern void remove_actor_effect_chain();
+extern void detach_and_free_effect();
 extern int remove_item_curse();
 extern int remove_spirit();
 extern int report_lingering_status();
@@ -815,9 +815,9 @@ extern int resolve_strike_damage();
 extern int resolve_weapon_impact();
 extern int restore_actor_resources();
 extern int reveal_hidden_hazard();
-extern int run_yellow_fungus_turn();
+extern int hunger_progression_turn();
 extern int select_mode_six_and_show_text();
-extern int select_named_entry();
+extern int summon_monster_by_name();
 extern int show_fatal_message_one();
 extern int show_fatal_message_three();
 extern int show_fatal_message_two();
@@ -829,7 +829,7 @@ extern int spawn_timed_context_effect();
 extern int split_source_records();
 extern int spread_map_effect();
 extern int start_flying();
-extern int subtract_cell_amount();
+extern int subtract_cell_light();
 extern int tame_monster();
 extern int teleport_actor();
 extern int throw_actor_item();
@@ -838,11 +838,11 @@ extern int trigger_cell_transition();
 extern int update_active_record_value();
 extern int update_actor_directed_walk();
 extern int update_actor_fleeing();
-extern int update_actor_following();
+extern int wake_on_noise();
 extern int update_actor_jump();
 extern int update_actor_revival();
 extern int update_actor_smoke_damage();
-extern int update_actor_tracking();
+extern int shopkeeper_track_customer();
 extern int update_actor_wandering();
 extern int update_decaying_record();
 extern int update_deity_prayer();
@@ -852,7 +852,7 @@ extern int update_paralyzed_actor();
 extern int update_timed_effect();
 extern int warn_about_fog();
 
-unsigned char type_data_tail = 0x14;
+unsigned char master_variant_table_end = 0x14;
 struct type_data_tail_layout {
     unsigned char b0000[37];
     void far *p0001;
@@ -1181,310 +1181,310 @@ static struct type_data_tail_layout type_data_tail_remainder = {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x03, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x21c8),
+    (void far *)((unsigned char far *)master_variant_table + 0x21c8),
     {
         0x00, 0x50, 0x00, 0x00, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x85, 0x00, 0x08,
         0x00, 0x14, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x21db),
+    (void far *)((unsigned char far *)master_variant_table + 0x21db),
     {
         0x00, 0x00, 0x01, 0x00, 0x08, 0x1e, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x21e7),
+    (void far *)((unsigned char far *)master_variant_table + 0x21e7),
     {
         0x00, 0x10, 0x09, 0x00, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x86, 0x00, 0xfe,
         0x03, 0x02, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x21f3),
+    (void far *)((unsigned char far *)master_variant_table + 0x21f3),
     {
         0x8d, 0x00, 0x03, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x21fe),
+    (void far *)((unsigned char far *)master_variant_table + 0x21fe),
     {
         0x00, 0x00, 0x00, 0x00, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x87, 0x00, 0x00,
         0x00, 0x14, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2212),
+    (void far *)((unsigned char far *)master_variant_table + 0x2212),
     {
         0x00, 0x00, 0x03, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x1a08),
+    (void far *)((unsigned char far *)master_variant_table + 0x1a08),
     {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x08, 0x1e, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x221b),
+    (void far *)((unsigned char far *)master_variant_table + 0x221b),
     {
         0x00, 0x00, 0x00, 0x80, 0x4c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x08, 0x05, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2226),
+    (void far *)((unsigned char far *)master_variant_table + 0x2226),
     {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x08, 0x05, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2231),
+    (void far *)((unsigned char far *)master_variant_table + 0x2231),
     {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x08, 0x05, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x223c),
+    (void far *)((unsigned char far *)master_variant_table + 0x223c),
     {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2249),
+    (void far *)((unsigned char far *)master_variant_table + 0x2249),
     {
         0x00, 0x91, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x26, 0x00, 0x80,
         0x00, 0x0a, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2258),
+    (void far *)((unsigned char far *)master_variant_table + 0x2258),
     {
         0x00, 0x00, 0x03, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2260),
+    (void far *)((unsigned char far *)master_variant_table + 0x2260),
     {
         0x00, 0x11, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x89, 0x00, 0x00,
         0x00, 0x0a, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x226b),
+    (void far *)((unsigned char far *)master_variant_table + 0x226b),
     {
         0x00, 0x00, 0x01, 0x00, 0x08, 0x1e, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2274),
+    (void far *)((unsigned char far *)master_variant_table + 0x2274),
     {
         0x00, 0x00, 0xa5, 0x08, 0x4f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2283),
+    (void far *)((unsigned char far *)master_variant_table + 0x2283),
     {
         0x02, 0x00, 0x00, 0x00, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x8a, 0x00, 0x00,
         0x00, 0x28, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2295),
+    (void far *)((unsigned char far *)master_variant_table + 0x2295),
     {
         0x00, 0x00, 0x01, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x22ae),
+    (void far *)((unsigned char far *)master_variant_table + 0x22ae),
     {
         0x08, 0x11, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x8b, 0x00, 0xfe,
         0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x50, 0x00, 0x01, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x22bf),
+    (void far *)((unsigned char far *)master_variant_table + 0x22bf),
     {
         0x08, 0x10, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x4e, 0x80, 0x17,
         0x04, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x22c8),
+    (void far *)((unsigned char far *)master_variant_table + 0x22c8),
     {
         0x87, 0x00, 0x01, 0x00, 0x08, 0x1e, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x22d3),
+    (void far *)((unsigned char far *)master_variant_table + 0x22d3),
     {
         0x00, 0x00, 0x00, 0x80, 0x52, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x22e1),
+    (void far *)((unsigned char far *)master_variant_table + 0x22e1),
     {
         0x00, 0x00, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0x54, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x28, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x22e8),
+    (void far *)((unsigned char far *)master_variant_table + 0x22e8),
     {
         0x01, 0x00, 0xa5, 0x08, 0x8a, 0x00, 0x00, 0x00, 0x55, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x22f5),
+    (void far *)((unsigned char far *)master_variant_table + 0x22f5),
     {
         0x00, 0x00, 0x0d, 0x11, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2301),
+    (void far *)((unsigned char far *)master_variant_table + 0x2301),
     {
         0x00, 0x00, 0xa5, 0x08, 0x87, 0x00, 0x00, 0x00, 0x00, 0x00, 0x58, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2310),
+    (void far *)((unsigned char far *)master_variant_table + 0x2310),
     {
         0x00, 0x00, 0xa5, 0x08, 0x87, 0x00, 0x00, 0x00, 0x57, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x231c),
+    (void far *)((unsigned char far *)master_variant_table + 0x231c),
     {
         0x00, 0x00, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0x61, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x232a),
+    (void far *)((unsigned char far *)master_variant_table + 0x232a),
     {
         0x00, 0x00, 0x09, 0x10, 0x75, 0x00, 0x62, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x01, 0x08, 0x07, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2336),
+    (void far *)((unsigned char far *)master_variant_table + 0x2336),
     {
         0x00, 0x00, 0xa5, 0x08, 0x87, 0x00, 0x00, 0x00, 0x00, 0x00, 0x63, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x03, 0x08, 0x01, 0x2b,
     },
-    (void far *)((unsigned char far *)type_table + 0x2341),
+    (void far *)((unsigned char far *)master_variant_table + 0x2341),
     {
         0x82, 0x00, 0x48, 0x00, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0xa1, 0x00, 0x08,
         0x04, 0x14, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x20d1),
+    (void far *)((unsigned char far *)master_variant_table + 0x20d1),
     {
         0x00, 0x00, 0x03, 0x03, 0x08, 0x01, 0x2b,
     },
-    (void far *)((unsigned char far *)type_table + 0x234f),
+    (void far *)((unsigned char far *)master_variant_table + 0x234f),
     {
         0xc2, 0x00, 0x48, 0x00, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0xa2, 0x00, 0x09,
         0x04, 0x14, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x235a),
+    (void far *)((unsigned char far *)master_variant_table + 0x235a),
     {
         0x00, 0x00, 0x03, 0x03, 0x08, 0x01, 0x2b,
     },
-    (void far *)((unsigned char far *)type_table + 0x2366),
+    (void far *)((unsigned char far *)master_variant_table + 0x2366),
     {
         0xc2, 0x00, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0xa3, 0x00, 0x0a,
         0x04, 0x14, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2375),
+    (void far *)((unsigned char far *)master_variant_table + 0x2375),
     {
         0x00, 0x00, 0x03, 0x03, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2380),
+    (void far *)((unsigned char far *)master_variant_table + 0x2380),
     {
         0x40, 0x54, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x96, 0x00, 0x10,
         0x00, 0x14, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x238f),
+    (void far *)((unsigned char far *)master_variant_table + 0x238f),
     {
         0x00, 0x00, 0x0f, 0x0c, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x239b),
+    (void far *)((unsigned char far *)master_variant_table + 0x239b),
     {
         0x00, 0x10, 0x00, 0x00, 0x87, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x14,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0x0c, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x23b2),
+    (void far *)((unsigned char far *)master_variant_table + 0x23b2),
     {
         0x00, 0x10, 0x00, 0x00, 0x87, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x14,
         0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0x0c, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x23cb),
+    (void far *)((unsigned char far *)master_variant_table + 0x23cb),
     {
         0x00, 0x10, 0x00, 0x00, 0x87, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x14,
         0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0x0c, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x23e4),
+    (void far *)((unsigned char far *)master_variant_table + 0x23e4),
     {
         0x00, 0x10, 0x00, 0x00, 0x87, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x14,
         0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0x0c, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x23fc),
+    (void far *)((unsigned char far *)master_variant_table + 0x23fc),
     {
         0x00, 0x00, 0x00, 0x00, 0x65, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2405),
+    (void far *)((unsigned char far *)master_variant_table + 0x2405),
     {
         0x02, 0x00, 0x00, 0x00, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x5d, 0x00, 0x02,
         0x00, 0x14, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2414),
+    (void far *)((unsigned char far *)master_variant_table + 0x2414),
     {
         0x00, 0x00, 0x0f, 0x0c, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x241f),
+    (void far *)((unsigned char far *)master_variant_table + 0x241f),
     {
         0x00, 0x10, 0x00, 0x00, 0x87, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07,
         0x00, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x03, 0x08, 0x01, 0x2b,
     },
-    (void far *)((unsigned char far *)type_table + 0x242e),
+    (void far *)((unsigned char far *)master_variant_table + 0x242e),
     {
         0x40, 0x00, 0x48, 0x00, 0x75, 0x00, 0x00, 0x00, 0xa2, 0x00, 0x00, 0x00, 0x99, 0x00, 0x08,
         0x04, 0x0a, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x243e),
+    (void far *)((unsigned char far *)master_variant_table + 0x243e),
     {
         0x00, 0x00, 0x03, 0x03, 0x08, 0x01, 0x2b,
     },
-    (void far *)((unsigned char far *)type_table + 0x2448),
+    (void far *)((unsigned char far *)master_variant_table + 0x2448),
     {
         0x40, 0x00, 0x48, 0x00, 0x75, 0x00, 0x00, 0x00, 0xa2, 0x00, 0x00, 0x00, 0x9a, 0x00, 0x09,
         0x04, 0x0a, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x243e),
+    (void far *)((unsigned char far *)master_variant_table + 0x243e),
     {
         0x00, 0x00, 0x03, 0x03, 0x08, 0x01, 0x2b,
     },
-    (void far *)((unsigned char far *)type_table + 0x2458),
+    (void far *)((unsigned char far *)master_variant_table + 0x2458),
     {
         0x40, 0x00, 0x48, 0x00, 0x75, 0x00, 0x00, 0x00, 0xa2, 0x00, 0x00, 0x00, 0x9b, 0x00, 0x0a,
         0x04, 0x0a, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x243e),
+    (void far *)((unsigned char far *)master_variant_table + 0x243e),
     {
         0x00, 0x00, 0x01, 0x00, 0x08, 0x1e, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x246d),
+    (void far *)((unsigned char far *)master_variant_table + 0x246d),
     {
         0x00, 0x00, 0xfd, 0x08, 0xa8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x08, 0x1e, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2479),
+    (void far *)((unsigned char far *)master_variant_table + 0x2479),
     {
         0x00, 0x00, 0x09, 0x00, 0xa9, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2486),
+    (void far *)((unsigned char far *)master_variant_table + 0x2486),
     {
         0x00, 0x00, 0xa5, 0x08, 0x87, 0x00, 0x00, 0x00, 0x00, 0x00, 0xaa, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x2495),
+    (void far *)((unsigned char far *)master_variant_table + 0x2495),
     {
         0x00, 0x11, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0xa8, 0x00, 0x00,
         0x00, 0x0a, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x24a0),
+    (void far *)((unsigned char far *)master_variant_table + 0x24a0),
     {
         0x00, 0x00, 0x01, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x24ad),
+    (void far *)((unsigned char far *)master_variant_table + 0x24ad),
     {
         0x00, 0x11, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0xab, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x24bd),
+    (void far *)((unsigned char far *)master_variant_table + 0x24bd),
     {
         0x00, 0x91, 0x09, 0x10, 0x75, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x83, 0x00, 0x40,
         0x00, 0x28, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x24c9),
+    (void far *)((unsigned char far *)master_variant_table + 0x24c9),
     {
         0x00, 0x00, 0x03, 0x04, 0x08, 0x10, 0x23,
     },
-    (void far *)((unsigned char far *)type_table + 0x24cf),
+    (void far *)((unsigned char far *)master_variant_table + 0x24cf),
     {
         0x08, 0x00, 0x05, 0x18, 0x88, 0x00, 0x00, 0x00, 0xb0, 0x00, 0x0f, 0x00, 0xb1, 0x00, 0x00,
         0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x04, 0x08, 0x10, 0x23,
     },
-    (void far *)((unsigned char far *)type_table + 0x24da),
+    (void far *)((unsigned char far *)master_variant_table + 0x24da),
     {
         0x08, 0x00, 0x05, 0x10, 0x88, 0x00, 0x00, 0x00, 0x39, 0x00, 0x0f, 0x00, 0x1d, 0x80, 0x00,
         0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x04, 0x08, 0x10, 0x23,
     },
-    (void far *)((unsigned char far *)type_table + 0x24e8),
+    (void far *)((unsigned char far *)master_variant_table + 0x24e8),
     {
         0x08, 0x00, 0x05, 0x18, 0x88, 0x00, 0x00, 0x00, 0x14, 0x00, 0x0f, 0x00, 0x30, 0x80, 0x00,
         0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x05, 0x08, 0x01, 0x00,
     },
-    (void far *)((unsigned char far *)type_table + 0x24f5),
+    (void far *)((unsigned char far *)master_variant_table + 0x24f5),
     {
         0x10, 0x00, 0x00, 0x00, 0x89, 0x00, 0x00, 0x00, 0x00, 0x00, 0xaf, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     },
-    (void far *)apply_effect408,
+    (void far *)apply_blessing,
     (void far *)apply_actor_curse,
     (void far *)update_paralyzed_actor,
     (void far *)adjust_scrolling_view,
@@ -1500,13 +1500,13 @@ static struct type_data_tail_layout type_data_tail_remainder = {
     (void far *)create_poison_effects,
     (void far *)generate_map_field,
     (void far *)generate_field429,
-    (void far *)apply_escalating_wound,
+    (void far *)apply_pool_immersion,
     (void far *)update_actor_smoke_damage,
     (void far *)resolve_weapon_impact,
     (void far *)apply_noxious_gas,
     (void far *)apply_scaled_effect_one,
-    (void far *)add_cell_amount,
-    (void far *)subtract_cell_amount,
+    (void far *)add_cell_light,
+    (void far *)subtract_cell_light,
     (void far *)apply_scaled_effect_two,
     (void far *)apply_light,
     (void far *)relocate_actor,
@@ -1534,7 +1534,7 @@ static struct type_data_tail_layout type_data_tail_remainder = {
     (void far *)update_map_display_cell,
     (void far *)refresh_empty_mapchar,
     (void far *)refresh_object_cell,
-    (void far *)choose_actor_navigation,
+    (void far *)choose_retreat_direction,
     (void far *)tame_monster,
     (void far *)feed_actor,
     (void far *)reveal_hidden_hazard,
@@ -1552,14 +1552,14 @@ static struct type_data_tail_layout type_data_tail_remainder = {
     (void far *)regenerate_focus_actor,
     (void far *)drain_experience_level,
     (void far *)apply_age_displacement,
-    (void far *)select_named_entry,
+    (void far *)summon_monster_by_name,
     (void far *)spawn_timed_context_effect,
     (void far *)move_selected_object,
-    (void far *)apply_item_vitality_drain,
-    (void far *)activate_level_item,
+    (void far *)drain_aura_bearer,
+    (void far *)identify_item_by_level,
     (void far *)apply_current_record_zero,
-    (void far *)apply_escalating_combat_effect,
-    (void far *)update_actor_tracking,
+    (void far *)apply_pit_trap,
+    (void far *)shopkeeper_track_customer,
     (void far *)apply_conditional_damage,
     (void far *)clear_blindness_status,
     (void far *)update_actor_jump,
@@ -1568,7 +1568,7 @@ static struct type_data_tail_layout type_data_tail_remainder = {
     (void far *)update_deity_prayer,
     (void far *)craft_item_attachment,
     (void far *)resolve_actor_theft,
-    (void far *)update_actor_following,
+    (void far *)wake_on_noise,
     (void far *)apply_actor_boost,
     (void far *)apply_random_focus_action,
     (void far *)apply_source_focus_action,
@@ -1601,7 +1601,7 @@ static struct type_data_tail_layout type_data_tail_remainder = {
     (void far *)apply_effect_at_actor_position,
     (void far *)apply_pair_at_actor_position,
     (void far *)dispatch_item_action,
-    (void far *)run_yellow_fungus_turn,
+    (void far *)hunger_progression_turn,
     (void far *)draw_six_line_panel,
     (void far *)show_fatal_message_one,
     (void far *)show_fatal_message_two,
@@ -1625,27 +1625,27 @@ static struct type_data_tail_layout type_data_tail_remainder = {
     (void far *)report_lingering_status,
     (void far *)update_actor_fleeing,
     (void far *)apply_random_intoxication,
-    (void far *)remove_actor_effect_chain,
+    (void far *)detach_and_free_effect,
     (void far *)decay_record,
     (void far *)add_high_level_value,
     (void far *)add_low_level_value,
     (void far *)report_visible_effect,
     (void far *)release_bound_actor,
-    (void far *)choose_chase_action,
+    (void far *)tamed_follower_turn,
     (void far *)npc_seek_wander_tick,
     (void far *)clear_other_flags,
     (void far *)decay_position_record,
     (void far *)update_decaying_record,
     (void far *)accumulate_record_value,
     (void far *)update_active_record_value,
-    (void far *)advance_timed_world_events,
+    (void far *)deity_favor_tick,
     (void far *)apply_cell_silence,
-    (void far *)execute_map_target,
+    (void far *)teleport_group_action,
     (void far *)draw_six_line_panel,
     (void far *)draw_six_line_panel,
     (void far *)show_if_selected_record,
     (void far *)show_rumor_event,
-    (void far *)drop_inventory_item,
+    (void far *)apply_potion_to_held_item,
     (void far *)transfer_selected_item,
     (void far *)apply_action_at_position,
     (void far *)update_actor_wandering,
@@ -1661,19 +1661,19 @@ static struct type_data_tail_layout type_data_tail_remainder = {
     (void far *)mark_wall_cell,
     (void far *)warn_about_fog,
     (void far *)draw_six_line_panel,
-    (void far *)((unsigned char far *)type_table + 0x2500),
-    (void far *)((unsigned char far *)type_table + 0x2511),
-    (void far *)((unsigned char far *)type_table + 0x2525),
-    (void far *)((unsigned char far *)type_table + 0x2538),
-    (void far *)((unsigned char far *)type_table + 0x2548),
-    (void far *)((unsigned char far *)type_table + 0x2550),
-    (void far *)((unsigned char far *)type_table + 0x2558),
-    (void far *)((unsigned char far *)type_table + 0x2570),
-    (void far *)((unsigned char far *)type_table + 0x2586),
-    (void far *)((unsigned char far *)type_table + 0x2598),
-    (void far *)((unsigned char far *)type_table + 0x25a2),
-    (void far *)((unsigned char far *)type_table + 0x25b4),
-    (void far *)((unsigned char far *)type_table + 0x25c4),
+    (void far *)((unsigned char far *)master_variant_table + 0x2500),
+    (void far *)((unsigned char far *)master_variant_table + 0x2511),
+    (void far *)((unsigned char far *)master_variant_table + 0x2525),
+    (void far *)((unsigned char far *)master_variant_table + 0x2538),
+    (void far *)((unsigned char far *)master_variant_table + 0x2548),
+    (void far *)((unsigned char far *)master_variant_table + 0x2550),
+    (void far *)((unsigned char far *)master_variant_table + 0x2558),
+    (void far *)((unsigned char far *)master_variant_table + 0x2570),
+    (void far *)((unsigned char far *)master_variant_table + 0x2586),
+    (void far *)((unsigned char far *)master_variant_table + 0x2598),
+    (void far *)((unsigned char far *)master_variant_table + 0x25a2),
+    (void far *)((unsigned char far *)master_variant_table + 0x25b4),
+    (void far *)((unsigned char far *)master_variant_table + 0x25c4),
     {
         0x00, 0x00, 0x09, 0x00, 0x08, 0x00, 0x07, 0x00, 0x06, 0x00, 0x05, 0x00, 0x04, 0x00, 0x03,
         0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x6d, 0x61, 0x67, 0x69, 0x63,

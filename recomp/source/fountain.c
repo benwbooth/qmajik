@@ -106,17 +106,17 @@ extern char far shared_message_buffer[];
 #define fountain_message_buffer shared_message_buffer
 
 extern int play_sound_effect(int effect);
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern int write_message_line(char far *message);
-extern int visit_action_nodes(void far *records, int kind, void far *owner);
+extern int any_effect_handles(void far *records, int kind, void far *owner);
 extern int total_actor_effect(void far *actor, int kind, int value);
 extern int random_below(int upper);
 extern int detach_and_free_object_run(void far *owner, void far *record);
-extern void far *create_at_head_20(void far *owner, int kind, int strength, int magnitude, int tag, int handler);
+extern void far *prepend_contents_record(void far *owner, int kind, int strength, int magnitude, int tag, int handler);
 extern int strcpy(char far *destination, char far *source);
 extern char far *format_item_display_name(void far *item);
 extern int strcat(char far *destination, char far *source);
-extern int actor_minimum_value(void far *actor);
+extern int pace_after_effects(void far *actor);
 
 #ifdef QMAJIK_NATIVE_DATA_C172
 #define fountain_missing_record ((char near *)&nd006 + 699)
@@ -149,7 +149,7 @@ char fountain_player_message[1] = {0};
    beat d100. Success removes the lock; opening swaps the closed marker
    (kind 0x54) for an open one (0x53), drops any companion 0x91 record
    and flags the square for redraw. */
-int use_sparkling_fountain(struct fountain_actor far *actor,
+int open_locked_object(struct fountain_actor far *actor,
                            struct fountain_object far *object)
 {
     void far *record;
@@ -157,23 +157,23 @@ int use_sparkling_fountain(struct fountain_actor far *actor,
     struct fountain_part far *part;
 
     play_sound_effect(0);
-    record = find_record_by_key_8(object->effects, 0x54);
+    record = find_record_by_kind(object->effects, 0x54);
     if (record == 0) {
         write_message_line(fountain_missing_record);
         goto finish;
     }
 
-    other = find_record_by_key_8(object->effects, 0x55);
+    other = find_record_by_kind(object->effects, 0x55);
     if (other != 0) {
         write_message_line(fountain_duplicate_record);
         goto finish;
     }
 
-    visit_action_nodes(object->effects, 0x45f, actor);
+    any_effect_handles(object->effects, 0x45f, actor);
     if ((actor->state_flags & 0x80) != 0)
         return 1;
 
-    other = find_record_by_key_8(object->effects, 0x57);
+    other = find_record_by_kind(object->effects, 0x57);
     if (other != 0) {
         write_message_line(fountain_unexpected_record);
 
@@ -247,14 +247,14 @@ apply:
         write_message_line(fountain_message_buffer);
     }
     detach_and_free_object_run(object, record);
-    record = create_at_head_20(object, 0x53, 0, 1, 0, 0);
-    other = find_record_by_key_8(object->effects, 0x91);
+    record = prepend_contents_record(object, 0x53, 0, 1, 0, 0);
+    other = find_record_by_kind(object->effects, 0x91);
     if (other != 0)
         detach_and_free_object_run(object, other);
     fountain_display[object->row].cells[object->column].flags |= 1;
 
 finish:
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 }
 

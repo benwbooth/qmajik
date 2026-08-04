@@ -72,11 +72,11 @@ extern unsigned char nd003a;
 /* Kind-indexed 11-byte glyph entries at nd003a+16578 (flat 0x44BA2). */
 #define mapchar_terrain_definitions \
     ((struct mapchar_terrain_definition far *)(&nd003a + 16578U))
-extern unsigned char display_mode;
-/* display_mode is the video-class byte at flat 0x522B1; 42 bytes past it
+extern unsigned char video_class;
+/* video_class is the video-class byte at flat 0x522B1; 42 bytes past it
    sits the inner colour word (0x522DB) walls are drawn in. */
 #define mapchar_inner_colour \
-    (*(int far *)(&display_mode + 42U))
+    (*(int far *)(&video_class + 42U))
 extern int map_cell_glyph();
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern int mapchar_special_cell(int row, int column);
@@ -86,9 +86,9 @@ extern int moveto();
 extern int draw_game_text();
 /* The square's pixel steps across (0x522CB) and down (0x522E3). */
 #define mapchar_step_across \
-    (*(unsigned int far *)(&display_mode + 26U))
+    (*(unsigned int far *)(&video_class + 26U))
 #define mapchar_step_down \
-    (*(unsigned int far *)(&display_mode + 50U))
+    (*(unsigned int far *)(&video_class + 50U))
 
 /* Rebuild a blanked screen cell: when the square's screen glyph is a
    space, restore it -- a wall glyph (0xdb) drawn in the inner colour is

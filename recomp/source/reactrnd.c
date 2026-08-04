@@ -102,8 +102,8 @@ char reaction_near_message[] = "The ";
 char reaction_message_buffer[157];
 #endif
 
-extern int path_reaches_coordinate();
-extern void far *find_record_by_key_8();
+extern int can_see_coordinate();
+extern void far *find_record_by_kind();
 extern int find_visible_actor(int first_row, int first_column,
                               int second_row, int second_column);
 extern int strcpy(char far *destination, char far *source);
@@ -124,10 +124,10 @@ int visible_actor_reaction(struct reaction_actor far *actor)
     register int choice;
 
     if (shared_reaction_state.hero != actor &&
-        path_reaches_coordinate(shared_reaction_state.hero,
+        can_see_coordinate(shared_reaction_state.hero,
                                 actor->row, actor->column) != 0) {
-        if (find_record_by_key_8(actor->effects, 0x43d) != 0 &&
-            find_record_by_key_8(shared_reaction_state.hero->effects,
+        if (find_record_by_kind(actor->effects, 0x43d) != 0 &&
+            find_record_by_kind(shared_reaction_state.hero->effects,
                                  0x39) == 0) {
             strcpy(shared_message_buffer, reaction_blocked_message);
         } else {

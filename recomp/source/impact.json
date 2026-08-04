@@ -345,10 +345,10 @@
         },
         {
           "executable_value_le": 69018913,
-          "meaning": "linker-selected reference to _create_at_head_8",
+          "meaning": "linker-selected reference to _prepend_effect_record",
           "mz_relocation": true,
           "public_offset": 669,
-          "target_name": "_create_at_head_8"
+          "target_name": "_prepend_effect_record"
         },
         {
           "executable_value_le": 122553715,
@@ -366,10 +366,10 @@
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 805,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 565379531,
@@ -408,10 +408,10 @@
         },
         {
           "executable_value_le": 793854457,
-          "meaning": "linker-selected reference to _select_record_mode",
+          "meaning": "linker-selected reference to _set_record_state",
           "mz_relocation": true,
           "public_offset": 916,
-          "target_name": "_select_record_mode"
+          "target_name": "_set_record_state"
         },
         {
           "executable_value_le": 513,

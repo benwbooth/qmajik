@@ -14,7 +14,7 @@ void far * far *gapzero_small;
 #endif
 
 /* Null every slot of the record-, floor- and creature-list tables. */
-int clear_unnamed_far_tables(void)
+int clear_square_list_tables(void)
 {
     int index;
 

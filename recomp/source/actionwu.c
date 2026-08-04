@@ -46,13 +46,13 @@ struct action_wu_shared {
     action_wu_map_row far *map;     /* +0x108 grid pointer */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
 #define sight_shared \
     (*(struct action_wu_shared far *)QMAJIK_GAME_DATA_BASE)
 #define sight_actor_lists \
     (*(struct action_wu_actor far * far * far *) \
-          (&actor_detach_error + 4U))
+          (&floor_list_table + 4U))
 #define hero \
     (*(struct action_wu_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
 #define message_buffer shared_message_buffer
@@ -64,7 +64,7 @@ extern int pick_map_target(struct action_wu_actor far *actor,
 #endif
 extern int find_visible_actor(int start_row, int start_column,
                               int target_row, int target_column);
-extern int total_actor_inventory_value(struct action_wu_actor far *actor);
+extern int actor_weight(struct action_wu_actor far *actor);
 extern int total_actor_effect(struct action_wu_actor far *actor,
                               int tag, int base);
 extern int sprintf(char far *destination, char far *format, ...);
@@ -106,7 +106,7 @@ int action_w_upper(struct action_wu_actor far *actor)
                                target->row, target->column) == 0) {
             write_message_line(action_wu_no_monster);
         } else {
-            value = total_actor_inventory_value(target);
+            value = actor_weight(target);
             sprintf(message_buffer, action_wu_weight, value);
             write_message_line(message_buffer);
             value = total_actor_effect(target, 0x406,

@@ -80,19 +80,19 @@ struct hazard_kind55 {
     int tag;                              /* +0x0e second identifier */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern unsigned char nd003a;
-extern unsigned char display_mode;
+extern unsigned char video_class;
 #define shared_hazard_state \
     (*(struct hazard_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define hazard_cell_heads \
-    (*(struct hazard_record far * far * far *)&actor_detach_error)
+    (*(struct hazard_record far * far * far *)&floor_list_table)
 #define hazard_definitions \
     ((struct hazard_definition far * far * far)(&nd003a + 16765U))
 #define hazard_row_scale \
-    (*(unsigned int far *)(&display_mode + 26U))
+    (*(unsigned int far *)(&video_class + 26U))
 #define hazard_column_scale \
-    (*(unsigned int far *)(&display_mode + 50U))
+    (*(unsigned int far *)(&video_class + 50U))
 
 /* Disarm the hazard on the square: find the floor record whose kind
    glyph is '^' or that carries a kind-0x56 effect, retarget its
@@ -110,11 +110,11 @@ int clear_map_hazard(int record_offset, int record_segment,
         shared_hazard_state.cells[row].cells[column].list_index];
     while (record != 0) {
         if (hazard_definitions[record->category][record->subtype].glyph == '^' ||
-            find_record_by_key_8(record->records, 0x56) != 0) {
-            if ((found = find_record_by_key_8(record->records, 0x42)) != 0)
+            find_record_by_kind(record->records, 0x56) != 0) {
+            if ((found = find_record_by_kind(record->records, 0x42)) != 0)
                 ((struct hazard_kind42 far *)found)->handler = 0x79;
 
-            found = find_record_by_key_8(record->records, 0x55);
+            found = find_record_by_kind(record->records, 0x55);
             if (found != 0) {
                 ((struct hazard_kind55 far *)found)->kind = 0;
                 ((struct hazard_kind55 far *)found)->tag = 0;

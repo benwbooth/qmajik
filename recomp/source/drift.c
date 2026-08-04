@@ -96,9 +96,9 @@ extern unsigned char nd000a;
 #define drift_column_delta ((int far *)(&nd000a - 20))
 #define drift_row_delta ((int far *)(&nd000a))
 extern int random_below();
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 extern int unlink_cell_link();
-extern int recycle_node_chain();
+extern int free_record_chain();
 extern int position_in_bounds();
 extern int add_node_chain_to_cell();
 extern int write_message_line();
@@ -124,7 +124,7 @@ int update_decaying_record(struct drift_record far *record)
     if (random_below(20) >= 2) {
         record->magnitude = record->magnitude - record->magnitude / 3 - 1;
         /* kind 0x47: the field's position child */
-        if ((position = find_record_by_key_8(record, 0x47)) == 0) {
+        if ((position = find_record_by_kind(record, 0x47)) == 0) {
             write_message_line(drift_missing_position);
             return 1;
         }
@@ -133,7 +133,7 @@ int update_decaying_record(struct drift_record far *record)
         column = position->packed_position & 0xff;
         if (record->magnitude < 2) {
             unlink_cell_link(record, row, column);
-            recycle_node_chain(record);
+            free_record_chain(record);
             shared_drift_state.display[row].cells[column].flags |= 1;
             return 1;
         }
@@ -159,7 +159,7 @@ int update_decaying_record(struct drift_record far *record)
                         .cells[new_column]
                         .flags |= 1;
                     if ((position =
-                             find_record_by_key_8(record, 0x47)) == 0) {
+                             find_record_by_kind(record, 0x47)) == 0) {
                         write_message_line(drift_missing_new_position);
                         return 1;
                     }

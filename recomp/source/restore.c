@@ -87,8 +87,8 @@ struct shared_actor_state_record {
 
 #define shared_actor_state \
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern void far *find_record_by_key_8();
-extern int remove_actor_effect_chain();
+extern void far *find_record_by_kind();
+extern int detach_and_free_effect();
 extern int write_message_line();
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
@@ -107,8 +107,8 @@ int restore_actor_resources(struct actor_record far *actor,
     void far *effect;
     register int remaining;
 
-    if ((effect = find_record_by_key_8(actor->effects, 0x86)) != 0)
-        remove_actor_effect_chain(actor, effect);
+    if ((effect = find_record_by_kind(actor->effects, 0x86)) != 0)
+        detach_and_free_effect(actor, effect);
 
     remaining = source->amount / 10 + 1;
     while (remaining != 0 &&

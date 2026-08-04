@@ -35,14 +35,14 @@ struct object_slot far *link_slots;
 #endif
 
 int remove_cell_object(int row, int column);
-extern int release_pooled_chain(void far *object);
+extern int release_item_chain(void far *object);
 
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 /* Clear a square back to plain terrain (6), releasing any floor chain
    first; solid squares (2) keep their terrain word. */
-int mark_cell_six(int row, int column)
+int reset_square(int row, int column)
 {
     if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
         remove_cell_object(row, column);
@@ -52,7 +52,7 @@ int mark_cell_six(int row, int column)
 }
 
 /* Set a square's terrain word, releasing any floor chain first. */
-int set_cell_kind(int row, int column, int state)
+int set_square_kind(int row, int column, int state)
 {
     if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
         remove_cell_object(row, column);
@@ -67,7 +67,7 @@ int set_cell_kind(int row, int column, int state)
 int remove_cell_object(int row, int column)
 {
     if (map_object_grid[row].cells[column].floor_list != 0) {
-        release_pooled_chain(
+        release_item_chain(
             object_slots[map_object_grid[row].cells[column].floor_list].object);
         object_slots[map_object_grid[row].cells[column].floor_list].object = 0;
         map_object_grid[row].cells[column].floor_list = 0;
@@ -76,7 +76,7 @@ int remove_cell_object(int row, int column)
 }
 #endif
 
-extern int recycle_node_chain();
+extern int free_record_chain();
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 3
 /* Recycle a square's record chain back to the pool and free its
@@ -84,7 +84,7 @@ extern int recycle_node_chain();
 int remove_map_cell_link(int row, int column)
 {
     if (map_object_grid[row].cells[column].record_list != 0) {
-        recycle_node_chain(
+        free_record_chain(
             link_slots[map_object_grid[row].cells[column].record_list].object);
         link_slots[map_object_grid[row].cells[column].record_list].object = 0;
         map_object_grid[row].cells[column].record_list = 0;

@@ -17,10 +17,10 @@
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
           "public_offset": 48,
-          "target_name": "_find_record_by_key_14"
+          "target_name": "_find_record_by_tag"
         },
         {
           "executable_value_le": 310051019,
@@ -31,7 +31,7 @@
         }
       ],
       "image_offset": 94953,
-      "public": "_select_flagged_node"
+      "public": "_list_spellbook_pages"
     }
   ],
   "schema": 1,

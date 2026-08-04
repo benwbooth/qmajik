@@ -63,11 +63,11 @@ struct map_state_record {
     map_row far *map_cells;               /* +0x108 the grid pointer */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define map_state \
     (*(struct map_state_record far *)QMAJIK_GAME_DATA_BASE)
 #define object_slots \
-    (*(struct object_slot far * far *)&actor_detach_error)
+    (*(struct object_slot far * far *)&floor_list_table)
 
 /* Scan the items lying on the creature's square: a kind-0x82 effect
    fires accumulate_record_value, a kind-0x93 effect fires
@@ -80,11 +80,11 @@ int scan_actor_cell_objects(struct actor_record far *actor)
     node = object_slots[
         map_state.map_cells[actor->row][actor->column].object_index].object;
     while (node != 0) {
-        if (find_record_by_key_8(node->effects, 0x82) != 0) {
+        if (find_record_by_kind(node->effects, 0x82) != 0) {
             accumulate_record_value(actor, 0, 0);
             return 0;
         }
-        if (find_record_by_key_8(node->effects, 0x93) != 0) {
+        if (find_record_by_kind(node->effects, 0x93) != 0) {
             update_active_record_value(actor, 0, 0);
             return 0;
         }

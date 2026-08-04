@@ -101,11 +101,11 @@ struct spell_shared_state {
     struct spell_actor far *hero;       /* +0x143: the hero (player) pointer */
 };
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define spell_definitions \
-    ((struct spell_definition far *)(&type_data_tail - 4257U))
+    ((struct spell_definition far *)(&master_variant_table_end - 4257U))
 #define shared_spell_state \
     (*(struct spell_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
@@ -113,9 +113,9 @@ extern int handle_spoken_command(struct spell_actor far *actor,
                                  char far *command);
 #endif
 extern int write_message_line();
-extern int select_record_mode();
-extern int actor_minimum_value();
-extern void far *create_at_head_8();
+extern int set_record_state();
+extern int pace_after_effects();
+extern void far *prepend_effect_record();
 extern int create_event_record();
 extern char far *describe_related_owner();
 extern int sprintf();
@@ -159,12 +159,12 @@ int apply_definition_spell(struct spell_actor far *actor,
 
     if ((actor->state_flags & 4) != 0) {
         write_message_line(spell_interrupted_message);
-        select_record_mode(actor, 1);
-        actor->stored_moves += actor_minimum_value(actor);
+        set_record_state(actor, 1);
+        actor->stored_moves += pace_after_effects(actor);
     }
 
     definition = source->kind & 0x7fff;
-    spell = create_at_head_8(actor, definition, 0, source->amount,
+    spell = prepend_effect_record(actor, definition, 0, source->amount,
                                0x414, 0x8b);
     create_event_record(0, actor, 0, 0, spell,
                    source->amount * spell_definitions[definition].duration +

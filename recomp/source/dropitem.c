@@ -42,7 +42,7 @@ static char drop_finished_message[] = "it explodes into fine shards";
 /* Offer the items held in the hands, apply the potion effect to the
    chosen one, and give it an amount-scaled chance of shattering (the
    slot is cleared and the item's chain released). */
-int drop_inventory_item(struct drop_actor far *actor,
+int apply_potion_to_held_item(struct drop_actor far *actor,
                         struct drop_source far *source)
 {
     void far *item;
@@ -75,7 +75,7 @@ int drop_inventory_item(struct drop_actor far *actor,
                 actor->inventory->secondary = 0;
             if (actor->inventory->primary == item)
                 actor->inventory->primary = 0;
-            release_pooled_chain(item);
+            release_item_chain(item);
             play_sound_effect(14);
             write_message_line(drop_finished_message);
         }

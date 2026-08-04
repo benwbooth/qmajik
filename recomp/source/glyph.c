@@ -27,7 +27,7 @@ struct glyph_pointer_slot {
 };
 
 /* The per-character glyph remap (KIND_REMAP, 0x51964). */
-#define glyph_styles (graphics_character_map)
+#define glyph_kind_remap (graphics_character_map)
 #define glyph_plane_colors ((int near *)(char near *)&first_plane_colour)
 #define glyph_enabled_slots \
     ((struct glyph_scalar_slot near (*)[3])(tile_set_name + 5))
@@ -38,7 +38,7 @@ struct glyph_pointer_slot {
 #define glyph_bits_slots \
     ((struct glyph_pointer_slot near (*)[3])(tile_set_name + 11))
 /* Video class zero (CGA mono) draws only the first glyph plane. */
-#define glyph_display_mode display_mode
+#define glyph_display_mode video_class
 #define GLYPH_ENABLED(glyph, plane) \
     (glyph_enabled_slots[(glyph)][(plane)].value)
 #define GLYPH_WIDTH(glyph, plane) \
@@ -48,7 +48,7 @@ struct glyph_pointer_slot {
 #define GLYPH_BITS(glyph, plane) \
     (glyph_bits_slots[(glyph)][(plane)].value)
 #else
-unsigned char glyph_styles[256];
+unsigned char glyph_kind_remap[256];
 int glyph_plane_colors[3];
 struct glyph_plane glyph_planes[256][3];
 int glyph_display_mode;
@@ -65,7 +65,7 @@ extern void putpixel(int x, int y, int color);
 
 /*
  * Draw one glyph at (current_x, y).  The character is first remapped
- * through glyph_styles; each enabled plane is a 1-bit-per-pixel image
+ * through glyph_kind_remap; each enabled plane is a 1-bit-per-pixel image
  * whose rows are padded to a word boundary, drawn pixel by pixel in
  * the plane's colour.  On video class 0 the first drawn plane ends it.
  */
@@ -87,7 +87,7 @@ unsigned char glyph;
     unsigned char far *bits;
     register int plane;
 
-    glyph = glyph_styles[glyph];
+    glyph = glyph_kind_remap[glyph];
     original_y = y;
 
     for (plane = 0; plane < 3; ++plane) {

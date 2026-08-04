@@ -72,20 +72,20 @@ struct phase_actor far *phase_active_actor;   /* 0x406A5: the record being run *
 struct phase_actor far *phase_creature_list;  /* 0x406AF: head of the live-creature list */
 struct phase_actor far *phase_hero;           /* 0x406B3: the hero */
 #endif
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define phase_handlers \
-    ((phase_handler far *)(&type_data_tail + 1584U))
+    ((phase_handler far *)(&master_variant_table_end + 1584U))
 
 extern int random_below(int upper);
 extern void draw_hit_points(struct phase_actor far *actor);
 extern void draw_mana(struct phase_actor far *actor);
-extern void far *find_record_by_key_14();
-extern int remove_actor_effect_chain();
+extern void far *find_record_by_tag();
+extern int detach_and_free_effect();
 extern int player_input_loop();
-extern int prepare_actor_state();
+extern int creature_turn();
 extern int write_message_line(char far *message);
-extern int actor_minimum_value();     /* the creature's pace/speed */
+extern int pace_after_effects();     /* the creature's pace/speed */
 
 #ifdef QMAJIK_NATIVE_DATA_C041
 #define phase_monclock_message ((char near *)QMAJIK_ND000_ADDRESS(365))
@@ -141,7 +141,7 @@ int run_phase_turns(int clock)
         }
 
         hero_hit_points = phase_hero->stats->hit_points;
-        if ((record = (struct phase_record far *)find_record_by_key_14(
+        if ((record = (struct phase_record far *)find_record_by_tag(
                  actor->effects, 0x3fe)) != 0) {
             do {
                 next = record;
@@ -154,13 +154,13 @@ int run_phase_turns(int clock)
                          actor, record)) != 0)
                     break;
                 if (handler_result != 0 && record->flags != 0x80)
-                    remove_actor_effect_chain(actor, record);
-                record = (struct phase_record far *)find_record_by_key_14(next, 0x3fe);
+                    detach_and_free_effect(actor, record);
+                record = (struct phase_record far *)find_record_by_tag(next, 0x3fe);
             } while (record != 0);
         }
 
         if (handler_result == 0) {
-            if ((record = (struct phase_record far *)find_record_by_key_14(
+            if ((record = (struct phase_record far *)find_record_by_tag(
                      actor->effects, 0x414)) == 0) {
                 if ((actor->state_flags & 4) != 0) {
                     if (actor->pending_action != 0)
@@ -169,7 +169,7 @@ int run_phase_turns(int clock)
                     goto action_complete;
                 } else {
                     if (actor != phase_hero)
-                        goto creature_turn;
+                        goto run_creature_turn;
                     player_result = player_input_loop(actor);
 actor_turn_complete:
                     if (phase_hero->stats->hit_points !=
@@ -179,8 +179,8 @@ actor_turn_complete:
                             phase_hero->stats->hit_points;
                     }
                     goto action_complete;
-creature_turn:
-                    prepare_actor_state(actor);
+run_creature_turn:
+                    creature_turn(actor);
                     goto actor_turn_complete;
                 }
             } else {
@@ -197,7 +197,7 @@ record_loop:
                         (handler_result = phase_handlers[record->handler](
                              actor, record)) != 0)
                         goto action_complete;
-                    record = (struct phase_record far *)find_record_by_key_14(next, 0x414);
+                    record = (struct phase_record far *)find_record_by_tag(next, 0x414);
                     if (record == 0)
                         goto action_complete;
 record_condition:
@@ -215,7 +215,7 @@ action_complete:
             if (actor != 0 && player_result == 0 &&
                 (actor->state_flags & 0x80) == 0 && actor->stored_moves == clock) {
                 write_message_line(phase_monclock_message);
-                actor->stored_moves += actor_minimum_value(actor);
+                actor->stored_moves += pace_after_effects(actor);
             }
             actor = phase_creature_list;
         } else {

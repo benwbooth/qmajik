@@ -68,21 +68,21 @@ struct entity_state_record {
     struct entity_node far *creatures_alive; /* +0x13f: head of the creature chain */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define entity_state \
     (*(struct entity_state_record far *)QMAJIK_GAME_DATA_BASE)
 /* The creature-list table at 0x40ACE (catalog section 9). */
 #define middle_slots \
-    (*(struct object_slot far * far *)(&actor_detach_error + 4U))
+    (*(struct object_slot far * far *)(&floor_list_table + 4U))
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern struct entity_node far *allocate_entity(int kind_index, int variant,
                                                int form, int level);
 #endif
-extern int select_record_mode();
+extern int set_record_state();
 extern int place_cell_payload();
 
 /* If the square holds no creature, makes one of kind 0x16 (the umbrella
-   unit binds allocate_entity to create_class_object), arms it with mode
+   unit binds allocate_entity to create_creature), arms it with mode
    1, banks it until ten turns from now, and prepends its whole band to
    the creatures-alive chain before placing it on the square. */
 int create_chained_cell_entity(int row, int column)
@@ -94,7 +94,7 @@ int create_chained_cell_entity(int row, int column)
             entity_state.grid[row][column].creature_slot].creature == 0) {
         entity = allocate_entity(0x16, -1, -1, -1);
         if (entity != 0) {
-            select_record_mode(entity, 1);
+            set_record_state(entity, 1);
             entity->stored_moves = entity_state.game_clock + 10;
             cursor = entity;
             while (cursor->next != 0)
@@ -127,7 +127,7 @@ int create_level_cell_entity(int row, int column)
     }
     entity = allocate_entity(0, 0x11, 0, limit);
     if (entity != 0) {
-        select_record_mode(entity, 1);
+        set_record_state(entity, 1);
         entity->stored_moves = entity_state.game_clock + 10;
         place_cell_payload(row, column, entity);
         entity->next = entity_state.creatures_alive;

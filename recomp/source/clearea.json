@@ -69,7 +69,7 @@
           "meaning": "linker-selected reference to _clear_map_position",
           "mz_relocation": true,
           "public_offset": 171,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 31315,
@@ -111,11 +111,11 @@
           "meaning": "linker-selected reference to _fill_map_position",
           "mz_relocation": true,
           "public_offset": 305,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         }
       ],
       "image_offset": 34459,
-      "public": "_clear_random_map_area"
+      "public": "_carve_room"
     }
   ],
   "schema": 1,

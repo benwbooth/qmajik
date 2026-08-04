@@ -17,17 +17,17 @@
         },
         {
           "executable_value_le": 69018913,
-          "meaning": "linker-selected reference to _create_at_head_8",
+          "meaning": "linker-selected reference to _prepend_effect_record",
           "mz_relocation": true,
           "public_offset": 41,
-          "target_name": "_create_at_head_8"
+          "target_name": "_prepend_effect_record"
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 83,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 565379531,
@@ -45,10 +45,10 @@
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 176,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 565379531,
@@ -59,10 +59,10 @@
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 236,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 565379531,
@@ -73,10 +73,10 @@
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 304,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 565379531,

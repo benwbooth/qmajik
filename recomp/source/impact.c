@@ -73,12 +73,12 @@ extern char far * describe_related_owner();
 extern int random_below();
 extern long find_visible_actor();
 extern void far * destroy_actor();
-extern void far * create_at_head_8();
+extern void far * prepend_effect_record();
 extern int offset_position();
-extern void far * create_word_record();
+extern void far * make_record();
 extern int insert_node_after();
 extern int move_actor_along_line();
-extern int select_record_mode();
+extern int set_record_state();
 extern char far shared_message_buffer[];
 #define impact_message_buffer shared_message_buffer
 
@@ -199,7 +199,7 @@ int apply_actor_impact(struct impact_actor far *actor,
         return 0;
 
     /* kind 0x0b: the in-flight effect; its magnitude is the momentum */
-    flight_effect = create_at_head_8(actor, 0x0b, 0,
+    flight_effect = prepend_effect_record(actor, 0x0b, 0,
                                          displacement, 0, 0);
     flight_effect->flags |= 1;
     row_pointer = &destination_row;
@@ -213,7 +213,7 @@ int apply_actor_impact(struct impact_actor far *actor,
                               row_pointer, column_pointer,
                               displacement / 10, direction);
     /* kind 0x3f: flight destination, row<<8|column packed in the magnitude */
-    destination = create_word_record(
+    destination = make_record(
         0x3f, 0, (destination_row << 8) | destination_column, 0, 0);
     insert_node_after(flight_effect, destination);
 
@@ -223,7 +223,7 @@ int apply_actor_impact(struct impact_actor far *actor,
 
     if (actor == current_actor) {
         if ((actor->state_flags & 4) != 0)
-            select_record_mode(actor, 1);
+            set_record_state(actor, 1);
         if (actor->row != destination_row &&
             actor->column != destination_column)
             write_message_line(impact_moved_message);

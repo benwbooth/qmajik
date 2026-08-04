@@ -22,9 +22,9 @@ struct actor_record {
 };
 
 extern int play_sound_effect(int mode);
-extern void far *create_word_record();
+extern void far *make_record();
 extern int apply_bounded_area();
-extern void recycle_node_chain(void far *record);
+extern void free_record_chain(void far *record);
 
 /* Broadcast a short-lived kind-0x8092 record (top bit set: the low bits
    index the master variant table) over a radius-12 area around the
@@ -35,8 +35,8 @@ int create_actor_position_record(struct actor_record far *actor)
     void far *record;
 
     play_sound_effect(0x10);
-    record = create_word_record(0x8092, 0, 0x0f, 0, 0);
+    record = make_record(0x8092, 0, 0x0f, 0, 0);
     apply_bounded_area(record, 0x0c, actor->row, actor->column);
-    recycle_node_chain(record);
+    free_record_chain(record);
     return 0;
 }

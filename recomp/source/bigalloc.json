@@ -6,13 +6,13 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_allocate_large_record",
+      "public": "_allocate_creature_record",
       "image_offset": 211137,
       "expected_fixups": [
         {"public_offset": 8, "executable_value_le": 20795, "mz_relocation": true, "meaning": "module data-segment base"},
         {"public_offset": 13, "executable_value_le": 464, "mz_relocation": false, "meaning": "large-record free-list offset"},
         {"public_offset": 17, "executable_value_le": 466, "mz_relocation": false, "meaning": "large-record free-list segment-word offset"},
-        {"public_offset": 22, "executable_value_le": 863963115, "mz_relocation": true, "target_name": "_sweep_unreferenced_ref22", "meaning": "far free-list replenishment call"},
+        {"public_offset": 22, "executable_value_le": 863963115, "mz_relocation": true, "target_name": "_reclaim_released_creatures", "meaning": "far free-list replenishment call"},
         {"public_offset": 27, "executable_value_le": 464, "mz_relocation": false, "meaning": "large-record free-list offset"},
         {"public_offset": 31, "executable_value_le": 466, "mz_relocation": false, "meaning": "large-record free-list segment-word offset"},
         {"public_offset": 37, "executable_value_le": 464, "mz_relocation": false, "meaning": "large-record free-list pointer offset"},

@@ -53,7 +53,7 @@ extern int strcat();
 extern char far *format_item_display_name();
 extern int write_message_line();
 extern int random_below(int limit);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int detach_and_free_object_run();
 
 char boost_prefix[] = "the";
@@ -79,7 +79,7 @@ int apply_actor_boost(struct actor_record far *actor,
     strcat(message_buffer, boost_suffix);
 
     actor->quality += 50 - random_below(50 - effect->amount);
-    if ((record = find_record_by_key_8(actor->effects_offset, actor->effects_segment, 0x8e)) != 0) {
+    if ((record = find_record_by_kind(actor->effects_offset, actor->effects_segment, 0x8e)) != 0) {
         record->amount -= effect->amount;
         if (record->amount <= 1)
             detach_and_free_object_run(actor, record);
@@ -91,7 +91,7 @@ int apply_actor_boost(struct actor_record far *actor,
     }
     write_message_line(message_buffer);
 
-    if (find_record_by_key_8(actor->effects_offset, actor->effects_segment, 0x80) == 0 &&
+    if (find_record_by_kind(actor->effects_offset, actor->effects_segment, 0x80) == 0 &&
         actor->quality > 50) {
         actor->quality = 1;
         if (random_below(20) < 4)

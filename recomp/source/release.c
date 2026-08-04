@@ -10,7 +10,7 @@ extern void far *allocate_memory(unsigned bytes);
 
 char pointer_bundle_allocation_message[] = "pointer bundle allocation failed";
 
-void far * far *allocate_pointer_bundle(void)
+void far * far *allocate_equipment_slots(void)
 {
     void far * far *result;
     void far * far *bundle;
@@ -73,12 +73,12 @@ struct pooled_node {
     void far *payload;
 };
 
-struct pooled_node far *pooled_node_head;
-int pooled_node_count;
+struct pooled_node far *released_item_head;
+int released_item_count;
 
 extern void recycle_node_payload(void far *payload);
 
-int release_pooled_chain(struct pooled_node far *node)
+int release_item_chain(struct pooled_node far *node)
 {
     struct pooled_node far *next;
 
@@ -89,12 +89,12 @@ int release_pooled_chain(struct pooled_node far *node)
         recycle_node_payload(node->payload);
         node->payload = 0;
         node->status = 0x80;
-        node->next = pooled_node_head;
-        if (pooled_node_head != 0)
-            pooled_node_head->previous = node;
-        pooled_node_head = node;
+        node->next = released_item_head;
+        if (released_item_head != 0)
+            released_item_head->previous = node;
+        released_item_head = node;
         node->previous = 0;
-        ++pooled_node_count;
+        ++released_item_count;
         node = next;
     }
     return 0;

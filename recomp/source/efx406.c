@@ -50,9 +50,9 @@ extern int effect406_actor_value(struct effect406_actor far *actor,
                                  int kind, int power);
 #endif
 extern int random_below();
-extern int place_map_object();
-extern void far * add_actor_record();
-extern void far * create_word_record();
+extern int place_on_map();
+extern void far * attach_item_effect();
+extern void far * make_record();
 extern int insert_node_after();
 extern int projectile_fly_to_target();
 
@@ -83,7 +83,7 @@ int create_effect406(struct effect406_actor far *actor,
         amount = amount / divisor;
 
     if (amount <= 0) {
-        place_map_object(source->row, source->column, source);
+        place_on_map(source->row, source->column, source);
     } else {
         second_value = effect406_actor_value(actor, 0x41e,
                                              actor->stats->second_power);
@@ -97,10 +97,10 @@ int create_effect406(struct effect406_actor far *actor,
         }
 
         /* kind 0x0b: the in-flight effect; its magnitude is the momentum */
-        effect = add_actor_record(source, 0xb, 0, amount, 0, 0);
+        effect = attach_item_effect(source, 0xb, 0, amount, 0, 0);
         effect->flags |= 1;
         /* kind 0x3f: flight destination, row<<8|column packed in the magnitude */
-        marker = create_word_record(0x3f, 0,
+        marker = make_record(0x3f, 0,
                                          row << 8 | column, 0, 0);
         insert_node_after(effect, marker);
         projectile_fly_to_target(source, effect);

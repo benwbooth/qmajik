@@ -80,10 +80,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 142,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 310063911,
@@ -94,17 +94,17 @@
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 377,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 406,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 895,
@@ -184,24 +184,24 @@
         },
         {
           "executable_value_le": 863962814,
-          "meaning": "linker-selected reference to _release_pooled_chain",
+          "meaning": "linker-selected reference to _release_item_chain",
           "mz_relocation": true,
           "public_offset": 487,
-          "target_name": "_release_pooled_chain"
+          "target_name": "_release_item_chain"
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 525,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 554,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 895,
@@ -281,10 +281,10 @@
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _actor_minimum_value",
+          "meaning": "linker-selected reference to _pace_after_effects",
           "mz_relocation": true,
           "public_offset": 635,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 907,

@@ -100,7 +100,7 @@ int resolve_actor_theft(struct theft_actor far *victim)
                 write_message_line(theft_message_buffer);
             }
 
-            if (path_reaches_coordinate(victim,
+            if (can_see_coordinate(victim,
                                         theft_shared.thief->row,
                                         theft_shared.thief->column) != 0 &&
                 theft_shared.hero == victim) {
@@ -122,7 +122,7 @@ int resolve_actor_theft(struct theft_actor far *victim)
     }
 
     theft_shared.thief->stored_moves +=
-        actor_minimum_value(theft_shared.thief);
+        pace_after_effects(theft_shared.thief);
     return 1;
 }
 

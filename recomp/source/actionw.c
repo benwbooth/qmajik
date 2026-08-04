@@ -100,9 +100,9 @@ char far *action_nothing_selected_message;
 #endif
 extern int clear_screen_entries(void);
 extern void far *notify_matching_items();
-extern int select_actor_hand_slot();
-extern int find_available_hand_slot();
-extern int visit_chained_owner_actions();
+extern int select_pin_anchor_slot();
+extern int find_free_equipment_slot();
+extern int run_tag_items();
 extern int random_below(int upper);
 extern int total_actor_effect();
 extern int place_current_linked_target();
@@ -115,8 +115,8 @@ extern int write_message_line(char far *message);
 extern int play_sound_effect();
 extern int walk_mutating_effects(struct wear_item far *item,
                               int wanted_kind);
-extern int actor_minimum_value();
-extern int inspect_thirteen_link_chain(struct wear_actor far *actor,
+extern int pace_after_effects();
+extern int check_gem_win_condition(struct wear_actor far *actor,
                               struct wear_item far *item);
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
@@ -145,7 +145,7 @@ static char far *wear_pack_suffix = wear_pack_suffix_text;
 
 /* W command: wear an item from the pack or a hand. A pin (descriptor
    flag 0x4000) is appended to the fastened chain of a worn item picked
-   through select_actor_hand_slot (at most eight links); anything else
+   through select_pin_anchor_slot (at most eight links); anything else
    goes to the free slot its category bits name, and a shield-arm item
    (category bit 0x100) also displaces the left hand's load into the
    pack. Tag 0x3eb lets a held item refuse to leave the hand; 0x3ee runs
@@ -188,7 +188,7 @@ int action_w(struct wear_actor far *actor)
     if ((descriptor->flags & 0x4000) == 0)
         goto regular_item;
 
-    if ((index = select_actor_hand_slot(actor)) < 0) {
+    if ((index = select_pin_anchor_slot(actor)) < 0) {
         write_message_line(wear_nothing_to_fast);
         goto failed;
     }
@@ -214,17 +214,17 @@ int action_w(struct wear_actor far *actor)
         unlink_actor_node(actor, selected);
     } else {
         if (actor->equipment->slots[0] == selected) {
-            if (visit_chained_owner_actions(selected, 0x3eb) != 0)
+            if (run_tag_items(selected, 0x3eb) != 0)
                 goto finished;
             actor->equipment->slots[0] = 0;
         }
         if (actor->equipment->slots[1] == selected) {
-            if (visit_chained_owner_actions(selected, 0x3eb) != 0)
+            if (run_tag_items(selected, 0x3eb) != 0)
                 goto finished;
             actor->equipment->slots[1] = 0;
         }
     }
-    visit_chained_owner_actions(selected, 0x3ee);
+    run_tag_items(selected, 0x3ee);
     chain_cursor = *equipment_cursor;
     /* (flags | 1) is always non-zero, so this walks to the chain's last
        link -- kept as recovered. */
@@ -237,7 +237,7 @@ int action_w(struct wear_actor far *actor)
     goto equipped;
 
 regular_item:
-    if ((index = find_available_hand_slot(actor, selected)) < 0) {
+    if ((index = find_free_equipment_slot(actor, selected)) < 0) {
         write_message_line(wear_remove_first);
         goto failed;
     }
@@ -258,26 +258,26 @@ regular_item_selected:
         unlink_actor_node(actor, selected);
     } else {
         if (actor->equipment->slots[0] == selected) {
-            if (visit_chained_owner_actions(selected, 0x3eb) != 0)
+            if (run_tag_items(selected, 0x3eb) != 0)
                 goto finished;
             actor->equipment->slots[0] = 0;
         }
         if (actor->equipment->slots[1] == selected) {
-            if (visit_chained_owner_actions(selected, 0x3eb) != 0)
+            if (run_tag_items(selected, 0x3eb) != 0)
                 goto finished;
             actor->equipment->slots[1] = 0;
         }
     }
-    visit_chained_owner_actions(selected, 0x3ee);
+    run_tag_items(selected, 0x3ee);
 
     if ((descriptor->categories & 0x100) != 0) {
         if (actor->equipment->slots[1] != 0) {
-            if (visit_chained_owner_actions(
+            if (run_tag_items(
                     actor->equipment->slots[1], 0x3eb) == 0)
                 goto replace_secondary;
 
 finished:
-            actor->action_count += actor_minimum_value(actor);
+            actor->action_count += pace_after_effects(actor);
             goto succeeded;
 
 replace_secondary:
@@ -305,8 +305,8 @@ equipped:
     strcat(message_buffer, format_item_display_name(selected));
     write_message_line(message_buffer);
     walk_mutating_effects(selected, 0x3e9);
-    actor->action_count += actor_minimum_value(actor);
-    inspect_thirteen_link_chain(actor, selected);
+    actor->action_count += pace_after_effects(actor);
+    check_gem_win_condition(actor, selected);
 
 succeeded:
     return 1;

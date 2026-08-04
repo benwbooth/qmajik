@@ -53,7 +53,7 @@ char chain_complete_message_three[] = "please retire this character";
  * flags-linked chain. On success the three victory messages print;
  * the caller's actor far pointer arrives as two unused words.
  */
-int inspect_thirteen_link_chain(int unused_actor_offset,
+int check_gem_win_condition(int unused_actor_offset,
                                 int unused_actor_segment,
                                 struct chained_item far *item)
 {

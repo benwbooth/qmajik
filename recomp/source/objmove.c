@@ -91,12 +91,12 @@ struct move_shared_state {
 
 #define move_shared \
     (*(struct move_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char actor_detach_error;
-/* &actor_detach_error anchors the list-table region: +0 is the pointer to
+extern unsigned char floor_list_table;
+/* &floor_list_table anchors the list-table region: +0 is the pointer to
    the floor-list table (0x40ACA), whose slots head each square's chain of
    lying records. */
 #define move_object_lists \
-    (*(struct movable_record far * far * far *)&actor_detach_error)
+    (*(struct movable_record far * far * far *)&floor_list_table)
 extern struct movable_record far *find_random_nearby_object(
     unsigned far *row, unsigned far *column);
 extern int detach_object_chain();

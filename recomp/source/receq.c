@@ -29,7 +29,7 @@ struct comparable_record {
     struct effect_record far *effects;  /* +0x14: the item's effect chain */
 };
 
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 
 /* Decide whether two items may NOT stack: 1 when they differ, 0 when
    they match. They must agree on appearance, class, variant, flag word,
@@ -37,7 +37,7 @@ extern void far *find_record_by_key_8();
    must find a same-kind effect on the second agreeing in handler,
    flags, tag, and strength -- an enchantment (kind 4) must match its
    magnitude too. invadd.c calls this through inventory_items_match. */
-int records_are_different(struct comparable_record far *first,
+int items_do_not_stack(struct comparable_record far *first,
                           struct comparable_record far *second)
 {
     struct effect_record far *effect;
@@ -51,7 +51,7 @@ int records_are_different(struct comparable_record far *first,
         effect = first->effects;
         while (effect != 0) {
             if (effect->kind != 10) {
-                matching = find_record_by_key_8(second->effects, effect->kind);
+                matching = find_record_by_kind(second->effects, effect->kind);
                 if (matching == 0 ||
                     effect->handler != matching->handler ||
                     effect->flags != matching->flags ||

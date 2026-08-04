@@ -6,7 +6,7 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_collect_related_nodes",
+      "public": "_collect_party",
       "image_offset": 219894,
       "expected_fixups": [
         {"public_offset": 9, "executable_value_le": 20845, "mz_relocation": true, "meaning": "game data-segment base"},

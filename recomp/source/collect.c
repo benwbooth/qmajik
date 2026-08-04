@@ -21,7 +21,7 @@ struct related_node far *related_results[25];
 /* Gather a creature and every live creature owned by it (its party)
    into the shared slot array - at most twenty-four - clearing each
    one's quarry; the slot after the last is zeroed.  Returns the count. */
-int collect_related_nodes(struct related_node far *record)
+int collect_party(struct related_node far *record)
 {
     register int count;
     struct related_node far *node;

@@ -44,7 +44,7 @@ struct movement_shared_state {
 };
 
 extern unsigned char nd000a;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define movement_column_delta ((int far *)(&nd000a - 20))
 #define movement_row_delta ((int far *)(&nd000a))
 #define movement_map \
@@ -55,17 +55,17 @@ extern unsigned char actor_detach_error;
 /* The floor-list table pointer stored at 0x40ACA: one far pointer (the
    square's floor chain head) per slot. */
 #define movement_floor_lists \
-    (*(unsigned long far * far *)&actor_detach_error)
+    (*(unsigned long far * far *)&floor_list_table)
 extern int cell_accepts_object(int row, int column);
 extern int cell_transmits_sight(int row, int column);
 extern int random_below(int limit);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern long find_visible_actor(int focus_row, int focus_column,
                                      int actor_row, int actor_column);
 extern int play_sound_effect();
 extern int detach_actor_from_cell();
 extern int add_actor_to_cell();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 extern int inspect_current_cell();
 extern int __abs__(int value);
 
@@ -126,7 +126,7 @@ int npc_seek_wander_tick(struct ai_actor far *actor,
     register int target_row;
     register int target_column;
 
-    if (find_record_by_key_8(actor->effects, 0x89) != 0)
+    if (find_record_by_kind(actor->effects, 0x89) != 0)
         return choose_random_action(actor, record);
 
     if ((int)(((unsigned)actor->row - actor->leader->row) *
@@ -203,7 +203,7 @@ int move_actor_direction(struct moving_actor far *actor, int direction)
             continue;
 
         if (movement_map[row][column].terrain != 3 ||
-            find_record_by_key_8(actor->effects, 0x87) == 0) {
+            find_record_by_kind(actor->effects, 0x87) == 0) {
             if (step == 0 && movement_hero != actor)
                 return 0;
 
@@ -216,7 +216,7 @@ int move_actor_direction(struct moving_actor far *actor, int direction)
 
             detach_actor_from_cell(actor);
             add_actor_to_cell(starting_row, starting_column, actor);
-            actor->stored_moves += actor_minimum_value(actor);
+            actor->stored_moves += pace_after_effects(actor);
             if (movement_hero != actor)
                 return 1;
 
@@ -247,7 +247,7 @@ int move_actor_direction(struct moving_actor far *actor, int direction)
                  movement_map[row][column].floor_list]) != 0)
             inspect_current_cell(other, 1L);
     }
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 }
 #endif

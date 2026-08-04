@@ -7,10 +7,10 @@
 extern int write_message_line();
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
-char message_0432[] = "your magical energies swell";
+char energies_swell_message[] = "your magical energies swell";
 #endif
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
-char message_048f[] = "the magical aura fades away";
+char aura_fades_message[] = "the magical aura fades away";
 #endif
 
 #ifndef QMAJIK_EFFECTS_COMMON
@@ -62,7 +62,7 @@ int add_scaled_charge(struct effect_owner far *owner,
             ? owner->meter->maximum
             : owner->meter->current;
     if (active_record == owner)
-        write_message_line(message_0432);
+        write_message_line(energies_swell_message);
     return 0;
 }
 #endif
@@ -110,7 +110,7 @@ int consume_eligible_effect(struct effect_list_owner far *owner,
         if ((effect->kind & 0x8000) != 0 &&
             effect->value <= threshold->value) {
             detach_and_free_object_run(owner, effect);
-            write_message_line(message_048f);
+            write_message_line(aura_fades_message);
             break;
         }
         effect = effect->next;

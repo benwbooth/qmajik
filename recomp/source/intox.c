@@ -85,11 +85,11 @@ struct intoxication_shared_state {
     (*(struct intoxication_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below();
 extern int write_message_line();
-extern int path_reaches_coordinate();
+extern int can_see_coordinate();
 extern int strcpy();
 extern char far *describe_related_owner();
 extern int strcat();
-extern void process_all_stages(struct intoxication_actor far *actor);
+extern void refresh_creature_panel(struct intoxication_actor far *actor);
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char intoxication_message_buffer[160];
@@ -110,7 +110,7 @@ int apply_random_intoxication(struct intoxication_actor far *actor)
     if (random_below(20) < 11) {
         if (shared_intoxication_state.hero == actor) {
             write_message_line(intoxication_first_message);
-        } else if (path_reaches_coordinate(
+        } else if (can_see_coordinate(
                        shared_intoxication_state.hero,
                        actor->row, actor->column) != 0) {
             strcpy(intoxication_message_buffer,
@@ -139,7 +139,7 @@ int apply_random_intoxication(struct intoxication_actor far *actor)
         }
 
         if (shared_intoxication_state.hero == actor)
-            process_all_stages(actor);
+            refresh_creature_panel(actor);
     }
     return 0;
 }

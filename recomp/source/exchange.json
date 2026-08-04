@@ -24,10 +24,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 62,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 568,
@@ -93,17 +93,17 @@
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 244,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 337,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 310066566,
@@ -114,17 +114,17 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 444,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 480,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 310063911,

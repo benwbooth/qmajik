@@ -27,7 +27,7 @@ struct field_record {
 };
 
 /*
- * One 33-byte master variant-table entry (type_table in typedata.c, flat
+ * One 33-byte master variant-table entry (master_variant_table in typedata.c, flat
  * 0x4CA50, stride 33); field names follow recomp/NAMING-catalog.md
  * section 7 where the catalog names them.
  */
@@ -107,13 +107,13 @@ struct field_shared_state {
 
 #define shared_field_state \
     (*(struct field_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char type_data_tail;
-/* The master variant table (type_table, flat 0x4CA50): type_data_tail sits
+extern unsigned char master_variant_table_end;
+/* The master variant table (master_variant_table, flat 0x4CA50): master_variant_table_end sits
    right past its 129 33-byte entries, 4257 bytes in. */
 #define field_definitions \
-    ((struct field_definition far *)(&type_data_tail - 4257U))
+    ((struct field_definition far *)(&master_variant_table_end - 4257U))
 extern int position_in_bounds();
-extern void far * create_word_record();
+extern void far * make_record();
 extern int insert_node_after();
 extern int add_node_chain_to_cell();
 extern int create_event_record();
@@ -139,8 +139,8 @@ int generate_map_field(struct field_source far *source,
         definition = source->kind & 0x7fff;
         cell_type = shared_field_state.grid[row].cells[column].terrain;
         if (cell_type != 3 && cell_type != 8) {
-            /* create_word_record(kind, strength, magnitude, tag, handler) */
-            field = create_word_record(
+            /* make_record(kind, strength, magnitude, tag, handler) */
+            field = make_record(
                 field_definitions[definition].field_kind,
                 field_definitions[definition].strength,
                 source->magnitude,
@@ -149,17 +149,17 @@ int generate_map_field(struct field_source far *source,
                 field_definitions[definition].on_creature_handler);
             field->flags |= 1;
 
-            position = create_word_record(0x47, 0,
+            position = make_record(0x47, 0,
                                            row << 8 | column, 0, 0);
             insert_node_after(field, position);
             position->flags |= 1;
 
-            event = create_word_record(0x46, 0, 0x23, 0x413, 0);
+            event = make_record(0x46, 0, 0x23, 0x413, 0);
             insert_node_after(position, event);
             event->flags |= 1;
 
             /* kind 0x45c: the sight-stopping record (catalog STOPS_SIGHT) */
-            position = create_word_record(0x45c, 0,
+            position = make_record(0x45c, 0,
                                            source->magnitude, 0, 0);
             insert_node_after(event, position);
             add_node_chain_to_cell(row, column, field);

@@ -65,11 +65,11 @@ extern int invoke_innate_action(struct invoke_actor far *actor);
 #endif
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
-extern struct invoke_ability far *select_actor_from_menu(char far *prompt,
+extern struct invoke_ability far *select_ability_from_menu(char far *prompt,
                                                        int silent);
 extern int play_sound_effect(int mode);
 #ifndef QMAJIK_INVOKE_TRANSLATION_UNIT
-extern int actor_minimum_value(struct invoke_actor far *actor);
+extern int pace_after_effects(struct invoke_actor far *actor);
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_C1BBC
@@ -134,7 +134,7 @@ int action_i_upper(struct invoke_actor far *actor)
         write_message_line(invoke_nothing_available);
         return 0;
     }
-    ability = select_actor_from_menu(invoke_select_prompt, 0);
+    ability = select_ability_from_menu(invoke_select_prompt, 0);
     if (ability == 0) {
         write_message_line(invoke_nothing_selected);
         return 0;
@@ -144,7 +144,7 @@ int action_i_upper(struct invoke_actor far *actor)
         invoke_handlers[ability->handler](actor, ability);
     else
         write_message_line(invoke_missing_handler);
-    actor->stored_moves += actor_minimum_value(actor) / 2 + 1;
+    actor->stored_moves += pace_after_effects(actor) / 2 + 1;
     return 1;
 }
 

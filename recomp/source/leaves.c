@@ -167,7 +167,7 @@ struct map_row {
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0af5
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE). */
-int set_cell_state(int row, int column)
+int mark_square(int row, int column)
 {
     map_grid[row].cells[column].state = 2;
     return 0;
@@ -216,7 +216,7 @@ extern int random_below();
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 /* Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
    catalog ROLL_DICE_POOL); zero faces returns the base alone. */
-int add_random_rolls(int base, int rolls, int sides)
+int roll_dice_total(int base, int rolls, int sides)
 {
     int index;
     int total;

@@ -37,7 +37,7 @@ static char level_rejected_text[] = "item is too high level";
 /* Identify an item when the effect's level reaches one below the
    item's level: set the identified flag (0x2) and name the item;
    otherwise report it as too high level. */
-int activate_level_item(struct item_record far *item,
+int identify_item_by_level(struct item_record far *item,
                         struct level_record far *level)
 {
     if (level->value >= item->level - 1) {

@@ -9,8 +9,8 @@ struct actor_record {
 
 struct spirit_entry;
 
-extern void far *find_record_by_key_8();
-extern int remove_actor_effect_chain();
+extern void far *find_record_by_kind();
+extern int detach_and_free_effect();
 extern int write_message_line();
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
@@ -25,8 +25,8 @@ int remove_spirit(struct actor_record far *actor)
 {
     struct spirit_entry far *entry;
 
-    if ((entry = find_record_by_key_8(actor->effects, 0x8b)) != 0) {
-        remove_actor_effect_chain(actor, entry);
+    if ((entry = find_record_by_kind(actor->effects, 0x8b)) != 0) {
+        detach_and_free_effect(actor, entry);
         write_message_line(spirit_removed_message);
     } else {
         write_message_line(spirit_missing_message);

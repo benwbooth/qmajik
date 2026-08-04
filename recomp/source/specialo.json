@@ -31,17 +31,17 @@
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": true,
           "public_offset": 68,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 10,
-          "meaning": "linker-selected reference to _actor_detach_error",
+          "meaning": "linker-selected reference to _floor_list_table",
           "mz_relocation": false,
           "public_offset": 75,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 16558,
@@ -135,10 +135,10 @@
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 308,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 11137,
@@ -314,10 +314,10 @@
         },
         {
           "executable_value_le": 863962983,
-          "meaning": "linker-selected reference to _recycle_node_chain",
+          "meaning": "linker-selected reference to _free_record_chain",
           "mz_relocation": true,
           "public_offset": 636,
-          "target_name": "_recycle_node_chain"
+          "target_name": "_free_record_chain"
         }
       ],
       "image_offset": 163564,

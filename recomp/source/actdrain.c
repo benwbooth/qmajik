@@ -96,7 +96,7 @@ struct shared_actor_state_record {
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below();
 extern int write_message_line();
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 extern int count_effect_amount();
 extern void far * destroy_actor();
 
@@ -122,7 +122,7 @@ int apply_actor_resource_drain(struct actor_record far *actor,
 
         amount = effect->magnitude - effect->magnitude / 4 - 1;
         if (amount <= 2) {
-            remove_actor_effect_chain(actor, effect);
+            detach_and_free_effect(actor, effect);
         } else {
             effect->magnitude = amount;
             if (shared_actor_state.current_actor == actor &&

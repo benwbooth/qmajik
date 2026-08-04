@@ -6,7 +6,7 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_pad_unnamed_text",
+      "public": "_pad_line_to_forty",
       "image_offset": 221634,
       "expected_fixups": [
         {"public_offset": 6, "executable_value_le": 20845, "mz_relocation": true, "meaning": "module data-segment base"}

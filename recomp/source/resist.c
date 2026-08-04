@@ -30,14 +30,14 @@ struct actor_record {
     struct status_record far *status;   /* +0x14: 28-byte stats/kind block */
 };
 
-extern struct effect_record far *find_record_by_key_14(
+extern struct effect_record far *find_record_by_tag(
     struct effect_record far *record, int kind);
 extern int random_below();
 extern int total_actor_effect();
 
 /* Roll d100 against the actor's spell resistance: the sum of every
    effect tagged 0x412 (protection) or 0x40e, plus its 0x41b effect
-   total scaled by the fourth base stat.  find_record_by_key_14 searches
+   total scaled by the fourth base stat.  find_record_by_tag searches
    the tag word at +0x0e.  Returns nonzero when the actor resists. */
 int effect_resistance_succeeds(struct actor_record far *actor)
 {
@@ -47,7 +47,7 @@ int effect_resistance_succeeds(struct actor_record far *actor)
     resistance = 0;
     effect = actor->effects;
     while (effect != 0) {
-        effect = find_record_by_key_14(effect, 0x412);
+        effect = find_record_by_tag(effect, 0x412);
         if (effect != 0)
             resistance += effect->amount;
         if (effect != 0)
@@ -56,7 +56,7 @@ int effect_resistance_succeeds(struct actor_record far *actor)
 
     effect = actor->effects;
     while (effect != 0) {
-        effect = find_record_by_key_14(effect, 0x40e);
+        effect = find_record_by_tag(effect, 0x40e);
         if (effect != 0)
             resistance += effect->amount;
         if (effect != 0)

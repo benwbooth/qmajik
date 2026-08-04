@@ -12,7 +12,7 @@ int random_below(int upper)
     return (int)(value % upper) + 1;
 }
 
-int random_centered(int base, int width)
+int centred_roll(int base, int width)
 {
     return random_below(width) + base - width / 2;
 }

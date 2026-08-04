@@ -79,10 +79,10 @@
         },
         {
           "executable_value_le": 69013800,
-          "meaning": "linker-selected reference to _path_reaches_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate",
           "mz_relocation": true,
           "public_offset": 98,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 163,
@@ -301,10 +301,10 @@
         },
         {
           "executable_value_le": 947126282,
-          "meaning": "linker-selected reference to _process_all_stages",
+          "meaning": "linker-selected reference to _refresh_creature_panel",
           "mz_relocation": true,
           "public_offset": 402,
-          "target_name": "_process_all_stages"
+          "target_name": "_refresh_creature_panel"
         }
       ],
       "image_offset": 140115,

@@ -106,14 +106,14 @@ struct shared_record_tables {
 
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define shared_record_tables \
-    (*(struct shared_record_tables far *)(&actor_detach_error - 10U))
-extern void far *find_record_by_key_8();
-extern void far *create_word_record();
+    (*(struct shared_record_tables far *)(&floor_list_table - 10U))
+extern void far *find_record_by_kind();
+extern void far *make_record();
 extern void add_node_chain_to_cell();
 extern int write_message_line();
-extern int select_record_mode();
+extern int set_record_state();
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char silenced_message[] = "you are silenced!";
@@ -131,13 +131,13 @@ int apply_cell_silence(struct source_record far *source,
 
     if (shared_record_tables.effect_slots[
             shared_map_state.map_cells[row][column].effect_index].record != 0 &&
-        find_record_by_key_8(
+        find_record_by_kind(
             (struct effect_record far *)shared_record_tables.effect_slots[
                 shared_map_state.map_cells[row][column].effect_index].record,
             0x98) != 0)
         return 1;
 
-    effect = create_word_record(0x98, 0, source->amount, 0, 0);
+    effect = make_record(0x98, 0, source->amount, 0, 0);
     add_node_chain_to_cell(row, column, effect);
 
     actor = (struct actor_record far *)
@@ -146,7 +146,7 @@ int apply_cell_silence(struct source_record far *source,
     if (actor != 0 && actor == shared_map_state.hero) {
         write_message_line(silenced_message);
         if ((actor->state_flags & 4) != 0) {
-            select_record_mode(actor, 1);
+            set_record_state(actor, 1);
             write_message_line(muffled_spell_message);
         }
     }

@@ -2,9 +2,9 @@
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern int near option_sound_enabled;
-extern unsigned int near delay_scale;
+extern unsigned int near machine_pace;
 #define sound_enabled option_sound_enabled
-#define sound_speed_divisor delay_scale
+#define sound_speed_divisor machine_pace
 #else
 int sound_enabled;
 /* Stands in for the pictures-option word that separates the sound

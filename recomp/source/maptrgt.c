@@ -45,7 +45,7 @@ struct target_shared_state {
     struct target_actor far *hero;      /* +0x143 the hero pointer */
 };
 
-/* Display setup block view: display_mode sits at 0x5_22B1; 0x971 back
+/* Display setup block view: video_class sits at 0x5_22B1; 0x971 back
    is the setup block at 0x5_1940 (catalog 12). */
 struct display_setup {
     char setup_head[0x98b];
@@ -57,8 +57,8 @@ struct display_setup {
 #define target_shared (*(struct target_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define display_setup                                             \
     (*(struct display_setup far *)                                 \
-         ((unsigned char far *)&display_mode - 2417U))
-extern void rebuild_source_lists(void);
+         ((unsigned char far *)&video_class - 2417U))
+extern void detach_party_for_transit(void);
 
 static char choose_target_message[] = "teleport group to where?";
 static char invalid_target_message[] = "sorry...";
@@ -68,7 +68,7 @@ static char invalid_target_message[] = "sorry...";
    his related records are collected, his old square is erased and
    repainted, and the collected records are merged back in at the
    target; the view rescrolls if he left it. */
-int execute_map_target(struct target_actor far *actor)
+int teleport_group_action(struct target_actor far *actor)
 {
     int row;
     int column;
@@ -79,7 +79,7 @@ int execute_map_target(struct target_actor far *actor)
     register int hero_column;
 
     column = row = 0;
-    if (find_record_by_key_8(target_shared.hero->effects,
+    if (find_record_by_kind(target_shared.hero->effects,
                              0x8a) != 0) {
         write_message_line(choose_target_message);
         row_address = &row;
@@ -102,10 +102,10 @@ int execute_map_target(struct target_actor far *actor)
     }
 
     play_sound_effect(13);
-    collect_related_nodes(target_shared.hero);
+    collect_party(target_shared.hero);
     hero_row = target_shared.hero->row;
     hero_column = target_shared.hero->column;
-    rebuild_source_lists();
+    detach_party_for_transit();
     glyph = map_cell_glyph(hero_row, hero_column);
     target_shared.display[hero_row][hero_column].glyph = glyph;
     target_shared.display[hero_row][hero_column].flags |= 1;
@@ -124,13 +124,13 @@ int execute_map_target(struct target_actor far *actor)
         target_shared.single_glyph[0] = glyph;
         draw_game_text(0, target_shared.single_glyph);
     }
-    merge_source_lists(row, column);
+    replant_party(row, column);
     if (record_is_in_view(target_shared.hero) == 0) {
         adjust_scrolling_view(target_shared.hero->row,
                               target_shared.hero->column,
                               0, 4, target_shared.hero->glyph);
     }
     refresh_actor_view_edges(target_shared.hero);
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 }

@@ -24,10 +24,10 @@
         },
         {
           "executable_value_le": 183836237,
-          "meaning": "linker-selected reference to _place_map_object",
+          "meaning": "linker-selected reference to _place_on_map",
           "mz_relocation": true,
           "public_offset": 135,
-          "target_name": "_place_map_object"
+          "target_name": "_place_on_map"
         },
         {
           "executable_value_le": 188406,
@@ -59,17 +59,17 @@
         },
         {
           "executable_value_le": 218173818,
-          "meaning": "linker-selected reference to _add_actor_record",
+          "meaning": "linker-selected reference to _attach_item_effect",
           "mz_relocation": true,
           "public_offset": 317,
-          "target_name": "_add_actor_record"
+          "target_name": "_attach_item_effect"
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_word_record",
+          "meaning": "linker-selected reference to _make_record",
           "mz_relocation": true,
           "public_offset": 360,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 565379531,

@@ -55,8 +55,8 @@ struct large_record {
 };
 
 #ifndef QMAJIK_C337_STATE_DEFINED
-struct large_record far *large_record_free_head;
-int large_record_free_count;
+struct large_record far *spare_creature_head;
+int spare_creature_count;
 int large_record_allocated_count;
 #endif
 char large_record_allocation_message[] = "get_mon1";
@@ -68,23 +68,23 @@ char detail_allocation_message[] = "get_mon2";
    the record/stats pair from the pool heap ("get_mon1"/"get_mon2" on
    exhaustion).  A reused record keeps its old stats pointer, kind index
    and shield byte. */
-struct large_record far *allocate_large_record(void)
+struct large_record far *allocate_creature_record(void)
 {
     struct large_record far *result;
     struct creature_stats far *detail;
     struct large_record far *record;
 
-    if (large_record_free_head == 0) {
-        sweep_unreferenced_ref22();
-        if (large_record_free_head == 0)
+    if (spare_creature_head == 0) {
+        reclaim_released_creatures();
+        if (spare_creature_head == 0)
             goto allocate;
     }
-    result = large_record_free_head;
-    large_record_free_head = large_record_free_head->next;
-    if (large_record_free_head != 0)
-        large_record_free_head->previous = 0;
+    result = spare_creature_head;
+    spare_creature_head = spare_creature_head->next;
+    if (spare_creature_head != 0)
+        spare_creature_head->previous = 0;
     record = result;
-    --large_record_free_count;
+    --spare_creature_count;
     goto initialize;
 allocate:
     result = (struct large_record far *)

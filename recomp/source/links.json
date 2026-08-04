@@ -6,7 +6,7 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_prepend_link",
+      "public": "_enqueue_event",
       "image_offset": 26915,
       "expected_fixups": [
         {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
@@ -17,7 +17,7 @@
       ]
     },
     {
-      "public": "_unlink_wide_link",
+      "public": "_recycle_event",
       "image_offset": 27196,
       "expected_fixups": [
         {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
@@ -25,7 +25,7 @@
       ]
     },
     {
-      "public": "_prepend_wide_link",
+      "public": "_free_event",
       "image_offset": 27360,
       "expected_fixups": [
         {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},

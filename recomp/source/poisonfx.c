@@ -175,7 +175,7 @@ struct record_owner {
     unsigned char state_flags;         /* +0x2d: 0x80 = no longer there */
 };
 
-extern void far *add_actor_record();
+extern void far *attach_item_effect();
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct effect_record far *create_effect_record(
     int kind, int strength, int magnitude, int tag, int handler);
@@ -185,26 +185,26 @@ extern void link_effect_records(struct effect_record far *first,
 extern int write_message_line();
 #define shared_map_state \
     (*(struct shared_map_state far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 /* The creature list table at 0x40ace (the anchor public sits at 0x40aca). */
 #define cell_creature_lists \
-    (*(void far * far * far *)(&actor_detach_error + 4U))
+    (*(void far * far * far *)(&floor_list_table + 4U))
 extern int apply_poison_damage();
-extern void far *find_record_by_key_8();
-extern void far *create_at_head_8();
+extern void far *find_record_by_kind();
+extern void far *prepend_effect_record();
 extern int create_event_record();
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 extern long find_visible_actor();
 extern int count_effect_amount();
-extern int add_random_rolls(int count, int sides, int bonus);
+extern int roll_dice_total(int count, int sides, int bonus);
 extern int random_below();
 extern int play_sound_effect();
 extern void far *destroy_actor();
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define item_definitions \
-    ((struct item_definition far *)(&type_data_tail - 4257U))
+    ((struct item_definition far *)(&master_variant_table_end - 4257U))
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 static char poisoned_message[] = "it is poisoned";
@@ -227,7 +227,7 @@ int create_poison_effects(void far *owner, struct source_record far *source)
     struct effect_record far *first;
     struct effect_record far *second;
 
-    first = add_actor_record(owner, 0x4c, 0, source->amount,
+    first = attach_item_effect(owner, 0x4c, 0, source->amount,
                                 0x3ff, 0xa4);
     first->enabled = 1;
     second = create_effect_record(0x4c, 0, source->amount, 0x402, 0x39);
@@ -264,19 +264,19 @@ int apply_poison(struct record_owner far *owner,
 
     if (shared_map_state.hero == owner) {
         write_message_line(you_are_poisoned_message);
-        if (find_record_by_key_8(owner->effects, 0x32) != 0) {
+        if (find_record_by_kind(owner->effects, 0x32) != 0) {
             write_message_line(you_resist_poison_message);
             return 1;
         }
     } else {
         write_message_line(poisoned_message);
-        if (find_record_by_key_8(owner->effects, 0x32) != 0) {
+        if (find_record_by_kind(owner->effects, 0x32) != 0) {
             write_message_line(it_resists_poison_message);
             return 1;
         }
     }
 
-    poison = create_at_head_8(owner, 0x4c, 0, source->amount / 3 + 1,
+    poison = prepend_effect_record(owner, 0x4c, 0, source->amount / 3 + 1,
                               0x3fe, 0x26);
     create_event_record(0, owner, 0, 0, poison,
                         poison->amount * 10, 0x8e, 0);
@@ -302,7 +302,7 @@ consume_record:
 
 remove_record:
     remaining = remaining - poison->amount;
-    remove_actor_effect_chain(owner, poison);
+    detach_and_free_effect(owner, poison);
     if (shared_map_state.hero == owner) {
         write_message_line(you_are_cured_message);
     } else if (find_visible_actor(
@@ -313,7 +313,7 @@ remove_record:
     }
 
 find_next:
-    poison = find_record_by_key_8(owner->effects, 0x4c);
+    poison = find_record_by_kind(owner->effects, 0x4c);
     goto test_record;
 
 reduce_record:
@@ -352,7 +352,7 @@ int apply_poison_damage(struct record_owner far *owner,
 
 apply_damage:
     owner->status->hit_points -=
-        add_random_rolls(1, source->amount / 5 + 1, 3) *
+        roll_dice_total(1, source->amount / 5 + 1, 3) *
         (100 - resistance) / 100;
 
     if (shared_map_state.hero == owner && random_below(20) < 7) {
@@ -387,11 +387,11 @@ int finish_item_poisoning(struct poison_item_owner far *owner,
     register unsigned int kind;
 
     kind = item->kind & 0x7fff;
-    if (find_record_by_key_8(owner->effects,
+    if (find_record_by_kind(owner->effects,
                              item_definitions[kind].effect_kind) != 0)
         return 0;
 
-    first = add_actor_record(owner, item_definitions[kind].effect_kind,
+    first = attach_item_effect(owner, item_definitions[kind].effect_kind,
                                 0, item->amount,
                                 item_definitions[kind].effect_class,
                                 item_definitions[kind].effect_type);

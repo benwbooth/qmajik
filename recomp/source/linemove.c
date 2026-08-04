@@ -42,15 +42,15 @@ struct line_row {
     struct line_cell cells[50];
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define line_hero \
     (*(struct line_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
 #define line_map \
     (*(struct line_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 #define line_object_groups \
-    (*(unsigned long far * far *)&actor_detach_error)
+    (*(unsigned long far * far *)&floor_list_table)
 #define line_actor_groups \
-    (*(unsigned long far * far *)(&actor_detach_error + 4U))
+    (*(unsigned long far * far *)(&floor_list_table + 4U))
 
 #ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
 extern void finish_special_line_actor(struct line_actor far *actor);
@@ -175,7 +175,7 @@ collision_complete:
                     return 0;
             }
 
-            remove_actor_effect_chain(actor, record);
+            detach_and_free_effect(actor, record);
             return 0;
         }
 
@@ -193,7 +193,7 @@ collision_complete:
         detach_actor_from_cell(actor);
         add_actor_to_cell(row, column, actor);
     }
-    remove_actor_effect_chain(actor, record);
+    detach_and_free_effect(actor, record);
 
     if (line_hero == actor) {
         if (record_is_in_view(actor) == 0)

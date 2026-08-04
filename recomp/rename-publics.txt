@@ -1,27 +1,65 @@
-# Manifest-synced public renames, applied via tools/rename_public.py
-# after all rename waves land. One "old new" pair per line.
-# Sources: per-TU agent reports (evidence in each TU's commit).
+# Manifest-synced public renames (tools/rename_public.py --from-file).
+# Reconciled from the per-TU agent reports; conflicts resolved by shim
+# identity (image offset) first, the game's own labels second.
+# HELD BACK (need per-site audit): current_actor (aliases both the hero
+# and the acting creature in different TUs), view_row/view_column,
+# find_visible_actor, clamp_panel_row/clamp_panel_column (name swap).
 
-# Record-chain primitives (multiple agents agree)
+# Record-chain primitives
 find_record_by_key_8 find_record_by_kind
 find_record_by_key_14 find_record_by_tag
 initialize_words prepare_record
+create_word_record make_record
 create_at_head_8 prepend_effect_record
 create_at_head_20 prepend_contents_record
 allocate_value_node allocate_owner_record
 create_value_node prepend_owner_record
+allocate_common_node allocate_pool_record
 allocate_record_24 allocate_item_record
+allocate_large_record allocate_creature_record
+allocate_pointer_bundle allocate_equipment_slots
 select_record_mode set_record_state
+recycle_node_chain free_record_chain
+release_pooled_chain release_item_chain
+release_large_record release_creature_record
+sweep_unreferenced_ref14 reclaim_freed_records
+sweep_unreferenced_ref18 reclaim_released_items
+sweep_unreferenced_ref22 reclaim_released_creatures
+common_free_head spare_record_head
+common_free_count spare_record_count
+record_24_free_head spare_item_head
+record_24_free_count spare_item_count
+large_record_free_head spare_creature_head
+large_record_free_count spare_creature_count
+recycle_head freed_record_head
+recycle_count freed_record_count
+pooled_node_head released_item_head
+pooled_node_count released_item_count
+released_large_head released_creature_head
+released_large_count released_creature_count
+take_node_by_key_18 take_holder_of_item
+take_node_by_key_22 take_holder_of_creature
+find_and_unlink_unnamed_node take_holder_of_record
+remove_special_unnamed_wide_link remove_stale_holders
+clear_unnamed_far_tables clear_square_list_tables
+remove_actor_effect_chain detach_and_free_effect
 
-# Data anchors (ND002A.C publics are the list tables at 0x40ACA/0x40ACE)
+# Data anchors
 actor_detach_error floor_list_table
 actor_groups_anchor creature_list_table
 type_table master_variant_table
 type_data_tail master_variant_table_end
 burned_item_marker burnable_kind_variants
 burst_item_marker burstable_kind_variants
+text_groups class_tables
+level_groups creature_kind_table
+id_kinds short_descriptors
+sequence_kinds property_table
+filter_results collected_list
+msgutil_state mapall_module_data
+wedge_direction_order corridor_sweep_directions
 
-# Events (gameinit TU; catalog 0x6923/0x6979)
+# Events (gameinit TU)
 prepend_link enqueue_event
 unlink_wide_link recycle_event
 prepend_wide_link free_event
@@ -31,12 +69,45 @@ visit_action_nodes any_effect_handles
 visit_chained_owner_actions run_tag_items
 visit_owner_actions run_tag_holder
 prepare_actor_state creature_turn
-find_visible_actor creature_in_view
 path_reaches_coordinate can_see_coordinate
 dispatch_action_chain run_leaving_handlers
 calculate_cell_value noticing_roll
-evaluate_record_target actor_concealment
-actor_minimum_value actor_speed
+evaluate_record_target effective_seeing
+actor_minimum_value pace_after_effects
+generate_level_traps darken_rooms
+update_variable_circle blast_wide_circle
+update_radial_terrain blast_circle
+update_elliptical_terrain blast_close_circle
+scatter_cells_around blast_around
+clear_random_map_area carve_room
+paint_directional_wedge dig_corridor
+generate_directional_mapwalk trace_veins
+release_all_map_objects raze_the_map
+build_map_border wall_the_border
+transform_map_area wall_enclosure
+select_random_map_code choose_rubble_glyph
+populate_terrain_cell place_door
+create_random_records drop_hoard
+place_map_object place_on_map
+create_generated_actor manufacture_item
+mark_cell_six reset_square
+set_cell_kind set_square_kind
+set_cell_state mark_square
+adjacent_cell_matches matching_cell_near_step
+random_centered centred_roll
+draw_repeated_cell draw_image_run
+add_actor_record attach_item_effect
+count_actor_definitions count_entries_within_rank
+count_equipment_choices count_paired_entries
+actor_variant_count count_table_entries
+count_record_lists count_groups_within_rank
+choose_record_list position_of_group
+count_threshold_records count_rank_entries_within
+count_sequence_values count_value_pairs
+count_sequence_groups count_rank_groups_within
+sequence_group_offset rank_group_offset
+count_text_entries count_kind_entries
+reset_and_select_mode_one out_of_memory_exit
 
 # Behavior-evidenced renames
 apply_effect408 apply_blessing
@@ -44,6 +115,7 @@ add_cell_amount add_cell_light
 subtract_cell_amount subtract_cell_light
 drop_inventory_item apply_potion_to_held_item
 apply_escalating_combat_effect apply_pit_trap
+apply_escalating_wound apply_pool_immersion
 activate_level_item identify_item_by_level
 action_y_upper yell_at_tamed_monster
 choose_chase_action tamed_follower_turn
@@ -53,18 +125,75 @@ select_named_entry summon_monster_by_name
 apply_item_vitality_drain drain_aura_bearer
 select_actor_hand_slot select_pin_anchor_slot
 find_available_hand_slot find_free_equipment_slot
-total_actor_inventory_value total_carried_load
+total_actor_inventory_value actor_weight
 records_are_different items_do_not_stack
 select_actor_item_by_mask select_held_item_by_category
 wait_for_unnamed_continue wait_for_continue_key
 choose_unnamed_direction choose_direction_away
 inspect_thirteen_link_chain check_gem_win_condition
+run_yellow_fungus_turn hunger_progression_turn
+select_actor_from_menu select_ability_from_menu
+use_sparkling_fountain open_locked_object
+select_special_item list_pack_spellbooks
+select_flagged_node list_spellbook_pages
+purge_actor_effect_95 release_name_slots
+choose_unnamed_value_band intelligence_shortfall_band
+create_class_object create_creature
+add_random_rolls roll_dice_total
+count_level_items count_templates_within_level
+update_actor_tracking shopkeeper_track_customer
+update_actor_following wake_on_noise
+choose_actor_navigation choose_retreat_direction
+update_cell_object_at remove_creature_at
+advance_timed_world_events deity_favor_tick
+create_level_effects ensure_level_events
+generate_layered_party manufacture_spell_library
+calculate_unnamed_effect_value appraise_item
+find_unnamed_command find_name_template_by_letter
+pad_unnamed_text pad_line_to_forty
+draw_energy_points draw_experience
+process_all_stages refresh_creature_panel
+collect_related_nodes collect_party
+rebuild_source_lists detach_party_for_transit
+merge_source_lists replant_party
+link_source_pair place_near_actor
+link_source_record gather_square_records
+compute_actor_link_tier attack_speed_tier
+dispatch_linked_effects run_to_hit_handlers
+spawn_seven_records stock_enclosure_room
+
+# Display/presentation block
+text_layout_marker message_line_limit
+option_message_screen_type option_scroll_early
+delay_scale machine_pace
+display_mode video_class
+startup_images tile_images
+cell_width step_across
+cell_height step_down
+map_rows region_squares
+resource_stride message_x
+display_value_099b inner_colour
+display_value_09a1 second_colour
+display_value_09ad third_colour
+panel_rows char_height
+text_row_height run_limit
+first_driver_name cga_driver_name
+first_resource_name cga_tile_set
+third_resource_name ega_tile_set
+map_code_word chosen_rubble_word
+map_code_images rubble_tiles
+special_map_image wall_tile
+glyph_styles glyph_kind_remap
+picture_base_name tile_set_name
+set_modal_state show_splash_art
+finish_graphics_text_layout draw_layered_viewport_border
+reaction_description hercules_driver_name
+reaction_first hercules_extension
+reaction_other cga_mono_extension
 
 # Message strings
 message_0432 energies_swell_message
 message_048f aura_fades_message
 message_04d7 feel_protected_message
 message_13d9 empty_text
-
-# Held back pending review (name swaps need sequencing):
-#   clamp_panel_row / clamp_panel_column (leaves.c names are swapped)
+message_0303 pool_out_of_memory

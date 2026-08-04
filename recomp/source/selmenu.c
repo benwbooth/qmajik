@@ -40,18 +40,18 @@ int selection_count;
 char far *selection_labels[1];
 struct selection_entry selection_entries[1];
 #endif
-extern unsigned char display_mode;
-extern unsigned char type_data_tail;
+extern unsigned char video_class;
+extern unsigned char master_variant_table_end;
 extern char far shared_message_buffer[];
 /* The master variant table, anchored on the public behind it. */
 #define selection_definitions \
-    ((struct selection_definition far *)(&type_data_tail - 4257U))
+    ((struct selection_definition far *)(&master_variant_table_end - 4257U))
 /* Display-block words (catalog 12): step across, text colour, step
    down, char height. */
-#define selection_x (*(int far *)(&display_mode + 26U))
-#define selection_color (*(int far *)(&display_mode + 44U))
-#define selection_y_base (*(int far *)(&display_mode + 50U))
-#define selection_y_step (*(int far *)(&display_mode + 56U))
+#define selection_x (*(int far *)(&video_class + 26U))
+#define selection_color (*(int far *)(&video_class + 44U))
+#define selection_y_base (*(int far *)(&video_class + 50U))
+#define selection_y_step (*(int far *)(&video_class + 56U))
 /* DGROUP+0x60: the one-character string the key echo draws through. */
 #define selection_key_echo \
     (*(char far *)(QMAJIK_GAME_DATA_BASE + 96U))
@@ -91,7 +91,7 @@ char selection_detail_format[1] = {0};
    the top bit set also print the master-variant name, with its detail
    number when show_details asks ("%s (%d)"). Answers the picked entry's
    record, or null. */
-struct selection_actor far *select_actor_from_menu(
+struct selection_actor far *select_ability_from_menu(
     char far *prompt, int show_details)
 {
     int displayed;

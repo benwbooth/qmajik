@@ -79,7 +79,7 @@ struct special_shared_state {
 typedef struct special_object far *special_object_pointer;
 typedef special_object_pointer far *special_object_table;
 #define special_object_lists \
-    (*(special_object_table *)&actor_detach_error)
+    (*(special_object_table *)&floor_list_table)
 /* Per-class kind-entry tables inside the item factory data; the
    catalog's class-table anchor 0x4_4C67 sits ten bytes past this
    reference. */
@@ -91,7 +91,7 @@ typedef special_object_pointer far *special_object_table;
     (*(struct special_kind_entry far *)(&nd003a + 16193U))
 #define second_special_kind \
     (*(struct special_kind_entry far *)(&nd003a + 16204U))
-extern void far *create_word_record();
+extern void far *make_record();
 extern void create_actor_attachment(struct special_actor far *actor,
                                     int selector);
 extern void apply_poison(struct special_actor far *actor,
@@ -140,7 +140,7 @@ int activate_special_object(struct special_actor far *actor)
     }
 
     selection = random_below(10);
-    effect = (struct generated_effect far *)create_word_record(0, 0, object->level, 0, 0);
+    effect = (struct generated_effect far *)make_record(0, 0, object->level, 0, 0);
     switch (selection) {
     case 1:
         create_actor_attachment(actor, 50);
@@ -172,6 +172,6 @@ place_effect:
         remove_actor_record(object, 1L);
         break;
     }
-    recycle_node_chain(effect);
+    free_record_chain(effect);
     return 0;
 }

@@ -76,37 +76,37 @@ struct operate_shared_state {
 };
 
 extern unsigned char nd000a;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
 #define operate_column_delta ((int far *)(&nd000a - 20))
 #define operate_row_delta ((int far *)(&nd000a))
 #define operate_map \
     (*(operate_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 #define special_object_lists \
-    (*(struct operate_item far * far * far *)&actor_detach_error)
+    (*(struct operate_item far * far * far *)&floor_list_table)
 #define glyph_actor_lists \
     (*(struct operate_actor far * far * far *) \
-         (&actor_detach_error + 4U))
+         (&floor_list_table + 4U))
 #define message_buffer shared_message_buffer
 
 extern int write_message_line(char far *message);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 extern int choose_actor_direction(struct operate_actor far *actor);
 #endif
-extern int actor_minimum_value(void far *actor);
+extern int pace_after_effects(void far *actor);
 extern int position_in_bounds(int row, int column);
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern char far *format_item_display_name(void far *item);
 extern int getch(void);
 #ifdef QMAJIK_ACTION2_TRANSLATION_UNIT
 extern int close_special_object();
-extern int use_sparkling_fountain();
+extern int open_locked_object();
 #else
 extern int close_special_object(struct operate_actor far *actor,
                                 struct operate_item far *item);
-extern int use_sparkling_fountain(struct operate_actor far *actor,
+extern int open_locked_object(struct operate_actor far *actor,
                                   struct operate_item far *item);
 #endif
 
@@ -161,7 +161,7 @@ int action_o(struct operate_actor far *actor)
     if (glyph_actor_lists[
             operate_map[target_row][target_column].actor_list] != 0) {
         write_message_line(operate_monster);
-        actor->stored_moves += actor_minimum_value(actor);
+        actor->stored_moves += pace_after_effects(actor);
         goto succeeded;
     }
     if (position_in_bounds(target_row, target_column) != 0) {
@@ -180,9 +180,9 @@ int action_o(struct operate_actor far *actor)
     goto item_condition;
 
 item_loop:
-    if (find_record_by_key_8(item->effects, 0x55) != 0)
+    if (find_record_by_kind(item->effects, 0x55) != 0)
         goto next_item;
-    if (find_record_by_key_8(item->effects, 0x53) != 0) {
+    if (find_record_by_kind(item->effects, 0x53) != 0) {
         if (single_item == 0) {
             strcpy(message_buffer, operate_close);
             strcat(message_buffer, format_item_display_name(item));
@@ -198,7 +198,7 @@ item_loop:
         goto next_item;
     }
 
-    if (find_record_by_key_8(item->effects, 0x54) == 0)
+    if (find_record_by_kind(item->effects, 0x54) == 0)
         goto next_item;
     if (single_item == 0) {
         strcpy(message_buffer, operate_open);
@@ -209,7 +209,7 @@ item_loop:
             write_message_line(operate_bad_key);
     }
     if (key == 'y' || single_item != 0) {
-        use_sparkling_fountain(actor, item);
+        open_locked_object(actor, item);
         goto succeeded;
     } else
         goto next_item;

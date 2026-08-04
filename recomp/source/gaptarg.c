@@ -34,16 +34,16 @@ struct unnamed_target_position {
     char opaque;
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define target_map_cells \
     (*(unnamed_target_row far * far *) \
          (QMAJIK_GAME_DATA_BASE + 264U))
 #define target_actor_table \
     (*(struct unnamed_target_actor far * far * far *) \
-         (&actor_detach_error + 4U))
+         (&floor_list_table + 4U))
 #define target_object_table \
     (*(struct unnamed_target_position far * far * far *) \
-         &actor_detach_error)
+         &floor_list_table)
 extern int far resolve_item_impact(struct unnamed_target_actor far *actor,
                                    void far *item);
 extern int far apply_mode_four_action(

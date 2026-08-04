@@ -71,10 +71,10 @@ struct holder_record {
 };
 
 extern int detach_and_free_object_run();
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 extern struct holder_record far * far
-    find_and_unlink_unnamed_node();
-extern int far unlink_wide_link(
+    take_holder_of_record();
+extern int far recycle_event(
     struct holder_record far * far *head,
     struct holder_record far *record);
 /* 0x406A1: the holders / event-queue list head (GAME_DATA+0x131). */
@@ -111,12 +111,12 @@ int halve_unnamed_actor_amount(struct halved_creature far *owner,
         return 1;
     node->magnitude = node->magnitude / 2;
     if (node->magnitude < 5) {
-        remove_actor_effect_chain(owner, node);
+        detach_and_free_effect(owner, node);
         goto find_related;
 unlink_related:
-        unlink_wide_link(&link_head, related);
+        recycle_event(&link_head, related);
 find_related:
-        related = find_and_unlink_unnamed_node(node);
+        related = take_holder_of_record(node);
         if (related != 0)
             goto unlink_related;
         return 1;

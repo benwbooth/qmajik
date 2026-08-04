@@ -20,14 +20,14 @@
           "meaning": "linker-selected reference to _action_callbacks",
           "mz_relocation": true,
           "public_offset": 117,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _action_callbacks",
           "mz_relocation": false,
           "public_offset": 124,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 28341,
@@ -38,7 +38,7 @@
         }
       ],
       "image_offset": 28602,
-      "public": "_dispatch_action_chain"
+      "public": "_run_leaving_handlers"
     }
   ],
   "schema": 1,

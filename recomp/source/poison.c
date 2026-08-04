@@ -31,7 +31,7 @@ extern int create_record_effect();
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern int finish_item_poisoning();
 #endif
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int detach_and_free_object_run();
 extern int write_message_line();
 
@@ -50,7 +50,7 @@ int poison_item(struct owner_record far *owner, struct item_record far *item)
     item->kind = 0x8032;
     finish_item_poisoning(owner, item);
 
-    item = find_record_by_key_8(owner->effects, 0x3e);
+    item = find_record_by_kind(owner->effects, 0x3e);
     if (item != 0)
         detach_and_free_object_run(owner, item);
     write_message_line(poisoned_message);

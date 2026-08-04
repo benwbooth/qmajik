@@ -61,11 +61,11 @@ struct action_z_actor {
           (QMAJIK_GAME_DATA_BASE + 323U))
 
 extern int write_message_line(char far *text);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int clear_screen_entries(void);
-extern void far *select_actor_item_by_mask();
-extern int actor_minimum_value();
-extern int visit_chained_owner_actions();
+extern void far *select_held_item_by_category();
+extern int pace_after_effects();
+extern int run_tag_items();
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define action_z_nothing (*(char far * near *)((unsigned char near *)&nd005 + 16))
@@ -97,30 +97,30 @@ int action_z(struct action_z_actor far *actor)
         write_message_line(action_z_blocked);
         goto done;
     }
-    if (find_record_by_key_8(actor->effects, 0x89) != 0) {
+    if (find_record_by_kind(actor->effects, 0x89) != 0) {
         write_message_line(action_z_confused);
         goto done;
     }
     if (actor->hands == 0)
         goto no_hands;
     clear_screen_entries();
-    item = select_actor_item_by_mask(actor, 0x8000);
+    item = select_held_item_by_category(actor, 0x8000);
     if (item == 0) {
         write_message_line(action_z_nothing);
         goto done;
     }
-    effect = find_record_by_key_8(item->effects, 12);
+    effect = find_record_by_kind(item->effects, 12);
     if (effect == 0) {
         write_message_line(action_z_no_charges);
         goto done;
     }
     if (effect->charges == 0) {
         write_message_line(action_z_zero_charges);
-        actor->action_count += actor_minimum_value(actor) / 2 + 1;
+        actor->action_count += pace_after_effects(actor) / 2 + 1;
     } else {
-        visit_chained_owner_actions(item, 0x3fc);
+        run_tag_items(item, 0x3fc);
         --effect->charges;
-        actor->action_count += actor_minimum_value(actor);
+        actor->action_count += pace_after_effects(actor);
     }
     return 1;
 

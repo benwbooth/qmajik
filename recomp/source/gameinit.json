@@ -39,7 +39,7 @@
           "meaning": "linker-selected reference to _gameinit_out_of_memory",
           "mz_relocation": true,
           "public_offset": 40,
-          "target_name": "_reset_and_select_mode_one"
+          "target_name": "_out_of_memory_exit"
         },
         {
           "executable_value_le": 264,
@@ -89,7 +89,7 @@
           "meaning": "linker-selected reference to _gameinit_out_of_memory",
           "mz_relocation": true,
           "public_offset": 209,
-          "target_name": "_reset_and_select_mode_one"
+          "target_name": "_out_of_memory_exit"
         },
         {
           "executable_value_le": 315,
@@ -115,56 +115,56 @@
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": true,
           "public_offset": 295,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 12,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 302,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 10,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 306,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 16556,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": true,
           "public_offset": 309,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 10,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 315,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 69010758,
           "meaning": "linker-selected reference to _gameinit_out_of_memory",
           "mz_relocation": true,
           "public_offset": 322,
-          "target_name": "_reset_and_select_mode_one"
+          "target_name": "_out_of_memory_exit"
         },
         {
           "executable_value_le": 16556,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": true,
           "public_offset": 337,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 10,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 344,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 1010369069,
@@ -178,56 +178,56 @@
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": true,
           "public_offset": 381,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 16,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 388,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 14,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 392,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 16556,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": true,
           "public_offset": 395,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 14,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 401,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 69010758,
           "meaning": "linker-selected reference to _gameinit_out_of_memory",
           "mz_relocation": true,
           "public_offset": 408,
-          "target_name": "_reset_and_select_mode_one"
+          "target_name": "_out_of_memory_exit"
         },
         {
           "executable_value_le": 16556,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": true,
           "public_offset": 423,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 14,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 430,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 1010369069,
@@ -241,56 +241,56 @@
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": true,
           "public_offset": 466,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 20,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 473,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 18,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 477,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 16556,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": true,
           "public_offset": 480,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 18,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 486,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 69010758,
           "meaning": "linker-selected reference to _gameinit_out_of_memory",
           "mz_relocation": true,
           "public_offset": 493,
-          "target_name": "_reset_and_select_mode_one"
+          "target_name": "_out_of_memory_exit"
         },
         {
           "executable_value_le": 16556,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": true,
           "public_offset": 508,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 18,
           "meaning": "linker-selected reference to _gameinit_pools",
           "mz_relocation": false,
           "public_offset": 515,
-          "target_name": "_actor_detach_error"
+          "target_name": "_floor_list_table"
         },
         {
           "executable_value_le": 1010369069,
@@ -366,42 +366,42 @@
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 633,
-          "target_name": "_common_free_count"
+          "target_name": "_spare_record_count"
         },
         {
           "executable_value_le": 472,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 640,
-          "target_name": "_common_free_count"
+          "target_name": "_spare_record_count"
         },
         {
           "executable_value_le": 20795,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 645,
-          "target_name": "_record_24_free_count"
+          "target_name": "_spare_item_count"
         },
         {
           "executable_value_le": 474,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 652,
-          "target_name": "_record_24_free_count"
+          "target_name": "_spare_item_count"
         },
         {
           "executable_value_le": 20795,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 657,
-          "target_name": "_large_record_free_count"
+          "target_name": "_spare_creature_count"
         },
         {
           "executable_value_le": 476,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 664,
-          "target_name": "_large_record_free_count"
+          "target_name": "_spare_creature_count"
         },
         {
           "executable_value_le": 254,
@@ -414,42 +414,42 @@
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 675,
-          "target_name": "_recycle_count"
+          "target_name": "_freed_record_count"
         },
         {
           "executable_value_le": 30,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 682,
-          "target_name": "_recycle_count"
+          "target_name": "_freed_record_count"
         },
         {
           "executable_value_le": 20795,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 687,
-          "target_name": "_pooled_node_count"
+          "target_name": "_released_item_count"
         },
         {
           "executable_value_le": 434,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 694,
-          "target_name": "_pooled_node_count"
+          "target_name": "_released_item_count"
         },
         {
           "executable_value_le": 20795,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 699,
-          "target_name": "_released_large_count"
+          "target_name": "_released_creature_count"
         },
         {
           "executable_value_le": 438,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 706,
-          "target_name": "_released_large_count"
+          "target_name": "_released_creature_count"
         },
         {
           "executable_value_le": 20795,
@@ -498,126 +498,126 @@
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 747,
-          "target_name": "_common_free_head"
+          "target_name": "_spare_record_head"
         },
         {
           "executable_value_le": 448,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 754,
-          "target_name": "_common_free_head"
+          "target_name": "_spare_record_head"
         },
         {
           "executable_value_le": 446,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 761,
-          "target_name": "_common_free_head"
+          "target_name": "_spare_record_head"
         },
         {
           "executable_value_le": 20795,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 766,
-          "target_name": "_record_24_free_head"
+          "target_name": "_spare_item_head"
         },
         {
           "executable_value_le": 452,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 773,
-          "target_name": "_record_24_free_head"
+          "target_name": "_spare_item_head"
         },
         {
           "executable_value_le": 450,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 780,
-          "target_name": "_record_24_free_head"
+          "target_name": "_spare_item_head"
         },
         {
           "executable_value_le": 20795,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 785,
-          "target_name": "_large_record_free_head"
+          "target_name": "_spare_creature_head"
         },
         {
           "executable_value_le": 466,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 792,
-          "target_name": "_large_record_free_head"
+          "target_name": "_spare_creature_head"
         },
         {
           "executable_value_le": 464,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 799,
-          "target_name": "_large_record_free_head"
+          "target_name": "_spare_creature_head"
         },
         {
           "executable_value_le": 20795,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 804,
-          "target_name": "_recycle_head"
+          "target_name": "_freed_record_head"
         },
         {
           "executable_value_le": 458,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 811,
-          "target_name": "_recycle_head"
+          "target_name": "_freed_record_head"
         },
         {
           "executable_value_le": 456,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 818,
-          "target_name": "_recycle_head"
+          "target_name": "_freed_record_head"
         },
         {
           "executable_value_le": 20795,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 823,
-          "target_name": "_pooled_node_head"
+          "target_name": "_released_item_head"
         },
         {
           "executable_value_le": 462,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 830,
-          "target_name": "_pooled_node_head"
+          "target_name": "_released_item_head"
         },
         {
           "executable_value_le": 460,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 837,
-          "target_name": "_pooled_node_head"
+          "target_name": "_released_item_head"
         },
         {
           "executable_value_le": 20795,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": true,
           "public_offset": 842,
-          "target_name": "_released_large_head"
+          "target_name": "_released_creature_head"
         },
         {
           "executable_value_le": 470,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 849,
-          "target_name": "_released_large_head"
+          "target_name": "_released_creature_head"
         },
         {
           "executable_value_le": 468,
           "meaning": "linker-selected reference to _gameinit_remote",
           "mz_relocation": false,
           "public_offset": 856,
-          "target_name": "_released_large_head"
+          "target_name": "_released_creature_head"
         },
         {
           "executable_value_le": 20795,
@@ -777,14 +777,14 @@
           "meaning": "linker-selected reference to _gameinit_options",
           "mz_relocation": true,
           "public_offset": 1006,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 2417,
           "meaning": "linker-selected reference to _gameinit_options",
           "mz_relocation": false,
           "public_offset": 1013,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 4014,

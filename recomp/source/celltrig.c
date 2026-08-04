@@ -57,12 +57,12 @@ int trigger_cell_transition(int record_offset, int record_segment,
     if (shared_map_state.map_cells[row][column].terrain == 3) {
         shared_map_state.map_cells[row][column].terrain = 2;
         if (random_below(10) < 4) {
-            record = create_generated_actor(9, 9, -1, 1, -1, -1);
-            place_map_object(row, column, record);
+            record = manufacture_item(9, 9, -1, 1, -1, -1);
+            place_on_map(row, column, record);
         }
         shared_map_state.display_cells[row][column].flags |= 1;
         if (shared_map_state.focus == shared_map_state.hero &&
-            path_reaches_coordinate(shared_map_state.focus, row, column) != 0)
+            can_see_coordinate(shared_map_state.focus, row, column) != 0)
             write_message_line(cell_transition_message);
     }
     return 0;

@@ -82,17 +82,17 @@ struct field_creature {
 
 #define field_world \
     (*(struct field_world_state far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 /* The owner/floor list table at 0x40aca and the creature list table at
    0x40ace (the anchor public sits at 0x40aca). */
 #define field_floor_lists \
-    (*(struct generated_field far * far * far *)&actor_detach_error)
+    (*(struct generated_field far * far * far *)&floor_list_table)
 #define field_creature_lists \
-    (*(struct field_creature far * far * far *)(&actor_detach_error + 4U))
-extern void far *find_record_by_key_8();
+    (*(struct field_creature far * far * far *)(&floor_list_table + 4U))
+extern void far *find_record_by_kind();
 extern int random_below();
 extern int detach_and_free_object_run();
-extern int path_reaches_coordinate();
+extern int can_see_coordinate();
 extern int write_message_line();
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct generated_field far *allocate_generated_field(
@@ -101,7 +101,7 @@ extern void link_generated_fields(struct generated_field far *first,
                                   struct generated_field far *second);
 #endif
 extern void add_node_chain_to_cell();
-extern void apply_escalating_wound();
+extern void apply_pool_immersion();
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 static char fire_extinguished_message[] = "the fire is extinguished";
@@ -126,11 +126,11 @@ int create_map_field(struct field_source far *source,
         if ((cursor = field_floor_lists[
                  field_world.cells[row][column].floor_index]) != 0) {
             while (cursor != 0) {
-                if ((first = find_record_by_key_8(
+                if ((first = find_record_by_kind(
                          cursor->effects, 0x8012)) != 0 &&
                     random_below(100) < source->amount * 3) {
                     detach_and_free_object_run(cursor, first);
-                    if (path_reaches_coordinate(
+                    if (can_see_coordinate(
                             field_world.hero, row, column) != 0)
                         write_message_line(fire_extinguished_message);
                 }
@@ -151,7 +151,7 @@ int create_map_field(struct field_source far *source,
 
         if ((creature = field_creature_lists[
                  field_world.cells[row][column].creature_index]) != 0)
-            apply_escalating_wound(creature, first);
+            apply_pool_immersion(creature, first);
     }
     return 0;
 }

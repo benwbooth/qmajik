@@ -9,7 +9,7 @@ struct menu_entry {
     void far *value;                /* +0x3c the record the entry stands for */
 };
 
-/* Partial view of the display setup block; display_mode sits at
+/* Partial view of the display setup block; video_class sits at
    0x5_22B1 and 0x971 back from it is the block base 0x5_1940
    (catalog 12). */
 struct menu_display_setup {
@@ -26,11 +26,11 @@ struct menu_display_setup {
 extern struct menu_entry menu_entries[];
 extern int menu_entry_count;
 extern char far *menu_boundary_names[];
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern char far shared_message_buffer[];
 #define menu_display                                          \
     (*(struct menu_display_setup far *)                       \
-          ((unsigned char far *)&display_mode - 2417U))
+          ((unsigned char far *)&video_class - 2417U))
 #define menu_text_buffer shared_message_buffer
 extern unsigned char far nd005;
 #define menu_entries ((struct menu_entry far *)(&nd005 + 178))

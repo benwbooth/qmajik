@@ -2,17 +2,17 @@
 
 struct actor_record;
 extern int draw_hit_points(struct actor_record far *context);
-extern int draw_energy_points(struct actor_record far *context);
+extern int draw_experience(struct actor_record far *context);
 extern int draw_level(struct actor_record far *context);
 extern int draw_armor_class(struct actor_record far *context);
 extern int draw_mana(struct actor_record far *context);
 
 /* Refresh the five creature panel lines in their fixed order - hits,
    experience ("EPS"), level, armour, mana (catalog 12 CREATURE_LINES). */
-int process_all_stages(void far *context)
+int refresh_creature_panel(void far *context)
 {
     draw_hit_points(context);
-    draw_energy_points(context);
+    draw_experience(context);
     draw_level(context);
     draw_armor_class(context);
     draw_mana(context);

@@ -206,7 +206,7 @@
           "meaning": "linker-selected reference to _finish_actor_advancement",
           "mz_relocation": true,
           "public_offset": 776,
-          "target_name": "_process_all_stages"
+          "target_name": "_refresh_creature_panel"
         }
       ],
       "image_offset": 68516,

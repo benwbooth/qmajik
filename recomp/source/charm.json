@@ -58,10 +58,10 @@
         },
         {
           "executable_value_le": 793854457,
-          "meaning": "linker-selected reference to _select_record_mode",
+          "meaning": "linker-selected reference to _set_record_state",
           "mz_relocation": true,
           "public_offset": 72,
-          "target_name": "_select_record_mode"
+          "target_name": "_set_record_state"
         },
         {
           "executable_value_le": 122553715,

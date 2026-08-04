@@ -7,7 +7,7 @@ extern void far *create_random_record(int kind, int value, int minus_one,
                                       int minus_one3);
 extern void place_random_record(int row, int column, void far *record);
 
-int create_random_records(int class_value, int count, int row, int column)
+int drop_hoard(int class_value, int count, int row, int column)
 {
     int value;
     void far *record;

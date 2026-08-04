@@ -75,21 +75,21 @@ struct read_actor {
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 extern int clear_screen_entries(void);
-extern int calculate_cell_value(int row, int column);
-extern int evaluate_record_target(struct read_actor far *actor);
+extern int noticing_roll(int row, int column);
+extern int effective_seeing(struct read_actor far *actor);
 extern void far *notify_matching_items();
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int random_below(int upper);
 extern int total_actor_effect();
 extern int place_current_linked_target();
 extern int unlink_actor_node();
-extern int visit_chained_owner_actions();
-extern int release_pooled_chain();
+extern int run_tag_items();
+extern int release_item_chain();
 extern int strcpy();
 extern int strcat();
 extern char far *format_item_display_name();
 extern int write_message_line(char far *text);
-extern int actor_minimum_value();
+extern int pace_after_effects();
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define read_menu_list_count (*(int near *)((unsigned char near *)&nd005 + 3780))
@@ -130,8 +130,8 @@ int action_r_upper(struct read_actor far *actor)
         write_message_line(read_blocked_message);
     } else if ((actor->modes & 0x80) != 0) {
         write_message_line(read_blind);
-    } else if (calculate_cell_value(actor->row, actor->column) <
-               100 - evaluate_record_target(actor)) {
+    } else if (noticing_roll(actor->row, actor->column) <
+               100 - effective_seeing(actor)) {
         write_message_line(read_too_dark);
     } else if (actor->hands == 0) {
         write_message_line(read_no_hands);
@@ -146,7 +146,7 @@ int action_r_upper(struct read_actor far *actor)
                 strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
-                quantity = find_record_by_key_8(item->effects, 10);
+                quantity = find_record_by_kind(item->effects, 10);
                 if (quantity == 0 || quantity->amount == 1) {
                     if (actor->hands->right_hand != item &&
                         actor->hands->left_hand != item) {
@@ -165,16 +165,16 @@ int action_r_upper(struct read_actor far *actor)
                         actor->hands->right_hand = 0;
                     if (actor->hands->left_hand == item)
                         actor->hands->left_hand = 0;
-                    visit_chained_owner_actions(item, 0x3f2);
-                    release_pooled_chain(item);
+                    run_tag_items(item, 0x3f2);
+                    release_item_chain(item);
                 } else {
                     --quantity->amount;
                     item->row = actor->row;
                     item->column = actor->column;
-                    visit_chained_owner_actions(item, 0x3f2);
+                    run_tag_items(item, 0x3f2);
                 }
                 write_message_line(read_disintegrates);
-                actor->action_count += actor_minimum_value(actor);
+                actor->action_count += pace_after_effects(actor);
                 return 1;
             }
             write_message_line(read_nothing);

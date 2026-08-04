@@ -94,9 +94,9 @@ extern unsigned long notify_matching_items(
     unsigned int secondary_mask);
 extern int unlink_actor_node(struct prayer_actor far *actor,
                              struct prayer_item far *item);
-extern int visit_chained_owner_actions(struct prayer_item far *item,
+extern int run_tag_items(struct prayer_item far *item,
                                        int wanted_kind);
-extern int place_map_object(int row, int column,
+extern int place_on_map(int row, int column,
                             struct prayer_item far *item);
 extern void far *remove_actor_record(struct prayer_item far *item,
                                      int announce_source);
@@ -210,20 +210,20 @@ int action_c_upper(struct prayer_actor far *actor)
             goto calculate_value;
         }
 
-        if (find_record_by_key_8(SELECTED_ITEM->effects, 0x80) != 0) {
+        if (find_record_by_kind(SELECTED_ITEM->effects, 0x80) != 0) {
             write_message_line(sacrifice_cursed);
             goto finished;
         }
 
         if (actor->hands->main_hand == SELECTED_ITEM) {
-            visit_chained_owner_actions(actor->hands->main_hand, 0x3eb);
+            run_tag_items(actor->hands->main_hand, 0x3eb);
             actor->hands->main_hand = 0;
             if (actor->hands->off_hand == SELECTED_ITEM)
                 actor->hands->off_hand = 0;
         }
         if (actor->hands->off_hand == SELECTED_ITEM) {
             /* Preserve the original game's main-hand cleanup call. */
-            visit_chained_owner_actions(actor->hands->main_hand, 0x3eb);
+            run_tag_items(actor->hands->main_hand, 0x3eb);
             actor->hands->off_hand = 0;
         }
 
@@ -239,7 +239,7 @@ calculate_value:
         }
 
         increment += item_value / 500;
-        place_map_object(actor->row, actor->column, SELECTED_ITEM);
+        place_on_map(actor->row, actor->column, SELECTED_ITEM);
         remove_actor_record(SELECTED_ITEM, 1);
         write_message_line(sacrifice_vanished);
         if (item_value < 40) {
@@ -258,7 +258,7 @@ sacrifice_done:
     }
 
 finished:
-    actor->stored_moves += actor_minimum_value(actor) * 3;
+    actor->stored_moves += pace_after_effects(actor) * 3;
 #undef SELECTED_ITEM
     return 1;
 }

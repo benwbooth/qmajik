@@ -53,7 +53,7 @@ extern int random_below(int limit);
 extern int play_sound_effect(int effect);
 extern int write_message_line(char far *message);
 extern void draw_level(struct advancement_actor far *actor);
-extern void process_all_stages(struct advancement_actor far *actor);
+extern void refresh_creature_panel(struct advancement_actor far *actor);
 
 #ifdef QMAJIK_NATIVE_DATA_C0F48
 #define advancement_message_1 ((char near *)&nd004 + 16871)
@@ -174,7 +174,7 @@ int advance_actor_level(struct advancement_actor far *actor)
             }
 
             draw_level(actor);
-            process_all_stages(actor);
+            refresh_creature_panel(actor);
         } else {
             done = 1;
         }

@@ -16,8 +16,8 @@ typedef struct radial_cell radial_row[50];
     (*(radial_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 extern int rand(void);
 extern int position_in_bounds(int row, int column);
-extern int mark_cell_six();
-extern int set_cell_kind();
+extern int reset_square();
+extern int set_square_kind();
 
 /* Blast a circle around a point (MAJIK+0x083A2; the shims'
    blast_circle, the mapall TU's carve_disk_with_pillars). Two passes
@@ -30,7 +30,7 @@ extern int set_cell_kind();
    rewrites that inner circle carved (kind 8, bound exclusive: the two
    passes really do disagree, as the original does). What is seen is
    always at least as wide as what is rewritten. */
-int update_radial_terrain(int center_row, int center_column)
+int blast_circle(int center_row, int center_column)
 {
     int radius;
     int hit_something;
@@ -48,7 +48,7 @@ int update_radial_terrain(int center_row, int center_column)
                     if (radial_map[center_row + row_delta]
                                   [center_column + column_delta].terrain == 2)
                         hit_something = 1;
-                    mark_cell_six(center_row + row_delta,
+                    reset_square(center_row + row_delta,
                                           center_column + column_delta, 0);
                 }
                 if (position_in_bounds(center_row - row_delta,
@@ -56,7 +56,7 @@ int update_radial_terrain(int center_row, int center_column)
                     if (radial_map[center_row - row_delta]
                                   [center_column + column_delta].terrain == 2)
                         hit_something = 1;
-                    mark_cell_six(center_row - row_delta,
+                    reset_square(center_row - row_delta,
                                           center_column + column_delta, 0);
                 }
                 if (position_in_bounds(center_row + row_delta,
@@ -64,7 +64,7 @@ int update_radial_terrain(int center_row, int center_column)
                     if (radial_map[center_row + row_delta]
                                   [center_column - column_delta].terrain == 2)
                         hit_something = 1;
-                    mark_cell_six(center_row + row_delta,
+                    reset_square(center_row + row_delta,
                                           center_column - column_delta, 0);
                 }
                 if (position_in_bounds(center_row - row_delta,
@@ -72,7 +72,7 @@ int update_radial_terrain(int center_row, int center_column)
                     if (radial_map[center_row - row_delta]
                                   [center_column - column_delta].terrain == 2)
                         hit_something = 1;
-                    mark_cell_six(center_row - row_delta,
+                    reset_square(center_row - row_delta,
                                           center_column - column_delta, 0);
                 }
             }
@@ -90,19 +90,19 @@ int update_radial_terrain(int center_row, int center_column)
                 radius * radius) {
                 if (position_in_bounds(center_row + row_delta,
                                           center_column + column_delta))
-                    set_cell_kind(center_row + row_delta,
+                    set_square_kind(center_row + row_delta,
                                          center_column + column_delta, 8, 0);
                 if (position_in_bounds(center_row - row_delta,
                                           center_column + column_delta))
-                    set_cell_kind(center_row - row_delta,
+                    set_square_kind(center_row - row_delta,
                                          center_column + column_delta, 8, 0);
                 if (position_in_bounds(center_row + row_delta,
                                           center_column - column_delta))
-                    set_cell_kind(center_row + row_delta,
+                    set_square_kind(center_row + row_delta,
                                          center_column - column_delta, 8, 0);
                 if (position_in_bounds(center_row - row_delta,
                                           center_column - column_delta))
-                    set_cell_kind(center_row - row_delta,
+                    set_square_kind(center_row - row_delta,
                                          center_column - column_delta, 8, 0);
             }
         }

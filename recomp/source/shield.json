@@ -20,7 +20,7 @@
           "meaning": "linker-selected reference to _find_shield_effect",
           "mz_relocation": true,
           "public_offset": 74,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 735453846,
@@ -273,7 +273,7 @@
           "meaning": "linker-selected reference to _allocate_shield_effect",
           "mz_relocation": true,
           "public_offset": 455,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 218177035,

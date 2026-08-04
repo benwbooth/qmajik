@@ -50,9 +50,9 @@ struct split_shared_state {
     void far *hero;                       /* +0x143 the hero pointer */
 };
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 #define split_definitions \
-    ((struct split_definition far *)(&type_data_tail - 4257U))
+    ((struct split_definition far *)(&master_variant_table_end - 4257U))
 #define shared_split_state \
     (*(struct split_shared_state far *)QMAJIK_GAME_DATA_BASE)
 
@@ -75,11 +75,11 @@ int split_source_records(struct split_source far *source,
             split_definitions[source_kind & 0x7fff].divisor;
 
     if (source_kind == 0x804f)
-        record = create_word_record(0x803e, 0, source->amount, 0, 0);
+        record = make_record(0x803e, 0, source->amount, 0, 0);
     else if (source_kind == 0x8051)
-        record = create_word_record(0x803d, 0, source->amount, 0, 0);
+        record = make_record(0x803d, 0, source->amount, 0, 0);
     else
-        record = create_word_record(0x803f, 0, source->amount, 0, 0);
+        record = make_record(0x803f, 0, source->amount, 0, 0);
 
     apply_bounded_area(record, count, row, column);
     record->amount = source->amount / 2 + 1;
@@ -96,7 +96,7 @@ int split_source_records(struct split_source far *source,
         apply_bounded_area(record, count / 2 + 1, row, column);
     }
 
-    recycle_node_chain(record);
+    free_record_chain(record);
     refresh_actor_view_edges(shared_split_state.hero);
     return 1;
 }

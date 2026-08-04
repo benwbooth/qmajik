@@ -102,9 +102,9 @@ struct name_entry {
     unsigned char rank;
 };
 
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int random_below(int upper);
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 extern char far *strcpy(char far *destination, char far *source);
 extern char far *strcat(char far *destination, char far *source);
 extern int write_message_line(char far *message);
@@ -152,7 +152,7 @@ char secondary_actor_text[] = ", ";
    the one its temperament selects. */
 void far *choose_related_record(struct related_owner far *owner)
 {
-    if (find_record_by_key_8(owner->effects, 0x43d) != 0)
+    if (find_record_by_kind(owner->effects, 0x43d) != 0)
         return related_choices[random_below(9) - 1];
     return related_choices[owner->temperament];
 }
@@ -170,15 +170,15 @@ char far *describe_related_owner(struct related_owner far *owner)
     struct subtype_definition far *definitions;
     struct related_record far *record;
 
-    if ((record = find_record_by_key_8(owner->effects, 0x95)) != 0) {
+    if ((record = find_record_by_kind(owner->effects, 0x95)) != 0) {
         strcpy(description_buffer, special_record_names[record->magnitude]);
         goto finished;
     }
 
-    if ((record = find_record_by_key_8(owner->effects, 0x43d)) != 0) {
-        if (find_record_by_key_8(current_actor->effects, 0x39) != 0) {
+    if ((record = find_record_by_kind(owner->effects, 0x43d)) != 0) {
+        if (find_record_by_kind(current_actor->effects, 0x39) != 0) {
             write_message_line(related_alert_text);
-            remove_actor_effect_chain(owner, record);
+            detach_and_free_effect(owner, record);
             map_grid[owner->row].cells[owner->column].attributes |= 1;
 
             switch (owner->kind_index) {
@@ -205,7 +205,7 @@ char far *describe_related_owner(struct related_owner far *owner)
     }
 
     strcpy(description_buffer, related_prefix_text);
-    record = find_record_by_key_8(owner->effects, 0x1c);
+    record = find_record_by_kind(owner->effects, 0x1c);
     while (record != 0) {
         definitions = category_indices[owner->kind_index].definitions;
         if (record->magnitude != 0x1b)
@@ -218,14 +218,14 @@ char far *describe_related_owner(struct related_owner far *owner)
             strcat(description_buffer, name_entries[record->magnitude].name);
         strcat(description_buffer, related_separator_text);
         record = record->next;
-        record = find_record_by_key_8(record, 0x1c);
+        record = find_record_by_kind(record, 0x1c);
     }
 
     definitions = category_indices[owner->kind_index].definitions;
     strcat(description_buffer, definitions[owner->variant].name);
 
     if (secondary_actor != 0 &&
-        find_record_by_key_8(secondary_actor->effects, 0x39) != 0) {
+        find_record_by_kind(secondary_actor->effects, 0x39) != 0) {
         strcat(description_buffer, secondary_actor_text);
         strcat(description_buffer,
                     (char far *)choose_related_record(owner));

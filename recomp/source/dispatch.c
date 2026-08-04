@@ -65,10 +65,10 @@ typedef int (far *effect_handler)(int record_offset, int record_segment,
                                   int value);
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define effect_handlers \
-    ((effect_handler far *)(&type_data_tail + 1584U))
+    ((effect_handler far *)(&master_variant_table_end + 1584U))
 #endif
 typedef int (far *kind_handler)(void far *context,
                                 struct kind_node far *node);
@@ -85,7 +85,7 @@ kind_handler kind_handlers[1];
 #define dispatch_shared \
     (*(struct dispatch_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern int play_sound_effect(int mode);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int random_below(int limit);
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
@@ -106,7 +106,7 @@ int dispatch_kind_descriptor(void far *ignored_argument,
    letting each one's handler adjust the running value; the two leading
    words — a far record pointer split in half — pass through untouched.
    Plays sound-effect mode 4 first and adds a final 1d2 to the total. */
-int dispatch_linked_effects(int record_offset, int record_segment,
+int run_to_hit_handlers(int record_offset, int record_segment,
                             struct effect_owner far *owner, int value)
 {
     struct effect_record far *effect;
@@ -116,7 +116,7 @@ int dispatch_linked_effects(int record_offset, int record_segment,
     play_sound_effect(4);
     effect = owner->effects;
     while (effect != 0) {
-        effect = find_record_by_key_8(effect, 0x408);
+        effect = find_record_by_kind(effect, 0x408);
         if (effect == 0)
             break;
         if (effect->handler != 0)

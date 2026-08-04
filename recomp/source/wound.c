@@ -86,7 +86,7 @@ char wound_blocked_player_message[] = "fortunately you can breathe liquids!";
    hit points unless a kind-0x5d effect lets the actor breathe liquids,
    and going below zero drowns it.  Observer messages are shown when
    the hero has a straight path to the victim. */
-int apply_escalating_wound(struct wound_actor far *actor,
+int apply_pool_immersion(struct wound_actor far *actor,
                            struct wound_source far *source)
 {
     if (current_actor == actor) {
@@ -109,13 +109,13 @@ int apply_escalating_wound(struct wound_actor far *actor,
         if (current_actor == actor)
             write_message_line(wound_two_message);
 
-        actor->stored_moves += actor_minimum_value(actor) / 2 + 1;
+        actor->stored_moves += pace_after_effects(actor) / 2 + 1;
         if (random_below(100) >
             total_actor_effect(actor, 0x41e,
                                actor->stats->resistance) * 2) {
             if (current_actor == actor) {
                 write_message_line(wound_two_player_message);
-            } else if (path_reaches_coordinate(current_actor, actor->row,
+            } else if (can_see_coordinate(current_actor, actor->row,
                                                actor->column) != 0) {
                 strcpy(wound_message_buffer,
                        (char far *)wound_subject_prefix);
@@ -131,7 +131,7 @@ int apply_escalating_wound(struct wound_actor far *actor,
     default:
         if (current_actor == actor) {
             write_message_line(wound_large_player_message);
-        } else if (path_reaches_coordinate(current_actor, actor->row,
+        } else if (can_see_coordinate(current_actor, actor->row,
                                            actor->column) != 0) {
             strcpy(wound_message_buffer,
                    (char far *)wound_subject_prefix);
@@ -140,13 +140,13 @@ int apply_escalating_wound(struct wound_actor far *actor,
             write_message_line(wound_message_buffer);
         }
 
-        actor->stored_moves += actor_minimum_value(actor);
-        if (find_record_by_key_8(actor->effects, 0x5d) == 0) {
+        actor->stored_moves += pace_after_effects(actor);
+        if (find_record_by_kind(actor->effects, 0x5d) == 0) {
             actor->stats->health -= source->magnitude / 3 + 1;
             if (actor->stats->health < 0) {
                 if (current_actor == actor) {
                     write_message_line(wound_death_player_message);
-                } else if (path_reaches_coordinate(current_actor, actor->row,
+                } else if (can_see_coordinate(current_actor, actor->row,
                                                    actor->column) != 0) {
                     strcpy(wound_message_buffer,
                            (char far *)wound_subject_prefix);

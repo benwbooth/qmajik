@@ -81,8 +81,8 @@ struct fear_shared_state {
     struct fear_actor far *hero;        /* +0x143: the hero (player) pointer */
 };
 
-extern void far *find_record_by_key_8();
-extern int remove_actor_effect_chain();
+extern void far *find_record_by_kind();
+extern int detach_and_free_effect();
 extern int write_message_line();
 #define shared_fear_state \
     (*(struct fear_shared_state far *)QMAJIK_GAME_DATA_BASE)
@@ -91,7 +91,7 @@ extern int random_below();
 extern long find_visible_actor();
 extern int strcpy();
 extern int strcat();
-extern void far *create_at_head_8();
+extern void far *prepend_effect_record();
 extern int create_event_record();
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern void start_actor_fleeing();
@@ -116,12 +116,12 @@ int reduce_fear(struct fear_owner far *owner, struct fear_record far *item)
     struct fear_record far *record;
     int remaining = item->amount;
 
-    record = find_record_by_key_8(owner->effects, 0x38);
+    record = find_record_by_kind(owner->effects, 0x38);
     while (record != 0 && remaining > 0) {
         remaining = remaining - record->amount;
         if (remaining >= 0) {
-            remove_actor_effect_chain(owner, record);
-            record = find_record_by_key_8(owner->effects, 0x38);
+            detach_and_free_effect(owner, record);
+            record = find_record_by_kind(owner->effects, 0x38);
         }
         else
             record->amount -= item->amount;
@@ -171,7 +171,7 @@ int apply_fear(struct fear_actor far *actor,
     register int total;
 
     if (resist_fear(actor, 0) == 0) {
-        fear = create_at_head_8(actor, 0x38, 0, source->amount, 0, 0);
+        fear = prepend_effect_record(actor, 0x38, 0, source->amount, 0, 0);
         create_event_record(0, actor, 0, 0, fear,
                             source->amount * 3, 0x8e, 0);
 
@@ -189,7 +189,7 @@ int apply_fear(struct fear_actor far *actor,
 
         total = count_effect_amount(actor, 0x38);
         if (total > 0x4b) {
-            if ((fear = find_record_by_key_8(actor->effects, 0xa9)) == 0)
+            if ((fear = find_record_by_kind(actor->effects, 0xa9)) == 0)
                 start_actor_fleeing(actor, source);
         }
     } else if (shared_fear_state.hero == actor) {

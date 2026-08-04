@@ -46,8 +46,8 @@ extern int __abs__(int value);
 extern int random_below(int limit);
 extern int direction_from_delta(int row_delta, int column_delta);
 extern int object_attempt_step();
-extern int remove_actor_effect_chain();
-extern void far *create_at_head_8();
+extern int detach_and_free_effect();
+extern void far *prepend_effect_record();
 #ifdef QMAJIK_MOVE_TRANSLATION_UNIT
 #define update_linked_actor_wandering(actor, action)                    \
     update_actor_wandering(                                             \
@@ -79,13 +79,13 @@ int move_toward_linked_actor(struct linked_move_actor far *actor,
     delta_row = actor->quarry->row - actor->row;
     delta_column = actor->quarry->column - actor->column;
     if (__abs__(delta_row) <= 1 && __abs__(delta_column) <= 1) {
-        remove_actor_effect_chain(actor, action);
+        detach_and_free_effect(actor, action);
         actor->stored_moves++;
         goto movement_finished;
     }
 
     if (random_below(100) < 34)
-        remove_actor_effect_chain(actor, action);
+        detach_and_free_effect(actor, action);
 
     direction = direction_from_delta(delta_row, delta_column);
     result = object_attempt_step(actor, direction);
@@ -139,7 +139,7 @@ int move_toward_linked_actor(struct linked_move_actor far *actor,
     }
 
     if (result == 0) {
-        action = create_at_head_8(
+        action = prepend_effect_record(
             actor, 0x1a, 0, random_below(9), 0x414, 0xa5);
         update_linked_actor_wandering(actor, action);
     }

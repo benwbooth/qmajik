@@ -74,7 +74,7 @@
           "meaning": "linker-selected reference to _release_chain_record",
           "mz_relocation": true,
           "public_offset": 364,
-          "target_name": "_recycle_node_chain"
+          "target_name": "_free_record_chain"
         },
         {
           "executable_value_le": 16471,

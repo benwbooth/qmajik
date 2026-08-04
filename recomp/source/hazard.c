@@ -89,8 +89,8 @@ struct shared_actor_record {
 #define shared_actor_state \
     (*(struct shared_actor_record far *)QMAJIK_GAME_DATA_BASE)
 extern int play_sound_effect();
-extern int visit_chained_owner_actions();
-extern void far * find_record_by_key_8();
+extern int run_tag_items();
+extern void far * find_record_by_kind();
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern void far * destroy_actor();
 #else
@@ -108,9 +108,9 @@ int apply_position_damage(struct actor_record far *actor,
     struct effect_record far *effect;
 
     play_sound_effect(2);
-    visit_chained_owner_actions(obstacle, 0x405);
+    run_tag_items(obstacle, 0x405);
     /* kind 0x0b: the in-flight effect */
-    if ((effect = find_record_by_key_8(actor->effects, 0x0b)) != 0) {
+    if ((effect = find_record_by_kind(actor->effects, 0x0b)) != 0) {
         actor->stats->hit_points -=
             (int)((unsigned int)actor->shield * effect->magnitude) / 1000;
     }

@@ -14,7 +14,7 @@ int release_pointer_bundle(void far * far *bundle)
     if (bundle != 0) {
         cursor = bundle;
         for (index = 0; index < 16; ++index) {
-            release_pooled_chain(*cursor);
+            release_item_chain(*cursor);
             ++cursor;
         }
         if (saved_bundle_count < 99) {
@@ -42,15 +42,15 @@ struct pooled_node {
 };
 
 #ifndef QMAJIK_C337_STATE_DEFINED
-struct pooled_node far *pooled_node_head;
-int pooled_node_count;
+struct pooled_node far *released_item_head;
+int released_item_count;
 #endif
 
 /* Release a chain of 24-byte item/owner records: recycle each one's
    effect chain, mark it released (flags word 0x80) and push it onto
    the released-owner list at 0x5_157C (catalog 2).  A chain whose
    head is already marked is left alone. */
-int release_pooled_chain(struct pooled_node far *node)
+int release_item_chain(struct pooled_node far *node)
 {
     struct pooled_node far *next;
 
@@ -58,15 +58,15 @@ int release_pooled_chain(struct pooled_node far *node)
         return 0;
     while (node != 0) {
         next = node->next;
-        recycle_node_chain(node->effects);
+        free_record_chain(node->effects);
         node->effects = 0;
         node->flags = 0x80;
-        node->next = pooled_node_head;
-        if (pooled_node_head != 0)
-            pooled_node_head->previous = node;
-        pooled_node_head = node;
+        node->next = released_item_head;
+        if (released_item_head != 0)
+            released_item_head->previous = node;
+        released_item_head = node;
         node->previous = 0;
-        ++pooled_node_count;
+        ++released_item_count;
         node = next;
     }
     return 0;

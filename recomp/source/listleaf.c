@@ -13,7 +13,7 @@ struct list_record {
 
 /* FIND_BY_KIND (MAJIK+0x6818): first record in the chain whose kind
    word matches, or null. */
-void far *find_record_by_key_8(struct list_record far *record,
+void far *find_record_by_kind(struct list_record far *record,
                                              int kind)
 {
     struct list_record far *current;
@@ -30,7 +30,7 @@ void far *find_record_by_key_8(struct list_record far *record,
 }
 
 /* Find-by-tag: first record in the chain whose tag matches, or null. */
-void far *find_record_by_key_14(struct list_record far *record,
+void far *find_record_by_tag(struct list_record far *record,
                                               int tag)
 {
     struct list_record far *current;

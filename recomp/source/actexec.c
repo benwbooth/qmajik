@@ -93,7 +93,7 @@ extern int walk_visible_coordinate_line();
 extern void apply_action_item(struct action_item far *item, int amount,
                               int row, int column);
 #endif
-extern int actor_minimum_value();
+extern int pace_after_effects();
 extern int write_message_line(char far *message);
 
 /* Execute a selected action: resolve the target square, walk the
@@ -169,6 +169,6 @@ int execute_selected_action(struct action_actor far *actor,
     }
 
     if (action_focus_actor != actor)
-        actor->stored_moves += actor_minimum_value(actor);
+        actor->stored_moves += pace_after_effects(actor);
     return 1;
 }

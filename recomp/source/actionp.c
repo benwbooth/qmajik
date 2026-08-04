@@ -84,13 +84,13 @@ struct pickup_definition {
     unsigned int rank_flags;    /* +0x09 */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern unsigned char nd003a;
 extern char far shared_message_buffer[];
 #define pickup_map \
     (*(pickup_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 #define special_object_lists \
-    (*(struct pickup_object far * far * far *)&actor_detach_error)
+    (*(struct pickup_object far * far * far *)&floor_list_table)
 #define definition_groups \
     ((struct pickup_definition far * far *) \
          (&nd003a + 16765U))
@@ -100,24 +100,24 @@ extern unsigned char far nd005;
 #define object_selection_state (*(int far *)(&nd005 + 24))
 
 extern int write_message_line(char far *message);
-extern int path_reaches_coordinate(void far *actor, int row, int column);
+extern int can_see_coordinate(void far *actor, int row, int column);
 extern int random_below(int upper);
 extern int clear_screen_entries(void);
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern void far *select_menu_list_record(char far *prompt, int silent);
-extern int visit_action_nodes(void far *records, int kind, void far *owner);
+extern int any_effect_handles(void far *records, int kind, void far *owner);
 extern int play_sound_effect(int effect);
 extern int detach_object_chain(void far *record);
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern char far *format_item_display_name(void far *item);
-extern int visit_chained_owner_actions(void far *owner, int kind);
+extern int run_tag_items(void far *owner, int kind);
 extern int insert_inventory_chain(struct pickup_actor far *actor,
                                   struct pickup_object far *object);
 extern int walk_mutating_effects(struct pickup_object far *object,
                                  int wanted_kind);
-extern int actor_minimum_value(void far *actor);
+extern int pace_after_effects(void far *actor);
 
 #ifdef QMAJIK_NATIVE_DATA_C172
 #define pickup_no_hands ((char near *)&nd006 + 2191)
@@ -185,7 +185,7 @@ int action_p(struct pickup_actor far *actor)
         write_message_line(pickup_levitated);
         goto failed;
     }
-    if (path_reaches_coordinate(actor, actor->row, actor->column) == 0 &&
+    if (can_see_coordinate(actor, actor->row, actor->column) == 0 &&
         random_below(20) < 16) {
         write_message_line(pickup_grope);
         goto succeeded;
@@ -201,13 +201,13 @@ int action_p(struct pickup_actor far *actor)
         goto failed;
     }
     if (selected->next != 0 ||
-        find_record_by_key_8(selected->effects, 0x55) != 0) {
+        find_record_by_kind(selected->effects, 0x55) != 0) {
         count = 0;
         cursor = selected;
         goto scan_condition;
 
 scan_body:
-        if (find_record_by_key_8(cursor->effects, 0x55) != 0) {
+        if (find_record_by_kind(cursor->effects, 0x55) != 0) {
             while ((cursor->flags & 1) != 0)
                 cursor = cursor->next;
         } else {
@@ -217,7 +217,7 @@ scan_body:
             definition = &definition_groups[cursor->item_class][cursor->kind];
             descriptor = &definition->descriptors[cursor->variant];
             if ((descriptor->flags & 0x8000) != 0 &&
-                find_record_by_key_8(cursor->effects, 0x54) != 0) {
+                find_record_by_kind(cursor->effects, 0x54) != 0) {
                 cursor = cursor->next;
                 while (cursor != 0) {
                     if ((cursor->flags & 0x10) == 0)
@@ -253,7 +253,7 @@ failed:
         return 0;
     }
 
-    visit_action_nodes(selected->effects, 0x3fd, selected);
+    any_effect_handles(selected->effects, 0x3fd, selected);
     play_sound_effect(0);
     detach_object_chain(selected);
     put_in_inventory = 0;
@@ -300,7 +300,7 @@ hands_done:
     if (put_in_inventory != 0) {
         selected->row = actor->row;
         selected->column = actor->column;
-        visit_chained_owner_actions(selected, 0x3f0);
+        run_tag_items(selected, 0x3f0);
         if (insert_inventory_chain(actor, selected) != 0)
             goto succeeded;
         strcpy(message_buffer, pickup_pack_prefix);
@@ -313,12 +313,12 @@ hands_done:
         strcpy(message_buffer, pickup_prefix);
         strcat(message_buffer, format_item_display_name(selected));
         write_message_line(message_buffer);
-        visit_chained_owner_actions(selected, 0x3f0);
+        run_tag_items(selected, 0x3f0);
         walk_mutating_effects(selected, 0x3ec);
     }
 
 succeeded:
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 }
 

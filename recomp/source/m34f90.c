@@ -46,11 +46,11 @@ struct targeted_record_34f90 {
 };
 
 extern int total_actor_effect();
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 
 /* Effective "seeing" score: effect 0x410 totalled over the stats byte
    at +0x1a; sight.c turns 100 minus this into its notice threshold. */
-int evaluate_record_target(struct targeted_record_34f90 far *record)
+int effective_seeing(struct targeted_record_34f90 far *record)
 {
     register int answer;
 
@@ -76,16 +76,16 @@ struct effect_owner_34f90 {
 typedef int (far *effect_handler_34f90)(
     int first, int second, struct effect_record_34f90 far *effect, int value);
 
-extern unsigned char type_data_tail;
-/* The handler table at 0x4_E121 (type_data_tail + 1584). */
+extern unsigned char master_variant_table_end;
+/* The handler table at 0x4_E121 (master_variant_table_end + 1584). */
 #define effect_handlers \
-    ((effect_handler_34f90 *)(&type_data_tail + 1584U))
+    ((effect_handler_34f90 *)(&master_variant_table_end + 1584U))
 extern void play_sound_effect(int mode);
 extern int random_below(int limit);
 
 /* Let every kind-0x408 record on the owner's effect chain run its
    handler over the running value, then add a 1..2 roll (3 minus a d2). */
-int dispatch_linked_effects(int first, int second,
+int run_to_hit_handlers(int first, int second,
                             struct effect_owner_34f90 far *owner, int value)
 {
     struct effect_record_34f90 far *effect;
@@ -95,7 +95,7 @@ int dispatch_linked_effects(int first, int second,
     play_sound_effect(4);
     effect = owner->effects;
     while (effect != 0) {
-        effect = (struct effect_record_34f90 far *)find_record_by_key_8(
+        effect = (struct effect_record_34f90 far *)find_record_by_kind(
             effect, 0x408);
         if (effect == 0)
             break;

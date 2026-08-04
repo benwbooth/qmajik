@@ -73,13 +73,13 @@ extern unsigned char nd003a;
 extern int inventory_items_match(struct inv_item far *incoming,
                                  struct inv_item far *existing);
 #endif
-extern void far *find_record_by_key_8();
-extern struct inv_record far *add_actor_record(
+extern void far *find_record_by_kind();
+extern struct inv_record far *attach_item_effect(
     struct inv_item far *owner, int kind, int strength, int magnitude,
     int tag, int handler);
-extern int release_pooled_chain();
+extern int release_item_chain();
 extern int write_message_line(char far *message);
-extern int visit_chained_owner_actions();
+extern int run_tag_items();
 extern void add_object_chain_to_cell(int actor_row, int actor_column,
                                     struct inv_item far *item);
 extern int detach_and_free_object_run();
@@ -125,24 +125,24 @@ struct inv_item far *item;
                     scan = scan->next;
             }
             else {
-                if ((existing_quantity = find_record_by_key_8(
+                if ((existing_quantity = find_record_by_kind(
                          scan->effects, 10)) == 0) {
-                    if ((source_quantity = find_record_by_key_8(
+                    if ((source_quantity = find_record_by_kind(
                              item->effects, 10)) == 0)
-                        existing_quantity = add_actor_record(
+                        existing_quantity = attach_item_effect(
                             scan, 10, 0, 2, 0, 0);
                     else
-                        existing_quantity = add_actor_record(
+                        existing_quantity = attach_item_effect(
                             scan, 10, 0, source_quantity->amount + 1, 0, 0);
                 }
                 else {
-                    if ((source_quantity = find_record_by_key_8(
+                    if ((source_quantity = find_record_by_kind(
                              item->effects, 10)) == 0)
                         existing_quantity->amount++;
                     else
                         existing_quantity->amount += source_quantity->amount;
                 }
-                release_pooled_chain(item);
+                release_item_chain(item);
                 goto inventory_finished;
             }
         }
@@ -153,7 +153,7 @@ struct inv_item far *item;
     while (scan != 0) {
         if (count > 49) {
             write_message_line(inventory_overflow_message);
-            visit_chained_owner_actions(item, 0x3ee);
+            run_tag_items(item, 0x3ee);
             add_object_chain_to_cell(actor->row, actor->column, item);
             return 1;
         }
@@ -171,14 +171,14 @@ struct inv_item far *item;
         actor->pack->previous = tail;
         tail->next = actor->pack;
     }
-    visit_chained_owner_actions(item, 0x3ee);
+    run_tag_items(item, 0x3ee);
     actor->pack = item;
     item->row = 0;
     item->column = 0;
     for (;;) {
-        if ((existing_quantity = find_record_by_key_8(
+        if ((existing_quantity = find_record_by_kind(
                  item->effects, 0x8010)) == 0) {
-            if ((existing_quantity = find_record_by_key_8(
+            if ((existing_quantity = find_record_by_kind(
                      item->effects, 0x8011)) == 0)
                 goto inventory_finished;
         }

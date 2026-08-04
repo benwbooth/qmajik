@@ -685,10 +685,10 @@
         },
         {
           "executable_value_le": 225693,
-          "meaning": "linker-selected reference to _finish_graphics_text_layout",
+          "meaning": "linker-selected reference to _draw_layered_viewport_border",
           "mz_relocation": false,
           "public_offset": 316,
-          "target_name": "_finish_graphics_text_layout"
+          "target_name": "_draw_layered_viewport_border"
         }
       ],
       "image_offset": 229233,

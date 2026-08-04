@@ -97,14 +97,14 @@
           "meaning": "linker-selected reference to _teleport_screen",
           "mz_relocation": true,
           "public_offset": 151,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 2467,
           "meaning": "linker-selected reference to _teleport_screen",
           "mz_relocation": false,
           "public_offset": 158,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 16471,
@@ -125,14 +125,14 @@
           "meaning": "linker-selected reference to _teleport_screen",
           "mz_relocation": true,
           "public_offset": 175,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 2443,
           "meaning": "linker-selected reference to _teleport_screen",
           "mz_relocation": false,
           "public_offset": 182,
-          "target_name": "_display_mode"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 4550,

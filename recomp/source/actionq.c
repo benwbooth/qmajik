@@ -6,7 +6,7 @@
 struct quaff_effect {
     struct quaff_effect far *next;
     struct quaff_effect far *previous;
-    unsigned int kind;              /* +0x08 searched by find_record_by_key_8 */
+    unsigned int kind;              /* +0x08 searched by find_record_by_kind */
     unsigned int handler;           /* +0x0a */
     unsigned int flags;             /* +0x0c */
     unsigned int tag;               /* +0x0e */
@@ -96,13 +96,13 @@ struct quaff_kind_entry {
     char bytes[11];
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern unsigned char nd003a;
 #define special_shared \
     (*(struct quaff_shared_state far *)QMAJIK_GAME_DATA_BASE)
 /* The floor lists at 0x4_0ACA. */
 #define special_object_lists \
-    (*(struct quaff_item far * far * far *)&actor_detach_error)
+    (*(struct quaff_item far * far * far *)&floor_list_table)
 /* Per-class kind-table pointers (the class-table region at 0x4_4C67). */
 #define quaff_class_tables \
     ((struct quaff_kind_entry far * far *)(&nd003a + 16765U))
@@ -117,7 +117,7 @@ extern unsigned char far nd005;
 #define action_blocked_message (*(char far * far *)(&nd005 + 20))
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern unsigned int read_key_code(void);
 extern int activate_special_object(struct quaff_actor far *actor);
 extern int clear_screen_entries(void);
@@ -134,9 +134,9 @@ extern int place_current_linked_target(struct quaff_actor far *actor);
 #endif
 extern int unlink_actor_node(struct quaff_actor far *actor,
                              struct quaff_item far *item);
-extern int visit_chained_owner_actions(struct quaff_item far *item,
+extern int run_tag_items(struct quaff_item far *item,
                                        int wanted_tag);
-extern int release_pooled_chain(struct quaff_item far *item);
+extern int release_item_chain(struct quaff_item far *item);
 #ifndef QMAJIK_MOVE_TRANSLATION_UNIT
 #ifndef QMAJIK_MOVE_TRANSLATION_UNIT
 extern void copy_text(char far *buffer, char far *text);
@@ -145,7 +145,7 @@ extern void append_text(char far *buffer, char far *text);
 #endif
 extern char far *format_item_display_name(struct quaff_item far *item);
 extern int write_message_line(char far *text);
-extern int actor_minimum_value();
+extern int pace_after_effects();
 
 #ifdef QMAJIK_NATIVE_DATA_C1BBC
 #define quaff_confused ((char near *)&nd007 + 910)
@@ -181,7 +181,7 @@ int action_q(struct quaff_actor far *actor)
     if (special_shared.hero == actor &&
         (actor->modes & 4) != 0) {
         write_message_line(action_blocked_message);
-    } else if (find_record_by_key_8(actor->effects, 0x89) != 0) {
+    } else if (find_record_by_kind(actor->effects, 0x89) != 0) {
         write_message_line(quaff_confused);
     } else {
         item = special_object_lists[
@@ -207,7 +207,7 @@ int action_q(struct quaff_actor far *actor)
                     append_text(message_buffer,
                                 format_item_display_name(item));
                     write_message_line(message_buffer);
-                    record = find_record_by_key_8(item->effects, 10);
+                    record = find_record_by_kind(item->effects, 10);
                     item->row = actor->row;
                     item->column = actor->column;
                     if (record == 0 || record->quantity == 1) {
@@ -226,14 +226,14 @@ int action_q(struct quaff_actor far *actor)
                             actor->hands->right_hand = 0;
                         if (actor->hands->left_hand == item)
                             actor->hands->left_hand = 0;
-                        visit_chained_owner_actions(item, 0x41c);
-                        release_pooled_chain(item);
+                        run_tag_items(item, 0x41c);
+                        release_item_chain(item);
                     } else {
                         --record->quantity;
-                        visit_chained_owner_actions(item, 0x41c);
+                        run_tag_items(item, 0x41c);
                     }
 quaff_succeeded:
-                    actor->stored_moves += actor_minimum_value(actor);
+                    actor->stored_moves += pace_after_effects(actor);
                     return 1;
                 }
                 write_message_line(quaff_nothing);

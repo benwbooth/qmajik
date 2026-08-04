@@ -17,10 +17,10 @@
         },
         {
           "executable_value_le": 218173818,
-          "meaning": "linker-selected reference to _add_actor_record",
+          "meaning": "linker-selected reference to _attach_item_effect",
           "mz_relocation": true,
           "public_offset": 51,
-          "target_name": "_add_actor_record"
+          "target_name": "_attach_item_effect"
         },
         {
           "executable_value_le": 69019358,

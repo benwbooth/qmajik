@@ -1,12 +1,12 @@
 /* Title/information screen recovered from MAJIK.EXE. */
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
-extern int near resource_stride;
+extern int near message_x;
 extern int near text_colour;
-extern int near panel_rows;
-#define title_origin_x resource_stride
+extern int near char_height;
+#define title_origin_x message_x
 #define title_text_color text_colour
-#define title_line_height panel_rows
+#define title_line_height char_height
 #else
 int title_origin_x;
 int title_text_color;

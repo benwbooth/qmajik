@@ -96,7 +96,7 @@ extern unsigned char nd003a;
 extern char far shared_message_buffer[];
 #define attack_message_buffer shared_message_buffer
 
-extern int add_random_rolls(int first, int second, int third);
+extern int roll_dice_total(int first, int second, int third);
 extern int find_visible_actor(int first_row, int first_column,
                               int second_row, int second_column);
 extern int random_below(int upper);
@@ -104,9 +104,9 @@ extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern char far *describe_related_owner(struct attack_actor far *actor);
 extern void write_message_line(char far *message);
-extern void select_record_mode(struct attack_actor far *actor,
+extern void set_record_state(struct attack_actor far *actor,
                                int enabled);
-extern int actor_minimum_value(struct attack_actor far *actor);
+extern int pace_after_effects(struct attack_actor far *actor);
 
 char attack_message_start[] = "you ";
 char attack_hit_message[] = "hit the ";
@@ -136,8 +136,8 @@ int resolve_actor_attack(struct attack_actor far *attacker,
 
     play_sound_effect(4);
 
-    if (find_record_by_key_8(target->effects, 0x4b) != 0 ||
-        find_record_by_key_8(target->effects, 0x4a) != 0) {
+    if (find_record_by_kind(target->effects, 0x4b) != 0 ||
+        find_record_by_kind(target->effects, 0x4a) != 0) {
         chance = 91;
     } else {
         chance = total_actor_effect(attacker, 0x408,
@@ -150,7 +150,7 @@ int resolve_actor_attack(struct attack_actor far *attacker,
                     (attack_groups[item->item_class] + item->kind)->descriptors;
                 descriptor = descriptors + item->variant;
                 if ((descriptor->flags & 0x100) != 0)
-                    chance += add_random_rolls(
+                    chance += roll_dice_total(
                         descriptor->dice_base, descriptor->dice_count,
                         descriptor->dice_faces);
             }
@@ -163,7 +163,7 @@ int resolve_actor_attack(struct attack_actor far *attacker,
                     (attack_groups[item->item_class] + item->kind)->descriptors;
                 descriptor = descriptors + item->variant;
                 if ((descriptor->flags & 0x100) != 0)
-                    chance += add_random_rolls(
+                    chance += roll_dice_total(
                         descriptor->dice_base, descriptor->dice_count,
                         descriptor->dice_faces);
             }
@@ -181,7 +181,7 @@ int resolve_actor_attack(struct attack_actor far *attacker,
                                attacker->row, attacker->column) == 0)
             chance += 20;
 
-        if ((effect = find_record_by_key_8(target->effects, 0x8f)) != 0)
+        if ((effect = find_record_by_kind(target->effects, 0x8f)) != 0)
             chance -= effect->magnitude;
         if ((target->modes & 0x10) != 0)
             chance -= 10;
@@ -212,8 +212,8 @@ int resolve_actor_attack(struct attack_actor far *attacker,
         write_message_line(attack_message_buffer);
 
         if ((target->state_flags & 2) != 0) {
-            select_record_mode(target, 1);
-            target->action_count += actor_minimum_value(target) / 2 + 1;
+            set_record_state(target, 1);
+            target->action_count += pace_after_effects(target) / 2 + 1;
         }
     }
     target->quarry = attacker;

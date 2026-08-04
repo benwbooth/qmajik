@@ -19,16 +19,16 @@ struct source_node far *second_source_head;
 #define creature_chain_head \
     (*(char far *)(QMAJIK_GAME_DATA_BASE + 319U))
 extern void detach_actor_from_cell(void far *record);
-extern int link_source_record();
+extern int gather_square_records();
 extern void place_cell_payload();
-extern int link_source_pair();
+extern int place_near_actor();
 
 /* Empty the collected party slots into the transit lists: each record
    is unlinked from the live-creature chain, detached from its square,
    pushed onto second_source_head, and its holder records are drained
    into first_source_head (the holders-list address travels through the
-   row/column words of link_source_record's K&R interface). */
-int rebuild_source_lists(void)
+   row/column words of gather_square_records's K&R interface). */
+int detach_party_for_transit(void)
 {
     void far *record;
     register int index;
@@ -42,17 +42,17 @@ int rebuild_source_lists(void)
         unlink_node_from(&creature_chain_head, record);
         detach_actor_from_cell(record);
         prepend_node(&second_source_head, record);
-        link_source_record(&holders_head, &first_source_head, record);
+        gather_square_records(&holders_head, &first_source_head, record);
         record = source_records[index++];
     }
     return 0;
 }
 
 /* Replant the carried party: the first slot record lands on the given
-   square, the rest ring outward around it via link_source_pair, all
+   square, the rest ring outward around it via place_near_actor, all
    rejoin the live-creature chain, and the drained holder records are
    spliced back onto the front of the holders list. */
-int merge_source_lists(int row, int column)
+int replant_party(int row, int column)
 {
     struct source_node far *record;
     struct source_node far *cursor;
@@ -64,7 +64,7 @@ int merge_source_lists(int row, int column)
     goto append_record;
 
 link_record:
-    link_source_pair(source_records[0], record);
+    place_near_actor(source_records[0], record);
 
 append_record:
     prepend_node(&creature_chain_head, record);

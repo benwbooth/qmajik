@@ -10,7 +10,7 @@ struct menu_list_entry {
 };
 
 /* View of the display setup block at 0x5_1940 (catalog 12), anchored on
-   the video-class word the linker knows as display_mode. */
+   the video-class word the linker knows as video_class. */
 struct menu_list_screen {
     unsigned char setup_head[0x971];    /* glyph remap, layer table, view frame */
     int video_class;            /* 0x5_22b1: 0 CGA mono, 1 EGA/VGA, 2 CGA colour */
@@ -45,11 +45,11 @@ char far *menu_list_names[16];
 struct menu_list_entry menu_list_entries[16];
 #endif
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern char far shared_message_buffer[];
 #define menu_list_screen                                             \
     (*(struct menu_list_screen far *)                                \
-         ((unsigned char far *)&display_mode - 2417U))
+         ((unsigned char far *)&video_class - 2417U))
 #define menu_list_buffer shared_message_buffer
 /* DGROUP+0x60: the one-character string the key echo draws through. */
 #define menu_list_last_key \

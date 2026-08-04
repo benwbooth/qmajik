@@ -20,8 +20,8 @@ struct released_large_record {
 };
 
 #ifndef QMAJIK_C337_STATE_DEFINED
-struct released_large_record far *released_large_head;
-int released_large_count;
+struct released_large_record far *released_creature_head;
+int released_creature_count;
 #endif
 
 /* Release a creature record that is still live: recycle its effect
@@ -29,27 +29,27 @@ int released_large_count;
    clear the owner and quarry references, mark it no-longer-there
    (0x80) and push it onto the released-creature list.  The stats
    block stays attached for reuse. */
-int release_large_record(struct released_large_record far *record)
+int release_creature_record(struct released_large_record far *record)
 {
     struct released_large_record far *next;
 
     if (record != 0 && (record->state_flags & 0x80) == 0) {
         next = record->next;
-        release_pooled_chain(record->inventory);
+        release_item_chain(record->inventory);
         record->inventory = 0;
         release_pointer_bundle(record->slots);
         record->slots = 0;
-        recycle_node_chain(record->effects);
+        free_record_chain(record->effects);
         record->effects = 0;
         record->quarry = 0;
         record->owner = 0;
         record->state_flags = 0x80;
-        record->next = released_large_head;
-        if (released_large_head != 0)
-            released_large_head->previous = record;
-        released_large_head = record;
+        record->next = released_creature_head;
+        if (released_creature_head != 0)
+            released_creature_head->previous = record;
+        released_creature_head = record;
         record->previous = 0;
-        ++released_large_count;
+        ++released_creature_count;
         record = next;
     }
     return 0;

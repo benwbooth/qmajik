@@ -86,9 +86,9 @@ struct added_shared_state {
 };
 
 extern unsigned char nd001a;
-extern int far display_mode;
-extern int far display_value_09a1;
-extern int far display_value_09ad;
+extern int far video_class;
+extern int far second_colour;
+extern int far third_colour;
 #define added_shared \
     (*(struct added_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #ifdef QMAJIK_NATIVE_DATA_CELL
@@ -104,17 +104,17 @@ struct added_node far * far *added_field_groups;
 
 /* A square's pixel steps across/down (0x5_22CB / 0x5_22E3). */
 #define added_step_across \
-    (*(int far *)((unsigned char far *)&display_mode + 26U))
+    (*(int far *)((unsigned char far *)&video_class + 26U))
 #define added_step_down \
-    (*(int far *)((unsigned char far *)&display_mode + 50U))
-#define added_current_color display_value_09ad
-#define added_other_color display_value_09a1
+    (*(int far *)((unsigned char far *)&video_class + 50U))
+#define added_current_color third_colour
+#define added_other_color second_colour
 /* Far pointer to the creature-table-full message in nd001a's data. */
 #define added_group_error (*(char far * far *)(&nd001a + 42U))
 
 extern int report_cell_group_failure(char far *message);
-extern int visit_owner_actions(void far *actor, int kind);
-extern int visit_chained_owner_actions(void far *node, int kind);
+extern int run_tag_holder(void far *actor, int kind);
+extern int run_tag_items(void far *node, int kind);
 extern int find_visible_actor(int first_row, int first_column,
                               int second_row, int second_column);
 extern int position_is_in_view(int row, int column);
@@ -122,7 +122,7 @@ extern void putimage();
 extern void moveto();
 extern int random_below(int upper);
 extern void draw_game_text();
-extern void visit_action_nodes(void far *effects, int kind,
+extern void any_effect_handles(void far *effects, int kind,
                                struct added_actor far *actor);
 
 static char occupied_actor_group_error[] = "pm1";
@@ -160,19 +160,19 @@ int add_actor_to_cell(int row, int column,
 
     actor->column = (unsigned char)column;
     actor->row = (unsigned char)row;
-    visit_owner_actions(actor, 0x3f0);
+    run_tag_holder(actor, 0x3f0);
 
     if (actor->slots != 0) {
         if (actor->slots->next != 0) {
             actor->slots->next->row = (unsigned char)row;
             actor->slots->next->column = (unsigned char)column;
-            visit_chained_owner_actions(actor->slots->next, 0x3f0);
+            run_tag_items(actor->slots->next, 0x3f0);
         }
         if (actor->slots->previous != 0) {
             if (actor->slots->next != actor->slots->previous) {
                 actor->slots->previous->row = (unsigned char)row;
                 actor->slots->previous->column = (unsigned char)column;
-                visit_chained_owner_actions(actor->slots->previous,
+                run_tag_items(actor->slots->previous,
                                             0x3f0);
             }
         }
@@ -219,8 +219,8 @@ int add_actor_to_cell(int row, int column,
                 added_shared.map_cells[row][column].floor_list];
             while (cursor != 0) {
                 if (added_shared.hero == actor)
-                    visit_action_nodes(cursor->effects, 0x45e, actor);
-                visit_action_nodes(cursor->effects, 0x3f1, actor);
+                    any_effect_handles(cursor->effects, 0x45e, actor);
+                any_effect_handles(cursor->effects, 0x3f1, actor);
                 cursor = cursor->next;
             }
 
@@ -228,8 +228,8 @@ int add_actor_to_cell(int row, int column,
                 added_shared.map_cells[row][column].record_list];
             if (field != 0) {
                 if (added_shared.hero == actor)
-                    visit_action_nodes(field, 0x45e, actor);
-                visit_action_nodes(field, 0x3f1, actor);
+                    any_effect_handles(field, 0x45e, actor);
+                any_effect_handles(field, 0x3f1, actor);
             }
         }
     }

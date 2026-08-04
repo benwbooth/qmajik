@@ -51,11 +51,11 @@ typedef int (far *effect_handler)(struct actor_record far *actor,
                                   struct effect_record far *effect,
                                   int value);
 
-extern unsigned char type_data_tail;
-/* The handler table at flat 0x4E121 (type_data_tail sits at 0x4DAF1, the
+extern unsigned char master_variant_table_end;
+/* The handler table at flat 0x4E121 (master_variant_table_end sits at 0x4DAF1, the
    end of the 33-byte-stride master variant table), four bytes a slot. */
 #define effect_handlers \
-    ((effect_handler far *)(&type_data_tail + 1584U))
+    ((effect_handler far *)(&master_variant_table_end + 1584U))
 
 /* Total the effects of one tag on top of a starting value, over the
    creature's own chain and its sixteen equipment slots (lockstep-verified

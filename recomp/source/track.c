@@ -105,7 +105,7 @@ char tracking_lost_message[] = "You thief!! Guards! Guards!!";
    the guards - every never-noticing townsfolk of variant 0x10 on the
    live chain is roused and fixed on the hero, and the shop marks are
    cleared.  A customer who left empty-handed just loses the watch. */
-int update_actor_tracking(struct tracking_actor far *actor)
+int shopkeeper_track_customer(struct tracking_actor far *actor)
 {
     struct tracking_item far *item;
     struct tracking_item far * far *slot;
@@ -114,22 +114,22 @@ int update_actor_tracking(struct tracking_actor far *actor)
     register int found;
     register int index;
 
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
 
     if (find_visible_actor(actor->row, actor->column,
                            current_actor->row, current_actor->column) != 0 &&
         __abs__(actor->row - current_actor->row) < 5 &&
         __abs__(actor->column - current_actor->column) < 5) {
         current_actor->modes |= 4;
-        record = find_record_by_key_8(actor->effects, 0x88);
+        record = find_record_by_kind(actor->effects, 0x88);
         if (record != 0)
             return 1;
-        create_at_head_8(actor, 0x88, 0, 0, 0, 0);
+        prepend_effect_record(actor, 0x88, 0, 0, 0, 0);
         write_message_line(tracking_created_message);
         return 1;
     }
 
-    record = find_record_by_key_8(actor->effects, 0x88);
+    record = find_record_by_kind(actor->effects, 0x88);
     if (record != 0) {
         found = 0;
         item = current_actor->inventory;
@@ -173,12 +173,12 @@ int update_actor_tracking(struct tracking_actor far *actor)
             current_actor->modes &= 0xfb;
             write_message_line(tracking_lost_message);
             actor->modes &= 0xfe;
-            remove_actor_effect_chain(actor, record);
+            detach_and_free_effect(actor, record);
 
             cursor = active_actor_head;
             while (cursor != 0) {
                 if (cursor->kind_index == 0 && cursor->variant == 0x10) {
-                    select_record_mode(cursor, 1);
+                    set_record_state(cursor, 1);
                     cursor->quarry = current_actor;
                     cursor->modes &= 0xfe;
                 }
@@ -189,7 +189,7 @@ int update_actor_tracking(struct tracking_actor far *actor)
                    __abs__(actor->column - current_actor->column) > 6) {
             current_actor->modes &= 0xfb;
             if (record != 0)
-                remove_actor_effect_chain(actor, record);
+                detach_and_free_effect(actor, record);
         }
     }
     return 1;

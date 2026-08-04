@@ -47,14 +47,14 @@ struct actor_record {
 };
 
 extern int total_actor_effect();
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 
 /* Total the load the actor carries: each item counts its grade byte
    times its kind-10 quantity (1 without one), over every equipment slot
    and the pack, seeded by the effect-0x407 total. An item filling two
    hand slots -- or the left hand and the shield arm -- counts once.
    step.c weighs this against the carry limit. */
-int total_actor_inventory_value(struct actor_record far *actor)
+int actor_weight(struct actor_record far *actor)
 {
     struct item_node far *item;
     struct item_node far * far *slot;
@@ -77,7 +77,7 @@ int total_actor_inventory_value(struct actor_record far *actor)
                     actor->slots[1] == item)
                     break;
                 item_value = item->grade;
-                quantity = find_record_by_key_8(item->effects_offset,
+                quantity = find_record_by_kind(item->effects_offset,
                                                   item->effects_segment,
                                                   10);
                 if (quantity != 0)
@@ -92,7 +92,7 @@ int total_actor_inventory_value(struct actor_record far *actor)
     item = actor->pack;
     while (item != 0) {
         item_value = item->grade;
-        quantity = find_record_by_key_8(item->effects_offset,
+        quantity = find_record_by_kind(item->effects_offset,
                                         item->effects_segment, 10);
         if (quantity != 0)
             item_value = quantity->amount * item_value;

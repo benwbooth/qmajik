@@ -33,7 +33,7 @@ struct mapgen_row {
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
 extern int random_one_to(int limit);
-extern int random_centered(int first, int second);
+extern int centred_roll(int first, int second);
 #ifndef QMAJIK_MAP_TRANSLATION_UNIT
 extern void set_map_border_walls(void);
 extern void carve_random_walk_corridors(void);
@@ -129,7 +129,7 @@ int generate_large_map(void)
         }
     }
 
-    room_index = random_centered(20, 20);
+    room_index = centred_roll(20, 20);
     for (row = 0; row < room_index; ++row)
         room_planned[rand() % lattice_rows][rand() % lattice_columns] = 1;
 

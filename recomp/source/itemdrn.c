@@ -40,8 +40,7 @@ struct item_drain_shared_state {
 #define item_drain_shared \
     (*(struct item_drain_shared_state *)QMAJIK_GAME_DATA_BASE)
 extern char far shared_message_buffer[];
-#define shared_message_buffer shared_message_buffer
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern int strcat();
 
 char item_drain_prefix[] = "the monster screams in rage at the ";
@@ -53,7 +52,7 @@ char item_drain_death[] = "it is banished!";
    kind is 0x3e) or unholy (kind 0xa4) aura effect: it loses a sixth of
    its hit points plus one and is banished below zero; the scream is
    reported only when the hero is the acting creature. */
-int apply_item_vitality_drain(struct item_drain_actor far *actor,
+int drain_aura_bearer(struct item_drain_actor far *actor,
                               struct item_drain_effect far *effect)
 {
     register int aura_kind;
@@ -63,7 +62,7 @@ int apply_item_vitality_drain(struct item_drain_actor far *actor,
     else
         aura_kind = 0xa4;
 
-    if (find_record_by_key_8(actor->effects, aura_kind) != 0) {
+    if (find_record_by_kind(actor->effects, aura_kind) != 0) {
         if (item_drain_shared.acting_creature == item_drain_shared.hero) {
             sprintf(shared_message_buffer, item_drain_prefix);
             if (aura_kind == 0x7d)

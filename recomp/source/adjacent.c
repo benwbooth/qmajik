@@ -25,7 +25,7 @@ extern unsigned char nd000a;
    `direction` has terrain equal to `kind` or to 8 (wall/carved).
    Diagonal directions (1/3/7/9) test both the column band and the
    row band; 2/8 test only the column band, 4/6 only the row band. */
-int adjacent_cell_matches(register int row, register int column,
+int matching_cell_near_step(register int row, register int column,
                           int direction, int kind)
 {
     int row_offset;

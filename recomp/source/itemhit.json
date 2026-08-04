@@ -309,24 +309,24 @@
         },
         {
           "executable_value_le": 183836237,
-          "meaning": "linker-selected reference to _place_map_object",
+          "meaning": "linker-selected reference to _place_on_map",
           "mz_relocation": true,
           "public_offset": 398,
-          "target_name": "_place_map_object"
+          "target_name": "_place_on_map"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 431,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 69020194,
-          "meaning": "linker-selected reference to _remove_actor_effect_chain",
+          "meaning": "linker-selected reference to _detach_and_free_effect",
           "mz_relocation": true,
           "public_offset": 459,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 16558,
@@ -344,17 +344,17 @@
         },
         {
           "executable_value_le": 69015379,
-          "meaning": "linker-selected reference to _add_random_rolls",
+          "meaning": "linker-selected reference to _roll_dice_total",
           "mz_relocation": true,
           "public_offset": 569,
-          "target_name": "_add_random_rolls"
+          "target_name": "_roll_dice_total"
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 620,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 122553715,
@@ -365,10 +365,10 @@
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
           "public_offset": 675,
-          "target_name": "_find_record_by_key_14"
+          "target_name": "_find_record_by_tag"
         },
         {
           "executable_value_le": 16471,
@@ -393,10 +393,10 @@
         },
         {
           "executable_value_le": 69013800,
-          "meaning": "linker-selected reference to _path_reaches_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate",
           "mz_relocation": true,
           "public_offset": 719,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 2534,
@@ -420,10 +420,10 @@
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 774,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 388055450,
@@ -564,10 +564,10 @@
         },
         {
           "executable_value_le": 793854457,
-          "meaning": "linker-selected reference to _select_record_mode",
+          "meaning": "linker-selected reference to _set_record_state",
           "mz_relocation": true,
           "public_offset": 1046,
-          "target_name": "_select_record_mode"
+          "target_name": "_set_record_state"
         },
         {
           "executable_value_le": 256383563,

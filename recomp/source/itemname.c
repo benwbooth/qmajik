@@ -35,10 +35,10 @@ char far *item_override_names_a[1];
 char far *item_override_names_b[1];
 char far *item_class_groups[1];
 #endif
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* Master variant table at 0x4_CA50 (stride 33); +0x05 of an entry is the
    far pointer to the property's display name. */
-#define item_definitions ((char far *)(&type_data_tail - 4257U))
+#define item_definitions ((char far *)(&master_variant_table_end - 4257U))
 
 #ifdef QMAJIK_NATIVE_DATA_C0D
 #define burning_text ((char near *)&nd003 + 20877)
@@ -107,10 +107,10 @@ char far *format_item_display_name(char far *item)
     plural = total = 0;
     item_display_name[0] = 0;
 
-    if ((record = find_record_by_key_8(FAR_AT(item, 0x14), 0x8012)) != 0)
+    if ((record = find_record_by_kind(FAR_AT(item, 0x14), 0x8012)) != 0)
         strcat(item_display_name, burning_text);
 
-    if ((record = find_record_by_key_8(FAR_AT(item, 0x14), 0x95)) != 0) {
+    if ((record = find_record_by_kind(FAR_AT(item, 0x14), 0x95)) != 0) {
         strcat(item_display_name, space_text);
         strcat(item_display_name,
                item_override_names_a[WORD_AT(record, 0x12)]);
@@ -118,7 +118,7 @@ char far *format_item_display_name(char far *item)
     }
 
     /* a quantity effect above one prefixes "bunch/group/pile of N" */
-    record = find_record_by_key_8(FAR_AT(item, 0x14), 10);
+    record = find_record_by_kind(FAR_AT(item, 0x14), 10);
     if (record != 0 && WORD_AT(record, 0x12) != 1) {
         if (random_below(60) < 21)
             strcat(item_display_name, bunch_text);
@@ -132,16 +132,16 @@ char far *format_item_display_name(char far *item)
         plural = 1;
     }
 
-    if ((record = find_record_by_key_8(FAR_AT(item, 0x14), 0x94)) != 0) {
+    if ((record = find_record_by_kind(FAR_AT(item, 0x14), 0x94)) != 0) {
         number_text = item_override_names_b[WORD_AT(record, 0x12)];
         strcat(item_display_name, number_text);
         goto return_name;
     }
 
-    if ((record = find_record_by_key_8(FAR_AT(item, 0x14), 0x8e)) != 0)
+    if ((record = find_record_by_kind(FAR_AT(item, 0x14), 0x8e)) != 0)
         strcat(item_display_name, broken_text);
 
-    if ((record = find_record_by_key_8(FAR_AT(item, 0x14), 4)) != 0) {
+    if ((record = find_record_by_kind(FAR_AT(item, 0x14), 4)) != 0) {
         switch (WORD_AT(record, 0x12)) {
         case 0x36: strcat(item_display_name, silver_text); break;
         case 0x2e: strcat(item_display_name, iron_text); break;
@@ -153,7 +153,7 @@ char far *format_item_display_name(char far *item)
 
     /* knowledge (kind 0xa8) at or above the item's level identifies it,
        as does an acting creature seven or more levels above it */
-    if ((record = find_record_by_key_8(FAR_AT(hero, 8), 0xa8)) != 0 &&
+    if ((record = find_record_by_kind(FAR_AT(hero, 8), 0xa8)) != 0 &&
         WORD_AT(record, 0x12) >= WORD_AT(item, 8))
         WORD_AT(item, 0x10) |= 2;
     if ((int)BYTE_AT(acting_creature, 0x28) - 7 > WORD_AT(item, 8))
@@ -162,7 +162,7 @@ char far *format_item_display_name(char far *item)
     if ((WORD_AT(item, 0x10) & 2) != 0 &&
         (WORD_AT(item, 0x10) & 8) != 0) {
         /* adjective effects (kind 0x1c) name through the master table */
-        record = find_record_by_key_8(FAR_AT(item, 0x14), 0x1c);
+        record = find_record_by_kind(FAR_AT(item, 0x14), 0x1c);
         while (record != 0) {
             number_text = FAR_AT(item_definitions +
                                      (unsigned)WORD_AT(record, 0x0e) * 33U,
@@ -170,10 +170,10 @@ char far *format_item_display_name(char far *item)
             strcat(item_display_name, number_text);
             record = FAR_AT(record, 0);
             if (record != 0)
-                record = find_record_by_key_8(record, 0x1c);
+                record = find_record_by_kind(record, 0x1c);
         }
 
-        if ((record = find_record_by_key_8(FAR_AT(item, 0x14), 0x8d)) != 0) {
+        if ((record = find_record_by_kind(FAR_AT(item, 0x14), 0x8d)) != 0) {
             number_text = format_corpse_name(item, record);
             strcat(item_display_name, space_text);
             strcat(item_display_name, number_text);
@@ -193,10 +193,10 @@ char far *format_item_display_name(char far *item)
         /* flag 0x200: sum the power effects (kind 0x9b) into one bonus */
         if ((WORD_AT(item, 0x10) & 0x200) != 0) {
             total = 0;
-            record = find_record_by_key_8(FAR_AT(item, 0x14), 0x9b);
+            record = find_record_by_kind(FAR_AT(item, 0x14), 0x9b);
             while (record != 0) {
                 total += WORD_AT(record, 0x12);
-                record = find_record_by_key_8(FAR_AT(record, 0), 0x9b);
+                record = find_record_by_kind(FAR_AT(record, 0), 0x9b);
             }
             if (total >= 0)
                 strcat(item_display_name, positive_text);
@@ -210,10 +210,10 @@ char far *format_item_display_name(char far *item)
            bonuses separately */
         if ((WORD_AT(item, 0x10) & 0x100) != 0) {
             total = 0;
-            record = find_record_by_key_14(FAR_AT(item, 0x14), 0x408);
+            record = find_record_by_tag(FAR_AT(item, 0x14), 0x408);
             while (record != 0) {
                 total += WORD_AT(record, 0x12);
-                record = find_record_by_key_14(FAR_AT(record, 0), 0x408);
+                record = find_record_by_tag(FAR_AT(record, 0), 0x408);
             }
             if (total >= 0)
                 strcat(item_display_name, positive_text);
@@ -223,10 +223,10 @@ char far *format_item_display_name(char far *item)
             strcat(item_display_name, number_text);
 
             total = 0;
-            record = find_record_by_key_14(FAR_AT(item, 0x14), 0x409);
+            record = find_record_by_tag(FAR_AT(item, 0x14), 0x409);
             while (record != 0) {
                 total += WORD_AT(record, 0x12);
-                record = find_record_by_key_14(FAR_AT(record, 0), 0x409);
+                record = find_record_by_tag(FAR_AT(record, 0), 0x409);
             }
             if (total >= 0)
                 strcat(item_display_name, positive_text);
@@ -238,7 +238,7 @@ char far *format_item_display_name(char far *item)
 
         /* "of X, Y" suffixes from kind-0x2d effects; the first one also
            prints the item's level as " L%d" */
-        record = find_record_by_key_8(FAR_AT(item, 0x14), 0x2d);
+        record = find_record_by_kind(FAR_AT(item, 0x14), 0x2d);
         total = 1;
         while (record != 0) {
             if (total) {
@@ -259,11 +259,11 @@ char far *format_item_display_name(char far *item)
                           5));
             record = FAR_AT(record, 0);
             if (record != 0)
-                record = find_record_by_key_8(record, 0x2d);
+                record = find_record_by_kind(record, 0x2d);
         }
 
         /* charges (kind 12) print as " (N)" */
-        if ((record = find_record_by_key_8(FAR_AT(item, 0x14), 12)) != 0) {
+        if ((record = find_record_by_kind(FAR_AT(item, 0x14), 12)) != 0) {
             strcat(item_display_name, open_text);
             number_text = itoa(WORD_AT(record, 0x12), number, 10);
             strcat(item_display_name, number_text);
@@ -285,7 +285,7 @@ char far *format_item_display_name(char far *item)
         strcat(item_display_name, unpaid_text);
 
     if ((BYTE_AT(hero, 0x2d) & 0x10) != 0 ||
-        find_record_by_key_8(FAR_AT(hero, 8), 0x89) != 0)
+        find_record_by_kind(FAR_AT(hero, 8), 0x89) != 0)
         randomize_text(item_display_name);
 
 return_name:

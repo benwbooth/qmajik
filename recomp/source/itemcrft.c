@@ -75,14 +75,14 @@ struct craft_item_definition {
     unsigned int record_handler;          /* +0x1f handler stored into created records */
 };
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 extern unsigned char nd003a;
 extern unsigned char far nd005;
 #define craft_definition_groups \
     ((struct craft_definition far * far * far)(&nd003a + 16765U))
 #define craft_gem_variants ((char far *)(&nd003a + 12816U))
 #define craft_item_definitions \
-    ((struct craft_item_definition far *)(&type_data_tail - 4257U))
+    ((struct craft_item_definition far *)(&master_variant_table_end - 4257U))
 #define craft_menu_count (*(int far *)(&nd005 + 3780))
 
 #include "crftkind.h"
@@ -111,7 +111,7 @@ char craft_bad_kind_message[] = "cannot weave this spell!";
 
 extern struct craft_item far *select_menu_list_record(char far *prompt,
                                                       int silent);
-extern struct craft_item far *select_actor_from_menu(char far *prompt,
+extern struct craft_item far *select_ability_from_menu(char far *prompt,
                                                      int silent);
 
 /* Weave spells onto a gem held in hand: pick the gem (its kind's
@@ -177,7 +177,7 @@ int craft_item_attachment(struct craft_source_actor far *actor,
     attempt_count = action->attempts / 5 + 1;
     for (attempt = 0; attempt < attempt_count; ++attempt) {
         clear_screen_entries();
-        owner = select_special_item(actor);
+        owner = list_pack_spellbooks(actor);
         if (craft_menu_count == 0) {
             write_message_line(craft_no_source_message);
             return 0;
@@ -191,7 +191,7 @@ int craft_item_attachment(struct craft_source_actor far *actor,
         }
 
         clear_screen_entries();
-        owner = select_flagged_node(owner);
+        owner = list_spellbook_pages(owner);
         if (craft_menu_count == 0) {
             write_message_line(craft_no_owner_message);
             walk_mutating_effects(tool, 0x3ec);
@@ -216,7 +216,7 @@ int craft_item_attachment(struct craft_source_actor far *actor,
             record = record->next;
         }
 
-        record = select_actor_from_menu(craft_item_prompt, 0);
+        record = select_ability_from_menu(craft_item_prompt, 0);
         if (record == 0) {
             write_message_line(craft_null_message);
             --attempt;
@@ -228,7 +228,7 @@ int craft_item_attachment(struct craft_source_actor far *actor,
                 actor->equipment->first = 0;
             if (actor->equipment->second == tool)
                 actor->equipment->second = 0;
-            release_pooled_chain(tool);
+            release_item_chain(tool);
             play_sound_effect(14);
             write_message_line(craft_destroyed_message);
             return 1;
@@ -237,14 +237,14 @@ int craft_item_attachment(struct craft_source_actor far *actor,
         scale = actor->level / 2;
         switch (craft_kind_types[record->kind & 0x7fff]) {
         case 1:
-            attachment = (void far *)create_word_record(
+            attachment = (void far *)make_record(
                 record->kind, record->flags, scale, 0x3ec, 0x6e);
             attach_generation_record(&tool->contents, attachment, 1);
-            attachment = (void far *)create_word_record(
+            attachment = (void far *)make_record(
                 record->kind, record->flags, scale, 0x3eb, 0x7b);
             break;
         case 2:
-            attachment = (void far *)create_word_record(
+            attachment = (void far *)make_record(
                 record->kind, record->flags, scale, 0x417,
                 craft_item_definitions[record->kind & 0x7fff].attachment_value);
             break;

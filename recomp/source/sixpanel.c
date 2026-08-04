@@ -1,10 +1,10 @@
 /* Six-line game-over/exit panel recovered from MAJIK.EXE. */
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 /* Display setup words (base 0x5_1940): message x, char height, text colour. */
-#define panel_message_x (*(int far *)(&display_mode + 34U))
-#define panel_char_height (*(int far *)(&display_mode + 56U))
-#define panel_text_color (*(int far *)(&display_mode + 44U))
+#define panel_message_x (*(int far *)(&video_class + 34U))
+#define panel_char_height (*(int far *)(&video_class + 56U))
+#define panel_text_color (*(int far *)(&video_class + 44U))
 
 extern int initialize_alternate_text_layout(void);
 extern void cleardevice(void);

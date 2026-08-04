@@ -41,9 +41,9 @@ int create_actor_attachment(struct actor_record far *actor, int kind)
     if (actor->state_flags & 0x80)
         return 1;
 
-    record = create_word_record(kind, 0,
+    record = make_record(kind, 0,
                                 actor->level, 0, 0);
     attach_record_to_actor(actor, record);
-    recycle_node_chain(record);
+    free_record_chain(record);
     return 0;
 }

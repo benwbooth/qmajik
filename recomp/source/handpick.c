@@ -67,7 +67,7 @@ static char hand_prompt[] = "In hand: ";
    categories overlap the mask (a zero mask passes everything). With one
    qualifying hand the item is returned outright; with two, both are
    listed under the "In hand:" prompt. */
-void far *select_actor_item_by_mask(actor, mask)
+void far *select_held_item_by_category(actor, mask)
 struct hand_actor far *actor;
 unsigned int mask;
 {

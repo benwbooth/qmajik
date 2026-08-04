@@ -35,7 +35,7 @@ extern char message_03a1[];
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x041d
 /* The out-of-memory bailout (MAJIK+0x04716, catalog 17 OUT_OF_MEMORY):
    shut the graphics driver down, print "no memory", and exit. */
-void reset_and_select_mode_one(void)
+void out_of_memory_exit(void)
 {
     cleardevice();
     closegraph();
@@ -125,7 +125,7 @@ struct accumulated_record {
 int accumulate_record_value(struct accumulated_record far *record)
 {
     write_message_line(message_016c);
-    record->stored_moves += actor_minimum_value(record);
+    record->stored_moves += pace_after_effects(record);
     return 1;
 }
 #endif

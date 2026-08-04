@@ -81,22 +81,22 @@ struct shared_map_state_record {
 
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char actor_detach_error;
-/* &actor_detach_error anchors the list-table region: 4 bytes past the
+extern unsigned char floor_list_table;
+/* &floor_list_table anchors the list-table region: 4 bytes past the
    floor-list pointer (0x40ACA) sits the pointer to the creature-list
    table (0x40ACE), whose slots hold the creatures standing on squares. */
 #define creature_lists \
     (*(struct creature_record far * far * far *) \
-      (&actor_detach_error + 4U))
+      (&floor_list_table + 4U))
 extern int position_is_in_view();
 extern int moveto();
 extern int draw_game_text();
-extern unsigned char display_mode;
+extern unsigned char video_class;
 /* The square's pixel steps across (0x522CB) and down (0x522E3). */
 #define tile_step_across \
-    (*(int far *)(&display_mode + 26U))
+    (*(int far *)(&video_class + 26U))
 #define tile_step_down \
-    (*(int far *)(&display_mode + 50U))
+    (*(int far *)(&video_class + 50U))
 
 /* Draw the creature standing on a square: look its record up through the
    grid entry's creature slot; when its glyph (+0x2e) differs from the

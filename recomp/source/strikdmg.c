@@ -114,23 +114,23 @@ struct strike_shared_state {
 #define strike_shared \
     (*(struct strike_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define strike_definitions \
-    ((struct strike_definition far *)(&type_data_tail - 4257U))
+    ((struct strike_definition far *)(&master_variant_table_end - 4257U))
 #define strike_item_groups \
     ((struct strike_item_definition far * far *)(&nd003a + 16765U))
-#define burned_item_marker ((char far *)(&nd003a + 9846U))
-#define burst_item_marker ((char far *)(&nd003a + 10869U))
+#define burnable_kind_variants ((char far *)(&nd003a + 9846U))
+#define burstable_kind_variants ((char far *)(&nd003a + 10869U))
 #else
 extern struct strike_shared_state strike_shared;
 extern struct strike_definition far strike_definitions[];
 extern struct strike_item_definition far *strike_item_groups[];
-extern char far burned_item_marker[];
-extern char far burst_item_marker[];
+extern char far burnable_kind_variants[];
+extern char far burstable_kind_variants[];
 #endif
 #ifndef strike_message_buffer
 extern char far strike_message_buffer[];
 #endif
 extern int count_effect_amount();
-extern int add_random_rolls();
+extern int roll_dice_total();
 extern int draw_hit_points();
 #ifdef QMAJIK_STRIKE_ITEM_TRANSLATION_UNIT
 #define unlink_strike_item(actor, item, status)                         \
@@ -213,7 +213,7 @@ strike_message_done:
         resistance = resistance * 3;
     resistance = resistance > 90 ? 90 : resistance;
 
-    damage = add_random_rolls(
+    damage = roll_dice_total(
         1, source->amount / 7 + 1,
         strike_definitions[definition].roll_bonus);
     damage += 2;
@@ -246,7 +246,7 @@ strike_message_done:
             item = actor->inventory;
             while (item != 0) {
                 if (strike_item_groups[item->group][item->type].variants ==
-                        burned_item_marker &&
+                        burnable_kind_variants &&
                     random_below(100) < 34) {
                     unlink_strike_item(actor, item, burned_item_status);
                     break;
@@ -261,7 +261,7 @@ strike_message_done:
             item = actor->inventory;
             while (item != 0) {
                 if (strike_item_groups[item->group][item->type].variants ==
-                        burst_item_marker &&
+                        burstable_kind_variants &&
                     random_below(100) < 34) {
                     unlink_strike_item(actor, item, burst_item_status);
                     break;
@@ -277,7 +277,7 @@ strike_message_done:
     }
 
     if ((actor->state_flags & 2) != 0) {
-        select_record_mode(actor, 1);
+        set_record_state(actor, 1);
         if (find_visible_actor(
                 strike_shared.player_actor->row,
                 strike_shared.player_actor->column,
@@ -286,14 +286,14 @@ strike_message_done:
     }
 
     visible_actor_reaction(actor);
-    if ((record = find_record_by_key_8(actor->records, 0x1a)) != 0)
-        remove_actor_effect_chain(actor, record);
+    if ((record = find_record_by_kind(actor->records, 0x1a)) != 0)
+        detach_and_free_effect(actor, record);
     return 0;
 }
 
 #ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
-#undef burst_item_marker
-#undef burned_item_marker
+#undef burstable_kind_variants
+#undef burnable_kind_variants
 #undef strike_item_groups
 #undef strike_definitions
 #undef strike_shared

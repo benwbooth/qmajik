@@ -137,14 +137,14 @@ struct cast_shared_state {
 
 extern unsigned char nd004;
 #define name_group_table_base ((unsigned char far *)&nd004 + 0x3144)
-extern unsigned char type_data_tail;
-extern unsigned char actor_detach_error;
+extern unsigned char master_variant_table_end;
+extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
 #define cast_class_groups \
     ((struct cast_class_group far *)name_group_table_base)
 #define cast_spell_definitions \
     ((struct cast_spell_definition far *) \
-         (&type_data_tail - 4257U))
+         (&master_variant_table_end - 4257U))
 #define cast_map \
     (*(cast_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 #define cast_hero \
@@ -152,7 +152,7 @@ extern char far shared_message_buffer[];
          (QMAJIK_GAME_DATA_BASE + 323U))
 #define special_field_lists \
     (*(struct cast_record far * far * far *) \
-         (&actor_detach_error + 8U))
+         (&floor_list_table + 8U))
 extern int menu_list_count;
 extern char far *action_blocked_message;
 extern unsigned char far nd005;
@@ -160,43 +160,43 @@ extern unsigned char far nd005;
 #define action_blocked_message (*(char far * far *)(&nd005 + 20))
 #define message_buffer shared_message_buffer
 #define minimum_action_value \
-    (*(unsigned char far *)(&type_data_tail - 462U))
+    (*(unsigned char far *)(&master_variant_table_end - 462U))
 
 extern int write_message_line(char far *message);
-extern int calculate_cell_value(int row, int column);
-extern int evaluate_record_target(void far *record);
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern int noticing_roll(int row, int column);
+extern int effective_seeing(void far *record);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern int clear_screen_entries(void);
 #ifdef QMAJIK_CAST_SELECTION_TRANSLATION_UNIT
-#define select_special_item(actor)                                      \
-    ((struct cast_item far *)select_special_item(                       \
+#define list_pack_spellbooks(actor)                                      \
+    ((struct cast_item far *)list_pack_spellbooks(                       \
         (struct item_holder far *)(actor)))
-#define select_flagged_node(item)                                       \
-    ((struct cast_item far *)select_flagged_node(                       \
+#define list_spellbook_pages(item)                                       \
+    ((struct cast_item far *)list_spellbook_pages(                       \
         (struct flagged_node far *)(item)))
 #else
-extern struct cast_item far *select_special_item(
+extern struct cast_item far *list_pack_spellbooks(
     struct cast_actor far *actor);
 #endif
 extern void far *select_menu_list_record(char far *prompt, int silent);
 #ifndef QMAJIK_CAST_SELECTION_TRANSLATION_UNIT
-extern struct cast_item far *select_flagged_node(
+extern struct cast_item far *list_spellbook_pages(
     struct cast_item far *item);
 #endif
 extern int create_actor_attachment(struct cast_actor far *actor,
                                    int selector);
 extern int add_text_list_entry(void far *object, char far *suffix);
-extern struct cast_record far *select_actor_from_menu(
+extern struct cast_record far *select_ability_from_menu(
     char far *prompt, int show_details);
 extern int sprintf(char far *destination, char far *format, ...);
 extern char far *read_text_input(char far *text);
 extern int atol(char far *text);
-extern int select_record_mode(void far *record, int mode);
+extern int set_record_state(void far *record, int mode);
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern int play_sound_effect(int effect);
 extern struct cast_event far *allocate_event_record(void);
-extern int prepend_wide_link(void far *record);
+extern int free_event(void far *record);
 
 #ifdef QMAJIK_NATIVE_DATA_C172
 #define default_spellcast_option \
@@ -273,8 +273,8 @@ int action_c(struct cast_actor far *actor)
         write_message_line(cast_unavailable);
         goto failed;
     }
-    if (calculate_cell_value(actor->row, actor->column) <
-        100 - evaluate_record_target(actor)) {
+    if (noticing_roll(actor->row, actor->column) <
+        100 - effective_seeing(actor)) {
         write_message_line(cast_too_dark);
         goto failed;
     }
@@ -295,13 +295,13 @@ int action_c(struct cast_actor far *actor)
         write_message_line(cast_flying);
         goto failed;
     }
-    if (find_record_by_key_8(actor->effects, 0x89) != 0) {
+    if (find_record_by_kind(actor->effects, 0x89) != 0) {
         write_message_line(cast_confused);
         goto failed;
     }
 
     clear_screen_entries();
-    selected = select_special_item(actor);
+    selected = list_pack_spellbooks(actor);
     if (menu_list_count == 0) {
         write_message_line(cast_no_book);
         goto failed;
@@ -321,7 +321,7 @@ int action_c(struct cast_actor far *actor)
     }
 
     clear_screen_entries();
-    selected = select_flagged_node(selected);
+    selected = list_spellbook_pages(selected);
     if (menu_list_count == 0) {
         write_message_line(cast_no_pages);
         goto failed;
@@ -365,7 +365,7 @@ list_condition:
     if (record != 0)
         goto list_body;
 
-    record = select_actor_from_menu(cast_which_spell, 1);
+    record = select_ability_from_menu(cast_which_spell, 1);
     if (record != 0)
         goto spell_selected;
 
@@ -419,7 +419,7 @@ level_ready:
     actor->stats->mana -=
         cast_spell_definitions[record->kind & 0x7fff].mana_cost;
 
-    if (find_record_by_key_8(
+    if (find_record_by_kind(
             special_field_lists[
                 cast_map[actor->row][actor->column].fields],
             0x98) != 0) {
@@ -427,7 +427,7 @@ level_ready:
         goto succeeded;
     }
 
-    select_record_mode(actor, 4);
+    set_record_state(actor, 4);
     strcpy(message_buffer, cast_begin);
     strcat(message_buffer,
                 cast_spell_definitions[record->kind & 0x7fff].name);
@@ -439,7 +439,7 @@ level_ready:
     event->spell = record;
     event->level = cast_level;
     if (actor->pending_cast != 0)
-        prepend_wide_link(actor->pending_cast);
+        free_event(actor->pending_cast);
     actor->pending_cast = event;
 
 succeeded:

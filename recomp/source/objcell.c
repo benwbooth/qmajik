@@ -106,12 +106,12 @@ struct object_cell_actor {
 
 #define object_cell_shared \
     (*(struct object_cell_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char actor_detach_error;
-/* &actor_detach_error anchors the list-table region: +0 is the pointer to
+extern unsigned char floor_list_table;
+/* &floor_list_table anchors the list-table region: +0 is the pointer to
    the floor-list table (0x40ACA), whose slots head each square's chain of
    lying records. */
 #define object_cell_heads \
-    (*(struct object_cell_record far * far * far *)&actor_detach_error)
+    (*(struct object_cell_record far * far * far *)&floor_list_table)
 extern unsigned char nd003a;
 /* Per-class tables of 11-byte kind-glyph entries (pointer table at
    nd003a+16765, just past the terrain glyph entries at nd003a+16578). */
@@ -127,18 +127,18 @@ extern unsigned char nd003a;
     (*(struct object_cell_definition far *)(&nd003a + 16677U))
 #define undrawn_cell_entry_six \
     (*(struct object_cell_definition far *)(&nd003a + 16644U))
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 extern int random_below();
 extern int detach_and_free_object_run();
 extern int position_is_in_view();
 extern int blink_map_position();
 extern int draw_game_text_at();
-extern unsigned char display_mode;
+extern unsigned char video_class;
 /* The square's pixel steps across (0x522CB) and down (0x522E3). */
 #define object_cell_step_across \
-    (*(unsigned int far *)(&display_mode + 26U))
+    (*(unsigned int far *)(&video_class + 26U))
 #define object_cell_step_down \
-    (*(unsigned int far *)(&display_mode + 50U))
+    (*(unsigned int far *)(&video_class + 50U))
 
 /* Pick the square's topmost drawable lying record and draw its glyph.
    Skipped: records in a pile (flags & 0x10), records carrying a kind-0x56
@@ -159,7 +159,7 @@ int refresh_object_cell(struct object_cell_actor far *actor,
         object_cell_shared.grid[row].cells[column].floor_list];
     while (object != 0) {
         if ((object->flags & 0x10) == 0 &&
-            find_record_by_key_8(object->records, 0x56) == 0) {
+            find_record_by_kind(object->records, 0x56) == 0) {
             if (&object_cell_definitions[object->item_class][object->kind] ==
                 &undrawn_cell_entry_four)
                 return 0;
@@ -174,7 +174,7 @@ int refresh_object_cell(struct object_cell_actor far *actor,
                 return 0;
 
             /* kind 0x55: concealment; a level roll may strip it */
-            if ((record = find_record_by_key_8(object->records, 0x55)) !=
+            if ((record = find_record_by_kind(object->records, 0x55)) !=
                 0) {
                 if (random_below(100) >= actor_level * 5)
                     return 0;

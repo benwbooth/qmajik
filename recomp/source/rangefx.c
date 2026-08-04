@@ -45,18 +45,18 @@ struct source_effect {
 };
 
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 #else
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 #endif
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern int effect_is_resisted(struct actor_record far *actor,
                               struct source_effect far *source);
 #endif
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-extern void far * add_actor_record();
+extern void far * attach_item_effect();
 #else
-extern void far * add_actor_record();
+extern void far * attach_item_effect();
 #endif
 extern int create_event_record();
 
@@ -76,15 +76,15 @@ int apply_range_gated_effect(struct actor_record far *actor,
     if (actor->flags == 0x80 || source->flags == 0x80)
         return 1;
 
-    if ((record = find_record_by_key_8(actor->effects, 4)) != 0 &&
+    if ((record = find_record_by_kind(actor->effects, 4)) != 0 &&
         record->magnitude >= 30 && record->magnitude <= 36) {
         resisted = effect_is_resisted(actor, source);
         if (resisted != 1) {
-            /* add_actor_record(holder, kind, strength, magnitude, tag, handler);
+            /* attach_item_effect(holder, kind, strength, magnitude, tag, handler);
                -32750 is 0x8012 as a signed word */
-            record = add_actor_record(actor, -32750, 0,
+            record = attach_item_effect(actor, -32750, 0,
                                          source->magnitude, 0, 0);
-            record = add_actor_record(actor, -32750, 0,
+            record = attach_item_effect(actor, -32750, 0,
                                          source->magnitude, 0x3f1, 0x68);
             record->flags = 1;
             create_event_record(10, 0, 0, actor, record, 1, 0x6e, 0);

@@ -29,7 +29,7 @@ extern struct shared_map_state shared_map_state;
 extern void prepare_cell_object(void far *object);
 #endif
 extern int unlink_headed_node(void far *object);
-extern int release_large_record(void far *object);
+extern int release_creature_record(void far *object);
 
 #ifdef QMAJIK_NATIVE_DATA_CELL
 /* The creature-list table at 0x4_0ACE (catalog 9). */
@@ -41,7 +41,7 @@ static void far * far *object_table;
 /* Remove and free the creature standing on a square: detach it from
    the square, unlink it from the creature list, and release its
    record back to the creature pool. */
-int update_cell_object_at(int row, int column)
+int remove_creature_at(int row, int column)
 {
     void far *object;
 
@@ -50,7 +50,7 @@ int update_cell_object_at(int row, int column)
             CELL_OBJECT_SHARED_STATE.cells[row][column].creature];
         prepare_cell_object(object);
         unlink_headed_node(object);
-        release_large_record(object);
+        release_creature_record(object);
     }
     return 0;
 }

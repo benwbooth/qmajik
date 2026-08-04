@@ -66,14 +66,14 @@ typedef struct relocate_cell relocate_row[50];
 #define relocate_view_top (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
 #define relocate_view_left (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
 #define relocate_wipe_image (*(long far *)(QMAJIK_GAME_DATA_BASE + 272U))
-/* Display-constants words around the public display_mode: square pixel
+/* Display-constants words around the public video_class: square pixel
    width at +26 and height at +50. */
 #define relocate_cell_width \
-    (*(int far *)((unsigned char far *)&display_mode + 26U))
+    (*(int far *)((unsigned char far *)&video_class + 26U))
 #define relocate_cell_height \
-    (*(int far *)((unsigned char far *)&display_mode + 50U))
+    (*(int far *)((unsigned char far *)&video_class + 50U))
 
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern int read_key_code(void);
 extern void pick_map_target(struct relocate_actor far *actor,
                             int far *row, int far *column);
@@ -103,7 +103,7 @@ typedef struct relocate_dirty_cell relocate_dirty_row[50];
 #define relocate_feature_screen \
     (*(relocate_dirty_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
 extern void detach_object_chain(struct relocated_feature far *feature);
-extern int place_map_object();
+extern int place_on_map();
 
 #endif
 
@@ -131,7 +131,7 @@ int relocate_feature_distant(struct relocated_feature far *feature)
         row = random_below(0x62) + 1;
         column = random_below(0x30) + 1;
     }
-    place_map_object(row, column, feature);
+    place_on_map(row, column, feature);
     return 0;
 }
 #endif
@@ -157,7 +157,7 @@ int relocate_actor(struct relocate_actor far *actor)
     register int old_column;
 
     if (relocate_focus == actor && relocate_hero == actor &&
-        find_record_by_key_8(actor->effects, 0x8a) != 0) {
+        find_record_by_kind(actor->effects, 0x8a) != 0) {
         write_message_line(relocate_target_prompt);
         read_key_code();
         row_pointer = &new_row;

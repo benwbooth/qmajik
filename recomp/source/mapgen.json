@@ -95,10 +95,10 @@
         },
         {
           "executable_value_le": 31373,
-          "meaning": "linker-selected reference to _random_centered",
+          "meaning": "linker-selected reference to _centred_roll",
           "mz_relocation": false,
           "public_offset": 205,
-          "target_name": "_random_centered"
+          "target_name": "_centred_roll"
         },
         {
           "executable_value_le": 1056899102,

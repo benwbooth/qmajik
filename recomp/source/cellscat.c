@@ -43,7 +43,7 @@ struct scatter_shared_state {
 extern int __abs__(int value);
 extern int random_scatter_below(int limit);
 extern int position_in_bounds(int row, int column);
-extern int mark_cell_six();
+extern int reset_square();
 
 /* Blast the squares around a point (MAJIK+0x08DE5; the shims'
    blast_around, the mapall TU's carve_spoke_room). The shape is rolled:
@@ -55,7 +55,7 @@ extern int mark_cell_six();
    direction, the middle rerolled; a spark that would land off the map
    is rerolled rather than dropped). Already-marked squares (kind 2)
    set the answer without being rewritten. */
-int scatter_cells_around(int center_row, int center_column)
+int blast_around(int center_row, int center_column)
 {
     int spark_index;
     int hit_something;
@@ -91,7 +91,7 @@ int scatter_cells_around(int center_row, int center_column)
                         .grid[row_delta + center_row]
                              [column_delta + center_column]
                         .terrain != 2)
-                    mark_cell_six(row_delta + center_row,
+                    reset_square(row_delta + center_row,
                                       column_delta + center_column,
                                       scatter_shared.dungeon_level);
             }
@@ -111,7 +111,7 @@ int scatter_cells_around(int center_row, int center_column)
                             .grid[row_delta + center_row]
                                  [column_delta + center_column]
                             .terrain != 2)
-                        mark_cell_six(row_delta + center_row,
+                        reset_square(row_delta + center_row,
                                           column_delta + center_column,
                                           scatter_shared.dungeon_level);
                 }
@@ -125,7 +125,7 @@ int scatter_cells_around(int center_row, int center_column)
                         .grid[row_delta + center_row]
                              [column_delta + center_column]
                         .terrain != 2)
-                    mark_cell_six(row_delta + center_row,
+                    reset_square(row_delta + center_row,
                                       column_delta + center_column,
                                       scatter_shared.dungeon_level);
             }
@@ -146,7 +146,7 @@ int scatter_cells_around(int center_row, int center_column)
                             direction = random_scatter_below(9);
                         } while (direction == 5);
                     }
-                    mark_cell_six(
+                    reset_square(
                         center_row + row_delta +
                             scatter_shared.row_steps[direction],
                         center_column + column_delta +

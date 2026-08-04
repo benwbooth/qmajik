@@ -33,7 +33,7 @@ struct actor_record {
    by the held item's grade against effective strength: one tier up when
    twice the grade is under the strength, one down when the grade is
    exactly double it, floored to tier 1 when heavier still. */
-int compute_actor_link_tier(struct actor_record far *actor)
+int attack_speed_tier(struct actor_record far *actor)
 {
     int score;
     int divisor;

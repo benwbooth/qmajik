@@ -61,7 +61,7 @@ struct sequence_record {
 /* Count the descriptor's enchantment ids (image 0xE259; the factory's
    count_paired_entries): a zero word ends each group, a second zero
    word is skipped. */
-int count_sequence_values(struct sequence_record far *record)
+int count_value_pairs(struct sequence_record far *record)
 {
     int far *value;
     int count;
@@ -104,14 +104,14 @@ struct sequence_kind {
 };
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
-struct sequence_kind sequence_kinds[1];
+struct sequence_kind property_table[1];
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 /* Count the descriptor's property groups whose first property passes
    the rank gate (image 0xE2E3; the factory's count_groups_within_rank).
    Groups are zero-word separated runs of property ids. */
-int count_sequence_groups(struct grouped_sequence_record far *record,
+int count_rank_groups_within(struct grouped_sequence_record far *record,
                           int maximum_level)
 {
     int far *value;
@@ -125,7 +125,7 @@ int count_sequence_groups(struct grouped_sequence_record far *record,
         return 0;
     count = 0;
     while (*value != 0) {
-        kind = (struct sequence_kind far *)sequence_kinds + *value;
+        kind = (struct sequence_kind far *)property_table + *value;
         if (kind->rank > maximum_level)
             break;
         ++count;
@@ -140,7 +140,7 @@ int count_sequence_groups(struct grouped_sequence_record far *record,
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 3
 /* Word offset of the wanted property group inside the descriptor's
    property list (image 0xE35D; the factory's position_of_group). */
-int sequence_group_offset(struct grouped_sequence_record far *record,
+int rank_group_offset(struct grouped_sequence_record far *record,
                           int wanted_group)
 {
     int far *value;
@@ -247,9 +247,9 @@ struct filter_result {
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0f48
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 #ifdef QMAJIK_NATIVE_DATA_C0F48
-#define filter_results (*(struct filter_result near (*)[21])((unsigned char near *)&nd004 + 13764))
+#define collected_list (*(struct filter_result near (*)[21])((unsigned char near *)&nd004 + 13764))
 #else
-struct filter_result filter_results[21];
+struct filter_result collected_list[21];
 #endif
 
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
@@ -266,15 +266,15 @@ int collect_filter_nodes(struct filter_record far *record, unsigned mask)
     count = visited;
     while (node != 0 && count < 20) {
         if ((node->kind & 0x8000) != 0 && (node->qualities & mask) == mask) {
-            filter_results[count].node = node;
-            filter_results[count].value = 0;
+            collected_list[count].node = node;
+            collected_list[count].value = 0;
             ++count;
         }
         node = node->next;
         ++visited;
     }
-    filter_results[count].node = 0;
-    filter_results[count].value = 0;
+    collected_list[count].node = 0;
+    collected_list[count].value = 0;
     return count;
 }
 #endif

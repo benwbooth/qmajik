@@ -68,14 +68,14 @@ struct actor_state_record {
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #else
-extern struct type_definition type_table[];
-#define QMAJIK_TYPE_BYTES type_table
+extern struct type_definition master_variant_table[];
+#define QMAJIK_TYPE_BYTES master_variant_table
 #endif
 #endif
 #define actor_state \
     (*(struct actor_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int apply_bounded_area();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 
 /* The shared "where the chain landed" words at type bytes +6625/+6627. */
 #ifdef QMAJIK_TYPEDATA_INTERNAL
@@ -113,6 +113,6 @@ int apply_actor_effect_chain(struct actor_record far *actor,
         record = record->next;
     }
     if (actor_state.hero != actor)
-        actor->stored_moves += actor_minimum_value(actor);
+        actor->stored_moves += pace_after_effects(actor);
     return 1;
 }

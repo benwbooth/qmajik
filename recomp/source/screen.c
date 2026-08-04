@@ -21,12 +21,12 @@ struct screen_entry {
     (*(struct screen_entry near (*)[64])((unsigned char near *)&nd005 + 178))
 #define screen_table_state (*(int near *)((unsigned char near *)&nd005 + 3778))
 #define screen_entry_count (*(int near *)((unsigned char near *)&nd005 + 3780))
-#define message_13d9 ((char near *)&nd005 + 5081)
+#define empty_text ((char near *)&nd005 + 5081)
 #else
 struct screen_entry screen_entries[64];
 int screen_table_state;
 int screen_entry_count;
-char message_13d9[] = "";
+char empty_text[] = "";
 #endif
 
 /* Empty the menu-slot table: blank each filled entry's text, drop its
@@ -38,7 +38,7 @@ int clear_screen_entries(void)
 
     for (index = 0; index < screen_entry_count; ++index) {
         screen_entries[index].record = 0L;
-        strcpy(screen_entries[index].text, message_13d9);
+        strcpy(screen_entries[index].text, empty_text);
     }
     screen_table_state = 0;
     screen_entry_count = 0;
@@ -46,7 +46,7 @@ int clear_screen_entries(void)
 }
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
-#undef message_13d9
+#undef empty_text
 #undef screen_entry_count
 #undef screen_table_state
 #undef screen_entries
@@ -58,11 +58,11 @@ extern void draw_layered_viewport_border(void);
 extern void putimage(int x, int y, void far *image, int operation);
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
-extern unsigned char display_mode;
-#define display_mode_value (*(int far *)&display_mode)
+extern unsigned char video_class;
+#define display_mode_value (*(int far *)&video_class)
 /* Pixel steps of one square, from the display block (0x5_22cb/0x5_22e3). */
-#define cell_width (*(int far *)(&display_mode + 26U))
-#define cell_height (*(int far *)(&display_mode + 50U))
+#define step_across (*(int far *)(&video_class + 26U))
+#define step_down (*(int far *)(&video_class + 50U))
 /* The wipe image at DGROUP+0x110 (0x4_0680) that blanks one square. */
 #define screen_image \
     (*(void far * near *)(QMAJIK_GAME_DATA_BASE + 272U))
@@ -81,15 +81,15 @@ int clear_screen_rows(int rows)
     } else {
         for (row = 1; row < rows + 1; ++row)
             for (column = 0; column < 24; ++column)
-                putimage((column + 1) * cell_width,
-                                  cell_height * row, screen_image, 0);
+                putimage((column + 1) * step_across,
+                                  step_down * row, screen_image, 0);
     }
     return 0;
 }
 
 #undef screen_image
-#undef cell_height
-#undef cell_width
+#undef step_down
+#undef step_across
 #undef display_mode_value
 #endif
 
@@ -101,7 +101,7 @@ extern void process_stage_five(void far *context);
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 3
 /* Run the five per-draw stages in order over one context. */
-int process_all_stages(void far *context)
+int refresh_creature_panel(void far *context)
 {
     process_stage_one(context);
     process_stage_two(context);

@@ -55,13 +55,13 @@ extern int random_below(int upper);
 extern int write_message_line(char far *message);
 extern int destroy_actor();
 extern void blink_map_position(unsigned char glyph, int row, int column);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern void release_bound_actor(struct fungus_actor far *actor,
                                 void far *record);
-extern void far *create_at_head_8();
+extern void far *prepend_effect_record();
 
 /* Hunger messages for the player and for a tame monster; the fungus_
-   prefix is historical (see run_yellow_fungus_turn). */
+   prefix is historical (see hunger_progression_turn). */
 #ifdef QMAJIK_NATIVE_DATA_C1BBC
 #define fungus_dead_player ((char near *)&nd007 + 445)
 #define fungus_dead_owner ((char near *)&nd007 + 465)
@@ -100,7 +100,7 @@ char fungus_final_owner[] = "your tame monster is hungry";
    tag-0x406 strength effect; under 60 very hungry; under 100 merely
    hungry. A suffering tame monster's square blinks its glyph ('+' when
    starving). */
-int run_yellow_fungus_turn(struct fungus_actor far *actor,
+int hunger_progression_turn(struct fungus_actor far *actor,
                            struct fungus_source far *hunger)
 {
     void far *record;
@@ -134,7 +134,7 @@ int run_yellow_fungus_turn(struct fungus_actor far *actor,
         blink_map_position(0x2b, actor->row, actor->column);
         if (random_below(20) >= 2)
             return 0;
-        record = find_record_by_key_8(actor->effects, 0x58);
+        record = find_record_by_kind(actor->effects, 0x58);
         release_bound_actor(actor, record);
     } else if (hunger->fullness < 40) {
         if (random_below(20) < 11)
@@ -158,10 +158,10 @@ int run_yellow_fungus_turn(struct fungus_actor far *actor,
             blink_map_position(actor->glyph, actor->row, actor->column);
         }
 
-        if ((record = find_record_by_key_8(actor->effects, 0x81)) == 0)
-            record = create_at_head_8(actor, 0x81, 0, 1,
+        if ((record = find_record_by_kind(actor->effects, 0x81)) == 0)
+            record = prepend_effect_record(actor, 0x81, 0, 1,
                                       0x3fe, 0x86);
-        record = create_at_head_8(actor, 0x81, 0, -1,
+        record = prepend_effect_record(actor, 0x81, 0, -1,
                                   0x406, 0);
     } else if (hunger->fullness < 60) {
         if (random_below(20) >= 17) {

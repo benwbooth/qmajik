@@ -47,13 +47,13 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 extern int random_below(int limit);
 extern int position_is_in_view(int row, int column);
-extern int path_reaches_coordinate(struct actor_record far *actor,
+extern int can_see_coordinate(struct actor_record far *actor,
                                    int row, int column);
 extern int strcpy();
 extern int strcat();
 extern char far *describe_related_owner();
 extern int write_message_line();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 
 char focus_glyph_prefix[] = "the ";
 char focus_glyph_b_suffix[] = " turns into a bat!";
@@ -70,7 +70,7 @@ int change_focus_glyph_b(void)
     shared_actor_state.acting_creature->glyph = 0x62;
     if (position_is_in_view(shared_actor_state.acting_creature->row,
                             shared_actor_state.acting_creature->column) &&
-        path_reaches_coordinate(shared_actor_state.hero,
+        can_see_coordinate(shared_actor_state.hero,
                                 shared_actor_state.acting_creature->row,
                                 shared_actor_state.acting_creature->column)) {
         strcpy(message_buffer, focus_glyph_prefix);
@@ -82,7 +82,7 @@ int change_focus_glyph_b(void)
     shared_actor_state.display_cells[shared_actor_state.acting_creature->row]
         [shared_actor_state.acting_creature->column].flags |= 1;
     shared_actor_state.acting_creature->stored_moves +=
-        actor_minimum_value(shared_actor_state.acting_creature);
+        pace_after_effects(shared_actor_state.acting_creature);
     return 1;
 }
 
@@ -95,7 +95,7 @@ int change_focus_glyph_v(void)
     shared_actor_state.acting_creature->glyph = 0x56;
     if (position_is_in_view(shared_actor_state.acting_creature->row,
                             shared_actor_state.acting_creature->column) &&
-        path_reaches_coordinate(shared_actor_state.hero,
+        can_see_coordinate(shared_actor_state.hero,
                                 shared_actor_state.acting_creature->row,
                                 shared_actor_state.acting_creature->column)) {
         strcpy(message_buffer, focus_glyph_prefix);
@@ -107,7 +107,7 @@ int change_focus_glyph_v(void)
     shared_actor_state.display_cells[shared_actor_state.acting_creature->row]
         [shared_actor_state.acting_creature->column].flags |= 1;
     shared_actor_state.acting_creature->stored_moves +=
-        actor_minimum_value(shared_actor_state.acting_creature);
+        pace_after_effects(shared_actor_state.acting_creature);
     return 1;
 }
 
@@ -120,7 +120,7 @@ int change_focus_glyph_a(void)
     shared_actor_state.acting_creature->glyph = 0x61;
     if (position_is_in_view(shared_actor_state.acting_creature->row,
                             shared_actor_state.acting_creature->column) &&
-        path_reaches_coordinate(shared_actor_state.hero,
+        can_see_coordinate(shared_actor_state.hero,
                                 shared_actor_state.acting_creature->row,
                                 shared_actor_state.acting_creature->column)) {
         strcpy(message_buffer, focus_glyph_prefix);
@@ -132,6 +132,6 @@ int change_focus_glyph_a(void)
     shared_actor_state.display_cells[shared_actor_state.acting_creature->row]
         [shared_actor_state.acting_creature->column].flags |= 1;
     shared_actor_state.acting_creature->stored_moves +=
-        actor_minimum_value(shared_actor_state.acting_creature);
+        pace_after_effects(shared_actor_state.acting_creature);
     return 1;
 }

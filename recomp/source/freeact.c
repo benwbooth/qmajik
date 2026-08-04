@@ -44,7 +44,7 @@ struct display_state_record {
 
 #define display_state_record \
     (*(struct display_state_record *)QMAJIK_GAME_DATA_BASE)
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 
 static char freed_message[] = "it is freed";
 
@@ -57,23 +57,23 @@ int release_bound_actor(struct actor_record far *actor,
 {
     if ((actor->state_flags & 0x80) == 0 && actor->owner != 0 &&
         (effect == 0 || effect->flags != 0x80)) {
-        select_record_mode(actor, 1);
+        set_record_state(actor, 1);
         actor->owner = 0;
         actor->quarry = 0;
         write_message_line(freed_message);
 
-        effect = (struct effect_record far *)find_record_by_key_8(
+        effect = (struct effect_record far *)find_record_by_kind(
             actor->effects, 0x58);
         if (effect != 0)
-            remove_actor_effect_chain(actor, effect);
+            detach_and_free_effect(actor, effect);
 
-        effect = (struct effect_record far *)find_record_by_key_8(
+        effect = (struct effect_record far *)find_record_by_kind(
             actor->effects, 0x59);
         if (effect != 0) {
 remove_residual_effect:
-            remove_actor_effect_chain(actor, effect);
+            detach_and_free_effect(actor, effect);
         }
-        effect = (struct effect_record far *)find_record_by_key_8(
+        effect = (struct effect_record far *)find_record_by_kind(
             actor->effects, 0x81);
         if (effect != 0)
             goto remove_residual_effect;

@@ -38,10 +38,10 @@
         },
         {
           "executable_value_le": 69013800,
-          "meaning": "linker-selected reference to _path_reaches_coordinate",
+          "meaning": "linker-selected reference to _can_see_coordinate",
           "mz_relocation": true,
           "public_offset": 101,
-          "target_name": "_path_reaches_coordinate"
+          "target_name": "_can_see_coordinate"
         },
         {
           "executable_value_le": 1143,
@@ -135,10 +135,10 @@
         },
         {
           "executable_value_le": 69021162,
-          "meaning": "linker-selected reference to _dispatch_action_chain",
+          "meaning": "linker-selected reference to _run_leaving_handlers",
           "mz_relocation": true,
           "public_offset": 241,
-          "target_name": "_dispatch_action_chain"
+          "target_name": "_run_leaving_handlers"
         }
       ],
       "image_offset": 146403,

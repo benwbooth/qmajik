@@ -17,15 +17,15 @@ struct gathered_owner {
     struct gathered_item far * far *slots;      /* +0x1c */
 };
 
-extern struct gathered_result far *take_node_by_key_22(
+extern struct gathered_result far *take_holder_of_creature(
     int row, int column, struct gathered_owner far *owner);
-extern struct gathered_result far *take_node_by_key_18(
+extern struct gathered_result far *take_holder_of_item(
     int row, int column, struct gathered_item far *item);
 
 /* Drain every matching node for the square from the owner itself, from
    each of its sixteen equipment slots, and from its pack, appending
    each taken result to the output chain. */
-int link_source_record(row, column, output, owner)
+int gather_square_records(row, column, output, owner)
 volatile int row;
 volatile int column;
 struct gathered_result far * far *output;
@@ -45,7 +45,7 @@ owner_result_body:
             }
             *output = result;
 owner_result_check:
-        result = take_node_by_key_22(row, column, owner);
+        result = take_holder_of_creature(row, column, owner);
         if (result != 0)
             goto owner_result_body;
 
@@ -62,7 +62,7 @@ slot_result_body:
                         }
                         *output = result;
 slot_result_check:
-                    result = take_node_by_key_18(row, column, item);
+                    result = take_holder_of_item(row, column, item);
                     if (result != 0)
                         goto slot_result_body;
                     item = item->next;
@@ -81,7 +81,7 @@ loose_result_body:
                 }
                 *output = result;
 loose_result_check:
-            result = take_node_by_key_18(row, column, item);
+            result = take_holder_of_item(row, column, item);
             if (result != 0)
                 goto loose_result_body;
             item = item->next;

@@ -8,17 +8,17 @@
 #define QMAJIK_C2844_SHARED_DATA 1
 #define QMAJIK_NAV_TRANSLATION_UNIT
 
-extern void far *find_record_by_key_8();
-extern void far *create_at_head_8();
+extern void far *find_record_by_kind();
+extern void far *prepend_effect_record();
 extern int choose_random_action();
 extern int try_actor_direction_fallbacks();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 extern long find_visible_actor();
 extern int strcpy();
 extern int strcat();
 extern int write_message_line();
-extern int remove_actor_effect_chain();
-extern int select_record_mode();
+extern int detach_and_free_effect();
+extern int set_record_state();
 extern int play_sound_effect();
 extern int object_attempt_step();
 extern char far *describe_related_owner();
@@ -86,24 +86,24 @@ extern char far *describe_related_owner();
 #undef shared_direction_state
 #undef shared_navigation_state
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern unsigned char nd003a;
-extern unsigned char display_mode;
-extern unsigned char type_data_tail;
+extern unsigned char video_class;
+extern unsigned char master_variant_table_end;
 extern char near shared_message_buffer[];
 
 /* Common declarations whose callers use different recovered structure tags. */
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern void far *notify_matching_items();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 extern int total_actor_effect();
 extern int unlink_actor_node();
 extern int insert_inventory_chain();
-extern int visit_action_nodes();
+extern int any_effect_handles();
 extern char far *describe_related_owner();
 extern long find_visible_actor();
-extern int path_reaches_coordinate();
-extern int select_record_mode();
+extern int can_see_coordinate();
+extern int set_record_state();
 extern int strcpy();
 extern int strcat();
 extern int sprintf();

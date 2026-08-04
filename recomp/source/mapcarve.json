@@ -83,7 +83,7 @@
           "meaning": "linker-selected reference to _clear_map_position",
           "mz_relocation": true,
           "public_offset": 257,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         },
         {
           "executable_value_le": 1056899102,
@@ -97,7 +97,7 @@
           "meaning": "linker-selected reference to _mark_map_position",
           "mz_relocation": true,
           "public_offset": 316,
-          "target_name": "_set_cell_kind"
+          "target_name": "_set_square_kind"
         }
       ],
       "image_offset": 32516,

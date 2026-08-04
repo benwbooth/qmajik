@@ -2,9 +2,9 @@
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern int near option_pictures_enabled;
-extern int near display_mode;
+extern int near video_class;
 #define splash_graphics_ready option_pictures_enabled
-#define splash_display_type display_mode
+#define splash_display_type video_class
 #else
 int splash_graphics_ready;
 int splash_display_type;

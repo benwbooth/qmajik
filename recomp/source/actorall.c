@@ -35,7 +35,7 @@
 #undef reduced_population
 #undef add_population_default
 
-#define count_class_definitions count_level_items
+#define count_class_definitions count_templates_within_level
 #define count_class_forms count_level_ids
 #define add_class_attribute add_described_entry
 #include "classobj.c"
@@ -61,7 +61,7 @@
 #undef carried_record
 #undef effect_record
 
-#define remove_actor_from_cell purge_actor_effect_95
+#define remove_actor_from_cell release_name_slots
 #include "actrmv.c"
 #undef actor_list
 #undef remove_actor_from_cell
@@ -130,7 +130,7 @@
 
 #define map_cell entity_map_cell
 #define map_row entity_map_row
-#define allocate_entity create_class_object
+#define allocate_entity create_creature
 #include "entities.c"
 #undef middle_slots
 #undef entity_state
@@ -144,7 +144,7 @@
 #undef actor_record
 
 #define QMAJIK_SEGMENT 0x0f48
-#define create_spawn_actor create_class_object
+#define create_spawn_actor create_creature
 #define prepare_spawn_coordinates find_open_position
 #include "spawnact.c"
 #undef spawn_terrain_definitions

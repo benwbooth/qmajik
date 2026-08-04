@@ -51,7 +51,7 @@ int previous_viewport_column;    /* 0x4069B */
 #endif
 
 /* The creature-list table at image 0x40ACE (a public in ND002A.C). */
-extern struct viewport_actor far * far *actor_groups_anchor;
+extern struct viewport_actor far * far *creature_list_table;
 #ifdef QMAJIK_VIEW_TRANSLATION_UNIT
 /* leaves.c's clamp_panel_row caps at 34 (50 - 16 columns) and
    clamp_panel_column at 76 (100 - 24 rows): the names are swapped
@@ -76,7 +76,7 @@ int adjust_scrolling_view(int row, int column, register int direction,
     int row_near_edge;
     struct viewport_actor far *creature;
 
-    creature = actor_groups_anchor[
+    creature = creature_list_table[
         viewport_cells[row][column].creature_list];
     if (record_is_in_view(creature) == 0) {
         viewport_row = creature->row - 12;

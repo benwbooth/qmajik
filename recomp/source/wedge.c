@@ -42,16 +42,16 @@ struct wedge_world_state {
    module's data): the direction each segment sweeps for a given digging
    direction. */
 #ifdef QMAJIK_NATIVE_DATA_MAP
-#define wedge_direction_order (*(int near (*)[10])((unsigned char near *)&nd001))
+#define corridor_sweep_directions (*(int near (*)[10])((unsigned char near *)&nd001))
 #else
-int wedge_direction_order[10] = {0, 2, 3, 6, 1, 5, 9, 4, 7, 8};
+int corridor_sweep_directions[10] = {0, 2, 3, 6, 1, 5, 9, 4, 7, 8};
 #endif
 
 #define wedge_world \
     (*(struct wedge_world_state far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below(int limit);
 extern int position_in_bounds(int row, int column);
-extern int mark_cell_six();
+extern int reset_square();
 
 /* Dig a corridor (MAJIK+0x08BCA; the shims' dig_corridor, the mapall
    TU's carve_directional_wedge). Direction and size are optional: a
@@ -63,7 +63,7 @@ extern int mark_cell_six();
    segment - which is what makes the dig bend. Squares already marked
    (kind 2) set the answer and are left alone; everything else along the
    way is reset to plain. */
-int paint_directional_wedge(int row, int column, int direction, int size)
+int dig_corridor(int row, int column, int direction, int size)
 {
     int segment;
     int segment_reach;
@@ -88,13 +88,13 @@ int paint_directional_wedge(int row, int column, int direction, int size)
         segment_reach = random_below(10) + 10;
         segment_count = random_below(10) + 10;
     }
-    sweep_direction = wedge_direction_order[direction];
+    sweep_direction = corridor_sweep_directions[direction];
 
     if (position_in_bounds(row, column) != 0) {
         if (wedge_world.grid[row][column].terrain == 2)
             hit_something = 1;
         if (wedge_world.grid[row][column].terrain != 2)
-            mark_cell_six(row, column, wedge_world.dungeon_level);
+            reset_square(row, column, wedge_world.dungeon_level);
     }
 
     segment = 0;
@@ -108,7 +108,7 @@ int paint_directional_wedge(int row, int column, int direction, int size)
                 if (wedge_world.grid[scan_row][scan_column].terrain == 2)
                     hit_something = 1;
                 if (wedge_world.grid[scan_row][scan_column].terrain != 2)
-                    mark_cell_six(scan_row, scan_column,
+                    reset_square(scan_row, scan_column,
                                      wedge_world.dungeon_level);
             }
             scan_row = wedge_world.row_steps[sweep_direction] + scan_row;

@@ -52,8 +52,8 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 extern struct exchange_item far *select_applicable_object(
     struct exchange_actor far *actor, int selection_kind);
-extern void far *find_record_by_key_8();
-extern int visit_action_nodes(void far *actions, int wanted_kind,
+extern void far *find_record_by_kind();
+extern int any_effect_handles(void far *actions, int wanted_kind,
                               void far *context);
 extern struct exchange_item far *clone_object_record(
     struct exchange_item far *source);
@@ -93,7 +93,7 @@ struct exchange_item far *exchange_object(
         return item;
 
     remainder = 0;
-    if ((record = find_record_by_key_8(item->effects, 10)) != 0) {
+    if ((record = find_record_by_kind(item->effects, 10)) != 0) {
         if (record->magnitude > 1) {
             sprintf(message_buffer, exchange_quantity_prompt,
                     record->magnitude);
@@ -110,13 +110,13 @@ struct exchange_item far *exchange_object(
 
     not_in_hands = 0;
     if (source->hands->right_hand == item &&
-        visit_action_nodes(source->hands->right_hand->effects,
+        any_effect_handles(source->hands->right_hand->effects,
                            0x3eb, source) != 0)
         return 0;
 
     if (source->hands->left_hand == item &&
         source->hands->right_hand != item &&
-        visit_action_nodes(source->hands->left_hand->effects,
+        any_effect_handles(source->hands->left_hand->effects,
                            0x3eb, source) != 0)
         return 0;
 
@@ -127,9 +127,9 @@ struct exchange_item far *exchange_object(
     if (remainder != 0) {
         /* split the stack: the clone leaves with the typed amount */
         copy = clone_object_record(item);
-        record = find_record_by_key_8(item->effects, 10);
+        record = find_record_by_kind(item->effects, 10);
         record->magnitude = remainder;
-        record = find_record_by_key_8(copy->effects, 10);
+        record = find_record_by_kind(copy->effects, 10);
         record->magnitude = amount;
         item = copy;
     } else if (not_in_hands != 0) {

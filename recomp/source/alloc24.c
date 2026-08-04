@@ -25,8 +25,8 @@ struct record_24 {
 };
 
 #ifndef QMAJIK_C337_STATE_DEFINED
-struct record_24 far *record_24_free_head;
-int record_24_free_count;
+struct record_24 far *spare_item_head;
+int spare_item_count;
 int record_24_allocated_count;
 #endif
 char record_24_allocation_message[] = "get_item1";
@@ -35,21 +35,21 @@ char record_24_allocation_message[] = "get_item1";
    (0x5_1572, catalog 2), running the unreferenced-record sweep when it
    is empty, and only then ask the pool heap for fresh bytes
    ("get_item1" on exhaustion). */
-struct record_24 far *allocate_record_24(void)
+struct record_24 far *allocate_item_record(void)
 {
     struct record_24 far *result;
     struct record_24 far *record;
 
-    if (record_24_free_head == 0) {
-        sweep_unreferenced_ref18();
-        if (record_24_free_head == 0)
+    if (spare_item_head == 0) {
+        reclaim_released_items();
+        if (spare_item_head == 0)
             goto allocate;
     }
-    result = record_24_free_head;
-    record_24_free_head = record_24_free_head->next;
-    if (record_24_free_head != 0)
-        record_24_free_head->previous = 0;
-    --record_24_free_count;
+    result = spare_item_head;
+    spare_item_head = spare_item_head->next;
+    if (spare_item_head != 0)
+        spare_item_head->previous = 0;
+    --spare_item_count;
     goto initialize;
 allocate:
     result = (struct record_24 far *)allocate_from_pool(sizeof(struct record_24));

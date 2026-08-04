@@ -13,7 +13,7 @@ extern void place_cell_payload();
 /* Walk rings of growing radius (1..7) around the actor's square -
    right/left columns first, then bottom/top rows - and drop the
    payload on the first accepting cell; with no taker it lands at 0,0. */
-int link_source_pair(actor, kind, value)
+int place_near_actor(actor, kind, value)
 struct actor_record far *actor;
 int kind;
 int value;

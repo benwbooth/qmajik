@@ -165,7 +165,7 @@
           "meaning": "linker-selected reference to _update_death_actor",
           "mz_relocation": true,
           "public_offset": 201,
-          "target_name": "_draw_energy_points"
+          "target_name": "_draw_experience"
         },
         {
           "executable_value_le": 16471,
@@ -427,7 +427,7 @@
           "meaning": "linker-selected reference to _update_death_actor",
           "mz_relocation": true,
           "public_offset": 474,
-          "target_name": "_draw_energy_points"
+          "target_name": "_draw_experience"
         },
         {
           "executable_value_le": 16471,
@@ -468,7 +468,7 @@
           "meaning": "linker-selected reference to _create_death_remains",
           "mz_relocation": true,
           "public_offset": 872,
-          "target_name": "_create_random_records"
+          "target_name": "_drop_hoard"
         },
         {
           "executable_value_le": 122553715,
@@ -482,21 +482,21 @@
           "meaning": "linker-selected reference to _create_death_actor",
           "mz_relocation": true,
           "public_offset": 927,
-          "target_name": "_create_generated_actor"
+          "target_name": "_manufacture_item"
         },
         {
           "executable_value_le": 218173818,
           "meaning": "linker-selected reference to _initialize_death_actor",
           "mz_relocation": true,
           "public_offset": 974,
-          "target_name": "_add_actor_record"
+          "target_name": "_attach_item_effect"
         },
         {
           "executable_value_le": 183836237,
           "meaning": "linker-selected reference to _place_death_actor",
           "mz_relocation": true,
           "public_offset": 1005,
-          "target_name": "_place_map_object"
+          "target_name": "_place_on_map"
         },
         {
           "executable_value_le": 16471,
@@ -517,14 +517,14 @@
           "meaning": "linker-selected reference to _find_death_record",
           "mz_relocation": true,
           "public_offset": 1122,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_death_record",
           "mz_relocation": true,
           "public_offset": 1150,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 17361,
@@ -544,42 +544,42 @@
           "meaning": "linker-selected reference to _find_death_record",
           "mz_relocation": true,
           "public_offset": 1187,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_death_record",
           "mz_relocation": true,
           "public_offset": 1215,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_death_record",
           "mz_relocation": true,
           "public_offset": 1238,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_death_record",
           "mz_relocation": true,
           "public_offset": 1266,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 256384908,
           "meaning": "linker-selected reference to _release_death_actor",
           "mz_relocation": true,
           "public_offset": 1303,
-          "target_name": "_purge_actor_effect_95"
+          "target_name": "_release_name_slots"
         },
         {
           "executable_value_le": 183833855,
           "meaning": "linker-selected reference to _redraw_death_cell",
           "mz_relocation": true,
           "public_offset": 1327,
-          "target_name": "_update_cell_object_at"
+          "target_name": "_remove_creature_at"
         }
       ],
       "image_offset": 69323,

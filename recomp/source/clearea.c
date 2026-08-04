@@ -20,8 +20,8 @@ struct map_row {
 extern int rand(void);
 extern int random_below(int upper);
 extern int position_in_bounds(int row, int column);
-extern int mark_cell_six();
-extern int set_cell_kind();
+extern int reset_square();
+extern int set_square_kind();
 
 /* Carve a room around a point (MAJIK+0x0869B; the shims' carve_room,
    the mapall TU's carve_rect_room_with_block). Three passes whose draw
@@ -30,7 +30,7 @@ extern int set_cell_kind();
    any square already marked (kind 2); each edge then shrinks back by
    its own roll; and what is left is filled carved (kind 8). The area
    cleared is therefore always at least as large as the area carved. */
-int clear_random_map_area(int row, int column)
+int carve_room(int row, int column)
 {
     int minimum_row;
     int maximum_row;
@@ -52,7 +52,7 @@ int clear_random_map_area(int row, int column)
             if (position_in_bounds(scan_row, scan_column) != 0) {
                 if (map_grid[scan_row].cells[scan_column].terrain == 2)
                     found_occupied = 1;
-                mark_cell_six(scan_row, scan_column, 0);
+                reset_square(scan_row, scan_column, 0);
             }
         }
     }
@@ -66,7 +66,7 @@ int clear_random_map_area(int row, int column)
         for (scan_column = minimum_column;
              scan_column <= maximum_column; ++scan_column) {
             if (position_in_bounds(scan_row, scan_column) != 0)
-                set_cell_kind(scan_row, scan_column, 8, 0);
+                set_square_kind(scan_row, scan_column, 8, 0);
         }
     }
     return found_occupied;

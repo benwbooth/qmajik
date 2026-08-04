@@ -76,19 +76,19 @@ extern struct actor_definition far generation_definitions[];
 struct item_definition item_definitions[1];
 struct generation_template generation_templates[1];
 
-extern int actor_variant_count(int category);
-extern int count_actor_definitions(struct actor_definition far *definitions,
+extern int count_table_entries(int category);
+extern int count_entries_within_rank(struct actor_definition far *definitions,
                                    int level, int count);
-extern int count_equipment_choices(struct actor_definition far *definition,
+extern int count_paired_entries(struct actor_definition far *definition,
                                    int level);
-extern int count_record_lists(struct actor_definition far *definition,
+extern int count_groups_within_rank(struct actor_definition far *definition,
                               int level);
-extern int choose_record_list(struct actor_definition far *definition,
+extern int position_of_group(struct actor_definition far *definition,
                               int choice);
 extern int actor_random(int limit);
 extern int scaled_actor_value(int third, int first, int second);
 extern struct actor_record far *allocate_actor_record(void);
-extern void add_actor_record(struct actor_record far *actor, int kind,
+extern void attach_item_effect(struct actor_record far *actor, int kind,
                              int second, int value, int fourth,
                              int fifth);
 extern struct actor_effect far *find_actor_record(void far *records,
@@ -100,7 +100,7 @@ extern int attach_generation_record(struct generation_record far * far *records,
                                     struct generation_record far *record,
                                     unsigned int mode);
 
-struct actor_record far *create_generated_actor(
+struct actor_record far *manufacture_item(
     int category, int variant, int definition_index, int level,
     int equipment_index, int list_index)
 {
@@ -125,12 +125,12 @@ struct actor_record far *create_generated_actor(
 
     group = actor_category_groups[category];
     if (variant == -1)
-        variant = actor_random(actor_variant_count(category)) - 1;
+        variant = actor_random(count_table_entries(category)) - 1;
 
     definitions = group[variant].definitions;
     if (definition_index < 0) {
         parameter = group[variant].definition_count;
-        value = count_actor_definitions(definitions, actor_level,
+        value = count_entries_within_rank(definitions, actor_level,
                                         parameter);
         if (value < 1)
             return 0;
@@ -166,11 +166,11 @@ struct actor_record far *create_generated_actor(
             flagged = scaled_actor_value(definition->scale_third,
                                          definition->scale_first,
                                          definition->scale_second);
-            add_actor_record(current, 0x40a, 0, flagged, 0x40a, 0);
+            attach_item_effect(current, 0x40a, 0, flagged, 0x40a, 0);
         }
 
         if (equipment_index < 0) {
-            value = count_equipment_choices(definition, actor_level);
+            value = count_paired_entries(definition, actor_level);
             equipment_index = value != 0
                 ? (actor_random(value) - 1) * 2
                 : 0;
@@ -189,14 +189,14 @@ struct actor_record far *create_generated_actor(
             current->strength += scaled_actor_value(item->scale_third,
                                                     item->scale_second,
                                                     item->scale_first);
-            add_actor_record(current, 4, 0, item->kind, 0, 0);
+            attach_item_effect(current, 4, 0, item->kind, 0, 0);
         }
 
         if ((definition->primary_flags & 0x800) != 0) {
             flagged = scaled_actor_value(0,
                                          definition->primary_flags & 0xff,
                                          4);
-            add_actor_record(current, 10, 0, flagged, 0, 0);
+            attach_item_effect(current, 10, 0, flagged, 0, 0);
         }
 
         if ((definition->primary_flags & 0x400) == 0)
@@ -210,7 +210,7 @@ struct actor_record far *create_generated_actor(
                     value = 0;
                 else
                     value = actor_random(actor_level / 4);
-                add_actor_record(current, 0x9b, 0, value, 0x40a, 0);
+                attach_item_effect(current, 0x9b, 0, value, 0x40a, 0);
                 if (actor_random(20) < 11)
                     break;
             }
@@ -222,23 +222,23 @@ struct actor_record far *create_generated_actor(
                     value = 0;
                 else
                     value = (actor_random(3) + actor_level / 3) * 2;
-                add_actor_record(current, 0x99, 0, value, 0x408, 0);
+                attach_item_effect(current, 0x99, 0, value, 0x408, 0);
 
                 if (actor_level < 3)
                     value = 0;
                 else
                     value = actor_random(actor_level / 3);
-                add_actor_record(current, 0x9a, 0, value, 0x409, 0);
+                attach_item_effect(current, 0x9a, 0, value, 0x409, 0);
                 if (actor_random(20) < 11)
                     break;
             }
 
             if (list_index < 0) {
-                value = count_record_lists(definition, actor_level);
+                value = count_groups_within_rank(definition, actor_level);
                 if (value == 0)
                     break;
                 value = actor_random(value);
-                list_index = choose_record_list(definition, value);
+                list_index = position_of_group(definition, value);
             }
 
             list = definition->record_lists;
@@ -358,7 +358,7 @@ char chain_complete_message_one[] = "you have collected all the gems!";
 char chain_complete_message_two[] = "you are a winner!!!";
 char chain_complete_message_three[] = "please retire this character";
 
-int inspect_thirteen_link_chain(int unused_1, int unused_2,
+int check_gem_win_condition(int unused_1, int unused_2,
                                 struct chained_record far *record)
 {
     struct chained_record far *cursor;
@@ -407,7 +407,7 @@ test_cursor:
     goto invalid_chain;
 }
 
-struct generated_actor far *generate_layered_party(unsigned int flags,
+struct generated_actor far *manufacture_spell_library(unsigned int flags,
                                                     int levels)
 {
     struct generated_actor far *root;
@@ -416,7 +416,7 @@ struct generated_actor far *generate_layered_party(unsigned int flags,
     register int index;
     register int level;
 
-    root = create_generated_actor(1, 11, 0, 1, -1, -1);
+    root = manufacture_item(1, 11, 0, 1, -1, -1);
     root->flags |= 1;
     root->flags |= flags << 6;
     record = create_generation_record(0x94, 0,
@@ -425,7 +425,7 @@ struct generated_actor far *generate_layered_party(unsigned int flags,
     attach_generation_record(&root->records, record, 0);
 
     for (level = 8; level > 0; --level) {
-        current = create_generated_actor(1, 11, 3, 1, -1, -1);
+        current = manufacture_item(1, 11, 3, 1, -1, -1);
         record = create_generation_record(0x94, 0, level - 1, 0, 0);
         attach_generation_record(&current->records, record, 0);
 

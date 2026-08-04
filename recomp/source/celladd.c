@@ -58,7 +58,7 @@ struct cell_node far * far *cell_object_groups;
     (*(char far * far *)(&nd001a + 38U))
 
 int report_cell_group_failure(char far *message);
-int visit_chained_owner_actions(void far *chain, int flags);
+int run_tag_items(void far *chain, int flags);
 
 /* Attach a record chain to a square's record list: reuse the square's
    slot when it has one, prepending the chain, else probe the table
@@ -140,7 +140,7 @@ int add_object_chain_to_cell(int row, int column,
             cursor->next = old_head;
             old_head->previous = cursor;
         }
-        visit_chained_owner_actions(chain, 0x3f0);
+        run_tag_items(chain, 0x3f0);
     }
     return 0;
 }

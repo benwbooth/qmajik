@@ -105,12 +105,12 @@ struct shared_map_state_record {
 
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 /* The creature list table at 0x40ace (the anchor public sits at 0x40aca). */
 #define creature_lists \
-    (*(struct actor_record far * far * far *)(&actor_detach_error + 4U))
+    (*(struct actor_record far * far * far *)(&floor_list_table + 4U))
 extern int write_message_line();
-extern int add_random_rolls(int count, int sides, int bonus);
+extern int roll_dice_total(int count, int sides, int bonus);
 extern void far *destroy_actor();
 extern int apply_poison_damage();
 
@@ -141,7 +141,7 @@ int drain_positioned_actor(struct position_record far *position,
     else
         write_message_line(object_other_message);
 
-    actor->status->hit_points -= add_random_rolls(1, 1, 10);
+    actor->status->hit_points -= roll_dice_total(1, 1, 10);
     if (actor->status->hit_points < 0) {
         destroy_actor(actor);
         return 1;

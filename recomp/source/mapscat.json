@@ -18,10 +18,10 @@
         },
         {
           "executable_value_le": 38854,
-          "meaning": "linker-selected reference to _build_map_border",
+          "meaning": "linker-selected reference to _wall_the_border",
           "mz_relocation": false,
           "public_offset": 11,
-          "target_name": "_build_map_border"
+          "target_name": "_wall_the_border"
         },
         {
           "executable_value_le": 31315,

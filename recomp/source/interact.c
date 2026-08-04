@@ -70,7 +70,7 @@ struct interaction_shared_state {
 
 #define interaction_shared \
     (*(struct interaction_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 extern int random_below();
 extern int object_attempt_step();
 extern long find_visible_actor();
@@ -78,12 +78,12 @@ extern int strcpy();
 extern int strcat();
 extern int write_message_line();
 extern char far * describe_related_owner();
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 extern int resolve_actor_attack();
 extern int play_sound_effect();
 extern int melee_apply_hit_damage();
-extern int compute_actor_link_tier();
-extern int actor_minimum_value();
+extern int attack_speed_tier();
+extern int pace_after_effects();
 
 #ifndef interaction_message_buffer
 extern char far shared_message_buffer[];
@@ -112,7 +112,7 @@ int process_target_interaction(struct interaction_actor far *actor,
     register int direction;
 
     /* kind 0x89: the confusion-style effect forcing a random stagger */
-    if (find_record_by_key_8(actor->records, 0x89) != 0) {
+    if (find_record_by_kind(actor->records, 0x89) != 0) {
         do {
         } while ((direction = random_below(9)) == 5);
         direction = object_attempt_step(actor, direction);
@@ -146,8 +146,8 @@ int process_target_interaction(struct interaction_actor far *actor,
     }
 
     /* kind 0x1a: stripped from the quarry as it is attacked */
-    if ((record = find_record_by_key_8(quarry->records, 0x1a)) != 0)
-        remove_actor_effect_chain(quarry, record);
+    if ((record = find_record_by_kind(quarry->records, 0x1a)) != 0)
+        detach_and_free_effect(quarry, record);
 
     if (resolve_actor_attack(actor, quarry) != 0) {
         play_sound_effect(1);
@@ -176,8 +176,8 @@ int process_target_interaction(struct interaction_actor far *actor,
     }
 
     /* the register temp doubles as the turn-cost divisor from here on */
-    direction = compute_actor_link_tier(actor);
+    direction = attack_speed_tier(actor);
     actor->stored_moves +=
-        actor_minimum_value(actor) / direction + 1;
+        pace_after_effects(actor) / direction + 1;
     return 1;
 }

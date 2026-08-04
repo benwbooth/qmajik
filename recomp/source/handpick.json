@@ -79,7 +79,7 @@
         }
       ],
       "image_offset": 83827,
-      "public": "_select_actor_item_by_mask"
+      "public": "_select_held_item_by_category"
     }
   ],
   "schema": 1,

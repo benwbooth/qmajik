@@ -59,10 +59,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 254,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 908399177,
@@ -162,17 +162,17 @@
         },
         {
           "executable_value_le": 69015379,
-          "meaning": "linker-selected reference to _add_random_rolls",
+          "meaning": "linker-selected reference to _roll_dice_total",
           "mz_relocation": true,
           "public_offset": 566,
-          "target_name": "_add_random_rolls"
+          "target_name": "_roll_dice_total"
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 602,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 218178326,
@@ -183,10 +183,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 822,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 908399177,
@@ -300,17 +300,17 @@
         },
         {
           "executable_value_le": 69015379,
-          "meaning": "linker-selected reference to _add_random_rolls",
+          "meaning": "linker-selected reference to _roll_dice_total",
           "mz_relocation": true,
           "public_offset": 1126,
-          "target_name": "_add_random_rolls"
+          "target_name": "_roll_dice_total"
         },
         {
           "executable_value_le": 69022033,
-          "meaning": "linker-selected reference to _visit_action_nodes",
+          "meaning": "linker-selected reference to _any_effect_handles",
           "mz_relocation": true,
           "public_offset": 1157,
-          "target_name": "_visit_action_nodes"
+          "target_name": "_any_effect_handles"
         },
         {
           "executable_value_le": 218178326,
@@ -321,24 +321,24 @@
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
           "public_offset": 1227,
-          "target_name": "_find_record_by_key_14"
+          "target_name": "_find_record_by_tag"
         },
         {
           "executable_value_le": 19621,
-          "meaning": "linker-selected reference to _type_data_tail",
+          "meaning": "linker-selected reference to _master_variant_table_end",
           "mz_relocation": true,
           "public_offset": 1266,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 5841,
-          "meaning": "linker-selected reference to _type_data_tail",
+          "meaning": "linker-selected reference to _master_variant_table_end",
           "mz_relocation": false,
           "public_offset": 1273,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 388055450,
@@ -822,17 +822,17 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 2022,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 69020194,
-          "meaning": "linker-selected reference to _remove_actor_effect_chain",
+          "meaning": "linker-selected reference to _detach_and_free_effect",
           "mz_relocation": true,
           "public_offset": 2050,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 16471,
@@ -953,10 +953,10 @@
         },
         {
           "executable_value_le": 793854457,
-          "meaning": "linker-selected reference to _select_record_mode",
+          "meaning": "linker-selected reference to _set_record_state",
           "mz_relocation": true,
           "public_offset": 2289,
-          "target_name": "_select_record_mode"
+          "target_name": "_set_record_state"
         }
       ],
       "image_offset": 214675,

@@ -18,8 +18,8 @@ struct common_node {
 };
 
 #ifndef QMAJIK_C337_STATE_DEFINED
-struct common_node far *common_free_head;
-int common_free_count;
+struct common_node far *spare_record_head;
+int spare_record_count;
 int common_allocated_count;
 #endif
 char common_allocation_message[] = "get_attrib";
@@ -27,21 +27,21 @@ char common_allocation_message[] = "get_attrib";
 /* Hand out a cleared 20-byte pool record: pop the spare list, running
    the unreferenced-record sweep when it is empty, and only then ask the
    pool heap for fresh bytes ("get_attrib" on exhaustion). */
-struct common_node far *allocate_common_node(void)
+struct common_node far *allocate_pool_record(void)
 {
     struct common_node far *result;
     struct common_node far *record;
 
-    if (common_free_head == 0) {
-        sweep_unreferenced_ref14();
-        if (common_free_head == 0)
+    if (spare_record_head == 0) {
+        reclaim_freed_records();
+        if (spare_record_head == 0)
             goto allocate;
     }
-    result = common_free_head;
-    common_free_head = common_free_head->next;
-    if (common_free_head != 0)
-        common_free_head->previous = 0;
-    --common_free_count;
+    result = spare_record_head;
+    spare_record_head = spare_record_head->next;
+    if (spare_record_head != 0)
+        spare_record_head->previous = 0;
+    --spare_record_count;
     goto initialize;
 allocate:
     result = (struct common_node far *)

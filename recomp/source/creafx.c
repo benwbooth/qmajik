@@ -114,9 +114,9 @@ struct creature_definition_group creature_definition_groups[1];
 extern struct item_class far *item_class_groups[];
 #endif
 extern int random_below(int upper);
-extern void far *create_generated_actor();
+extern void far *manufacture_item();
 extern int insert_inventory_chain();
-extern void far *generate_layered_party(int kind, int amount);
+extern void far *manufacture_spell_library(int kind, int amount);
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void add_creature_definition_effect(
     struct creature_record far *creature, char far *definition, int level);
@@ -154,9 +154,9 @@ int initialize_creature_extras(struct creature_record far *creature,
         add_creature_definition_effect(creature, special_definition, level);
         if (random_below(20) < 11) {
             if (random_below(100) < level / 5 + 1)
-                item = create_generated_actor(2, 8, -1, level, -1, -1);
+                item = manufacture_item(2, 8, -1, level, -1, -1);
             else
-                item = create_generated_actor(5, 8, -1, level, -1, -1);
+                item = manufacture_item(5, 8, -1, level, -1, -1);
             if (item == 0)
                 return 0;
             creature->equipment_slots->primary = item;
@@ -166,9 +166,9 @@ int initialize_creature_extras(struct creature_record far *creature,
 
     if (random_below(100) < 51) {
         if (random_below(100) < level / 5 + 1)
-            item = create_generated_actor(2, -1, -1, level, -1, -1);
+            item = manufacture_item(2, -1, -1, level, -1, -1);
         else
-            item = create_generated_actor(5, -1, -1, level, -1, -1);
+            item = manufacture_item(5, -1, -1, level, -1, -1);
         if (item != 0) {
             descriptor = item_class_groups[item->class_index][item->kind]
                              .variants;
@@ -180,12 +180,12 @@ int initialize_creature_extras(struct creature_record far *creature,
     }
 
     if ((definition->traits & 8) != 0) {
-        item = generate_layered_party(1, level / 3 + 1);
+        item = manufacture_spell_library(1, level / 3 + 1);
         insert_inventory_chain(creature, item);
         creature->level = (unsigned char)level;
     }
     if ((definition->traits & 0x10) != 0) {
-        item = generate_layered_party(2, level / 3 + 1);
+        item = manufacture_spell_library(2, level / 3 + 1);
         insert_inventory_chain(creature, item);
         creature->level = (unsigned char)level;
     }

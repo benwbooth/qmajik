@@ -83,29 +83,29 @@ struct shared_map_state_record {
 
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 /* The record-list table at 0x40ad2 (the anchor public sits at 0x40aca). */
 #define cell_record_lists \
-    (*(void far * far * far *)(&actor_detach_error + 8U))
-extern void far *find_record_by_key_8();
-extern void far *create_word_record();
+    (*(void far * far * far *)(&floor_list_table + 8U))
+extern void far *find_record_by_kind();
+extern void far *make_record();
 extern void add_node_chain_to_cell();
 
 /* Raise the square's light record (kind 0x25) by the source's amount,
    creating the record when the square has none, and mark the square
    changed so it is redrawn. */
-int add_cell_amount(struct source_record far *source, int row, int column)
+int add_cell_light(struct source_record far *source, int row, int column)
 {
     struct amount_record far *record;
 
     shared_map_state.display_cells[row][column].flags |= 1;
-    if ((record = find_record_by_key_8(
+    if ((record = find_record_by_kind(
              cell_record_lists[
                  shared_map_state.map_cells[row][column].object_index],
              0x25)) != 0) {
         record->amount += source->amount;
     } else {
-        record = create_word_record(0x25, 0, source->amount, 0, 0);
+        record = make_record(0x25, 0, source->amount, 0, 0);
         add_node_chain_to_cell(row, column, record);
     }
     return 1;
@@ -113,19 +113,19 @@ int add_cell_amount(struct source_record far *source, int row, int column)
 
 /* Lower the square's light record (kind 0x25) by the source's amount;
    a missing record is created holding the negated amount. */
-int subtract_cell_amount(struct source_record far *source,
+int subtract_cell_light(struct source_record far *source,
                          int row, int column)
 {
     struct amount_record far *record;
 
     shared_map_state.display_cells[row][column].flags |= 1;
-    if ((record = find_record_by_key_8(
+    if ((record = find_record_by_kind(
              cell_record_lists[
                  shared_map_state.map_cells[row][column].object_index],
              0x25)) != 0) {
         record->amount += source->amount * -1;
     } else {
-        record = create_word_record(0x25, 0,
+        record = make_record(0x25, 0,
                                     source->amount * -1, 0, 0);
         add_node_chain_to_cell(row, column, record);
     }

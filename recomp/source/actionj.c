@@ -44,33 +44,33 @@ struct action_j_record {
 
 extern int write_message_line(char far *message);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 #endif
 extern int random_below(int upper);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 extern int choose_actor_direction(struct action_j_actor far *actor);
 #endif
 extern int play_sound_effect(int effect);
-extern struct action_j_record far *create_at_head_8(
+extern struct action_j_record far *prepend_effect_record(
     struct action_j_actor far *actor, int kind, int strength,
     int magnitude, int tag, int handler);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 extern int total_actor_effect(void far *actor, int kind, int value);
 #endif
-extern int total_actor_inventory_value(struct action_j_actor far *actor);
+extern int actor_weight(struct action_j_actor far *actor);
 extern int offset_position(int row, int column,
                            int far *destination_row,
                            int far *destination_column,
                            int distance, int direction);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern void far *create_word_record(int kind, int strength, int magnitude, int tag, int handler);
+extern void far *make_record(int kind, int strength, int magnitude, int tag, int handler);
 #endif
 extern int insert_node_after(void far *position, void far *record);
 extern int move_actor_along_line(struct action_j_actor far *actor,
                                  struct action_j_record far *record);
 extern int refresh_actor_view_edges(void far *actor);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern int actor_minimum_value(void far *actor);
+extern int pace_after_effects(void far *actor);
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_C172
@@ -118,7 +118,7 @@ int action_j(struct action_j_actor far *actor)
     } else if ((actor->modes & 0x20) != 0) {
         write_message_line(jump_levitated);
     } else {
-        if (find_record_by_key_8(actor->effects, 0x89) != 0) {
+        if (find_record_by_kind(actor->effects, 0x89) != 0) {
             do {
                 direction = random_below(9);
             } while (direction == 5);
@@ -131,7 +131,7 @@ int action_j(struct action_j_actor far *actor)
             if (random_below(20) < 11)
                 write_message_line(jump_whoosh);
             if (random_below(20) < 3) {
-                create_at_head_8(actor, 0x97, 0, -1, 0x406, 0);
+                prepend_effect_record(actor, 0x97, 0, -1, 0x406, 0);
                 write_message_line(jump_tired);
             }
 
@@ -147,7 +147,7 @@ int action_j(struct action_j_actor far *actor)
                     power -= 2;
             }
 
-            burden = total_actor_inventory_value(actor);
+            burden = actor_weight(actor);
             if (burden < 20)
                 displacement = power * 20 + 20;
             else if (burden < 50)
@@ -170,14 +170,14 @@ failed:
     return 0;
 
 jump_ready:
-    record = create_at_head_8(actor, 0x0b, 0, displacement, 0, 0);
+    record = prepend_effect_record(actor, 0x0b, 0, displacement, 0, 0);
     record->flags |= 1;
     row_pointer = &destination_row;
     column_pointer = &destination_column;
     offset_position(actor->row, actor->column,
                     row_pointer, column_pointer,
                     displacement / 40, direction);
-    secondary = create_word_record(
+    secondary = make_record(
         0x3f, 0, (destination_row << 8) | destination_column, 0, 0);
     insert_node_after(record, secondary);
 
@@ -190,6 +190,6 @@ jump_ready:
         write_message_line(jump_short);
     else
         write_message_line(jump_far);
-    actor->stored_moves += actor_minimum_value(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 }

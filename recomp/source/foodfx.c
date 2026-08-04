@@ -14,7 +14,7 @@ struct effect_owner {
 struct effect_record {
     struct effect_record far *next;
     struct effect_record far *previous;
-    unsigned int kind;              /* +0x08 searched by find_record_by_key_8 */
+    unsigned int kind;              /* +0x08 searched by find_record_by_kind */
     unsigned int handler;           /* +0x0a */
     unsigned int flags;             /* +0x0c */
     unsigned int tag;               /* +0x0e */
@@ -30,8 +30,8 @@ struct foodfx_shared_state {
 
 #define foodfx_shared \
     (*(struct foodfx_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern void far *find_record_by_key_8();
-extern int remove_actor_effect_chain(struct effect_owner far *owner,
+extern void far *find_record_by_kind();
+extern int detach_and_free_effect(struct effect_owner far *owner,
                                      struct effect_record far *record);
 extern int write_message_line(char far *message);
 
@@ -49,15 +49,15 @@ int clear_food_abuse(struct effect_owner far *owner)
     struct effect_record far *food;
     struct effect_record far *effect;
 
-    food = find_record_by_key_8(owner->effects, 0x59);
+    food = find_record_by_kind(owner->effects, 0x59);
     if (food->fullness >= 40 && food->fullness <= 450) {
-        effect = find_record_by_key_8(owner->effects, 0x81);
+        effect = find_record_by_kind(owner->effects, 0x81);
         if (foodfx_shared.hero == owner && effect != 0 &&
             foodfx_shared.hero == owner)
             write_message_line(food_effect_message);
         while (effect != 0) {
-            remove_actor_effect_chain(owner, effect);
-            effect = find_record_by_key_8(owner->effects, 0x81);
+            detach_and_free_effect(owner, effect);
+            effect = find_record_by_kind(owner->effects, 0x81);
         }
     }
     return 0;

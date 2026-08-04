@@ -65,7 +65,7 @@ extern unsigned char nd003a;
    appraiser's effective charisma (effect 0x462 over base +0x0b) above
    twelve then adjusts the price by (charisma - 24) twelfths - the
    second subtraction is in the original. */
-unsigned long calculate_unnamed_effect_value(
+unsigned long appraise_item(
     struct valuing_actor far *actor,
     struct valued_item far *object)
 {
@@ -82,7 +82,7 @@ unsigned long calculate_unnamed_effect_value(
     if (value_class_tables[object->item_class]
             [object->kind].descriptors ==
         per_unit_descriptors) {
-        while ((record = find_record_by_key_8(object->effects, 10)) != 0) {
+        while ((record = find_record_by_kind(object->effects, 10)) != 0) {
             result *= record->magnitude;
             return result;
         }

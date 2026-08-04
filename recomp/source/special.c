@@ -41,7 +41,7 @@ extern int add_text_list_entry(void far *object, char far *suffix);
    qualifies when its 11-byte kind entry carries the spellbook variant
    table. Grouped followers (flags bit 0) are skipped past. Returns the
    last spellbook listed, or null when the pack holds none. */
-struct linked_item far *select_special_item(struct item_holder far *holder)
+struct linked_item far *list_pack_spellbooks(struct item_holder far *holder)
 {
     struct linked_item far *item = holder->items;
     struct linked_item far *result = 0;

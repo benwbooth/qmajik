@@ -93,8 +93,8 @@ char deity_message_suffix[] = " is praying to ";
 extern int strcpy();
 extern int strcat();
 extern int write_message_line();
-extern int actor_minimum_value();
-extern void far *find_record_by_key_8();
+extern int pace_after_effects();
+extern void far *find_record_by_kind();
 
 #include "spawn.c"
 #include "evtick.c"

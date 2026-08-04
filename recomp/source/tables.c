@@ -7,16 +7,16 @@ struct text_entry {
     char rest[10];
 };
 
-struct text_entry far *text_groups[1];
+struct text_entry far *class_tables[1];
 
 /* Count the kind entries of one class table (image 0xE2AB; the
    factory's count_table_entries). */
-int count_text_entries(int group)
+int count_kind_entries(int group)
 {
     int count;
     struct text_entry far *entry;
 
-    entry = text_groups[group];
+    entry = class_tables[group];
     count = 0;
     while (entry->first != 0) {
         ++entry;
@@ -93,20 +93,20 @@ struct level_group {
 };
 
 #ifdef QMAJIK_NATIVE_DATA_C0F48
-#define level_groups (*(struct level_group near (*)[1])((unsigned char near *)&nd004 + 12612))
+#define creature_kind_table (*(struct level_group near (*)[1])((unsigned char near *)&nd004 + 12612))
 #else
-struct level_group level_groups[1];
+struct level_group creature_kind_table[1];
 #endif
 
 /* Count a kind's leading templates whose level passes the gate. */
-int count_level_items(int group, int level)
+int count_templates_within_level(int group, int level)
 {
     int count;
     struct level_item far *item;
 
     count = 0;
-    item = level_groups[group].templates;
-    while (item->level <= level && count < level_groups[group].count) {
+    item = creature_kind_table[group].templates;
+    while (item->level <= level && count < creature_kind_table[group].count) {
         ++item;
         ++count;
     }
@@ -127,9 +127,9 @@ struct id_kind {
 };
 
 #ifdef QMAJIK_NATIVE_DATA_C0F48
-#define id_kinds (*(struct id_kind near (*)[1])((unsigned char near *)&nd004))
+#define short_descriptors (*(struct id_kind near (*)[1])((unsigned char near *)&nd004))
 #else
-struct id_kind id_kinds[1];
+struct id_kind short_descriptors[1];
 #endif
 
 /* Count the container's leading descriptor ids whose short-descriptor
@@ -143,7 +143,7 @@ int count_level_ids(struct id_container far *container, int level)
     id = container->ids;
     if (id == 0)
         return 0;
-    while (*id != 0 && id_kinds[*id].rank <= level) {
+    while (*id != 0 && short_descriptors[*id].rank <= level) {
         ++id;
         ++count;
     }

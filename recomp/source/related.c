@@ -2,7 +2,7 @@
 
 /* Full creature-record view (recomp/NAMING.md).  The effect-chain
    pointer at +0x08 appears as its two halves because the walk below
-   hands them to find_record_by_key_8 as separate words. */
+   hands them to find_record_by_kind as separate words. */
 struct related_owner {
     struct related_owner far *next;     /* +0x00 */
     struct related_owner far *previous; /* +0x04 */
@@ -27,8 +27,8 @@ struct related_owner {
     unsigned char temperament;          /* +0x2f: chase-ladder rank */
 };
 
-extern void far *find_record_by_key_8();
-extern int remove_actor_effect_chain();
+extern void far *find_record_by_kind();
+extern int detach_and_free_effect();
 
 /* The eleven effect kinds stripped by the sweep below. */
 #ifdef QMAJIK_NATIVE_DATA_C0F48
@@ -46,10 +46,10 @@ int apply_all_related_records(struct related_owner far *owner)
     void far *related;
 
     for (index = 0; index < 11; ++index) {
-        if ((related = find_record_by_key_8(owner->effects_offset,
+        if ((related = find_record_by_kind(owner->effects_offset,
                                            owner->effects_segment,
                                            related_kinds[index])) != 0)
-            remove_actor_effect_chain(owner, related);
+            detach_and_free_effect(owner, related);
     }
     return 0;
 }

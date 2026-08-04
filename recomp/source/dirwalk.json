@@ -34,14 +34,14 @@
           "meaning": "linker-selected reference to _remove_actor_effect",
           "mz_relocation": true,
           "public_offset": 52,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record_by_key_8",
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
           "public_offset": 85,
-          "target_name": "_find_record_by_key_8"
+          "target_name": "_find_record_by_kind"
         },
         {
           "executable_value_le": 122553715,
@@ -97,14 +97,14 @@
           "meaning": "linker-selected reference to _remove_actor_effect",
           "mz_relocation": true,
           "public_offset": 237,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_actor_effect",
           "mz_relocation": true,
           "public_offset": 266,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 69014842,
@@ -125,7 +125,7 @@
           "meaning": "linker-selected reference to _remove_actor_effect",
           "mz_relocation": true,
           "public_offset": 352,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         }
       ],
       "image_offset": 123108,

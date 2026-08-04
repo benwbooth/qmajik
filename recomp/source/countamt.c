@@ -4,7 +4,7 @@
 struct effect_record {
     struct effect_record far *next;     /* +0x00 */
     struct effect_record far *previous; /* +0x04 */
-    unsigned int kind;                  /* +0x08: the kind find_record_by_key_8 matches */
+    unsigned int kind;                  /* +0x08: the kind find_record_by_kind matches */
     unsigned int handler;               /* +0x0a */
     unsigned int flags;                 /* +0x0c */
     unsigned int tag;                   /* +0x0e */
@@ -43,9 +43,9 @@ struct actor_record {
 };
 
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 #else
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 #endif
 
 /* Sum the magnitudes of every kind-matched effect on the creature itself
@@ -62,11 +62,11 @@ int count_effect_amount(struct actor_record far *actor, int kind)
 
     wanted_kind = kind;
     total = 0;
-    effect = find_record_by_key_8(actor->effects, wanted_kind);
+    effect = find_record_by_kind(actor->effects, wanted_kind);
     while (effect != 0) {
         total += effect->magnitude;
         effect = effect->next;
-        effect = find_record_by_key_8(effect, wanted_kind);
+        effect = find_record_by_kind(effect, wanted_kind);
     }
 
     if (actor->equipment != 0) {
@@ -74,11 +74,11 @@ int count_effect_amount(struct actor_record far *actor, int kind)
         for (index = 0; index < 16; ++index) {
             item = *slot;
             while (item != 0) {
-                effect = find_record_by_key_8(item->effects, wanted_kind);
+                effect = find_record_by_kind(item->effects, wanted_kind);
                 while (effect != 0) {
                     total += effect->magnitude;
                     effect = effect->next;
-                    effect = find_record_by_key_8(effect, wanted_kind);
+                    effect = find_record_by_kind(effect, wanted_kind);
                 }
                 item = item->next;
             }

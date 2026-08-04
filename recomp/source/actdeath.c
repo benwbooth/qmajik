@@ -154,7 +154,7 @@ extern int write_message_line(char far *message);
 extern int play_sound_effect(int effect);
 extern int read_key_code(void);
 extern void draw_six_line_panel(void);
-extern void draw_energy_points(struct death_actor far *actor);
+extern void draw_experience(struct death_actor far *actor);
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void refresh_death_actor(struct death_actor far *actor);
 #endif
@@ -167,18 +167,18 @@ extern int random_below(int limit);
 extern long find_visible_actor();
 extern void detach_death_actor(struct death_actor far *actor);
 extern void add_object_chain_to_cell(int row, int column, void far *object);
-extern int create_random_records();
-extern void far *create_generated_actor();
+extern int drop_hoard();
+extern void far *manufacture_item();
 /* Fills the prepare_record slots: kind to +0x08, strength to +0x10,
    magnitude to +0x12, tag to +0x0e, handler to +0x0a. */
-extern void add_actor_record(void far *record, int kind,
+extern void attach_item_effect(void far *record, int kind,
                                    int strength, int magnitude,
                                    int tag, int handler);
-extern int place_map_object();
-extern void far *find_record_by_key_8();
-extern int remove_actor_effect_chain();
-extern int purge_actor_effect_95();
-extern int update_cell_object_at();
+extern int place_on_map();
+extern void far *find_record_by_kind();
+extern int detach_and_free_effect();
+extern int release_name_slots();
+extern int remove_creature_at();
 
 #ifdef QMAJIK_NATIVE_DATA_C0F48
 #define dead_player_message ((char near *)&nd004 + 17272)
@@ -230,7 +230,7 @@ void far *destroy_actor(struct death_actor far *actor)
         actor->leader == 0) {
         death_shared.acting_creature->statistics->experience +=
             actor->statistics->experience;
-        draw_energy_points(death_shared.acting_creature);
+        draw_experience(death_shared.acting_creature);
         refresh_death_actor(death_shared.acting_creature);
     }
 
@@ -247,7 +247,7 @@ void far *destroy_actor(struct death_actor far *actor)
                            actor->row, actor->column) != 0)
         write_message_line(death_message_buffer);
 
-    draw_energy_points(death_shared.hero);
+    draw_experience(death_shared.hero);
 
     /* Kind 0 variant 0x11 is the creature create_level_cell_entity
        plants; its death clears mode bit 4 on the hero. */
@@ -278,16 +278,16 @@ void far *destroy_actor(struct death_actor far *actor)
 
     definition = death_definition_groups[actor->kind_index].definitions;
     if ((definition[actor->variant].modes & 4) == 0)
-        create_random_records(actor->level, actor->level / 9 + 1,
+        drop_hoard(actor->level, actor->level / 9 + 1,
                              actor->row, actor->column);
 
     result = 0;
     if (random_below(20) < 8) {
-        result = create_generated_actor(0, 0, 0, actor->level, 0, -1);
+        result = manufacture_item(0, 0, 0, actor->level, 0, -1);
         if (result != 0) {
-            add_actor_record(result, 0x8d,
+            attach_item_effect(result, 0x8d,
                                    actor->kind_index, actor->variant, 0, 0);
-            place_map_object(actor->row, actor->column, result);
+            place_on_map(actor->row, actor->column, result);
         }
     }
 
@@ -297,24 +297,24 @@ void far *destroy_actor(struct death_actor far *actor)
             survivor->quarry = 0;
         if (survivor->leader == actor) {
             survivor->leader = 0;
-            effect = find_record_by_key_8(survivor->effects, 0x58);
+            effect = find_record_by_kind(survivor->effects, 0x58);
             if (effect != 0)
-                remove_actor_effect_chain(survivor, effect);
+                detach_and_free_effect(survivor, effect);
             else
                 write_message_line(missing_record_message);
 
-            effect = find_record_by_key_8(survivor->effects, 0x59);
+            effect = find_record_by_kind(survivor->effects, 0x59);
             if (effect != 0)
-                remove_actor_effect_chain(survivor, effect);
+                detach_and_free_effect(survivor, effect);
 
-            effect = find_record_by_key_8(survivor->effects, 0x81);
+            effect = find_record_by_kind(survivor->effects, 0x81);
             if (effect != 0)
-                remove_actor_effect_chain(survivor, effect);
+                detach_and_free_effect(survivor, effect);
         }
         survivor = survivor->next;
     }
 
-    purge_actor_effect_95(actor);
-    update_cell_object_at(actor->row, actor->column);
+    release_name_slots(actor);
+    remove_creature_at(actor->row, actor->column);
     return result;
 }

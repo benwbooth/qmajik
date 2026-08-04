@@ -56,17 +56,17 @@ struct blink_shared_state {
 
 #define shared_blink_state \
     (*(struct blink_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char display_mode;
-/* Display-constants words around the public display_mode: square pixel
+extern unsigned char video_class;
+/* Display-constants words around the public video_class: square pixel
    width at +26, text draw mode at +40, square pixel height at +50 (the
    same offsets redraw.c and relocate.c use). */
 #define blink_cell_width \
-    (*(unsigned int far *)(&display_mode + 26U))
+    (*(unsigned int far *)(&video_class + 26U))
 #define blink_draw_mode \
-    (*(int far *)(&display_mode + 40U))
+    (*(int far *)(&video_class + 40U))
 #define blink_cell_height \
-    (*(unsigned int far *)(&display_mode + 50U))
-extern int path_reaches_coordinate();
+    (*(unsigned int far *)(&video_class + 50U))
+extern int can_see_coordinate();
 extern int position_is_in_view(int row, int column);
 extern void putimage();
 extern void moveto(int x, int y);
@@ -81,7 +81,7 @@ int blink_map_position(unsigned char character, register int row,
     int cycle;
     int delay;
 
-    if (path_reaches_coordinate(shared_blink_state.hero,
+    if (can_see_coordinate(shared_blink_state.hero,
                                   row, column) != 0 &&
         position_is_in_view(row, column) == 1) {
         for (cycle = 0; cycle < 3; ++cycle) {

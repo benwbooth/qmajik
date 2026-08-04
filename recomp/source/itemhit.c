@@ -134,19 +134,19 @@ extern char far *describe_related_owner(void far *actor);
 extern int sprintf(char far *destination, char far *format, ...);
 extern int strcat(char far *destination, char far *source);
 extern int write_message_line(char far *message);
-extern int place_map_object();
-extern void far *find_record_by_key_8(void far *records, int kind);
-extern void remove_actor_effect_chain(struct impact_actor far *actor,
+extern int place_on_map();
+extern void far *find_record_by_kind(void far *records, int kind);
+extern void detach_and_free_effect(struct impact_actor far *actor,
                                  struct impact_record far *record);
-extern int add_random_rolls(int base, int count, int sides);
-extern int visit_action_nodes(void far *records, int kind, void far *owner);
-extern void far *find_record_by_key_14();
+extern int roll_dice_total(int base, int count, int sides);
+extern int any_effect_handles(void far *records, int kind, void far *owner);
+extern void far *find_record_by_tag();
 extern int intercept_damage_with_shield();
 extern int total_actor_effect(void far *actor, int kind, int value);
 extern int apply_material_reaction(struct impact_actor far *actor,
                                 struct impact_item far *item, int amount);
-extern int path_reaches_coordinate(void far *actor, int row, int column);
-extern int select_record_mode(void far *record, int mode);
+extern int can_see_coordinate(void far *actor, int row, int column);
+extern int set_record_state(void far *record, int mode);
 extern void far *destroy_actor(void far *actor);
 extern int random_below(int limit);
 extern void far *remove_actor_record(void far *actor, void far *source);
@@ -211,32 +211,32 @@ int resolve_item_impact(struct impact_actor far *actor,
         write_message_line(impact_message_buffer);
     }
 
-    place_map_object(actor->row, actor->column, item);
+    place_on_map(actor->row, actor->column, item);
     if ((actor->state_flags & 0x80) != 0)
         return 1;
 
-    if ((record = find_record_by_key_8(actor->effects, 0x1a)) != 0)
-        remove_actor_effect_chain(actor, record);
+    if ((record = find_record_by_kind(actor->effects, 0x1a)) != 0)
+        detach_and_free_effect(actor, record);
 
     amount = 0;
     variants = impact_definition_groups[item->item_class][item->kind].variants;
     definition = &variants[item->variant];
     if ((definition->flags & 0x100) != 0) {
-        amount += add_random_rolls(definition->dice_base,
+        amount += roll_dice_total(definition->dice_base,
                                     definition->dice_count,
                                     definition->dice_sides);
     } else {
         amount = item->size / 7 + 1;
     }
 
-    visit_action_nodes(item->effects, 0x402, actor);
+    any_effect_handles(item->effects, 0x402, actor);
     if (item->flags != 0x80 && random_below(20) < 11 &&
-        find_record_by_key_14(item->effects, 0x41c) != 0) {
-        if (path_reaches_coordinate(impact_shared.hero,
+        find_record_by_tag(item->effects, 0x41c) != 0) {
+        if (can_see_coordinate(impact_shared.hero,
                                        actor->row, actor->column) != 0)
             write_message_line(shattered_impact_message);
         play_sound_effect(4);
-        visit_action_nodes(item->effects, 0x41c, item);
+        any_effect_handles(item->effects, 0x41c, item);
         goto damage_item;
     }
 
@@ -251,7 +251,7 @@ int resolve_item_impact(struct impact_actor far *actor,
         if (impact_shared.hero == actor) {
             if ((actor->state_flags & 4) != 0) {
                 write_message_line(interrupted_impact_message);
-                select_record_mode(actor, 1);
+                set_record_state(actor, 1);
             }
         } else if ((actor->state_flags & 2) != 0) {
             sprintf(impact_message_buffer,
@@ -260,7 +260,7 @@ int resolve_item_impact(struct impact_actor far *actor,
             strcat(impact_message_buffer,
                                   waking_impact_suffix);
             write_message_line(impact_message_buffer);
-            select_record_mode(actor, 1);
+            set_record_state(actor, 1);
         }
     }
 

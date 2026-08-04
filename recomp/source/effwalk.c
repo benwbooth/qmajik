@@ -32,9 +32,9 @@ typedef int (far *effect_handler)(struct owner_record far *owner,
                                   struct effect_record far *effect);
 
 /* The handler table at image 0x4E121, four bytes a slot. */
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 #define effect_handlers \
-    ((effect_handler far *)(&type_data_tail + 1584U))
+    ((effect_handler far *)(&master_variant_table_end + 1584U))
 
 /* Run the handler of every effect of the given kind on each record of
    the owner's flagged chain.  Handlers may mutate the chain: bit 3
@@ -48,7 +48,7 @@ int walk_mutating_effects(struct owner_record far *owner, int kind)
     struct effect_record far *scan;
 
     while (owner != 0) {
-        effect = find_record_by_key_14(owner->effects, kind);
+        effect = find_record_by_tag(owner->effects, kind);
         while (effect != 0) {
             original_next = effect->next;
             scan = original_next;
@@ -67,7 +67,7 @@ int walk_mutating_effects(struct owner_record far *owner, int kind)
                 effect = original_next;
             else
                 effect = scan;
-            effect = find_record_by_key_14(effect, kind);
+            effect = find_record_by_tag(effect, kind);
         }
 
         if ((owner->flags & 1) != 0)

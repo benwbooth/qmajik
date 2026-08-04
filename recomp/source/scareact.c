@@ -79,8 +79,8 @@ struct shared_actor_state_record {
 extern int apply_record_delta(struct actor_record far *from,
                                 struct actor_record far *to);
 extern int random_below();
-extern int select_record_mode();
-extern void far *create_at_head_8();
+extern int set_record_state();
+extern void far *prepend_effect_record();
 extern long find_visible_actor();
 extern int strcpy();
 extern int strcat();
@@ -110,8 +110,8 @@ int create_directional_fear_action(struct actor_record far *actor,
         } while ((direction = random_below(9)) == 5);
     }
 
-    select_record_mode(actor, 1);
-    source = create_at_head_8(actor, 0xa9, source->amount, direction,
+    set_record_state(actor, 1);
+    source = prepend_effect_record(actor, 0xa9, source->amount, direction,
                                  0x414, 0x8c);
 
     if (shared_actor_state.hero == actor) {

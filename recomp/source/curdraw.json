@@ -45,10 +45,10 @@
         },
         {
           "executable_value_le": 947126282,
-          "meaning": "linker-selected reference to _process_all_stages",
+          "meaning": "linker-selected reference to _refresh_creature_panel",
           "mz_relocation": true,
           "public_offset": 30,
-          "target_name": "_process_all_stages"
+          "target_name": "_refresh_creature_panel"
         },
         {
           "executable_value_le": 16471,

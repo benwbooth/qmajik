@@ -18,9 +18,9 @@ struct compact_position {
 };
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x1721
-extern int place_map_object();
+extern int place_on_map();
 #endif
-extern int visit_chained_owner_actions(void far *owner, int wanted_kind);
+extern int run_tag_items(void far *owner, int wanted_kind);
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x1721
 /* Play sound 4, place the object on the map at the position's square,
@@ -29,8 +29,8 @@ int apply_mode_four_action(void far *owner,
                            struct compact_position far *position)
 {
     play_sound_effect(4);
-    place_map_object(position->row, position->column, owner);
-    visit_chained_owner_actions(owner, 0x419);
+    place_on_map(position->row, position->column, owner);
+    run_tag_items(owner, 0x419);
     return 0;
 }
 #endif
@@ -83,7 +83,7 @@ int update_active_record_value(struct accumulated_value far *record)
 {
     if (active_record == record)
         write_message_line(message_0233);
-    record->stored_moves += actor_minimum_value(record);
+    record->stored_moves += pace_after_effects(record);
     return 1;
 }
 #endif
@@ -107,7 +107,7 @@ int choose_random_action(int actor_offset, int actor_segment)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x21b3
 #ifndef QMAJIK_NATIVE_DATA_STAT
-char message_04d7[] = "you feel protected";
+char feel_protected_message[] = "you feel protected";
 #endif
 
 /* Creature-record view (catalog 3); only the chase-ladder rank byte at
@@ -161,7 +161,7 @@ int add_high_level_value(void far *candidate,
 {
     if (selected_actor->temperament >= 6) {
         if (active_record == candidate)
-            write_message_line(message_04d7);
+            write_message_line(feel_protected_message);
         return record->magnitude + value;
     }
     return value;
@@ -175,7 +175,7 @@ int add_low_level_value(void far *candidate,
 {
     if (selected_actor->temperament <= 3) {
         if (active_record == candidate)
-            write_message_line(message_04d7);
+            write_message_line(feel_protected_message);
         return record->magnitude + value;
     }
     return value;

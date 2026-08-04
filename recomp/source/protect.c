@@ -103,14 +103,14 @@ struct protection_shared_state {
     struct protection_actor far *hero;  /* +0x143: the hero (player) pointer */
 };
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define protection_definitions \
-    ((struct protection_definition far *)(&type_data_tail - 4257U))
+    ((struct protection_definition far *)(&master_variant_table_end - 4257U))
 #define shared_protection_state \
     (*(struct protection_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern void far *create_at_head_8();
+extern void far *prepend_effect_record();
 extern int create_event_record();
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct protection_record far *create_protection_record(
@@ -143,7 +143,7 @@ int apply_protection(struct protection_actor far *actor,
     register unsigned int definition;
 
     definition = source->kind & 0x7fff;
-    first = create_at_head_8(
+    first = prepend_effect_record(
         actor, protection_definitions[definition].effect_kind, 0,
         source->amount * -2, 0x411,
         protection_definitions[definition].effect_value);

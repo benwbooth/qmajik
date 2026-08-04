@@ -56,7 +56,7 @@ struct actor_state_record {
 
 #define actor_state_record \
     (*(struct actor_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char type_table[];
+extern unsigned char master_variant_table[];
 #ifndef QMAJIK_MESSAGE_BUFFER_DECLARED
 extern char far message_buffer[];
 #endif
@@ -84,14 +84,14 @@ int update_timed_effect(struct actor_record far *actor,
                     strcat(
                         message_buffer,
                         *(char far * far *)(
-                            type_table +
+                            master_variant_table +
                             ((struct linked_source far *)companion)->definition * 33 +
                             0x1b));
                     write_message_line(message_buffer);
                 }
             }
             if (effect->remaining == 0)
-                remove_actor_effect_chain(actor, effect);
+                detach_and_free_effect(actor, effect);
         }
     }
     return 1;

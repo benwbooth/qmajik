@@ -90,7 +90,7 @@
           "meaning": "linker-selected reference to _mark_pathgen_cell",
           "mz_relocation": true,
           "public_offset": 203,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 16471,
@@ -125,7 +125,7 @@
           "meaning": "linker-selected reference to _mark_pathgen_cell",
           "mz_relocation": true,
           "public_offset": 283,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 16471,
@@ -188,7 +188,7 @@
           "meaning": "linker-selected reference to _mark_pathgen_cell",
           "mz_relocation": true,
           "public_offset": 421,
-          "target_name": "_populate_terrain_cell"
+          "target_name": "_place_door"
         },
         {
           "executable_value_le": 16471,
@@ -209,7 +209,7 @@
           "meaning": "linker-selected reference to _apply_pathgen_cell",
           "mz_relocation": true,
           "public_offset": 447,
-          "target_name": "_set_cell_state"
+          "target_name": "_mark_square"
         },
         {
           "executable_value_le": 31315,
@@ -307,7 +307,7 @@
           "meaning": "linker-selected reference to _apply_pathgen_neighbor",
           "mz_relocation": true,
           "public_offset": 610,
-          "target_name": "_mark_cell_six"
+          "target_name": "_reset_square"
         }
       ],
       "image_offset": 31556,

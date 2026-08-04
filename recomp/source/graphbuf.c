@@ -8,17 +8,17 @@ extern int near viewport_left;
 extern int near viewport_top;
 extern int near viewport_right;
 extern int near viewport_bottom;
-extern int near cell_width;
-extern int near cell_height;
-extern int near resource_stride;
-extern int near panel_rows;
-extern char near first_driver_name[];
+extern int near step_across;
+extern int near step_down;
+extern int near message_x;
+extern int near char_height;
+extern char near cga_driver_name[];
 
 /* The original reuses characters already present in the title/driver
    text: continue_line+22 is the final 'E' of the HIT-ANY-KEY line and
-   first_driver_name+2 the 'A' of "CGA". */
+   cga_driver_name+2 the 'A' of "CGA". */
 #define graph_height_sample (continue_line + 22)
-#define graph_width_sample (first_driver_name + 2)
+#define graph_width_sample (cga_driver_name + 2)
 #else
 /*
  * Standalone stand-in for the c362 display-setup data segment (base
@@ -57,10 +57,10 @@ static char graph_width_sample[] = "A";
 #define viewport_top graph_buffer_state.view_top
 #define viewport_right graph_buffer_state.view_right
 #define viewport_bottom graph_buffer_state.view_bottom
-#define cell_width graph_buffer_state.step_across
-#define cell_height graph_buffer_state.step_down
-#define resource_stride graph_buffer_state.message_x
-#define panel_rows graph_buffer_state.char_height
+#define step_across graph_buffer_state.step_across
+#define step_down graph_buffer_state.step_down
+#define message_x graph_buffer_state.message_x
+#define char_height graph_buffer_state.char_height
 #endif
 
 extern void setgraphmode(int mode);
@@ -99,24 +99,24 @@ int initialize_graph_backing_buffers(void)
         viewport_left, viewport_right, viewport_top, viewport_bottom);
     settextstyle(0, 0, 0);
 
-    cell_height = textheight(graph_height_sample) + 1;
-    cell_width = textwidth(graph_width_sample) + 1;
-    panel_rows = cell_height;
-    resource_stride = cell_width;
+    step_down = textheight(graph_height_sample) + 1;
+    step_across = textwidth(graph_width_sample) + 1;
+    char_height = step_down;
+    message_x = step_across;
 
     bitmap_size = imagesize(0, 0, 9, 9);
     third_local_pointer = malloc(bitmap_size);
     bitmap_size = imagesize(
-        0, 0, resource_stride, panel_rows / 2 + 5);
+        0, 0, message_x, char_height / 2 + 5);
     first_local_pointer = malloc(bitmap_size);
     getimage(1, 1, 9, 9,
              third_local_pointer);
     getimage(
-        1, 1, resource_stride, panel_rows / 2 + 5,
+        1, 1, message_x, char_height / 2 + 5,
         first_local_pointer);
     bitmap_size = imagesize(
-        0, 0, resource_stride * 30,
-        (panel_rows / 2 + 5) * 5 - 1);
+        0, 0, message_x * 30,
+        (char_height / 2 + 5) * 5 - 1);
     second_local_pointer = farmalloc((long)bitmap_size);
 
     setgraphmode(0);
@@ -128,7 +128,7 @@ int initialize_graph_backing_buffers(void)
     setusercharsize(
         viewport_left, viewport_right, viewport_top, viewport_bottom);
     settextstyle(0, 0, 0);
-    cell_height = 9;
-    cell_width = 9;
+    step_down = 9;
+    step_across = 9;
     return 0;
 }

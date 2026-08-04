@@ -34,7 +34,7 @@
           "meaning": "linker-selected reference to _place_map_feature",
           "mz_relocation": true,
           "public_offset": 67,
-          "target_name": "_paint_directional_wedge"
+          "target_name": "_dig_corridor"
         },
         {
           "executable_value_le": 16471,
@@ -97,7 +97,7 @@
           "meaning": "linker-selected reference to _create_level_position_records",
           "mz_relocation": true,
           "public_offset": 155,
-          "target_name": "_create_random_records"
+          "target_name": "_drop_hoard"
         }
       ],
       "image_offset": 35614,

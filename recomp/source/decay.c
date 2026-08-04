@@ -64,12 +64,12 @@ struct decay_shared_state {
     (*(struct decay_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below();
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 #else
-extern void far * find_record_by_key_8();
+extern void far * find_record_by_kind();
 #endif
 extern int unlink_cell_link();
-extern int recycle_node_chain();
+extern int free_record_chain();
 extern int write_message_line();
 
 /* "rda": a leftover debug marker shown if the position child is missing. */
@@ -90,7 +90,7 @@ int decay_position_record(struct decaying_record far *record)
     if (random_below(20) >= 3) {
         record->magnitude = record->magnitude - record->magnitude / 3;
         /* kind 0x47: the field's position child */
-        if ((position = find_record_by_key_8(record, 0x47)) == 0) {
+        if ((position = find_record_by_kind(record, 0x47)) == 0) {
             write_message_line(missing_position_message);
             return 1;
         }
@@ -98,7 +98,7 @@ int decay_position_record(struct decaying_record far *record)
         column = position->magnitude & 0xff;
         if (record->magnitude < 5) {
             unlink_cell_link(record, row, column);
-            recycle_node_chain(record);
+            free_record_chain(record);
             decay_shared.display[row][column].flags |= 1;
             return 1;
         }

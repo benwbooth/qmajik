@@ -52,7 +52,7 @@ struct status_actor {
     unsigned char modes;                /* +0x30: the last three condition masks */
 };
 
-/* Display setup block view (display_mode - 0x971 = 0x5_1940, catalog 12). */
+/* Display setup block view (video_class - 0x971 = 0x5_1940, catalog 12). */
 struct status_layout {
     char setup_head[0x971];
     int video_class;            /* +0x971 (0x5_22B1): 0 CGA mono, 1 EGA/VGA, 2 CGA colour */
@@ -103,20 +103,20 @@ struct status_flag_condition {
 };
 #endif
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern unsigned char nd004;
 #define species_group_table_base ((unsigned char far *)&nd004 + 0x313e)
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 extern char far shared_message_buffer[];
 #define status_layout                                          \
     (*(struct status_layout far *)                             \
-          ((unsigned char far *)&display_mode - 2417U))
+          ((unsigned char far *)&video_class - 2417U))
 #define status_shared \
     (*(struct status_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define status_species_groups \
     ((struct status_species_group far *)species_group_table_base)
 #define status_descriptors \
-    ((struct status_descriptor far *)(&type_data_tail - 4257U))
+    ((struct status_descriptor far *)(&master_variant_table_end - 4257U))
 #define status_message_buffer shared_message_buffer
 
 #ifndef QMAJIK_C38740_DATA_OWNER
@@ -200,14 +200,14 @@ extern void rectangle(int first_x, int first_y,
 extern void moveto(int column, int row);
 extern void draw_game_text(int parameter, char far *text);
 extern int total_actor_effect();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 extern unsigned int strlen(char far *text);
 extern void sprintf(char far *destination,
                     char far *format, ...);
 extern void strcpy(char far *destination, char far *source);
 extern void strcat(char far *destination, char far *source);
-extern void far *find_record_by_key_8();
-extern void remove_actor_effect_chain(struct status_actor far *actor,
+extern void far *find_record_by_kind();
+extern void detach_and_free_effect(struct status_actor far *actor,
                                       struct status_record far *record);
 extern char far *choose_related_record(struct status_actor far *actor);
 extern int read_and_echo_key(void);
@@ -320,7 +320,7 @@ summed_secondary_stat:
             break;
         case 10:
             shown_value = subject->statistics->speed;
-            current_value = actor_minimum_value(subject);
+            current_value = pace_after_effects(subject);
             break;
         case 11:
             shown_value = subject->statistics->seeing;
@@ -353,9 +353,9 @@ summed_secondary_stat:
 
 species_retry:
     species_known = 1;
-    if ((found = find_record_by_key_8(subject->effects, 0x43d)) != 0) {
-        if (find_record_by_key_8(status_shared.hero->effects, 0x39) != 0) {
-            remove_actor_effect_chain(subject, found);
+    if ((found = find_record_by_kind(subject->effects, 0x43d)) != 0) {
+        if (find_record_by_kind(status_shared.hero->effects, 0x39) != 0) {
+            detach_and_free_effect(subject, found);
             if (subject->kind_index == 7)
                 subject->glyph = 0xa8;
             else if (subject->kind_index == 8)
@@ -439,7 +439,7 @@ species_retry:
     for (stat_index = 0; stat_index < 30; ++stat_index) {
         if (status_effect_keys[stat_index] == 0)
             continue;
-        if ((found = find_record_by_key_8(
+        if ((found = find_record_by_kind(
                  subject->effects, status_effect_keys[stat_index])) == 0)
             continue;
         if (found->magnitude == 0)
@@ -465,7 +465,7 @@ species_retry:
         shown_value = 1;
     }
 
-    if ((found = find_record_by_key_8(subject->effects, 0x59)) != 0 &&
+    if ((found = find_record_by_kind(subject->effects, 0x59)) != 0 &&
         found->magnitude < 100) {
         if (strlen(status_message_buffer) +
                 strlen(status_hungry) > 0x23) {

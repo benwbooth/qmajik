@@ -88,18 +88,18 @@ apply_handler apply_handlers[1];
 extern struct apply_shared_state apply_shared;
 extern unsigned long far *apply_object_groups;
 extern unsigned long far *apply_actor_groups;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define apply_shared \
     (*(struct apply_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define apply_object_groups \
-    (*(unsigned long far * near *)&actor_detach_error)
+    (*(unsigned long far * near *)&floor_list_table)
 #define apply_actor_groups \
-    (*(unsigned long far * near *)(&actor_detach_error + 4U))
+    (*(unsigned long far * near *)(&floor_list_table + 4U))
 extern int resolve_record_position();
 extern int write_message_line(char far *message);
 extern int total_actor_effect();
 extern int walk_visible_coordinate_line();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
 #define unavailable_apply_message ((char near *)9713)
@@ -190,7 +190,7 @@ int apply_actor_action(struct apply_actor far *actor,
 
     if ((actor->state_flags & 0x80) == 0 &&
         apply_shared.hero != actor) {
-        actor->stored_moves += actor_minimum_value(actor);
+        actor->stored_moves += pace_after_effects(actor);
         return 1;
     }
     return result;

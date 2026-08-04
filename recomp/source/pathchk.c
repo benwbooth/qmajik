@@ -79,17 +79,17 @@ struct path_shared_state path_shared;
 #endif
 typedef struct path_node far * far *path_floor_table;
 typedef void far * far *path_record_table;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 /* The floor-list table at image 0x40ACA, one far pointer a slot. */
 #define path_object_lists \
-    (*(path_floor_table *)&actor_detach_error)
+    (*(path_floor_table *)&floor_list_table)
 /* The record-list table at image 0x40AD2. */
 #define path_field_lists \
-    (*(path_record_table *)(&actor_detach_error + 8U))
+    (*(path_record_table *)(&floor_list_table + 8U))
 extern int position_in_bounds(int row, int column);
-extern int evaluate_record_target();          /* concealment/stealth score */
-extern int calculate_cell_value(int row, int column);  /* noticing roll */
-extern void far *find_record_by_key_8();
+extern int effective_seeing();          /* concealment/stealth score */
+extern int noticing_roll(int row, int column);  /* noticing roll */
+extern void far *find_record_by_kind();
 
 /* CAN_SEE (MAJIK+0x52F8): can the creature see the coordinate? The
    target must lie within twelve squares and pass the noticing roll
@@ -98,7 +98,7 @@ extern void far *find_record_by_key_8();
    0x45c, unless a see-through record 0x55 lies with it) and of blocking
    terrain (3 doorway, 8 wall) -- all waived when the creature sees
    through walls, except plain walls. */
-int path_reaches_coordinate(struct path_actor far *actor,
+int can_see_coordinate(struct path_actor far *actor,
                             int target_row, int target_column)
 {
     int terrain_kind;
@@ -125,9 +125,9 @@ int path_reaches_coordinate(struct path_actor far *actor,
         (actor->modes & 0x80) != 0)
         return 0;
 
-    threshold = evaluate_record_target(actor);
+    threshold = effective_seeing(actor);
     threshold = 100 - threshold;
-    if (calculate_cell_value(target_row, target_column) < threshold)
+    if (noticing_roll(target_row, target_column) < threshold)
         return 0;
     if ((actor->state_flags & 8) != 0)
         ignores_obstacles = 1;
@@ -182,15 +182,15 @@ int path_reaches_coordinate(struct path_actor far *actor,
 
         square_records =
             path_field_lists[path_shared.grid[row][column].record_list];
-        if (find_record_by_key_8(square_records, 0x45c) != 0 &&
+        if (find_record_by_kind(square_records, 0x45c) != 0 &&
             ignores_obstacles == 0)
             goto path_blocked;
 
         floor_record =
             path_object_lists[path_shared.grid[row][column].floor_list];
         while (floor_record != 0) {
-            if (find_record_by_key_8(floor_record->contents, 0x45c) != 0 &&
-                find_record_by_key_8(floor_record->contents, 0x55) == 0 &&
+            if (find_record_by_kind(floor_record->contents, 0x45c) != 0 &&
+                find_record_by_kind(floor_record->contents, 0x55) == 0 &&
                 ignores_obstacles == 0)
                 goto path_blocked;
             floor_record = floor_record->next;

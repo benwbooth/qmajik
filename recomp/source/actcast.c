@@ -82,7 +82,7 @@ struct cast_shared_state {
 #define cast_shared \
     (*(struct cast_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define cast_definitions \
-    ((struct cast_definition far *)(&type_data_tail - 4257U))
+    ((struct cast_definition far *)(&master_variant_table_end - 4257U))
 #else
 extern struct cast_shared_state cast_shared;
 extern struct cast_definition far cast_definitions[];
@@ -136,7 +136,7 @@ int resolve_actor_cast(struct cast_actor far *actor,
     if (actor->target == 0)
         return 1;
 
-    if (find_record_by_key_8(actor->records, 0x89) != 0) {
+    if (find_record_by_kind(actor->records, 0x89) != 0) {
         while ((result = random_below(9)) == 5)
             ;
         result = object_attempt_step(actor, result);
@@ -145,8 +145,8 @@ int resolve_actor_cast(struct cast_actor far *actor,
 
     target = actor->target;
     interrupted = 0;
-    if ((record = find_record_by_key_8(target->records, 0x1a)) != 0)
-        remove_actor_effect_chain(target, record);
+    if ((record = find_record_by_kind(target->records, 0x1a)) != 0)
+        detach_and_free_effect(target, record);
 
     if ((result = actor->state_flags & 0x20) == 0 ||
         (result != 0 && (target->state_flags & 0x40) != 0)) {
@@ -164,7 +164,7 @@ int resolve_actor_cast(struct cast_actor far *actor,
     if (resolve_actor_attack(actor, target) != 0) {
         play_sound_effect(1);
         if ((target->state_flags & 4) != 0 || (target->state_flags & 2) != 0) {
-            select_record_mode(target, 1);
+            set_record_state(target, 1);
             target->turn = cast_shared.game_clock + 1;
             interrupted = 1;
         }
@@ -216,10 +216,10 @@ int resolve_actor_cast(struct cast_actor far *actor,
             write_message_line(cast_interrupted_text);
     }
 
-    result = compute_actor_link_tier(actor);
+    result = attack_speed_tier(actor);
     if (result == 0)
         write_message_line(cast_no_hits_text);
-    actor->turn += actor_minimum_value(actor) / result + 1;
+    actor->turn += pace_after_effects(actor) / result + 1;
     if (actor->target->statistics->health < 0)
         destroy_actor(target);
     return 1;

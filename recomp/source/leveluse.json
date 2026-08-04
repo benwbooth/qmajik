@@ -106,7 +106,7 @@
         }
       ],
       "image_offset": 199416,
-      "public": "_activate_level_item"
+      "public": "_identify_item_by_level"
     }
   ],
   "schema": 1,

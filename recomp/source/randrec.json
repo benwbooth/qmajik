@@ -52,7 +52,7 @@
         }
       ],
       "image_offset": 59196,
-      "public": "_create_random_records"
+      "public": "_drop_hoard"
     }
   ],
   "schema": 1,

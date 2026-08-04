@@ -73,13 +73,13 @@ static char wand_explosion_message[] =
 static char wand_missing_message[] = "no wand";
 static char wand_glow_message[] = "it glows for a while";
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define wand_map_cells \
     (*(struct wand_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 #define wand_focus_actor \
     (*(struct wand_actor far * far *)(QMAJIK_GAME_DATA_BASE + 309U))
 #define wand_cell_heads \
-    (*(struct wand_record far * far * far *)&actor_detach_error)
+    (*(struct wand_record far * far * far *)&floor_list_table)
 
 /* Charge a wand: add amount/6+1 to its kind-0xc charge record; past
    six charges (or a one-in-ten fumble) it may explode (51%) — cleared
@@ -92,7 +92,7 @@ int process_charged_wand(struct wand_record far *wand,
     struct wand_charge far *charge;
     struct wand_record far *current;
 
-    if ((charge = find_record_by_key_8(wand->records, 0xc)) != 0) {
+    if ((charge = find_record_by_kind(wand->records, 0xc)) != 0) {
         charge->amount += source->amount / 6 + 1;
         if (charge->amount > 6 || random_below(20) < 2) {
             if (random_below(100) < 51) {

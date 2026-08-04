@@ -65,14 +65,14 @@
         },
         {
           "executable_value_le": 863962453,
-          "meaning": "linker-selected reference to _release_large_record",
+          "meaning": "linker-selected reference to _release_creature_record",
           "mz_relocation": true,
           "public_offset": 134,
-          "target_name": "_release_large_record"
+          "target_name": "_release_creature_record"
         }
       ],
       "image_offset": 50255,
-      "public": "_update_cell_object_at"
+      "public": "_remove_creature_at"
     }
   ],
   "schema": 1,

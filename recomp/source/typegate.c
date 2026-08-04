@@ -41,7 +41,7 @@ struct type_definition {
     char expiry_tail[6];            /* +0x1b trailing master-table fields */
 };
 
-extern struct type_definition far type_table[];
+extern struct type_definition far master_variant_table[];
 #ifdef QMAJIK_TAME_TYPE_TRANSLATION_UNIT
 #define apply_type_matched_effect tame_monster
 #else
@@ -60,10 +60,10 @@ int apply_effect_if_type_matches(struct actor_record far *actor,
     register unsigned int entry_index;
 
     entry_index = effect->kind & 0x7fff;
-    if ((unsigned int)actor->kind_index == type_table[entry_index].creature_kind &&
-        ((type_table[entry_index].creature_variant >= 0 &&
-          (unsigned int)actor->variant == type_table[entry_index].creature_variant) ||
-         type_table[entry_index].creature_variant < 0)) {
+    if ((unsigned int)actor->kind_index == master_variant_table[entry_index].creature_kind &&
+        ((master_variant_table[entry_index].creature_variant >= 0 &&
+          (unsigned int)actor->variant == master_variant_table[entry_index].creature_variant) ||
+         master_variant_table[entry_index].creature_variant < 0)) {
         actor->modes &= 0xfd;
         apply_type_matched_effect(actor, effect);
     }

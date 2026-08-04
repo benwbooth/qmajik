@@ -65,7 +65,7 @@ struct unlink_subdefinition {
 extern unsigned char nd003a;
 #define unlink_definition_groups \
     ((struct unlink_definition far * far *)(&nd003a + 16765U))
-extern int visit_chained_owner_actions();
+extern int run_tag_items();
 
 /* Pool-record view: the record a run of chained records hangs under.
    OWNER_RELEASE writes 0x80 into the strength word when it is freed. */
@@ -92,8 +92,8 @@ struct object_run_node {
 };
 
 #ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
-extern void recycle_node_chain();
-#define free_object_run recycle_node_chain
+extern void free_record_chain();
+#define free_object_run free_record_chain
 #else
 extern void free_object_run(struct object_run_node far *node);
 #endif
@@ -156,7 +156,7 @@ int unlink_actor_node(struct unlink_owner far *owner,
         if (current != 0) {
             current->row = owner->row;
             current->column = owner->column;
-            visit_chained_owner_actions(node, 0x3f0);
+            run_tag_items(node, 0x3f0);
 
             definition =
                 &unlink_definition_groups[node->item_class][node->item_kind];

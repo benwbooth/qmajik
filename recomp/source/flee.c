@@ -89,7 +89,7 @@ extern long find_visible_actor();
 extern int strcpy();
 extern int strcat();
 extern char far *describe_related_owner();
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 extern int record_is_in_view();
 extern int adjust_scrolling_view(int row, int column, int direction,
                                  int mode, unsigned char glyph);
@@ -124,7 +124,7 @@ int update_actor_fleeing(struct actor_record far *actor,
                                  actor_regained_control_suffix);
             write_message_line(flee_message_buffer);
         }
-        remove_actor_effect_chain(actor, action);
+        detach_and_free_effect(actor, action);
     } else if (shared_actor_state.hero == actor) {
         if (record_is_in_view(shared_actor_state.hero) == 0)
             adjust_scrolling_view(actor->row, actor->column,

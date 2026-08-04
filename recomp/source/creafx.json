@@ -53,14 +53,14 @@
           "meaning": "linker-selected reference to _create_generated_item",
           "mz_relocation": true,
           "public_offset": 152,
-          "target_name": "_create_generated_actor"
+          "target_name": "_manufacture_item"
         },
         {
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _create_generated_item",
           "mz_relocation": true,
           "public_offset": 185,
-          "target_name": "_create_generated_actor"
+          "target_name": "_manufacture_item"
         },
         {
           "executable_value_le": 122553715,
@@ -81,14 +81,14 @@
           "meaning": "linker-selected reference to _create_generated_item",
           "mz_relocation": true,
           "public_offset": 291,
-          "target_name": "_create_generated_actor"
+          "target_name": "_manufacture_item"
         },
         {
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _create_generated_item",
           "mz_relocation": true,
           "public_offset": 321,
-          "target_name": "_create_generated_actor"
+          "target_name": "_manufacture_item"
         },
         {
           "executable_value_le": 16558,
@@ -109,7 +109,7 @@
           "meaning": "linker-selected reference to _create_creature_effect",
           "mz_relocation": true,
           "public_offset": 492,
-          "target_name": "_generate_layered_party"
+          "target_name": "_manufacture_spell_library"
         },
         {
           "executable_value_le": 310065461,
@@ -123,7 +123,7 @@
           "meaning": "linker-selected reference to _create_creature_effect",
           "mz_relocation": true,
           "public_offset": 557,
-          "target_name": "_generate_layered_party"
+          "target_name": "_manufacture_spell_library"
         },
         {
           "executable_value_le": 310065461,

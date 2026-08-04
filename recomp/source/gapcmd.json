@@ -6,7 +6,7 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_find_unnamed_command",
+      "public": "_find_name_template_by_letter",
       "image_offset": 220506,
       "expected_fixups": [
         {"public_offset": 9, "executable_value_le": 20845, "mz_relocation": true, "meaning": "module data-segment base"},

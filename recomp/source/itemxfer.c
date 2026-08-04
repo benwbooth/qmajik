@@ -63,17 +63,17 @@ struct transfer_item_definition {
 
 extern unsigned char nd004;
 #define name_group_table_base ((unsigned char far *)&nd004 + 0x3144)
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 #define transfer_definition_groups \
     ((struct transfer_definition_group far *)name_group_table_base)
 #define transfer_item_definitions \
-    ((struct transfer_item_definition far *)(&type_data_tail - 4257U))
+    ((struct transfer_item_definition far *)(&master_variant_table_end - 4257U))
 extern int far transfer_menu_count;
 extern unsigned char far nd005;
 #define transfer_menu_count (*(int far *)(&nd005 + 3780))
 
-extern void far *select_special_item();
-extern void far *select_flagged_node();
+extern void far *list_pack_spellbooks();
+extern void far *list_spellbook_pages();
 
 char transfer_first_source_missing[] = "no spellbook in pack";
 char transfer_source_prompt[] = "copy from which book?";
@@ -117,7 +117,7 @@ int transfer_selected_item(struct transfer_actor far *actor,
     definition = transfer_definition_groups[actor->kind_index].definitions;
     definition += actor->variant;
     clear_screen_entries();
-    chosen = select_special_item(actor);
+    chosen = list_pack_spellbooks(actor);
     if (transfer_menu_count == 0) {
         write_message_line(transfer_first_source_missing);
         return 0;
@@ -139,7 +139,7 @@ int transfer_selected_item(struct transfer_actor far *actor,
     }
 
     clear_screen_entries();
-    source = select_flagged_node(chosen);
+    source = list_spellbook_pages(chosen);
     if (transfer_menu_count == 0) {
         write_message_line(transfer_owner_missing);
         return 0;
@@ -158,14 +158,14 @@ int transfer_selected_item(struct transfer_actor far *actor,
             add_text_list_entry(item, 0, 0);
         item = item->next;
     }
-    item = select_actor_from_menu(transfer_item_prompt, 0);
+    item = select_ability_from_menu(transfer_item_prompt, 0);
     if (item == 0) {
         write_message_line(transfer_no_owner);
         return 0;
     }
 
     clear_screen_entries();
-    target = select_special_item(actor);
+    target = list_pack_spellbooks(actor);
     if (transfer_menu_count == 0) {
         write_message_line(transfer_target_source_missing);
         return 0;
@@ -220,7 +220,7 @@ int transfer_selected_item(struct transfer_actor far *actor,
     } else {
         if (insertion->kind == item->kind) {
             write_message_line(transfer_duplicate_kind);
-            recycle_node_chain(item);
+            free_record_chain(item);
             return 1;
         }
         if (target->items == insertion)

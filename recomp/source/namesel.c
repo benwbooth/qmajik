@@ -75,7 +75,7 @@ char named_selection_missing[] = "no such monster";
 /* The summon-monster prompt: read a name, scan the twenty-three
    creature kinds' templates for it, and spawn magnitude-strength
    copies beside the acting creature. */
-int select_named_entry(void far *unused_actor,
+int summon_monster_by_name(void far *unused_actor,
                        struct effect_record far *effect)
 {
     struct name_entry far *templates;

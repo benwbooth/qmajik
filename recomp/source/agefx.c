@@ -100,20 +100,20 @@ struct age_shared_state {
 
 #define age_shared \
     (*(struct age_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char type_data_tail;
-/* Where the current area effect was centred (type_data_tail+2368/2370,
+extern unsigned char master_variant_table_end;
+/* Where the current area effect was centred (master_variant_table_end+2368/2370,
    flat 0x4E431/0x4E433); victims are flung directly away from it. */
 #define blast_origin_row \
-    (*(int far *)(&type_data_tail + 2368U))
+    (*(int far *)(&master_variant_table_end + 2368U))
 #define blast_origin_column \
-    (*(int far *)(&type_data_tail + 2370U))
+    (*(int far *)(&master_variant_table_end + 2370U))
 extern int write_message_line();
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern int age_resistance(struct age_actor far *actor, int kind);
 #endif
-extern int select_record_mode();
+extern int set_record_state();
 extern void far * destroy_actor();
-extern void far * create_at_head_8();
+extern void far * prepend_effect_record();
 extern int direction_from_delta();
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern void choose_age_displacement(unsigned int row, unsigned int column,
@@ -121,7 +121,7 @@ extern void choose_age_displacement(unsigned int row, unsigned int column,
                                     unsigned int far *new_column,
                                     int distance, int direction);
 #endif
-extern void far * create_word_record();
+extern void far * make_record();
 extern int insert_node_after();
 extern int move_actor_along_line();
 
@@ -168,8 +168,8 @@ int apply_age_displacement(struct age_actor far *actor,
     damage = damage < 0 ? 0 : damage;
     actor->stats->hit_points -= damage;
     if ((actor->state_flags & 4) != 0) {
-        /* state bit 4: mid-spellcast; back to mode 1 (see select_record_mode) */
-        select_record_mode(actor, 1);
+        /* state bit 4: mid-spellcast; back to mode 1 (see set_record_state) */
+        set_record_state(actor, 1);
         write_message_line(spellcast_interrupted);
     }
     if (actor->stats->hit_points < 0) {
@@ -193,7 +193,7 @@ int apply_age_displacement(struct age_actor far *actor,
 
     if (displacement > 0) {
         /* kind 0x0b: the in-flight effect; its magnitude is the momentum */
-        effect = create_at_head_8(actor, 0x0b, 0, displacement, 0, 0);
+        effect = prepend_effect_record(actor, 0x0b, 0, displacement, 0, 0);
         effect->flags |= 1;
         row_address = &destination_row;
         column_address = &destination_column;
@@ -203,7 +203,7 @@ int apply_age_displacement(struct age_actor far *actor,
                                 row_address, column_address,
                                 displacement / 10, direction);
         /* kind 0x3f: flight destination, row<<8|column packed in the magnitude */
-        destination = create_word_record(
+        destination = make_record(
             0x3f, 0, (destination_row << 8) | destination_column, 0, 0);
         insert_node_after(effect, destination);
         destination_row = actor->row;

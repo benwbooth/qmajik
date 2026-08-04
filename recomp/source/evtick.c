@@ -45,20 +45,20 @@ extern char far *map_actor_heads;
 
 extern int random_below(int limit);
 extern void play_sound_effect(int amount);
-extern void remove_actor_effect_chain(char far *actor, char far *record);
-extern char far *create_word_record(int kind, int zero, int subtype,
+extern void detach_and_free_effect(char far *actor, char far *record);
+extern char far *make_record(int kind, int zero, int subtype,
                                     int zero2, int zero3);
 extern void execute_cell_position_callbacks(int x, int y,
                                             char far *record);
 extern void resolve_strike_damage(char far *actor, char far *record);
-extern void recycle_node_chain(char far *record);
-extern void create_random_records(int stat, int amount, int x, int y);
-extern char far *create_class_object(int first, int second, int third,
+extern void free_record_chain(char far *record);
+extern void drop_hoard(int stat, int amount, int x, int y);
+extern char far *create_creature(int first, int second, int third,
                                      int level);
 extern void find_open_position(int far *x, int far *y);
 extern void place_cell_payload(int x, int y, char far *actor);
 extern long find_visible_actor(int x1, int y1, int x2, int y2);
-extern void process_all_stages(char far *actor);
+extern void refresh_creature_panel(char far *actor);
 extern char far shared_message_buffer[];
 #define event_output_buffer shared_message_buffer
 
@@ -88,7 +88,7 @@ int active_timed_event;                     /* the deity in control of the world
 /* One turn of the deity/world tick; see the header comment.  index
    doubles as the controlling deity's favor after the decay loop and
    as the creature count in the replenishment pass. */
-int advance_timed_world_events(void)
+int deity_favor_tick(void)
 {
     int far *x_address;
     int far *y_address;
@@ -149,7 +149,7 @@ int advance_timed_world_events(void)
                 WORD_AT(FAR_AT(hero, 0x14), 0x0e))
                 WORD_AT(FAR_AT(hero, 0x14), 0x10) =
                     WORD_AT(FAR_AT(hero, 0x14), 0x0e);
-            process_all_stages(hero);
+            refresh_creature_panel(hero);
             timed_events[active_timed_event].timer = 50;
         }
         if (index > 50) {
@@ -164,15 +164,15 @@ int advance_timed_world_events(void)
                 write_message_line(event_fourth_warning);
                 BYTE_AT(hero, 0x30) &= 0x7f;
             }
-            if ((record = find_record_by_key_8(
+            if ((record = find_record_by_kind(
                     *(long far *)((char far *)hero + 8), 0x30)) != 0)
-                remove_actor_effect_chain(hero, record);
+                detach_and_free_effect(hero, record);
             timed_events[active_timed_event].timer = 50;
         }
         /* Favor over seventy: a variant-0x4c blessing lands on the
            hero's square (0x8000 marks a master-variant reference). */
         if (index > 70 && random_below(20) < 11) {
-            record = create_word_record(
+            record = make_record(
                 0x804c, 0, BYTE_AT(hero, 0x28), 0, 0);
             *((byte far *)screen_cells +
               (unsigned)BYTE_AT(hero, 0x2b) * 100U +
@@ -180,7 +180,7 @@ int advance_timed_world_events(void)
             execute_cell_position_callbacks(BYTE_AT(hero, 0x2b),
                                             BYTE_AT(hero, 0x2c),
                                             record);
-            recycle_node_chain(record);
+            free_record_chain(record);
         }
         /* Favor over eighty: two more maximum hit points and morale. */
         if (index > 80 && random_below(20) < 11) {
@@ -191,13 +191,13 @@ int advance_timed_world_events(void)
             BYTE_AT(FAR_AT(hero, 0x14), 0x12) += 2;
             WORD_AT(FAR_AT(hero, 0x14), 0x10) =
                 WORD_AT(FAR_AT(hero, 0x14), 0x0e);
-            process_all_stages(hero);
+            refresh_creature_panel(hero);
             timed_events[active_timed_event].timer = 50;
         }
         /* Favor over ninety-five: treasure scaled to the hero's level. */
         if (index > 95) {
             if (random_below(50) < 26) {
-                create_random_records(BYTE_AT(hero, 0x28),
+                drop_hoard(BYTE_AT(hero, 0x28),
                                       BYTE_AT(hero, 0x28) / 4 + 1,
                                       BYTE_AT(hero, 0x2b),
                                       BYTE_AT(hero, 0x2c));
@@ -212,17 +212,17 @@ int advance_timed_world_events(void)
            0x1c damage record scaled to the hero's level). */
         if (index < 20 && random_below(20) < 15) {
             write_message_line(event_seventh_warning);
-            record = create_word_record(
+            record = make_record(
                 0x801c, 0, BYTE_AT(hero, 0x28), 0, 0);
             resolve_strike_damage(hero, record);
-            recycle_node_chain(record);
+            free_record_chain(record);
             timed_events[active_timed_event].timer = 50;
         }
         /* Below five favor it sends a minion: a random creature fixed
            on the hero (quarry +0x10), hunting (state bit 1), with its
            turn credit due now. */
         if (index < 5 && random_below(20) < 15) {
-            new_actor = create_class_object(0xffff, 0xffff, 0xffff,
+            new_actor = create_creature(0xffff, 0xffff, 0xffff,
                                             dungeon_level / 3 + 1);
             if (new_actor != 0) {
                 BYTE_AT(new_actor, 0x30) &= 0xfe;
@@ -260,7 +260,7 @@ int advance_timed_world_events(void)
         }
         for (; index < 30; ++index) {
             if (random_below(50) < 26) {
-                new_actor = create_class_object(0xffff, 0xffff, 0xffff,
+                new_actor = create_creature(0xffff, 0xffff, 0xffff,
                                                 dungeon_level / 3 + 1);
                 if (new_actor != 0) {
                     BYTE_AT(new_actor, 0x2d) |= 1;

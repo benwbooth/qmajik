@@ -86,7 +86,7 @@ struct curseapp_shared_state {
 
 #define shared_curseapp_state \
     (*(struct curseapp_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern void far *create_at_head_8();
+extern void far *prepend_effect_record();
 extern int create_event_record();
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct curseapp_record far *create_curseapp_record(
@@ -119,7 +119,7 @@ int apply_actor_curse(struct curseapp_actor far *actor,
     struct curseapp_record far *first;
     struct curseapp_record far *third;
 
-    first = create_at_head_8(actor, 0x80, 0,
+    first = prepend_effect_record(actor, 0x80, 0,
                                   (source->amount / 5 + 1) * -1,
                                   0x408, 0);
     first->active = 1;

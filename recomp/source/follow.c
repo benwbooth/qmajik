@@ -53,7 +53,7 @@ struct follow_shared_state {
     (*(struct follow_shared_state far *)QMAJIK_GAME_DATA_BASE)
 /* +8 is the record/field list table at 0x4_0AD2 (catalog section 9). */
 #define follow_field_groups \
-    (*(unsigned long far * far *)(&actor_detach_error + 8U))
+    (*(unsigned long far * far *)(&floor_list_table + 8U))
 #define follow_message_buffer ((char far *)shared_message_buffer)
 #else
 extern struct follow_shared_state follow_shared;
@@ -79,13 +79,13 @@ static char actor_follow_suffix[] = " wakes up!!";
    picks up the acting creature's quarry - or fixes on the hero when
    the hero made the noise.  The acting creature banks a third of its
    action cost for the disturbance. */
-int update_actor_following(struct follow_actor far *actor)
+int wake_on_noise(struct follow_actor far *actor)
 {
     if (follow_shared.acting_creature->owner != 0 ||
         random_below(20) < 11)
         return 0;
 
-    if (find_record_by_key_8(
+    if (find_record_by_kind(
             follow_field_groups[follow_shared.map[actor->row]
                 [actor->column].field_group], 0x98) != 0)
         return 0;
@@ -101,7 +101,7 @@ int update_actor_following(struct follow_actor far *actor)
     }
 
     if ((actor->state_flags & 2) != 0) {
-        select_record_mode(actor, 1);
+        set_record_state(actor, 1);
         if (find_visible_actor(follow_shared.hero->row,
                                follow_shared.hero->column,
                                actor->row, actor->column) != 0) {
@@ -130,7 +130,7 @@ int update_actor_following(struct follow_actor far *actor)
 
     if (follow_shared.acting_creature != follow_shared.hero)
         follow_shared.acting_creature->stored_moves +=
-            actor_minimum_value(follow_shared.acting_creature) / 3 + 1;
+            pace_after_effects(follow_shared.acting_creature) / 3 + 1;
     return 1;
 }
 

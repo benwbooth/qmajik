@@ -13,15 +13,15 @@ struct actor_position_record {
     int hero_segment;           /* +0x145: high word of the hero pointer */
 };
 
-extern unsigned char display_mode;
+extern unsigned char video_class;
 extern int far viewport_left;
 extern int far viewport_top;
 extern int far viewport_right;
 extern int far viewport_bottom;
-#define display_mode_value (*(int far *)&display_mode)
+#define display_mode_value (*(int far *)&video_class)
 /* Pixel steps of one square, from the display block (0x5_22cb/0x5_22e3). */
-#define cell_width (*(int far *)(&display_mode + 26U))
-#define cell_height (*(int far *)(&display_mode + 50U))
+#define step_across (*(int far *)(&video_class + 26U))
+#define step_down (*(int far *)(&video_class + 50U))
 /* The wipe image at DGROUP+0x110 (0x4_0680) that blanks one square. */
 #define screen_image \
     (*(void far * near *)(QMAJIK_GAME_DATA_BASE + 272U))
@@ -38,7 +38,7 @@ extern void settextstyle(int font, int direction, int size);
 extern int moveto(int x, int y);
 extern void putimage(int x, int y, void far *image, int operation);
 extern void draw_dungeon_level_heading(void);
-extern void process_all_stages(long packed_row_and_column);
+extern void refresh_creature_panel(long packed_row_and_column);
 extern void redraw_map_viewport(int row, int column, int mode);
 extern int draw_game_text();
 
@@ -50,7 +50,7 @@ int redraw_screen_cells[24][20];
 #endif
 
 /* Restore the map squares a menu page covered. Video class 2 rebuilds
-   the whole view instead (handing process_all_stages the hero pointer
+   the whole view instead (handing refresh_creature_panel the hero pointer
    packed as a long); otherwise each saved cell -- glyph in the low
    byte, colour in the high -- is wiped and redrawn from the copy that
    viewport.c parked at nd005+3782. Map rows run across the screen, so
@@ -69,21 +69,21 @@ int redraw_screen_rows(int rows)
                         viewport_top, viewport_bottom);
         settextstyle(0, 0, 0);
         draw_dungeon_level_heading();
-        process_all_stages(
+        refresh_creature_panel(
             *(long far *)&shared_position_state.hero_offset);
         redraw_map_viewport(shared_position_state.view_top,
                             shared_position_state.view_left, 1);
     } else {
         for (row = 0; row < rows; ++row) {
             for (column = 0; column < 24; ++column) {
-                putimage((column + 1) * cell_width,
-                                  (row + 1) * cell_height,
+                putimage((column + 1) * step_across,
+                                  (row + 1) * step_down,
                                   screen_image, 0);
                 if ((output_glyph =
                          *(unsigned char *)&redraw_screen_cells[column][row] & 0xff)
                     != ' ') {
-                    moveto((column + 1) * cell_width,
-                           (row + 1) * cell_height);
+                    moveto((column + 1) * step_across,
+                           (row + 1) * step_down);
                     draw_game_text(redraw_screen_cells[column][row] >> 8,
                                        &output_glyph);
                 }
@@ -97,6 +97,6 @@ int redraw_screen_rows(int rows)
 #undef shared_position_state
 #undef output_glyph
 #undef screen_image
-#undef cell_height
-#undef cell_width
+#undef step_down
+#undef step_across
 #undef display_mode_value

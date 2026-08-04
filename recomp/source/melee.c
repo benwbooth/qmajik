@@ -117,10 +117,10 @@ extern unsigned char nd003a;
     ((struct melee_item_definition far * far *)(&nd003a + 16765U))
 typedef int (far *melee_handler)(
     struct melee_actor far *actor, struct melee_effect far *record);
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The handler table at 0x4_E121, indexed by a record's +0x0a word. */
 #define melee_handlers \
-    ((melee_handler far *)(&type_data_tail + 1584U))
+    ((melee_handler far *)(&master_variant_table_end + 1584U))
 extern char far shared_message_buffer[];
 #define melee_message_buffer shared_message_buffer
 
@@ -153,15 +153,15 @@ char far *melee_health_messages[] = {
 
 extern int total_actor_effect(struct melee_actor far *actor,
                                int kind, int seed);
-extern struct melee_effect far *find_record_by_key_8(
+extern struct melee_effect far *find_record_by_kind(
     struct melee_effect far *effects, int kind);
-extern struct melee_effect far *find_record_by_key_14(
+extern struct melee_effect far *find_record_by_tag(
     struct melee_effect far *effects, int tag);
 extern void play_sound_effect(int sound);
 extern void write_message_line(char far *message);
 extern int remove_actor_record();
-extern int add_random_rolls(int base, int count, int sides);
-extern void visit_action_nodes(struct melee_effect far *effects,
+extern int roll_dice_total(int base, int count, int sides);
+extern void any_effect_handles(struct melee_effect far *effects,
                                  int tag,
                                  struct melee_actor far *target);
 extern int apply_material_reaction(struct melee_actor far *target,
@@ -180,9 +180,9 @@ extern void visible_actor_reaction(struct melee_actor far *actor);
 extern int random_below(int maximum);
 extern void create_actor_position_record(struct melee_actor far *actor);
 extern void destroy_actor(struct melee_actor far *actor);
-extern void remove_actor_effect_chain(struct melee_actor far *actor,
+extern void detach_and_free_effect(struct melee_actor far *actor,
                                 struct melee_effect far *record);
-extern void select_record_mode(struct melee_actor far *actor, int state);
+extern void set_record_state(struct melee_actor far *actor, int state);
 
 /* Resolve a landed melee hit.  Damage builds from the strength total
    (kind 0x406, (str-18)/2 over 18) and the damage total (0x409), plus
@@ -229,7 +229,7 @@ int melee_apply_hit_damage(struct melee_actor far *attacker,
         goto offhand_gate;
 
     item = attacker->equipment->main_hand;
-    if (find_record_by_key_8(item->effects, 0x4c) != 0) {
+    if (find_record_by_kind(item->effects, 0x4c) != 0) {
         play_sound_effect(0x13);
         if (attacker == melee_shared.hero)
             write_message_line(corrosion_message);
@@ -250,12 +250,12 @@ int melee_apply_hit_damage(struct melee_actor far *attacker,
     descriptors = melee_class_tables[item->object_class][item->kind].descriptors;
     descriptor = &descriptors[item->variant];
     if ((descriptor->flags & 0x100) != 0) {
-        damage += add_random_rolls(descriptor->damage_base,
+        damage += roll_dice_total(descriptor->damage_base,
                                   descriptor->damage_count,
                                   descriptor->damage_faces);
         weapon_rolled = 1;
     }
-    visit_action_nodes(item->effects, 0x402, defender);
+    any_effect_handles(item->effects, 0x402, defender);
     if ((defender->state_flags & 0x80) != 0)
         return 1;
     damage = apply_material_reaction(defender, item, damage);
@@ -280,7 +280,7 @@ offhand_gate:
         goto apply_damage;
 
     item = attacker->equipment->off_hand;
-    if (find_record_by_key_8(item->effects, 0x4c) != 0) {
+    if (find_record_by_kind(item->effects, 0x4c) != 0) {
         play_sound_effect(0x13);
         if (attacker == melee_shared.hero)
             write_message_line(corrosion_message);
@@ -304,10 +304,10 @@ offhand_gate:
             goto apply_damage;
         play_sound_effect(1);
     }
-    damage += add_random_rolls(descriptor->damage_base,
+    damage += roll_dice_total(descriptor->damage_base,
                               descriptor->damage_count,
                               descriptor->damage_faces);
-    visit_action_nodes(item->effects, 0x402, defender);
+    any_effect_handles(item->effects, 0x402, defender);
     if ((defender->state_flags & 0x80) != 0)
         return 1;
     damage = apply_material_reaction(defender, item, damage);
@@ -316,7 +316,7 @@ offhand_gate:
 
 apply_damage:
     /* A tag-0x405 record reacts to incoming damage through its handler. */
-    on_damage = find_record_by_key_14(defender->effects, 0x405);
+    on_damage = find_record_by_tag(defender->effects, 0x405);
     if (on_damage != 0)
         melee_handlers[on_damage->handler](defender, on_damage);
 
@@ -382,8 +382,8 @@ apply_damage:
     if ((defender->state_flags & 0x80) != 0)
         return 1;
     /* Being hit stops the defender's kind-0x1a running effect. */
-    if ((run_record = find_record_by_key_8(defender->effects, 0x1a)) != 0)
-        remove_actor_effect_chain(defender, run_record);
+    if ((run_record = find_record_by_kind(defender->effects, 0x1a)) != 0)
+        detach_and_free_effect(defender, run_record);
 
     if (defender == melee_shared.hero || defender->owner != 0) {
         if ((defender->state_flags & 1) != 0)
@@ -404,6 +404,6 @@ apply_damage:
                 defender->row, defender->column) != 0)
             write_message_line(wakes_message);
     }
-    select_record_mode(defender, 1);
+    set_record_state(defender, 1);
     return 1;
 }

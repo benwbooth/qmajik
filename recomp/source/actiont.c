@@ -88,22 +88,22 @@ char far *action_blocked_message;
 
 extern void far *notify_matching_items();
 extern int resolve_record_position();
-extern int visit_chained_owner_actions();
-extern void far *find_record_by_key_8();
+extern int run_tag_items();
+extern void far *find_record_by_kind();
 extern int random_below(int upper);
 extern int total_actor_effect();
 extern int place_current_linked_target();
 extern int unlink_actor_node();
 extern void far *clone_object_record();
 extern int unlink_node();
-extern int recycle_node_chain();
+extern int free_record_chain();
 extern int write_message_line(char far *message);
-extern int visit_chained_owner_actions();
+extern int run_tag_items();
 extern int create_effect406(struct throw_actor far *actor,
                              struct throw_item far *item,
                              int row, int column);
 extern int refresh_actor_view_edges(struct throw_actor far *actor);
-extern int actor_minimum_value();
+extern int pace_after_effects();
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define throw_aborted ((char near *)&nd005 + 5460)
@@ -155,17 +155,17 @@ int action_t(struct throw_actor far *actor)
     }
 
     if ((actor->hands->right_hand == item &&
-         visit_chained_owner_actions(actor->hands->right_hand,
+         run_tag_items(actor->hands->right_hand,
                                      0x3eb) != 0) ||
         (actor->hands->left_hand == item &&
          actor->hands->right_hand != item &&
-         visit_chained_owner_actions(actor->hands->left_hand,
+         run_tag_items(actor->hands->left_hand,
                                      0x3eb) != 0)) {
-        actor->action_count += actor_minimum_value(actor);
+        actor->action_count += pace_after_effects(actor);
         goto succeeded;
     }
 
-    quantity = find_record_by_key_8(item->effects, 10);
+    quantity = find_record_by_kind(item->effects, 10);
     if (quantity == 0 || quantity->amount == 1) {
         if (actor->hands->right_hand != item &&
             actor->hands->left_hand != item) {
@@ -195,18 +195,18 @@ int action_t(struct throw_actor far *actor)
         thrown = clone_object_record(item);
         thrown->row = actor->row;
         thrown->column = actor->column;
-        quantity = find_record_by_key_8(thrown->effects, 10);
+        quantity = find_record_by_kind(thrown->effects, 10);
         if (thrown->effects == quantity)
             thrown->effects = quantity->next;
         unlink_node(quantity);
-        recycle_node_chain(quantity);
+        free_record_chain(quantity);
     }
 
     write_message_line(throw_succeeded);
-    visit_chained_owner_actions(item, 0x3ee);
+    run_tag_items(item, 0x3ee);
     create_effect406(actor, thrown, *row_pointer, *column_pointer);
     refresh_actor_view_edges(actor);
-    actor->action_count += actor_minimum_value(actor) / 2 + 1;
+    actor->action_count += pace_after_effects(actor) / 2 + 1;
 
 succeeded:
     return 1;

@@ -6,7 +6,7 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_create_level_effects",
+      "public": "_ensure_level_events",
       "image_offset": 240779,
       "expected_fixups": [
         {"public_offset": 8, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},

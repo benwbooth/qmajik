@@ -117,7 +117,7 @@ struct step_runtime {
 };
 
 extern unsigned char nd000a;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 extern unsigned char nd003a;
 /* Per-direction steps (0x4_0580/0x4_0594); direction 5 is "stay". */
 #define step_column_delta ((int far *)(&nd000a - 20))
@@ -131,10 +131,10 @@ extern unsigned char nd003a;
 /* The owner/floor list table (0x4_0ACA) and creature list table
    (0x4_0ACE), anchored on the public between them. */
 #define step_floor_lists \
-    (*(volatile unsigned long far * far *)&actor_detach_error)
+    (*(volatile unsigned long far * far *)&floor_list_table)
 #define step_creature_lists \
     (*(volatile unsigned long far * far *) \
-         (&actor_detach_error + 4U))
+         (&floor_list_table + 4U))
 #define step_kind_tables \
     ((struct step_kind_entry far * far *)(&nd003a + 16765U))
 /* The digging tool's kind entry (nd003a+16226); its variant 3 digs. */
@@ -142,29 +142,29 @@ extern unsigned char nd003a;
     (*(struct step_kind_entry far *)(&nd003a + 16226U))
 
 extern int move_actor_direction();
-extern int total_actor_inventory_value();
+extern int actor_weight();
 extern int total_actor_effect();
 extern int write_message_line(char far *message);
 extern long find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
-extern int actor_minimum_value();
+extern int pace_after_effects();
 extern int scan_actor_cell_objects(struct step_object far *object);
 extern int random_below(int maximum);
-extern void select_record_mode(struct step_object far *object, int state);
+extern void set_record_state(struct step_object far *object, int state);
 extern int resolve_actor_attack(struct step_object far *attacker,
                                 struct step_object far *defender);
 extern int play_sound_effect();
 extern void melee_apply_hit_damage(struct step_object far *attacker,
                             struct step_object far *defender);
-extern int compute_actor_link_tier(struct step_object far *object);
+extern int attack_speed_tier(struct step_object far *object);
 extern int cell_accepts_object(int row, int column);
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int detach_actor_from_cell();
 extern int add_actor_to_cell();
 extern int inspect_current_cell();
 extern void trigger_cell_transition(long mode, int row, int column);
 extern void show_fatal_message_one(struct step_object far *object, long mode);
-extern int visit_action_nodes();
+extern int any_effect_handles();
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define collapse_focus_message ((char near *)&nd005 + 5158)
@@ -215,7 +215,7 @@ int object_attempt_step(struct step_object far *object,
         return move_actor_direction(object, direction);
 
     if (object == step_hero || object->active_state != 0) {
-        if (total_actor_inventory_value(object) >
+        if (actor_weight(object) >
             total_actor_effect(
                 object, 0x406, object->stats->base_stat_first) * 10 + 50) {
             if (object == step_hero) {
@@ -290,7 +290,7 @@ int object_attempt_step(struct step_object far *object,
         if (random_below(10) >= 7)
             return 0;
         row = ((struct step_object far *)occupant_address)->state_flags;
-        select_record_mode(
+        set_record_state(
             (struct step_object far *)occupant_address, 1);
         if (((struct step_object far *)occupant_address)->active_state == 0)
             return 0;
@@ -317,15 +317,15 @@ attack:
         play_sound_effect(1);
         melee_apply_hit_damage(object, (struct step_object far *)occupant_address);
     }
-    scratch = compute_actor_link_tier(object);
-    object->action_count += actor_minimum_value(object) / scratch + 1;
+    scratch = attack_speed_tier(object);
+    object->action_count += pace_after_effects(object) / scratch + 1;
     return 1;
 
 move_or_special:
     if (cell_accepts_object(row, column) != 0)
         goto move_object;
     if (step_world[row].cells[column].terrain == 3 &&
-        find_record_by_key_8(object->effects, 0x87) != 0)
+        find_record_by_kind(object->effects, 0x87) != 0)
         goto move_object;
     if (object != step_hero)
         goto charged_failure;
@@ -368,7 +368,7 @@ move_or_special:
 dispatch_door:
     if ((feature_address = step_floor_lists[
              step_world[row].cells[column].floor_list]) != 0)
-        visit_action_nodes(
+        any_effect_handles(
             ((struct step_feature far *)feature_address)->contents,
             0x3ed, object);
 
@@ -377,7 +377,7 @@ charged_failure:
         return 0;
 
 charge_and_fail:
-    object->action_count += actor_minimum_value(object);
+    object->action_count += pace_after_effects(object);
     return 0;
 
 move_object:
@@ -392,7 +392,7 @@ move_object:
     }
 
 charged_success:
-    object->action_count += actor_minimum_value(object);
+    object->action_count += pace_after_effects(object);
     return 1;
 }
 

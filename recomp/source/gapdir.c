@@ -36,7 +36,7 @@ extern int far rand(void);
    spins until its odd d9-doubled draw lands on five, so every retry
    yields direction 5. Answers the direction, or 0 after sixteen
    failures. */
-int choose_unnamed_direction(struct gapdir_actor far *actor,
+int choose_direction_away(struct gapdir_actor far *actor,
                              struct gapdir_actor far *target)
 {
     int row_delta;

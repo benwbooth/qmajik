@@ -84,7 +84,7 @@ struct potion_mix_shared_state {
 extern unsigned char far nd005;
 #define potion_mix_blocked_message \
     (*(char far * far *)(&nd005 + 20))
-extern struct mixed_potion far *create_generated_actor(
+extern struct mixed_potion far *manufacture_item(
     int first, int second, int third, int fourth, int fifth, int sixth);
 
 static char two_potions_required[] = "you must have two potions!";
@@ -118,9 +118,9 @@ int mix_carried_potions(struct potion_mixer far *actor)
     first = actor->potions->first;
     second = actor->potions->second;
     if (first == 0 || second == 0 ||
-        (first_effect = find_record_by_key_14(
+        (first_effect = find_record_by_tag(
              first->effects, 0x41c)) == 0 ||
-        (second_effect = find_record_by_key_14(
+        (second_effect = find_record_by_tag(
              second->effects, 0x41c)) == 0) {
         write_message_line(two_potions_required);
         return 0;
@@ -130,7 +130,7 @@ int mix_carried_potions(struct potion_mixer far *actor)
     write_message_line(incantation_message);
     write_message_line(incantation_words);
     play_sound_effect(7);
-    actor->stored_moves += actor_minimum_value(actor) * 3;
+    actor->stored_moves += pace_after_effects(actor) * 3;
 
     if (actor->level / 3 + actor->level <= first_effect->magnitude ||
         actor->level / 3 + actor->level <= second_effect->magnitude) {
@@ -144,12 +144,12 @@ int mix_carried_potions(struct potion_mixer far *actor)
         }
     } else {
         actor->potions->first = 0;
-        place_map_object(actor->row, actor->column, first);
+        place_on_map(actor->row, actor->column, first);
         remove_actor_record(first, 1L);
         actor->potions->second = 0;
-        place_map_object(actor->row, actor->column, second);
+        place_on_map(actor->row, actor->column, second);
         remove_actor_record(second, 1L);
-        first = create_generated_actor(
+        first = manufacture_item(
             1, 0x0e, -1, actor->level + 1, -1, -1);
         actor->potions->first = first;
     }

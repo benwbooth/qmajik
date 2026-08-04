@@ -39,8 +39,8 @@ struct population_group far *population_groups[1];
 extern int far current_generation_level;
 
 extern int population_random(int limit);
-extern int actor_variant_count(int category);
-extern struct actor_record far *create_generated_actor(
+extern int count_table_entries(int category);
+extern struct actor_record far *manufacture_item(
     int category, int variant, int definition_index, int level,
     int equipment_index, int list_index);
 extern unsigned long create_population_record(
@@ -96,7 +96,7 @@ int populate_generated_actors(int level)
                 category = value;
         }
 
-        variant = population_random(actor_variant_count(category)) - 1;
+        variant = population_random(count_table_entries(category)) - 1;
         if (current_generation_level < 6 &&
             population_random(50) < 3) {
             category = 4;
@@ -107,7 +107,7 @@ int populate_generated_actors(int level)
             variant = 18;
         }
 
-        current = create_generated_actor(
+        current = manufacture_item(
             category, variant, -1,
             population_random(8) + (level * 3) / 5 - 4,
             -1, -1);

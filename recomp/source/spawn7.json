@@ -40,7 +40,7 @@
           "meaning": "linker-selected reference to _initialize_spawn_position",
           "mz_relocation": true,
           "public_offset": 51,
-          "target_name": "_transform_map_area"
+          "target_name": "_wall_enclosure"
         },
         {
           "executable_value_le": 256388299,
@@ -75,7 +75,7 @@
           "meaning": "linker-selected reference to _create_spawn_record",
           "mz_relocation": true,
           "public_offset": 189,
-          "target_name": "_create_generated_actor"
+          "target_name": "_manufacture_item"
         },
         {
           "executable_value_le": 31315,
@@ -117,11 +117,11 @@
           "meaning": "linker-selected reference to _place_spawn_record",
           "mz_relocation": true,
           "public_offset": 329,
-          "target_name": "_place_map_object"
+          "target_name": "_place_on_map"
         }
       ],
       "image_offset": 39039,
-      "public": "_spawn_seven_records"
+      "public": "_stock_enclosure_room"
     }
   ],
   "schema": 1,

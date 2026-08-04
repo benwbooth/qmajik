@@ -22,15 +22,15 @@ typedef int (far *event_callback)();
 #else
 struct deferred_event far *deferred_events;   /* 0x406A1: the event-queue head */
 #endif
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define event_callbacks \
-    ((event_callback far *)(&type_data_tail + 1584U))
+    ((event_callback far *)(&master_variant_table_end + 1584U))
 #ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
 #define classify_event_callback(event)                                  \
     pointer_flag_mask((struct pointer_flags far *)(event))
 #define unlink_deferred_event(head, event)                              \
-    unlink_wide_link((struct queued_event far * far *)(head),           \
+    recycle_event((struct queued_event far * far *)(head),           \
                      (struct queued_event far *)(event))
 #else
 extern int classify_event_callback(struct deferred_event far *event);

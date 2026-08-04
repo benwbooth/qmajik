@@ -42,8 +42,8 @@ struct shared_map_state_record {
 #define shared_map_state \
     (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int rand(void);
-extern int mark_cell_six();
-extern int set_cell_kind();
+extern int reset_square();
+extern int set_square_kind();
 
 /* Carve a rectangular room around a point (MAJIK+0x07F04; the mapall
    TU's carve_random_room): each edge spreads by its own d7+2, clamped
@@ -81,12 +81,12 @@ int carve_random_map_rectangle(int center_row, int center_column)
         for (column = minimum_column; column <= maximum_column; ++column) {
             if (shared_map_state.grid[row][column].terrain == 2)
                 found_occupied = 1;
-            mark_cell_six(row, column, 0);
+            reset_square(row, column, 0);
             if (scatter_pillars == 1 &&
                 row > minimum_row && row < maximum_row &&
                 column > minimum_column && column < maximum_column &&
                 rand() % 10 < 1)
-                set_cell_kind(row, column, 8, 0);
+                set_square_kind(row, column, 8, 0);
         }
     }
     return found_occupied;

@@ -77,7 +77,7 @@ struct target_kind_record target_kinds[1];
     (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int resolve_record_position();
 extern int total_actor_effect();
-extern int actor_minimum_value();
+extern int pace_after_effects();
 extern int write_message_line(char far *message);
 extern int trace_grid_effect();
 
@@ -135,7 +135,7 @@ int begin_actor_touch(struct actor_record far *actor,
 
     if ((actor->state_flags & 0x80) == 0 &&
         shared_actor_state.hero != actor) {
-        actor->stored_moves += actor_minimum_value(actor);
+        actor->stored_moves += pace_after_effects(actor);
         return 1;
     }
     return result;

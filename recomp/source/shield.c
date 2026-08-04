@@ -65,7 +65,7 @@ struct shield_shared_state {
     (*(struct shield_shared_state *)QMAJIK_GAME_DATA_BASE)
 extern char far shared_message_buffer[];
 #define shield_message_buffer shared_message_buffer
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern int total_actor_effect(void far *actor, int kind, int value);
 extern int random_below(int limit);
 extern char far *describe_related_owner(void far *actor);
@@ -73,7 +73,7 @@ extern int strcpy(char far *buffer, char far *fragment);
 extern int sprintf(char far *destination, char far *format, ...);
 extern int strcat(char far *buffer, char far *fragment);
 extern int write_message_line(char far *message);
-extern void far *create_word_record();
+extern void far *make_record();
 extern void attach_generation_record(
     struct shield_effect far * far *head,
     struct shield_effect far *effect, int zero);
@@ -112,7 +112,7 @@ int intercept_damage_with_shield(struct shield_actor far *actor,
     if (actor->hands != 0 &&
         (shield = actor->hands->shield) != 0 &&
         (broken = (struct shield_effect far *)
-             find_record_by_key_8(shield->effects, 0x8e)) == 0) {
+             find_record_by_kind(shield->effects, 0x8e)) == 0) {
         block_skill = total_actor_effect(
             actor, 0x41e, actor->stats->dexterity);
         if (random_below(100) < block_skill * 2) {
@@ -139,7 +139,7 @@ int intercept_damage_with_shield(struct shield_actor far *actor,
             if (shield->quality <= 0) {
                 if (shield_shared.hero == actor)
                     write_message_line(broken_shield_message);
-                broken = (struct shield_effect far *)create_word_record(
+                broken = (struct shield_effect far *)make_record(
                     0x8e, 0, shield->level, 0, 0);
                 attach_generation_record(&shield->effects, broken, 0);
                 shield->quality = 1;

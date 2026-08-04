@@ -73,11 +73,11 @@ struct naming_shared_state {
     (*(struct naming_shared_state *)QMAJIK_GAME_DATA_BASE)
 typedef struct naming_actor far * far *naming_actor_table;
 typedef struct naming_item far * far *naming_item_table;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define glyph_actor_lists \
-    (*(naming_actor_table *)(&actor_detach_error + 4U))
+    (*(naming_actor_table *)(&floor_list_table + 4U))
 #define special_object_lists \
-    (*(naming_item_table *)&actor_detach_error)
+    (*(naming_item_table *)&floor_list_table)
 extern unsigned char nd003a;
 #define name_slots ((char far * far *)(&nd003a + 16944U))
 extern int menu_list_count;
@@ -91,7 +91,7 @@ extern int pick_map_target();
 extern int read_and_echo_key(void);
 extern int getch(void);
 extern int clear_bytes(char far *where, int count);
-extern void remove_actor_effect_chain();
+extern void detach_and_free_effect();
 extern int detach_and_free_object_run();
 extern char far *read_text_input(char far *text);
 extern int strlen(char far *text);
@@ -172,7 +172,7 @@ int action_n_name_monster(struct naming_actor far *actor)
         goto failed;
     }
 
-    record = (struct naming_record far *)find_record_by_key_8(
+    record = (struct naming_record far *)find_record_by_kind(
         monster->effects, 0x95);
     if (record != 0) {
         key = 'f';
@@ -184,7 +184,7 @@ int action_n_name_monster(struct naming_actor far *actor)
             goto failed;
         if (key == 'd') {
             clear_bytes(name_slots[record->name_index], 40);
-            remove_actor_effect_chain(monster, record);
+            detach_and_free_effect(monster, record);
             goto succeeded;
         }
     }
@@ -206,7 +206,7 @@ have_monster_name:
         chosen_name = name_slots[record->name_index];
     } else {
         chosen_name = name_slots[free_index];
-        record = (struct naming_record far *)create_word_record(
+        record = (struct naming_record far *)make_record(
             0x95, 0, free_index, 0, 0);
         attach_generation_record(&monster->effects, record, 0);
     }
@@ -280,7 +280,7 @@ int action_n_name_item(struct naming_actor far *actor)
             goto failed;
     }
 
-    record = (struct naming_record far *)find_record_by_key_8(
+    record = (struct naming_record far *)find_record_by_kind(
         item->effects, 0x95);
     if (record != 0) {
         key = 'f';
@@ -314,7 +314,7 @@ have_item_name:
         chosen_name = name_slots[record->name_index];
     } else {
         chosen_name = name_slots[free_index];
-        record = (struct naming_record far *)create_word_record(
+        record = (struct naming_record far *)make_record(
             0x95, 0, free_index, 0, 0);
         attach_generation_record(&item->effects, record, 0);
     }

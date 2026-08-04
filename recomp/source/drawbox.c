@@ -10,23 +10,23 @@ struct viewport_type {
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern int near text_colour;
-extern int near display_value_09a1;
-extern int near display_value_09ad;
-extern int near display_value_099b;
-extern int near display_mode;
+extern int near second_colour;
+extern int near third_colour;
+extern int near inner_colour;
+extern int near video_class;
 /* The four border colours live in the presentation context:
    TEXT/OUTER_COLOUR 0x522DD, SECOND_COLOUR 0x522E1, THIRD_COLOUR
    0x522ED, INNER_COLOUR 0x522DB. */
 #define outer_border_color text_colour
-#define inner_border_color display_value_09a1
-#define accent_border_color display_value_09ad
-#define deep_border_color display_value_099b
+#define inner_border_color second_colour
+#define accent_border_color third_colour
+#define deep_border_color inner_colour
 #else
 int outer_border_color;
 int inner_border_color;
 int accent_border_color;
 int deep_border_color;
-int display_mode;
+int video_class;
 #endif
 
 extern void getviewsettings(struct viewport_type far *settings);
@@ -59,7 +59,7 @@ int draw_layered_viewport_border(void)
               viewport.right - viewport.left - 1,
               viewport.bottom - viewport.top - 1);
 
-    if (display_mode != 0 && display_mode != 2) {
+    if (video_class != 0 && video_class != 2) {
         setcolor(accent_border_color);
         setfillstyle(1, accent_border_color);
         rectangle(2, 2,

@@ -54,16 +54,16 @@ struct room_light_record {
 /* trap_world / trap_record_groups are historical names, frozen with the
    fragment's manifest: this pass darkens rooms. trap_record_groups is
    the record list table at 0x40AD2, reached through the list-table
-   anchor actor_detach_error (0x40ACA). */
-extern unsigned char actor_detach_error;
+   anchor floor_list_table (0x40ACA). */
+extern unsigned char floor_list_table;
 #define trap_world \
     (*(struct darken_world_state far *)QMAJIK_GAME_DATA_BASE)
 #define trap_record_groups \
-    (*(struct room_light_record far * far * far *)(&actor_detach_error + 8U))
+    (*(struct room_light_record far * far * far *)(&floor_list_table + 8U))
 extern int random_below(int limit);
 extern int trap_position_is_valid(int row, int column);
-extern void far *find_record_by_key_8();
-extern void far *create_word_record();
+extern void far *find_record_by_kind();
+extern void far *make_record();
 extern int add_node_chain_to_cell();
 
 /* Darken the dungeon's rooms (MAJIK+0x09C9F; the shims' darken_rooms;
@@ -72,11 +72,11 @@ extern int add_node_chain_to_cell();
    (kind 6) base square, then lands regions-times-three marks on plain,
    in-bounds squares within the region's band of the base. A mark finds
    the square's light record - kind 0x25 on the room-slot chain
-   (find_record_by_key_8 walks the kind word) - making and attaching an
+   (find_record_by_kind walks the kind word) - making and attaching an
    empty one when there is none, and sinks its magnitude by 120 per ten
    levels of depth. Both search loops look at square (0,0) before their
    first roll, exactly as the original jumps straight to its tests. */
-int generate_level_traps(void)
+int darken_rooms(void)
 {
     int base_row;
     int base_column;
@@ -107,11 +107,11 @@ int generate_level_traps(void)
                 column = trap_world.dungeon_level / 20 + base_column + 1 -
                          random_below((trap_world.dungeon_level / 20 + 1) * 2);
             }
-            if ((light = (struct room_light_record far *)find_record_by_key_8(
+            if ((light = (struct room_light_record far *)find_record_by_kind(
                      trap_record_groups[
                          trap_world.grid[row][column].room_slot],
                      0x25)) == 0) {
-                light = create_word_record(0x25, 0, 0, 0, 0);
+                light = make_record(0x25, 0, 0, 0, 0);
                 add_node_chain_to_cell(row, column, light);
             }
             light->magnitude -= (trap_world.dungeon_level / 10) * 120;

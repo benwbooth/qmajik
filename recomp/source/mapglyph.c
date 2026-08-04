@@ -80,15 +80,15 @@ struct glyph_shared_state {
     struct glyph_actor far *hero;       /* +0x143 */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define glyph_shared \
     (*(struct glyph_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define glyph_object_lists \
-    (*(struct glyph_node far * far * far *)&actor_detach_error)
+    (*(struct glyph_node far * far * far *)&floor_list_table)
 #define glyph_actor_lists \
-    (*(struct glyph_actor far * far * far *)(&actor_detach_error + 4U))
+    (*(struct glyph_actor far * far * far *)(&floor_list_table + 4U))
 #define glyph_field_lists \
-    (*(void far * far * far *)(&actor_detach_error + 8U))
+    (*(void far * far * far *)(&floor_list_table + 8U))
 extern int random_below(int upper);
 
 #ifdef QMAJIK_NATIVE_DATA_C0D
@@ -121,7 +121,7 @@ unsigned int map_cell_glyph(register int row, int column)
 
     effect = (struct glyph_effect far *)
         glyph_field_lists[glyph_shared.map[row][column].record_list];
-    if ((effect = find_record_by_key_14(effect, 0x413)) != 0) {
+    if ((effect = find_record_by_tag(effect, 0x413)) != 0) {
         if (effect->magnitude == 0xfa)
             return obscured_glyph;
         return effect->magnitude;
@@ -133,7 +133,7 @@ unsigned int map_cell_glyph(register int row, int column)
         if ((actor->state_flags & 0x20) == 0 ||
             (glyph_shared.hero->state_flags & 0x40) != 0)
             result = actor->glyph;
-        if ((effect = find_record_by_key_14(actor->effects, 0x413)) != 0 &&
+        if ((effect = find_record_by_tag(actor->effects, 0x413)) != 0 &&
             result != 0) {
             if (effect->magnitude == 0xfa)
                 result = obscured_glyph;
@@ -147,14 +147,14 @@ unsigned int map_cell_glyph(register int row, int column)
     node = glyph_object_lists[glyph_shared.map[row][column].floor_list];
     while (node != 0) {
         if ((node->flags & 0x10) == 0) {
-            if ((effect = find_record_by_key_14(node->effects, 0x413)) != 0) {
+            if ((effect = find_record_by_tag(node->effects, 0x413)) != 0) {
                 if (effect->magnitude == 0xfa)
                     result = obscured_glyph;
                 else
                     return effect->magnitude;
             }
         }
-        if ((effect = find_record_by_key_8(node->effects, 0x55)) == 0 &&
+        if ((effect = find_record_by_kind(node->effects, 0x55)) == 0 &&
             (node->flags & 0x10) == 0) {
             definition = &glyph_definition_groups[node->item_class][node->kind];
             goto use_definition;

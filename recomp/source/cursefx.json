@@ -20,14 +20,14 @@
           "meaning": "linker-selected reference to _create_owned_effect",
           "mz_relocation": true,
           "public_offset": 41,
-          "target_name": "_create_at_head_20"
+          "target_name": "_prepend_contents_record"
         },
         {
           "executable_value_le": 565379321,
           "meaning": "linker-selected reference to _create_effect_record",
           "mz_relocation": true,
           "public_offset": 98,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 565379531,
@@ -41,7 +41,7 @@
           "meaning": "linker-selected reference to _create_effect_record",
           "mz_relocation": true,
           "public_offset": 171,
-          "target_name": "_create_word_record"
+          "target_name": "_make_record"
         },
         {
           "executable_value_le": 565379531,

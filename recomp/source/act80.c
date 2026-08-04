@@ -33,9 +33,9 @@ struct value_record {
 };
 
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-extern void far * add_actor_record();
+extern void far * attach_item_effect();
 #else
-extern void far * add_actor_record();
+extern void far * attach_item_effect();
 #endif
 extern int create_event_record();
 
@@ -50,8 +50,8 @@ int apply_kind_80_action(struct actor_record far *actor,
 
     if (actor->flags == 0x80)
         return 1;
-    /* add_actor_record(holder, kind, strength, magnitude, tag, handler) */
-    effect = add_actor_record(actor, 0x8014, 0, value->magnitude, 0, 0);
+    /* attach_item_effect(holder, kind, strength, magnitude, tag, handler) */
+    effect = attach_item_effect(actor, 0x8014, 0, value->magnitude, 0, 0);
     create_event_record(10, 0, 0, actor, effect, 1, 0x2c, 0);
     return 0;
 }

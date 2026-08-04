@@ -61,7 +61,7 @@
           "meaning": "linker-selected reference to _allocate_class_object",
           "mz_relocation": true,
           "public_offset": 204,
-          "target_name": "_allocate_large_record"
+          "target_name": "_allocate_creature_record"
         },
         {
           "executable_value_le": 122553715,
@@ -103,7 +103,7 @@
           "meaning": "linker-selected reference to _add_class_record",
           "mz_relocation": true,
           "public_offset": 581,
-          "target_name": "_create_at_head_8"
+          "target_name": "_prepend_effect_record"
         },
         {
           "executable_value_le": 122553715,
@@ -117,28 +117,28 @@
           "meaning": "linker-selected reference to _roll_class_dice",
           "mz_relocation": true,
           "public_offset": 824,
-          "target_name": "_add_random_rolls"
+          "target_name": "_roll_dice_total"
         },
         {
           "executable_value_le": 69018913,
           "meaning": "linker-selected reference to _add_class_record",
           "mz_relocation": true,
           "public_offset": 1047,
-          "target_name": "_create_at_head_8"
+          "target_name": "_prepend_effect_record"
         },
         {
           "executable_value_le": 69018913,
           "meaning": "linker-selected reference to _add_class_record",
           "mz_relocation": true,
           "public_offset": 1102,
-          "target_name": "_create_at_head_8"
+          "target_name": "_prepend_effect_record"
         },
         {
           "executable_value_le": 69018913,
           "meaning": "linker-selected reference to _add_class_record",
           "mz_relocation": true,
           "public_offset": 1142,
-          "target_name": "_create_at_head_8"
+          "target_name": "_prepend_effect_record"
         },
         {
           "executable_value_le": 16471,
@@ -215,21 +215,21 @@
           "meaning": "linker-selected reference to _roll_class_dice",
           "mz_relocation": true,
           "public_offset": 1734,
-          "target_name": "_add_random_rolls"
+          "target_name": "_roll_dice_total"
         },
         {
           "executable_value_le": 69015379,
           "meaning": "linker-selected reference to _roll_class_dice",
           "mz_relocation": true,
           "public_offset": 2160,
-          "target_name": "_add_random_rolls"
+          "target_name": "_roll_dice_total"
         },
         {
           "executable_value_le": 863962148,
           "meaning": "linker-selected reference to _allocate_class_container",
           "mz_relocation": true,
           "public_offset": 2212,
-          "target_name": "_allocate_pointer_bundle"
+          "target_name": "_allocate_equipment_slots"
         },
         {
           "executable_value_le": 256387426,
@@ -344,7 +344,7 @@
         }
       ],
       "image_offset": 65693,
-      "public": "_create_class_object"
+      "public": "_create_creature"
     }
   ],
   "schema": 1,

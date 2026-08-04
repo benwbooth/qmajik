@@ -112,10 +112,10 @@ struct removal_definition {
 #else
 struct removal_shared_state removal_shared;
 #endif
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The master variant table at image 0x4CA50, 33 bytes an entry. */
 #define removal_definitions \
-    ((struct removal_definition far *)(&type_data_tail - 4257U))
+    ((struct removal_definition far *)(&master_variant_table_end - 4257U))
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern int write_message_line(char far *text);
@@ -124,8 +124,8 @@ extern int write_message_line(char far *text);
 #else
 extern void rebuild_removal_display(void);
 #endif
-extern void recycle_node_chain();
-extern int process_all_stages();
+extern void free_record_chain();
+extern int refresh_creature_panel();
 
 #ifdef QMAJIK_NATIVE_DATA_C041
 #define removal_message_prefix ((char near *)QMAJIK_ND000_ADDRESS(1125))
@@ -143,7 +143,7 @@ char removal_message_buffer[157];
    the "you are no longer as ..." text, whether every creature must be
    redrawn (0x200) and whether the whole view is rebuilt (0x400).
    Answers 1 when the creature is gone or the chain is already freed. */
-int remove_actor_effect_chain(struct removal_actor far *actor,
+int detach_and_free_effect(struct removal_actor far *actor,
                               struct removal_node far *node)
 {
     struct removal_node far *original;
@@ -202,8 +202,8 @@ int remove_actor_effect_chain(struct removal_actor far *actor,
         actor->effects = node->next;
     node->next = 0;
     original->previous = 0;
-    recycle_node_chain(original);
+    free_record_chain(original);
     if (actor == removal_shared.hero)
-        process_all_stages(actor);
+        refresh_creature_panel(actor);
     return 0;
 }

@@ -1,8 +1,8 @@
 #include "gstate.h"
 /* Second contiguous default-frame C254C module run. */
 
-extern void far *find_record_by_key_8();
-extern int select_record_mode();
+extern void far *find_record_by_kind();
+extern int set_record_state();
 extern int write_message_line();
 extern int choose_random_action();
 extern void try_actor_direction_fallbacks();

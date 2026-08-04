@@ -95,14 +95,14 @@ struct light_shared_state {
     void far *hero;                     /* +0x143: the hero (player) pointer */
 };
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define light_definitions \
-    ((struct light_definition far *)(&type_data_tail - 4257U))
+    ((struct light_definition far *)(&master_variant_table_end - 4257U))
 #define shared_light_state \
     (*(struct light_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern void far *add_actor_record();
+extern void far *attach_item_effect();
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct light_record far *create_light_record(
     int kind, int strength, int magnitude, int tag, int handler);
@@ -110,7 +110,7 @@ extern void link_light_records(struct light_record far *first,
                                struct light_record far *second);
 #endif
 extern int position_is_in_view(int row, int column);
-extern int path_reaches_coordinate();
+extern int can_see_coordinate();
 extern int sprintf();
 extern int write_message_line();
 extern void apply_effect_at_compact_position(struct light_position far *position,
@@ -135,7 +135,7 @@ int apply_light(struct light_position far *position,
     register unsigned int definition;
 
     definition = source->kind & 0x7fff;
-    first = add_actor_record(
+    first = attach_item_effect(
         position, light_definitions[definition].effect_kind, 0,
         (source->amount / 10 + 1) * 25, 0x3f0, 0x6c);
     first->active = 1;
@@ -145,7 +145,7 @@ int apply_light(struct light_position far *position,
     link_light_records(first, second);
 
     if (position_is_in_view(position->row, position->column) != 0 &&
-        path_reaches_coordinate(shared_light_state.hero,
+        can_see_coordinate(shared_light_state.hero,
                             position->row, position->column) != 0) {
         sprintf(light_message_buffer, light_message_format,
                              light_definitions[definition].description);

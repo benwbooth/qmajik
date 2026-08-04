@@ -46,24 +46,24 @@ extern unsigned char nd003a;
 /* The forty-byte name slots (catalog: KIND_NAME_SLOTS). */
 #define effect_buffers \
     ((unsigned char far * far *)(&nd003a + 16944U))
-extern void far *find_record_by_key_8();
+extern void far *find_record_by_kind();
 extern int clear_bytes(void far *target, unsigned int count);
-extern int remove_actor_effect_chain();
+extern int detach_and_free_effect();
 extern int detach_and_free_object_run();
 
 /* Releases every name slot the actor holds: its own kind-0x95 effect,
    then one per item in each of its sixteen equipment slots and in its
    pack.  Each slot's forty bytes are cleared and the effect freed. */
-int purge_actor_effect_95(struct actor_record far *actor)
+int release_name_slots(struct actor_record far *actor)
 {
     struct carried_record far *record;
     struct carried_record far * far *group;
     struct effect_record far *effect;
     register int index;
 
-    if ((effect = find_record_by_key_8(actor->effects, 0x95)) != 0) {
+    if ((effect = find_record_by_kind(actor->effects, 0x95)) != 0) {
         clear_bytes(effect_buffers[effect->name_slot], 0x28);
-        remove_actor_effect_chain(actor, effect);
+        detach_and_free_effect(actor, effect);
     }
 
     if (actor->equipment_slots != 0) {
@@ -71,7 +71,7 @@ int purge_actor_effect_95(struct actor_record far *actor)
         for (index = 0; index < 16; ++index) {
             record = *group;
             while (record != 0) {
-                if ((effect = find_record_by_key_8(record->effects,
+                if ((effect = find_record_by_kind(record->effects,
                                                    0x95)) != 0) {
                     clear_bytes(effect_buffers[effect->name_slot], 0x28);
                     detach_and_free_object_run(record, effect);
@@ -85,7 +85,7 @@ int purge_actor_effect_95(struct actor_record far *actor)
     if (actor->inventory != 0) {
         record = actor->inventory;
         while (record != 0) {
-            if ((effect = find_record_by_key_8(record->effects,
+            if ((effect = find_record_by_kind(record->effects,
                                                0x95)) != 0) {
                 clear_bytes(effect_buffers[effect->name_slot], 0x28);
                 detach_and_free_object_run(record, effect);

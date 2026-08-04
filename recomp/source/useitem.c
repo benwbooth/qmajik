@@ -41,7 +41,7 @@ extern int object_selection_state;
 extern unsigned char far nd005;
 #define object_selection_state (*(int far *)(&nd005 + 3780))
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 /* The hero pointer (DGROUP+0x143, 0x406B3). */
 #define current_actor \
     (*(char far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
@@ -50,18 +50,18 @@ extern unsigned char actor_detach_error;
     (*(char far * near *)(QMAJIK_GAME_DATA_BASE + 264U))
 /* Floor-list table pointer (0x40ACA) and creature-list table pointer
    (0x40ACE). */
-#define map_object_heads (*(char far * near *)&actor_detach_error)
+#define map_object_heads (*(char far * near *)&floor_list_table)
 #define map_actor_heads \
-    (*(char far * near *)(&actor_detach_error + 4U))
+    (*(char far * near *)(&floor_list_table + 4U))
 
 extern int write_message_line(char far *message);
 extern int adjust_scrolling_view(int x, int y, int first, int second,
                                  byte style);
 extern int resolve_record_position();
-extern int actor_minimum_value(void far *actor);
+extern int pace_after_effects(void far *actor);
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 extern void far *select_menu_list_record(char far *prompt, int silent);
 extern void draw_actor_inventory(char far *actor, int mode);
 extern int getch(void);
@@ -123,22 +123,22 @@ struct pending_shared_state {
     struct pending_entity far *hero;     /* +0x143 the hero pointer (0x406B3) */
 };
 
-extern unsigned char type_data_tail;
+extern unsigned char master_variant_table_end;
 #define pending_hero \
     (*(struct pending_entity far * far *) \
          (QMAJIK_GAME_DATA_BASE + 323U))
 /* The master variant table at 0x4CA50 (stride 0x21; +5 holds the
    variant's display-name pointer) and the handler table at 0x4E121. */
 #define pending_definitions \
-    ((char far *)(&type_data_tail - 4257U))
+    ((char far *)(&master_variant_table_end - 4257U))
 #define pending_handlers \
-    ((pending_handler far *)(&type_data_tail + 1584U))
+    ((pending_handler far *)(&master_variant_table_end + 1584U))
 extern void report_cell_group_failure(char far *message);
 extern int refresh_actor_view_edges();
 extern int play_sound_effect(int effect);
-extern void process_all_stages(struct pending_entity far *focus);
-extern int select_record_mode(void far *record, int mode);
-extern int prepend_wide_link(void far *record);
+extern void refresh_creature_panel(struct pending_entity far *focus);
+extern int set_record_state(void far *record, int mode);
+extern int free_event(void far *record);
 
 union pending_pointer {
     unsigned long value;
@@ -184,11 +184,11 @@ int apply_entity_pending_command(struct pending_entity far *entity)
     }
 
     if ((entity->state_flags & 0x80) == 0) {
-        process_all_stages(pending_hero);
+        refresh_creature_panel(pending_hero);
         entity->stored_moves++;
-        select_record_mode(entity, 1);
+        set_record_state(entity, 1);
         entity->command = 0;
-        prepend_wide_link((struct pending_command far *)command.pointer);
+        free_event((struct pending_command far *)command.pointer);
     }
     return 1;
 }
@@ -309,7 +309,7 @@ selection_failure:
         if (actor == current_actor)
             goto succeeded;
         if (result != 0)
-            WORD_AT(actor, 0x24) += actor_minimum_value(actor);
+            WORD_AT(actor, 0x24) += pace_after_effects(actor);
         goto return_result;
     }
 
@@ -354,7 +354,7 @@ prompt_action:
                 clear_screen_entries();
                 while (cell_object != 0) {
                     if (!(WORD_AT(cell_object, 0x10) & 0x10)) {
-                        if (find_record_by_key_8(
+                        if (find_record_by_kind(
                                 *(long far *)((char far *)cell_object + 0x14),
                                 0x55) == 0)
                             add_text_list_entry(cell_object, (char far *)0);
@@ -416,7 +416,7 @@ failed:
         goto succeeded;
 
 charge_turn:
-    WORD_AT(actor, 0x24) += actor_minimum_value(actor);
+    WORD_AT(actor, 0x24) += pace_after_effects(actor);
 succeeded:
     return 1;
 }

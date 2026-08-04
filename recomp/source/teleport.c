@@ -47,7 +47,7 @@ struct teleport_shared_state {
     struct teleport_actor far *hero;    /* +0x143 the hero pointer */
 };
 
-/* Display setup block view: display_mode sits at 0x5_22B1; 0x971 back
+/* Display setup block view: video_class sits at 0x5_22B1; 0x971 back
    is the setup block at 0x5_1940 (catalog 12). */
 struct teleport_screen_state {
     char setup_head[0x98b];
@@ -60,10 +60,10 @@ struct teleport_screen_state {
 
 #define teleport_shared \
     (*(struct teleport_shared_state near *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char display_mode;
+extern unsigned char video_class;
 #define teleport_screen \
     (*(struct teleport_screen_state near *) \
-         ((unsigned char near *)&display_mode - 2417U))
+         ((unsigned char near *)&video_class - 2417U))
 extern int play_sound_effect();
 extern int detach_actor_from_cell();
 extern void moveto(int x, int y);

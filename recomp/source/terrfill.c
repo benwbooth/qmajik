@@ -24,17 +24,17 @@ struct terrain_item {
     unsigned char item_class;   /* +0x13: which class table (9 = doors) */
 };
 
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define shared_terrain_state \
     (*(struct terrain_map_state far *)QMAJIK_GAME_DATA_BASE)
 #define terrain_item_groups \
-    (*(struct terrain_item far * far * far *)&actor_detach_error)
+    (*(struct terrain_item far * far * far *)&floor_list_table)
 
 /* Carve a doorway square (terrain 3 becomes plain 6, walls 8 are left
    alone) and usually furnish it with a door item (class 9, kind 4):
    levels past 40 skip it one time in five; below level 6 the door's
    property group is forced (15 in 20 group 0, else group 2). */
-int populate_terrain_cell(int input_row, int input_column, int level)
+int place_door(int input_row, int input_column, int level)
 {
     struct terrain_item far *item;
     register int row;
@@ -57,14 +57,14 @@ int populate_terrain_cell(int input_row, int input_column, int level)
 
                 if (level < 6) {
                     if (random_below(20) < 15)
-                        item = create_generated_actor(9, 4, -1, level, -1, 0);
+                        item = manufacture_item(9, 4, -1, level, -1, 0);
                     else
-                        item = create_generated_actor(9, 4, -1, level, -1, 2);
+                        item = manufacture_item(9, 4, -1, level, -1, 2);
                 } else {
-                    item = create_generated_actor(9, 4, -1, level, -1, -1);
+                    item = manufacture_item(9, 4, -1, level, -1, -1);
                 }
                 if (item != 0)
-                    place_map_object(row, column, item);
+                    place_on_map(row, column, item);
             }
         }
     }

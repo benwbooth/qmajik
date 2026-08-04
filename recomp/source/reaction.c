@@ -61,10 +61,10 @@ int apply_material_reaction(struct reaction_actor far *actor,
 
     result = 0;
     for (index = 0; index < 3; ++index) {
-        if ((record = find_record_by_key_8(
+        if ((record = find_record_by_kind(
                  actor->records,
                  reaction_requirements[index].first_kind)) != 0 &&
-            (record = find_record_by_key_8(source->records, 4)) != 0 &&
+            (record = find_record_by_kind(source->records, 4)) != 0 &&
             record->magnitude == reaction_requirements[index].second_kind) {
             result = amount << 1;
             break;
@@ -88,9 +88,9 @@ int apply_material_reaction(struct reaction_actor far *actor,
         write_message_line(message_buffer);
 
         if (random_below(20) < 3) {
-            record = create_word_record(0, 0, source->level, 0, 0);
+            record = make_record(0, 0, source->level, 0, 0);
             apply_poison(actor, record);
-            recycle_node_chain(record);
+            free_record_chain(record);
         }
         return result;
     }

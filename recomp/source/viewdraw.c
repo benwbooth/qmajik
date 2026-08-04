@@ -53,9 +53,9 @@ struct viewdraw_state viewdraw_state;
 #endif
 /* Square pixel steps from the presentation context (0x522CB/0x522E3). */
 #define viewdraw_step_across \
-    (*(int far *)((unsigned char far *)&display_mode + 26U))
+    (*(int far *)((unsigned char far *)&video_class + 26U))
 #define viewdraw_step_down \
-    (*(int far *)((unsigned char far *)&display_mode + 50U))
+    (*(int far *)((unsigned char far *)&video_class + 50U))
 
 /* REDRAW_VIEW (MAJIK+0x59E6): draws the view whose top-left map square
    is (source_row_start, source_column_start), erasing with the wipe

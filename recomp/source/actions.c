@@ -91,7 +91,7 @@ struct search_shared_state {
 };
 
 extern unsigned char nd000a;
-extern unsigned char actor_detach_error;
+extern unsigned char floor_list_table;
 #define search_column_delta ((int far *)(&nd000a - 20))
 #define search_row_delta ((int far *)(&nd000a))
 #define search_map \
@@ -100,13 +100,13 @@ extern unsigned char actor_detach_error;
     (*(search_visibility_row far * far *) \
          (QMAJIK_GAME_DATA_BASE + 315U))
 #define glyph_object_lists \
-    (*(struct search_object far * far * far *)&actor_detach_error)
+    (*(struct search_object far * far * far *)&floor_list_table)
 
 extern int position_in_bounds(int row, int column);
 extern int total_actor_effect(void far *actor, int kind, int value);
 extern int random_below(int upper);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-extern void far *find_record_by_key_8(void far *records, int kind);
+extern void far *find_record_by_kind(void far *records, int kind);
 #endif
 extern int write_message_line(char far *message);
 extern int update_actor_rest(struct search_actor far *actor);
@@ -142,7 +142,7 @@ int action_s(struct search_actor far *actor)
                                    actor->stats->dexterity) +
                 total_actor_effect(actor, 0x41b, actor->stats->intelligence)) {
                 while (object != 0) {
-                    effect = find_record_by_key_8(object->effects, 0x55);
+                    effect = find_record_by_kind(object->effects, 0x55);
                     if (effect != 0) {
                         effect->kind = 0;
                         effect->tag = 0;

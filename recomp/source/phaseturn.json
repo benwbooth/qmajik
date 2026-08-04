@@ -87,59 +87,59 @@
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
           "public_offset": 354,
-          "target_name": "_find_record_by_key_14"
+          "target_name": "_find_record_by_tag"
         },
         {
           "executable_value_le": 19621,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": true,
           "public_offset": 446,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": false,
           "public_offset": 453,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 69020194,
-          "meaning": "linker-selected reference to _remove_actor_effect_chain",
+          "meaning": "linker-selected reference to _detach_and_free_effect",
           "mz_relocation": true,
           "public_offset": 492,
-          "target_name": "_remove_actor_effect_chain"
+          "target_name": "_detach_and_free_effect"
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
           "public_offset": 510,
-          "target_name": "_find_record_by_key_14"
+          "target_name": "_find_record_by_tag"
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
           "public_offset": 553,
-          "target_name": "_find_record_by_key_14"
+          "target_name": "_find_record_by_tag"
         },
         {
           "executable_value_le": 19621,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": true,
           "public_offset": 613,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": false,
           "public_offset": 620,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 325,
@@ -193,45 +193,45 @@
         },
         {
           "executable_value_le": 69014569,
-          "meaning": "linker-selected reference to _prepare_actor_state",
+          "meaning": "linker-selected reference to _creature_turn",
           "mz_relocation": true,
           "public_offset": 719,
-          "target_name": "_prepare_actor_state"
+          "target_name": "_creature_turn"
         },
         {
           "executable_value_le": 19621,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": true,
           "public_offset": 770,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": false,
           "public_offset": 777,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 19621,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": true,
           "public_offset": 826,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": false,
           "public_offset": 833,
-          "target_name": "_type_data_tail"
+          "target_name": "_master_variant_table_end"
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_record_by_key_14",
+          "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
           "public_offset": 857,
-          "target_name": "_find_record_by_key_14"
+          "target_name": "_find_record_by_tag"
         },
         {
           "executable_value_le": 323,
@@ -279,10 +279,10 @@
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _actor_minimum_value",
+          "meaning": "linker-selected reference to _pace_after_effects",
           "mz_relocation": true,
           "public_offset": 973,
-          "target_name": "_actor_minimum_value"
+          "target_name": "_pace_after_effects"
         },
         {
           "executable_value_le": 319,
