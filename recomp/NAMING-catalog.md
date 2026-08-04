@@ -42,17 +42,18 @@ Address conventions: 0x4_0AD2-style values are flat load-image offsets
 - +0x08 CREATURE_CONTENTS — the creature's effect list.
 - +0x10 CREATURE_QUARRY — far pointer to what it has fixed on; empty = has not noticed anything yet.
 - +0x14 CREATURE_STATS / HOLDER_KIND / CREATURE_KIND — far pointer to its twenty-eight-byte stats/kind block.
+- +0x18 pack — the carried-inventory chain (objsel.c/actionq.c read it) [src].
 - +0x1C HOLDER_SLOTS — far pointer to sixteen slot pointers (equipment; SLOT_COUNT 16, 4 bytes each), null where empty.
 - +0x24 STORED_MOVES — "the turn credit a banked creature accumulates instead of acting".
 - +0x26 CREATURE_VARIANT — which variant template it was made from.
 - +0x27 CREATURE_KIND_INDEX — its creature-kind index (never touched by the pool's clear).
 - +0x28 CREATURE_LEVEL / CREATURE_SENSE — level; "whose half-plus-ten is its hearing radius".
-- +0x29 CREATURE_ARMOUR; +0x2A CREATURE_SHIELD (never cleared on reuse).
+- +0x29 CREATURE_ARMOUR; +0x2A CREATURE_SHIELD (never cleared on reuse; jump.c reads it as a weight class, thresholds 20/50/100/175/250).
 - +0x2B CREATURE_ROW / RECORD_ROW; +0x2C CREATURE_COLUMN / RECORD_COLUMN — the square it stands on, bytes.
 - +0x2D CREATURE_FLAGS / RECORD_STATE — bits: 0x01 MODE_HUNTING (awake and hunting), 0x02 ASLEEP / MOVES_BANKED, 0x08 SEES_THROUGH_WALLS, 0x10 FLAG_CONFUSED, 0x20 CAN_BE_SEEN / FLAG_HIDDEN, 0x40 SEES_THE_UNSEEABLE, 0x80 NO_LONGER_THERE.
 - +0x2E CREATURE_GLYPH / CREATURE_CONCEALED_GLYPH.
 - +0x2F CREATURE_RANK / TEMPERAMENT — the chase ladder switches on it (TIMID 0, FICKLE 2, EMBOLDENED_UNDER 3, PROVOKED_PAST 5, WARY 6, ALWAYS_HUNTS [7,8,4,5]).
-- +0x30 CREATURE_MODES2 — second flags byte: 0x01 NEVER_NOTICES, 0x10 TREADS_SOFTLY, 0x80 CANNOT_SEE.
+- +0x30 CREATURE_MODES2 — second flags byte: 0x01 NEVER_NOTICES, 0x10 FLYING (flight.c sets/clears it; the noise code reads it as steps-make-no-sound), 0x80 CANNOT_SEE.
 - Pool clear on reuse: words [0x02,0x00,0x06,0x04,0x0A,0x08,0x24,0x0E,0x0C,0x12,0x10,0x1A,0x18,0x1E,0x1C,0x22,0x20], bytes [0x26,0x28,0x29,0x2E,0x2B,0x2C,0x2D,0x2F,0x30]; the stats pointer at 0x14/0x16 survives, 0x27/0x2A never touched.
 
 ## 4. Creature stats / kind block — twenty-eight bytes at creature+0x14 (STATS_BYTES 0x1C)
