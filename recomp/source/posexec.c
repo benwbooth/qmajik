@@ -1,4 +1,8 @@
+#include "gstate.h"
 /* Positioned-record callback execution recovered from MAJIK.EXE. */
+
+#ifndef QMAJIK_POSEXEC_COMMON
+#define QMAJIK_POSEXEC_COMMON
 
 struct position_record {
     struct position_record far *next;
@@ -68,19 +72,35 @@ struct position_screen_state {
 
 typedef int (far *position_handler)();
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#define position_action_definitions \
+    ((struct position_action_definition near *)QMAJIK_TYPE_BYTES)
+#define position_handlers ((position_handler near *)(QMAJIK_TYPE_BYTES + 5841))
+#else
 struct position_action_definition position_action_definitions[177];
 position_handler position_handlers[1];
+#endif
 
-extern struct position_shared_state position_shared;
-extern struct position_screen_state position_screen;
-extern void far * far *position_object_groups;
-extern void far * far *position_actor_groups;
-extern int position_is_visible(int row, int column);
-extern int position_is_in_sight(struct position_focus_actor far *actor,
-                                int row, int column);
-extern void move_position_cursor(int x, int y);
-extern void draw_position_glyph(int context, unsigned char far *glyph);
+extern unsigned char actor_detach_error;
+extern unsigned char display_mode;
+#define position_shared \
+    (*(struct position_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define position_screen                                            \
+    (*(struct position_screen_state far *)                          \
+         ((unsigned char far *)&display_mode - 2417U))
+#define position_object_groups \
+    (*(void far * far * near *)&actor_detach_error)
+#define position_actor_groups \
+    (*(void far * far * near *)(&actor_detach_error + 4U))
+extern int position_is_in_view(int row, int column);
+extern int path_reaches_coordinate();
+extern void moveto(int x, int y);
+extern void draw_game_text();
 
+#endif
+
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int execute_position_callbacks(struct position_record far *position,
                                struct position_action far *action)
 {
@@ -102,16 +122,16 @@ int execute_position_callbacks(struct position_record far *position,
     result = 0;
 
     if (glyph != 0 &&
-        position_is_visible(row, column) != 0 &&
-        position_is_in_sight(position_shared.focus_actor,
-                             row, column) != 0) {
-        move_position_cursor(
+        position_is_in_view(row, column) != 0 &&
+        path_reaches_coordinate(position_shared.focus_actor,
+                                row, column) != 0) {
+        moveto(
             (position->row - position_shared.view_row + 1) *
                 position_screen.row_scale,
             (position->column - position_shared.view_column + 1) *
                 position_screen.column_scale);
         position_shared.output_glyph = glyph;
-        draw_position_glyph(0, &position_shared.output_glyph);
+        draw_game_text(0, &position_shared.output_glyph);
         position_shared.display[position->row][position->column].glyph =
             position_shared.output_glyph;
         position_shared.display[position->row][position->column].flags |= 1;
@@ -139,7 +159,9 @@ int execute_position_callbacks(struct position_record far *position,
                 action, row, column);
     return result;
 }
+#endif
 
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 int execute_cell_position_callbacks(register int row, register int column,
                                     struct position_action far *action)
 {
@@ -152,17 +174,17 @@ int execute_cell_position_callbacks(register int row, register int column,
         action->definition & 0x7fff].glyph;
     if ((position_shared.display[row][column].flags & 2) != 0) {
         if (glyph != 0 &&
-            position_is_visible(row, column) != 0 &&
-            position_is_in_sight(position_shared.focus_actor,
-                                 row, column) != 0) {
-            move_position_cursor(
+            position_is_in_view(row, column) != 0 &&
+            path_reaches_coordinate(position_shared.focus_actor,
+                                    row, column) != 0) {
+            moveto(
                 (row - position_shared.view_row + 1) *
                     position_screen.row_scale,
                 (column - position_shared.view_column + 1) *
                     position_screen.column_scale);
             position_shared.output_glyph = glyph;
-            draw_position_glyph(position_screen.draw_context,
-                                &position_shared.output_glyph);
+            draw_game_text(position_screen.draw_context,
+                           &position_shared.output_glyph);
             position_shared.display[row][column].glyph =
                 position_shared.output_glyph;
             position_shared.display[row][column].flags |= 1;
@@ -196,3 +218,4 @@ int execute_cell_position_callbacks(register int row, register int column,
     }
     return result;
 }
+#endif

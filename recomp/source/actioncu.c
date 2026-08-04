@@ -56,20 +56,18 @@ struct prayer_deity {
     int favor;
 };
 
-extern struct prayer_definition far * far definition_groups[];
-extern char far message_buffer[];
+extern unsigned char nd003a;
+#define definition_groups \
+    ((struct prayer_definition far * far *)(&nd003a + 16765U))
+extern char far shared_message_buffer[];
+#define message_buffer shared_message_buffer
 
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
-extern int write_message_line(char far *message);
 extern unsigned int read_key_code(void);
 extern unsigned long notify_matching_items(
     struct prayer_actor far *actor, unsigned int primary_mask,
     unsigned int secondary_mask);
 extern int unlink_actor_node(struct prayer_actor far *actor,
                              struct prayer_item far *item);
-extern struct prayer_record far *find_record_by_key_8(
-    struct prayer_record far *records, int kind);
 extern int visit_chained_owner_actions(struct prayer_item far *item,
                                        int wanted_kind);
 extern int place_map_object(int row, int column,
@@ -77,8 +75,8 @@ extern int place_map_object(int row, int column,
 extern void far *remove_actor_record(struct prayer_item far *item,
                                      int announce_source);
 extern int random_below(int upper);
-extern int actor_minimum_value(struct prayer_actor far *actor);
 
+#ifndef QMAJIK_C3AC8_DATA_OWNER
 static char odin_name[] = "Odin";
 static char zeus_name[] = "Zeus";
 static char freya_name[] = "Freya";
@@ -117,6 +115,11 @@ static char sacrifice_cursed[] = "A POX ON YOU!!!";
 static char sacrifice_vanished[] =
     "the item vanished with a puff of blue smoke";
 static char sacrifice_low_value[] = "(a very low value...)";
+#else
+#define prayer_deities ((struct prayer_deity near *)shared_deity_events)
+#define selected_deity shared_deity_selection
+#define prayer_moods shared_deity_moods
+#endif
 
 int action_c_upper(struct prayer_actor far *actor)
 {
@@ -129,9 +132,9 @@ int action_c_upper(struct prayer_actor far *actor)
 
 #define SELECTED_ITEM ((struct prayer_item far *)selected)
 
-    copy_text(message_buffer, prayer_prefix);
+    strcpy(message_buffer, prayer_prefix);
     deity_name = prayer_deities[actor->deity].name;
-    append_text(message_buffer, deity_name);
+    strcat(message_buffer, deity_name);
     write_message_line(message_buffer);
 
     if (actor->actor_class == 6 || actor->actor_class == 12 ||
@@ -140,22 +143,22 @@ int action_c_upper(struct prayer_actor far *actor)
         actor->actor_class == 23) {
         increment = actor->devotion / 10 + 1;
         deity_name = prayer_deities[selected_deity].name;
-        copy_text(message_buffer, deity_name);
-        append_text(message_buffer, control_suffix);
+        strcpy(message_buffer, deity_name);
+        strcat(message_buffer, control_suffix);
         write_message_line(message_buffer);
 
         favor = prayer_deities[actor->deity].favor;
-        copy_text(message_buffer, prayer_deities[actor->deity].name);
-        append_text(message_buffer, favor_join);
-        append_text(message_buffer, prayer_moods[favor / 20]);
+        strcpy(message_buffer, prayer_deities[actor->deity].name);
+        strcat(message_buffer, favor_join);
+        strcat(message_buffer, prayer_moods[favor / 20]);
         write_message_line(message_buffer);
     } else {
         increment = 1;
     }
 
-    copy_text(message_buffer, sacrifice_prefix);
-    append_text(message_buffer, prayer_deities[actor->deity].name);
-    append_text(message_buffer, sacrifice_prompt_suffix);
+    strcpy(message_buffer, sacrifice_prefix);
+    strcat(message_buffer, prayer_deities[actor->deity].name);
+    strcat(message_buffer, sacrifice_prompt_suffix);
     write_message_line(message_buffer);
 
     item_value = 0;

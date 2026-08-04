@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Object-cell glyph selection and redraw recovered from MAJIK.EXE. */
 
 struct object_cell_record {
@@ -52,23 +53,33 @@ struct object_cell_actor {
     int level;
 };
 
-extern struct object_cell_shared_state object_cell_shared;
-extern struct object_cell_record far * far *object_cell_heads;
-extern struct object_cell_definition far * far object_cell_definitions[];
-extern struct object_cell_definition far excluded_object_cell_1;
-extern struct object_cell_definition far excluded_object_cell_2;
-extern struct object_cell_definition far excluded_object_cell_3;
-extern struct object_cell_definition far excluded_object_cell_4;
-extern void far *find_object_cell_record(void far *records, int kind);
-extern int object_cell_random(int limit);
-extern void process_object_cell_record(struct object_cell_record far *object,
-                                       void far *record);
-extern int object_cell_is_visible(int row, int column);
-extern void update_object_cell_glyph(int glyph, int row, int column);
-extern void draw_object_cell(int mode, int x, int y,
-                             unsigned char far *glyph);
-extern unsigned int object_cell_row_scale;
-extern unsigned int object_cell_column_scale;
+#define object_cell_shared \
+    (*(struct object_cell_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char actor_detach_error;
+#define object_cell_heads \
+    (*(struct object_cell_record far * far * far *)&actor_detach_error)
+extern unsigned char nd003a;
+#define object_cell_definitions \
+    ((struct object_cell_definition far * far *)(&nd003a + 16765U))
+#define excluded_object_cell_1 \
+    (*(struct object_cell_definition far *)(&nd003a + 16622U))
+#define excluded_object_cell_2 \
+    (*(struct object_cell_definition far *)(&nd003a + 16633U))
+#define excluded_object_cell_3 \
+    (*(struct object_cell_definition far *)(&nd003a + 16677U))
+#define excluded_object_cell_4 \
+    (*(struct object_cell_definition far *)(&nd003a + 16644U))
+extern void far * find_record_by_key_8();
+extern int random_below();
+extern int detach_and_free_object_run();
+extern int position_is_in_view();
+extern int blink_map_position();
+extern int draw_game_text_at();
+extern unsigned char display_mode;
+#define object_cell_row_scale \
+    (*(unsigned int far *)(&display_mode + 26U))
+#define object_cell_column_scale \
+    (*(unsigned int far *)(&display_mode + 50U))
 
 int refresh_object_cell(struct object_cell_actor far *actor,
                         register int row, register int column)
@@ -82,7 +93,7 @@ int refresh_object_cell(struct object_cell_actor far *actor,
         object_cell_shared.cells[row].cells[column].list_index];
     while (object != 0) {
         if ((object->flags & 0x10) == 0 &&
-            find_object_cell_record(object->records, 0x56) == 0) {
+            find_record_by_key_8(object->records, 0x56) == 0) {
             if (&object_cell_definitions[object->group][object->variant] ==
                 &excluded_object_cell_1)
                 return 0;
@@ -96,22 +107,22 @@ int refresh_object_cell(struct object_cell_actor far *actor,
                 &excluded_object_cell_4)
                 return 0;
 
-            if ((record = find_object_cell_record(object->records, 0x55)) !=
+            if ((record = find_record_by_key_8(object->records, 0x55)) !=
                 0) {
-                if (object_cell_random(100) >= actor_level * 5)
+                if (random_below(100) >= actor_level * 5)
                     return 0;
-                process_object_cell_record(object, record);
+                detach_and_free_object_run(object, record);
             }
 
             object_cell_shared.display[row].cells[column].glyph =
                 object_cell_definitions[object->group][object->variant].glyph;
             object_cell_shared.display[row].cells[column].flags |= 1;
-            if (object_cell_is_visible(row, column) != 0) {
+            if (position_is_in_view(row, column) != 0) {
                 object_cell_shared.output_glyph.byte =
                     object_cell_shared.display[row].cells[column].glyph;
-                update_object_cell_glyph(object_cell_shared.output_glyph.word,
+                blink_map_position(object_cell_shared.output_glyph.word,
                                          row, column);
-                draw_object_cell(
+                draw_game_text_at(
                     0,
                     (row - object_cell_shared.view_row + 1) *
                         object_cell_row_scale,

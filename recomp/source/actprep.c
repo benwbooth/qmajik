@@ -9,9 +9,14 @@ struct actor_record {
     unsigned char flags;
 };
 
+#ifdef QMAJIK_ACTOR_PREP_TRANSLATION_UNIT
+#define initialize_actor_state(actor) \
+    update_actor_awareness((struct notice_actor far *)(actor))
+#else
 extern void initialize_actor_state(struct actor_record far *actor);
-extern int actor_minimum_value(struct actor_record far *actor);
-extern int continue_actor_state(struct actor_record far *actor);
+#endif
+extern int actor_minimum_value();
+extern int object_ai_turn(struct actor_record far *actor);
 
 int prepare_actor_state(struct actor_record far *actor)
 {
@@ -25,6 +30,6 @@ int prepare_actor_state(struct actor_record far *actor)
 
     if (actor->state_link == 0)
         initialize_actor_state(actor);
-    result = continue_actor_state(actor);
+    result = object_ai_turn(actor);
     return result;
 }

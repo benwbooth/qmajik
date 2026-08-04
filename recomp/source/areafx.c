@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Bounded radial action application recovered from MAJIK.EXE. */
 
 struct area_action {
@@ -23,9 +24,21 @@ struct area_shared_state {
     area_display_row far *display;
 };
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#define area_definitions ((struct area_definition near *)QMAJIK_TYPE_BYTES)
+#else
 struct area_definition area_definitions[177];
+#endif
 
-extern struct area_shared_state area_shared;
+#define area_shared \
+    (*(struct area_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
+#define clamp_area_row clamp_map_row
+#define clamp_area_column clamp_map_column
+#define prepare_area_boundary mark_line_path
+#define apply_area_cell execute_cell_position_callbacks
+#else
 extern int clamp_area_row(int row);
 extern int clamp_area_column(int column);
 extern void prepare_area_boundary(int center_row, int center_column,
@@ -33,6 +46,7 @@ extern void prepare_area_boundary(int center_row, int center_column,
                                   int draw_boundary);
 extern void apply_area_cell(int row, int column,
                             struct area_action far *action);
+#endif
 
 int apply_bounded_area(struct area_action far *action, int radius,
                        int center_row, int center_column)

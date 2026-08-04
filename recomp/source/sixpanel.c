@@ -1,48 +1,51 @@
 /* Six-line panel drawing sequence recovered from MAJIK.EXE. */
 
-extern int panel_origin_x;
-extern int panel_line_height;
-extern int panel_text_color;
+extern unsigned char display_mode;
+#define panel_origin_x (*(int far *)(&display_mode + 34U))
+#define panel_line_height (*(int far *)(&display_mode + 56U))
+#define panel_text_color (*(int far *)(&display_mode + 44U))
 
-extern void begin_panel_draw(void);
-extern void reset_graphics_state(void);
-extern void prepare_panel_text(void);
-extern void position_graphics_cursor(int x, int y);
-extern void draw_panel_text(int color, char far *text);
-extern int read_panel_key(void);
-extern void finish_panel_text(void);
-extern void finish_panel_draw(void);
-extern void select_panel_mode(int mode);
+extern int initialize_alternate_text_layout(void);
+extern void cleardevice(void);
+extern void draw_layered_viewport_border(void);
+extern void moveto(int x, int y);
+extern void draw_game_text(int color, char far *text);
+extern int read_key_code(void);
+extern void closegraph(void);
+extern void restorecrtmode(void);
+extern void exit(int mode);
 
-char panel_line_one[] = "line one";
-char panel_line_two[] = "line two";
-char panel_line_three[] = "line three";
-char panel_line_four[] = "line four";
-char panel_line_five[] = "line five";
+#ifndef QMAJIK_C38740_DATA_OWNER
+char panel_line_one[] = "QUICK MAJIK IS OVER";
+char panel_line_two[] = "thanks for playing QUICK MAJIK";
+char panel_line_three[] = "by NEUROSPORT";
+char panel_line_four[] = "see readme.doc for details on how to";
+char panel_line_five[] = "order the advanced player version";
 char panel_line_six[] = "line six";
+#endif
 
 void draw_six_line_panel(void)
 {
-    begin_panel_draw();
-    reset_graphics_state();
-    prepare_panel_text();
+    initialize_alternate_text_layout();
+    cleardevice();
+    draw_layered_viewport_border();
 
-    position_graphics_cursor(panel_origin_x, panel_line_height);
-    draw_panel_text(panel_text_color, panel_line_one);
-    position_graphics_cursor(panel_origin_x, panel_line_height * 3);
-    draw_panel_text(panel_text_color, panel_line_two);
-    position_graphics_cursor(panel_origin_x, panel_line_height << 2);
-    draw_panel_text(panel_text_color, panel_line_three);
-    position_graphics_cursor(panel_origin_x, panel_line_height * 6);
-    draw_panel_text(panel_text_color, panel_line_four);
-    position_graphics_cursor(panel_origin_x, panel_line_height * 7);
-    draw_panel_text(panel_text_color, panel_line_five);
-    position_graphics_cursor(panel_origin_x, panel_line_height * 9);
-    draw_panel_text(panel_text_color, panel_line_six);
+    moveto(panel_origin_x, panel_line_height);
+    draw_game_text(panel_text_color, panel_line_one);
+    moveto(panel_origin_x, panel_line_height * 3);
+    draw_game_text(panel_text_color, panel_line_two);
+    moveto(panel_origin_x, panel_line_height << 2);
+    draw_game_text(panel_text_color, panel_line_three);
+    moveto(panel_origin_x, panel_line_height * 6);
+    draw_game_text(panel_text_color, panel_line_four);
+    moveto(panel_origin_x, panel_line_height * 7);
+    draw_game_text(panel_text_color, panel_line_five);
+    moveto(panel_origin_x, panel_line_height * 9);
+    draw_game_text(panel_text_color, panel_line_six);
 
-    read_panel_key();
-    reset_graphics_state();
-    finish_panel_text();
-    finish_panel_draw();
-    select_panel_mode(1);
+    read_key_code();
+    cleardevice();
+    closegraph();
+    restorecrtmode();
+    exit(1);
 }

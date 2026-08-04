@@ -2,6 +2,1539 @@
 
 use crate::shims::machine::{Flag, Machine, Reg};
 
+const GRAPHICS_DATA: u32 = crate::shims::turbo_c::PROGRAM_DATA;
+
+/// Near pointer to the active BGI driver-state block. Its maximum X and Y
+/// coordinates are the second and third words in that block.
+const ACTIVE_DRIVER: u32 = 0x292;
+const DRIVER_MAX_X: u32 = 2;
+const DRIVER_MAX_Y: u32 = 4;
+
+/// Public GRAPHC state returned by the small getter functions below.
+const GRAPHICS_BUFFER_SIZE: u32 = 0x101;
+const GRAPHICS_ERROR: u32 = 0x2AE;
+const REGISTRY_MODE: u32 = 0x2C1;
+const X_ASPECT: u32 = 0x2A8;
+const Y_ASPECT: u32 = 0x2AA;
+const CURRENT_COLOUR: u32 = 0x2B8;
+const CURRENT_BACKGROUND_COLOUR: u32 = 0x2BA;
+const CURRENT_LINE_SETTINGS: u32 = 0x2D1;
+const CURRENT_FILL_SETTINGS: u32 = 0x2D7;
+const CURRENT_FILL_PATTERN: u32 = 0x2DB;
+const CURRENT_PALETTE: u32 = 0x2E3;
+const CURRENT_TEXT_SETTINGS: u32 = 0x2F4;
+const ACTIVE_DRIVER_IMAGE: u32 = 0x29A;
+const SAVED_DRIVER_IMAGE: u32 = 0x231;
+const CURRENT_MODE: u32 = 0x298;
+const MAXIMUM_MODE: u32 = 0x2AC;
+const DRIVER_STATE_STORAGE: u32 = 0x239;
+const DRIVER_STATE_BYTES: u32 = 19;
+const DRIVER_WORKSPACE: u16 = 0x24C;
+const ACTIVE_DRIVER_WORKSPACE: u32 = 0x294;
+const DRIVER_STATE_OFFSET: u32 = 0x2B4;
+const DRIVER_X_ASPECT: u32 = 14;
+const DEFAULT_DRIVER_IMAGE: u16 = 0x4E3;
+const PUBLIC_MODE_NAME: u16 = 0x479;
+const ERROR_NUMBER_BUFFER: u16 = 0x405;
+const ERROR_NUMBER_BUFFER_BYTES: u16 = 6;
+const GRAPH_ERROR_MESSAGE: u16 = 0x40D;
+const DRIVER_NAME: u16 = 0x0A3;
+const FONT_NAME: u16 = 0x09A;
+const DRIVER_COUNT: u32 = 0x2FE;
+const DRIVER_ENTRIES: u32 = 0x300;
+const DRIVER_ENTRY_BYTES: u32 = 26;
+const DRIVER_ENTRY_NAME_BYTES: u32 = 8;
+const DRIVER_ENTRY_FILE_NAME: u32 = 9;
+const DRIVER_ENTRY_DETECT: u32 = 18;
+const FONT_COUNT: u32 = 0x103;
+const FONT_ENTRIES: u32 = 0x105;
+const FONT_ENTRY_BYTES: u32 = 15;
+const FONT_ENTRY_NAME: u32 = 10;
+const FONT_ENTRY_ALLOCATION: u32 = 0;
+const FONT_ENTRY_IMAGE: u32 = 4;
+const FONT_ENTRY_ALLOCATION_SIZE: u32 = 8;
+const ACTIVE_FONT: u32 = 0x2B0;
+const LOADED_FONT: u32 = 0x2C5;
+const FONT_PATH: u16 = 0x0B0;
+const GRAPHICS_FILE_HANDLE: u32 = 0x40B;
+const DEFAULT_FILL_PATTERN: u16 = 0x471;
+const GRAPHICS_NOT_INITIALIZED: u16 = 0x6AE;
+const NOT_IN_GRAPHICS_MODE: u16 = 0x687;
+const GRAPH_ACTIVE: u32 = 0x291;
+const GRAPHICS_BUFFER: u32 = 0x2A4;
+const DRIVER_ALLOCATION: u32 = 0x29E;
+const DRIVER_ALLOCATION_SIZE: u32 = 0x2A2;
+const CURRENT_DRIVER: u32 = 0x296;
+const DRIVER_ENTRY_ALLOCATION: u32 = 22;
+const DETECTED_DRIVER_IMAGE: u32 = 0x235;
+const FREE_GRAPHICS_MEMORY: u32 = 0x3_EB56;
+const GET_GRAPHICS_MEMORY: u32 = 0x3_EB6F;
+
+fn copy_c_string(m: &mut dyn Machine, destination: u32, source: u32) -> u32 {
+    let mut index = 0;
+    loop {
+        let byte = m.read8(source + index);
+        m.write8(destination + index, byte);
+        index += 1;
+        if byte == 0 {
+            return index;
+        }
+    }
+}
+
+fn c_string_length(m: &dyn Machine, text: u32) -> u32 {
+    let mut length = 0;
+    while m.read8(text + length) != 0 {
+        length += 1;
+    }
+    length
+}
+
+fn write_c_string(m: &mut dyn Machine, destination: u32, text: &str) {
+    for (index, byte) in text.bytes().chain(std::iter::once(0)).enumerate() {
+        m.write8(destination + index as u32, byte);
+    }
+}
+
+fn trim_and_uppercase_name(m: &mut dyn Machine, text: u32) -> u32 {
+    let mut length = c_string_length(m, text);
+    while length != 0 && m.read8(text + length - 1) == b' ' {
+        length -= 1;
+        m.write8(text + length, 0);
+    }
+    for index in 0..length {
+        let byte = m.read8(text + index);
+        if byte.is_ascii_lowercase() {
+            m.write8(text + index, byte & 0x5F);
+        }
+    }
+    length
+}
+
+fn equal_bytes(m: &dyn Machine, left: u32, right: u32, bytes: u32) -> bool {
+    (0..bytes).all(|index| m.read8(left + index) == m.read8(right + index))
+}
+
+fn adjusted_string_cost(base: u64, length: u32, measured_length: u32) -> u64 {
+    (base as i64 + 4 * (i64::from(length) - i64::from(measured_length))) as u64
+}
+
+fn graphics_data(m: &dyn Machine) -> u32 {
+    m.image(GRAPHICS_DATA)
+}
+
+fn copy_graphics_state(m: &mut dyn Machine, source: u32, bytes: u32) {
+    let destination = m.bytes_of(m.ref_arg(0));
+    let base = graphics_data(m);
+    for index in 0..bytes {
+        m.write8(destination + index, m.read8(base + source + index));
+    }
+}
+
+fn format_graphics_error_number_at(m: &mut dyn Machine, base: u32, mut error: u16) -> (u16, u32) {
+    let mut cursor = ERROR_NUMBER_BUFFER + ERROR_NUMBER_BUFFER_BYTES - 1;
+    m.write8(base + u32::from(cursor), 0);
+    let mut digits = 0;
+    loop {
+        cursor -= 1;
+        m.write8(base + u32::from(cursor), (error % 10) as u8 + b'0');
+        error /= 10;
+        digits += 1;
+        if error == 0 {
+            return (cursor, digits);
+        }
+    }
+}
+
+/// Original: MAJIK+0x001C4 (`FORMAT_GRAPHICS_ERROR_NUMBER`), entered by a
+/// Pascal near call.
+pub fn format_graphics_error_number_abi(m: &mut dyn Machine) {
+    let error = m.arg16(0);
+    let base = m.data();
+    let (cursor, digits) = format_graphics_error_number_at(m, base, error);
+    m.set_reg(Reg::Ax, cursor);
+    m.set_cost(12 + 13 * u64::from(digits));
+}
+
+/// Original: MAJIK+0x00357 (`grapherrormsg`), entered by far call.
+pub fn graphics_error_message_abi(m: &mut dyn Machine) {
+    let error = m.arg16(0);
+    let (message, mut prefix, formatted_digits) = match error {
+        0 => (0x4A1, None, 0),
+        0xFFFF => (0x4AA, None, 0),
+        0xFFFE => (0x4C7, None, 0),
+        0xFFFD => (0x4E6, Some(DRIVER_NAME), 0),
+        0xFFFC => (0x505, Some(DRIVER_NAME), 0),
+        0xFFFB => (0x522, None, 0),
+        0xFFFA => (0x543, None, 0),
+        0xFFF9 => (0x55E, None, 0),
+        0xFFF8 => (0x57A, Some(FONT_NAME), 0),
+        0xFFF7 => (0x590, None, 0),
+        0xFFF6 => (0x5AF, None, 0),
+        0xFFF5 => (0x5D9, None, 0),
+        0xFFF4 => (0x5E8, None, 0),
+        0xFFF3 => (0x5FB, Some(FONT_NAME), 0),
+        0xFFF2 => (0x60F, None, 0),
+        0xFFF0 => (0x623, None, 0),
+        0xFFEF => (0x63E, None, 0),
+        0xFFEE => (0x658, None, 0),
+        _ => {
+            let base = graphics_data(m);
+            let (number, digits) = format_graphics_error_number_at(m, base, error);
+            (0x674, Some(number), digits)
+        }
+    };
+
+    let base = graphics_data(m);
+    let output = base + u32::from(GRAPH_ERROR_MESSAGE);
+    let message = base + message;
+    if let Some(prefix_offset) = prefix.take() {
+        let mut written = copy_c_string(m, output, message) - 1;
+        written += copy_c_string(m, output + written, base + u32::from(prefix_offset)) - 1;
+        copy_c_string(m, output + written, base + 0x685);
+    } else {
+        copy_c_string(m, output, message);
+    }
+    m.set_ref_result(m.ref_within(GRAPHICS_DATA, GRAPH_ERROR_MESSAGE));
+
+    let cost = match error {
+        0 => 81,
+        0xFFFF => 161,
+        0xFFFE => 169,
+        0xFFFD => adjusted_string_cost(243, c_string_length(m, base + u32::from(DRIVER_NAME)), 7),
+        0xFFFC => adjusted_string_cost(234, c_string_length(m, base + u32::from(DRIVER_NAME)), 7),
+        0xFFFB => 177,
+        0xFFFA => 153,
+        0xFFF9 => 157,
+        0xFFF8 => adjusted_string_cost(211, c_string_length(m, base + u32::from(FONT_NAME)), 8),
+        0xFFF7 => 169,
+        0xFFF6 => 213,
+        0xFFF5 => 105,
+        0xFFF4 => 121,
+        0xFFF3 => adjusted_string_cost(202, c_string_length(m, base + u32::from(FONT_NAME)), 8),
+        0xFFF2 => 125,
+        0xFFF0 => 153,
+        0xFFEF => 149,
+        0xFFEE => 157,
+        _ => {
+            189 + 17 * u64::from(formatted_digits.saturating_sub(1))
+                + u64::from(error == 0xFFF1) * 2
+        }
+    };
+    m.set_cost(cost);
+}
+
+/// Original: MAJIK+0x00D91 (`installuserdriver`), entered by far call.
+pub fn install_user_driver_abi(m: &mut dyn Machine) {
+    const DRIVER_LIMIT: u16 = 10;
+    const NO_SLOT: u16 = 0xFFF5;
+
+    let name = m.bytes_of(m.ref_arg(0));
+    let detect = m.ref_arg(2);
+    trim_and_uppercase_name(m, name);
+
+    let base = graphics_data(m);
+    let count = m.read16(base + DRIVER_COUNT);
+    for index in 0..count {
+        let entry = base + DRIVER_ENTRIES + u32::from(index) * DRIVER_ENTRY_BYTES;
+        if equal_bytes(m, name, entry, DRIVER_ENTRY_NAME_BYTES) {
+            m.write_ref(entry + DRIVER_ENTRY_DETECT, detect);
+            m.set_reg(Reg::Ax, index + 1);
+            m.set_cost(161);
+            return;
+        }
+    }
+    if count >= DRIVER_LIMIT {
+        m.write16(base + GRAPHICS_ERROR, NO_SLOT);
+        m.set_reg(Reg::Ax, NO_SLOT);
+        m.set_cost(471);
+        return;
+    }
+
+    let entry = base + DRIVER_ENTRIES + u32::from(count) * DRIVER_ENTRY_BYTES;
+    copy_c_string(m, entry, name);
+    copy_c_string(m, entry + DRIVER_ENTRY_FILE_NAME, name);
+    m.write_ref(entry + DRIVER_ENTRY_DETECT, detect);
+    m.write16(base + DRIVER_COUNT, count + 1);
+    m.set_reg(Reg::Ax, count);
+    m.set_cost(262);
+}
+
+/// Original: MAJIK+0x00E7F (`installuserfont`), entered by far call.
+pub fn install_user_font_abi(m: &mut dyn Machine) {
+    const FONT_LIMIT: u16 = 20;
+    const NO_SLOT: u16 = 0xFFF5;
+
+    let name_ref = m.ref_arg(0);
+    let name = m.bytes_of(name_ref);
+    trim_and_uppercase_name(m, name);
+
+    let base = graphics_data(m);
+    let count = m.read16(base + FONT_COUNT);
+    for index in 0..count {
+        let registered =
+            base + FONT_ENTRIES + u32::from(index) * FONT_ENTRY_BYTES + FONT_ENTRY_NAME;
+        if equal_bytes(m, name, registered, 4) {
+            m.set_reg(Reg::Ax, index + 1);
+            m.set_cost(160);
+            return;
+        }
+    }
+    if count >= FONT_LIMIT {
+        m.write16(base + GRAPHICS_ERROR, NO_SLOT);
+        m.set_reg(Reg::Ax, NO_SLOT);
+        m.set_cost(811);
+        return;
+    }
+
+    let registered = base + FONT_ENTRIES + u32::from(count) * FONT_ENTRY_BYTES + FONT_ENTRY_NAME;
+    // The original casts the far `name` argument to a `_ds` pointer for this
+    // final dword assignment. Its offset survives but its segment does not.
+    let near_name = base + (name_ref.raw() & 0xFFFF);
+    for index in 0..4 {
+        m.write8(registered + index, m.read8(near_name + index));
+    }
+    let count = count + 1;
+    m.write16(base + FONT_COUNT, count);
+    m.set_reg(Reg::Ax, count);
+    m.set_cost(483);
+}
+
+/// Original: MAJIK+0x0074F (`setgraphbufsize`), entered by far call.
+///
+/// A buffer cannot be resized once the registry is active, and the smallest
+/// accepted size is 256 bytes. Rejection leaves the previous size intact and
+/// records BGI's invalid-value error.
+pub fn set_graphics_buffer_size_abi(m: &mut dyn Machine) {
+    const MINIMUM_SIZE: u16 = 256;
+    const INVALID_VALUE: u16 = 0xFFF5;
+
+    let base = graphics_data(m);
+    let previous = m.read16(base + GRAPHICS_BUFFER_SIZE);
+    let requested = m.arg16(0);
+    let registry_active = m.read16(base + REGISTRY_MODE) != 0;
+    if registry_active || requested < MINIMUM_SIZE {
+        m.write16(base + GRAPHICS_ERROR, INVALID_VALUE);
+    } else {
+        m.write16(base + GRAPHICS_BUFFER_SIZE, requested);
+    }
+    m.set_reg(Reg::Ax, previous);
+    m.set_cost(if registry_active { 16 } else { 18 });
+}
+
+/// Original: MAJIK+0x0077F (`getmoderange`), entered by far call.
+pub fn get_mode_range_abi(m: &mut dyn Machine) {
+    let driver = m.arg16(0);
+    let low = m.bytes_of(m.ref_arg(1));
+    let high = m.bytes_of(m.ref_arg(3));
+    m.write16(low, 0);
+
+    let (low_mode, high_mode, cost) = match driver {
+        1 => (0, 4, 20),
+        2 | 8 => (0, 5, 20),
+        9 => (0, 2, 20),
+        5 => (3, 3, 22),
+        7 | 10 => (0, 0, 20),
+        3 | 4 | 6 => (0, 1, 20),
+        u16::MAX => {
+            // The switch increments -1 to zero before calling getmaxmode.
+            // getmaxmode then replaces only AL with one, so the driver sees
+            // AX=0001 rather than inheriting the hook caller's AH.
+            // The preceding LES and switch-table index also leave ES on the
+            // low-output segment and BX at zero; both are observable to the
+            // private driver even though the C caller treats them as scratch.
+            m.set_buffer(m.ref_arg(1));
+            m.set_reg(Reg::Bx, 0);
+            m.set_reg(Reg::Ax, 0);
+            (0, crate::shims::driver::highest_mode(m), 61)
+        }
+        _ => (u16::MAX, u16::MAX, 18),
+    };
+    m.write16(low, low_mode);
+    m.write16(high, high_mode);
+    m.set_cost(cost);
+}
+
+/// Original: MAJIK+0x0081E (`detectgraph`), entered by far call.
+///
+/// GRAPH performs the hardware probe. The GRAPHC public layer translates any
+/// negative driver result to BGI's `grNotDetected` value in both the caller's
+/// output and the module error word.
+pub fn detect_graph_abi(m: &mut dyn Machine) {
+    crate::shims::driver::detect_graph_abi(m);
+    let driver_result = m.bytes_of(m.ref_arg(0));
+    let failed = (m.read16(driver_result) as i16) < 0;
+    if failed {
+        const NOT_DETECTED: u16 = 0xFFFE;
+        m.write16(driver_result, NOT_DETECTED);
+        m.write16(graphics_data(m) + GRAPHICS_ERROR, NOT_DETECTED);
+    }
+    m.set_cost(if failed { 117 } else { 114 });
+}
+
+/// Original: MAJIK+0x01221 (`getmaxx`), entered by far call.
+pub fn get_max_x_abi(m: &mut dyn Machine) {
+    let base = graphics_data(m);
+    let driver = base + u32::from(m.read16(base + ACTIVE_DRIVER));
+    m.set_reg(Reg::Ax, m.read16(driver + DRIVER_MAX_X));
+}
+
+/// Original: MAJIK+0x01230 (`getmaxy`), entered by far call.
+pub fn get_max_y_abi(m: &mut dyn Machine) {
+    let base = graphics_data(m);
+    let driver = base + u32::from(m.read16(base + ACTIVE_DRIVER));
+    m.set_reg(Reg::Ax, m.read16(driver + DRIVER_MAX_Y));
+}
+
+/// Original: MAJIK+0x0156C (`getcolor`), entered by far call.
+pub fn get_colour_abi(m: &mut dyn Machine) {
+    let colour = m.read8(graphics_data(m) + CURRENT_COLOUR);
+    m.set_reg(Reg::Ax, u16::from(colour));
+}
+
+/// Original: MAJIK+0x01579 (`getbkcolor`), entered by far call.
+pub fn get_background_colour_abi(m: &mut dyn Machine) {
+    let colour = m.read8(graphics_data(m) + CURRENT_BACKGROUND_COLOUR);
+    m.set_reg(Reg::Ax, u16::from(colour));
+}
+
+/// Original: MAJIK+0x014D2 (`getaspectratio`), entered by far call.
+pub fn get_aspect_ratio_abi(m: &mut dyn Machine) {
+    let base = graphics_data(m);
+    let x = m.bytes_of(m.ref_arg(0));
+    let y = m.bytes_of(m.ref_arg(2));
+    m.write16(x, m.read16(base + X_ASPECT));
+    m.write16(y, m.read16(base + Y_ASPECT));
+}
+
+/// Original: MAJIK+0x014F0 (`setaspectratio`), entered by far call.
+pub fn set_aspect_ratio_abi(m: &mut dyn Machine) {
+    let base = graphics_data(m);
+    m.write16(base + X_ASPECT, m.arg16(0));
+    m.write16(base + Y_ASPECT, m.arg16(1));
+}
+
+/// Original: MAJIK+0x012DF (`getlinesettings`), entered by far call.
+pub fn get_line_settings_abi(m: &mut dyn Machine) {
+    copy_graphics_state(m, CURRENT_LINE_SETTINGS, 6);
+}
+
+/// Original: MAJIK+0x01394 (`getfillsettings`), entered by far call.
+pub fn get_fill_settings_abi(m: &mut dyn Machine) {
+    copy_graphics_state(m, CURRENT_FILL_SETTINGS, 4);
+}
+
+/// Original: MAJIK+0x013E2 (`getfillpattern`), entered by far call.
+pub fn get_fill_pattern_abi(m: &mut dyn Machine) {
+    copy_graphics_state(m, CURRENT_FILL_PATTERN, 8);
+}
+
+/// Original: MAJIK+0x0166D (`getpalette`), entered by far call.
+pub fn get_palette_abi(m: &mut dyn Machine) {
+    copy_graphics_state(m, CURRENT_PALETTE, 17);
+}
+
+/// Original: MAJIK+0x01741 (`gettextsettings`), entered by far call.
+pub fn get_text_settings_abi(m: &mut dyn Machine) {
+    copy_graphics_state(m, CURRENT_TEXT_SETTINGS, 10);
+}
+
+/// Original: MAJIK+0x0168B (`imagesize`), entered by far call.
+///
+/// The private GRAPH wrapper does the actual inclusive rectangle arithmetic.
+/// GRAPHC only translates its `-1` failure into the public BGI error word and
+/// returns the value unchanged.
+pub fn image_size_abi(m: &mut dyn Machine) {
+    crate::shims::driver::image_size_abi(m);
+    let failed = m.reg(Reg::Ax) == u16::MAX;
+    if failed {
+        m.write16(graphics_data(m) + GRAPHICS_ERROR, 0xFFF5);
+    }
+    m.set_cost(if failed { 63 } else { 62 });
+}
+
+/// Original: MAJIK+0x019FA (`textheight`), entered by far call.
+///
+/// Borland's public function ignores the supplied string and asks GRAPH to
+/// measure its linked one-character height sample.
+pub fn text_height_abi(m: &mut dyn Machine) {
+    // The huge-function prologue loads GRAPHC's data segment through AX.
+    // `_gr_textheight` does not replace AX before dispatching, so the private
+    // driver can observe that scratch value even though the C caller cannot.
+    let data_segment = (m.ref_within(GRAPHICS_DATA, 0).raw() >> 16) as u16;
+    m.set_reg(Reg::Ax, data_segment);
+    crate::shims::driver::text_height_abi(m);
+    m.set_cost(51);
+}
+
+/// Original: MAJIK+0x00FCB (`restorecrtmode`), entered by far call.
+///
+/// GRAPH shuts the active device down. When the public layer has no active
+/// driver image, it then rotates the saved image into the active slot and
+/// restores the linked default image as the saved fallback.
+pub fn restore_crt_mode_abi(m: &mut dyn Machine) {
+    // The huge-function prologue leaves GRAPHC's data segment in AX, and the
+    // private restore wrapper does not replace AX before calling operation 6.
+    let data = m.ref_within(GRAPHICS_DATA, 0);
+    let default = m.ref_within(0, DEFAULT_DRIVER_IMAGE);
+    m.set_reg(Reg::Ax, (data.raw() >> 16) as u16);
+    crate::shims::driver::restore_crt_mode_abi(m);
+
+    let base = graphics_data(m);
+    if m.read_ref(base + ACTIVE_DRIVER_IMAGE).is_null() {
+        let saved = m.read_ref(base + SAVED_DRIVER_IMAGE);
+        m.write_ref(base + ACTIVE_DRIVER_IMAGE, saved);
+        m.write_ref(base + SAVED_DRIVER_IMAGE, default);
+        m.set_cost(49);
+    } else {
+        m.set_cost(44);
+    }
+}
+
+/// Original: MAJIK+0x01261 (`getmodename`), entered by far call.
+///
+/// GRAPH returns a private length-prefixed name. GRAPHC copies the C string
+/// after that length byte into its stable public buffer and returns the buffer.
+pub fn get_mode_name_abi(m: &mut dyn Machine) {
+    // Loading the destination offset immediately before the private call
+    // clears AH, which is observable in GRAPH's operation-zero query.
+    m.set_reg(Reg::Ax, PUBLIC_MODE_NAME);
+    crate::shims::driver::get_mode_name_abi(m);
+
+    let source = m.bytes_of(m.ref_in(Reg::Dx, Reg::Ax));
+    let destination = m.ref_within(GRAPHICS_DATA, PUBLIC_MODE_NAME);
+    let destination_bytes = m.bytes_of(destination);
+    let mut index = 0;
+    loop {
+        let byte = m.read8(source + index);
+        m.write8(destination_bytes + index, byte);
+        if byte == 0 {
+            break;
+        }
+        index += 1;
+    }
+    m.set_ref_result(destination);
+    m.set_cost(72 + 4 * u64::from(index));
+}
+
+/// Original: MAJIK+0x0162A (`setpalette`), entered by far call.
+///
+/// The public layer updates its shadow palette only while the BGI registry is
+/// active, the unsigned index fits the palette, and the signed colour is not
+/// negative. Accepted values are then forwarded to GRAPH operation 26.
+pub fn set_palette_abi(m: &mut dyn Machine) {
+    let base = graphics_data(m);
+    let index = m.arg16(0);
+    let colour = m.arg16(1);
+    let maximum = u16::from(m.read8(base + CURRENT_PALETTE)).wrapping_sub(1);
+    if m.read16(base + REGISTRY_MODE) == 0 {
+        m.set_cost(13);
+        return;
+    }
+    if index > maximum {
+        m.set_cost(18);
+        return;
+    }
+    if (colour as i16).is_negative() {
+        m.set_cost(20);
+        return;
+    }
+
+    m.write8(base + CURRENT_PALETTE + 1 + u32::from(index), colour as u8);
+    if index == 0 {
+        m.write8(base + CURRENT_BACKGROUND_COLOUR, 0);
+    }
+    crate::shims::driver::set_palette_abi(m);
+    m.set_cost(if index == 0 { 63 } else { 62 });
+}
+
+/// Original: MAJIK+0x01151 (`clearviewport`), entered by far call.
+///
+/// Clearing is a temporary solid black fill over the current viewport. The
+/// prior fixed or caller-supplied fill is then reinstalled and the remembered
+/// drawing position is returned to the viewport origin.
+pub fn clear_viewport_abi(m: &mut dyn Machine) {
+    const VIEWPORT_LEFT: u32 = 0x2C7;
+    const VIEWPORT_TOP: u32 = 0x2C9;
+    const VIEWPORT_RIGHT: u32 = 0x2CB;
+    const VIEWPORT_BOTTOM: u32 = 0x2CD;
+    const USER_PATTERN: u16 = 12;
+
+    let base = graphics_data(m);
+    let saved_pattern = m.read16(base + CURRENT_FILL_SETTINGS);
+    let saved_colour = m.read16(base + CURRENT_FILL_SETTINGS + 2);
+
+    m.write16(base + CURRENT_FILL_SETTINGS, 0);
+    m.write16(base + CURRENT_FILL_SETTINGS + 2, 0);
+    crate::shims::driver::set_two_settings(m, 0, 0);
+
+    let right = m
+        .read16(base + VIEWPORT_RIGHT)
+        .wrapping_sub(m.read16(base + VIEWPORT_LEFT));
+    let bottom = m
+        .read16(base + VIEWPORT_BOTTOM)
+        .wrapping_sub(m.read16(base + VIEWPORT_TOP));
+    crate::shims::driver::dispatch_values(
+        m,
+        0x12,
+        &[
+            (Reg::Ax, 0),
+            (Reg::Bx, 0),
+            (Reg::Cx, right),
+            (Reg::Dx, bottom),
+        ],
+    );
+
+    if saved_pattern == USER_PATTERN {
+        let maximum = crate::shims::driver::read_driver_value(m);
+        if maximum >= saved_colour {
+            m.write16(base + CURRENT_FILL_SETTINGS, USER_PATTERN);
+            m.write16(base + CURRENT_FILL_SETTINGS + 2, saved_colour);
+            let pattern = m.ref_within(GRAPHICS_DATA, CURRENT_FILL_PATTERN as u16);
+            crate::shims::driver::draw_fixed_style(m, pattern, saved_colour);
+        } else {
+            m.write16(base + GRAPHICS_ERROR, 0xFFF5);
+        }
+    } else {
+        m.write16(base + CURRENT_FILL_SETTINGS, saved_pattern);
+        m.write16(base + CURRENT_FILL_SETTINGS + 2, saved_colour);
+        crate::shims::driver::set_two_settings(m, saved_pattern, saved_colour);
+        // The caller cleans setfillstyle's two words with POP CX twice. The
+        // second pop leaves the saved colour visible to the final move.
+        m.set_reg(Reg::Cx, saved_colour);
+    }
+    crate::shims::turbo_c::move_to(m, 0, 0);
+    m.set_cost(if saved_pattern == USER_PATTERN {
+        327
+    } else {
+        279
+    });
+}
+
+fn write_dollar_string(m: &mut dyn Machine, offset: u16) {
+    let base = graphics_data(m);
+    let mut bytes = 0u16;
+    while m.read8(base + u32::from(offset.wrapping_add(bytes))) != b'$' {
+        bytes = bytes.wrapping_add(1);
+    }
+    m.dos_write(1, base + u32::from(offset), bytes);
+}
+
+fn graph_not_installed(m: &mut dyn Machine) {
+    let message = if m.read16(graphics_data(m) + REGISTRY_MODE) == 0 {
+        GRAPHICS_NOT_INITIALIZED
+    } else {
+        NOT_IN_GRAPHICS_MODE
+    };
+    write_dollar_string(m, message);
+    m.terminate(u16::MAX);
+}
+
+/// Original: MAJIK+0x004E3 (`_GraphNotInstalled`).
+///
+/// This helper reports which half of graphics initialisation is absent and
+/// ends the DOS process. It must not return through the caller's frame:
+/// Turbo C's `_graphexit(-1)` never does.
+pub fn graph_not_installed_abi(m: &mut dyn Machine) {
+    graph_not_installed(m);
+}
+
+/// Install the deterministic defaults after a driver has become active.
+///
+/// Kept as a typed helper because `setgraphmode` reaches the same composition
+/// after replacing the active driver state.
+fn graph_defaults_active(m: &mut dyn Machine) {
+    let base = graphics_data(m);
+    let active = base + u32::from(m.read16(base + ACTIVE_DRIVER));
+    let right = m.read16(active + DRIVER_MAX_X);
+    let bottom = m.read16(active + DRIVER_MAX_Y);
+
+    for (offset, value) in [
+        (WINDOW_LEFT, 0),
+        (WINDOW_TOP, 0),
+        (WINDOW_RIGHT, right),
+        (WINDOW_BOTTOM, bottom),
+        (WINDOW_FLAG, 1),
+    ] {
+        m.write16(base + offset, value);
+    }
+    crate::shims::driver::draw_rectangle_variant(m, 0, 0, right, bottom, 1);
+    crate::shims::turbo_c::move_to(m, 0, 0);
+
+    let default_palette = crate::shims::driver::read_driver_pointer(m);
+    let source = m.bytes_of(default_palette);
+    for index in 0..PALETTE_BLOCK_BYTES {
+        m.write8(base + PALETTE_WITH_LENGTH + index, m.read8(source + index));
+    }
+    let current_palette = m.ref_within(GRAPHICS_DATA, CURRENT_PALETTE as u16);
+    install_palette(m, current_palette);
+
+    if crate::shims::driver::read_driver_other_value(m) != 1 {
+        m.write8(base + CURRENT_BACKGROUND_COLOUR, 0);
+        m.write8(base + PALETTE, 0);
+        crate::shims::driver::dispatch_values(m, 0x1A, &[(Reg::Ax, u16::MAX), (Reg::Bx, 0)]);
+    }
+
+    // This store is separate in the executable even when setbkcolor(0) just
+    // made the same write. It is the public background/current-selection byte,
+    // not GRAPH's private driver setting at its own +02B8.
+    m.write8(base + CURRENT_BACKGROUND_COLOUR, 0);
+    let maximum = crate::shims::driver::read_driver_value(m);
+    crate::shims::driver::set_driver_setting(m, maximum);
+
+    let maximum = crate::shims::driver::read_driver_value(m);
+    let default_fill = m.ref_within(GRAPHICS_DATA, DEFAULT_FILL_PATTERN);
+    install_fill_pattern(m, default_fill, maximum);
+
+    let maximum = crate::shims::driver::read_driver_value(m);
+    m.write16(base + CURRENT_FILL_SETTINGS, 1);
+    m.write16(base + CURRENT_FILL_SETTINGS + 2, maximum);
+    crate::shims::driver::set_two_settings(m, 1, maximum);
+
+    m.write16(base + CURRENT_LINE_SETTINGS, 0);
+    m.write16(base + CURRENT_LINE_SETTINGS + 2, 0);
+    m.write16(base + CURRENT_LINE_SETTINGS + 4, 1);
+    crate::shims::driver::draw_recorded(m, 0, 0, 1);
+
+    m.write16(base + CURRENT_TEXT_SETTINGS, 0);
+    m.write16(base + CURRENT_TEXT_SETTINGS + 2, 0);
+    m.write16(base + CURRENT_TEXT_SETTINGS + 4, 1);
+    crate::shims::driver::set_text_style(m, 0, 0, 1);
+
+    m.write16(base + CURRENT_TEXT_SETTINGS + 6, 0);
+    m.write16(base + CURRENT_TEXT_SETTINGS + 8, 2);
+    crate::shims::driver::driver_two_bytes(m, 0, 2);
+    crate::shims::driver::set_write_mode(m, 0);
+    // Both zero arguments are removed with POP CX before the final move.
+    m.set_reg(Reg::Cx, 0);
+    crate::shims::turbo_c::move_to(m, 0, 0);
+}
+
+/// Original: MAJIK+0x00A39 (`graphdefaults`), entered by far call.
+pub fn graph_defaults_abi(m: &mut dyn Machine) {
+    if m.read16(graphics_data(m) + REGISTRY_MODE) == 0 {
+        graph_not_installed(m);
+        return;
+    }
+    graph_defaults_active(m);
+    m.set_cost(1_279);
+}
+
+fn normalize_overlay_pointer(overlay: crate::shims::machine::Ref) -> crate::shims::machine::Ref {
+    let raw = overlay.raw();
+    let offset = raw as u16;
+    let segment = (raw >> 16) as u16;
+    crate::shims::machine::Ref::from_raw(
+        u32::from(segment.wrapping_add(offset.wrapping_add(32) >> 4)) << 16,
+    )
+}
+
+fn copy_font_path(m: &mut dyn Machine, base: u32, path: crate::shims::machine::Ref) -> String {
+    let destination = base + u32::from(FONT_PATH);
+    if path.is_null() {
+        m.write8(destination, 0);
+        return String::new();
+    }
+    let mut value = m.read_string(m.bytes_of(path));
+    write_c_string(m, destination, &value);
+    if !value.is_empty() && !value.ends_with(':') && !value.ends_with('\\') {
+        value.push('\\');
+        write_c_string(m, destination, &value);
+    }
+    value
+}
+
+fn load_graphics_driver(m: &mut dyn Machine, base: u32, driver: u16, path: &str) -> bool {
+    let entry = base + DRIVER_ENTRIES + u32::from(driver) * DRIVER_ENTRY_BYTES;
+    let name = format!("{}.BGI", m.read_string(entry));
+    write_c_string(m, base + u32::from(DRIVER_NAME), &name);
+
+    let resident = m.read_ref(entry + DRIVER_ENTRY_ALLOCATION);
+    m.write_ref(base + DETECTED_DRIVER_IMAGE, resident);
+    if !resident.is_null() {
+        m.write_ref(base + DRIVER_ALLOCATION, m.null_ref());
+        m.write16(base + DRIVER_ALLOCATION_SIZE, 0);
+        return true;
+    }
+
+    let size = match open_graphics_file(m, base, path, &name, 0xFFFC) {
+        Ok(size) => size,
+        Err(_) => return false,
+    };
+    m.write16(base + DRIVER_ALLOCATION_SIZE, size);
+    let allocation = allocate_graphics_memory(m, base + DRIVER_ALLOCATION, size);
+    if allocation.is_null() {
+        close_graphics_file(m, base);
+        m.write16(base + GRAPHICS_ERROR, 0xFFFB);
+        return false;
+    }
+    if !read_graphics_file(m, base, 0, size, allocation) {
+        release_graphics_memory(m, base + DRIVER_ALLOCATION, size);
+        return false;
+    }
+    if register_far_bgi_driver(m, allocation) != driver {
+        close_graphics_file(m, base);
+        m.write16(base + GRAPHICS_ERROR, 0xFFFC);
+        release_graphics_memory(m, base + DRIVER_ALLOCATION, size);
+        return false;
+    }
+
+    m.write_ref(
+        base + DETECTED_DRIVER_IMAGE,
+        m.read_ref(entry + DRIVER_ENTRY_ALLOCATION),
+    );
+    close_graphics_file(m, base);
+    true
+}
+
+/// Original: MAJIK+0x00B29 (`initgraph`), entered by far call.
+///
+/// This is the full BGI orchestration path: optional installed-driver probes,
+/// GRAPH autodetection, driver search/load/relocation, graphics-buffer
+/// allocation, device installation, state capture and deterministic defaults.
+/// File and heap services stay expressed as typed operations rather than DOS
+/// interrupts or assembly escape hatches.
+pub fn init_graph_abi(m: &mut dyn Machine) {
+    let graph_driver = m.ref_arg(0);
+    let graph_mode = m.ref_arg(2);
+    let path = m.ref_arg(4);
+    let driver_at = m.bytes_of(graph_driver);
+    let mode_at = m.bytes_of(graph_mode);
+    let base = graphics_data(m);
+
+    let overlay = m.read_ref(base + 0x94);
+    m.write_ref(
+        base + SAVED_DRIVER_IMAGE,
+        normalize_overlay_pointer(overlay),
+    );
+
+    if m.read16(driver_at) == 0 {
+        let count = m.read16(base + DRIVER_COUNT);
+        for driver in 0..count {
+            if m.read16(driver_at) != 0 {
+                break;
+            }
+            let entry = base + DRIVER_ENTRIES + u32::from(driver) * DRIVER_ENTRY_BYTES;
+            let detect = m.read_ref(entry + DRIVER_ENTRY_DETECT);
+            if detect.is_null() {
+                continue;
+            }
+            let detected_mode = m.call_with(detect, &[]);
+            if (detected_mode as i16) >= 0 {
+                m.write16(base + CURRENT_DRIVER, driver);
+                m.write16(driver_at, driver + 128);
+                m.write16(mode_at, detected_mode);
+                break;
+            }
+        }
+    }
+
+    crate::shims::driver::autodetect(m, base + CURRENT_DRIVER, driver_at, mode_at);
+    if (m.read16(driver_at) as i16) < 0 {
+        m.write16(base + GRAPHICS_ERROR, 0xFFFE);
+        m.write16(driver_at, 0xFFFE);
+        close_driver_state(m, base);
+        m.set_cost(101);
+        return;
+    }
+
+    m.write16(base + CURRENT_MODE, m.read16(mode_at));
+    let font_path = copy_font_path(m, base, path);
+    if m.read16(driver_at) > 128 {
+        m.write16(base + CURRENT_DRIVER, m.read16(driver_at) & 127);
+    }
+    let driver = m.read16(base + CURRENT_DRIVER);
+    if !load_graphics_driver(m, base, driver, &font_path) {
+        m.write16(driver_at, m.read16(base + GRAPHICS_ERROR));
+        close_driver_state(m, base);
+        m.set_cost(0);
+        return;
+    }
+
+    let workspace = base + u32::from(DRIVER_WORKSPACE);
+    for index in 0..69 {
+        m.write8(workspace + index, 0);
+    }
+    let graphics_size = m.read16(base + GRAPHICS_BUFFER_SIZE);
+    let graphics_buffer = allocate_graphics_memory(m, workspace + 12, graphics_size);
+    if graphics_buffer.is_null() {
+        m.write16(base + GRAPHICS_ERROR, 0xFFFB);
+        m.write16(driver_at, 0xFFFB);
+        let driver_size = m.read16(base + DRIVER_ALLOCATION_SIZE);
+        release_graphics_memory(m, base + DRIVER_ALLOCATION, driver_size);
+        close_driver_state(m, base);
+        m.set_cost(0);
+        return;
+    }
+
+    m.write8(workspace + 1, 0);
+    m.write8(workspace + 22, 0);
+    m.write_ref(base + GRAPHICS_BUFFER, graphics_buffer);
+    m.write_ref(workspace + 38, graphics_buffer);
+    m.write16(workspace + 16, graphics_size);
+    m.write16(workspace + 42, graphics_size);
+    m.write_ref(
+        workspace + 26,
+        m.ref_within(GRAPHICS_DATA, GRAPHICS_ERROR as u16),
+    );
+    let workspace_ref = m.ref_within(GRAPHICS_DATA, DRIVER_WORKSPACE);
+    let install = if m.read8(base + GRAPH_ACTIVE) != 0 {
+        false
+    } else {
+        true
+    };
+    crate::shims::driver::install_device(m, workspace_ref, install);
+
+    let source = m.read_ref(base + DRIVER_STATE_OFFSET);
+    let source_bytes = m.bytes_of(source);
+    for index in 0..DRIVER_STATE_BYTES {
+        m.write8(
+            base + DRIVER_STATE_STORAGE + index,
+            m.read8(source_bytes + index),
+        );
+    }
+    crate::shims::driver::initialise_device(m, workspace_ref);
+    let driver_error = u16::from(m.read8(base + DRIVER_STATE_STORAGE));
+    if driver_error != 0 {
+        m.write16(base + GRAPHICS_ERROR, driver_error);
+        close_driver_state(m, base);
+        m.set_cost(0);
+        return;
+    }
+
+    m.write16(base + ACTIVE_DRIVER_WORKSPACE, DRIVER_WORKSPACE);
+    m.write16(base + ACTIVE_DRIVER, DRIVER_STATE_STORAGE as u16);
+    let maximum_mode = crate::shims::driver::highest_mode(m);
+    m.write16(base + MAXIMUM_MODE, maximum_mode);
+    m.write16(
+        base + X_ASPECT,
+        m.read16(base + DRIVER_STATE_STORAGE + DRIVER_X_ASPECT),
+    );
+    m.write16(base + Y_ASPECT, 10_000);
+    m.write8(base + GRAPH_ACTIVE, 3);
+    m.write16(base + REGISTRY_MODE, 3);
+    graph_defaults_active(m);
+    m.write16(base + GRAPHICS_ERROR, 0);
+    // The real EGAVGA path is 3,955 instructions end to end. Calls that still
+    // execute through the machine (allocator and driver vectors) retire 1,947
+    // of those themselves, leaving this orchestration layer to charge 2,008.
+    m.set_cost(2_008);
+}
+
+/// Original: MAJIK+0x00F28 (`setgraphmode`), entered by far call.
+///
+/// A valid mode is installed through GRAPH, its nineteen-byte driver state is
+/// copied out of the overlay, and the same verified defaults used by
+/// `initgraph` are applied. Driver-image ownership rotates before the mode
+/// change so an embedded image can be reclaimed later by `closegraph`.
+pub fn set_graph_mode_abi(m: &mut dyn Machine) {
+    let mode = m.arg16(0);
+    let base = graphics_data(m);
+    if m.read16(base + REGISTRY_MODE) == 2 {
+        m.set_cost(13);
+        return;
+    }
+    if (mode as i16) > (m.read16(base + MAXIMUM_MODE) as i16) {
+        m.write16(base + GRAPHICS_ERROR, 0xFFF6);
+        m.set_cost(17);
+        return;
+    }
+
+    let had_active_image = !m.read_ref(base + ACTIVE_DRIVER_IMAGE).is_null();
+    if had_active_image {
+        let active = m.read_ref(base + ACTIVE_DRIVER_IMAGE);
+        m.write_ref(base + SAVED_DRIVER_IMAGE, active);
+        m.write_ref(base + ACTIVE_DRIVER_IMAGE, m.null_ref());
+    }
+
+    m.write16(base + CURRENT_MODE, mode);
+    crate::shims::driver::set_graph_mode(m, mode);
+
+    let source = m.read_ref(base + DRIVER_STATE_OFFSET);
+    let source_bytes = m.bytes_of(source);
+    for index in 0..DRIVER_STATE_BYTES {
+        m.write8(
+            base + DRIVER_STATE_STORAGE + index,
+            m.read8(source_bytes + index),
+        );
+    }
+    m.write16(base + ACTIVE_DRIVER, DRIVER_STATE_STORAGE as u16);
+    m.write16(base + ACTIVE_DRIVER_WORKSPACE, DRIVER_WORKSPACE);
+    m.write16(
+        base + X_ASPECT,
+        m.read16(base + DRIVER_STATE_STORAGE + DRIVER_X_ASPECT),
+    );
+    m.write16(base + Y_ASPECT, 10_000);
+    graph_defaults_active(m);
+
+    // The active-image branch is five instructions longer in the executable.
+    m.set_cost(if had_active_image { 1_429 } else { 1_424 });
+}
+
+fn release_graphics_memory(m: &mut dyn Machine, pointer_at: u32, size: u16) {
+    let allocation = m.read_ref(pointer_at);
+    if !allocation.is_null() && size != 0 {
+        let raw = allocation.raw();
+        let free = m.ref_at(m.image(FREE_GRAPHICS_MEMORY));
+        m.call_with(free, &[raw as u16, (raw >> 16) as u16, size]);
+    }
+    m.write_ref(pointer_at, m.null_ref());
+}
+
+fn allocate_graphics_memory(
+    m: &mut dyn Machine,
+    pointer_at: u32,
+    size: u16,
+) -> crate::shims::machine::Ref {
+    let allocate = m.ref_at(m.image(GET_GRAPHICS_MEMORY));
+    let offset = m.call_with(allocate, &[size]);
+    let allocation = m.ref_in(Reg::Dx, Reg::Ax);
+    debug_assert_eq!(offset, m.reg(Reg::Ax));
+    m.write_ref(pointer_at, allocation);
+    allocation
+}
+
+fn close_graphics_file(m: &mut dyn Machine, base: u32) {
+    m.dos_close(m.read16(base + GRAPHICS_FILE_HANDLE));
+}
+
+fn open_graphics_file_name(
+    m: &mut dyn Machine,
+    base: u32,
+    name: &str,
+    invalid_error: u16,
+) -> Result<u16, u16> {
+    m.dos_open_named(name, false);
+    if m.flag(Flag::Carry) {
+        return Err(0xFFFD);
+    }
+    let handle = m.reg(Reg::Ax);
+    m.write16(base + GRAPHICS_FILE_HANDLE, handle);
+    m.dos_seek(handle, 0, 2);
+    let size = (u32::from(m.reg(Reg::Dx)) << 16) | u32::from(m.reg(Reg::Ax));
+    if m.flag(Flag::Carry) || size == 0 || size > 0x7FFF {
+        close_graphics_file(m, base);
+        return Err(invalid_error);
+    }
+    Ok(size as u16)
+}
+
+fn open_graphics_file(
+    m: &mut dyn Machine,
+    base: u32,
+    path: &str,
+    name: &str,
+    invalid_error: u16,
+) -> Result<u16, u16> {
+    let full_name = format!("{path}{name}");
+    match open_graphics_file_name(m, base, &full_name, invalid_error) {
+        Ok(size) => {
+            m.write16(base + GRAPHICS_ERROR, 0);
+            Ok(size)
+        }
+        Err(_) => match open_graphics_file_name(m, base, name, invalid_error) {
+            Ok(size) => {
+                m.write16(base + GRAPHICS_ERROR, 0);
+                Ok(size)
+            }
+            Err(error) => {
+                m.write16(base + GRAPHICS_ERROR, error);
+                Err(error)
+            }
+        },
+    }
+}
+
+fn read_graphics_file(
+    m: &mut dyn Machine,
+    base: u32,
+    offset: u16,
+    size: u16,
+    destination: crate::shims::machine::Ref,
+) -> bool {
+    let handle = m.read16(base + GRAPHICS_FILE_HANDLE);
+    m.dos_seek(handle, i32::from(offset), 0);
+    if !m.flag(Flag::Carry) {
+        m.dos_read(handle, m.bytes_of(destination), size);
+    }
+    if !m.flag(Flag::Carry) {
+        return true;
+    }
+    close_graphics_file(m, base);
+    m.write16(base + GRAPHICS_ERROR, 0xFFF4);
+    false
+}
+
+/// Original: MAJIK+0x017EC (`settextstyle`), entered by far call.
+///
+/// The resident/default cases remain entirely in memory. A stroked font that
+/// is not resident follows Borland's original CHR search, paragraph-aligned
+/// allocation, registration and ownership transfer; rejection falls back to
+/// the default font and size one after preserving the precise BGI error.
+pub fn set_text_style_abi(m: &mut dyn Machine) {
+    let mut font = m.arg16(0);
+    let direction = m.arg16(1);
+    let mut size = m.arg16(2);
+    let base = graphics_data(m);
+    let active_driver = base + u32::from(m.read16(base + ACTIVE_DRIVER));
+    let mut selected_entry = None;
+    let driver_kind = m.read8(active_driver + 1);
+    let mut path = if driver_kind == 3 && font != 0 {
+        TextStylePath::Raster
+    } else {
+        TextStylePath::Default
+    };
+
+    if driver_kind != 3 && font != 0 {
+        if (font as i16) < 0 || font > m.read16(base + FONT_COUNT) {
+            m.write16(base + GRAPHICS_ERROR, 0xFFF2);
+            font = 0;
+            size = 1;
+            let size_argument = m.argument_address(2);
+            m.write16(m.bytes_of(size_argument), 1);
+            path = TextStylePath::InvalidNumber;
+        } else if font == m.read16(base + CURRENT_TEXT_SETTINGS) {
+            path = TextStylePath::Current;
+        } else {
+            let entry = base + FONT_ENTRIES + u32::from(font - 1) * FONT_ENTRY_BYTES;
+            selected_entry = Some(entry);
+            // The executable's entry-index multiply leaves the high half of
+            // DX zero, which the driver's byte-sized size load preserves.
+            m.set_reg(Reg::Dx, 0);
+            if font == m.read16(base + LOADED_FONT) {
+                path = TextStylePath::AlreadyLoaded;
+            } else {
+                let old_font = m.read16(base + LOADED_FONT);
+                let old_entry =
+                    base.wrapping_add(FONT_ENTRIES + u32::from(old_font.wrapping_sub(1)) * 15);
+                let old_size = m.read16(old_entry + FONT_ENTRY_ALLOCATION_SIZE);
+                if old_size != 0 {
+                    release_graphics_memory(m, old_entry + FONT_ENTRY_ALLOCATION, old_size);
+                    m.write_ref(old_entry + FONT_ENTRY_IMAGE, m.null_ref());
+                    m.write16(old_entry + FONT_ENTRY_ALLOCATION_SIZE, 0);
+                }
+
+                if m.read_ref(entry + FONT_ENTRY_IMAGE).is_null() {
+                    path = TextStylePath::File;
+                    let name = format!("{}.CHR", m.read_string(entry + FONT_ENTRY_NAME));
+                    write_c_string(m, base + u32::from(FONT_NAME), &name);
+                    let font_path = m.read_string(base + u32::from(FONT_PATH));
+                    let loaded = (|| {
+                        let font_size = match open_graphics_file(m, base, &font_path, &name, 0xFFF3)
+                        {
+                            Ok(size) => size,
+                            Err(error) => {
+                                path = TextStylePath::FileMissing;
+                                if error == 0xFFFD {
+                                    m.write16(base + GRAPHICS_ERROR, 0xFFF8);
+                                }
+                                return None;
+                            }
+                        };
+                        let holder_ref = m.scratch(4);
+                        let holder = m.bytes_of(holder_ref);
+                        let allocation =
+                            allocate_graphics_memory(m, holder, font_size.wrapping_add(16));
+                        if allocation.is_null() {
+                            close_graphics_file(m, base);
+                            m.write16(base + GRAPHICS_ERROR, 0xFFF7);
+                            return None;
+                        }
+                        let raw = allocation.raw();
+                        let segment = (raw >> 16) as u16;
+                        let offset = raw as u16;
+                        let aligned_segment = segment.wrapping_add(offset.wrapping_add(15) >> 4);
+                        m.set_reg(Reg::Dx, aligned_segment);
+                        m.set_reg(Reg::Ax, 0);
+                        let aligned = m.ref_in(Reg::Dx, Reg::Ax);
+                        if !read_graphics_file(m, base, 0, font_size, aligned) {
+                            release_graphics_memory(m, holder, font_size.wrapping_add(16));
+                            return None;
+                        }
+                        close_graphics_file(m, base);
+                        let installed = register_far_bgi_font(m, aligned);
+                        if installed != font {
+                            release_graphics_memory(m, holder, font_size.wrapping_add(16));
+                            m.write16(base + GRAPHICS_ERROR, 0xFFF3);
+                            return None;
+                        }
+                        m.write_ref(entry + FONT_ENTRY_ALLOCATION, allocation);
+                        m.write16(
+                            entry + FONT_ENTRY_ALLOCATION_SIZE,
+                            font_size.wrapping_add(16),
+                        );
+                        Some(())
+                    })()
+                    .is_some();
+                    if !loaded {
+                        font = 0;
+                        size = 1;
+                        let size_argument = m.argument_address(2);
+                        m.write16(m.bytes_of(size_argument), 1);
+                        selected_entry = None;
+                    }
+                } else {
+                    path = TextStylePath::Resident;
+                }
+
+                if selected_entry.is_some() {
+                    m.write16(base + LOADED_FONT, font);
+                }
+            }
+        }
+    }
+
+    if let Some(entry) = selected_entry {
+        m.write_ref(base + ACTIVE_FONT, m.read_ref(entry + FONT_ENTRY_IMAGE));
+    }
+    m.write16(base + CURRENT_TEXT_SETTINGS, font);
+    m.write16(base + CURRENT_TEXT_SETTINGS + 2, direction);
+    m.write16(base + CURRENT_TEXT_SETTINGS + 4, size);
+    crate::shims::driver::set_text_style(m, font, direction, size);
+
+    // Every price is an executable-oracle measurement. The successful file
+    // path also retires instructions in its emulated heap and driver callees;
+    // 193 is the remaining orchestration work needed to reach its 936 total.
+    m.set_cost(match path {
+        TextStylePath::Default => 75,
+        TextStylePath::Raster => 76,
+        TextStylePath::InvalidNumber => 80,
+        TextStylePath::Current => 84,
+        TextStylePath::AlreadyLoaded => 96,
+        TextStylePath::Resident => 107,
+        TextStylePath::FileMissing => 382,
+        TextStylePath::File => 193,
+    });
+}
+
+#[derive(Clone, Copy)]
+enum TextStylePath {
+    Default,
+    Raster,
+    InvalidNumber,
+    Current,
+    AlreadyLoaded,
+    Resident,
+    FileMissing,
+    File,
+}
+
+fn close_driver_state(m: &mut dyn Machine, base: u32) {
+    let default = m.ref_within(0, DEFAULT_DRIVER_IMAGE);
+    m.write_ref(base + 0x235, default);
+    m.write_ref(base + SAVED_DRIVER_IMAGE, default);
+    m.write16(base + ACTIVE_DRIVER_WORKSPACE, DRIVER_WORKSPACE);
+    m.write_ref(base + ACTIVE_DRIVER_IMAGE, m.null_ref());
+    m.write_ref(base + 0x2B0, m.null_ref());
+    m.write_ref(base + DRIVER_ALLOCATION, m.null_ref());
+    m.write_ref(base + GRAPHICS_BUFFER, m.null_ref());
+
+    let workspace = base + u32::from(DRIVER_WORKSPACE);
+    for offset in [0x0C, 0x0E, 0x10, 0x26, 0x28, 0x2A] {
+        m.write16(workspace + offset, 0);
+    }
+    m.write8(workspace + 0x16, 0);
+    m.write16(base + X_ASPECT, 1);
+    m.write16(base + Y_ASPECT, 1);
+    m.write16(base + 0x2C5, 0);
+    m.write16(base + REGISTRY_MODE, 0);
+}
+
+/// Original: MAJIK+0x00FF9 (`closegraph`), entered by far call.
+pub fn close_graph_abi(m: &mut dyn Machine) {
+    let base = graphics_data(m);
+    if m.read8(base + GRAPH_ACTIVE) == 0 {
+        m.write16(base + GRAPHICS_ERROR, u16::MAX);
+        m.set_cost(13);
+        return;
+    }
+
+    m.write8(base + GRAPH_ACTIVE, 0);
+    restore_crt_mode_abi(m);
+    let graphics_buffer_size = m.read16(base + GRAPHICS_BUFFER_SIZE);
+    release_graphics_memory(m, base + GRAPHICS_BUFFER, graphics_buffer_size);
+
+    if !m.read_ref(base + DRIVER_ALLOCATION).is_null() {
+        let driver_allocation_size = m.read16(base + DRIVER_ALLOCATION_SIZE);
+        release_graphics_memory(m, base + DRIVER_ALLOCATION, driver_allocation_size);
+        let driver = u32::from(m.read16(base + CURRENT_DRIVER));
+        let entry = base + DRIVER_ENTRIES + driver * DRIVER_ENTRY_BYTES;
+        m.write_ref(entry + DRIVER_ENTRY_ALLOCATION, m.null_ref());
+    }
+    close_driver_state(m, base);
+
+    for index in 0..20u32 {
+        let entry = base + FONT_ENTRIES + index * FONT_ENTRY_BYTES;
+        if m.read8(entry + FONT_ENTRY_NAME) != 0
+            && m.read16(entry + FONT_ENTRY_ALLOCATION_SIZE) != 0
+        {
+            let size = m.read16(entry + FONT_ENTRY_ALLOCATION_SIZE);
+            release_graphics_memory(m, entry + FONT_ENTRY_ALLOCATION, size);
+            m.write_ref(entry + FONT_ENTRY_ALLOCATION, m.null_ref());
+            m.write_ref(entry + FONT_ENTRY_IMAGE, m.null_ref());
+            m.write16(entry + FONT_ENTRY_ALLOCATION_SIZE, 0);
+        }
+    }
+    m.set_cost(251);
+}
+
+fn initialize_graphics_image(
+    m: &mut dyn Machine,
+    mut target_segment: u16,
+    mut source_offset: u16,
+    header: crate::shims::machine::Ref,
+    length: u16,
+) -> crate::shims::machine::Ref {
+    let header_bytes = m.bytes_of(header);
+    source_offset = source_offset.wrapping_add(m.read16(header_bytes));
+    let misalignment = source_offset & 0x000F;
+    m.write16(
+        header_bytes,
+        m.read16(header_bytes).wrapping_sub(misalignment),
+    );
+    target_segment = target_segment.wrapping_add(source_offset >> 4);
+    source_offset &= 0x000F;
+
+    m.set_reg(Reg::Dx, target_segment);
+    m.set_reg(Reg::Ax, 0);
+    if source_offset != 0 {
+        let destination = m.segment_base(Reg::Dx);
+        for index in 0..u32::from(length) {
+            let byte = m.read8(destination + u32::from(source_offset) + index);
+            m.write8(destination + index, byte);
+        }
+    }
+    m.ref_in(Reg::Dx, Reg::Ax)
+}
+
+/// Original: MAJIK+0x00669 (`registerfarbgifont`), entered by far call.
+pub fn register_far_bgi_font_abi(m: &mut dyn Machine) {
+    let font = m.ref_arg(0);
+    let result = register_far_bgi_font(m, font);
+    m.set_reg(Reg::Ax, result);
+}
+
+fn register_far_bgi_font(m: &mut dyn Machine, font: crate::shims::machine::Ref) -> u16 {
+    const FONT_MAGIC: u16 = 0x4B50;
+    const HEADER_MARKER: u8 = 0x1A;
+    const INVALID_FONT: u16 = 0xFFF3;
+    const NO_REGISTRY_SLOT: u16 = 0xFFF5;
+
+    let font_bytes = m.bytes_of(font);
+    if m.read16(font_bytes) != FONT_MAGIC {
+        m.write16(graphics_data(m) + GRAPHICS_ERROR, INVALID_FONT);
+        m.set_reg(Reg::Ax, INVALID_FONT);
+        m.set_cost(20);
+        return INVALID_FONT;
+    }
+
+    let mut cursor = 0u16;
+    loop {
+        let byte = m.read8(m.bytes_of(m.ref_plus(font, cursor)));
+        cursor = cursor.wrapping_add(1);
+        if byte == HEADER_MARKER {
+            break;
+        }
+    }
+    let header = m.ref_plus(font, cursor);
+    let header_bytes = m.bytes_of(header);
+    if m.read8(header_bytes + 8) < 1 || m.read8(header_bytes + 10) > 1 {
+        m.write16(graphics_data(m) + GRAPHICS_ERROR, INVALID_FONT);
+        m.set_reg(Reg::Ax, INVALID_FONT);
+        m.set_cost(30);
+        return INVALID_FONT;
+    }
+
+    let font_data = m.ref_plus(header, 2);
+    let font_data_bytes = m.bytes_of(font_data);
+    let base = graphics_data(m);
+    for index in 0..20u16 {
+        let entry = base + FONT_ENTRIES + u32::from(index) * FONT_ENTRY_BYTES;
+        if equal_bytes(m, font_data_bytes, entry + FONT_ENTRY_NAME, 4) {
+            let allocation_size = m.read16(entry + FONT_ENTRY_ALLOCATION_SIZE);
+            release_graphics_memory(m, entry + FONT_ENTRY_ALLOCATION, allocation_size);
+            m.write_ref(entry + FONT_ENTRY_ALLOCATION, m.null_ref());
+
+            let raw = font.raw();
+            let length = m.read16(header_bytes + 6);
+            let installed =
+                initialize_graphics_image(m, (raw >> 16) as u16, raw as u16, header, length);
+            m.write_ref(entry + FONT_ENTRY_IMAGE, installed);
+            m.write16(entry + FONT_ENTRY_ALLOCATION_SIZE, 0);
+            m.set_reg(Reg::Ax, index + 1);
+            m.set_cost(115 + 19 * u64::from(index));
+            return index + 1;
+        }
+    }
+
+    m.write16(base + GRAPHICS_ERROR, NO_REGISTRY_SLOT);
+    m.set_reg(Reg::Ax, NO_REGISTRY_SLOT);
+    m.set_cost(381);
+    NO_REGISTRY_SLOT
+}
+
+/// Original: MAJIK+0x005AB (`registerfarbgidriver`), entered by far call.
+pub fn register_far_bgi_driver_abi(m: &mut dyn Machine) {
+    let driver = m.ref_arg(0);
+    let result = register_far_bgi_driver(m, driver);
+    m.set_reg(Reg::Ax, result);
+}
+
+fn register_far_bgi_driver(m: &mut dyn Machine, driver: crate::shims::machine::Ref) -> u16 {
+    const DRIVER_MAGIC: u16 = 0x6B70;
+    const HEADER_OFFSET: u16 = 0x80;
+    const INVALID_DRIVER: u16 = 0xFFFC;
+    const INVALID_VERSION: u16 = 0xFFEE;
+    const NO_REGISTRY_SLOT: u16 = 0xFFF5;
+
+    let driver_bytes = m.bytes_of(driver);
+    let header = m.ref_plus(driver, HEADER_OFFSET);
+    let header_bytes = m.bytes_of(header);
+    let base = graphics_data(m);
+
+    let reject = if m.read16(base + REGISTRY_MODE) == 3 {
+        Some((NO_REGISTRY_SLOT, 21))
+    } else if m.read16(driver_bytes) != DRIVER_MAGIC {
+        Some((INVALID_DRIVER, 24))
+    } else if m.read8(header_bytes + 6) < 2 || m.read8(header_bytes + 8) > 1 {
+        Some((INVALID_VERSION, 27))
+    } else {
+        None
+    };
+    if let Some((error, cost)) = reject {
+        m.write16(base + GRAPHICS_ERROR, error);
+        m.set_reg(Reg::Ax, error);
+        m.set_cost(cost);
+        return error;
+    }
+
+    let count = m.read16(base + DRIVER_COUNT);
+    for index in 0..count {
+        let entry = base + DRIVER_ENTRIES + u32::from(index) * DRIVER_ENTRY_BYTES;
+        if equal_bytes(m, header_bytes + 11, entry + DRIVER_ENTRY_FILE_NAME, 8) {
+            let raw = driver.raw();
+            let length = m.read16(header_bytes + 4);
+            let installed =
+                initialize_graphics_image(m, (raw >> 16) as u16, raw as u16, header, length);
+            m.write_ref(entry + DRIVER_ENTRY_ALLOCATION, installed);
+            m.write16(base + GRAPHICS_ERROR, 0);
+            m.set_reg(Reg::Ax, index);
+            m.set_cost(106 + 18 * u64::from(index));
+            return index;
+        }
+    }
+
+    m.write16(base + GRAPHICS_ERROR, NO_REGISTRY_SLOT);
+    m.set_reg(Reg::Ax, NO_REGISTRY_SLOT);
+    m.set_cost(51 + 18 * u64::from(count));
+    NO_REGISTRY_SLOT
+}
+
+fn relative_target(m: &dyn Machine, dx: u16, dy: u16) -> (u16, u16) {
+    let base = graphics_data(m);
+    (
+        m.read16(base + crate::shims::turbo_c::CURRENT_X)
+            .wrapping_add(dx),
+        m.read16(base + crate::shims::turbo_c::CURRENT_Y)
+            .wrapping_add(dy),
+    )
+}
+
+/// Original: MAJIK+0x011EB (`moverel`), entered by far call.
+pub fn move_relative_abi(m: &mut dyn Machine) {
+    let (x, y) = relative_target(m, m.arg16(0), m.arg16(1));
+    crate::shims::turbo_c::move_to(m, x, y);
+    // The caller cleans both arguments with POP CX, leaving Y in the register.
+    m.set_reg(Reg::Cx, y);
+    m.set_cost(67);
+}
+
+/// Original: MAJIK+0x01285 (`lineto`), entered by far call.
+pub fn line_to_abi(m: &mut dyn Machine) {
+    let (x, y) = (m.arg16(0), m.arg16(1));
+    crate::shims::driver::dispatch_values(m, 0x0A, &[(Reg::Ax, x), (Reg::Bx, y)]);
+    // The two POP CX instructions between calls are observable to operation 8.
+    m.set_reg(Reg::Cx, y);
+    crate::shims::turbo_c::move_to(m, x, y);
+    m.set_reg(Reg::Cx, y);
+    m.set_cost(100);
+}
+
+/// Original: MAJIK+0x012AA (`linerel`), entered by far call.
+pub fn line_relative_abi(m: &mut dyn Machine) {
+    let (dx, dy) = (m.arg16(0), m.arg16(1));
+    let (x, y) = relative_target(m, dx, dy);
+    crate::shims::driver::dispatch_values(m, 0x0A, &[(Reg::Ax, x), (Reg::Bx, y)]);
+    m.set_reg(Reg::Cx, y);
+
+    // The original reloads the current point after the first callback rather
+    // than reusing its first calculation. Preserve that callback boundary.
+    let (x, y) = relative_target(m, dx, dy);
+    crate::shims::turbo_c::move_to(m, x, y);
+    m.set_reg(Reg::Cx, y);
+    m.set_cost(108);
+}
+
+fn scaled_radius(m: &dyn Machine, radius: u16) -> u16 {
+    let base = graphics_data(m);
+    let x = i32::from(m.read16(base + X_ASPECT) as i16);
+    let y = i32::from(m.read16(base + Y_ASPECT) as i16);
+    if y == 0 {
+        return 0;
+    }
+    (i32::from(radius) * x / y) as u16
+}
+
+fn ellipse(
+    m: &mut dyn Machine,
+    x: u16,
+    y: u16,
+    start: u16,
+    end: u16,
+    radius: u16,
+    scaled: u16,
+    operation: u16,
+) {
+    crate::shims::driver::dispatch_values(m, 8, &[(Reg::Ax, x), (Reg::Bx, y)]);
+    crate::shims::driver::dispatch_values(
+        m,
+        operation,
+        &[
+            (Reg::Ax, start),
+            (Reg::Bx, end),
+            (Reg::Cx, radius),
+            (Reg::Dx, scaled),
+        ],
+    );
+}
+
+/// Original: MAJIK+0x0147D (`arc`), entered by far call.
+pub fn arc_abi(m: &mut dyn Machine) {
+    let args = [m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3), m.arg16(4)];
+    let radius = args[4];
+    let scaled = scaled_radius(m, radius);
+    ellipse(m, args[0], args[1], args[2], args[3], radius, scaled, 0x14);
+    m.set_cost(466);
+}
+
+/// Original: MAJIK+0x014A7 (`circle`), entered by far call.
+pub fn circle_abi(m: &mut dyn Machine) {
+    let args = [m.arg16(0), m.arg16(1), m.arg16(2)];
+    let radius = args[2];
+    let scaled = scaled_radius(m, radius);
+    ellipse(m, args[0], args[1], 0, 360, radius, scaled, 0x14);
+    m.set_cost(468);
+}
+
+/// Original: MAJIK+0x01508 (`pieslice`), entered by far call.
+pub fn pie_slice_abi(m: &mut dyn Machine) {
+    let args = [m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3), m.arg16(4)];
+    let radius = args[4];
+    let scaled = scaled_radius(m, radius);
+    ellipse(m, args[0], args[1], args[2], args[3], radius, scaled, 0x16);
+    m.set_cost(466);
+}
+
 /// Original: MAJIK+0x023C1 (0810:23C1), entered by near call, 2 instructions.
 ///
 /// Clear the low byte of AX, and with it the carry flag.
@@ -273,62 +1806,67 @@ pub fn choose_colour_abi(m: &mut dyn Machine) {
     crate::shims::driver::dispatch_values(m, 0x1A, &[(Reg::Bx, widened), (Reg::Ax, 0xFFFF)]);
 }
 
-/// Where the chosen line style is recorded, and what is noted when one is
-/// refused.
-const CHOSEN_STYLE: u32 = 0x2D7;
-const CHOSEN_STYLE_ARGUMENT: u32 = 0x2D9;
+/// Where the chosen fill pattern and colour are recorded, and what is noted
+/// when one is refused.
+const CHOSEN_FILL_PATTERN: u32 = 0x2D7;
+const CHOSEN_FILL_COLOUR: u32 = 0x2D9;
 const BAD_STYLE_NOTE: u32 = 0x2AE;
 const BAD_STYLE: u16 = 0xFFF5;
 
 /// Original: MAJIK+0x013B1 (0810:13B1), entered by far call, twice.
 ///
-/// Choose a line style.
+/// Choose a fill pattern and colour.
 ///
-/// A style outside the range is refused by leaving a note and changing nothing
-/// -- not the recorded style, not the driver. So a caller that ignores the note
-/// keeps drawing in whatever style was set before, and the refusal is only
-/// visible to a caller that goes looking for it.
-pub fn choose_style_abi(m: &mut dyn Machine) {
-    let requested = m.arg16(0);
-    let argument = m.arg16(1);
+/// A pattern outside the range is refused by leaving a note and changing
+/// nothing -- not the recorded fill, not the driver. So a caller that ignores
+/// the note keeps drawing with whatever fill was set before, and the refusal is
+/// only visible to a caller that goes looking for it.
+///
+/// The identity and field names are confirmed by the exact Turbo C 2.01
+/// `GRAPHC` object: this public is `_setfillstyle`.
+pub fn set_fill_style_abi(m: &mut dyn Machine) {
+    let pattern = m.arg16(0);
+    let colour = m.arg16(1);
     let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
 
-    if !port::display::style_is_valid(requested) {
+    if !port::display::fill_pattern_is_valid(pattern) {
         m.write16(base + BAD_STYLE_NOTE, BAD_STYLE);
         return;
     }
-    m.write16(base + CHOSEN_STYLE, requested);
-    m.write16(base + CHOSEN_STYLE_ARGUMENT, argument);
-    crate::shims::driver::set_two_settings(m, requested, argument);
+    m.write16(base + CHOSEN_FILL_PATTERN, pattern);
+    m.write16(base + CHOSEN_FILL_COLOUR, colour);
+    crate::shims::driver::set_two_settings(m, pattern, colour);
 }
 
-/// Where the chosen fill is recorded: the pattern, its argument and its variant.
-const CHOSEN_FILL: u32 = 0x2D1;
-const CHOSEN_FILL_ARGUMENT: u32 = 0x2D3;
-const CHOSEN_FILL_VARIANT: u32 = 0x2D5;
+/// Where the chosen line style, user pattern, and thickness are recorded.
+const CHOSEN_LINE_STYLE: u32 = 0x2D1;
+const CHOSEN_LINE_PATTERN: u32 = 0x2D3;
+const CHOSEN_LINE_THICKNESS: u32 = 0x2D5;
 
 /// Original: MAJIK+0x012FD (0810:12FD), entered by far call, twice.
 ///
-/// Choose a fill pattern.
+/// Choose a line style.
 ///
-/// Refused the same way a style is: a note, and nothing else changed. The two
-/// limits differ -- five patterns and four variants -- so a number valid as one
-/// is not necessarily valid as the other, and the check has to be told which it
-/// is looking at.
-pub fn choose_fill_abi(m: &mut dyn Machine) {
-    let fill = m.arg16(0);
-    let argument = m.arg16(1);
-    let variant = m.arg16(2);
+/// Refused the same way as a fill pattern: a note, and nothing else changed.
+/// The two limits differ -- five styles and four thickness values -- so a
+/// number valid as one is not necessarily valid as the other.
+///
+/// The identity and field names are confirmed by the exact Turbo C 2.01
+/// `GRAPHC` object: this public is `_setlinestyle`.
+pub fn set_line_style_abi(m: &mut dyn Machine) {
+    let style = m.arg16(0);
+    let pattern = m.arg16(1);
+    let thickness = m.arg16(2);
     let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
 
-    if !port::display::fill_is_valid(fill, variant) {
+    if !port::display::line_style_is_valid(style, thickness) {
         m.write16(base + BAD_STYLE_NOTE, BAD_STYLE);
         return;
     }
-    m.write16(base + CHOSEN_FILL, fill);
-    m.write16(base + CHOSEN_FILL_ARGUMENT, argument);
-    m.write16(base + CHOSEN_FILL_VARIANT, variant);
-    crate::shims::driver::draw_recorded(m, fill, argument, variant);
+    m.write16(base + CHOSEN_LINE_STYLE, style);
+    m.write16(base + CHOSEN_LINE_PATTERN, pattern);
+    m.write16(base + CHOSEN_LINE_THICKNESS, thickness);
+    crate::shims::driver::draw_recorded(m, style, pattern, thickness);
 }
 
 /// Where the driver's size limits are found, and a word cleared on every call.
@@ -405,7 +1943,12 @@ const USER_PATTERN_BYTES: u32 = 8;
 /// installing a pattern also selects it -- there is no way to supply a pattern
 /// without switching to it.
 pub fn install_fill_pattern_abi(m: &mut dyn Machine) {
+    let pattern = m.ref_arg(0);
     let requested = m.arg16(2);
+    install_fill_pattern(m, pattern, requested);
+}
+
+fn install_fill_pattern(m: &mut dyn Machine, pattern: crate::shims::machine::Ref, requested: u16) {
     let supported = crate::shims::driver::read_driver_value(m);
     let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
 
@@ -413,10 +1956,9 @@ pub fn install_fill_pattern_abi(m: &mut dyn Machine) {
         m.write16(base + BAD_STYLE_NOTE, BAD_STYLE);
         return;
     }
-    m.write16(base + CHOSEN_STYLE, USER_STYLE);
-    m.write16(base + CHOSEN_STYLE_ARGUMENT, requested);
+    m.write16(base + CHOSEN_FILL_PATTERN, USER_STYLE);
+    m.write16(base + CHOSEN_FILL_COLOUR, requested);
 
-    let pattern = m.ref_arg(0);
     let from = m.bytes_of(pattern);
     for i in 0..USER_PATTERN_BYTES {
         let byte = m.read8(from + i);
@@ -564,6 +2106,10 @@ const MOST_PALETTE_ENTRIES: u8 = 0x10;
 /// it sits.
 pub fn install_palette_abi(m: &mut dyn Machine) {
     let palette = m.ref_arg(0);
+    install_palette(m, palette);
+}
+
+fn install_palette(m: &mut dyn Machine, palette: crate::shims::machine::Ref) {
     let base = m.image(crate::shims::turbo_c::PROGRAM_DATA);
     if m.read16(base + PALETTE_ENABLED) == 0 {
         return;
@@ -1275,7 +2821,13 @@ pub fn set_up_graphics_abi(m: &mut dyn Machine) {
     // xor, push, lcall.
     pending += 3;
     const FIRST_PAGE_SELECTED: u16 = 0;
-    call_paced(m, &mut pending, LIBRARY, DRAWING_PAGE, &[FIRST_PAGE_SELECTED]);
+    call_paced(
+        m,
+        &mut pending,
+        LIBRARY,
+        DRAWING_PAGE,
+        &[FIRST_PAGE_SELECTED],
+    );
     pending += 2;
     call_paced(m, &mut pending, LIBRARY, CLEAR_VIEW, &[]);
     pending += 2;

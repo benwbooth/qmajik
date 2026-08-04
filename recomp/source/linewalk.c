@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Bounded visible coordinate-line walk recovered from MAJIK.EXE. */
 
 struct line_map_cell {
@@ -43,15 +44,22 @@ struct line_screen_state {
     unsigned int column_scale;
 };
 
-extern struct line_shared_state line_shared;
-extern struct line_screen_state line_screen;
+extern unsigned char display_mode;
+#define line_shared \
+    (*(struct line_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define line_screen                                                \
+    (*(struct line_screen_state far *)                              \
+         ((unsigned char far *)&display_mode - 2417U))
 extern int __abs__(int value);
-extern int line_position_is_visible(int row, int column);
-extern int line_position_is_in_sight(struct line_actor far *actor,
-                                     int row, int column);
-extern void move_line_cursor(int x, int y);
-extern void draw_line_glyph(int context, unsigned char far *glyph);
+extern int position_is_in_view(int row, int column);
+extern int path_reaches_coordinate();
+extern void moveto(int x, int y);
+extern void draw_game_text();
+#ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
+#define refresh_line_actor_edges refresh_actor_view_edges
+#else
 extern void refresh_line_actor_edges(struct line_actor far *actor);
+#endif
 
 int walk_visible_coordinate_line(int far *row_pointer,
                                  int far *column_pointer,
@@ -115,11 +123,11 @@ int walk_visible_coordinate_line(int far *row_pointer,
             break;
         }
 
-        if (line_position_is_visible(*row_pointer, *column_pointer) != 0 &&
-            line_position_is_in_sight(line_shared.focus_actor,
-                                      *row_pointer, *column_pointer) != 0 &&
+        if (position_is_in_view(*row_pointer, *column_pointer) != 0 &&
+            path_reaches_coordinate(line_shared.focus_actor,
+                                    *row_pointer, *column_pointer) != 0 &&
             glyph != 0) {
-            move_line_cursor(
+            moveto(
                 (*row_pointer - line_shared.view_row + 1) *
                     line_screen.row_scale,
                 (*column_pointer - line_shared.view_column + 1) *
@@ -127,8 +135,8 @@ int walk_visible_coordinate_line(int far *row_pointer,
             line_shared.output_glyph = glyph;
             line_shared.display[*row_pointer][*column_pointer].glyph =
                 line_shared.output_glyph;
-            draw_line_glyph(line_screen.draw_context,
-                            &line_shared.output_glyph);
+            draw_game_text(line_screen.draw_context,
+                           &line_shared.output_glyph);
             line_shared.display[*row_pointer][*column_pointer].flags |= 1;
         }
 

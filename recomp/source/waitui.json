@@ -21,14 +21,14 @@
           "meaning": "linker-selected reference to _initialize_modal_wait",
           "mz_relocation": true,
           "public_offset": 10,
-          "target_name": "_initialize_modal_wait"
+          "target_name": "_cleardevice"
         },
         {
           "executable_value_le": 908399177,
           "meaning": "linker-selected reference to _select_record_mode",
           "mz_relocation": true,
           "public_offset": 19,
-          "target_name": "_select_record_mode"
+          "target_name": "_play_sound_effect"
         },
         {
           "executable_value_le": 223396,
@@ -42,21 +42,21 @@
           "meaning": "linker-selected reference to _select_record_mode",
           "mz_relocation": true,
           "public_offset": 39,
-          "target_name": "_select_record_mode"
+          "target_name": "_play_sound_effect"
         },
         {
           "executable_value_le": 1071513615,
           "meaning": "linker-selected reference to _poll_modal_input",
           "mz_relocation": true,
           "public_offset": 49,
-          "target_name": "_poll_modal_input"
+          "target_name": "_bioskey"
         },
         {
           "executable_value_le": 69021972,
           "meaning": "linker-selected reference to _finish_modal_wait",
           "mz_relocation": true,
           "public_offset": 59,
-          "target_name": "_finish_modal_wait"
+          "target_name": "_read_key_code"
         }
       ],
       "image_offset": 226047,

@@ -10,7 +10,7 @@
       "image_offset": 26353,
       "expected_fixups": [
         {"public_offset": 8, "executable_value_le": 16471, "mz_relocation": true, "meaning": "game data-segment base"},
-        {"public_offset": 13, "executable_value_le": 863961099, "mz_relocation": true, "target_name": "_allocate_record_words", "meaning": "far record allocation call"},
+        {"public_offset": 13, "executable_value_le": 863961099, "mz_relocation": true, "target_name": "_allocate_common_node", "meaning": "far record allocation call"},
         {"public_offset": 41, "executable_value_le": 122553811, "mz_relocation": true, "target_name": "_initialize_words", "meaning": "far record initialization call"}
       ]
     },
@@ -19,7 +19,7 @@
       "image_offset": 26471,
       "expected_fixups": [
         {"public_offset": 8, "executable_value_le": 16471, "mz_relocation": true, "meaning": "game data-segment base"},
-        {"public_offset": 13, "executable_value_le": 863961099, "mz_relocation": true, "target_name": "_allocate_record_words", "meaning": "far record allocation call"},
+        {"public_offset": 13, "executable_value_le": 863961099, "mz_relocation": true, "target_name": "_allocate_common_node", "meaning": "far record allocation call"},
         {"public_offset": 41, "executable_value_le": 122553811, "mz_relocation": true, "target_name": "_initialize_words", "meaning": "far record initialization call"}
       ]
     },

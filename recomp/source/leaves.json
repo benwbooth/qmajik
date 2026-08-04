@@ -1,332 +1,332 @@
 {
-  "schema": 1,
-  "source": "leaves.c",
-  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "assembly_rewrites": [],
   "compiler_flags": [
     "-mh",
     "-O",
     "-Z"
   ],
-  "assembly_rewrites": [],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
     {
-      "public": "_clamp_panel_row",
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
       "image_offset": 22192,
-      "expected_fixups": [
-        {
-          "public_offset": 6,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_clamp_panel_row"
     },
     {
-      "public": "_clamp_panel_column",
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
       "image_offset": 22237,
-      "expected_fixups": [
-        {
-          "public_offset": 6,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_clamp_panel_column"
     },
     {
-      "public": "_clear_bytes",
+      "expected_fixups": [
+        {
+          "executable_value_le": 16558,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
       "image_offset": 54737,
-      "expected_fixups": [
-        {
-          "public_offset": 6,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_clear_bytes"
     },
     {
-      "public": "_clamp_map_row",
+      "expected_fixups": [
+        {
+          "executable_value_le": 19621,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
       "image_offset": 134039,
-      "expected_fixups": [
-        {
-          "public_offset": 6,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_clamp_map_row"
     },
     {
-      "public": "_clamp_map_column",
+      "expected_fixups": [
+        {
+          "executable_value_le": 19621,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
       "image_offset": 134084,
-      "expected_fixups": [
-        {
-          "public_offset": 6,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_clamp_map_column"
     },
     {
-      "public": "_copy_text",
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
       "image_offset": 118872,
-      "expected_fixups": [
-        {
-          "public_offset": 5,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_strcpy"
     },
     {
-      "public": "_append_text",
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
       "image_offset": 118922,
-      "expected_fixups": [
-        {
-          "public_offset": 5,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_strcat"
     },
     {
-      "public": "_record_value_plus",
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
       "image_offset": 138372,
-      "expected_fixups": [
-        {
-          "public_offset": 5,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_record_value_plus"
     },
     {
-      "public": "_text_length",
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
       "image_offset": 118986,
-      "expected_fixups": [
-        {
-          "public_offset": 6,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_strlen"
     },
     {
-      "public": "_text_different",
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
       "image_offset": 119019,
-      "expected_fixups": [
-        {
-          "public_offset": 5,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_text_different"
     },
     {
-      "public": "_position_in_bounds",
+      "expected_fixups": [
+        {
+          "executable_value_le": 16543,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
       "image_offset": 38996,
-      "expected_fixups": [
-        {
-          "public_offset": 5,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_position_in_bounds"
     },
     {
-      "public": "_set_cell_state",
-      "image_offset": 47488,
       "expected_fixups": [
         {
-          "public_offset": 5,
-          "executable_value_le": null,
+          "executable_value_le": 16556,
+          "meaning": "module data-segment base",
           "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
+          "public_offset": 5
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": true,
           "public_offset": 18,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "target_name": "_map_grid",
-          "meaning": "segment half of the recovered map-grid far pointer"
+          "target_name": "_c041k1_data_prefix"
         },
         {
-          "public_offset": 25,
           "executable_value_le": 264,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
-          "target_name": "_map_grid",
-          "meaning": "offset half of the recovered map-grid far pointer"
+          "public_offset": 25,
+          "target_name": "_c041k1_data_prefix"
         }
-      ]
+      ],
+      "image_offset": 47488,
+      "public": "_set_cell_state"
     },
     {
-      "public": "_clear_other_flags",
+      "expected_fixups": [
+        {
+          "executable_value_le": 20697,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
       "image_offset": 210787,
-      "expected_fixups": [
-        {
-          "public_offset": 5,
-          "executable_value_le": null,
-          "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
-        }
-      ]
+      "public": "_clear_other_flags"
     },
     {
-      "public": "_add_random_rolls",
-      "image_offset": 22819,
       "expected_fixups": [
         {
-          "public_offset": 7,
-          "executable_value_le": null,
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
           "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
+          "public_offset": 7
         },
         {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
           "public_offset": 31,
-          "executable_value_le": 122553715,
-          "mz_relocation": true,
-          "target_name": "_random_below",
-          "meaning": "far call to the recovered bounded-random helper"
+          "target_name": "_random_below"
         }
-      ]
+      ],
+      "image_offset": 22819,
+      "public": "_add_random_rolls"
     },
     {
-      "public": "_play_tone_sweep",
-      "image_offset": 229112,
       "expected_fixups": [
         {
-          "public_offset": 6,
-          "executable_value_le": null,
+          "executable_value_le": 20884,
+          "meaning": "module data-segment base",
           "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
+          "public_offset": 6
         },
         {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _sound",
+          "mz_relocation": true,
           "public_offset": 17,
-          "executable_value_le": 1061552133,
-          "mz_relocation": true,
-          "target_name": "_start_tone",
-          "meaning": "far call to the PC-speaker tone starter"
+          "target_name": "_sound"
         },
         {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _delay",
+          "mz_relocation": true,
           "public_offset": 26,
-          "executable_value_le": 1053294594,
-          "mz_relocation": true,
-          "target_name": "_delay_ms",
-          "meaning": "far call to the Turbo C delay helper"
+          "target_name": "_delay"
         },
         {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _nosound",
+          "mz_relocation": true,
           "public_offset": 44,
-          "executable_value_le": 1061552184,
-          "mz_relocation": true,
-          "target_name": "_stop_tone",
-          "meaning": "far call to the PC-speaker tone stopper"
+          "target_name": "_nosound"
         }
-      ]
+      ],
+      "image_offset": 229112,
+      "public": "_play_tone_sweep"
     },
     {
-      "public": "_play_alternating_tones",
-      "image_offset": 229166,
       "expected_fixups": [
         {
-          "public_offset": 6,
-          "executable_value_le": null,
+          "executable_value_le": 20884,
+          "meaning": "module data-segment base",
           "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
+          "public_offset": 6
         },
         {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _sound",
+          "mz_relocation": true,
           "public_offset": 18,
-          "executable_value_le": 1061552133,
-          "mz_relocation": true,
-          "target_name": "_start_tone",
-          "meaning": "far call starting the first tone"
+          "target_name": "_sound"
         },
         {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _delay",
+          "mz_relocation": true,
           "public_offset": 27,
-          "executable_value_le": 1053294594,
-          "mz_relocation": true,
-          "target_name": "_delay_ms",
-          "meaning": "far delay after the first tone"
+          "target_name": "_delay"
         },
         {
-          "public_offset": 36,
           "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _sound",
           "mz_relocation": true,
-          "target_name": "_start_tone",
-          "meaning": "far call starting the second tone"
+          "public_offset": 36,
+          "target_name": "_sound"
         },
         {
-          "public_offset": 45,
           "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _delay",
           "mz_relocation": true,
-          "target_name": "_delay_ms",
-          "meaning": "far delay after the second tone"
+          "public_offset": 45,
+          "target_name": "_delay"
         },
         {
-          "public_offset": 57,
           "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _nosound",
           "mz_relocation": true,
-          "target_name": "_stop_tone",
-          "meaning": "far call to stop the PC speaker"
+          "public_offset": 57,
+          "target_name": "_nosound"
         }
-      ]
+      ],
+      "image_offset": 229166,
+      "public": "_play_alternating_tones"
     },
     {
-      "public": "_randomize_text",
-      "image_offset": 57039,
       "expected_fixups": [
         {
-          "public_offset": 6,
-          "executable_value_le": null,
+          "executable_value_le": 16558,
+          "meaning": "module data-segment base",
           "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
+          "public_offset": 6
         },
         {
-          "public_offset": 19,
           "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
-          "target_name": "_random_below",
-          "meaning": "far call to the recovered bounded-random helper"
+          "public_offset": 19,
+          "target_name": "_random_below"
         }
-      ]
+      ],
+      "image_offset": 57039,
+      "public": "_randomize_text"
     },
     {
-      "public": "_decay_record",
-      "image_offset": 144436,
       "expected_fixups": [
         {
-          "public_offset": 5,
-          "executable_value_le": null,
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
           "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
+          "public_offset": 5
         },
         {
-          "public_offset": 46,
           "executable_value_le": 310050827,
+          "meaning": "linker-selected reference to _unlink_and_recycle_record",
           "mz_relocation": true,
-          "target_name": "_remove_at",
-          "meaning": "far call removing a record whose value decayed to zero"
+          "public_offset": 46,
+          "target_name": "_unlink_and_recycle_record"
         }
-      ]
+      ],
+      "image_offset": 144436,
+      "public": "_decay_record"
     },
     {
-      "public": "_pointer_flag_mask",
-      "image_offset": 27489,
       "expected_fixups": [
         {
-          "public_offset": 6,
-          "executable_value_le": null,
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
           "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
+          "public_offset": 6
         }
-      ]
+      ],
+      "image_offset": 27489,
+      "public": "_pointer_flag_mask"
     }
-  ]
+  ],
+  "schema": 1,
+  "source": "leaves.c"
 }

@@ -373,7 +373,8 @@ impl Machine {
                     }
                     _ => {
                         self.last_port_cost = None;
-                        if self.run_port(&hook) {
+                        let result = self.run_port_result(&hook);
+                        if result == crate::hooks::PortResult::Waiting {
                             // The port wants a keystroke it has not got. Leave
                             // the call unmade so it is entered again. A port
                             // may still declare a price for the wait itself --
@@ -394,6 +395,9 @@ impl Machine {
                             .take()
                             .unwrap_or(hook.function.instruction_cost);
                         self.advance_clock(cost);
+                        if let crate::hooks::PortResult::Exited(code) = result {
+                            return Some(Stop::Exited(code));
+                        }
                     }
                 }
                 if let Some(call) = describing {

@@ -8,11 +8,23 @@ struct viewport_type {
     int clip;
 };
 
+#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
+extern int near text_colour;
+extern int near display_value_09a1;
+extern int near display_value_09ad;
+extern int near display_value_099b;
+extern int near display_mode;
+#define outer_border_color text_colour
+#define inner_border_color display_value_09a1
+#define accent_border_color display_value_09ad
+#define deep_border_color display_value_099b
+#else
 int outer_border_color;
 int inner_border_color;
 int accent_border_color;
 int deep_border_color;
 int display_mode;
+#endif
 
 extern void getviewsettings(struct viewport_type far *settings);
 extern void setcolor(int color);

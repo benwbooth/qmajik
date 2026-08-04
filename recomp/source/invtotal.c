@@ -20,10 +20,8 @@ struct actor_record {
     struct item_node far * far *item_slots;
 };
 
-extern int actor_rank_value(struct actor_record far *actor, int property,
-                            int rank);
-extern struct item_descriptor far *find_item_descriptor(int kind, int variant,
-                                                        int group);
+extern int total_actor_effect();
+extern void far *find_record_by_key_8();
 
 int total_actor_inventory_value(struct actor_record far *actor)
 {
@@ -35,7 +33,7 @@ int total_actor_inventory_value(struct actor_record far *actor)
     register int total;
 
     total = 0;
-    total = actor_rank_value(actor, 0x407, total);
+    total = total_actor_effect(actor, 0x407, total);
     if (actor->item_slots != 0) {
         slot = actor->item_slots;
         for (index = 0; index < 16; ++index) {
@@ -48,7 +46,7 @@ int total_actor_inventory_value(struct actor_record far *actor)
                     actor->item_slots[1] == item)
                     break;
                 item_value = item->count;
-                descriptor = find_item_descriptor(item->kind, item->variant,
+                descriptor = find_record_by_key_8(item->kind, item->variant,
                                                   10);
                 if (descriptor != 0)
                     item_value = descriptor->value * item_value;
@@ -62,7 +60,7 @@ int total_actor_inventory_value(struct actor_record far *actor)
     item = actor->loose_items;
     while (item != 0) {
         item_value = item->count;
-        descriptor = find_item_descriptor(item->kind, item->variant, 10);
+        descriptor = find_record_by_key_8(item->kind, item->variant, 10);
         if (descriptor != 0)
             item_value = descriptor->value * item_value;
         total += item_value;

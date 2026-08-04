@@ -77,10 +77,10 @@
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _far_string_copy",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 79,
-          "target_name": "_far_string_copy"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 5083,
@@ -102,10 +102,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _far_string_append",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 108,
-          "target_name": "_far_string_append"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 3780,
@@ -121,10 +121,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _far_string_append",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 146,
-          "target_name": "_far_string_append"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 5083,
@@ -146,10 +146,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _far_string_append",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 175,
-          "target_name": "_far_string_append"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 3780,

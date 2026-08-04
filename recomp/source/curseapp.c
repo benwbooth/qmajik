@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor curse-effect application recovered from MAJIK.EXE. */
 
 struct curseapp_actor {
@@ -21,28 +22,28 @@ struct curseapp_shared_state {
     struct curseapp_actor far *current_actor;
 };
 
-extern struct curseapp_shared_state shared_curseapp_state;
-extern struct curseapp_record far *create_owned_curseapp(
-    struct curseapp_actor far *actor, int kind, int zero,
-    int amount, int linked_kind, int final_zero);
-extern void schedule_curseapp(int zero, struct curseapp_actor far *actor,
-                              int first_zero, int second_zero,
-                              struct curseapp_record far *effect,
-                              int delay, int event_kind, int final_zero);
+#define shared_curseapp_state \
+    (*(struct curseapp_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern void far *create_at_head_8();
+extern int create_event_record();
+#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct curseapp_record far *create_curseapp_record(
     int kind, int zero, int amount, int linked_kind, int final_zero);
 extern void link_curseapp_records(struct curseapp_record far *first,
                                   struct curseapp_record far *second);
 extern void mark_curseapp_position(unsigned char kind, int row, int column);
-extern void start_curseapp_message(char far *buffer, char far *fragment);
-extern void append_curseapp_message(char far *buffer, char far *fragment);
-extern char far *curseapp_actor_name(struct curseapp_actor far *actor);
-extern void display_curseapp_message(char far *message);
+#endif
+extern int strcpy();
+extern int strcat();
+extern char far *describe_related_owner();
+extern int write_message_line();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char curseapp_message_buffer[157];
 char curseapp_prefix[] = "the ";
 char curseapp_player_message[] = "you are cursed";
 char curseapp_suffix[] = " is cursed";
+#endif
 
 int apply_actor_curse(struct curseapp_actor far *actor,
                       struct curseapp_source far *source)
@@ -51,11 +52,11 @@ int apply_actor_curse(struct curseapp_actor far *actor,
     struct curseapp_record far *first;
     struct curseapp_record far *third;
 
-    first = create_owned_curseapp(actor, 0x80, 0,
+    first = create_at_head_8(actor, 0x80, 0,
                                   (source->amount / 5 + 1) * -1,
                                   0x408, 0);
     first->active = 1;
-    schedule_curseapp(0, actor, 0, 0, first,
+    create_event_record(0, actor, 0, 0, first,
                       source->amount * 20 + 30, 0x8e, 0);
 
     second = create_curseapp_record(0x80, 0, source->amount * -1,
@@ -67,13 +68,13 @@ int apply_actor_curse(struct curseapp_actor far *actor,
     mark_curseapp_position(0x70, actor->row, actor->column);
 
     if (shared_curseapp_state.current_actor == actor) {
-        display_curseapp_message(curseapp_player_message);
+        write_message_line(curseapp_player_message);
     } else {
-        start_curseapp_message(curseapp_message_buffer, curseapp_prefix);
-        append_curseapp_message(curseapp_message_buffer,
-                                curseapp_actor_name(actor));
-        append_curseapp_message(curseapp_message_buffer, curseapp_suffix);
-        display_curseapp_message(curseapp_message_buffer);
+        strcpy(curseapp_message_buffer, curseapp_prefix);
+        strcat(curseapp_message_buffer,
+                                describe_related_owner(actor));
+        strcat(curseapp_message_buffer, curseapp_suffix);
+        write_message_line(curseapp_message_buffer);
     }
     return 1;
 }

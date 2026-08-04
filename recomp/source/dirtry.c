@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor-direction fallback search recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -14,10 +15,14 @@ struct shared_direction_state_record {
     struct direction_neighbors neighbors[10];
 };
 
-extern struct shared_direction_state_record shared_direction_state;
-extern int attempt_actor_direction(struct actor_record far *actor,
-                                   int direction);
+#define shared_direction_state \
+    (*(struct shared_direction_state_record far *)QMAJIK_GAME_DATA_BASE)
+#ifdef QMAJIK_NAV_TRANSLATION_UNIT
+#define update_actor_state(actor)                                     \
+    update_actor_rest((struct rest_actor_record far *)(actor))
+#else
 extern int update_actor_state(struct actor_record far *actor);
+#endif
 
 int try_actor_direction_fallbacks(struct actor_record far *actor,
                                   int volatile direction)
@@ -25,24 +30,24 @@ int try_actor_direction_fallbacks(struct actor_record far *actor,
     register int result;
     register int next_direction;
 
-    result = attempt_actor_direction(actor, direction);
+    result = object_attempt_step(actor, direction);
     if (result == 0) {
-        result = attempt_actor_direction(
+        result = object_attempt_step(
             actor, shared_direction_state.neighbors[direction].right);
         if (result == 0)
-            result = attempt_actor_direction(
+            result = object_attempt_step(
                 actor, shared_direction_state.neighbors[direction].left);
         if (result == 0) {
             next_direction =
                 shared_direction_state.neighbors[direction].right;
-            result = attempt_actor_direction(
+            result = object_attempt_step(
                 actor,
                 shared_direction_state.neighbors[next_direction].right);
         }
         if (result == 0) {
             next_direction =
                 shared_direction_state.neighbors[direction].left;
-            result = attempt_actor_direction(
+            result = object_attempt_step(
                 actor,
                 shared_direction_state.neighbors[next_direction].left);
         }
@@ -51,7 +56,7 @@ int try_actor_direction_fallbacks(struct actor_record far *actor,
                 shared_direction_state.neighbors[direction].right;
             next_direction =
                 shared_direction_state.neighbors[next_direction].right;
-            result = attempt_actor_direction(
+            result = object_attempt_step(
                 actor,
                 shared_direction_state.neighbors[next_direction].right);
         }
@@ -60,7 +65,7 @@ int try_actor_direction_fallbacks(struct actor_record far *actor,
                 shared_direction_state.neighbors[direction].left;
             next_direction =
                 shared_direction_state.neighbors[next_direction].left;
-            result = attempt_actor_direction(
+            result = object_attempt_step(
                 actor,
                 shared_direction_state.neighbors[next_direction].left);
         }

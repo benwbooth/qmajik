@@ -27,18 +27,20 @@ struct potion_definition {
     char unused_1f[2];
 };
 
-extern struct potion_definition far potion_definitions[];
-extern char far potion_message_buffer[];
-extern struct potion_effect far *find_potion_effect(
-    struct potion_effect far *effect, int kind);
-extern void select_potion_mode(int mode);
-extern char far *potion_actor_name(struct potion_actor far *actor);
-extern void start_potion_message(char far *buffer, char far *fragment);
-extern void append_potion_message(char far *buffer, char far *fragment);
-extern void display_potion_message(char far *message);
+extern unsigned char type_data_tail;
+#define potion_definitions \
+    ((struct potion_definition far *)(&type_data_tail - 4257U))
+#ifndef potion_message_buffer
+extern char far shared_message_buffer[];
+#define potion_message_buffer shared_message_buffer
+#endif
 
+#ifndef potion_is_text
 static char potion_is_text[] = " is ";
+#endif
+#ifndef potion_the_text
 static char potion_the_text[] = "the";
+#endif
 static char potion_no_effect[] = "nothing happens!";
 static char potion_fades[] = "it glows and fades!";
 
@@ -51,10 +53,10 @@ int apply_potion_effect(struct potion_actor far *actor,
 
     definition = item->definition & 0x7fff;
     effect = 0;
-    effect = find_potion_effect(
+    effect = find_record_by_key_8(
         actor->effects, potion_definitions[definition].effect_kind);
     if (effect == 0) {
-        display_potion_message(potion_no_effect);
+        write_message_line(potion_no_effect);
         return 0;
     }
 
@@ -85,19 +87,21 @@ int apply_potion_effect(struct potion_actor far *actor,
         effect->strength + amount > 10)
         amount = 0;
 
-    select_potion_mode(7);
+    play_sound_effect(7);
     if (amount != 0) {
-        start_potion_message(potion_message_buffer, potion_the_text);
-        append_potion_message(potion_message_buffer,
-                              potion_actor_name(actor));
-        append_potion_message(potion_message_buffer, potion_is_text);
-        append_potion_message(
+        strcpy(potion_message_buffer, potion_the_text);
+        strcat(potion_message_buffer, format_item_display_name(actor));
+        strcat(potion_message_buffer, potion_is_text);
+        strcat(
             potion_message_buffer,
             potion_definitions[definition].description);
-        display_potion_message(potion_message_buffer);
+        write_message_line(potion_message_buffer);
         effect->strength += amount;
     } else {
-        display_potion_message(potion_fades);
+        write_message_line(potion_fades);
     }
     return 1;
 }
+
+
+#undef potion_definitions

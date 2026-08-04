@@ -17,17 +17,17 @@
         },
         {
           "executable_value_le": 863961922,
-          "meaning": "linker-selected reference to _allocate_object_record",
+          "meaning": "linker-selected reference to _allocate_record_24",
           "mz_relocation": true,
           "public_offset": 13,
-          "target_name": "_allocate_object_record"
+          "target_name": "_allocate_record_24"
         },
         {
           "executable_value_le": 863961099,
-          "meaning": "linker-selected reference to _allocate_detail_record",
+          "meaning": "linker-selected reference to _allocate_common_node",
           "mz_relocation": true,
           "public_offset": 208,
-          "target_name": "_allocate_detail_record"
+          "target_name": "_allocate_common_node"
         }
       ],
       "image_offset": 91446,

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Definition-driven light effect recovered from MAJIK.EXE. */
 
 struct light_position {
@@ -32,29 +33,30 @@ struct light_shared_state {
     void far *current_actor;
 };
 
-extern struct light_definition far light_definitions[];
-extern struct light_shared_state shared_light_state;
-extern struct light_record far *create_owned_light(
-    struct light_position far *position, int kind, int zero,
-    int amount, int linked_kind, int value);
+extern unsigned char type_data_tail;
+#define light_definitions \
+    ((struct light_definition far *)(&type_data_tail - 4257U))
+#define shared_light_state \
+    (*(struct light_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern void far *add_actor_record();
+#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct light_record far *create_light_record(
     int kind, int zero, int amount, int linked_kind, int value);
 extern void link_light_records(struct light_record far *first,
                                struct light_record far *second);
-extern int light_position_is_visible(int row, int column);
-extern int actor_can_see_light(void far *actor, int row, int column);
-extern void format_light_message(char far *buffer, char far *format,
-                                 char far *description);
-extern void display_light_message(char far *message);
-extern void apply_light_record(struct light_position far *position,
+#endif
+extern int position_is_in_view(int row, int column);
+extern int path_reaches_coordinate();
+extern int sprintf();
+extern int write_message_line();
+extern void apply_effect_at_compact_position(struct light_position far *position,
                                struct light_record far *record);
-extern void schedule_light(int first_zero, int second_zero, int third_zero,
-                           struct light_position far *position,
-                           struct light_record far *record,
-                           int delay, int event_kind, int final_zero);
+extern int create_event_record();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char light_message_buffer[157];
 char light_message_format[] = "you see the light %s";
+#endif
 
 int apply_light(struct light_position far *position,
                 struct light_source far *source)
@@ -64,7 +66,7 @@ int apply_light(struct light_position far *position,
     register unsigned int definition;
 
     definition = source->definition & 0x7fff;
-    first = create_owned_light(
+    first = add_actor_record(
         position, light_definitions[definition].effect_kind, 0,
         (source->amount / 10 + 1) * 25, 0x3f0, 0x6c);
     first->active = 1;
@@ -73,16 +75,16 @@ int apply_light(struct light_position far *position,
         (source->amount / 10 + 1) * 25, 0x3ee, 0x6d);
     link_light_records(first, second);
 
-    if (light_position_is_visible(position->row, position->column) != 0 &&
-        actor_can_see_light(shared_light_state.current_actor,
+    if (position_is_in_view(position->row, position->column) != 0 &&
+        path_reaches_coordinate(shared_light_state.current_actor,
                             position->row, position->column) != 0) {
-        format_light_message(light_message_buffer, light_message_format,
+        sprintf(light_message_buffer, light_message_format,
                              light_definitions[definition].description);
-        display_light_message(light_message_buffer);
+        write_message_line(light_message_buffer);
     }
 
-    apply_light_record(position, first);
-    schedule_light(0, 0, 0, position, first,
+    apply_effect_at_compact_position(position, first);
+    create_event_record(0, 0, 0, position, first,
                    light_definitions[definition].duration +
                        source->amount * 200,
                    0x92, 0);

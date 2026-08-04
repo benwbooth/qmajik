@@ -17,45 +17,45 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 15,
-          "target_name": "_special_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 22,
-          "target_name": "_special_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 26,
-          "target_name": "_special_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 18964,
-          "meaning": "linker-selected reference to _action_blocked_message",
+          "meaning": "linker-selected reference to _nd005",
           "mz_relocation": true,
           "public_offset": 49,
-          "target_name": "_action_blocked_message"
+          "target_name": "_nd005"
         },
         {
           "executable_value_le": 22,
-          "meaning": "linker-selected reference to _action_blocked_message",
+          "meaning": "linker-selected reference to _nd005",
           "mz_relocation": false,
           "public_offset": 56,
-          "target_name": "_action_blocked_message"
+          "target_name": "_nd005"
         },
         {
           "executable_value_le": 20,
-          "meaning": "linker-selected reference to _action_blocked_message",
+          "meaning": "linker-selected reference to _nd005",
           "mz_relocation": false,
           "public_offset": 61,
-          "target_name": "_action_blocked_message"
+          "target_name": "_nd005"
         },
         {
           "executable_value_le": 122553099,
@@ -86,59 +86,59 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": true,
           "public_offset": 135,
-          "target_name": "_special_shared"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 36,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": false,
           "public_offset": 142,
-          "target_name": "_special_shared"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": true,
           "public_offset": 161,
-          "target_name": "_special_shared"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 16,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": false,
           "public_offset": 168,
-          "target_name": "_special_shared"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 182,
-          "target_name": "_special_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 189,
-          "target_name": "_special_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _special_actor_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": true,
           "public_offset": 213,
-          "target_name": "_special_actor_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 14,
-          "meaning": "linker-selected reference to _special_actor_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": false,
           "public_offset": 220,
-          "target_name": "_special_actor_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 888733917,
@@ -210,31 +210,31 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 401,
-          "target_name": "_special_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 408,
-          "target_name": "_special_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _special_object_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": true,
           "public_offset": 431,
-          "target_name": "_special_object_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 10,
-          "meaning": "linker-selected reference to _special_object_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": false,
           "public_offset": 438,
-          "target_name": "_special_object_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 310050934,
@@ -305,38 +305,38 @@
         },
         {
           "executable_value_le": 183831761,
-          "meaning": "linker-selected reference to _remove_movable_record",
+          "meaning": "linker-selected reference to _detach_object_chain",
           "mz_relocation": true,
           "public_offset": 675,
-          "target_name": "_remove_movable_record"
+          "target_name": "_detach_object_chain"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": true,
           "public_offset": 707,
-          "target_name": "_special_shared"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 36,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": false,
           "public_offset": 714,
-          "target_name": "_special_shared"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": true,
           "public_offset": 724,
-          "target_name": "_special_shared"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 16,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": false,
           "public_offset": 731,
-          "target_name": "_special_shared"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 122561396,
@@ -347,10 +347,10 @@
         },
         {
           "executable_value_le": 735454291,
-          "meaning": "linker-selected reference to _place_thrown_item",
+          "meaning": "linker-selected reference to _create_effect406",
           "mz_relocation": true,
           "public_offset": 772,
-          "target_name": "_place_thrown_item"
+          "target_name": "_create_effect406"
         },
         {
           "executable_value_le": 122553715,
@@ -455,17 +455,17 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 977,
-          "target_name": "_special_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 315,
-          "meaning": "linker-selected reference to _special_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 984,
-          "target_name": "_special_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 735445003,
@@ -510,17 +510,17 @@
         },
         {
           "executable_value_le": 69020901,
-          "meaning": "linker-selected reference to _remove_owned_record",
+          "meaning": "linker-selected reference to _detach_and_free_object_run",
           "mz_relocation": true,
           "public_offset": 1116,
-          "target_name": "_remove_owned_record"
+          "target_name": "_detach_and_free_object_run"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _visit_kick_actions",
+          "meaning": "linker-selected reference to _visit_chained_owner_actions",
           "mz_relocation": true,
           "public_offset": 1134,
-          "target_name": "_visit_kick_actions"
+          "target_name": "_visit_chained_owner_actions"
         },
         {
           "executable_value_le": 735453751,

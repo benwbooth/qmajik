@@ -90,7 +90,7 @@
           "meaning": "linker-selected reference to _animate_cell",
           "mz_relocation": true,
           "public_offset": 354,
-          "target_name": "_animate_cell"
+          "target_name": "_blink_map_position"
         }
       ],
       "image_offset": 152777,

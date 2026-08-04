@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Definition-driven actor-effect application recovered from MAJIK.EXE. */
 
 struct apply_record {
@@ -53,35 +54,25 @@ struct apply_display_cell {
 
 typedef struct apply_display_cell apply_display_row[50];
 
-extern struct apply_definition far apply_definitions[];
-extern struct apply_actor far * far apply_actor_head;
-extern struct apply_actor far * far current_actor;
-extern apply_display_row far * far apply_display_map;
-extern char far apply_message_buffer[];
+extern unsigned char type_data_tail;
+#define apply_definitions \
+    ((struct apply_definition far *)(&type_data_tail - 4257U))
+#define apply_display_map \
+    (*(apply_display_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
+#define apply_actor_head \
+    (*(struct apply_actor far * far *)(QMAJIK_GAME_DATA_BASE + 319U))
+#define current_actor \
+    (*(struct apply_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+#ifndef apply_message_buffer
+extern char far shared_message_buffer[];
+#define apply_message_buffer shared_message_buffer
+#endif
 
-extern struct apply_record far *find_apply_record(
-    struct apply_record far *records, int kind);
-extern struct apply_record far *create_apply_record(
-    struct apply_actor far *actor, int kind, int secondary_kind,
-    int amount, int effect_value, int final_value);
-extern struct apply_record far *create_apply_secondary(
-    int kind, int first, int definition, int third, int fourth);
-extern void attach_apply_secondary(struct apply_record far *record,
-                                   struct apply_record far *secondary);
-extern void create_apply_status(int first, struct apply_actor far *actor,
-                                int second, int third,
-                                struct apply_record far *record,
-                                int duration, int kind, int value);
-extern long apply_visibility_distance(int first_row, int first_column,
-                                      int second_row, int second_column);
-extern void copy_apply_text(char far *destination, char far *source);
-extern void append_apply_text(char far *destination, char far *source);
-extern char far *describe_apply_actor(struct apply_actor far *actor);
-extern void display_apply_message(char far *message);
-
-char apply_observer_prefix[1] = {0};
-char apply_player_prefix[1] = {0};
-char apply_observer_suffix[1] = {0};
+#ifndef apply_observer_prefix
+char apply_observer_prefix[] = "the ";
+#endif
+char apply_player_prefix[] = "you are ";
+char apply_observer_suffix[] = " is ";
 
 int apply_definition_effect(struct apply_actor far *actor,
                             struct apply_source far *source)
@@ -101,7 +92,7 @@ int apply_definition_effect(struct apply_actor far *actor,
     record = 0;
 
     if ((apply_definitions[definition].flags & 0x1000) != 0) {
-        record = find_apply_record(
+        record = find_record_by_key_8(
             actor->records, apply_definitions[definition].record_kind);
         if (record != 0)
             return 0;
@@ -116,7 +107,7 @@ int apply_definition_effect(struct apply_actor far *actor,
     }
 
     if ((apply_definitions[definition].flags & 2) != 0)
-        record = find_apply_record(
+        record = find_record_by_key_8(
             actor->records, apply_definitions[definition].record_kind);
 
     amount = source->amount;
@@ -148,25 +139,25 @@ int apply_definition_effect(struct apply_actor far *actor,
                 ? apply_definitions[definition].secondary_kind
                 : 0;
 
-        record = create_apply_record(
+        record = create_at_head_8(
             actor, apply_definitions[definition].record_kind,
             secondary_kind, amount, effect_value,
             apply_definitions[definition].final_value);
-        secondary = create_apply_secondary(0x49, 0, definition, 0, 0);
-        attach_apply_secondary(record, secondary);
+        secondary = create_word_record(0x49, 0, definition, 0, 0);
+        insert_node_after(record, secondary);
         record->flags |= 1;
     }
 
     if ((source->flags & 8) == 0 &&
         (apply_definitions[definition].flags & 8) == 0) {
         if ((apply_definitions[definition].flags & 2) != 0) {
-            create_apply_status(
+            create_event_record(
                 0, actor, 0, 0, record,
                 apply_definitions[definition].duration_scale *
                     source->amount,
                 0xae, amount);
         } else {
-            create_apply_status(
+            create_event_record(
                 0, actor, 0, 0, record,
                 apply_definitions[definition].duration_scale *
                     source->amount,
@@ -176,22 +167,26 @@ int apply_definition_effect(struct apply_actor far *actor,
 
     if (current_actor == actor) {
         if (apply_definitions[definition].message != 0) {
-            copy_apply_text(apply_message_buffer, apply_player_prefix);
-            append_apply_text(apply_message_buffer,
-                              apply_definitions[definition].message);
-            display_apply_message(apply_message_buffer);
+            strcpy(apply_message_buffer, apply_player_prefix);
+            strcat(apply_message_buffer,
+                   apply_definitions[definition].message);
+            write_message_line(apply_message_buffer);
         }
     } else if (apply_definitions[definition].message != 0 &&
-               apply_visibility_distance(
+               find_visible_actor(
                    current_actor->row, current_actor->column,
                    actor->row, actor->column) != 0) {
-        copy_apply_text(apply_message_buffer, apply_observer_prefix);
-        append_apply_text(apply_message_buffer,
-                          describe_apply_actor(actor));
-        append_apply_text(apply_message_buffer, apply_observer_suffix);
-        append_apply_text(apply_message_buffer,
-                          apply_definitions[definition].message);
-        display_apply_message(apply_message_buffer);
+        strcpy(apply_message_buffer, apply_observer_prefix);
+        strcat(apply_message_buffer, describe_related_owner(actor));
+        strcat(apply_message_buffer, apply_observer_suffix);
+        strcat(apply_message_buffer,
+               apply_definitions[definition].message);
+        write_message_line(apply_message_buffer);
     }
     return 0;
 }
+
+#undef current_actor
+#undef apply_actor_head
+#undef apply_display_map
+#undef apply_definitions

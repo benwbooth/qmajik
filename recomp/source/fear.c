@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Fear-reduction item update recovered from MAJIK.EXE. */
 
 struct fear_owner {
@@ -25,27 +26,23 @@ struct fear_shared_state {
     struct fear_actor far *current_actor;
 };
 
-extern struct fear_record far *find_record_by_key_8(void far *records,
-                                                    int kind);
-extern void remove_owned_record(struct fear_owner far *owner,
-                                struct fear_record far *record);
-extern void display_action_message(char far *message);
-extern struct fear_shared_state shared_map_state;
-extern int count_effect_amount(struct fear_actor far *owner, int kind);
-extern int random_below(int upper);
-extern long position_distance(int first_row, int first_column,
-                              int second_row, int second_column);
-extern char far *copy_text(char far *destination, char far *source);
-extern char far *append_text(char far *destination, char far *source);
-extern struct fear_record far *create_at_head_8(
-    struct fear_actor far *owner, int kind, int value_10, int amount,
-    int type_value, int class_value);
-extern int create_event_record(int kind, void far *first, void far *second,
-                               void far *third, int delay, int value_12,
-                               int value_26);
-extern void start_actor_fleeing(struct fear_actor far *actor,
-                               struct fear_record far *source);
+extern void far *find_record_by_key_8();
+extern int remove_actor_effect_chain();
+extern int write_message_line();
+#define shared_map_state \
+    (*(struct fear_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern int count_effect_amount();
+extern int random_below();
+extern long find_visible_actor();
+extern int strcpy();
+extern int strcat();
+extern void far *create_at_head_8();
+extern int create_event_record();
+#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
+extern void start_actor_fleeing();
+#endif
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 static char no_fear_message[] = "you are not afraid";
 static char less_fear_message[] = "you are less afraid";
 static char player_subject[] = "you are";
@@ -55,6 +52,7 @@ static char resisted_running_message[] =
 static char more_afraid_message[] = " more afraid";
 static char courageous_message[] = "you feel courageous";
 static char message_buffer[160];
+#endif
 
 int reduce_fear(struct fear_owner far *owner, struct fear_record far *item)
 {
@@ -65,16 +63,16 @@ int reduce_fear(struct fear_owner far *owner, struct fear_record far *item)
     while (record != 0 && remaining > 0) {
         remaining = remaining - record->amount;
         if (remaining >= 0) {
-            remove_owned_record(owner, record);
+            remove_actor_effect_chain(owner, record);
             record = find_record_by_key_8(owner->effects, 0x38);
         }
         else
             record->amount -= item->amount;
     }
     if (record == 0)
-        display_action_message(no_fear_message);
+        write_message_line(no_fear_message);
     else
-        display_action_message(less_fear_message);
+        write_message_line(less_fear_message);
     return 0;
 }
 
@@ -86,17 +84,17 @@ int resist_fear(struct fear_actor far *actor, int modifier)
     resistance += actor->courage;
     if (random_below(100) + modifier < resistance) {
         if (shared_map_state.current_actor != actor &&
-            position_distance(shared_map_state.current_actor->row,
+            find_visible_actor(shared_map_state.current_actor->row,
                               shared_map_state.current_actor->column,
                               actor->row, actor->column) == 0)
             return 1;
 
         if (shared_map_state.current_actor == actor)
-            copy_text(message_buffer, player_subject);
+            strcpy(message_buffer, player_subject);
         else
-            copy_text(message_buffer, other_subject);
-        append_text(message_buffer, resisted_running_message);
-        display_action_message(message_buffer);
+            strcpy(message_buffer, other_subject);
+        strcat(message_buffer, resisted_running_message);
+        write_message_line(message_buffer);
         return 1;
     }
     return 0;
@@ -110,19 +108,19 @@ int apply_fear(struct fear_actor far *actor,
 
     if (resist_fear(actor, 0) == 0) {
         fear = create_at_head_8(actor, 0x38, 0, source->amount, 0, 0);
-        create_event_record(0, actor, 0, fear,
+        create_event_record(0, actor, 0, 0, fear,
                             source->amount * 3, 0x8e, 0);
 
         if (shared_map_state.current_actor == actor ||
-            position_distance(shared_map_state.current_actor->row,
+            find_visible_actor(shared_map_state.current_actor->row,
                               shared_map_state.current_actor->column,
                               actor->row, actor->column) != 0) {
             if (shared_map_state.current_actor == actor)
-                copy_text(message_buffer, player_subject);
+                strcpy(message_buffer, player_subject);
             else
-                copy_text(message_buffer, other_subject);
-            append_text(message_buffer, more_afraid_message);
-            display_action_message(message_buffer);
+                strcpy(message_buffer, other_subject);
+            strcat(message_buffer, more_afraid_message);
+            write_message_line(message_buffer);
         }
 
         total = count_effect_amount(actor, 0x38);
@@ -131,7 +129,7 @@ int apply_fear(struct fear_actor far *actor,
                 start_actor_fleeing(actor, source);
         }
     } else if (shared_map_state.current_actor == actor) {
-        display_action_message(courageous_message);
+        write_message_line(courageous_message);
     }
     return 1;
 }

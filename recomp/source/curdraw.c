@@ -1,8 +1,9 @@
+#include "gstate.h"
 /* Current-actor view redraw sequence recovered from MAJIK.EXE. */
 
-extern void far * far current_actor;
-extern int far view_row;
-extern int far view_column;
+#define current_actor (*(void far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+#define view_row (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
+#define view_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
 
 extern int draw_dungeon_level_heading(void);
 extern int process_all_stages(void far *context);

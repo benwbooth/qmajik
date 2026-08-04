@@ -1,29 +1,79 @@
 {
-  "schema": 1,
-  "source": "gapdec.c",
-  "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
   "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
     {
-      "public": "_halve_unnamed_object_amount",
-      "image_offset": 183958,
       "expected_fixups": [
-        {"public_offset": 5, "executable_value_le": 20644, "mz_relocation": true, "meaning": "module data-segment base"},
-        {"public_offset": 71, "executable_value_le": 69020901, "mz_relocation": true, "target_name": "_detach_and_free_object_run", "meaning": "exhausted object-run cleanup"}
-      ]
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 69020901,
+          "meaning": "linker-selected reference to _detach_and_free_object_run",
+          "mz_relocation": true,
+          "public_offset": 71,
+          "target_name": "_detach_and_free_object_run"
+        }
+      ],
+      "image_offset": 183958,
+      "public": "_halve_unnamed_object_amount"
     },
     {
-      "public": "_halve_unnamed_actor_amount",
-      "image_offset": 184046,
       "expected_fixups": [
-        {"public_offset": 8, "executable_value_le": 20644, "mz_relocation": true, "meaning": "module data-segment base"},
-        {"public_offset": 73, "executable_value_le": 69020194, "mz_relocation": true, "target_name": "_remove_actor_effect_chain", "meaning": "exhausted actor-effect cleanup"},
-        {"public_offset": 89, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_link_head", "meaning": "related-link head segment"},
-        {"public_offset": 93, "executable_value_le": 305, "mz_relocation": false, "target_name": "_link_head", "meaning": "related-link head offset"},
-        {"public_offset": 97, "executable_value_le": 69019756, "mz_relocation": true, "target_name": "_unlink_wide_link", "meaning": "related-link unlink helper"},
-        {"public_offset": 111, "executable_value_le": 863964412, "mz_relocation": true, "target_name": "_find_and_unlink_unnamed_node", "meaning": "related-link lookup"}
-      ]
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 69020194,
+          "meaning": "linker-selected reference to _remove_actor_effect_chain",
+          "mz_relocation": true,
+          "public_offset": 73,
+          "target_name": "_remove_actor_effect_chain"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 89,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 305,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 93,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 69019756,
+          "meaning": "linker-selected reference to _unlink_wide_link",
+          "mz_relocation": true,
+          "public_offset": 97,
+          "target_name": "_unlink_wide_link"
+        },
+        {
+          "executable_value_le": 863964412,
+          "meaning": "linker-selected reference to _find_and_unlink_unnamed_node",
+          "mz_relocation": true,
+          "public_offset": 111,
+          "target_name": "_find_and_unlink_unnamed_node"
+        }
+      ],
+      "image_offset": 184046,
+      "public": "_halve_unnamed_actor_amount"
     }
-  ]
+  ],
+  "schema": 1,
+  "source": "gapdec.c"
 }

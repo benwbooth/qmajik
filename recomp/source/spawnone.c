@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Random single-record map spawning recovered from MAJIK.EXE. */
 
 struct generated_record {
@@ -27,15 +28,11 @@ struct shared_map_state_record {
     int room_value;
 };
 
-extern struct shared_map_state_record shared_map_state;
-extern struct effect_variant effect_variants[];
-extern void select_display_mode(int mode);
+extern unsigned char type_data_tail;
+#define shared_map_state \
+    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
+#define effect_variants ((struct effect_variant far *)(&type_data_tail - 4257U))
 extern int random_below(int limit);
-extern struct generated_record far *create_generated_record(
-    unsigned int kind, int first, int level, int second, int third);
-extern void place_generated_record(struct generated_record far *record,
-                                   int scaled_value, int row, int column);
-extern void release_generated_record(struct generated_record far *record);
 
 int spawn_random_single_record(void)
 {
@@ -45,7 +42,7 @@ int spawn_random_single_record(void)
     register unsigned int kind;
     register int row;
 
-    select_display_mode(14);
+    play_sound_effect(14);
     if (random_below(10) < 4)
         kind = 0x803e;
     else if (random_below(10) < 6)
@@ -55,16 +52,20 @@ int spawn_random_single_record(void)
 
     scaled_value = (shared_map_state.room_value / 4 + 1) /
         effect_variants[kind & 0x7fff].divisor;
-    record = create_generated_record(kind, 0,
-                                     shared_map_state.room_value / 4 + 1,
-                                     0, 0);
+    record = create_word_record(kind, 0,
+                                shared_map_state.room_value / 4 + 1,
+                                0, 0);
 
     do {
         row = random_below(24) + shared_map_state.view_row - 1;
         column = random_below(16) + shared_map_state.view_column - 1;
     } while (shared_map_state.map_cells[row][column].kind != 2);
 
-    place_generated_record(record, scaled_value, row, column);
-    release_generated_record(record);
+    apply_bounded_area(record, scaled_value, row, column);
+    recycle_node_chain(record);
     return 0;
 }
+
+
+#undef effect_variants
+#undef shared_map_state

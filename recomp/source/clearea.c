@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Randomized map-area clearing and refill recovered from MAJIK.EXE. */
 
 struct map_cell {
@@ -9,12 +10,13 @@ struct map_row {
     struct map_cell cells[50];
 };
 
-extern struct map_row far *map_grid;
-extern int raw_random(void);
+#define map_grid \
+    (*(struct map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+extern int rand(void);
 extern int random_below(int upper);
 extern int position_in_bounds(int row, int column);
-extern int clear_map_position(int row, int column, int mode);
-extern int fill_map_position(int row, int column, int kind, int mode);
+extern int mark_cell_six();
+extern int set_cell_kind();
 
 int clear_random_map_area(int row, int column)
 {
@@ -26,10 +28,10 @@ int clear_random_map_area(int row, int column)
     register int scan_row;
     register int scan_column;
 
-    maximum_row = raw_random() % 6 + row + 2;
-    minimum_row = row - 2 - raw_random() % 6;
-    maximum_column = raw_random() % 6 + column + 2;
-    minimum_column = column - 2 - raw_random() % 6;
+    maximum_row = rand() % 6 + row + 2;
+    minimum_row = row - 2 - rand() % 6;
+    maximum_column = rand() % 6 + column + 2;
+    minimum_column = column - 2 - rand() % 6;
     found_kind_two = 0;
 
     for (scan_row = minimum_row; scan_row <= maximum_row; ++scan_row) {
@@ -38,7 +40,7 @@ int clear_random_map_area(int row, int column)
             if (position_in_bounds(scan_row, scan_column) != 0) {
                 if (map_grid[scan_row].cells[scan_column].kind == 2)
                     found_kind_two = 1;
-                clear_map_position(scan_row, scan_column, 0);
+                mark_cell_six(scan_row, scan_column, 0);
             }
         }
     }
@@ -52,7 +54,7 @@ int clear_random_map_area(int row, int column)
         for (scan_column = minimum_column;
              scan_column <= maximum_column; ++scan_column) {
             if (position_in_bounds(scan_row, scan_column) != 0)
-                fill_map_position(scan_row, scan_column, 8, 0);
+                set_cell_kind(scan_row, scan_column, 8, 0);
         }
     }
     return found_kind_two;

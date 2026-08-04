@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor direction selection recovered from MAJIK.EXE. */
 
 struct direction_actor {
@@ -8,19 +9,27 @@ struct direction_actor {
     unsigned char column;
 };
 
-extern struct direction_actor far * far current_actor;
-extern int far viewport_row;
-extern int far viewport_column;
+#define current_actor \
+    (*(struct direction_actor far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 323U))
+#define viewport_row (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
+#define viewport_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
 
-extern void display_direction_message(char far *message);
+extern int write_message_line(char far *message);
 extern int random_below(int upper);
 extern int direction_from_delta(int row_delta, int column_delta);
-extern void position_direction_cursor(int row, int column);
-extern int read_direction_key(void);
+extern void gotoxy(int row, int column);
+extern int read_key_code(void);
 
-char direction_cancel_message[1] = {0};
-char direction_prompt_message[1] = {0};
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define direction_cancel_message ((char near *)&nd006 + 370)
+#define direction_prompt_message ((char near *)&nd006 + 465)
+#define direction_invalid_message ((char near *)&nd006 + 482)
+#else
+char direction_cancel_message[] = "aborted";
+char direction_prompt_message[] = "which direction?";
 char direction_invalid_message[1] = {0};
+#endif
 
 int choose_actor_direction(struct direction_actor far *actor)
 {
@@ -37,17 +46,17 @@ int choose_actor_direction(struct direction_actor far *actor)
         return direction;
     }
 
-    display_direction_message(direction_prompt_message);
-    position_direction_cursor(
+    write_message_line(direction_prompt_message);
+    gotoxy(
         actor->row - viewport_row + 1,
         actor->column - viewport_column + 1);
 
     direction = 0;
     for (;;) {
-        direction = read_direction_key();
+        direction = read_key_code();
         switch (direction) {
         case 0x1b:
-            display_direction_message(direction_cancel_message);
+            write_message_line(direction_cancel_message);
             goto cancelled;
         case 0x147:
             return 7;
@@ -66,7 +75,7 @@ int choose_actor_direction(struct direction_actor far *actor)
         case 0x150:
             return 2;
         default:
-            display_direction_message(direction_invalid_message);
+            write_message_line(direction_invalid_message);
             break;
         }
     }
@@ -74,3 +83,7 @@ int choose_actor_direction(struct direction_actor far *actor)
 cancelled:
     return 0;
 }
+
+#undef viewport_column
+#undef viewport_row
+#undef current_actor

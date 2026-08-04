@@ -1,9 +1,7 @@
 /* Four-record origin spawn helper recovered from MAJIK.EXE. */
 
-extern void far *create_positioned_record(int group, int type,
-                                          int first, int value,
-                                          int second, int third);
-extern void apply_position(int row, int column, void far *record);
+extern void far *create_generated_actor();
+extern int place_map_object();
 
 int spawn_four_origin_records(int parameter)
 {
@@ -11,13 +9,13 @@ int spawn_four_origin_records(int parameter)
     register int value;
 
     value = parameter;
-    record = create_positioned_record(9, 6, -1, value, -1, -1);
-    apply_position(0, 0, record);
-    record = create_positioned_record(9, 6, -1, value, -1, -1);
-    apply_position(0, 0, record);
-    record = create_positioned_record(9, 5, -1, value, -1, -1);
-    apply_position(0, 0, record);
-    record = create_positioned_record(9, 5, -1, value, -1, -1);
-    apply_position(0, 0, record);
+    record = create_generated_actor(9, 6, -1, value, -1, -1);
+    place_map_object(0, 0, record);
+    record = create_generated_actor(9, 6, -1, value, -1, -1);
+    place_map_object(0, 0, record);
+    record = create_generated_actor(9, 5, -1, value, -1, -1);
+    place_map_object(0, 0, record);
+    record = create_generated_actor(9, 5, -1, value, -1, -1);
+    place_map_object(0, 0, record);
     return 0;
 }

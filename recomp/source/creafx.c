@@ -45,18 +45,30 @@ struct item_class {
     char unused_09[2];
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define creature_definition_groups (*(struct creature_definition_group near (*)[1])((unsigned char near *)&nd004 + 12612))
+#else
 struct creature_definition_group creature_definition_groups[1];
+#endif
+#ifdef QMAJIK_NATIVE_DATA_C0D_EXTERNAL
+#define item_class_groups ((struct item_class far * far *)((unsigned char far *)&nd003a + 16765))
+#else
 extern struct item_class far *item_class_groups[];
+#endif
 extern int random_below(int upper);
-extern struct generated_item far *create_generated_item(
-    int group, int type, int third, int level, int fifth, int sixth);
-extern void attach_creature_effect(struct creature_record far *creature,
-                                   void far *effect);
-extern void far *create_creature_effect(int kind, int amount);
+extern void far *create_generated_actor();
+extern int insert_inventory_chain();
+extern void far *generate_layered_party(int kind, int amount);
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void add_creature_definition_effect(
     struct creature_record far *creature, char far *definition, int level);
+#endif
 
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define special_definition ((char near *)&nd004 + 13464)
+#else
 static char special_definition[] = "crow feather";
+#endif
 
 int initialize_creature_extras(struct creature_record far *creature,
                                int level)
@@ -73,9 +85,9 @@ int initialize_creature_extras(struct creature_record far *creature,
         add_creature_definition_effect(creature, special_definition, level);
         if (random_below(20) < 11) {
             if (random_below(100) < level / 5 + 1)
-                item = create_generated_item(2, 8, -1, level, -1, -1);
+                item = create_generated_actor(2, 8, -1, level, -1, -1);
             else
-                item = create_generated_item(5, 8, -1, level, -1, -1);
+                item = create_generated_actor(5, 8, -1, level, -1, -1);
             if (item == 0)
                 return 0;
             creature->inventory->primary = item;
@@ -85,9 +97,9 @@ int initialize_creature_extras(struct creature_record far *creature,
 
     if (random_below(100) < 51) {
         if (random_below(100) < level / 5 + 1)
-            item = create_generated_item(2, -1, -1, level, -1, -1);
+            item = create_generated_actor(2, -1, -1, level, -1, -1);
         else
-            item = create_generated_item(5, -1, -1, level, -1, -1);
+            item = create_generated_actor(5, -1, -1, level, -1, -1);
         if (item != 0) {
             property = item_class_groups[item->group][item->type].properties;
             property = property + item->variant;
@@ -98,13 +110,13 @@ int initialize_creature_extras(struct creature_record far *creature,
     }
 
     if ((definition->flags & 8) != 0) {
-        item = create_creature_effect(1, level / 3 + 1);
-        attach_creature_effect(creature, item);
+        item = generate_layered_party(1, level / 3 + 1);
+        insert_inventory_chain(creature, item);
         creature->level = (unsigned char)level;
     }
     if ((definition->flags & 0x10) != 0) {
-        item = create_creature_effect(2, level / 3 + 1);
-        attach_creature_effect(creature, item);
+        item = generate_layered_party(2, level / 3 + 1);
+        insert_inventory_chain(creature, item);
         creature->level = (unsigned char)level;
     }
     return 0;

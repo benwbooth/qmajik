@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* W wear-equipment action recovered from MAJIK.EXE. */
 
 struct wear_item {
@@ -53,41 +54,57 @@ struct wear_definition {
     char unused_0009[2];
 };
 
-extern struct wear_shared_state special_shared;
-extern struct wear_definition far * far definition_groups[];
+extern unsigned char nd003a;
+extern char far shared_message_buffer[];
+#define special_shared \
+    (*(struct wear_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define definition_groups \
+    ((struct wear_definition far * far *)(&nd003a + 16765U))
+#define message_buffer shared_message_buffer
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define menu_list_count (*(int near *)((unsigned char near *)&nd005 + 3780))
+#define action_blocked_message \
+    (*(char far * near *)((unsigned char near *)&nd005 + 20))
+#define action_nothing_selected_message \
+    (*(char far * near *)((unsigned char near *)&nd005 + 16))
+#else
 int menu_list_count;
 char far *action_blocked_message;
 char far *action_nothing_selected_message;
-extern char far message_buffer[];
-
+#endif
 extern int clear_screen_entries(void);
-extern struct wear_item far *notify_matching_items(
-    struct wear_actor far *actor, unsigned int primary_mask,
-    unsigned int secondary_mask);
-extern int select_actor_hand_slot(struct wear_actor far *actor);
-extern int find_available_hand_slot(struct wear_actor far *actor,
-                                    struct wear_item far *item);
-extern int visit_chained_owner_actions(struct wear_item far *item,
-                                       int wanted_kind);
+extern void far *notify_matching_items();
+extern int select_actor_hand_slot();
+extern int find_available_hand_slot();
+extern int visit_chained_owner_actions();
 extern int random_below(int upper);
-extern int total_actor_effect(struct wear_actor far *actor,
-                              int kind, int value);
-extern int place_current_linked_target(struct wear_actor far *actor);
-extern int unlink_actor_node(struct wear_actor far *actor,
-                             struct wear_item far *item);
-extern int insert_inventory_chain(struct wear_actor far *actor,
-                                  struct wear_item far *item);
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
-extern char far *format_item_display_name(struct wear_item far *item);
+extern int total_actor_effect();
+extern int place_current_linked_target();
+extern int unlink_actor_node();
+extern int insert_inventory_chain();
+extern int strcpy(char far *destination, char far *source);
+extern int strcat(char far *destination, char far *source);
+extern char far *format_item_display_name();
 extern int write_message_line(char far *message);
-extern int play_sound_effect(int effect);
-extern int visit_wear_actions(struct wear_item far *item,
+extern int play_sound_effect();
+extern int walk_mutating_effects(struct wear_item far *item,
                               int wanted_kind);
-extern int actor_minimum_value(struct wear_actor far *actor);
-extern int refresh_actor_item(struct wear_actor far *actor,
+extern int actor_minimum_value();
+extern int inspect_thirteen_link_chain(struct wear_actor far *actor,
                               struct wear_item far *item);
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define wear_no_pack ((char near *)&nd005 + 5795)
+#define wear_while_flying ((char near *)&nd005 + 5817)
+#define wear_nothing_to_fast ((char near *)&nd005 + 5850)
+#define wear_too_many_pins ((char near *)&nd005 + 5875)
+#define wear_remove_first ((char near *)&nd005 + 5898)
+#define wear_twitch ((char near *)&nd005 + 5474)
+#define wear_article ((char near *)&nd005 + 4750)
+#define wear_pack_suffix \
+    (*(char far * near *)((unsigned char near *)&nd005 + 12))
+#define wear_prefix ((char near *)&nd005 + 5936)
+#else
 static char wear_no_pack[] = "nothing in your pack!";
 static char wear_while_flying[] = "cannot wear things while flying!";
 static char wear_nothing_to_fast[] = "nothing to fasten it to!";
@@ -98,6 +115,7 @@ static char wear_article[] = "the";
 static char wear_pack_suffix_text[] = " goes in the pack.";
 static char wear_prefix[] = "You put on the";
 static char far *wear_pack_suffix = wear_pack_suffix_text;
+#endif
 
 int action_w(struct wear_actor far *actor)
 {
@@ -228,11 +246,11 @@ finished:
 replace_secondary:
             if (insert_inventory_chain(
                     actor, actor->equipment->slots[1]) == 0) {
-                copy_text(message_buffer, wear_article);
-                append_text(message_buffer,
+                strcpy(message_buffer, wear_article);
+                strcat(message_buffer,
                             format_item_display_name(
                                 actor->equipment->slots[1]));
-                append_text(message_buffer, wear_pack_suffix);
+                strcat(message_buffer, wear_pack_suffix);
                 write_message_line(message_buffer);
             }
             if (actor->equipment->slots[1] ==
@@ -246,13 +264,32 @@ replace_secondary:
 
 equipped:
     play_sound_effect(0);
-    copy_text(message_buffer, wear_prefix);
-    append_text(message_buffer, format_item_display_name(selected));
+    strcpy(message_buffer, wear_prefix);
+    strcat(message_buffer, format_item_display_name(selected));
     write_message_line(message_buffer);
-    visit_wear_actions(selected, 0x3e9);
+    walk_mutating_effects(selected, 0x3e9);
     actor->action_count += actor_minimum_value(actor);
-    refresh_actor_item(actor, selected);
+    inspect_thirteen_link_chain(actor, selected);
 
 succeeded:
     return 1;
 }
+
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#undef wear_prefix
+#undef wear_pack_suffix
+#undef wear_article
+#undef wear_twitch
+#undef wear_remove_first
+#undef wear_too_many_pins
+#undef wear_nothing_to_fast
+#undef wear_while_flying
+#undef wear_no_pack
+#undef action_nothing_selected_message
+#undef action_blocked_message
+#undef menu_list_count
+#endif
+
+#undef message_buffer
+#undef definition_groups
+#undef special_shared

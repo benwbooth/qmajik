@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor/object description construction recovered from MAJIK.EXE. */
 
 struct related_record {
@@ -47,34 +48,50 @@ struct name_entry {
     unsigned char flags;
 };
 
-extern struct related_record far *find_related_record(void far *records,
-                                                       int kind);
+extern void far *find_record_by_key_8();
 extern int random_below(int upper);
-extern int update_related_state(struct related_owner far *owner,
-                                struct related_record far *record);
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
-extern int display_message(char far *message);
+extern int remove_actor_effect_chain();
+extern char far *strcpy(char far *destination, char far *source);
+extern char far *strcat(char far *destination, char far *source);
+extern int write_message_line(char far *message);
 extern int randomize_text(char far *message);
-extern struct related_owner far * far secondary_actor;
-extern struct map_row far * far map_grid;
-extern struct related_owner far * far current_actor;
-extern char far * far special_record_names[];
-extern char far description_buffer[];
+extern unsigned char nd003a;
+#define secondary_actor \
+    (*(struct related_owner far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 309U))
+#define map_grid \
+    (*(struct map_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
+#define current_actor \
+    (*(struct related_owner far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 323U))
+#define special_record_names \
+    ((char far * far *)(&nd003a + 16944U))
+#define description_buffer ((char far *)(&nd003a + 17120U))
 
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define name_entries (*(struct name_entry near (*)[1])((unsigned char near *)&nd004))
+#define category_indices (*(struct category_index near (*)[1])((unsigned char near *)&nd004 + 12612))
+#define related_choices (*(void far * near (*)[9])((unsigned char near *)&nd004 + 13590))
+#define related_alert_text ((char near *)&nd004 + 16825)
+#define related_fallback_text ((char near *)&nd004 + 16105)
+#define related_prefix_text ((char near *)&nd004 + 13889)
+#define related_separator_text ((char near *)&nd004 + 15186)
+#define secondary_actor_text ((char near *)&nd004 + 16855)
+#else
 struct name_entry name_entries[1] = {{0, 0}};
 struct category_index category_indices[1];
 void far *related_choices[9];
 
-char related_alert_text[1] = {0};
-char related_fallback_text[1] = {0};
-char related_prefix_text[1] = {0};
-char related_separator_text[1] = {0};
-char secondary_actor_text[1] = {0};
+char related_alert_text[] = "you see through the illusion!";
+char related_fallback_text[] = "townsperson";
+char related_prefix_text[] = "";
+char related_separator_text[] = " ";
+char secondary_actor_text[] = ", ";
+#endif
 
 void far *choose_related_record(struct related_owner far *owner)
 {
-    if (find_related_record(owner->records, 0x43d) != 0)
+    if (find_record_by_key_8(owner->records, 0x43d) != 0)
         return related_choices[random_below(9) - 1];
     return related_choices[owner->choice];
 }
@@ -84,15 +101,15 @@ char far *describe_related_owner(struct related_owner far *owner)
     struct subtype_definition far *definitions;
     struct related_record far *record;
 
-    if ((record = find_related_record(owner->records, 0x95)) != 0) {
-        copy_text(description_buffer, special_record_names[record->kind]);
+    if ((record = find_record_by_key_8(owner->records, 0x95)) != 0) {
+        strcpy(description_buffer, special_record_names[record->kind]);
         goto finished;
     }
 
-    if ((record = find_related_record(owner->records, 0x43d)) != 0) {
-        if (find_related_record(current_actor->records, 0x39) != 0) {
-            display_message(related_alert_text);
-            update_related_state(owner, record);
+    if ((record = find_record_by_key_8(owner->records, 0x43d)) != 0) {
+        if (find_record_by_key_8(current_actor->records, 0x39) != 0) {
+            write_message_line(related_alert_text);
+            remove_actor_effect_chain(owner, record);
             map_grid[owner->row].cells[owner->column].flags |= 1;
 
             switch (owner->kind) {
@@ -113,35 +130,35 @@ char far *describe_related_owner(struct related_owner far *owner)
                 break;
             }
         } else {
-            copy_text(description_buffer, related_fallback_text);
+            strcpy(description_buffer, related_fallback_text);
             goto finished;
         }
     }
 
-    copy_text(description_buffer, related_prefix_text);
-    record = find_related_record(owner->records, 0x1c);
+    strcpy(description_buffer, related_prefix_text);
+    record = find_record_by_key_8(owner->records, 0x1c);
     while (record != 0) {
         definitions = category_indices[owner->kind].definitions;
         if (record->kind != 0x1b)
-            append_text(description_buffer,
+            strcat(description_buffer,
                         name_entries[
                             definitions[owner->category]
                                 .record_name_indices[record->kind]
                         ].name);
         else
-            append_text(description_buffer, name_entries[record->kind].name);
-        append_text(description_buffer, related_separator_text);
+            strcat(description_buffer, name_entries[record->kind].name);
+        strcat(description_buffer, related_separator_text);
         record = record->next;
-        record = find_related_record(record, 0x1c);
+        record = find_record_by_key_8(record, 0x1c);
     }
 
     definitions = category_indices[owner->kind].definitions;
-    append_text(description_buffer, definitions[owner->category].name);
+    strcat(description_buffer, definitions[owner->category].name);
 
     if (secondary_actor != 0 &&
-        find_related_record(secondary_actor->records, 0x39) != 0) {
-        append_text(description_buffer, secondary_actor_text);
-        append_text(description_buffer,
+        find_record_by_key_8(secondary_actor->records, 0x39) != 0) {
+        strcat(description_buffer, secondary_actor_text);
+        strcat(description_buffer,
                     (char far *)choose_related_record(owner));
     }
 

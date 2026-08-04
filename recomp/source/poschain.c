@@ -22,12 +22,21 @@ struct type_definition {
     char unused_04[29];
 };
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#else
 extern struct type_definition type_table[];
-extern void apply_positioned_amount(struct effect_record far *record,
-                                    int amount, int row, int column);
+#define QMAJIK_TYPE_BYTES type_table
+#endif
+extern int apply_bounded_area();
 
+#ifdef QMAJIK_TYPEDATA_INTERNAL
+#define positioned_row (*(int near *)6625)
+#define positioned_column (*(int near *)6627)
+#else
 static int positioned_row;
 static int positioned_column;
+#endif
 
 int apply_positioned_chain(struct compact_position far *position,
                            struct effect_record far *record)
@@ -43,9 +52,9 @@ int apply_positioned_chain(struct compact_position far *position,
 
     while (record != 0) {
         scaled_amount = record->amount /
-            ((struct type_definition near *)type_table)
+            ((struct type_definition near *)QMAJIK_TYPE_BYTES)
                 [record->kind & 0x7fff].divisor;
-        apply_positioned_amount(record, scaled_amount, row, column);
+        apply_bounded_area(record, scaled_amount, row, column);
         if ((record->flags & 2) == 0)
             break;
         record = record->next;

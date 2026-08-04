@@ -1,5 +1,8 @@
+#include "gstate.h"
 /* Small game-owned leaf routines recovered directly from MAJIK.EXE. */
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x041d
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int clamp_panel_row(int value)
 {
     value = value < 0 ? 0 : value;
@@ -13,7 +16,11 @@ int clamp_panel_column(int value)
     value = value > 76 ? 76 : value;
     return value;
 }
+#endif
+#endif
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0d01
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int clear_bytes(char far *where, int count)
 {
     int index;
@@ -24,7 +31,10 @@ int clear_bytes(char far *where, int count)
     }
     return 0;
 }
+#endif
+#endif
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x1de8
 int clamp_map_row(int value)
 {
     value = value < 0 ? 0 : value;
@@ -38,8 +48,10 @@ int clamp_map_column(int value)
     value = value > 49 ? 49 : value;
     return value;
 }
+#endif
 
-int copy_text(char far *destination, char far *source)
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x1bbc
+int strcpy(char far *destination, char far *source)
 {
     while (*source != 0) {
         *destination = *source;
@@ -50,7 +62,7 @@ int copy_text(char far *destination, char far *source)
     return 0;
 }
 
-int append_text(char far *destination, char far *source)
+int strcat(char far *destination, char far *source)
 {
     while (*destination != 0)
         ++destination;
@@ -62,19 +74,25 @@ int append_text(char far *destination, char far *source)
     *destination = 0;
     return 0;
 }
+#endif
 
 struct value_record {
     char unused[0x12];
     int value;
 };
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x21b3
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int record_value_plus(int unused_1, int unused_2,
                       struct value_record far *record, int amount)
 {
     return record->value + amount;
 }
+#endif
+#endif
 
-int text_length(char far *text)
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x1bbc
+int strlen(char far *text)
 {
     int length;
 
@@ -99,11 +117,14 @@ int text_different(char far *left, char far *right)
 different:
     return 1;
 }
+#endif
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x074e
 int position_in_bounds(int row, int column)
 {
     return column <= 48 && column >= 1 && row <= 98 && row >= 1;
 }
+#endif
 
 struct map_cell {
     char unused[6];
@@ -114,13 +135,16 @@ struct map_row {
     struct map_cell cells[50];
 };
 
-extern struct map_row far *map_grid;
+#define map_grid \
+    (*(struct map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0af5
 int set_cell_state(int row, int column)
 {
     map_grid[row].cells[column].state = 2;
     return 0;
 }
+#endif
 
 struct flag_record {
     char before_flags[0x2d];
@@ -129,15 +153,19 @@ struct flag_record {
     unsigned char other_flags;
 };
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x2f51
 int clear_other_flags(struct flag_record far *record, unsigned char mask)
 {
     if ((record->flags & 0x80) == 0)
         record->other_flags &= ~mask;
     return 1;
 }
+#endif
 
-extern int random_below(int upper);
+extern int random_below();
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x041d
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 int add_random_rolls(int base, int rolls, int sides)
 {
     int index;
@@ -150,18 +178,21 @@ int add_random_rolls(int base, int rolls, int sides)
         total += random_below(sides);
     return base + total;
 }
+#endif
+#endif
 
-extern void start_tone(int frequency);
-extern void delay_ms(int milliseconds);
-extern void stop_tone(void);
+extern void sound(int frequency);
+extern void delay(int milliseconds);
+extern void nosound(void);
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x3625
 int play_tone_sweep(int frequency, int end, int duration, int step)
 {
     for (; frequency < end; frequency = frequency + step) {
-        start_tone(frequency);
-        delay_ms(duration);
+        sound(frequency);
+        delay(duration);
     }
-    stop_tone();
+    nosound();
     return 0;
 }
 
@@ -170,15 +201,18 @@ int play_alternating_tones(int first, int second, int duration, int repeats)
     int index;
 
     for (index = 0; index < repeats; ++index) {
-        start_tone(first);
-        delay_ms(duration);
-        start_tone(second);
-        delay_ms(duration);
+        sound(first);
+        delay(duration);
+        sound(second);
+        delay(duration);
     }
-    stop_tone();
+    nosound();
     return 0;
 }
+#endif
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0d01
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 int randomize_text(char far *text)
 {
     int index;
@@ -188,16 +222,22 @@ int randomize_text(char far *text)
     }
     return 0;
 }
+#endif
+#endif
 
-extern void remove_at(int row, int column);
+extern void unlink_and_recycle_record(int row, int column);
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x21b3
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 int decay_record(int row, int column, struct value_record far *record)
 {
     record->value -= record->value / 10;
     if (record->value <= 0)
-        remove_at(row, column);
+        unlink_and_recycle_record(row, column);
     return 1;
 }
+#endif
+#endif
 
 struct pointer_flags {
     char unused[0x0e];
@@ -207,6 +247,8 @@ struct pointer_flags {
     int extra;
 };
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x041d
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 3
 unsigned pointer_flag_mask(struct pointer_flags far *record)
 {
     unsigned answer;
@@ -222,3 +264,5 @@ unsigned pointer_flag_mask(struct pointer_flags far *record)
         answer |= 0x200;
     return answer;
 }
+#endif
+#endif

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Focused-actor update recovered from MAJIK.EXE. */
 
 struct update_record {
@@ -17,13 +18,15 @@ struct shared_actor_state {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state shared_actor_state;
+#define shared_actor_state \
+    (*(struct shared_actor_state far *)QMAJIK_GAME_DATA_BASE)
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void apply_update_values(int two, int minus_one, int value,
                                 int minus_one2, int first, int second);
-extern int actor_minimum_value(struct actor_record far *actor);
+#endif
+extern int actor_minimum_value();
 extern int random_below(int limit);
-extern void connect_actor_update(struct actor_record far *actor,
-                                 struct update_record far *record);
+extern int remove_actor_effect_chain();
 
 int update_focused_actor(struct update_record far *record,
                          int first, int second)
@@ -33,7 +36,7 @@ int update_focused_actor(struct update_record far *record,
         shared_actor_state.focus->accumulated_value +=
             actor_minimum_value(shared_actor_state.focus);
         if (random_below(0x14) < 5)
-            connect_actor_update(shared_actor_state.focus, record);
+            remove_actor_effect_chain(shared_actor_state.focus, record);
     }
     return 1;
 }

@@ -77,73 +77,73 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _viewdraw_column_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 226,
-          "target_name": "_viewdraw_column_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2467,
-          "meaning": "linker-selected reference to _viewdraw_column_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 233,
-          "target_name": "_viewdraw_column_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _viewdraw_row_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 240,
-          "target_name": "_viewdraw_row_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2443,
-          "meaning": "linker-selected reference to _viewdraw_row_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 247,
-          "target_name": "_viewdraw_row_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 5820,
-          "meaning": "linker-selected reference to _clear_viewdraw_cell",
+          "meaning": "linker-selected reference to _putimage",
           "mz_relocation": true,
           "public_offset": 251,
-          "target_name": "_clear_viewdraw_cell"
+          "target_name": "_putimage"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _viewdraw_column_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 262,
-          "target_name": "_viewdraw_column_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2467,
-          "meaning": "linker-selected reference to _viewdraw_column_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 269,
-          "target_name": "_viewdraw_column_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _viewdraw_row_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 276,
-          "target_name": "_viewdraw_row_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2443,
-          "meaning": "linker-selected reference to _viewdraw_row_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 283,
-          "target_name": "_viewdraw_row_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 4550,
-          "meaning": "linker-selected reference to _move_viewdraw_cursor",
+          "meaning": "linker-selected reference to _moveto",
           "mz_relocation": true,
           "public_offset": 287,
-          "target_name": "_move_viewdraw_cursor"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 96,
@@ -159,10 +159,10 @@
         },
         {
           "executable_value_le": 908397900,
-          "meaning": "linker-selected reference to _draw_viewdraw_glyph",
+          "meaning": "linker-selected reference to _draw_game_text",
           "mz_relocation": true,
           "public_offset": 308,
-          "target_name": "_draw_viewdraw_glyph"
+          "target_name": "_draw_game_text"
         },
         {
           "executable_value_le": 297,
@@ -196,38 +196,38 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _viewdraw_column_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 363,
-          "target_name": "_viewdraw_column_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2467,
-          "meaning": "linker-selected reference to _viewdraw_column_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 370,
-          "target_name": "_viewdraw_column_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _viewdraw_row_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 377,
-          "target_name": "_viewdraw_row_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2443,
-          "meaning": "linker-selected reference to _viewdraw_row_scale",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 384,
-          "target_name": "_viewdraw_row_scale"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 5820,
-          "meaning": "linker-selected reference to _clear_viewdraw_cell",
+          "meaning": "linker-selected reference to _putimage",
           "mz_relocation": true,
           "public_offset": 388,
-          "target_name": "_clear_viewdraw_cell"
+          "target_name": "_putimage"
         },
         {
           "executable_value_le": 12,
@@ -267,10 +267,10 @@
         },
         {
           "executable_value_le": 908398413,
-          "meaning": "linker-selected reference to _finish_viewdraw",
+          "meaning": "linker-selected reference to _draw_layered_viewport_border",
           "mz_relocation": true,
           "public_offset": 446,
-          "target_name": "_finish_viewdraw"
+          "target_name": "_draw_layered_viewport_border"
         }
       ],
       "image_offset": 23014,

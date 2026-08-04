@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Probabilistic actor transformation recovered from MAJIK.EXE. */
 
 struct transformation_stats {
@@ -39,26 +40,19 @@ struct transformation_shared_state {
     struct transformation_actor far *current_actor;
 };
 
-extern struct transformation_shared_state shared_transformation_state;
-extern char far transformation_message_buffer[];
-extern struct transformation_record far *find_transformation_record(
-    void far *records, int kind);
-extern int random_transformation_below(int limit);
-extern long transformation_position_difference(int first_row,
-                                               int first_column,
-                                               int second_row,
-                                               int second_column);
-extern char far *transformation_actor_name(
-    struct transformation_actor far *actor);
-extern void format_transformation_message(char far *buffer,
-                                          char far *format,
-                                          char far *name);
-extern void display_transformation_message(char far *message);
-extern void add_transformation_effect(struct transformation_actor far *actor,
-                                      int kind, int first, int amount,
-                                      int second, int third);
-extern void refresh_transformed_actor(struct transformation_actor far *actor,
-                                      int mode);
+#define shared_transformation_state \
+    (*(struct transformation_shared_state *)QMAJIK_GAME_DATA_BASE)
+extern char far shared_message_buffer[];
+#define transformation_message_buffer shared_message_buffer
+extern void far *find_record_by_key_8(void far *records, int kind);
+extern int random_below(int limit);
+extern long find_visible_actor(int first_row, int first_column,
+                               int second_row, int second_column);
+extern char far *describe_related_owner();
+extern int sprintf();
+extern int write_message_line();
+extern void create_at_head_8();
+extern void select_record_mode();
 
 char transformation_format[] =
     "the %s gets hairier, faster and stronger!";
@@ -71,35 +65,36 @@ int transform_random_actors(void)
     if (shared_transformation_state.transformation_chance >= 10) {
         actor = shared_transformation_state.actor_head;
         while (actor != 0) {
-            if (((record = find_transformation_record(actor->records, 0x1c))
+            if (((record = (struct transformation_record far *)
+                     find_record_by_key_8(actor->records, 0x1c))
                      == 0 || record->amount != 0x1b) &&
                 (actor->state == 0 || actor->state == 2 ||
                  actor->state == 13 || actor->state == 14) &&
                 shared_transformation_state.current_actor != actor &&
-                random_transformation_below(100) <=
+                random_below(100) <=
                     shared_transformation_state.transformation_chance) {
-                if (transformation_position_difference(
+                if (find_visible_actor(
                         shared_transformation_state.current_actor->row,
                         shared_transformation_state.current_actor->column,
                         actor->row, actor->column) != 0L) {
-                    format_transformation_message(
+                    sprintf(
                         transformation_message_buffer,
                         transformation_format,
-                        transformation_actor_name(actor));
-                    display_transformation_message(
+                        describe_related_owner(actor));
+                    write_message_line(
                         transformation_message_buffer);
                 }
 
                 actor->appearance = 0x61;
-                add_transformation_effect(actor, 0x1c, 0, 0x1b, 0, 0);
-                add_transformation_effect(actor, 0x9c, 0, 1, 0, 0);
+                create_at_head_8(actor, 0x1c, 0, 0x1b, 0, 0);
+                create_at_head_8(actor, 0x9c, 0, 1, 0, 0);
                 actor->stats->speed = actor->stats->speed / 3 + 1;
                 actor->stats->agility = actor->stats->agility << 1;
                 actor->stats->strength = actor->stats->strength << 1;
                 actor->stats->endurance = actor->stats->endurance << 1;
                 actor->controller =
                     shared_transformation_state.current_actor;
-                refresh_transformed_actor(actor, 1);
+                select_record_mode(actor, 1);
             }
             actor = actor->next;
         }

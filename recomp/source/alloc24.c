@@ -17,14 +17,12 @@ struct record_24 {
     int value_22;
 };
 
+#ifndef QMAJIK_C337_STATE_DEFINED
 struct record_24 far *record_24_free_head;
 int record_24_free_count;
 int record_24_allocated_count;
-char record_24_allocation_message[] = "record allocation failed";
-
-extern void replenish_record_24(void);
-extern void far *allocate_memory(unsigned bytes);
-extern void allocation_failure(char far *message);
+#endif
+char record_24_allocation_message[] = "get_item1";
 
 struct record_24 far *allocate_record_24(void)
 {
@@ -32,7 +30,7 @@ struct record_24 far *allocate_record_24(void)
     struct record_24 far *record;
 
     if (record_24_free_head == 0) {
-        replenish_record_24();
+        sweep_unreferenced_ref18();
         if (record_24_free_head == 0)
             goto allocate;
     }
@@ -43,9 +41,9 @@ struct record_24 far *allocate_record_24(void)
     --record_24_free_count;
     goto initialize;
 allocate:
-    result = (struct record_24 far *)allocate_memory(sizeof(struct record_24));
+    result = (struct record_24 far *)allocate_from_pool(sizeof(struct record_24));
     if (result == 0)
-        allocation_failure(record_24_allocation_message);
+        report_cell_group_failure(record_24_allocation_message);
     else
         ++record_24_allocated_count;
 initialize:

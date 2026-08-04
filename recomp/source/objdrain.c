@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Positioned-object vitality action recovered from MAJIK.EXE. */
 
 struct actor_status {
@@ -38,17 +39,21 @@ struct shared_map_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_map_state_record shared_map_state;
-extern struct actor_record far * far *actor_table;
-extern void display_message(char far *message);
-extern int random_actor_damage(int first, int second, int limit);
-extern void remove_actor(struct actor_record far *actor);
-extern void apply_followup_effect(struct actor_record far *actor,
-                                  struct source_effect far *source);
+#define shared_map_state \
+    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char actor_detach_error;
+#define actor_table \
+    (*(struct actor_record far * far * far *)(&actor_detach_error + 4U))
+extern int write_message_line();
+extern int add_random_rolls(int first, int second, int limit);
+extern void far *destroy_actor();
+extern int apply_poison_damage();
 
-char object_missing_message[] = "nothing is there";
-char object_self_message[] = "you are struck";
-char object_other_message[] = "the target is struck";
+#ifndef QMAJIK_NATIVE_DATA_STAT
+char object_missing_message[] = "sd1";
+char object_self_message[] = "you ate the spoiled food!";
+char object_other_message[] = "it ate the spoiled food!";
+#endif
 
 int drain_positioned_actor(struct position_record far *position,
                            struct source_effect far *source)
@@ -59,20 +64,20 @@ int drain_positioned_actor(struct position_record far *position,
         shared_map_state.map_cells[position->row][position->column]
             .actor_index];
     if (actor == 0) {
-        display_message(object_missing_message);
+        write_message_line(object_missing_message);
         return 0;
     }
     if (shared_map_state.current_actor == actor)
-        display_message(object_self_message);
+        write_message_line(object_self_message);
     else
-        display_message(object_other_message);
+        write_message_line(object_other_message);
 
-    actor->status->vitality -= random_actor_damage(1, 1, 10);
+    actor->status->vitality -= add_random_rolls(1, 1, 10);
     if (actor->status->vitality < 0) {
-        remove_actor(actor);
+        destroy_actor(actor);
         return 1;
     }
     if (source->amount > actor->resistance)
-        apply_followup_effect(actor, source);
+        apply_poison_damage(actor, source);
     return 0;
 }

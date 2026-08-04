@@ -17,17 +17,17 @@
         },
         {
           "executable_value_le": 218173818,
-          "meaning": "linker-selected reference to _create_actor_effect",
+          "meaning": "linker-selected reference to _add_actor_record",
           "mz_relocation": true,
           "public_offset": 51,
-          "target_name": "_create_actor_effect"
+          "target_name": "_add_actor_record"
         },
         {
           "executable_value_le": 69019358,
-          "meaning": "linker-selected reference to _queue_actor_effect",
+          "meaning": "linker-selected reference to _create_event_record",
           "mz_relocation": true,
           "public_offset": 94,
-          "target_name": "_queue_actor_effect"
+          "target_name": "_create_event_record"
         }
       ],
       "image_offset": 183785,

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Cell-applied silence effect recovered from MAJIK.EXE. */
 
 struct map_cell {
@@ -42,19 +43,21 @@ struct shared_record_tables {
     struct record_slot far *effect_slots;
 };
 
-extern struct shared_map_state_record shared_map_state;
-extern struct shared_record_tables shared_record_tables;
-extern struct effect_record far *find_record_by_key_8(
-    struct effect_record far *record, int kind);
-extern struct effect_record far *create_word_record(
-    int kind, int zero, int value, int mask, int flags);
-extern void insert_record_at_cell(int row, int column,
-                                  struct effect_record far *record);
-extern void display_message(char far *message);
-extern int select_record_mode(struct actor_record far *actor, int mode);
+#define shared_map_state \
+    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char actor_detach_error;
+#define shared_record_tables \
+    (*(struct shared_record_tables far *)(&actor_detach_error - 10U))
+extern void far *find_record_by_key_8();
+extern void far *create_word_record();
+extern void add_node_chain_to_cell();
+extern int write_message_line();
+extern int select_record_mode();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char silenced_message[] = "you are silenced!";
 char muffled_spell_message[] = "the spellcast is muffled!";
+#endif
 
 int apply_cell_silence(struct source_record far *source,
                        int row, int column)
@@ -71,16 +74,16 @@ int apply_cell_silence(struct source_record far *source,
         return 1;
 
     effect = create_word_record(0x98, 0, source->value, 0, 0);
-    insert_record_at_cell(row, column, effect);
+    add_node_chain_to_cell(row, column, effect);
 
     actor = (struct actor_record far *)
         shared_record_tables.actor_slots[
             shared_map_state.map_cells[row][column].actor_index].record;
     if (actor != 0 && actor == shared_map_state.current_actor) {
-        display_message(silenced_message);
+        write_message_line(silenced_message);
         if ((actor->modes & 4) != 0) {
             select_record_mode(actor, 1);
-            display_message(muffled_spell_message);
+            write_message_line(muffled_spell_message);
         }
     }
     return 1;

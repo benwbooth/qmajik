@@ -1,7 +1,8 @@
+#include "gstate.h"
 /* Small action and selection routines recovered from MAJIK.EXE. */
 
-extern void select_runtime_mode(int mode);
-extern void show_text(char far *text);
+extern int play_sound_effect();
+extern int write_message_line();
 
 struct compact_position {
     char unused[0x0d];
@@ -9,50 +10,61 @@ struct compact_position {
     unsigned char column;
 };
 
-extern void apply_position(int row, int column, void far *owner);
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x1721
+extern int place_map_object();
+#endif
 extern int visit_chained_owner_actions(void far *owner, int wanted_kind);
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x1721
 int apply_mode_four_action(void far *owner,
                            struct compact_position far *position)
 {
-    select_runtime_mode(4);
-    apply_position(position->row, position->column, owner);
+    play_sound_effect(4);
+    place_map_object(position->row, position->column, owner);
     visit_chained_owner_actions(owner, 0x419);
     return 0;
 }
+#endif
 
-char message_0034[] = "";
-char message_0233[] = "";
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x254c
+char message_0034[] = "it welds itself on, you are cursed!";
+#endif
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x2f51
+char message_0233[] = "you are still stuck in the web";
+#endif
 
-extern void far * far selected_record;
-extern void far * far active_record;
+#define selected_record \
+    (*(void far * volatile far *)(QMAJIK_GAME_DATA_BASE + 309U))
+#define active_record \
+    (*(void far * volatile far *)(QMAJIK_GAME_DATA_BASE + 323U))
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x254c
 int show_if_selected_record(void)
 {
-    select_runtime_mode(0x13);
+    play_sound_effect(0x13);
     if (selected_record == active_record)
-        show_text(message_0034);
+        write_message_line(message_0034);
     return 0;
 }
+#endif
 
 struct accumulated_value {
     char unused[0x24];
     int value;
 };
 
-extern int calculate_record_value(struct accumulated_value far *record);
-
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x2f51
 int update_active_record_value(struct accumulated_value far *record)
 {
     if (active_record == record)
-        show_text(message_0233);
-    record->value += calculate_record_value(record);
+        write_message_line(message_0233);
+    record->value += actor_minimum_value(record);
     return 1;
 }
+#endif
 
-extern int random_below(int upper);
-extern int apply_random_action(int first, int second, int action);
-
+extern int random_below();
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x2844
 int choose_random_action(int first, int second)
 {
     register int action;
@@ -61,10 +73,14 @@ int choose_random_action(int first, int second)
         return 0;
     do {
     } while ((action = random_below(9)) == 5);
-    return apply_random_action(first, second, action);
+    return try_actor_direction_fallbacks(first, second, action);
 }
+#endif
 
-char message_04d7[] = "";
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x21b3
+#ifndef QMAJIK_NATIVE_DATA_STAT
+char message_04d7[] = "you feel protected";
+#endif
 
 struct selected_actor_record {
     char unused[0x2f];
@@ -76,7 +92,9 @@ struct threshold_value_record {
     int value;
 };
 
-extern struct selected_actor_record far * far selected_actor;
+#define selected_actor \
+    (*(struct selected_actor_record far * far *) \
+      (QMAJIK_GAME_DATA_BASE + 309U))
 
 int add_high_level_value(void far *candidate,
                          struct threshold_value_record far *record,
@@ -84,7 +102,7 @@ int add_high_level_value(void far *candidate,
 {
     if (selected_actor->level >= 6) {
         if (active_record == candidate)
-            show_text(message_04d7);
+            write_message_line(message_04d7);
         return record->value + value;
     }
     return value;
@@ -96,8 +114,12 @@ int add_low_level_value(void far *candidate,
 {
     if (selected_actor->level <= 3) {
         if (active_record == candidate)
-            show_text(message_04d7);
+            write_message_line(message_04d7);
         return record->value + value;
     }
     return value;
 }
+#endif
+
+#undef active_record
+#undef selected_record

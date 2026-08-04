@@ -24,31 +24,31 @@
         },
         {
           "executable_value_le": 735453846,
-          "meaning": "linker-selected reference to _theft_notice_threshold",
+          "meaning": "linker-selected reference to _total_actor_effect",
           "mz_relocation": true,
           "public_offset": 48,
-          "target_name": "_theft_notice_threshold"
+          "target_name": "_total_actor_effect"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 61,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 68,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 72,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 2459,
@@ -58,52 +58,52 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _show_theft_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 90,
-          "target_name": "_show_theft_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 99,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 106,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 110,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 113,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 120,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 127,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 2488,
@@ -113,115 +113,115 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _show_theft_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 137,
-          "target_name": "_show_theft_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 150,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 157,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 162,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 888733917,
-          "meaning": "linker-selected reference to _theft_is_possible",
+          "meaning": "linker-selected reference to _resolve_actor_attack",
           "mz_relocation": true,
           "public_offset": 165,
-          "target_name": "_theft_is_possible"
+          "target_name": "_resolve_actor_attack"
         },
         {
           "executable_value_le": 310063911,
-          "meaning": "linker-selected reference to _remove_stolen_item",
+          "meaning": "linker-selected reference to _unlink_actor_node",
           "mz_relocation": true,
           "public_offset": 212,
-          "target_name": "_remove_stolen_item"
+          "target_name": "_unlink_actor_node"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 226,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 233,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 238,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 310065461,
-          "meaning": "linker-selected reference to _give_stolen_item",
+          "meaning": "linker-selected reference to _insert_inventory_chain",
           "mz_relocation": true,
           "public_offset": 241,
-          "target_name": "_give_stolen_item"
+          "target_name": "_insert_inventory_chain"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 249,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 256,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 260,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 263,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 270,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 277,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 2510,
@@ -237,17 +237,17 @@
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _start_theft_message",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 295,
-          "target_name": "_start_theft_message"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 218170853,
-          "meaning": "linker-selected reference to _theft_item_name",
+          "meaning": "linker-selected reference to _format_item_display_name",
           "mz_relocation": true,
           "public_offset": 309,
-          "target_name": "_theft_item_name"
+          "target_name": "_format_item_display_name"
         },
         {
           "executable_value_le": 20239,
@@ -257,10 +257,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_theft_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 326,
-          "target_name": "_append_theft_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 20239,
@@ -270,73 +270,73 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _finish_theft_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 342,
-          "target_name": "_finish_theft_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 349,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 356,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 366,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 373,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69013800,
-          "meaning": "linker-selected reference to _theft_actor_can_see",
+          "meaning": "linker-selected reference to _path_reaches_coordinate",
           "mz_relocation": true,
           "public_offset": 389,
-          "target_name": "_theft_actor_can_see"
+          "target_name": "_path_reaches_coordinate"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 404,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 411,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 415,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 908399177,
-          "meaning": "linker-selected reference to _select_theft_mode",
+          "meaning": "linker-selected reference to _play_sound_effect",
           "mz_relocation": true,
           "public_offset": 432,
-          "target_name": "_select_theft_mode"
+          "target_name": "_play_sound_effect"
         },
         {
           "executable_value_le": 293,
@@ -352,38 +352,38 @@
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _start_theft_message",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 451,
-          "target_name": "_start_theft_message"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 459,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 466,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 471,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 256376927,
-          "meaning": "linker-selected reference to _theft_actor_name",
+          "meaning": "linker-selected reference to _describe_related_owner",
           "mz_relocation": true,
           "public_offset": 474,
-          "target_name": "_theft_actor_name"
+          "target_name": "_describe_related_owner"
         },
         {
           "executable_value_le": 20239,
@@ -393,10 +393,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_theft_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 491,
-          "target_name": "_append_theft_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 2522,
@@ -412,10 +412,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_theft_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 512,
-          "target_name": "_append_theft_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 20239,
@@ -425,150 +425,150 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _finish_theft_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 528,
-          "target_name": "_finish_theft_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 535,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 542,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 546,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 549,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 556,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 563,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 568,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 575,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 580,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 183832699,
-          "meaning": "linker-selected reference to _remove_thief_from_map",
+          "meaning": "linker-selected reference to _detach_actor_from_cell",
           "mz_relocation": true,
           "public_offset": 583,
-          "target_name": "_remove_thief_from_map"
+          "target_name": "_detach_actor_from_cell"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 590,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 597,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 602,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 183836531,
-          "meaning": "linker-selected reference to _place_thief",
+          "meaning": "linker-selected reference to _place_cell_payload",
           "mz_relocation": true,
           "public_offset": 609,
-          "target_name": "_place_thief"
+          "target_name": "_place_cell_payload"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 617,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 624,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 629,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _theft_progress_reward",
+          "meaning": "linker-selected reference to _actor_minimum_value",
           "mz_relocation": true,
           "public_offset": 632,
-          "target_name": "_theft_progress_reward"
+          "target_name": "_actor_minimum_value"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 639,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _theft_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 646,
-          "target_name": "_theft_shared"
+          "target_name": "_c041k1_data_prefix"
         }
       ],
       "image_offset": 175589,

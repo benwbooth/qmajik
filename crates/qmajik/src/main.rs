@@ -292,10 +292,7 @@ fn emulated_name(offset: u32) -> &'static str {
     }
 }
 
-fn report_split(
-    machine: &dos::Machine,
-    emulated_calls: &std::collections::BTreeMap<u32, u64>,
-) {
+fn report_split(machine: &dos::Machine, emulated_calls: &std::collections::BTreeMap<u32, u64>) {
     let ported_total: u64 = machine.ported_calls.values().map(|c| *c as u64).sum();
     let emulated_total: u64 = emulated_calls.values().sum();
     let all = ported_total + emulated_total;

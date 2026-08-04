@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Current-actor linked-target placement recovered from MAJIK.EXE. */
 
 struct linked_target {
@@ -25,10 +26,12 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern int target_has_property(struct linked_target far *target, int property);
-extern void place_linked_target(int row, int column,
-                                struct linked_target far *target);
+#ifndef QMAJIK_NAV_TRANSLATION_UNIT
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+#endif
+extern int visit_chained_owner_actions();
+extern int add_object_chain_to_cell();
 
 struct behavior_actor {
     char unused_00[8];
@@ -37,30 +40,25 @@ struct behavior_actor {
     void far *detect_target;
 };
 
-extern void far *find_first_by_primary_word(void far *records, int kind);
-extern int object_wander_random_direction(struct behavior_actor far *actor,
-                                          void far *record);
-extern void far *create_actor_behavior_record(
-    struct behavior_actor far *actor, int kind, int first, int second,
-    int secondary, int payload);
-extern void object_pursue_target_step(struct behavior_actor far *actor,
-                                     void far *record);
+extern int move_toward_linked_actor();
 
+#ifndef QMAJIK_OMIT_CONFUSED_WANDER
 int confused_wander_or_pursue_tick(struct behavior_actor far *actor,
                                    void far *record)
 {
-    if (find_first_by_primary_word(actor->records, 0x89) != 0)
-        return object_wander_random_direction(actor, record);
+    if (find_record_by_key_8(actor->records, 0x89) != 0)
+        return choose_random_action(actor, record);
 
     if (actor->detect_target != 0) {
-        record = create_actor_behavior_record(actor, 0x1a, 0, 0,
-                                              0x414, 0xa6);
-        object_pursue_target_step(actor, record);
+        record = create_at_head_8(actor, 0x1a, 0, 0, 0x414, 0xa6);
+        move_toward_linked_actor(actor, record);
         return 1;
     }
     return 0;
 }
+#endif
 
+#ifndef QMAJIK_OMIT_LINKED_TARGET
 int place_current_linked_target(struct actor_record far *actor)
 {
     struct linked_target far *target;
@@ -68,7 +66,7 @@ int place_current_linked_target(struct actor_record far *actor)
     if (shared_actor_state.current_actor == actor) {
         target = actor->targets->primary;
         if (target != 0) {
-            if (target_has_property(target, 0x3eb) == 0) {
+            if (visit_chained_owner_actions(target, 0x3eb) == 0) {
                 actor->targets->primary = 0;
                 if (actor->targets->secondary == target)
                     actor->targets->secondary = 0;
@@ -78,10 +76,10 @@ int place_current_linked_target(struct actor_record far *actor)
         }
         if (target == 0) {
             target = actor->targets->secondary;
-            if (target_has_property(target, 0x3eb) != 0)
+            if (visit_chained_owner_actions(target, 0x3eb) != 0)
                 return 0;
             if (actor->targets->secondary == actor->targets->tertiary) {
-                if (target_has_property(target, 0x3ea) != 0)
+                if (visit_chained_owner_actions(target, 0x3ea) != 0)
                     return 0;
                 actor->targets->tertiary = 0;
             }
@@ -90,9 +88,10 @@ int place_current_linked_target(struct actor_record far *actor)
         if (target != 0) {
             target->row = actor->row;
             target->column = actor->column;
-            target_has_property(target, 0x3ee);
-            place_linked_target(actor->row, actor->column, target);
+            visit_chained_owner_actions(target, 0x3ee);
+            add_object_chain_to_cell(actor->row, actor->column, target);
         }
     }
     return 0;
 }
+#endif

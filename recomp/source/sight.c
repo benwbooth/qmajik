@@ -1,3 +1,4 @@
+#include "gstate.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x20357 (25F8:24D7).
  *
@@ -8,6 +9,27 @@
  */
 
 #include "majik.h"
+
+extern unsigned char display_mode;
+#define hero \
+    (*(struct creature far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
+#define terrain_table \
+    (*(byte far * near *)(QMAJIK_GAME_DATA_BASE + 315U))
+#define view_top (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
+#define view_left (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
+#define step_across (*(int far *)(&display_mode + 26U))
+#define step_down (*(int far *)(&display_mode + 50U))
+#define wipe_image \
+    (*(void far * near *)(QMAJIK_GAME_DATA_BASE + 272U))
+#define parked_glyph (*(char far *)(QMAJIK_GAME_DATA_BASE + 96U))
+
+extern int evaluate_record_target();
+extern int calculate_cell_value(int row, int column);
+extern unsigned int map_cell_glyph(int row, int column);
+extern int position_is_in_view(int row, int column);
+extern void putimage(int x, int y, void far *image, int operation);
+extern int draw_game_text_at(int color, int x, int y, char far *text);
+extern int cell_transmits_sight(int row, int column);
 
 #define BLANK_CHAR 0x20
 #define WALL_CHAR  0xdb
@@ -30,8 +52,8 @@
 extern int __abs__(int value);
 
 #define WIPE_SQUARE()                                                       \
-    draw_clipped_image((row - view_top + 1) * step_across,                  \
-                       (column - view_left + 1) * step_down, wipe_image, 0)
+    putimage((row - view_top + 1) * step_across,                           \
+             (column - view_left + 1) * step_down, wipe_image, 0)
 
 #define KEEP_SQUARE_CURRENT()                                               \
     do {                                                                    \
@@ -40,13 +62,13 @@ extern int __abs__(int value);
             SQUARE[1] |= CHANGED_BIT;                                       \
         if (SQUARE[1] & CHANGED_BIT) {                                      \
             if (hidden) {                                                   \
-                glyph = glyph_at(row, column);                              \
-                if (within_view(row, column)) {                             \
+                glyph = map_cell_glyph(row, column);                        \
+                if (position_is_in_view(row, column)) {                     \
                     if (glyph != BLANK_CHAR) {                              \
                         parked_glyph = glyph;                               \
                         if (known != glyph) {                               \
                             WIPE_SQUARE();                                  \
-                            draw_map_square_at(                             \
+                            draw_game_text_at(                              \
                                 0, (row - view_top + 1) * step_across,       \
                                 (column - view_left + 1) * step_down,        \
                                 &parked_glyph);                              \
@@ -61,7 +83,7 @@ extern int __abs__(int value);
                     SQUARE[1] &= ~CHANGED_BIT;                              \
                 }                                                           \
             } else {                                                        \
-                if (within_view(row, column)) {                             \
+                if (position_is_in_view(row, column)) {                     \
                     if (known != WALL_CHAR)                                 \
                         WIPE_SQUARE();                                      \
                     SQUARE[1] &= ~CHANGED_BIT;                              \
@@ -74,7 +96,7 @@ extern int __abs__(int value);
         if (!hidden) {                                                      \
             known = SQUARE[0];                                              \
             if (known != BLANK_CHAR && known != WALL_CHAR &&                \
-                within_view(row, column)) {                                 \
+                position_is_in_view(row, column)) {                         \
                 SQUARE[0] = BLANK_CHAR;                                     \
                 WIPE_SQUARE();                                              \
             }                                                               \
@@ -104,11 +126,11 @@ int keep_sight_line_current(int row, int column,
         through_walls = 1;
     if (hero->other_flags & CANNOT_SEE)
         blind = 1;
-    notice_threshold = hero_stealth(hero);
+    notice_threshold = evaluate_record_target(hero);
     notice_threshold = 100 - notice_threshold;
 
     hidden = 0;
-    if (noticing_roll(row, column) > notice_threshold && !blind)
+    if (calculate_cell_value(row, column) > notice_threshold && !blind)
         hidden = 1;
     KEEP_SQUARE_CURRENT();
 
@@ -155,10 +177,10 @@ int keep_sight_line_current(int row, int column,
         }
 
         hidden = 0;
-        if (noticing_roll(row, column) > notice_threshold && !blind)
+        if (calculate_cell_value(row, column) > notice_threshold && !blind)
             hidden = 1;
         KEEP_SQUARE_CURRENT();
-        if (!through_walls && !sight_blocked_at(row, column))
+        if (!through_walls && !cell_transmits_sight(row, column))
             break;
         across = ring_row - row;
         down = ring_column - column;

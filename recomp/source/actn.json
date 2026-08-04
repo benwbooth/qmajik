@@ -40,7 +40,7 @@
           "meaning": "linker-selected reference to _read_and_route_key",
           "mz_relocation": true,
           "public_offset": 35,
-          "target_name": "_read_and_route_key"
+          "target_name": "_read_and_echo_key"
         },
         {
           "executable_value_le": 388056086,

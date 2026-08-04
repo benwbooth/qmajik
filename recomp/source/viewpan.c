@@ -14,6 +14,15 @@ struct viewport_definition {
     unsigned char column;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define viewport_column_span (*(int near *)QMAJIK_ND000_ADDRESS(12))
+#define viewport_row_span (*(int near *)QMAJIK_ND000_ADDRESS(14))
+#define viewport_cells (*(viewport_row_cells far * near *)QMAJIK_ND000_ADDRESS(264))
+#define viewport_row (*(int near *)QMAJIK_ND000_ADDRESS(276))
+#define viewport_column (*(int near *)QMAJIK_ND000_ADDRESS(278))
+#define previous_viewport_row (*(int near *)QMAJIK_ND000_ADDRESS(297))
+#define previous_viewport_column (*(int near *)QMAJIK_ND000_ADDRESS(299))
+#else
 int viewport_column_span;
 int viewport_row_span;
 viewport_row_cells far *viewport_cells;
@@ -21,17 +30,18 @@ int viewport_row;
 int viewport_column;
 int previous_viewport_row;
 int previous_viewport_column;
+#endif
 
-extern struct viewport_definition far * far *viewport_definition_groups;
-extern int viewport_definition_is_remote(
-    struct viewport_definition far *definition);
+extern struct viewport_definition far * far *actor_groups_anchor;
+#ifdef QMAJIK_VIEW_TRANSLATION_UNIT
+#define clamp_viewport_column clamp_panel_row
+#define clamp_viewport_row clamp_panel_column
+#else
 extern int clamp_viewport_column(int column);
 extern int clamp_viewport_row(int row);
-extern void redraw_viewport(int row, int column, int mode);
-
-int adjust_scrolling_view(int row, int column,
-                          register int direction,
-                          register int margin)
+#endif
+int adjust_scrolling_view(int row, int column, register int direction,
+                          register int margin, unsigned char style)
 {
     int column_near_edge;
     int column_far_edge;
@@ -39,9 +49,9 @@ int adjust_scrolling_view(int row, int column,
     int row_near_edge;
     struct viewport_definition far *definition;
 
-    definition = viewport_definition_groups[
+    definition = actor_groups_anchor[
         viewport_cells[row][column].definition_group];
-    if (viewport_definition_is_remote(definition) == 0) {
+    if (record_is_in_view(definition) == 0) {
         viewport_row = definition->row - 12;
         viewport_column = definition->column - 8;
         viewport_column = clamp_viewport_column(viewport_column);
@@ -93,7 +103,7 @@ int adjust_scrolling_view(int row, int column,
         viewport_row = clamp_viewport_row(viewport_row);
         if (previous_viewport_row != viewport_row) {
 redraw:
-            redraw_viewport(viewport_row, viewport_column, 0);
+            redraw_map_viewport(viewport_row, viewport_column, 0);
             return 1;
         }
     }

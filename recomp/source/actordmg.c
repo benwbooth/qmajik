@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Probabilistic actor-resource damage recovered from MAJIK.EXE. */
 
 struct actor_resource {
@@ -24,15 +25,16 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern int random_below(int limit);
-extern void prepare_actor_event(int event);
-extern int actor_damage_reduction(struct actor_record far *actor, int kind);
-extern void remove_defeated_actor(struct actor_record far *actor);
-extern void display_message(char far *message);
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern int random_below();
+extern int play_sound_effect();
+extern int count_effect_amount();
+extern void far * destroy_actor();
+extern int write_message_line();
 
-char actor_damage_message[] = "you resist some damage";
-char actor_resource_message[] = "you are badly hurt";
+char actor_damage_message[] = "you are on fire";
+char actor_resource_message[] = "you are burned";
 
 int apply_probabilistic_actor_damage(struct actor_record far *actor,
                                      struct damage_effect far *effect)
@@ -46,11 +48,11 @@ int apply_probabilistic_actor_damage(struct actor_record far *actor,
         return 1;
     if (random_below(2) - 1) {
         amount = effect->amount;
-        prepare_actor_event(12);
+        play_sound_effect(12);
         if (shared_actor_state.current_actor == actor && random_below(10) < 4)
-            display_message(actor_damage_message);
+            write_message_line(actor_damage_message);
 
-        reduction = actor_damage_reduction(actor, 9);
+        reduction = count_effect_amount(actor, 9);
         if (shared_actor_state.current_actor != actor)
             reduction *= 3;
         reduction = reduction > 90 ? 90 : reduction;
@@ -60,10 +62,10 @@ int apply_probabilistic_actor_damage(struct actor_record far *actor,
         if (random_below(10) < 6) {
             actor->resource->value -= amount;
             if (shared_actor_state.current_actor == actor)
-                display_message(actor_resource_message);
+                write_message_line(actor_resource_message);
         }
         if (actor->resource->value < 0) {
-            remove_defeated_actor(actor);
+            destroy_actor(actor);
             return 1;
         }
     }

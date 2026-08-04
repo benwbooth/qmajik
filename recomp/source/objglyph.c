@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Object-driven map glyph refresh recovered from MAJIK.EXE. */
 
 struct glyph_record {
@@ -62,19 +63,29 @@ struct glyph_screen_state {
     unsigned int column_scale;
 };
 
-extern struct glyph_shared_state glyph_shared;
-extern struct glyph_screen_state glyph_screen;
-extern struct glyph_object far * far *glyph_object_groups;
-extern struct glyph_variant far * far glyph_variant_groups[];
-extern struct glyph_variant excluded_glyph_one;
-extern struct glyph_variant excluded_glyph_two;
-extern struct glyph_variant excluded_glyph_three;
-extern struct glyph_variant excluded_glyph_four;
-extern int glyph_position_is_visible(int row, int column);
-extern void prepare_glyph_output(unsigned int glyph, int row, int column);
-extern void draw_glyph_output(int context, unsigned int row_pixel,
-                              unsigned int column_pixel,
-                              unsigned char far *glyph);
+#define glyph_shared \
+    (*(struct glyph_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char display_mode;
+#define glyph_screen \
+    (*(struct glyph_screen_state far *) \
+      ((unsigned char far *)&display_mode - 2417U))
+extern unsigned char actor_detach_error;
+#define glyph_object_groups \
+    (*(struct glyph_object far * far * far *)&actor_detach_error)
+extern unsigned char nd003a;
+#define glyph_variant_groups \
+    ((struct glyph_variant far * far *)(&nd003a + 16765U))
+#define excluded_glyph_one \
+    (*(struct glyph_variant far *)(&nd003a + 16622U))
+#define excluded_glyph_two \
+    (*(struct glyph_variant far *)(&nd003a + 16633U))
+#define excluded_glyph_three \
+    (*(struct glyph_variant far *)(&nd003a + 16644U))
+#define excluded_glyph_four \
+    (*(struct glyph_variant far *)(&nd003a + 16743U))
+extern int position_is_in_view();
+extern int blink_map_position();
+extern int draw_game_text_at();
 
 int refresh_object_glyph(int unused_first, int unused_second,
                          int row_argument, int column_argument)
@@ -106,12 +117,12 @@ int refresh_object_glyph(int unused_first, int unused_second,
                         glyph_variant_groups[object->group]
                             [object->variant].glyph;
                     glyph_shared.display[row][column].flags |= 1;
-                    if (glyph_position_is_visible(row, column) != 0) {
+                    if (position_is_in_view(row, column) != 0) {
                         glyph_shared.output.bytes.low =
                             glyph_shared.display[row][column].glyph;
-                        prepare_glyph_output(glyph_shared.output.word,
+                        blink_map_position(glyph_shared.output.word,
                                              row, column);
-                        draw_glyph_output(
+                        draw_game_text_at(
                             glyph_screen.draw_context,
                             (row - glyph_shared.view_row + 1) *
                                 glyph_screen.row_scale,

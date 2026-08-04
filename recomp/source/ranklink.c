@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Rank-gated focus linking and visible notification recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -28,18 +29,21 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern struct effect_variant effect_variants[];
-extern char far *actor_name(struct actor_record far *actor);
-extern void format_actor_message(char far *buffer, char far *format,
-                                 char far *variant_name,
-                                 char far *actor_text);
-extern void display_message(char far *message);
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char type_data_tail;
+#define effect_variants \
+    ((struct effect_variant far *)(&type_data_tail - 4257U))
+extern char far *describe_related_owner();
+extern int sprintf();
+extern int write_message_line();
 extern int position_is_in_view(int row, int column);
 extern int place_map_glyph(unsigned char glyph, int row, int column);
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char rank_link_message[157];
-char rank_link_format[] = "the actor responds to the effect";
+char rank_link_format[] = "You detect the %s %s";
+#endif
 
 int apply_rank_gated_focus_link(struct actor_record far *actor,
                                 struct source_effect far *effect)
@@ -56,10 +60,10 @@ int apply_rank_gated_focus_link(struct actor_record far *actor,
         (effect->kind == 0x803b && actor->rank <= 3)) {
         if (shared_actor_state.focus_actor ==
             shared_actor_state.current_actor) {
-            format_actor_message(rank_link_message, rank_link_format,
+            sprintf(rank_link_message, rank_link_format,
                                  effect_variants[variant].name,
-                                 actor_name(actor));
-            display_message(rank_link_message);
+                                 describe_related_owner(actor));
+            write_message_line(rank_link_message);
             if (position_is_in_view(actor->row, actor->column) != 0)
                 place_map_glyph(0x2b, actor->row, actor->column);
         } else if (shared_actor_state.focus_actor->linked_actor == 0) {

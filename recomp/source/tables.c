@@ -1,3 +1,4 @@
+#ifndef QMAJIK_OMIT_TEXT_COUNT
 struct text_entry {
     char first;
     char rest[10];
@@ -18,7 +19,9 @@ int count_text_entries(int group)
     }
     return count;
 }
+#endif
 
+#ifndef QMAJIK_OMIT_LINK_COUNT
 struct flagged_link {
     struct flagged_link far *next;
     char unused[12];
@@ -39,7 +42,9 @@ int count_link_groups(struct flagged_link far *record)
     }
     return count;
 }
+#endif
 
+#ifndef QMAJIK_OMIT_LEVEL_COUNTS
 struct level_item {
     char unused[0x15];
     unsigned char level;
@@ -52,7 +57,11 @@ struct level_group {
     char unused[6];
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define level_groups (*(struct level_group near (*)[1])((unsigned char near *)&nd004 + 12612))
+#else
 struct level_group level_groups[1];
+#endif
 
 int count_level_items(int group, int level)
 {
@@ -78,7 +87,11 @@ struct id_kind {
     unsigned char level;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define id_kinds (*(struct id_kind near (*)[1])((unsigned char near *)&nd004))
+#else
 struct id_kind id_kinds[1];
+#endif
 
 int count_level_ids(struct id_container far *container, int level)
 {
@@ -95,3 +108,4 @@ int count_level_ids(struct id_container far *container, int level)
     }
     return count;
 }
+#endif

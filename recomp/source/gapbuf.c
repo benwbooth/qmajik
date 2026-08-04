@@ -1,9 +1,11 @@
 /* Unnamed text padding and graphics-buffer allocation recovered from MAJIK.EXE. */
 
+#ifndef QMAJIK_M34_STATE_DEFINED
 void far *unnamed_buffer;
 unsigned int unnamed_buffer_size;
 void far *unnamed_buffer_cursor;
 int unnamed_buffer_ready;
+#endif
 
 extern void far * far farmalloc(unsigned long bytes);
 extern int far report_cell_group_failure(char far *name);

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Keyed actor-selection menu recovered from MAJIK.EXE. */
 
 struct selection_actor {
@@ -19,34 +20,58 @@ struct selection_definition {
     char unused_09[24];
 };
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define selection_count (*(int near *)((unsigned char near *)&nd005 + 3780))
+#define selection_labels \
+    (*(char far * near (*)[1])((unsigned char near *)&nd005 + 3570))
+#define selection_entries \
+    (*(struct selection_entry near (*)[1])((unsigned char near *)&nd005 + 178))
+#else
 int selection_count;
 char far *selection_labels[1];
 struct selection_entry selection_entries[1];
-extern struct selection_definition far selection_definitions[];
-extern int far selection_x;
-extern int far selection_y_base;
-extern int far selection_y_step;
-extern int far selection_color;
-extern char far selection_key_echo;
-extern char far selection_message[];
+#endif
+extern unsigned char display_mode;
+extern unsigned char type_data_tail;
+extern char far shared_message_buffer[];
+#define selection_definitions \
+    ((struct selection_definition far *)(&type_data_tail - 4257U))
+#define selection_x (*(int far *)(&display_mode + 26U))
+#define selection_color (*(int far *)(&display_mode + 44U))
+#define selection_y_base (*(int far *)(&display_mode + 50U))
+#define selection_y_step (*(int far *)(&display_mode + 56U))
+#define selection_key_echo \
+    (*(char far *)(QMAJIK_GAME_DATA_BASE + 96U))
+#define selection_message shared_message_buffer
 
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
-extern void display_selection_message(char far *message);
-extern int read_selection_key(void);
-extern int draw_game_text(int color, char far *text);
+extern int strcpy(char far *destination, char far *source);
+extern int strcat(char far *destination, char far *source);
+extern int write_message_line(char far *message);
+extern int read_key_code(void);
+extern int draw_game_text();
+#ifndef QMAJIK_MENU_TRANSLATION_UNIT
 extern void begin_selection_page(int limit);
 extern void prepare_selection_page(int limit);
 extern void finish_selection_page(int limit);
-extern void position_selection_text(int x, int y);
-extern int format_selection_text(char far *destination,
+#endif
+
+extern int moveto(int x, int y);
+extern int sprintf(char far *destination,
                                  char far *format, ...);
 
-char selection_open[1] = {0};
-char selection_separator[1] = {0};
-char selection_close[1] = {0};
-char selection_entry_format[1] = {0};
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define selection_open ((char near *)&nd005 + 5085)
+#define selection_separator ((char near *)&nd005 + 5088)
+#define selection_close ((char near *)&nd005 + 5142)
+#define selection_entry_format ((char near *)&nd005 + 5101)
+#define selection_detail_format ((char near *)&nd005 + 5150)
+#else
+char selection_open[] = " [";
+char selection_separator[] = " - ";
+char selection_close[] = " ? esc]";
+char selection_entry_format[] = "%s";
 char selection_detail_format[1] = {0};
+#endif
 
 struct selection_actor far *select_actor_from_menu(
     char far *prompt, int show_details)
@@ -62,15 +87,15 @@ struct selection_actor far *select_actor_from_menu(
     if (selection_count == 0)
         return 0;
 
-    copy_text(selection_message, prompt);
-    append_text(selection_message, selection_open);
-    append_text(selection_message, selection_labels[0]);
-    append_text(selection_message, selection_separator);
-    append_text(selection_message,
+    strcpy(selection_message, prompt);
+    strcat(selection_message, selection_open);
+    strcat(selection_message, selection_labels[0]);
+    strcat(selection_message, selection_separator);
+    strcat(selection_message,
                 selection_labels[selection_count - 1]);
-    append_text(selection_message, selection_close);
-    display_selection_message(selection_message);
-    key = read_selection_key();
+    strcat(selection_message, selection_close);
+    write_message_line(selection_message);
+    key = read_key_code();
     selection_key_echo = key;
     draw_game_text(selection_color, &selection_key_echo);
     page_limit = selection_count > 15 ? 16 : selection_count + 1;
@@ -81,11 +106,11 @@ struct selection_actor far *select_actor_from_menu(
         displayed = 1;
 
         for (index = 0; index < selection_count; ++index) {
-            position_selection_text(
+            moveto(
                 selection_x,
                 selection_y_base +
                     (selection_y_step / 2 + 5) * (index + 1));
-            format_selection_text(
+            sprintf(
                 selection_message, selection_entry_format,
                 (char far *)&selection_entries[index]);
             draw_game_text(selection_color, selection_message);
@@ -94,7 +119,7 @@ struct selection_actor far *select_actor_from_menu(
                 result = selection_entries[index].actor;
                 if ((result->kind & 0x8000) != 0) {
                     if (show_details != 0) {
-                        format_selection_text(
+                        sprintf(
                             selection_message, selection_detail_format,
                             selection_definitions[
                                 result->kind & 0x7fff]
@@ -103,7 +128,7 @@ struct selection_actor far *select_actor_from_menu(
                                 result->kind & 0x7fff]
                                 .marker);
                     } else {
-                        format_selection_text(
+                        sprintf(
                             selection_message, selection_entry_format,
                             selection_definitions[
                                 result->kind & 0x7fff]
@@ -114,15 +139,15 @@ struct selection_actor far *select_actor_from_menu(
             }
         }
 
-        copy_text(selection_message, prompt);
-        append_text(selection_message, selection_open);
-        append_text(selection_message, selection_labels[0]);
-        append_text(selection_message, selection_separator);
-        append_text(selection_message,
+        strcpy(selection_message, prompt);
+        strcat(selection_message, selection_open);
+        strcat(selection_message, selection_labels[0]);
+        strcat(selection_message, selection_separator);
+        strcat(selection_message,
                     selection_labels[selection_count - 1]);
-        append_text(selection_message, selection_close);
-        display_selection_message(selection_message);
-        key = read_selection_key();
+        strcat(selection_message, selection_close);
+        write_message_line(selection_message);
+        key = read_key_code();
         selection_key_echo = key;
         draw_game_text(selection_color, &selection_key_echo);
     }
@@ -139,3 +164,23 @@ struct selection_actor far *select_actor_from_menu(
         finish_selection_page(page_limit);
     return result;
 }
+
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#undef selection_detail_format
+#undef selection_entry_format
+#undef selection_close
+#undef selection_separator
+#undef selection_open
+#undef selection_entries
+#undef selection_labels
+#undef selection_count
+#endif
+
+
+#undef selection_message
+#undef selection_key_echo
+#undef selection_y_step
+#undef selection_y_base
+#undef selection_color
+#undef selection_x
+#undef selection_definitions

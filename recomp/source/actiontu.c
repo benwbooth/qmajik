@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Uppercase-T take-off-equipment action recovered from MAJIK.EXE. */
 
 struct takeoff_record {
@@ -55,38 +56,49 @@ struct takeoff_definition {
     struct takeoff_type far *types;
 };
 
-extern struct takeoff_type far * far definition_groups[];
-extern struct takeoff_shared_state special_shared;
+extern unsigned char nd003a;
+extern char far shared_message_buffer[];
+#define definition_groups \
+    ((struct takeoff_type far * far *)(&nd003a + 16765U))
+#define special_shared \
+    (*(struct takeoff_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define message_buffer shared_message_buffer
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define menu_list_count (*(int near *)((unsigned char near *)&nd005 + 3780))
+#define action_blocked_message \
+    (*(char far * near *)((unsigned char near *)&nd005 + 20))
+#define action_nothing_selected_message \
+    (*(char far * near *)((unsigned char near *)&nd005 + 16))
+#else
 int menu_list_count;
 char far *action_blocked_message;
 char far *action_nothing_selected_message;
-extern char far message_buffer[];
-
+#endif
 extern int clear_screen_entries(void);
-extern int draw_actor_inventory(struct takeoff_actor far *actor,
-                                unsigned int display_mask);
-extern struct takeoff_item far *select_menu_list_record(
-    char far *prompt, int silent);
+extern int draw_actor_inventory();
+extern void far *select_menu_list_record();
 extern int write_message_line(char far *text);
-extern struct takeoff_record far *find_record_by_key_8(
-    struct takeoff_record far *records, int kind);
+extern void far *find_record_by_key_8();
 extern int show_generic_fatal_message(int first, int second);
-extern int visit_chained_owner_actions(struct takeoff_item far *item,
-                                       int wanted_kind);
-extern int visit_action_nodes(struct takeoff_record far *records,
-                              int wanted_kind, void far *context);
-extern int insert_inventory_chain(struct takeoff_actor far *actor,
-                                  struct takeoff_item far *item);
-extern int play_sound_effect(int effect);
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
-extern char far *format_item_display_name(struct takeoff_item far *item);
-extern int actor_minimum_value(struct takeoff_actor far *actor);
+extern int visit_chained_owner_actions();
+extern int visit_action_nodes();
+extern int insert_inventory_chain();
+extern int play_sound_effect();
+extern int strcpy();
+extern int strcat();
+extern char far *format_item_display_name();
+extern int actor_minimum_value();
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define takeoff_prompt ((char near *)&nd005 + 5951)
+#define takeoff_hands_first ((char near *)&nd005 + 5966)
+#define takeoff_prefix ((char near *)&nd005 + 6004)
+#else
 static char takeoff_prompt[] = "Take off what?";
 static char takeoff_hands_first[] =
     "(P)ut things in your hand in the pack";
 static char takeoff_prefix[] = "You take off the";
+#endif
 
 int action_t_upper(struct takeoff_actor far *actor)
 {
@@ -174,11 +186,24 @@ selected_item:
     visit_chained_owner_actions(selected, 0x3f0);
     insert_inventory_chain(actor, selected);
     play_sound_effect(0);
-    copy_text(message_buffer, takeoff_prefix);
-    append_text(message_buffer, format_item_display_name(selected));
+    strcpy(message_buffer, takeoff_prefix);
+    strcat(message_buffer, format_item_display_name(selected));
     write_message_line(message_buffer);
 
 finished:
     actor->action_count += actor_minimum_value(actor);
     return 1;
 }
+
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#undef takeoff_prefix
+#undef takeoff_hands_first
+#undef takeoff_prompt
+#undef action_nothing_selected_message
+#undef action_blocked_message
+#undef menu_list_count
+#endif
+
+#undef message_buffer
+#undef special_shared
+#undef definition_groups

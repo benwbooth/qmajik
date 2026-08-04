@@ -34,18 +34,33 @@ struct handslot_route {
     int fallback;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define menu_list_count (*(int near *)((unsigned char near *)&nd005 + 3780))
+#define handslot_enabled \
+    (*(int near (*)[16])((unsigned char near *)&nd005 + 26))
+#define handslot_suffixes \
+    (*(char far * near (*)[16])((unsigned char near *)&nd005 + 114))
+#define handslot_routes \
+    (*(struct handslot_route near (*)[10])((unsigned char near *)&nd005 + 58))
+#else
 static int menu_list_count;
 static int handslot_enabled[16];
 static char far *handslot_suffixes[16];
 static struct handslot_route handslot_routes[10];
+#endif
 
-extern struct handslot_definition far * far definition_groups[];
+extern unsigned char nd003a;
+#define definition_groups \
+    ((struct handslot_definition far * far *)(&nd003a + 16765U))
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
-extern struct handslot_item far *select_menu_list_record(char far *prompt,
-                                                          int silent);
+extern void far *select_menu_list_record();
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define handslot_prompt ((char near *)&nd005 + 5775)
+#else
 static char handslot_prompt[] = "Use which hand? ";
+#endif
 
 int select_actor_hand_slot(struct handslot_actor far *actor)
 {
@@ -110,3 +125,13 @@ try_slot:
     }
     return 0;
 }
+
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#undef handslot_prompt
+#undef handslot_routes
+#undef handslot_suffixes
+#undef handslot_enabled
+#undef menu_list_count
+#endif
+
+#undef definition_groups

@@ -24,10 +24,6 @@ struct unnamed_wide_link {
     struct unnamed_third_record far *third;
 };
 
-extern int far unlink_wide_link(
-    struct unnamed_wide_link far * far *head,
-    struct unnamed_wide_link far *record);
-
 int remove_special_unnamed_wide_link(
     struct unnamed_wide_link far * far *head)
 {

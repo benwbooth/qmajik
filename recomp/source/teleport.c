@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor teleport and display repair recovered from MAJIK.EXE. */
 
 struct teleport_actor {
@@ -40,21 +41,23 @@ struct teleport_screen_state {
     unsigned int column_scale;
 };
 
-extern struct teleport_shared_state teleport_shared;
-extern struct teleport_screen_state teleport_screen;
-extern void select_teleport_mode(int mode);
-extern void remove_teleport_actor(struct teleport_actor far *actor);
-extern void move_teleport_cursor(int x, int y);
-extern int teleport_display_code(int row, int column);
-extern void draw_teleport_glyph(int context, unsigned char far *glyph);
-extern void display_teleport_message(char far *message);
-extern void adjust_teleport_position(int far *row, int far *column);
-extern void place_teleport_actor(int row, int column,
-                                 struct teleport_actor far *actor);
-extern int teleport_actor_is_remote(struct teleport_actor far *actor);
-extern int adjust_teleport_view(int row, int column, int direction,
-                                int margin, int kind);
-extern void finish_teleport(struct teleport_actor far *actor);
+#define teleport_shared \
+    (*(struct teleport_shared_state near *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char display_mode;
+#define teleport_screen \
+    (*(struct teleport_screen_state near *) \
+         ((unsigned char near *)&display_mode - 2417U))
+extern int play_sound_effect();
+extern int detach_actor_from_cell();
+extern void moveto(int x, int y);
+extern int map_cell_glyph(int row, int column);
+extern int draw_game_text();
+extern int write_message_line();
+extern int find_open_position();
+extern int place_cell_payload();
+extern int record_is_in_view(struct teleport_actor far *actor);
+extern int adjust_scrolling_view();
+extern int refresh_actor_view_edges();
 
 static char teleport_message[] = "you teleport";
 
@@ -74,18 +77,18 @@ int teleport_actor(struct teleport_actor far *actor)
         teleport_shared.target_actor->column - column < 2)
         return 0;
 
-    select_teleport_mode(13);
-    remove_teleport_actor(actor);
+    play_sound_effect(13);
+    detach_actor_from_cell(actor);
     if (teleport_shared.focus_actor == actor) {
-        move_teleport_cursor(
+        moveto(
             (row - teleport_shared.view_row + 1) *
                 teleport_screen.row_scale,
             (column - teleport_shared.view_column + 1) *
                 teleport_screen.column_scale);
-        display_code = teleport_display_code(row, column);
+        display_code = map_cell_glyph(row, column);
         teleport_shared.output_glyph = display_code & 0xff;
-        draw_teleport_glyph(0, &teleport_shared.output_glyph);
-        display_teleport_message(teleport_message);
+        draw_game_text(0, &teleport_shared.output_glyph);
+        write_message_line(teleport_message);
         teleport_shared.display[row][column].glyph =
             display_code & 0xff;
     }
@@ -95,16 +98,16 @@ int teleport_actor(struct teleport_actor far *actor)
     column_address = &selected_column;
     *row_address = teleport_shared.target_actor->row;
     *column_address = teleport_shared.target_actor->column;
-    adjust_teleport_position(row_address, column_address);
-    place_teleport_actor(*row_address, *column_address, actor);
+    find_open_position(row_address, column_address);
+    place_cell_payload(*row_address, *column_address, actor);
 
     if (teleport_shared.focus_actor == actor) {
-        if (teleport_actor_is_remote(teleport_shared.focus_actor) == 0)
-            adjust_teleport_view(
+        if (record_is_in_view(teleport_shared.focus_actor) == 0)
+            adjust_scrolling_view(
                 teleport_shared.focus_actor->row,
                 teleport_shared.focus_actor->column,
                 0, 4, teleport_shared.focus_actor->view_kind);
-        finish_teleport(actor);
+        refresh_actor_view_edges(actor);
     }
     return 1;
 }

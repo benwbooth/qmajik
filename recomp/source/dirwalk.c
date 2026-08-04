@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor directed-walk update recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -23,18 +24,19 @@ struct shared_actor_state_record {
 };
 
 extern struct shared_actor_state_record shared_actor_state;
-extern int key_available(void);
-extern int read_key(void);
-extern void remove_actor_effect(struct actor_record far *actor,
-                                struct action_record far *action);
-extern void far *find_record_by_key_8(void far *records, int kind);
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern int kbhit(void);
+extern int getch(void);
+extern void remove_actor_effect_chain(struct actor_record far *actor,
+                                      struct action_record far *action);
+extern void far *find_record_by_key_8();
 extern int random_below(int upper);
-extern int try_actor_move(struct actor_record far *actor, int direction);
-extern void redraw_current_actor(struct actor_record far *actor);
-extern int mark_adjacent_cell(int row, int column, int direction, int mode,
-                              unsigned char variant);
-extern int adjust_actor_direction(struct actor_record far *actor,
-                                  int direction);
+extern int object_attempt_step(struct actor_record far *actor, int direction);
+extern int refresh_actor_view_edges();
+extern int adjust_scrolling_view(int row, int column, int direction, int mode,
+                                 unsigned char variant);
+extern int select_terrain_direction();
 
 int update_actor_directed_walk(struct actor_record far *actor,
                                struct action_record far *action)
@@ -44,9 +46,9 @@ int update_actor_directed_walk(struct actor_record far *actor,
     int adjustment;
     register int direction;
 
-    if ((key = key_available()) != 0 &&
-        (key = read_key()) == 27) {
-        remove_actor_effect(actor, action);
+    if ((key = kbhit()) != 0 &&
+        (key = getch()) == 27) {
+        remove_actor_effect_chain(actor, action);
         ++actor->accumulated_value;
         return 1;
     }
@@ -58,26 +60,26 @@ int update_actor_directed_walk(struct actor_record far *actor,
         direction = action->direction;
     }
 
-    move_result = try_actor_move(actor, direction);
+    move_result = object_attempt_step(actor, direction);
     if (move_result != 0) {
         if (shared_actor_state.current_actor == actor)
-            redraw_current_actor(actor);
-        adjustment = mark_adjacent_cell(actor->row, actor->column,
-                                        direction, 4, actor->variant);
+            refresh_actor_view_edges(actor);
+        adjustment = adjust_scrolling_view(actor->row, actor->column,
+                                           direction, 4, actor->variant);
         if (adjustment != 0) {
-            remove_actor_effect(actor, action);
+            remove_actor_effect_chain(actor, action);
             return 1;
         }
     }
 
     if (move_result == 0) {
-        remove_actor_effect(actor, action);
-        mark_adjacent_cell(actor->row, actor->column,
-                           direction, 4, actor->variant);
+        remove_actor_effect_chain(actor, action);
+        adjust_scrolling_view(actor->row, actor->column,
+                              direction, 4, actor->variant);
     } else {
         if ((adjustment =
-                 adjust_actor_direction(actor, action->direction)) < 0)
-            remove_actor_effect(actor, action);
+                 select_terrain_direction(actor, action->direction)) < 0)
+            remove_actor_effect_chain(actor, action);
         if (adjustment > 0)
             action->direction = adjustment;
         if (move_result != 0)

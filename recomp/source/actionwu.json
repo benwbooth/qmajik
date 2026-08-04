@@ -24,59 +24,59 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _sight_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 102,
-          "target_name": "_sight_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
-          "meaning": "linker-selected reference to _sight_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 109,
-          "target_name": "_sight_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _sight_actor_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": true,
           "public_offset": 140,
-          "target_name": "_sight_actor_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 14,
-          "meaning": "linker-selected reference to _sight_actor_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": false,
           "public_offset": 147,
-          "target_name": "_sight_actor_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 182,
-          "target_name": "_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 189,
-          "target_name": "_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 199,
-          "target_name": "_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 206,
-          "target_name": "_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69013153,
@@ -113,38 +113,38 @@
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 264,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 268,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 1061814339,
-          "meaning": "linker-selected reference to _format_message",
+          "meaning": "linker-selected reference to _sprintf",
           "mz_relocation": true,
           "public_offset": 272,
-          "target_name": "_format_message"
+          "target_name": "_sprintf"
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 280,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 284,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 122553099,
@@ -168,38 +168,38 @@
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 343,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 347,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 1061814339,
-          "meaning": "linker-selected reference to _format_message",
+          "meaning": "linker-selected reference to _sprintf",
           "mz_relocation": true,
           "public_offset": 351,
-          "target_name": "_format_message"
+          "target_name": "_sprintf"
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 359,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 363,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 122553099,

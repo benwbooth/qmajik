@@ -17,31 +17,31 @@
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _fungus_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 35,
-          "target_name": "_fungus_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 106,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 113,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 117,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 445,
@@ -51,31 +51,31 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 135,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 165,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 172,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 179,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 465,
@@ -85,38 +85,38 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 189,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 256383563,
-          "meaning": "linker-selected reference to _destroy_fungus_actor",
+          "meaning": "linker-selected reference to _destroy_actor",
           "mz_relocation": true,
           "public_offset": 202,
-          "target_name": "_destroy_fungus_actor"
+          "target_name": "_destroy_actor"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 215,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 222,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 226,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 500,
@@ -126,31 +126,31 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 244,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 278,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 285,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 295,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 526,
@@ -160,66 +160,66 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 308,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 565379625,
-          "meaning": "linker-selected reference to _mark_fungus_cell",
+          "meaning": "linker-selected reference to _blink_map_position",
           "mz_relocation": true,
           "public_offset": 335,
-          "target_name": "_mark_fungus_cell"
+          "target_name": "_blink_map_position"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _fungus_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 347,
-          "target_name": "_fungus_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_fungus_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 376,
-          "target_name": "_find_fungus_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 625739300,
-          "meaning": "linker-selected reference to _apply_fungus_record",
+          "meaning": "linker-selected reference to _release_bound_actor",
           "mz_relocation": true,
           "public_offset": 398,
-          "target_name": "_apply_fungus_record"
+          "target_name": "_release_bound_actor"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _fungus_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 426,
-          "target_name": "_fungus_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 440,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 447,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 451,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 565,
@@ -229,31 +229,31 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 469,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 499,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 506,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 513,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 582,
@@ -263,45 +263,45 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 523,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 565379625,
-          "meaning": "linker-selected reference to _mark_fungus_cell",
+          "meaning": "linker-selected reference to _blink_map_position",
           "mz_relocation": true,
           "public_offset": 552,
-          "target_name": "_mark_fungus_cell"
+          "target_name": "_blink_map_position"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _fungus_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 564,
-          "target_name": "_fungus_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 578,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 585,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 589,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 612,
@@ -311,31 +311,31 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 607,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 635,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 642,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 649,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 637,
@@ -345,66 +345,66 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 659,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 565379625,
-          "meaning": "linker-selected reference to _mark_fungus_cell",
+          "meaning": "linker-selected reference to _blink_map_position",
           "mz_relocation": true,
           "public_offset": 688,
-          "target_name": "_mark_fungus_cell"
+          "target_name": "_blink_map_position"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_fungus_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 711,
-          "target_name": "_find_fungus_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 69018913,
-          "meaning": "linker-selected reference to _create_fungus_record",
+          "meaning": "linker-selected reference to _create_at_head_8",
           "mz_relocation": true,
           "public_offset": 754,
-          "target_name": "_create_fungus_record"
+          "target_name": "_create_at_head_8"
         },
         {
           "executable_value_le": 69018913,
-          "meaning": "linker-selected reference to _create_fungus_record",
+          "meaning": "linker-selected reference to _create_at_head_8",
           "mz_relocation": true,
           "public_offset": 792,
-          "target_name": "_create_fungus_record"
+          "target_name": "_create_at_head_8"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _fungus_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 826,
-          "target_name": "_fungus_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 840,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 847,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 851,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 675,
@@ -414,31 +414,31 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 869,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 903,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 910,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 920,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 695,
@@ -448,38 +448,38 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 933,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _fungus_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 960,
-          "target_name": "_fungus_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 974,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 981,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 985,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 728,
@@ -489,31 +489,31 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 1003,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 1033,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 1040,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _fungus_current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 1047,
-          "target_name": "_fungus_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 743,
@@ -523,17 +523,17 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _fungus_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 1057,
-          "target_name": "_fungus_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 565379625,
-          "meaning": "linker-selected reference to _mark_fungus_cell",
+          "meaning": "linker-selected reference to _blink_map_position",
           "mz_relocation": true,
           "public_offset": 1086,
-          "target_name": "_mark_fungus_cell"
+          "target_name": "_blink_map_position"
         }
       ],
       "image_offset": 117671,

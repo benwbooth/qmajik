@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Random linked-record population pass recovered from MAJIK.EXE. */
 
 struct map_cell {
@@ -19,17 +20,16 @@ struct shared_map_state_record {
     int room_value;
 };
 
-extern struct shared_map_state_record shared_map_state;
+#define shared_map_state \
+    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below(int limit);
-extern struct generated_record far *create_generated_record(
-    int kind, int first, int second, int third, int fourth);
-extern void link_generated_records(struct generated_record far *first,
+extern void far *create_word_record();
+extern void insert_node_after(struct generated_record far *first,
                                    struct generated_record far *second);
-extern void place_generated_record(int row, int column,
-                                   struct generated_record far *record);
-extern void add_high_level_feature(int row, int column);
+extern int add_node_chain_to_cell();
+extern void create_chained_cell_entity(int row, int column);
 
-int populate_random_linked_records(void)
+int populate_random_linked_records()
 {
     struct generated_record far *first;
     struct generated_record far *second;
@@ -44,19 +44,19 @@ int populate_random_linked_records(void)
             column = random_below(48) + 1;
         } while (shared_map_state.map_cells[row][column].kind != 2);
 
-        first = create_generated_record(0x429, 0, random_below(10),
+        first = create_word_record(0x429, 0, random_below(10),
                                         0x45e, 0x11);
         first->flags |= 1;
-        second = create_generated_record(0x47, 0,
+        second = create_word_record(0x47, 0,
                                          (row << 8) | column, 0, 0);
-        link_generated_records(first, second);
+        insert_node_after(first, second);
         second->flags |= 1;
-        third = create_generated_record(0x48, 0, 0xa7, 0x413, 0);
-        link_generated_records(second, third);
-        place_generated_record(row, column, first);
+        third = create_word_record(0x48, 0, 0xa7, 0x413, 0);
+        insert_node_after(second, third);
+        add_node_chain_to_cell(row, column, first);
 
         if (shared_map_state.room_value > 20 && random_below(20) < 10)
-            add_high_level_feature(row, column);
+            create_chained_cell_entity(row, column);
     }
     return 0;
 }

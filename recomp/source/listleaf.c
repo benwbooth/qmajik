@@ -6,7 +6,7 @@ struct list_record {
     int key_14;
 };
 
-struct list_record far *find_record_by_key_8(struct list_record far *record,
+void far *find_record_by_key_8(struct list_record far *record,
                                              int key)
 {
     struct list_record far *current;
@@ -22,7 +22,7 @@ struct list_record far *find_record_by_key_8(struct list_record far *record,
     return 0;
 }
 
-struct list_record far *find_record_by_key_14(struct list_record far *record,
+void far *find_record_by_key_14(struct list_record far *record,
                                               int key)
 {
     struct list_record far *current;

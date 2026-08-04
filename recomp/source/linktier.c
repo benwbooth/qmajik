@@ -23,9 +23,6 @@ struct actor_record {
     struct target_links far *targets;
 };
 
-extern int actor_rank_value(struct actor_record far *actor, int property,
-                            int rank);
-
 int compute_actor_link_tier(struct actor_record far *actor)
 {
     int score;
@@ -34,7 +31,7 @@ int compute_actor_link_tier(struct actor_record far *actor)
     register int tier;
     register int target_value;
 
-    score = actor_rank_value(actor, 0x41e, actor->stats->second_rank);
+    score = total_actor_effect(actor, 0x41e, actor->stats->second_rank);
     if (score < 11)
         tier = 1;
     else if (score < 18)
@@ -64,7 +61,7 @@ int compute_actor_link_tier(struct actor_record far *actor)
         }
     }
 
-    divisor = actor_rank_value(actor, 0x406, actor->stats->first_rank);
+    divisor = total_actor_effect(actor, 0x406, actor->stats->first_rank);
     if (target_value * 2 / divisor == 0)
         ++tier;
     if (target_value / divisor == 2)

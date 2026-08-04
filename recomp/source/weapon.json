@@ -17,45 +17,45 @@
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _weapon_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 46,
-          "target_name": "_weapon_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _weapon_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 65,
-          "target_name": "_weapon_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _weapon_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 72,
-          "target_name": "_weapon_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _weapon_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 76,
-          "target_name": "_weapon_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 908399177,
-          "meaning": "linker-selected reference to _set_weapon_mode",
+          "meaning": "linker-selected reference to _play_sound_effect",
           "mz_relocation": true,
           "public_offset": 99,
-          "target_name": "_set_weapon_mode"
+          "target_name": "_play_sound_effect"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _weapon_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 109,
-          "target_name": "_weapon_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 205,
@@ -65,10 +65,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _show_weapon_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 125,
-          "target_name": "_show_weapon_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 224,
@@ -78,24 +78,24 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _show_weapon_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 139,
-          "target_name": "_show_weapon_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _weapon_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 150,
-          "target_name": "_weapon_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _weapon_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 188,
-          "target_name": "_weapon_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 251,
@@ -105,52 +105,52 @@
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 220,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 224,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _copy_weapon_text",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 228,
-          "target_name": "_copy_weapon_text"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 218170853,
-          "meaning": "linker-selected reference to _weapon_item_name",
+          "meaning": "linker-selected reference to _format_item_display_name",
           "mz_relocation": true,
           "public_offset": 242,
-          "target_name": "_weapon_item_name"
+          "target_name": "_format_item_display_name"
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 251,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 255,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_weapon_text",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 259,
-          "target_name": "_append_weapon_text"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 255,
@@ -160,45 +160,45 @@
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 272,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 276,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_weapon_text",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 280,
-          "target_name": "_append_weapon_text"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 288,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 292,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _show_weapon_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 296,
-          "target_name": "_show_weapon_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 279,
@@ -208,52 +208,52 @@
         },
         {
           "executable_value_le": 793837572,
-          "meaning": "linker-selected reference to _remove_broken_weapon_item",
+          "meaning": "linker-selected reference to _unlink_inventory_node",
           "mz_relocation": true,
           "public_offset": 328,
-          "target_name": "_remove_broken_weapon_item"
+          "target_name": "_unlink_inventory_node"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _weapon_random",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 369,
-          "target_name": "_weapon_random"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _weapon_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 400,
-          "target_name": "_weapon_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _weapon_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 407,
-          "target_name": "_weapon_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _weapon_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 417,
-          "target_name": "_weapon_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _weapon_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 424,
-          "target_name": "_weapon_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69013153,
-          "meaning": "linker-selected reference to _weapon_line_target",
+          "meaning": "linker-selected reference to _find_visible_actor",
           "mz_relocation": true,
           "public_offset": 434,
-          "target_name": "_weapon_line_target"
+          "target_name": "_find_visible_actor"
         },
         {
           "executable_value_le": 141,
@@ -263,52 +263,52 @@
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 451,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 455,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _copy_weapon_text",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 459,
-          "target_name": "_copy_weapon_text"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 256376927,
-          "meaning": "linker-selected reference to _weapon_actor_name",
+          "meaning": "linker-selected reference to _describe_related_owner",
           "mz_relocation": true,
           "public_offset": 473,
-          "target_name": "_weapon_actor_name"
+          "target_name": "_describe_related_owner"
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 482,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 486,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_weapon_text",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 490,
-          "target_name": "_append_weapon_text"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 288,
@@ -318,80 +318,80 @@
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 503,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 507,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_weapon_text",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 511,
-          "target_name": "_append_weapon_text"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 519,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _weapon_message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 523,
-          "target_name": "_weapon_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _show_weapon_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 527,
-          "target_name": "_show_weapon_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 735450364,
-          "meaning": "linker-selected reference to _weapon_resistance",
+          "meaning": "linker-selected reference to _count_effect_amount",
           "mz_relocation": true,
           "public_offset": 544,
-          "target_name": "_weapon_resistance"
+          "target_name": "_count_effect_amount"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _weapon_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 554,
-          "target_name": "_weapon_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _weapon_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 561,
-          "target_name": "_weapon_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _weapon_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 565,
-          "target_name": "_weapon_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 256383563,
-          "meaning": "linker-selected reference to _kill_weapon_actor",
+          "meaning": "linker-selected reference to _destroy_actor",
           "mz_relocation": true,
           "public_offset": 662,
-          "target_name": "_kill_weapon_actor"
+          "target_name": "_destroy_actor"
         }
       ],
       "image_offset": 182460,

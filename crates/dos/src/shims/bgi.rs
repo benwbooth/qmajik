@@ -32,6 +32,7 @@ const CLIPPING_OFF: u32 = 0x92;
 /// 0A55:14A8 hands its first helper the X coordinate and that helper reads
 /// 0x1382, and hands its second the Y coordinate and that one reads 0x1383.
 const TEXT_DIRECTION: u32 = 0x1381;
+const TEXT_STYLE: u32 = 0x1380;
 const TEXT_JUSTIFY_X: u32 = 0x1382;
 const TEXT_JUSTIFY_Y: u32 = 0x1383;
 const CHARACTER_SIZE: u32 = 0x1384;
@@ -77,6 +78,38 @@ const SCALE_Y_NUMERATOR: u32 = 0x1566;
 const SCALE_Y_DENOMINATOR: u32 = 0x1568;
 const SCALED_WIDTH: u32 = 0x158A;
 const SCALED_HEIGHT: u32 = 0x158C;
+const MEASURED_TEXT_WIDTH: u32 = 0x158E;
+const FONT_CHARACTER_COUNT: u32 = 0x1573;
+const FONT_FIRST_CHARACTER: u32 = 0x1576;
+const FONT_GLYPH_DATA_OFFSET: u32 = 0x1577;
+const FILLED_STROKED_GLYPHS: u32 = 0x1579;
+const FONT_DATA: u32 = 0x1586;
+const STROKE_PEN_X: u32 = 0x1582;
+const STROKE_PEN_Y: u32 = 0x1584;
+const LOADED_STROKED_FONT_ID: u32 = 0x1560;
+const FONT_HEADER: u32 = 0x1572;
+const SAVED_SCALE_X_NUMERATOR: u32 = 0x156A;
+const SAVED_SCALE_X_DENOMINATOR: u32 = 0x156C;
+const SAVED_SCALE_Y_NUMERATOR: u32 = 0x156E;
+const SAVED_SCALE_Y_DENOMINATOR: u32 = 0x1570;
+const POLYGON_MODE: u32 = 0x04AE;
+const POLYGON_CAPACITY: u32 = 0x04AF;
+const POLYGON_COUNT: u32 = 0x04B1;
+const POLYGON_BUFFER: u32 = 0x04B3;
+const POLYGON_CONTOUR_COUNT: u32 = 0x04B7;
+const POLYGON_LAST_X: u32 = 0x04B9;
+const POLYGON_LAST_Y: u32 = 0x04BB;
+const POLYGON_VERTICAL_SCALE: u32 = 0x0097;
+const POLYGON_OUTLINE_FILL: u32 = 0x0B02;
+const MODE_DESCRIPTOR: u32 = 0x0074;
+const HORIZONTAL_SCALE: u32 = 0x0095;
+const DEVICE_HORIZONTAL_SCALE: u32 = 0x0081;
+/// Direction and saved justification used by the stroked-font renderer. These
+/// are distinct from the public text settings above: the style setup copies
+/// direction here, and the renderer saves AX over the two justification bytes.
+const STROKED_DIRECTION: u32 = 0x1561;
+const STROKED_JUSTIFY_X: u32 = 0x1590;
+const STROKED_JUSTIFY_Y: u32 = 0x1591;
 
 /// The screen's own far edges, which the clip reset restores to.
 const SCREEN_RIGHT: u32 = 0x7D;
@@ -110,6 +143,26 @@ pub fn offset_by_viewport_abi(m: &mut dyn Machine) {
 }
 
 /// The clipping rectangle, as the two comparisons need it.
+fn point_visibility(
+    x: u16,
+    y: u16,
+    clip: port::display::ClipRectangle,
+    clipping_off: bool,
+) -> (bool, u64) {
+    let visible = port::display::clip_point_visible(x, y, clip, clipping_off);
+    let cost = if clipping_off {
+        4
+    } else if x > clip.right {
+        6
+    } else if y > clip.bottom {
+        8
+    } else if signed(x) < signed(clip.left) {
+        10
+    } else {
+        12
+    };
+    (visible, cost)
+}
 
 pub fn clip_point_visible_abi(m: &mut dyn Machine) {
     let base = m.data();
@@ -119,13 +172,12 @@ pub fn clip_point_visible_abi(m: &mut dyn Machine) {
         right: m.read16(base + CLIP_RIGHT),
         bottom: m.read16(base + CLIP_BOTTOM),
     };
-    let visible = port::display::clip_point_visible(
-        m.reg(Reg::Ax),
-        m.reg(Reg::Bx),
-        clip,
-        m.read8(base + CLIPPING_OFF) != 0,
-    );
+    let x = m.reg(Reg::Ax);
+    let y = m.reg(Reg::Bx);
+    let clipping_off = m.read8(base + CLIPPING_OFF) != 0;
+    let (visible, cost) = point_visibility(x, y, clip, clipping_off);
     m.set_flag(Flag::Carry, visible);
+    m.set_cost(cost);
 }
 
 /// Original: MAJIK+0x0395B (0A55:150B), entered by near call, 14 instructions,
@@ -148,15 +200,17 @@ pub fn justify_text_x_abi(m: &mut dyn Machine) {
     let base = m.data();
     let mut width = m.read16(base + LINE_HEIGHT);
     let justify = m.read8(base + TEXT_JUSTIFY_X);
+    let vertical = m.read8(base + TEXT_DIRECTION) == 1;
 
-    if m.read8(base + TEXT_DIRECTION) != 1 {
+    if !vertical {
         // Left-justified horizontal text starts where it was asked to.
         if justify == 0 {
             m.set_reg(Reg::Ax, width);
+            m.set_cost(6);
             return;
         }
-        width = u16::from(m.read8(base + TEXT_LENGTH))
-            .wrapping_mul(m.read16(base + CHARACTER_SIZE));
+        width =
+            u16::from(m.read8(base + TEXT_LENGTH)).wrapping_mul(m.read16(base + CHARACTER_SIZE));
     }
     let shift = if justify == CENTRED {
         (width >> 1).wrapping_sub(1)
@@ -165,6 +219,12 @@ pub fn justify_text_x_abi(m: &mut dyn Machine) {
     };
     m.set_reg(Reg::Ax, shift);
     m.set_reg(Reg::Bx, m.reg(Reg::Bx).wrapping_sub(shift));
+    m.set_cost(match (vertical, justify == CENTRED) {
+        (false, true) => 14,
+        (false, false) => 12,
+        (true, true) => 9,
+        (true, false) => 7,
+    });
 }
 
 /// Original: MAJIK+0x03982 (0A55:1532), entered by near call, 13 instructions,
@@ -185,22 +245,27 @@ pub fn justify_text_x_abi(m: &mut dyn Machine) {
 pub fn justify_text_y_abi(m: &mut dyn Machine) {
     let base = m.data();
     let mut height = m.read16(base + LINE_HEIGHT);
-    if m.read8(base + TEXT_DIRECTION) == 1 {
-        height = u16::from(m.read8(base + TEXT_LENGTH))
-            .wrapping_mul(m.read16(base + CHARACTER_SIZE));
+    let vertical = m.read8(base + TEXT_DIRECTION) == 1;
+    if vertical {
+        height =
+            u16::from(m.read8(base + TEXT_LENGTH)).wrapping_mul(m.read16(base + CHARACTER_SIZE));
     }
 
     if m.read8(base + TEXT_JUSTIFY_Y) == TOP_JUSTIFIED {
         m.set_reg(Reg::Ax, height);
+        m.set_cost(if vertical { 9 } else { 6 });
         return;
     }
-    let shift = if m.read8(base + TEXT_JUSTIFY_Y) == CENTRED {
-        height >> 1
-    } else {
-        height
-    };
+    let centred = m.read8(base + TEXT_JUSTIFY_Y) == CENTRED;
+    let shift = if centred { height >> 1 } else { height };
     m.set_reg(Reg::Ax, shift);
     m.set_reg(Reg::Bx, m.reg(Reg::Bx).wrapping_sub(shift));
+    m.set_cost(match (vertical, centred) {
+        (false, true) => 10,
+        (false, false) => 9,
+        (true, true) => 13,
+        (true, false) => 12,
+    });
 }
 
 /// Original: MAJIK+0x024F7 (0A55:00A7), entered by near call, 1 instruction,
@@ -213,6 +278,16 @@ pub fn justify_text_y_abi(m: &mut dyn Machine) {
 /// ported for no reason.
 pub fn driver_vector_noop_abi(_m: &mut dyn Machine) {}
 
+/// Original: MAJIK+0x024FE (0A55:00AE), command 62's driver vector.
+///
+/// This vector has no local work, but unlike the bare-return vectors it
+/// consumes the command. The original is a short jump to the dispatcher's
+/// four-instruction shared far-frame exit.
+pub fn driver_vector_complete_abi(m: &mut dyn Machine) {
+    m.set_cost(5);
+    m.exit_driver_frame();
+}
+
 /// Original: MAJIK+0x02704 (0A55:02B4), entered by near call, 2 instructions,
 /// 64 times.
 ///
@@ -223,7 +298,7 @@ pub fn set_draw_colour_abi(m: &mut dyn Machine) {
     m.write16(base + DRAW_COLOUR, colour);
 }
 
-/// Original: MAJIK+0x02713 (0A55:02C3), entered by near call, 6 instructions,
+/// Original: MAJIK+0x02713 (0A55:02C3), entered by near call, 4 instructions,
 /// 18 times.
 ///
 /// The driver's fill vector. A pattern of 0xFF means "use the default", which
@@ -294,6 +369,21 @@ pub fn set_text_metrics_abi(m: &mut dyn Machine) {
     m.write16(base + LINE_HEIGHT, height);
 }
 
+/// Original: MAJIK+0x02625 (0A55:01D5), a driver vector entered by near call.
+///
+/// Store horizontal justification from AH and vertical justification from AL,
+/// then leave through the dispatcher's far frame because the operation has
+/// been fully handled.
+pub fn set_text_justification_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let packed = m.reg(Reg::Ax);
+    m.write8(base + TEXT_JUSTIFY_X, (packed >> 8) as u8);
+    m.write8(base + TEXT_JUSTIFY_Y, packed as u8);
+    // Two stores, the jump to the shared exit, and its four instructions.
+    m.set_cost(7);
+    m.exit_driver_frame();
+}
+
 /// Scale a distance by the aspect ratio and step the current point by it.
 ///
 /// The original is `imul` then `idiv`, which multiplies into a 32-bit
@@ -347,11 +437,12 @@ pub fn swap_current_point_abi(m: &mut dyn Machine) {
         m.write16(base + b, first);
     }
     // The original leaves the last value it moved through AX.
-    let last = m.read16(base + OTHER_Y);
+    let last = m.read16(base + CURRENT_Y);
     m.set_reg(Reg::Ax, last);
 }
 
-/// Original: MAJIK+0x038DF (0A55:148F), entered by near call, 10 instructions.
+/// Original: MAJIK+0x038DF (0A55:148F), entered by near call, 9 or 10
+/// instructions.
 ///
 /// Look up the metrics for the requested text size, returning the width in BX
 /// and the height in CX.
@@ -362,10 +453,12 @@ pub fn swap_current_point_abi(m: &mut dyn Machine) {
 /// rejected, which is why an absurd size draws as the biggest one.
 pub fn lookup_text_size_abi(m: &mut dyn Machine) {
     let base = m.data();
-    let size = m.read16(base + TEXT_SIZE).min(LARGEST_TEXT_SIZE);
+    let requested = m.read16(base + TEXT_SIZE);
+    let size = requested.min(LARGEST_TEXT_SIZE);
     let entry = m.read16(base + TEXT_SIZE_TABLE + u32::from(size) * 2);
     m.set_reg(Reg::Bx, entry & 0x00FF);
     m.set_reg(Reg::Cx, entry >> 8);
+    m.set_cost(if requested < LARGEST_TEXT_SIZE { 9 } else { 10 });
 }
 
 /// Original: MAJIK+0x03AC1 (0A55:1671), entered by near call, 12 instructions,
@@ -489,11 +582,13 @@ pub fn offset_second_by_viewport_abi(m: &mut dyn Machine) {
 /// than reported, so a caller cannot tell a rejected block from an accepted one.
 pub fn remember_marked_block_abi(m: &mut dyn Machine) {
     let block = m.segment_base(Reg::Dx);
-    if m.read8(block) == BLOCK_MARK {
+    let recognized = m.read8(block) == BLOCK_MARK;
+    if recognized {
         let (base, segment) = (m.data(), m.reg(Reg::Dx));
         m.write16(base + RECOGNISED_BLOCK, segment);
     }
     m.set_reg(Reg::Si, 0);
+    m.set_cost(if recognized { 6 } else { 5 });
 }
 
 /// The bit of the first argument that asks for clipping to be turned off again
@@ -517,6 +612,8 @@ const VIEWPORT_UNCLIPPED: u16 = 0x8000;
 pub fn set_viewport_abi(m: &mut dyn Machine) {
     let requested = m.reg(Reg::Ax);
     let base = m.data();
+    // PUSH AX, two stores, and clearing the flag bit in AH.
+    let mut cost = 4;
     m.write16(base + VIEWPORT_LEFT, 0);
     m.write16(base + VIEWPORT_TOP, 0);
 
@@ -527,29 +624,55 @@ pub fn set_viewport_abi(m: &mut dyn Machine) {
     let mut bottom = m.reg(Reg::Dx);
     if left >= right {
         std::mem::swap(&mut left, &mut right);
+        cost += 3;
+    } else {
+        cost += 2;
     }
     if top >= bottom {
         std::mem::swap(&mut top, &mut bottom);
+        cost += 3;
+    } else {
+        cost += 2;
     }
 
-    let sensible =
-        signed(left) >= 0 && signed(top) >= 0 && signed(right) >= 1 && signed(bottom) >= 1;
+    let mut sensible = true;
+    for condition in [
+        signed(left) >= 0,
+        signed(top) >= 0,
+        signed(right) >= 1,
+        signed(bottom) >= 1,
+    ] {
+        cost += 2;
+        if !condition {
+            sensible = false;
+            break;
+        }
+    }
     if !sensible {
         reset_clip_to_screen(m);
+        // POP AX, then fall through the nine-instruction reset helper.
+        m.set_cost(cost + 10);
         return;
     }
 
     m.write16(base + VIEWPORT_LEFT, left);
     m.write16(base + VIEWPORT_TOP, top);
     set_clip_rectangle(m, left, top, right, bottom);
-    m.set_reg(Reg::Ax, left);
+    // Two stores, CALL, the five-instruction setter, POP AX, TEST AH, JNS.
+    cost += 11;
+    // The original saved AX before clearing the flag bit and sorting, then
+    // restored that caller value on the ordinary successful path.
+    m.set_reg(Reg::Ax, requested);
     m.set_reg(Reg::Bx, top);
     m.set_reg(Reg::Cx, right);
     m.set_reg(Reg::Dx, bottom);
 
     if requested & VIEWPORT_UNCLIPPED != 0 {
         reset_clip_to_screen(m);
+        // CALL plus the reset helper.
+        cost += 10;
     }
+    m.set_cost(cost + 1); // RET
 }
 
 /// The graphics calls this border is drawn with, as load-image offsets. They
@@ -826,12 +949,8 @@ pub fn read_key_and_echo_abi(m: &mut dyn Machine) {
 /// this file reaches. They are entered by near call, so they are addressed as
 /// offsets within that block rather than as load-image offsets.
 const DRIVER_CODE: u32 = 0x2450;
-const OFFSET_BY_VIEWPORT: u16 = 0x15C;
-const POINT_IS_VISIBLE: u16 = 0x135D;
-/// The line clipper at MAJIK+0x035AC, and the cutting loop at MAJIK+0x03603
-/// it hands a line that straddles the clip rectangle.
+/// The line clipper at MAJIK+0x035AC.
 const CLIP_LINE: u16 = 0x115C;
-const CLIP_LOOP: u16 = 0x11B3;
 /// The text machinery: the text vector's body, the mover that justifies the
 /// start, the sender, the two per-axis justification helpers, and the stroked
 /// renderer's drawing and measuring entries.
@@ -842,11 +961,21 @@ const JUSTIFY_TEXT_X: u16 = 0x150B;
 const JUSTIFY_TEXT_Y: u16 = 0x1532;
 const STROKED_TEXT: u16 = 0x1849;
 const MEASURE_STROKED_TEXT: u16 = 0x1693;
+const DECODE_STROKE_COORDINATE: u16 = 0x1806;
+const SCALE_STROKE_X: u16 = 0x181B;
+const SCALE_STROKE_Y: u16 = 0x1832;
+const READ_SCALED_STROKE_POINT: u16 = 0x17F1;
+const ADVANCE_STROKED_CHARACTER: u16 = 0x1903;
+const DRAW_STROKED_SEGMENT: u16 = 0x190E;
 
 /// The far pointer to the device driver the dispatcher chains to, written at
 /// install (0A55:01EE), kept in the driver's own data. The text internals
 /// call it directly with `lcall [0x70]`, and the operations they send.
 const CHAINED_DRIVER: u32 = 0x70;
+/// Far output buffer installed with the device, and the driver's internal
+/// scratch buffer returned by operation 0x14 when AX is all ones.
+const DRIVER_BUFFER: u32 = 0x78;
+const SPECIAL_BUFFER: u16 = 0x0304;
 const MOVE_TO_OPERATION: u16 = 8;
 const DRAW_TEXT_OPERATION: u16 = 0x26;
 
@@ -882,29 +1011,95 @@ fn dispatch_chained(m: &mut dyn Machine, operation: u16) {
 /// there. A clipped point leaves through the dispatcher's frame instead, so
 /// the driver is never shown it.
 ///
-/// This port's first shape near-called the shared exit (0A55:00A3) as if it
-/// were a plotting step. No recorded session takes the clipped branch, so
-/// every gate stayed green -- but taken, that call would have unwound the
-/// dispatcher's frame from the middle of a port and run garbage. Naming the
-/// exit for what it is came with the text vectors, and this now leaves the
-/// way the original does.
+/// Both private helpers are folded into this native implementation so a direct
+/// generated-input oracle can cover the visible return and clipped frame exit
+/// without reaching back into the original image.
 pub fn plot_point_clipped_abi(m: &mut dyn Machine) {
-    /// Entry to the visible return, and to the clipped exit's `retf`.
-    const VISIBLE: u64 = 4;
-    const CLIPPED: u64 = 8;
+    let base = m.data();
+    let x = m.reg(Reg::Ax).wrapping_add(m.read16(base + VIEWPORT_LEFT));
+    let y = m.reg(Reg::Bx).wrapping_add(m.read16(base + VIEWPORT_TOP));
+    m.set_reg(Reg::Ax, x);
+    m.set_reg(Reg::Bx, y);
 
-    let step = |m: &mut dyn Machine, offset: u16| {
-        let target = m.ref_within(DRIVER_CODE, offset);
-        m.call_near_with(target, &[]);
+    let clip = port::display::ClipRectangle {
+        left: m.read16(base + CLIP_LEFT),
+        top: m.read16(base + CLIP_TOP),
+        right: m.read16(base + CLIP_RIGHT),
+        bottom: m.read16(base + CLIP_BOTTOM),
     };
-    step(m, OFFSET_BY_VIEWPORT);
-    step(m, POINT_IS_VISIBLE);
-    if m.flag(Flag::Carry) {
-        m.set_cost(VISIBLE);
+    let (visible, visibility_cost) =
+        point_visibility(x, y, clip, m.read8(base + CLIPPING_OFF) != 0);
+    m.set_flag(Flag::Carry, visible);
+    if visible {
+        // Two CALLs, the branch and RET, plus both former helper bodies.
+        m.set_cost(7 + visibility_cost);
     } else {
-        m.set_cost(CLIPPED);
+        // The clipped path jumps through the four-instruction shared exit.
+        m.set_cost(11 + visibility_cost);
         m.exit_driver_frame();
     }
+}
+
+/// Original: MAJIK+0x02584 (0A55:0134), the flood-fill vector, entered by near
+/// call from the dispatcher.
+///
+/// Translate and clip the seed point before handing it to the device. A
+/// device result whose low byte is 0xFF becomes the driver's -7 error code in
+/// the installed output buffer. Every path consumes the operation.
+pub fn flood_fill_vector_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let x = m.reg(Reg::Ax).wrapping_add(m.read16(base + VIEWPORT_LEFT));
+    let y = m.reg(Reg::Bx).wrapping_add(m.read16(base + VIEWPORT_TOP));
+    m.set_reg(Reg::Ax, x);
+    m.set_reg(Reg::Bx, y);
+
+    let clip = port::display::ClipRectangle {
+        left: m.read16(base + CLIP_LEFT),
+        top: m.read16(base + CLIP_TOP),
+        right: m.read16(base + CLIP_RIGHT),
+        bottom: m.read16(base + CLIP_BOTTOM),
+    };
+    let (visible, visibility_cost) =
+        point_visibility(x, y, clip, m.read8(base + CLIPPING_OFF) != 0);
+    m.set_flag(Flag::Carry, visible);
+    if visible {
+        dispatch_chained(m, 0x2C);
+        let failed = m.reg(Reg::Ax) as u8 == 0xFF;
+        if failed {
+            let output = m.read_ref(base + DRIVER_BUFFER);
+            m.write16(m.bytes_of(output), (-7i16) as u16);
+        }
+        // The callback itself executes separately through the machine.
+        m.set_cost(visibility_cost + if failed { 17 } else { 15 });
+    } else {
+        m.set_cost(visibility_cost + 11);
+    }
+    m.exit_driver_frame();
+}
+
+/// Original: MAJIK+0x025D4 (0A55:0184), device operation 0x14's overlay
+/// vector, entered by near call from the dispatcher.
+///
+/// An ordinary call is forwarded while preserving the overlay's remembered
+/// current point. AX=-1 is a private query that returns ES:BX pointing at the
+/// overlay's internal scratch buffer instead.
+pub fn special_buffer_vector_abi(m: &mut dyn Machine) {
+    if m.reg(Reg::Ax) == 0xFFFF {
+        m.set_buffer(m.ref_within(DRIVER_CODE, SPECIAL_BUFFER));
+        m.set_cost(10);
+        return m.exit_driver_frame();
+    }
+
+    let base = m.data();
+    let current = (
+        m.read16(base + CURRENT_POSITION_X),
+        m.read16(base + CURRENT_POSITION_Y),
+    );
+    dispatch_chained(m, 0x14);
+    m.write16(base + CURRENT_POSITION_X, current.0);
+    m.write16(base + CURRENT_POSITION_Y, current.1);
+    m.set_cost(13);
+    m.exit_driver_frame();
 }
 
 /// Original: MAJIK+0x025FB (0A55:01AB), the text vector, entered by near call
@@ -957,6 +1152,66 @@ pub fn measure_text_vector_abi(m: &mut dyn Machine) {
         return m.exit_driver_frame();
     }
     m.set_cost(HAND_ON);
+}
+
+/// Original: MAJIK+0x03AE3 (0A55:1693), entered by near call from the text
+/// measuring vector.
+///
+/// Measure a stroked-font string. The font stores one byte of horizontal
+/// advance per supported character after its header and offset table. Unknown
+/// characters add no width. The accumulated width and the font's vertical span
+/// are then converted through the active X and Y scale ratios.
+pub fn measure_stroked_text_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let span = u32::from(
+        m.read8(base + SPAN_END)
+            .wrapping_sub(m.read8(base + SPAN_START)),
+    );
+    let scaled_width = span * u32::from(m.read16(base + SCALE_X_NUMERATOR))
+        / u32::from(m.read16(base + SCALE_X_DENOMINATOR));
+    let scaled_height = span * u32::from(m.read16(base + SCALE_Y_NUMERATOR))
+        / u32::from(m.read16(base + SCALE_Y_DENOMINATOR));
+    m.write16(base + SCALED_WIDTH, scaled_width as u16);
+    m.write16(base + SCALED_HEIGHT, scaled_height as u16);
+
+    let character_count = m.read8(base + FONT_CHARACTER_COUNT);
+    // The linked routine advances past the offset table with a word load from
+    // the header, even though character range checks use only its low byte.
+    let offset_table_entries = m.read16(base + FONT_CHARACTER_COUNT);
+    let first_character = m.read8(base + FONT_FIRST_CHARACTER);
+    let font_offset = m.read16(base + FONT_DATA);
+    let font = m.bytes_of(m.read_ref(base + FONT_DATA));
+    let widths_offset = font_offset
+        .wrapping_add(16)
+        .wrapping_add(offset_table_entries.wrapping_mul(2));
+    let widths = font + 16 + u32::from(offset_table_entries.wrapping_mul(2));
+    m.set_reg(Reg::Di, widths_offset);
+    let text = m.bytes_of(m.buffer());
+    let mut total = 0u16;
+    let mut cost = 35u64;
+    for index in 0..u32::from(m.reg(Reg::Cx)) {
+        let code = m.read8(text + index).wrapping_sub(first_character);
+        if code < character_count {
+            m.set_reg(Reg::Si, widths_offset.wrapping_add(u16::from(code)));
+            let advance = u16::from(m.read8(widths + u32::from(code)));
+            let carried = u16::from(total as u8) + advance > 0xFF;
+            total = total.wrapping_add(advance);
+            cost += if carried { 12 } else { 11 };
+        } else {
+            cost += 5;
+        }
+    }
+
+    let dividend = u32::from(total) * u32::from(m.read16(base + SCALE_X_NUMERATOR));
+    let divisor = u32::from(m.read16(base + SCALE_X_DENOMINATOR));
+    let width = dividend / divisor;
+    let remainder = dividend % divisor;
+    m.write16(base + MEASURED_TEXT_WIDTH, width as u16);
+    m.set_reg(Reg::Ax, width as u16);
+    m.set_reg(Reg::Dx, remainder as u16);
+    m.set_reg(Reg::Bx, width as u16);
+    m.set_reg(Reg::Cx, scaled_height as u16);
+    m.set_cost(cost);
 }
 
 /// Original: MAJIK+0x037DD (0A55:138D), the text vector's body, entered by
@@ -1071,15 +1326,1012 @@ pub fn send_text_to_driver_abi(m: &mut dyn Machine) {
     m.set_cost(cost + 3); // the operation load, the dispatch and the return
 }
 
+/// Original: MAJIK+0x03C56 (0A55:1806), entered by near call from the stroked
+/// glyph interpreter.
+///
+/// Stroke coordinates use a signed seven-bit format. Bit 6 is the sign bit;
+/// bit 7 is discarded. The original leaves both AX and DX sign-extended and
+/// also leaves the decoded word in BX.
+pub fn decode_stroke_coordinate_abi(m: &mut dyn Machine) {
+    let encoded = (m.reg(Reg::Ax) as u8) & 0x7F;
+    let decoded = if encoded & 0x40 != 0 {
+        u16::from(encoded | 0x80) | 0xFF00
+    } else {
+        u16::from(encoded)
+    };
+    m.set_reg(Reg::Ax, decoded);
+    m.set_reg(Reg::Bx, decoded);
+    m.set_reg(Reg::Dx, if encoded & 0x40 != 0 { 0xFFFF } else { 0 });
+    m.set_cost(if encoded & 0x40 != 0 { 11 } else { 8 });
+}
+
+fn scale_stroke_coordinate_abi(
+    m: &mut dyn Machine,
+    numerator_offset: u32,
+    denominator_offset: u32,
+) {
+    let base = m.data();
+    let numerator = m.read16(base + numerator_offset);
+    let mut ax = m.reg(Reg::Ax);
+    let mut dx = m.reg(Reg::Dx);
+    let mut cost = 7;
+
+    m.set_reg(Reg::Bx, numerator);
+    if numerator != 1 {
+        let product = i32::from(signed(ax)) * i32::from(signed(numerator));
+        ax = product as u16;
+        dx = (product >> 16) as u16;
+        cost += 1;
+    }
+
+    let denominator = m.read16(base + denominator_offset);
+    m.set_reg(Reg::Bx, denominator);
+    if denominator != 1 {
+        let dividend = (((u32::from(dx) << 16) | u32::from(ax)) as i32) as i64;
+        let divisor = i64::from(signed(denominator));
+        ax = (dividend / divisor) as u16;
+        dx = (dividend % divisor) as u16;
+        cost += 1;
+    }
+
+    m.set_reg(Reg::Ax, ax);
+    m.set_reg(Reg::Dx, dx);
+    m.set_cost(cost);
+}
+
+/// Original: MAJIK+0x03C6B (0A55:181B).
+pub fn scale_stroke_x_abi(m: &mut dyn Machine) {
+    scale_stroke_coordinate_abi(m, SCALE_X_NUMERATOR, SCALE_X_DENOMINATOR);
+}
+
+/// Original: MAJIK+0x03C82 (0A55:1832).
+pub fn scale_stroke_y_abi(m: &mut dyn Machine) {
+    scale_stroke_coordinate_abi(m, SCALE_Y_NUMERATOR, SCALE_Y_DENOMINATOR);
+}
+
+/// Original: MAJIK+0x03C41 (0A55:17F1). Decode and scale the packed X and Y
+/// coordinate in CH and CL, returning the point in AX and BX.
+pub fn read_scaled_stroke_point_abi(m: &mut dyn Machine) {
+    let packed = m.reg(Reg::Cx);
+    let mut ax = m.reg(Reg::Ax);
+    ax = (ax & 0xFF00) | u16::from((packed >> 8) as u8);
+    m.set_reg(Reg::Ax, ax);
+    m.call_near_with(m.ref_within(DRIVER_CODE, DECODE_STROKE_COORDINATE), &[]);
+    m.call_near_with(m.ref_within(DRIVER_CODE, SCALE_STROKE_X), &[]);
+    let x = m.reg(Reg::Ax);
+
+    let mut ax = m.reg(Reg::Ax);
+    ax = (ax & 0xFF00) | u16::from(packed as u8);
+    m.set_reg(Reg::Ax, ax);
+    m.call_near_with(m.ref_within(DRIVER_CODE, DECODE_STROKE_COORDINATE), &[]);
+    m.call_near_with(m.ref_within(DRIVER_CODE, SCALE_STROKE_Y), &[]);
+    m.set_reg(Reg::Bx, m.reg(Reg::Ax));
+    m.set_reg(Reg::Ax, x);
+    m.set_cost(10);
+}
+
+/// Original: MAJIK+0x03CF2 (0A55:18A2). Place the start along the renderer's
+/// first axis after the full string has been measured.
+pub fn align_stroked_text_x_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let direction = m.read8(base + STROKED_DIRECTION);
+    let mut extent = m.read16(base + MEASURED_TEXT_WIDTH);
+    let mut cost = 6;
+    if direction != 0 {
+        extent = m.read16(base + SCALED_HEIGHT);
+        let x = m.read16(base + CURRENT_POSITION_X).wrapping_add(extent);
+        m.write16(base + CURRENT_POSITION_X, x);
+        cost += 2;
+    }
+    m.set_reg(Reg::Ax, extent);
+
+    let justification = m.read8(base + STROKED_JUSTIFY_X);
+    if justification == 0 {
+        return m.set_cost(cost);
+    }
+    cost += 2;
+    if justification == CENTRED {
+        extent = (extent >> 1).wrapping_sub(1);
+        m.set_reg(Reg::Ax, extent);
+        cost += 2;
+    }
+    if m.read8(base + CLIPPING_OFF) != 0 {
+        let y = m.read16(base + CURRENT_POSITION_Y).wrapping_add(extent);
+        m.write16(base + CURRENT_POSITION_Y, y);
+    } else {
+        let x = m.read16(base + CURRENT_POSITION_X).wrapping_sub(extent);
+        m.write16(base + CURRENT_POSITION_X, x);
+    }
+    m.set_cost(cost + 3);
+}
+
+/// Original: MAJIK+0x03D25 (0A55:18D5). Place the start along the renderer's
+/// second axis after the full string has been measured.
+pub fn align_stroked_text_y_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let mut extent = m.read16(base + MEASURED_TEXT_WIDTH);
+    let mut cost = 6;
+    if m.read8(base + STROKED_DIRECTION) == 0 {
+        extent = m.read16(base + SCALED_HEIGHT);
+        cost += 1;
+    }
+    m.set_reg(Reg::Ax, extent);
+
+    let justification = m.read8(base + STROKED_JUSTIFY_Y);
+    if justification == 0 {
+        return m.set_cost(cost);
+    }
+    cost += 2;
+    if justification == CENTRED {
+        extent >>= 1;
+        m.set_reg(Reg::Ax, extent);
+        cost += 1;
+    }
+    if m.read8(base + CLIPPING_OFF) != 0 {
+        let x = m.read16(base + CURRENT_POSITION_X).wrapping_add(extent);
+        m.write16(base + CURRENT_POSITION_X, x);
+    } else {
+        let y = m.read16(base + CURRENT_POSITION_Y).wrapping_add(extent);
+        m.write16(base + CURRENT_POSITION_Y, y);
+    }
+    m.set_cost(cost + 3);
+}
+
+/// Original: MAJIK+0x03D53 (0A55:1903). Advance the stroked-font pen by the
+/// scaled glyph endpoint in AX,BX.
+pub fn advance_stroked_character_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let x = m.reg(Reg::Ax);
+    let y = 0u16.wrapping_sub(m.reg(Reg::Bx));
+    m.set_reg(Reg::Bx, y);
+    m.write16(
+        base + CURRENT_POSITION_Y,
+        m.read16(base + CURRENT_POSITION_Y).wrapping_add(y),
+    );
+    m.write16(
+        base + CURRENT_POSITION_X,
+        m.read16(base + CURRENT_POSITION_X).wrapping_add(x),
+    );
+    m.set_cost(4);
+}
+
+/// Original: MAJIK+0x03D5E (0A55:190E). Transform a glyph-relative segment
+/// for the current text direction, add the pen origin, clip it, and deliver
+/// operation 12 when any part survives.
+pub fn draw_stroked_segment_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let transform = m.read8(base + CLIPPING_OFF) & 1;
+    let direction = m.read8(base + STROKED_DIRECTION);
+    let mut ax = m.reg(Reg::Ax);
+    let mut bx = m.reg(Reg::Bx);
+    let mut cx = m.reg(Reg::Cx);
+    let mut dx = m.reg(Reg::Dx);
+    let mut cost;
+
+    if transform == direction {
+        if transform == 0 {
+            bx = 0u16.wrapping_sub(bx);
+            dx = 0u16.wrapping_sub(dx);
+            cost = 18;
+        } else {
+            ax = 0u16.wrapping_sub(ax);
+            cx = 0u16.wrapping_sub(cx);
+            cost = 19;
+        }
+    } else {
+        std::mem::swap(&mut ax, &mut bx);
+        std::mem::swap(&mut cx, &mut dx);
+        ax = 0u16.wrapping_sub(ax);
+        bx = 0u16.wrapping_sub(bx);
+        cx = 0u16.wrapping_sub(cx);
+        dx = 0u16.wrapping_sub(dx);
+        cost = 20;
+    }
+
+    let origin_x = m.read16(base + CURRENT_POSITION_X);
+    let origin_y = m.read16(base + CURRENT_POSITION_Y);
+    ax = ax.wrapping_add(origin_x);
+    bx = bx.wrapping_add(origin_y);
+    cx = cx.wrapping_add(origin_x);
+    dx = dx.wrapping_add(origin_y);
+    m.set_reg(Reg::Ax, ax);
+    m.set_reg(Reg::Bx, bx);
+    m.set_reg(Reg::Cx, cx);
+    m.set_reg(Reg::Dx, dx);
+
+    m.call_near_with(m.ref_within(DRIVER_CODE, CLIP_LINE), &[]);
+    if m.flag(Flag::Carry) {
+        dispatch_chained(m, 0x0C);
+        cost += 2;
+    }
+    m.set_cost(cost);
+}
+
+fn stroke_command_type(encoded: u16) -> u8 {
+    u8::from(encoded & 0x8000 != 0) * 2 + u8::from(encoded & 0x0080 != 0)
+}
+
+fn begin_stroked_polygon(m: &mut dyn Machine) {
+    let base = m.data();
+    m.write8(base + POLYGON_MODE, 1);
+    m.write16(base + POLYGON_COUNT, 0);
+    m.write16(base + POLYGON_CONTOUR_COUNT, 0);
+}
+
+fn store_stroked_polygon_point(m: &mut dyn Machine, x: u16, y: u16) -> bool {
+    let base = m.data();
+    let contour = m.read16(base + POLYGON_CONTOUR_COUNT).wrapping_add(1);
+    m.write16(base + POLYGON_CONTOUR_COUNT, contour);
+    let count = m.read16(base + POLYGON_COUNT);
+    if count >= m.read16(base + POLYGON_CAPACITY) {
+        let output = m.read_ref(base + DRIVER_BUFFER);
+        m.write16(m.bytes_of(output), (-6i16) as u16);
+        return false;
+    }
+    let points = m.bytes_of(m.read_ref(base + POLYGON_BUFFER));
+    let at = points + u32::from(count) * 4;
+    m.write16(at, x);
+    m.write16(at + 2, y);
+    m.write16(base + POLYGON_COUNT, count.wrapping_add(1));
+    true
+}
+
+fn add_stroked_polygon_point(m: &mut dyn Machine, x: u16, y: u16) {
+    let base = m.data();
+    let mode = m.read8(base + POLYGON_MODE);
+    if mode == 0 {
+        return;
+    }
+    if mode == 2 {
+        let clip = port::display::ClipRectangle {
+            left: m.read16(base + CLIP_LEFT),
+            top: m.read16(base + CLIP_TOP),
+            right: m.read16(base + CLIP_RIGHT),
+            bottom: m.read16(base + CLIP_BOTTOM),
+        };
+        let (visible, _) = point_visibility(x, y, clip, m.read8(base + CLIPPING_OFF) != 0);
+        m.set_reg(Reg::Ax, x);
+        m.set_reg(Reg::Bx, y);
+        m.set_reg(
+            Reg::Dx,
+            (m.reg(Reg::Dx) & 0xFF00) | u16::from(m.read8(base + DRAW_COLOUR)),
+        );
+        m.set_flag(Flag::Carry, visible);
+        if visible {
+            dispatch_chained(m, 0x30);
+        }
+        return;
+    }
+    let contour = m.read16(base + POLYGON_CONTOUR_COUNT);
+    if contour == 0 {
+        m.write16(base + POLYGON_LAST_X, x);
+        m.write16(base + POLYGON_LAST_Y, y);
+    } else if x == m.read16(base + POLYGON_LAST_X) && y == m.read16(base + POLYGON_LAST_Y) {
+        if contour == 1 {
+            return;
+        }
+        if !store_stroked_polygon_point(m, x, y) {
+            return;
+        }
+        store_stroked_polygon_point(m, 0x8001, 0x8001);
+        m.write16(base + POLYGON_CONTOUR_COUNT, 0);
+        return;
+    }
+    store_stroked_polygon_point(m, x, y);
+}
+
+fn finish_stroked_polygon(m: &mut dyn Machine) {
+    let base = m.data();
+    add_stroked_polygon_point(m, 0x8000, 0x8000);
+    let count = m.read16(base + POLYGON_COUNT);
+    let capacity = m.read16(base + POLYGON_CAPACITY);
+    if count < capacity && count >= 4 {
+        m.set_reg(Reg::Ax, count);
+        m.set_reg(Reg::Cx, capacity);
+        m.set_buffer(m.read_ref(base + POLYGON_BUFFER));
+        m.write8(base + POLYGON_MODE, 0);
+        dispatch_chained(m, 0x0E);
+    }
+    m.write8(base + POLYGON_MODE, 0);
+}
+
+fn polygon_error(m: &mut dyn Machine) {
+    let output = m.read_ref(m.data() + DRIVER_BUFFER);
+    m.write16(m.bytes_of(output), (-6i16) as u16);
+}
+
+fn deliver_polygon(m: &mut dyn Machine) {
+    let base = m.data();
+    let count = m.read16(base + POLYGON_COUNT);
+    let capacity = m.read16(base + POLYGON_CAPACITY);
+    m.write8(base + POLYGON_MODE, 0);
+    if count >= capacity || count < 4 {
+        return;
+    }
+    m.set_reg(Reg::Ax, count);
+    m.set_reg(Reg::Cx, capacity);
+    m.set_buffer(m.read_ref(base + POLYGON_BUFFER));
+    dispatch_chained(m, 0x0E);
+}
+
+fn move_polygon_pen(m: &mut dyn Machine, x: u16, y: u16) {
+    let base = m.data();
+    m.write16(base + CURRENT_POSITION_X, x);
+    m.write16(base + CURRENT_POSITION_Y, y);
+    m.set_reg(Reg::Ax, x);
+    m.set_reg(Reg::Bx, y);
+    dispatch_chained(m, MOVE_TO_OPERATION);
+}
+
+fn trace_polygon_outline(m: &mut dyn Machine) {
+    let base = m.data();
+    m.write8(base + POLYGON_MODE, 0);
+    let count = m.read16(base + POLYGON_COUNT);
+    let capacity = m.read16(base + POLYGON_CAPACITY);
+    let points_ref = m.read_ref(base + POLYGON_BUFFER);
+    let points = m.bytes_of(points_ref);
+    m.set_reg(Reg::Di, points_ref.raw() as u16);
+    if count >= capacity {
+        polygon_error(m);
+        return;
+    }
+    if count < 2 {
+        return;
+    }
+
+    let saved_x = m.read16(base + CURRENT_POSITION_X);
+    let saved_y = m.read16(base + CURRENT_POSITION_Y);
+    let point = |m: &dyn Machine, index: u16| {
+        let at = points + u32::from(index) * 4;
+        (m.read16(at), m.read16(at + 2))
+    };
+
+    let (x, y) = point(m, 0);
+    m.set_reg(Reg::Cx, count.wrapping_sub(1));
+    move_polygon_pen(m, x, y);
+    let mut index = 1u16;
+    while index < count {
+        let (x, y) = point(m, index);
+        index = index.wrapping_add(1);
+        m.set_reg(Reg::Ax, x);
+        m.set_reg(Reg::Bx, y);
+        m.set_reg(Reg::Cx, count.wrapping_sub(index));
+        if y >> 8 == 0x80 {
+            if y as u8 == 0 {
+                break;
+            }
+            if index < count {
+                let (x, y) = point(m, index);
+                index = index.wrapping_add(1);
+                m.set_reg(Reg::Cx, count.wrapping_sub(index));
+                move_polygon_pen(m, x, y);
+            }
+            continue;
+        }
+
+        let old_x = m.read16(base + CURRENT_POSITION_X);
+        let old_y = m.read16(base + CURRENT_POSITION_Y);
+        let remaining = m.reg(Reg::Cx);
+        let saved_dx = m.reg(Reg::Dx);
+        m.write16(base + CURRENT_POSITION_X, x);
+        m.write16(base + CURRENT_POSITION_Y, y);
+        m.set_reg(Reg::Ax, old_x);
+        m.set_reg(Reg::Bx, old_y);
+        m.set_reg(Reg::Cx, x);
+        m.set_reg(Reg::Dx, y);
+        m.call_near_with(m.ref_within(DRIVER_CODE, 0x0455), &[]);
+        m.set_reg(Reg::Cx, remaining);
+        m.set_reg(Reg::Dx, saved_dx);
+    }
+    m.write16(base + CURRENT_POSITION_X, saved_x);
+    m.write16(base + CURRENT_POSITION_Y, saved_y);
+    m.set_reg(
+        Reg::Di,
+        (points_ref.raw() as u16).wrapping_add(index.wrapping_mul(4)),
+    );
+}
+
+fn set_marker_store_di(m: &mut dyn Machine, mode: u8, count: u16) {
+    if mode != 1 {
+        return;
+    }
+    let base = m.data();
+    let di = if count >= m.read16(base + POLYGON_CAPACITY) {
+        count
+    } else {
+        (m.read_ref(base + POLYGON_BUFFER).raw() as u16)
+            .wrapping_add(count.wrapping_mul(4))
+            .wrapping_add(2)
+    };
+    m.set_reg(Reg::Di, di);
+}
+
+fn finish_polygon_outline(m: &mut dyn Machine) {
+    let base = m.data();
+    let mode = m.read8(base + POLYGON_MODE);
+    let count = m.read16(base + POLYGON_COUNT);
+    add_stroked_polygon_point(m, 0x8000, 0x8000);
+    set_marker_store_di(m, mode, count);
+    m.write8(base + POLYGON_MODE, 0);
+    trace_polygon_outline(m);
+}
+
+fn finish_polygon_fill(m: &mut dyn Machine, with_outline: bool) {
+    let base = m.data();
+    let mode = m.read8(base + POLYGON_MODE);
+    let count = m.read16(base + POLYGON_COUNT);
+    add_stroked_polygon_point(m, 0x8000, 0x8000);
+    set_marker_store_di(m, mode, count);
+    m.write8(base + POLYGON_MODE, 0);
+    if with_outline {
+        trace_polygon_outline(m);
+    }
+    deliver_polygon(m);
+}
+
+fn ingest_polygon_points(m: &mut dyn Machine, fill: bool) {
+    let base = m.data();
+    let count = m.reg(Reg::Cx);
+    if count == 0 {
+        return;
+    }
+
+    let input_ref = m.buffer();
+    let input = m.bytes_of(input_ref);
+    let left = m.read16(base + VIEWPORT_LEFT);
+    let top = m.read16(base + VIEWPORT_TOP);
+    begin_stroked_polygon(m);
+    let first_x = m.read16(input).wrapping_add(left);
+    let first_y = m.read16(input + 2).wrapping_add(top);
+    for index in 0..count {
+        let at = input + u32::from(index) * 4;
+        let x = m.read16(at).wrapping_add(left);
+        let y = m.read16(at + 2).wrapping_add(top);
+        add_stroked_polygon_point(m, x, y);
+    }
+
+    if !fill {
+        finish_polygon_outline(m);
+        return;
+    }
+
+    m.write16(base + POLYGON_CONTOUR_COUNT, 0);
+    add_stroked_polygon_point(m, first_x, first_y);
+    if m.read8(base + DRAW_COLOUR) != 0 {
+        if m.read16(base + POLYGON_VERTICAL_SCALE) >= 180 {
+            m.write8(base + POLYGON_OUTLINE_FILL, 0xFF);
+        }
+        let with_outline = m.read8(base + POLYGON_OUTLINE_FILL) != 0;
+        finish_polygon_fill(m, with_outline);
+    } else {
+        finish_polygon_fill(m, false);
+    }
+}
+
+/// Original: MAJIK+0x0290D (0A55:04BD), the general polygon controller.
+///
+/// AL selects initialization, outline/fill completion, collection mode, or
+/// bulk outline/fill ingestion. Points are accumulated in the bounded far
+/// buffer installed from the mode descriptor. Contour markers and overflow
+/// errors are kept in the original representation because the chained BGI
+/// device consumes that buffer directly.
+pub fn polygon_controller_abi(m: &mut dyn Machine) {
+    let requested = m.reg(Reg::Ax) as u8;
+    let command = if requested < 8 { requested } else { 5 };
+    m.set_reg(Reg::Ax, u16::from(command));
+    m.set_reg(Reg::Di, u16::from(command) * 2);
+    let base = m.data();
+
+    match command {
+        0 => begin_stroked_polygon(m),
+        1 => finish_polygon_outline(m),
+        2 => {
+            if m.read16(base + POLYGON_VERTICAL_SCALE) >= 180 {
+                m.write8(base + POLYGON_OUTLINE_FILL, 0xFF);
+            }
+            let with_outline = m.read8(base + POLYGON_OUTLINE_FILL) != 0;
+            finish_polygon_fill(m, with_outline);
+        }
+        3 => finish_polygon_fill(m, false),
+        4 => m.write8(base + POLYGON_MODE, 2),
+        5 => m.write8(base + POLYGON_MODE, 0),
+        6 => ingest_polygon_points(m, false),
+        7 => ingest_polygon_points(m, true),
+        _ => unreachable!(),
+    }
+    // The composed paths call native helpers and the chained driver, which
+    // charge themselves. Exact controller-only prices are added once every
+    // branch has a direct instruction-count oracle.
+    m.set_cost(0);
+}
+
+/// Original: MAJIK+0x024F9 (0A55:00A9), command 14's driver vector.
+///
+/// The controller consumes every polygon subcommand, so this always leaves
+/// through the dispatcher's shared far-frame exit.
+pub fn polygon_vector_abi(m: &mut dyn Machine) {
+    m.call_near_with(m.ref_within(DRIVER_CODE, 0x04BD), &[]);
+    m.set_cost(6);
+    m.exit_driver_frame();
+}
+
+/// Original: MAJIK+0x0262F (0A55:01DF), command 0's install/query vector.
+///
+/// A non-zero query is returned to the dispatcher unchanged. Installation
+/// records and calls the device, patches its extension slot to the overlay
+/// gateway, imports the screen metrics from the returned descriptor, and
+/// consumes the request.
+pub fn install_or_query_overlay_abi(m: &mut dyn Machine) {
+    if m.reg(Reg::Ax) as u8 != 0 {
+        return m.set_cost(3);
+    }
+
+    let base = m.data();
+    let device = m.buffer();
+    m.write8(base + CLIPPING_OFF, 0);
+    m.write8(base + DISPLAY_KIND, 0);
+    m.write8(base + INSTALL_MODE, 0);
+    m.write_ref(base + CHAINED_DRIVER, device);
+    m.set_reg(Reg::Ax, 0);
+    dispatch_chained(m, 0);
+
+    let descriptor_ref = m.buffer();
+    m.write_ref(base + MODE_DESCRIPTOR, descriptor_ref);
+    let entry = m.bytes_of(device);
+    let gateway = m.ref_within(DRIVER_CODE, 0x0348).raw();
+    m.write8(entry + 0x10, 0x9A);
+    m.write16(entry + 0x11, gateway as u16);
+    m.write16(entry + 0x13, (gateway >> 16) as u16);
+
+    let descriptor = m.bytes_of(descriptor_ref);
+    let right = m.read16(descriptor + 2);
+    let bottom = m.read16(descriptor + 4);
+    let horizontal_denominator = m.read16(descriptor + 0x0A);
+    let vertical_denominator = m.read16(descriptor + 0x0C);
+    m.write16(base + SCREEN_RIGHT, right);
+    m.write16(base + SCREEN_BOTTOM, bottom);
+    let horizontal = u32::from(right) * 1000;
+    m.write16(
+        base + HORIZONTAL_SCALE,
+        (horizontal / u32::from(horizontal_denominator)) as u16 + 1,
+    );
+    let vertical = u32::from(bottom) * 1000;
+    let vertical_quotient = vertical / u32::from(vertical_denominator);
+    m.write16(base + POLYGON_VERTICAL_SCALE, vertical_quotient as u16 + 1);
+
+    m.set_reg(Reg::Ax, vertical_quotient as u16 + 1);
+    m.set_reg(Reg::Cx, 1000);
+    m.set_reg(Reg::Dx, (vertical % u32::from(vertical_denominator)) as u16);
+    m.set_reg(Reg::Di, (device.raw() as u16).wrapping_add(0x15));
+    m.set_buffer(descriptor_ref);
+    m.set_cost(0);
+    m.exit_driver_frame();
+}
+
+/// Original: MAJIK+0x026B9 (0A55:0269), command 2's mode-initialization
+/// vector.
+///
+/// Import the polygon and error-buffer pointers from the device's mode
+/// descriptor, forward the untouched request, clear the local stroked-font
+/// flag, and consume the operation.
+pub fn initialize_overlay_mode_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let descriptor = m.bytes_of(m.buffer());
+    let polygon_storage = m.read_ref(descriptor + 0x0C);
+    m.write_ref(base + POLYGON_BUFFER, m.ref_plus(polygon_storage, 2));
+    m.write16(base + POLYGON_CAPACITY, m.read16(descriptor + 0x10) / 6);
+    m.write_ref(base + DRIVER_BUFFER, m.read_ref(descriptor + 0x1A));
+    let operation = m.reg(Reg::Si);
+    dispatch_chained(m, operation);
+    m.write8(base + STROKED_FONT, 0);
+    m.set_cost(25);
+    m.exit_driver_frame();
+}
+
+fn load_stroked_font_header(m: &mut dyn Machine) -> bool {
+    let base = m.data();
+    let segment = m.read16(base + RECOGNISED_BLOCK);
+    m.set_reg(Reg::Ax, segment);
+    if segment == 0 {
+        m.write8(base + LOADED_STROKED_FONT_ID, 0xFF);
+        return false;
+    }
+
+    m.write16(base + FONT_DATA, 0);
+    let font = m.bytes_of(m.block_at(base + RECOGNISED_BLOCK));
+    for offset in 0..16u32 {
+        m.write8(base + FONT_HEADER + offset, m.read8(font + offset));
+    }
+    m.set_reg(Reg::Si, 16);
+    m.set_reg(Reg::Di, FONT_HEADER as u16 + 16);
+    m.write8(base + FILLED_STROKED_GLYPHS, 0);
+    m.read8(base + FONT_HEADER) == BLOCK_MARK
+}
+
+fn scale_font_span(m: &mut dyn Machine) -> (u16, u16) {
+    let base = m.data();
+    let span = u32::from(
+        m.read8(base + SPAN_END)
+            .wrapping_sub(m.read8(base + SPAN_START)),
+    );
+    let scaled_width = span * u32::from(m.read16(base + SCALE_X_NUMERATOR))
+        / u32::from(m.read16(base + SCALE_X_DENOMINATOR));
+    let scaled_height = span * u32::from(m.read16(base + SCALE_Y_NUMERATOR))
+        / u32::from(m.read16(base + SCALE_Y_DENOMINATOR));
+    m.write16(base + SCALED_WIDTH, scaled_width as u16);
+    m.write16(base + SCALED_HEIGHT, scaled_height as u16);
+    m.set_flag(Flag::Carry, true);
+    (scaled_width as u16, scaled_height as u16)
+}
+
+fn scale_stroked_font(
+    m: &mut dyn Machine,
+    style: u16,
+    mut width: u16,
+    height: u16,
+) -> Option<(u16, u16)> {
+    let base = m.data();
+    if m.read8(base + DISPLAY_KIND) == 3 {
+        return None;
+    }
+
+    m.write8(base + STROKED_DIRECTION, (style >> 8) as u8);
+    let font_id = style as u8;
+    let mut scale_ax = style;
+    if font_id != m.read8(base + LOADED_STROKED_FONT_ID) {
+        m.write8(base + LOADED_STROKED_FONT_ID, font_id);
+        if !load_stroked_font_header(m) {
+            m.write8(base + LOADED_STROKED_FONT_ID, 0xFF);
+            return None;
+        }
+        scale_ax = m.reg(Reg::Ax);
+    }
+
+    if width == 0 {
+        m.write16(
+            base + SCALE_X_NUMERATOR,
+            m.read16(base + SAVED_SCALE_X_NUMERATOR),
+        );
+        m.write16(
+            base + SCALE_Y_NUMERATOR,
+            m.read16(base + SAVED_SCALE_Y_NUMERATOR),
+        );
+        let x_denominator = m.read16(base + SAVED_SCALE_X_DENOMINATOR).max(1);
+        let y_denominator = m.read16(base + SAVED_SCALE_Y_DENOMINATOR).max(1);
+        m.write16(base + SCALE_X_DENOMINATOR, x_denominator);
+        m.write16(base + SCALE_Y_DENOMINATOR, y_denominator);
+    } else {
+        m.write16(base + SCALE_X_NUMERATOR, width);
+        m.write16(base + SCALE_Y_NUMERATOR, width);
+        m.write16(base + SCALE_X_DENOMINATOR, height);
+        m.write16(base + SCALE_Y_DENOMINATOR, height);
+        if m.read8(base + STROKED_DIRECTION) == 0 {
+            let device_scale = m.read16(base + DEVICE_HORIZONTAL_SCALE);
+            if device_scale < 10_000 {
+                width = (u32::from(scale_ax) * 10_000 / u32::from(device_scale)) as u16;
+                if width == 0 {
+                    width = 1;
+                }
+                m.write16(base + SCALE_X_NUMERATOR, width);
+            }
+        }
+    }
+
+    Some(scale_font_span(m))
+}
+
+/// Original: MAJIK+0x03807 (0A55:13B7), the overlay's local text-style
+/// implementation and device-extension callback.
+pub fn set_local_text_style_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let mut style = m.reg(Reg::Ax);
+    let requested_width = m.reg(Reg::Bx);
+    let requested_height = m.reg(Reg::Cx);
+    let requested_block = m.reg(Reg::Dx);
+
+    if style & 0x8000 != 0 {
+        if m.read8(base + INSTALL_MODE) != 0 {
+            m.write16(base + CHARACTER_SIZE, requested_width);
+            m.write16(base + LINE_HEIGHT, requested_height);
+            return;
+        }
+
+        dispatch_chained(m, 0x24);
+        m.write16(base + CHARACTER_SIZE, m.reg(Reg::Bx));
+        m.write16(base + LINE_HEIGHT, m.reg(Reg::Cx));
+        m.set_reg(Reg::Ax, style);
+        m.set_reg(Reg::Bx, requested_width);
+        m.set_reg(Reg::Cx, requested_height);
+        m.set_reg(Reg::Dx, requested_block);
+        style &= 0x7FFF;
+        m.set_reg(Reg::Ax, style);
+        m.write16(base + SAVED_SCALE_X_NUMERATOR, style);
+        m.write16(base + SAVED_SCALE_X_DENOMINATOR, requested_width);
+        m.write16(base + SAVED_SCALE_Y_NUMERATOR, requested_height);
+        m.write16(base + SAVED_SCALE_Y_DENOMINATOR, requested_block);
+        m.write16(base + TEXT_SIZE, 0);
+        m.write16(base + SCALE_X_NUMERATOR, style);
+        m.write16(base + SCALE_Y_NUMERATOR, requested_height);
+        m.write16(base + SCALE_X_DENOMINATOR, requested_width.max(1));
+        m.write16(base + SCALE_Y_DENOMINATOR, requested_block.max(1));
+        let (width, height) = scale_font_span(m);
+        m.set_reg(Reg::Bx, width);
+        m.set_reg(Reg::Cx, height);
+        return;
+    }
+
+    m.write16(base + TEXT_STYLE, style);
+    m.write16(base + CHARACTER_SIZE, requested_width);
+    m.write16(base + LINE_HEIGHT, requested_height);
+    m.write16(base + TEXT_SIZE, 8);
+    m.write8(base + STROKED_FONT, 0);
+    m.write16(base + JUSTIFY_X_HANDLED, 0);
+    m.write16(base + RECOGNISED_BLOCK, 0);
+
+    if m.read8(base + DISPLAY_KIND) == 3 {
+        m.write16(base + JUSTIFY_X_HANDLED, 0xFFFF);
+    } else if style as u8 != 0 {
+        m.set_reg(Reg::Si, 0);
+        let block = m.segment_base(Reg::Dx);
+        if m.read8(block) == BLOCK_MARK {
+            m.write16(base + RECOGNISED_BLOCK, requested_block);
+            m.write8(base + STROKED_FONT, 0xFF);
+            m.write16(base + TEXT_SIZE, requested_width);
+            m.write16(base + JUSTIFY_X_HANDLED, 0xFFFF);
+        }
+    }
+
+    let mut width = m.read16(base + CHARACTER_SIZE);
+    let mut height = m.read16(base + LINE_HEIGHT);
+    if m.read8(base + STROKED_FONT) != 0 {
+        let size = m.read16(base + TEXT_SIZE).min(LARGEST_TEXT_SIZE);
+        let packed = m.read16(base + TEXT_SIZE_TABLE + u32::from(size) * 2);
+        width = packed & 0x00FF;
+        height = packed >> 8;
+    }
+
+    m.set_reg(Reg::Ax, style);
+    m.set_reg(Reg::Bx, width);
+    m.set_reg(Reg::Cx, height);
+    m.set_reg(Reg::Dx, m.read16(base + TEXT_JUSTIFY_X));
+    if m.read8(base + STROKED_FONT) != 0 {
+        if let Some(scaled) = scale_stroked_font(m, style, width, height) {
+            width = scaled.0;
+            height = scaled.1;
+            m.set_reg(Reg::Bx, width);
+            m.set_reg(Reg::Cx, height);
+        }
+    } else {
+        if width == 0 {
+            width = 8;
+            height = 8;
+            m.set_reg(Reg::Bx, width);
+            m.set_reg(Reg::Cx, height);
+        }
+        m.set_reg(Reg::Dx, 0);
+        if m.read8(base + INSTALL_MODE) == 0 {
+            dispatch_chained(m, 0x24);
+            width = m.reg(Reg::Bx);
+            height = m.reg(Reg::Cx);
+        }
+    }
+    m.write16(base + CHARACTER_SIZE, width);
+    m.write16(base + LINE_HEIGHT, height);
+}
+
+/// Original: MAJIK+0x037F0 (0A55:13A0), command 36's text-style vector.
+pub fn set_text_style_vector_abi(m: &mut dyn Machine) {
+    if m.read8(m.data() + INSTALL_MODE) == 0 {
+        m.call_near_with(m.ref_within(DRIVER_CODE, 0x13B7), &[]);
+    } else {
+        dispatch_chained(m, 0x24);
+    }
+    m.set_cost(8);
+    m.exit_driver_frame();
+}
+
+/// Original: MAJIK+0x03B36 (0A55:16E6), the stroked glyph interpreter.
+///
+/// Each record is two signed seven-bit coordinates. Their high bits select
+/// end (00), no-op (01), move (10), or draw (11). The terminator advances the text
+/// pen by the last point rather than carrying its own coordinate.
+pub fn draw_stroked_glyph_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    m.write16(base + STROKE_PEN_X, 0);
+    m.write16(base + STROKE_PEN_Y, 0);
+
+    let character = m.reg(Reg::Ax) as u8;
+    let first = m.read8(base + FONT_FIRST_CHARACTER);
+    let index = character.wrapping_sub(first);
+    let count = m.read8(base + FONT_CHARACTER_COUNT);
+    if index >= count {
+        m.set_reg(Reg::Ax, (m.reg(Reg::Ax) & 0xFF00) | u16::from(index));
+        return m.set_cost(6);
+    }
+
+    let filled = m.read8(base + FILLED_STROKED_GLYPHS) != 0;
+    let font_ref = m.read_ref(base + FONT_DATA);
+    let font = m.bytes_of(font_ref);
+    let glyph_offset = m.read16(font + 16 + u32::from(index) * 2);
+    let glyph_data = m.read16(base + FONT_GLYPH_DATA_OFFSET);
+    let mut program_offset = (font_ref.raw() as u16)
+        .wrapping_add(glyph_data)
+        .wrapping_add(glyph_offset);
+    let mut program = font + u32::from(glyph_data.wrapping_add(glyph_offset));
+    let mut cost = 16u64;
+    if filled {
+        begin_stroked_polygon(m);
+    }
+
+    loop {
+        let encoded = (u16::from(m.read8(program)) << 8) | u16::from(m.read8(program + 1));
+        program += 2;
+        program_offset = program_offset.wrapping_add(2);
+        let command = stroke_command_type(encoded);
+        cost += 17 + u64::from(encoded & 0x8000 != 0);
+
+        match command {
+            0 => {
+                if filled {
+                    let count = m.read16(base + POLYGON_COUNT).wrapping_sub(1);
+                    m.write16(base + POLYGON_COUNT, count);
+                    finish_stroked_polygon(m);
+                }
+                let transform = m.read8(base + CLIPPING_OFF) & 1;
+                let direction = m.read8(base + STROKED_DIRECTION);
+                let mut x = m.read16(base + STROKE_PEN_X);
+                let mut y = m.read16(base + STROKE_PEN_Y);
+                if transform == direction {
+                    if transform != 0 {
+                        x = 0u16.wrapping_sub(x);
+                        cost += 1;
+                    }
+                } else {
+                    std::mem::swap(&mut x, &mut y);
+                    cost += 1;
+                }
+                m.set_reg(Reg::Ax, x);
+                m.set_reg(Reg::Bx, y);
+                m.call_near_with(m.ref_within(DRIVER_CODE, ADVANCE_STROKED_CHARACTER), &[]);
+                m.set_reg(Reg::Di, program_offset);
+                m.set_cost(cost + 11);
+                return;
+            }
+            1 => {
+                if filled {
+                    finish_stroked_polygon(m);
+                    begin_stroked_polygon(m);
+                }
+                cost += 2;
+            }
+            2 => {
+                m.set_reg(Reg::Cx, encoded);
+                m.call_near_with(m.ref_within(DRIVER_CODE, READ_SCALED_STROKE_POINT), &[]);
+                let mut x = m.reg(Reg::Ax);
+                let mut y = m.reg(Reg::Bx);
+                m.write16(base + STROKE_PEN_X, x);
+                m.write16(base + STROKE_PEN_Y, y);
+                if filled {
+                    y = 0u16.wrapping_sub(y);
+                    if m.read8(base + CLIPPING_OFF) != 0 {
+                        x = 0u16.wrapping_sub(x);
+                        std::mem::swap(&mut x, &mut y);
+                    }
+                    x = x.wrapping_add(m.read16(base + CURRENT_POSITION_X));
+                    y = y.wrapping_add(m.read16(base + CURRENT_POSITION_Y));
+                    add_stroked_polygon_point(m, x, y);
+                }
+                cost += 6;
+            }
+            3 => {
+                m.set_reg(Reg::Cx, encoded);
+                m.call_near_with(m.ref_within(DRIVER_CODE, READ_SCALED_STROKE_POINT), &[]);
+                let next_x = m.reg(Reg::Ax);
+                let next_y = m.reg(Reg::Bx);
+                if filled {
+                    m.write16(base + STROKE_PEN_X, next_x);
+                    m.write16(base + STROKE_PEN_Y, next_y);
+                    let mut x = next_x;
+                    let mut y = 0u16.wrapping_sub(next_y);
+                    if m.read8(base + CLIPPING_OFF) != 0 {
+                        x = 0u16.wrapping_sub(x);
+                        std::mem::swap(&mut x, &mut y);
+                    }
+                    x = x.wrapping_add(m.read16(base + CURRENT_POSITION_X));
+                    y = y.wrapping_add(m.read16(base + CURRENT_POSITION_Y));
+                    add_stroked_polygon_point(m, x, y);
+                    cost += 9;
+                    continue;
+                }
+                let previous_x = m.read16(base + STROKE_PEN_X);
+                let previous_y = m.read16(base + STROKE_PEN_Y);
+                m.write16(base + STROKE_PEN_X, next_x);
+                m.write16(base + STROKE_PEN_Y, next_y);
+                m.set_reg(Reg::Ax, next_x);
+                m.set_reg(Reg::Bx, next_y);
+                m.set_reg(Reg::Cx, previous_x);
+                m.set_reg(Reg::Dx, previous_y);
+                m.call_near_with(m.ref_within(DRIVER_CODE, DRAW_STROKED_SEGMENT), &[]);
+                cost += 9;
+            }
+            _ => unreachable!(),
+        }
+    }
+}
+
+fn select_solid_thin_line(m: &mut dyn Machine, ax: u16) {
+    let base = m.data();
+    m.write8(base + LINE_STYLE, 0);
+    m.write8(base + LINE_THICKNESS, 1);
+    m.set_reg(Reg::Ax, ax);
+    m.set_reg(Reg::Bx, m.read16(base + LINE_PATTERN));
+    m.set_reg(Reg::Cx, 1);
+    dispatch_chained(m, 0x22);
+}
+
+/// Original: MAJIK+0x03C99 (0A55:1849), the stroked text renderer.
+pub fn render_stroked_text_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    if m.read8(base + LOADED_STROKED_FONT_ID) == 0xFF {
+        return m.set_cost(3);
+    }
+    let count = m.reg(Reg::Cx);
+    if count == 0 {
+        return m.set_cost(4);
+    }
+    let filled = m.read8(base + FILLED_STROKED_GLYPHS) != 0;
+    let saved_line = m.read16(base + LINE_STYLE);
+    let justification = m.reg(Reg::Ax);
+    m.write16(base + STROKED_JUSTIFY_X, justification);
+    let text = m.bytes_of(m.buffer());
+
+    m.call_near_with(m.ref_within(DRIVER_CODE, MEASURE_STROKED_TEXT), &[]);
+    m.call_near_with(m.ref_within(DRIVER_CODE, 0x18A2), &[]);
+    m.call_near_with(m.ref_within(DRIVER_CODE, 0x18D5), &[]);
+    select_solid_thin_line(m, justification & 0xFF00);
+    if filled {
+        let colour = m.read16(base + DRAW_COLOUR).rotate_left(8);
+        m.write16(base + DRAW_COLOUR, colour);
+        m.set_reg(Reg::Ax, colour);
+        dispatch_chained(m, 0x1E);
+    }
+
+    for index in 0..u32::from(count) {
+        let character = m.read8(text + index);
+        if character == 0 {
+            break;
+        }
+        m.set_reg(Reg::Ax, (m.reg(Reg::Ax) & 0xFF00) | u16::from(character));
+        m.call_near_with(m.ref_within(DRIVER_CODE, 0x16E6), &[]);
+    }
+
+    select_solid_thin_line(m, saved_line);
+    m.write16(base + LINE_STYLE, saved_line);
+    // The fixed body price excludes the helpers, glyphs and device callbacks,
+    // all of which retire through their own calls.
+    m.set_cost(31 + u64::from(count) * 9);
+}
+
 /// What the line clipper left behind, at driver data 0x83: set going in,
-/// cleared when nothing of the line survived. (The cutting loop writes a 2 of
-/// its own once it has moved an endpoint; this code only ever tests for
-/// nothing.)
+/// cleared when nothing of the line survived and changed to two after an
+/// endpoint was moved.
 const CLIP_STATE: u32 = 0x83;
-const LINE_INTACT: u8 = 1;
-const NOTHING_LEFT: u8 = 0;
-/// What a rejected line's endpoints are replaced with, all four registers.
-const REJECTED: u16 = 0xFFFF;
+
+fn write_clip_workspace(m: &mut dyn Machine, base: u32, workspace: port::display::ClipWorkspace) {
+    m.write8(base + CLIP_STATE, workspace.state);
+    if let Some([current, other]) = workspace.endpoints {
+        m.write16(base + CURRENT_X, current.x);
+        m.write16(base + CURRENT_Y, current.y);
+        m.write16(base + OTHER_X, other.x);
+        m.write16(base + OTHER_Y, other.y);
+    }
+    if let Some(delta_x) = workspace.delta_x {
+        m.write16(base + ASPECT_X, delta_x);
+    }
+    if let Some(delta_y) = workspace.delta_y {
+        m.write16(base + ASPECT_Y, delta_y);
+    }
+}
 
 /// Original: MAJIK+0x035AC (0A55:115C), entered by near call, from 4 sites
 /// (the line body at MAJIK+0x028A5 and three siblings at MAJIK+0x03760 and
@@ -1095,85 +2347,181 @@ const REJECTED: u16 = 0xFFFF;
 /// rectangle's edge or rejected -- rejection answering all-ones in all four
 /// registers, which is what the callers see, so it is part of the interface.
 ///
-/// The cutting loop stays emulated and is reached by call. It is not a port
-/// candidate by itself: its overflow exit *jumps into the middle of this
-/// function's rejection tail* and borrows this function's `ret`, a shape a
-/// hook at an entry point cannot express. Called from here, that borrowed
-/// tail still runs as original code and returns to this port cleanly.
+/// The whole cutting loop is native Rust. Its result carries the scratch words
+/// and exact instruction count as well as the endpoints, because both are
+/// observable: the shadow oracle compares the former and the game clock
+/// depends on the latter.
 pub fn clip_line_abi(m: &mut dyn Machine) {
     let base = m.data();
-    m.write8(base + CLIP_STATE, LINE_INTACT);
-    // The costs are the exact instruction prices of the original's paths,
-    // counted from the listing fragment by fragment; every call this port
-    // replaces is one instruction, and what the call reaches charges itself.
-    // Setting the state, testing the clipping switch, and the branch: 3.
-    let mut cost: u64 = 3;
-    if m.read8(base + CLIPPING_OFF) != 0 {
-        // Clipping is off: the branch lands on the shared `stc; ret`.
-        m.set_flag(Flag::Carry, true);
-        m.set_cost(cost + 2);
-        return;
-    }
+    let result = port::display::clip_line(
+        port::display::ClipPoint {
+            x: m.reg(Reg::Ax),
+            y: m.reg(Reg::Bx),
+        },
+        port::display::ClipPoint {
+            x: m.reg(Reg::Cx),
+            y: m.reg(Reg::Dx),
+        },
+        port::display::ClipRectangle {
+            left: m.read16(base + CLIP_LEFT),
+            top: m.read16(base + CLIP_TOP),
+            right: m.read16(base + CLIP_RIGHT),
+            bottom: m.read16(base + CLIP_BOTTOM),
+        },
+        m.read8(base + CLIPPING_OFF) != 0,
+    );
 
-    let ends = (m.reg(Reg::Ax), m.reg(Reg::Bx), m.reg(Reg::Cx), m.reg(Reg::Dx));
-    let (x1, y1, x2, y2) = ends;
-    let inside = |m: &mut dyn Machine| {
-        let target = m.ref_within(DRIVER_CODE, POINT_IS_VISIBLE);
-        m.call_near_with(target, &[]);
-        m.flag(Flag::Carry)
-    };
-    // The first endpoint's test: the call and the branch on its answer.
-    cost += 2;
-    if inside(m) {
-        // The original exchanges the pairs so the second endpoint sits where
-        // the test looks, and exchanges them back afterwards: four exchanges
-        // around a call, then the branch.
-        m.set_reg(Reg::Ax, x2);
-        m.set_reg(Reg::Bx, y2);
-        m.set_reg(Reg::Cx, x1);
-        m.set_reg(Reg::Dx, y1);
-        let second = inside(m);
-        m.set_reg(Reg::Ax, x1);
-        m.set_reg(Reg::Bx, y1);
-        m.set_reg(Reg::Cx, x2);
-        m.set_reg(Reg::Dx, y2);
-        cost += 6;
-        if second {
-            // Both endpoints inside: nothing to cut. The carry the second
-            // test set is the answer.
-            m.set_flag(Flag::Carry, true);
-            m.set_cost(cost + 1);
-            return;
-        }
-    }
+    write_clip_workspace(m, base, result.workspace);
 
-    // The endpoints go to the cutting loop through the driver's state words.
-    m.write16(base + CURRENT_X, x1);
-    m.write16(base + CURRENT_Y, y1);
-    m.write16(base + OTHER_X, x2);
-    m.write16(base + OTHER_Y, y2);
-    let target = m.ref_within(DRIVER_CODE, CLIP_LOOP);
-    m.call_near_with(target, &[]);
-    // The four stores, the call, and testing what the loop left: 7.
-    cost += 7;
-    if m.read8(base + CLIP_STATE) == NOTHING_LEFT {
-        // Nothing survived: all four registers answer all-ones, and the state
-        // byte is written clear again on the way out, as the original does.
-        for r in [Reg::Ax, Reg::Bx, Reg::Cx, Reg::Dx] {
-            m.set_reg(r, REJECTED);
-        }
-        m.write8(base + CLIP_STATE, NOTHING_LEFT);
-        m.set_flag(Flag::Carry, false);
-        m.set_cost(cost + 7);
-        return;
+    for (reg, value) in [
+        (Reg::Ax, result.endpoints[0].x),
+        (Reg::Bx, result.endpoints[0].y),
+        (Reg::Cx, result.endpoints[1].x),
+        (Reg::Dx, result.endpoints[1].y),
+    ] {
+        m.set_reg(reg, value);
     }
-    // Reload wherever the loop moved the endpoints to.
-    m.set_reg(Reg::Ax, m.read16(base + CURRENT_X));
-    m.set_reg(Reg::Bx, m.read16(base + CURRENT_Y));
-    m.set_reg(Reg::Cx, m.read16(base + OTHER_X));
-    m.set_reg(Reg::Dx, m.read16(base + OTHER_Y));
-    m.set_flag(Flag::Carry, true);
-    m.set_cost(cost + 6);
+    m.set_flag(Flag::Carry, result.accepted);
+    m.set_cost(result.instructions);
+}
+
+/// Original: MAJIK+0x03760 (0A55:1310), entered by near call.
+///
+/// Test whether the rectangle whose corners are in AX,BX and CX,DX reaches
+/// the clipping area. A surviving rectangle is clamped to the area's bounds;
+/// a rejected one keeps the caller's original registers. The linked code uses
+/// the line clipper as its intersection test and leaves that clipper's private
+/// scratch words behind, so the native implementation carries those side
+/// effects through as well as the carry flag and coordinates.
+fn clip_rectangle_result(m: &mut dyn Machine) -> port::display::ClipRectangleResult {
+    let base = m.data();
+    port::display::clip_rectangle(
+        port::display::ClipPoint {
+            x: m.reg(Reg::Ax),
+            y: m.reg(Reg::Bx),
+        },
+        port::display::ClipPoint {
+            x: m.reg(Reg::Cx),
+            y: m.reg(Reg::Dx),
+        },
+        port::display::ClipRectangle {
+            left: m.read16(base + CLIP_LEFT),
+            top: m.read16(base + CLIP_TOP),
+            right: m.read16(base + CLIP_RIGHT),
+            bottom: m.read16(base + CLIP_BOTTOM),
+        },
+        m.read8(base + CLIPPING_OFF) != 0,
+    )
+}
+
+fn apply_clip_rectangle_result(m: &mut dyn Machine, result: port::display::ClipRectangleResult) {
+    let base = m.data();
+    if let Some(workspace) = result.workspace {
+        write_clip_workspace(m, base, workspace);
+    }
+    if result.accepted && result.workspace.is_some() {
+        // The four clamp calls leave their final Y bounds in DI and SI.
+        m.set_reg(Reg::Di, m.read16(base + CLIP_TOP));
+        m.set_reg(Reg::Si, m.read16(base + CLIP_BOTTOM));
+    }
+    for (reg, value) in [
+        (Reg::Ax, result.endpoints[0].x),
+        (Reg::Bx, result.endpoints[0].y),
+        (Reg::Cx, result.endpoints[1].x),
+        (Reg::Dx, result.endpoints[1].y),
+    ] {
+        m.set_reg(reg, value);
+    }
+    m.set_flag(Flag::Carry, result.accepted);
+}
+
+pub fn clip_rectangle_abi(m: &mut dyn Machine) {
+    let result = clip_rectangle_result(m);
+    apply_clip_rectangle_result(m, result);
+    m.set_cost(result.instructions);
+}
+
+/// Original: MAJIK+0x025CB (0A55:017B), the filled-rectangle vector, entered
+/// by near call from the dispatcher.
+///
+/// Move both corners into screen coordinates, clip the rectangle, and let a
+/// surviving one return to the dispatcher for delivery to the device. A
+/// rejected rectangle has already been consumed, so it leaves through the
+/// dispatcher's frame without calling the device.
+pub fn clip_rectangle_vector_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let left = m.read16(base + VIEWPORT_LEFT);
+    let top = m.read16(base + VIEWPORT_TOP);
+    m.set_reg(Reg::Ax, m.reg(Reg::Ax).wrapping_add(left));
+    m.set_reg(Reg::Bx, m.reg(Reg::Bx).wrapping_add(top));
+    m.set_reg(Reg::Cx, m.reg(Reg::Cx).wrapping_add(left));
+    m.set_reg(Reg::Dx, m.reg(Reg::Dx).wrapping_add(top));
+
+    let result = clip_rectangle_result(m);
+    apply_clip_rectangle_result(m, result);
+
+    // CALL transform-both (including its body), CALL clipper, carry branch,
+    // then either RET or the jump and four-instruction shared frame exit.
+    m.set_cost(result.instructions + if result.accepted { 17 } else { 21 });
+    if !result.accepted {
+        m.exit_driver_frame();
+    }
+}
+
+/// Original: MAJIK+0x025B5 (0A55:0165), the line vector, entered by near call
+/// from the dispatcher.
+///
+/// Transform both endpoints, draw the clipped line through the overlay's
+/// native line body, and consume the operation. The line body has already
+/// delivered every surviving thin or thick component to the device.
+pub fn draw_line_vector_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let left = m.read16(base + VIEWPORT_LEFT);
+    let top = m.read16(base + VIEWPORT_TOP);
+    m.set_reg(Reg::Ax, m.reg(Reg::Ax).wrapping_add(left));
+    m.set_reg(Reg::Bx, m.reg(Reg::Bx).wrapping_add(top));
+    m.set_reg(Reg::Cx, m.reg(Reg::Cx).wrapping_add(left));
+    m.set_reg(Reg::Dx, m.reg(Reg::Dx).wrapping_add(top));
+
+    let line = m.ref_within(DRIVER_CODE, 0x0455);
+    m.call_near_with(line, &[]);
+    // The vector and shared exit are seven instructions. The transformed
+    // helper is folded here, so include its complete thirteen instructions;
+    // the line body and device call execute through the machine separately.
+    m.set_cost(20);
+    m.exit_driver_frame();
+}
+
+/// Original: MAJIK+0x02568 (0A55:0118), the line-to vector, entered by near
+/// call from the dispatcher.
+///
+/// Draw from the remembered current position to the requested point, remember
+/// that new endpoint, then move the chained device there. AX and BX are saved
+/// around the line draw exactly as in the linked routine.
+pub fn draw_line_to_vector_abi(m: &mut dyn Machine) {
+    let base = m.data();
+    let old_x = m.read16(base + CURRENT_POSITION_X);
+    let old_y = m.read16(base + CURRENT_POSITION_Y);
+    let new_x = m.reg(Reg::Ax).wrapping_add(m.read16(base + VIEWPORT_LEFT));
+    let new_y = m.reg(Reg::Bx).wrapping_add(m.read16(base + VIEWPORT_TOP));
+    m.write16(base + CURRENT_POSITION_X, new_x);
+    m.write16(base + CURRENT_POSITION_Y, new_y);
+    m.set_reg(Reg::Ax, new_x);
+    m.set_reg(Reg::Bx, new_y);
+    m.set_reg(Reg::Cx, old_x);
+    m.set_reg(Reg::Dx, old_y);
+
+    let line = m.ref_within(DRIVER_CODE, 0x0455);
+    m.call_near_with(line, &[]);
+    m.set_reg(Reg::Ax, new_x);
+    m.set_reg(Reg::Bx, new_y);
+    dispatch_chained(m, MOVE_TO_OPERATION);
+
+    // The vector and shared exit contribute fifteen instructions. The
+    // seven-instruction current-position helper is folded into this port;
+    // the line body and both device calls execute separately.
+    m.set_cost(22);
+    m.exit_driver_frame();
 }
 
 /// Where the driver keeps the far pointer to the loaded device driver. Every

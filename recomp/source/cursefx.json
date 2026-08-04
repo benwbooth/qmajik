@@ -20,35 +20,35 @@
           "meaning": "linker-selected reference to _create_owned_effect",
           "mz_relocation": true,
           "public_offset": 41,
-          "target_name": "_create_owned_effect"
+          "target_name": "_create_at_head_20"
         },
         {
           "executable_value_le": 565379321,
           "meaning": "linker-selected reference to _create_effect_record",
           "mz_relocation": true,
           "public_offset": 98,
-          "target_name": "_create_effect_record"
+          "target_name": "_create_word_record"
         },
         {
           "executable_value_le": 565379531,
           "meaning": "linker-selected reference to _link_effect_records",
           "mz_relocation": true,
           "public_offset": 120,
-          "target_name": "_link_effect_records"
+          "target_name": "_insert_node_after"
         },
         {
           "executable_value_le": 565379321,
           "meaning": "linker-selected reference to _create_effect_record",
           "mz_relocation": true,
           "public_offset": 171,
-          "target_name": "_create_effect_record"
+          "target_name": "_create_word_record"
         },
         {
           "executable_value_le": 565379531,
           "meaning": "linker-selected reference to _link_effect_records",
           "mz_relocation": true,
           "public_offset": 193,
-          "target_name": "_link_effect_records"
+          "target_name": "_insert_node_after"
         }
       ],
       "image_offset": 153318,

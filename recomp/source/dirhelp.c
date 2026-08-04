@@ -2,7 +2,9 @@
  * Turbo C recovery of the direction-preparation helper at MAJIK+0x05dc8.
  */
 
+#ifndef QMAJIK_VIEW_TRANSLATION_UNIT
 #include "majik.h"
+#endif
 
 extern int random_below(int upper);
 extern int object_attempt_step(char far *actor, int direction);

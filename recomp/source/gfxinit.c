@@ -1,3 +1,4 @@
+#include "gstate.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x3625B (3E35:000B).
  *
@@ -9,85 +10,134 @@
 typedef unsigned int word;
 
 extern long clock(void);
-extern void init_graphics(int far *driver, int far *mode,
-                          char far *driver_path);
-extern int graphics_result(void);
-extern char far *graphics_error_message(int error);
-extern void show_startup_error(char far *format, ...);
-extern void terminate_program(int status);
-extern char far *current_graphics_driver(void);
-extern int compare_far_text(char far *left, char far *right);
-extern int read_key(void);
-extern void configure_special_display(void);
-extern void configure_display_geometry(void);
-extern int format_far_text(char far *destination, char far *format, ...);
-extern int current_graphics_mode(void);
-extern void set_text_placement(int horizontal, int vertical);
-extern void draw_solid_rectangle(int left, int top, int right, int bottom);
-extern void set_text_style(int font, int direction, int size);
-extern void set_write_mode(int mode);
-extern void begin_graphics_drawing(void);
-extern void set_graphics_colour(int colour);
-extern int graphics_image_size(int left, int top, int right, int bottom);
-extern void append_text(char far *destination, char far *source);
-extern void copy_text(char far *destination, char far *source);
-extern int open_graphics_resource(char far *path, int flags, int mode);
-extern void restore_text_display(int mode);
-extern void draw_text_at(int x, int y, char far *text);
-extern void release_graphics_driver(void);
-extern void far *allocate_far_memory(long bytes);
-extern void read_graphics_resource(int handle, void far *destination,
-                                   int bytes);
-extern void close_graphics_resource(int handle);
-extern void far *allocate_graphics_image(int bytes);
-extern void capture_graphics_image(int left, int top, int right, int bottom,
-                                   void far *destination);
-extern int draw_far_text(char far *text);
+extern void initgraph(int far *driver, int far *mode,
+                      char far *driver_path);
+extern int graphresult(void);
+extern char far *grapherrormsg(int error);
+extern int printf(char far *format, ...);
+extern void exit(int status);
+extern char far *getdrivername(void);
+extern int text_different(char far *left, char far *right);
+extern unsigned int read_key_code(void);
+extern int initialize_graph_backing_buffers(void);
+extern int load_packed_pictures(void);
+extern int sprintf(char far *destination, char far *format, ...);
+extern int getgraphmode(void);
+extern void settextjustify(int horizontal, int vertical);
+extern void setusercharsize(int left, int top, int right, int bottom);
+extern void settextstyle(int font, int direction, int size);
+extern void setwritemode(int mode);
+extern void cleardevice(void);
+extern void setcolor(int colour);
+extern unsigned int imagesize(int left, int top, int right, int bottom);
+extern int strcat(char far *destination, char far *source);
+extern int strcpy(char far *destination, char far *source);
+extern int open();
+extern void setgraphmode(int mode);
+extern void outtextxy(int x, int y, char far *text);
+extern int getch(void);
+extern void far *farmalloc(long bytes);
+extern int read();
+extern int close(int handle);
+extern void far *malloc(unsigned int bytes);
+extern void getimage(int left, int top, int right, int bottom,
+                     void far *destination);
+extern int textwidth(char far *text);
 
-char graphics_driver_path[] = "";
-char graphics_error_format[] = "";
-char graphics_error_suffix[] = "";
-char first_driver_name[] = "";
-char second_driver_name[] = "";
-char resource_name_format[] = "";
-char first_resource_name[] = "";
-char second_resource_name[] = "";
-char third_resource_name[] = "";
-char fourth_resource_name[] = "";
-char graphics_resource_path[] = "";
-char graphics_resource_name[] = "";
-char first_resource_error[] = "";
-char second_resource_error[] = "";
-extern char far external_resource_prefix[];
+/*
+ * Driver defaults and the character-to-image translation table precede the
+ * live display state in the original data segment.  The table maps the
+ * game's sparse character codes to its packed graphics-resource indices.
+ */
+int text_layout_marker = 60;
+#define alternate_adapter_value text_layout_marker
+static int graphics_error_state = 2;
+unsigned int option_flash_rate = 2000U;
+int option_dwell_rate = 2000;
+static int graphics_reserved_option = 0;
+int option_message_screen_type = 0;
+int option_sound_enabled = 1;
+int option_pictures_enabled = 1;
+unsigned int delay_scale = 1U;
+static int panel_width = 15;
+static int map_width = 4;
+/* The word before the style map is a flag the CGA path re-arms. */
+static int graphics_flag_0022 = 1;
+static unsigned char graphics_character_map[256] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+    0, 14, 15, 16, 0, 0, 0, 0, 0, 0, 0, 0, 17, 18, 19, 20,
+    21, 22, 23, 0, 0, 0, 24, 0, 25, 26, 27, 28, 0, 0, 29, 0,
+    0, 30, 0, 0, 0, 0, 31, 32, 33, 34, 0, 0, 35, 36, 37, 38,
+    39, 0, 0, 40, 41, 0, 0, 42, 43, 44, 0, 45, 46, 0, 0, 47,
+    0, 0, 48, 0, 49, 0, 0, 0, 50, 51, 0, 0, 0, 52, 53, 54,
+    55, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 57, 58, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 59,
+    60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 61, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 62, 0, 0, 63, 0, 0,
+    0, 0, 0, 0, 64, 65, 66, 67, 68, 0, 0, 0, 69, 0, 0, 0,
+    0, 0
+};
 
-int delay_scale;
-int graphics_error_state;
-int alternate_adapter_value;
-int viewport_left;
-int viewport_right;
-int viewport_top;
-int viewport_bottom;
-int display_kind;
-int panel_width;
-int map_width;
-int cell_height;
-int cell_width;
-int text_row_height;
-int map_rows;
-int panel_rows;
-int text_colour;
-int display_value_099b;
-int display_value_09a1;
-int display_value_0999;
-int display_value_09ad;
-int display_value_09a7;
-int display_value_0997;
-int resource_stride;
-void far *temporary_image;
-void far *startup_images[6];
-extern void far *wipe_image;
-extern void far *secondary_image;
-extern void far *cursor_image;
+void far *first_local_pointer = 0;
+
+int viewport_left = 0;
+int viewport_top = 0;
+int viewport_right = 0;
+int viewport_bottom = 0;
+static void far *temporary_image = 0;
+
+/* Both names denote the same work buffer in the recovered code. */
+static char graphics_resource_path[2105] = {0};
+#define graphics_resource_name graphics_resource_path
+
+void far *second_local_pointer = 0;
+int display_mode = 0;
+#define display_kind display_mode
+void far *startup_images[6] = {0};
+int cell_width = 0;
+int map_rows = 0;
+void far *third_local_pointer = 0;
+int resource_stride = 0;
+static int character_pixel_width = 0;
+static int display_value_0997 = 0;
+static int display_value_0999 = 0;
+int display_value_099b = 0;
+int text_colour = 0;
+static char graphics_tail_reserved_2[2] = {0};
+int display_value_09a1 = 0;
+int cell_height = 0;
+static char graphics_tail_reserved_3[2] = {0};
+static int display_value_09a7 = 0;
+int panel_rows = 0;
+int text_row_height = 0;
+int display_value_09ad = 0;
+
+static char graphics_driver_path[] = "..";
+static char graphics_error_format[] = "graphics error: %s\n";
+static char graphics_error_suffix[] =
+    "You must use CGA or VGA 640x480 or EGA HIRES\n";
+char first_driver_name[] = "CGA";
+static char second_driver_name[] = "turn on CGA color?(y/n)\n";
+static char resource_name_format[] = "%s";
+char first_resource_name[] = "cga";
+static char second_resource_name[] = "cgah";
+static char third_driver_name[] = "EGAVGA";
+char third_resource_name[] = "ega";
+static char fourth_resource_name[] = "vga";
+static char graphics_resource_extension[] = "terr";
+static char first_resource_error[] = " graphics mode is unavailable!";
+static char second_resource_error[] =
+    " VGA STD (640x480), EGA HIRES and CGA only";
+extern char far shared_message_buffer[];
+#define external_resource_prefix shared_message_buffer
+#define wipe_image (*(void far * far *)(QMAJIK_GAME_DATA_BASE + 272U))
+#define secondary_image (*(void far * far *)(QMAJIK_GAME_DATA_BASE + 256U))
+#define cursor_image (*(void far * far *)(QMAJIK_GAME_DATA_BASE + 260U))
 
 int initialize_graphics_resources(void)
 {
@@ -133,23 +183,23 @@ int initialize_graphics_resources(void)
         delay_scale = 1;
 
     graphics_driver = 0;
-    init_graphics(&graphics_driver, &graphics_mode, graphics_driver_path);
-    error = graphics_result();
+    initgraph(&graphics_driver, &graphics_mode, graphics_driver_path);
+    error = graphresult();
     if (error != 0) {
-        show_startup_error(graphics_error_format,
-                           graphics_error_message(error));
-        show_startup_error(graphics_error_suffix);
-        terminate_program(1);
+        printf(graphics_error_format,
+               grapherrormsg(error));
+        printf(graphics_error_suffix);
+        exit(1);
     }
 
-    driver_name = current_graphics_driver();
+    driver_name = getdrivername();
     comparison_name[0] = first_driver_name;
-    if (compare_far_text(driver_name, comparison_name[0]) == 0) {
+    if (text_different(driver_name, comparison_name[0]) == 0) {
         graphics_error_state = 1;
-        show_startup_error(second_driver_name);
-        if (read_key() == 0x79) {
+        printf(second_driver_name);
+        if (read_key_code() == 0x79) {
             alternate_adapter_value = 0x23;
-            restore_text_display(0);
+            setgraphmode(0);
             viewport_left = 0x11;
             viewport_right = 0x72;
             viewport_top = 10;
@@ -159,9 +209,9 @@ int initialize_graphics_resources(void)
             map_rows = 0x23;
             cell_height = 9;
             cell_width = 9;
-            configure_special_display();
-            format_far_text(graphics_resource_path, resource_name_format,
-                            first_resource_name);
+            initialize_graph_backing_buffers();
+            sprintf(graphics_resource_path, resource_name_format,
+                    first_resource_name);
             panel_width = 3;
             map_width = 2;
         } else {
@@ -174,13 +224,13 @@ int initialize_graphics_resources(void)
             cell_height = 9;
             cell_width = 0x15;
             display_kind = 0;
-            format_far_text(graphics_resource_path, resource_name_format,
-                            second_resource_name);
+            sprintf(graphics_resource_path, resource_name_format,
+                    second_resource_name);
             panel_width = 1;
             map_width = 1;
         }
-        panel_rows = 1;
-        configure_display_geometry();
+        graphics_flag_0022 = 1;
+        load_packed_pictures();
         display_value_099b = 0;
         display_value_09a1 = 0;
         display_value_0999 = 0;
@@ -190,13 +240,13 @@ int initialize_graphics_resources(void)
         display_value_0997 = 0;
     }
 
-    comparison_name[0] = third_resource_name;
-    if (compare_far_text(driver_name, comparison_name[0]) == 0) {
+    comparison_name[0] = third_driver_name;
+    if (text_different(driver_name, comparison_name[0]) == 0) {
         display_kind = 1;
         viewport_left = 0x11;
         viewport_right = 0x30;
         viewport_top = 6;
-        if ((detected_mode = current_graphics_mode()) == 1 ||
+        if ((detected_mode = getgraphmode()) == 1 ||
             detected_mode == 0 ||
             detected_mode == 1 || detected_mode == 1)
             viewport_bottom = 0x0f;
@@ -221,9 +271,9 @@ int initialize_graphics_resources(void)
             display_value_0997 = 0;
             cell_height = 0x10;
             cell_width = 0x14;
-            format_far_text(graphics_resource_path, resource_name_format,
-                            third_resource_name);
-            configure_display_geometry();
+            sprintf(graphics_resource_path, resource_name_format,
+                    third_resource_name);
+            load_packed_pictures();
         } else {
             display_value_099b = 0;
             display_value_09a1 = 0;
@@ -234,59 +284,58 @@ int initialize_graphics_resources(void)
             display_value_0997 = 0;
             cell_height = 0x17;
             cell_width = 0x14;
-            format_far_text(graphics_resource_path, resource_name_format,
-                            fourth_resource_name);
-            configure_display_geometry();
+            sprintf(graphics_resource_path, resource_name_format,
+                    fourth_resource_name);
+            load_packed_pictures();
         }
         text_row_height = 0x35;
         map_rows = 0x1f;
     }
 
-    set_text_placement(0, 2);
-    draw_solid_rectangle(1, 1, 1, 1);
-    set_text_style(0, 0, 0);
-    draw_solid_rectangle(viewport_left, viewport_right,
-                         viewport_top, viewport_bottom);
+    settextjustify(0, 2);
+    setusercharsize(1, 1, 1, 1);
+    settextstyle(0, 0, 0);
+    setusercharsize(viewport_left, viewport_right,
+                    viewport_top, viewport_bottom);
     panel_rows = cell_height;
     if (display_kind != 2)
         resource_stride = cell_width / 2;
     else
         resource_stride = cell_width;
 
-    set_write_mode(0);
-    begin_graphics_drawing();
-    set_graphics_colour(text_colour);
-    image_bytes = graphics_image_size(0, 0, cell_width, cell_height);
-    format_far_text(external_resource_prefix, resource_name_format,
-                    graphics_resource_name);
-    append_text(external_resource_prefix, graphics_resource_name);
-    resource_handle = open_graphics_resource(external_resource_prefix,
-                                             0x8004, 0x180);
+    setwritemode(0);
+    cleardevice();
+    setcolor(text_colour);
+    image_bytes = imagesize(0, 0, cell_width, cell_height);
+    sprintf(external_resource_prefix, resource_name_format,
+            graphics_resource_name);
+    strcat(external_resource_prefix, graphics_resource_extension);
+    resource_handle = open(external_resource_prefix, 0x8004, 0x180);
     if (resource_handle == -1) {
-        set_text_style(0, 0, 0);
-        copy_text(external_resource_prefix, first_resource_error);
-        draw_text_at(1, 1, external_resource_prefix);
-        copy_text(external_resource_prefix, second_resource_error);
-        draw_text_at(1, 2, external_resource_prefix);
-        release_graphics_driver();
-        terminate_program(1);
+        settextstyle(0, 0, 0);
+        strcpy(external_resource_prefix, first_resource_error);
+        outtextxy(1, 1, external_resource_prefix);
+        strcpy(external_resource_prefix, second_resource_error);
+        outtextxy(1, 2, external_resource_prefix);
+        getch();
+        exit(1);
     }
 
     for (index = 0; index < 6; ++index) {
-        temporary_image = allocate_far_memory((long)image_bytes);
-        read_graphics_resource(resource_handle, temporary_image, image_bytes);
+        temporary_image = farmalloc((long)image_bytes);
+        read(resource_handle, temporary_image, image_bytes);
         startup_images[index] = temporary_image;
     }
-    close_graphics_resource(resource_handle);
-    wipe_image = allocate_graphics_image(image_bytes);
+    close(resource_handle);
+    wipe_image = malloc(image_bytes);
 
-    image_bytes = graphics_image_size(0, 0, resource_stride,
-                                      panel_rows / 2 + 5);
-    secondary_image = allocate_graphics_image(image_bytes);
-    capture_graphics_image(1, 1, cell_width, cell_height, wipe_image);
-    capture_graphics_image(1, 1, resource_stride,
-                           panel_rows / 2 + 5, secondary_image);
-    text_colour = draw_far_text(first_driver_name) + 1;
+    image_bytes = imagesize(0, 0, resource_stride,
+                            panel_rows / 2 + 5);
+    secondary_image = malloc(image_bytes);
+    getimage(1, 1, cell_width, cell_height, wipe_image);
+    getimage(1, 1, resource_stride,
+             panel_rows / 2 + 5, secondary_image);
+    character_pixel_width = textwidth(first_driver_name + 2) + 1;
     if (display_kind == 0)
         map_rows = 0x1e;
     else if (display_kind == 2)
@@ -294,8 +343,8 @@ int initialize_graphics_resources(void)
     else
         map_rows = 0x1f;
 
-    final_image_bytes = graphics_image_size(
+    final_image_bytes = imagesize(
         0, 0, cell_width * map_rows, (panel_rows / 2 + 5) * 5 - 1);
-    cursor_image = allocate_far_memory((long)final_image_bytes);
+    cursor_image = farmalloc((long)final_image_bytes);
     return 0;
 }

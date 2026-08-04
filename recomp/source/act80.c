@@ -10,14 +10,12 @@ struct value_record {
     int value;
 };
 
-extern void far *create_actor_effect(struct actor_record far *actor,
-                                     int kind, int zero,
-                                     int value, int second_zero,
-                                     int third_zero);
-extern void queue_actor_effect(int delay, int first_zero, int second_zero,
-                               struct actor_record far *actor,
-                               void far *effect, int count,
-                               int kind, int final_zero);
+#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
+extern void far * add_actor_record();
+#else
+extern void far * add_actor_record();
+#endif
+extern int create_event_record();
 
 int apply_kind_80_action(struct actor_record far *actor,
                          struct value_record far *value)
@@ -26,7 +24,7 @@ int apply_kind_80_action(struct actor_record far *actor,
 
     if (actor->kind == 0x80)
         return 1;
-    effect = create_actor_effect(actor, 0x8014, 0, value->value, 0, 0);
-    queue_actor_effect(10, 0, 0, actor, effect, 1, 0x2c, 0);
+    effect = add_actor_record(actor, 0x8014, 0, value->value, 0, 0);
+    create_event_record(10, 0, 0, actor, effect, 1, 0x2c, 0);
     return 0;
 }

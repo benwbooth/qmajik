@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor-resource drain handler recovered from MAJIK.EXE. */
 
 struct actor_resource {
@@ -24,16 +25,16 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern int random_below(int limit);
-extern void display_message(char far *message);
-extern void finish_drain_effect(struct actor_record far *actor,
-                                struct drain_effect far *effect);
-extern int actor_drain_reduction(struct actor_record far *actor, int kind);
-extern void remove_defeated_actor(struct actor_record far *actor);
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern int random_below();
+extern int write_message_line();
+extern int remove_actor_effect_chain();
+extern int count_effect_amount();
+extern void far * destroy_actor();
 
-char drain_start_message[] = "you feel weaker";
-char drain_continue_message[] = "the weakness continues";
+char drain_start_message[] = "you are frostbitten!";
+char drain_continue_message[] = "you are freezing";
 
 int apply_actor_resource_drain(struct actor_record far *actor,
                                struct drain_effect far *effect)
@@ -45,18 +46,18 @@ int apply_actor_resource_drain(struct actor_record far *actor,
         return 1;
     if (effect->kind != 0x80 && random_below(10) >= 6) {
         if (shared_actor_state.current_actor == actor)
-            display_message(drain_start_message);
+            write_message_line(drain_start_message);
 
         amount = effect->amount - effect->amount / 4 - 1;
         if (amount <= 2) {
-            finish_drain_effect(actor, effect);
+            remove_actor_effect_chain(actor, effect);
         } else {
             effect->amount = amount;
             if (shared_actor_state.current_actor == actor &&
                 random_below(10) < 4)
-                display_message(drain_continue_message);
+                write_message_line(drain_continue_message);
 
-            reduction = actor_drain_reduction(actor, 0x41);
+            reduction = count_effect_amount(actor, 0x41);
             if (shared_actor_state.current_actor != actor)
                 reduction *= 3;
             reduction = reduction > 90 ? 90 : reduction;
@@ -64,7 +65,7 @@ int apply_actor_resource_drain(struct actor_record far *actor,
             amount = amount < 0 ? 0 : amount;
             actor->resource->value -= amount;
             if (actor->resource->value < 0) {
-                remove_defeated_actor(actor);
+                destroy_actor(actor);
                 return 1;
             }
         }

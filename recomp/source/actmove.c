@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Directional actor movement and collision handling recovered from MAJIK.EXE. */
 
 struct moving_actor {
@@ -30,20 +31,28 @@ struct movement_shared_state {
     struct moving_actor far *focus_actor;
 };
 
-extern struct movement_shared_state movement_shared;
-extern unsigned long far *movement_actor_groups;
-extern int movement_cell_open(int row, int column);
-extern int movement_position_blocked(int row, int column);
-extern int movement_random(int limit);
-extern void far *find_movement_record(void far *records, int kind);
-extern long movement_actors_adjacent(int focus_row, int focus_column,
+extern unsigned char nd000a;
+extern unsigned char actor_detach_error;
+#define movement_column_delta ((int far *)(&nd000a - 20))
+#define movement_row_delta ((int far *)(&nd000a))
+#define movement_map \
+    (*(movement_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define movement_focus_actor \
+    (*(struct moving_actor far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 323U))
+#define movement_actor_groups \
+    (*(unsigned long far * far *)&actor_detach_error)
+extern int cell_accepts_object(int row, int column);
+extern int cell_transmits_sight(int row, int column);
+extern int random_below(int limit);
+extern void far *find_record_by_key_8();
+extern long find_visible_actor(int focus_row, int focus_column,
                                      int actor_row, int actor_column);
-extern void select_movement_mode(int mode);
-extern void remove_moving_actor(struct moving_actor far *actor);
-extern void place_moving_actor(int row, int column,
-                               struct moving_actor far *actor);
-extern int calculate_movement_cost(struct moving_actor far *actor);
-extern void affect_movement_group(unsigned long actor, long value);
+extern int play_sound_effect();
+extern int detach_actor_from_cell();
+extern int add_actor_to_cell();
+extern int actor_minimum_value();
+extern int inspect_current_cell();
 extern int __abs__(int value);
 
 struct ai_actor {
@@ -66,23 +75,25 @@ struct ai_tick_record {
     int destination;
 };
 
-extern void far *find_ai_record(void far *records, int kind);
-extern int object_wander_random_direction(struct ai_actor far *actor,
-                                          struct ai_tick_record far *record);
+#ifdef QMAJIK_FREE_ACTOR_TRANSLATION_UNIT
+#define npc_seek_or_despawn(actor, record)                              \
+    release_bound_actor((struct actor_record far *)(actor),             \
+                        (struct effect_record far *)(record))
+#else
 extern void npc_seek_or_despawn(struct ai_actor far *actor,
                                 struct ai_tick_record far *record);
+#endif
 extern int direction_from_delta(int row_delta, int column_delta);
-extern void move_ai_actor(struct ai_actor far *actor, int direction);
-extern void update_idle_ai_actor(struct ai_actor far *actor);
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x254c
 int npc_seek_wander_tick(struct ai_actor far *actor,
                          struct ai_tick_record far *record)
 {
     register int target_row;
     register int target_column;
 
-    if (find_ai_record(actor->records, 0x89) != 0)
-        return object_wander_random_direction(actor, record);
+    if (find_record_by_key_8(actor->records, 0x89) != 0)
+        return choose_random_action(actor, record);
 
     if ((int)(((unsigned)actor->row - actor->leader->row) *
                   ((unsigned)actor->row - actor->leader->row) +
@@ -107,17 +118,19 @@ int npc_seek_wander_tick(struct ai_actor far *actor,
     if (record->destination != 0 && (actor->flags & 1) != 0) {
         target_row = record->destination & 0xff;
         target_column = record->destination >> 8;
-        move_ai_actor(actor,
-                      direction_from_delta(target_row - actor->row,
-                                           target_column - actor->column));
+        try_actor_direction_fallbacks(
+            actor, direction_from_delta(target_row - actor->row,
+                                        target_column - actor->column));
         if (actor->row == target_row && actor->column == target_column)
             record->destination = 0;
     } else {
-        update_idle_ai_actor(actor);
+        update_actor_rest(actor);
     }
     return 1;
 }
+#endif
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x127b
 int move_actor_direction(struct moving_actor far *actor, int direction)
 {
     unsigned long other;
@@ -133,67 +146,74 @@ int move_actor_direction(struct moving_actor far *actor, int direction)
     starting_row = row;
 
     for (step = 0; step < 4; ++step) {
-        if (movement_cell_open(row, column) != 0) {
+        if (cell_accepts_object(row, column) != 0) {
             starting_row = row;
             starting_column = column;
-            if (movement_shared.focus_actor != actor &&
+            if (movement_focus_actor != actor &&
                 actor->leader != 0 &&
                 __abs__((int)actor->leader->row - row) <= 1 &&
                 __abs__((int)actor->leader->column - column) <= 1 &&
-                movement_random(20) < 11)
+                random_below(20) < 11)
                 break;
         }
 
-        column = movement_shared.column_delta[direction] + column;
-        row = movement_shared.row_delta[direction] + row;
-        if (movement_position_blocked(row, column) != 0)
+        column = movement_column_delta[direction] + column;
+        row = movement_row_delta[direction] + row;
+        if (cell_transmits_sight(row, column) != 0)
             continue;
 
-        if (movement_shared.map[row][column].terrain != 3 ||
-            find_movement_record(actor->records, 0x87) == 0) {
-            if (step == 0 && movement_shared.focus_actor != actor)
+        if (movement_map[row][column].terrain != 3 ||
+            find_record_by_key_8(actor->records, 0x87) == 0) {
+            if (step == 0 && movement_focus_actor != actor)
                 return 0;
 
-            if (movement_random(20) < 11 &&
-                movement_actors_adjacent(
-                    movement_shared.focus_actor->row,
-                    movement_shared.focus_actor->column,
+            if (random_below(20) < 11 &&
+                find_visible_actor(
+                    movement_focus_actor->row,
+                    movement_focus_actor->column,
                     actor->row, actor->column) != 0)
-                select_movement_mode(10);
+                play_sound_effect(10);
 
-            remove_moving_actor(actor);
-            place_moving_actor(starting_row, starting_column, actor);
-            actor->movement_cost += calculate_movement_cost(actor);
-            if (movement_shared.focus_actor != actor)
+            detach_actor_from_cell(actor);
+            add_actor_to_cell(starting_row, starting_column, actor);
+            actor->movement_cost += actor_minimum_value(actor);
+            if (movement_focus_actor != actor)
                 return 1;
 
             if ((other = movement_actor_groups[
-                     movement_shared.map[row][column].actor_group]) == 0)
+                     movement_map[row][column].actor_group]) == 0)
                 return 1;
-            affect_movement_group(other, 1L);
+            inspect_current_cell(other, 1L);
             return 1;
         }
     }
 
-    if (movement_cell_open(row, column) == 0) {
+    if (cell_accepts_object(row, column) == 0) {
         row = starting_row;
         column = starting_column;
     }
-    remove_moving_actor(actor);
-    place_moving_actor(row, column, actor);
+    detach_actor_from_cell(actor);
+    add_actor_to_cell(row, column, actor);
 
-    if (movement_random(20) < 11 &&
-        movement_actors_adjacent(
-            movement_shared.focus_actor->row,
-            movement_shared.focus_actor->column,
+    if (random_below(20) < 11 &&
+        find_visible_actor(
+            movement_focus_actor->row,
+            movement_focus_actor->column,
             actor->row, actor->column) != 0)
-        select_movement_mode(10);
+        play_sound_effect(10);
 
-    if (movement_shared.focus_actor == actor) {
+    if (movement_focus_actor == actor) {
         if ((other = movement_actor_groups[
-                 movement_shared.map[row][column].actor_group]) != 0)
-            affect_movement_group(other, 1L);
+                 movement_map[row][column].actor_group]) != 0)
+            inspect_current_cell(other, 1L);
     }
-    actor->movement_cost += calculate_movement_cost(actor);
+    actor->movement_cost += actor_minimum_value(actor);
     return 1;
 }
+#endif
+
+#undef movement_actor_groups
+#undef movement_focus_actor
+#undef movement_map
+#undef movement_row_delta
+#undef movement_column_delta

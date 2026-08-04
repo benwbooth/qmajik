@@ -48,15 +48,22 @@ struct innate_definition {
 typedef int (far *innate_handler)(struct innate_actor far *actor,
                                   struct innate_effect far *effect);
 
+#ifndef QMAJIK_INVOKE_TRANSLATION_UNIT
 extern struct innate_actor far *current_actor;
+#endif
 extern char far *action_blocked_message;
 extern int menu_list_count;
-extern struct innate_definition innate_definitions[];
-extern innate_handler invoke_handlers[];
+extern unsigned char far nd005;
+#define action_blocked_message (*(char far * far *)(&nd005 + 20))
+#define menu_list_count (*(int far *)(&nd005 + 3780))
+extern unsigned char type_data_tail;
+#define innate_definitions \
+    ((struct innate_definition far *)(&type_data_tail - 4257U))
+#define invoke_handlers \
+    ((innate_handler far *)((&type_data_tail - 4257U) + 5841U))
 
 extern int write_message_line(char far *message);
-extern struct innate_effect far *find_record_by_key_8(void far *records,
-                                                      int kind);
+extern void far *find_record_by_key_8();
 extern struct innate_effect far *find_record_by_key_14(void far *records,
                                                        int kind);
 extern int clear_screen_entries(void);
@@ -64,14 +71,23 @@ extern int add_text_list_entry(void far *object, char far *suffix);
 extern struct innate_item far *select_menu_list_record(char far *prompt,
                                                         int silent);
 extern int play_sound_effect(int sound);
-extern int actor_minimum_value(struct innate_actor far *actor);
+extern int actor_minimum_value();
 
+#ifdef QMAJIK_NATIVE_DATA_C1BBC
+#define innate_confused ((char near *)&nd007 + 1027)
+#define innate_none_available ((char near *)&nd007 + 1051)
+#define innate_prompt ((char near *)&nd007 + 1069)
+#define innate_none_selected ((char near *)&nd007 + 1083)
+#define innate_not_enough_mana ((char near *)&nd007 + 1099)
+#define innate_missing_handler ((char near *)&nd007 + 1115)
+#else
 static char innate_confused[] = "too confused to invoke!";
 static char innate_none_available[] = "nothing to invoke";
 static char innate_prompt[] = "Invoke what? ";
 static char innate_none_selected[] = "Nothing invoked";
 static char innate_not_enough_mana[] = "not enuff mana!";
 static char innate_missing_handler[] = "inv1";
+#endif
 
 int invoke_innate_action(struct innate_actor far *actor)
 {
@@ -135,3 +151,7 @@ done:
     actor->action_count += actor_minimum_value(actor) / 2 + 1;
     return 1;
 }
+
+#undef menu_list_count
+#undef action_blocked_message
+#undef innate_definitions

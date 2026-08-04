@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Directional terrain-path selection recovered from MAJIK.EXE. */
 
 struct dirpath_actor {
@@ -36,12 +37,30 @@ struct dirpath_object {
 extern struct dirpath_shared_state dirpath_shared;
 extern struct dirpath_object far * far *dirpath_object_groups;
 extern void far * far *dirpath_actor_groups;
-extern long find_direction_record(void far *records, int kind);
+extern unsigned char actor_detach_error;
+#define dirpath_shared \
+    (*(struct dirpath_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define dirpath_object_groups \
+    (*(struct dirpath_object far * far * near *)&actor_detach_error)
+#define dirpath_actor_groups \
+    (*(void far * far * near *)(&actor_detach_error + 4U))
+extern void far *find_record_by_key_8();
+#ifdef QMAJIK_PATH_TRANSLATION_UNIT
+#define classify_direction_terrain count_adjacent_kind_two
+#define direction_position_is_valid has_four_kind_transitions
+#define direction_path_flag has_two_open_directions
+#else
 extern int classify_direction_terrain(int row, int column);
 extern int direction_position_is_valid(int row, int column);
 extern int direction_path_flag();
+#endif
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#define direction_roots ((int near *)(QMAJIK_TYPE_BYTES + 6605))
+#else
 int direction_roots[10];
+#endif
 
 int select_terrain_direction(struct dirpath_actor far *actor,
                              register int direction)
@@ -55,7 +74,7 @@ int select_terrain_direction(struct dirpath_actor far *actor,
 
     if (dirpath_object_groups[
             dirpath_shared.map[actor->row][actor->column].object_group] != 0) {
-        if (find_direction_record(
+        if (find_record_by_key_8(
                 dirpath_object_groups[
                     dirpath_shared.map[actor->row][actor->column].object_group]
                     ->records,

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Focus-actor regeneration and feedback recovered from MAJIK.EXE. */
 
 struct regeneration_stats {
@@ -23,50 +24,48 @@ struct regeneration_shared_state {
     struct regeneration_actor far *current_actor;
 };
 
-extern struct regeneration_shared_state shared_regeneration_state;
-extern long regeneration_position_difference(int first_row, int first_column,
-                                              int second_row,
-                                              int second_column);
-extern int random_regeneration_below(int limit);
-extern char far *regeneration_actor_name(
-    struct regeneration_actor far *actor);
-extern void format_regeneration_message(char far *buffer, char far *format,
-                                        char far *name);
-extern void append_regeneration_message(char far *buffer,
-                                        char far *fragment);
-extern void display_regeneration_message(char far *message);
+#define shared_regeneration_state \
+    (*(struct regeneration_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern long find_visible_actor();
+extern int random_below();
+extern char far *describe_related_owner();
+extern int sprintf();
+extern int strcat();
+extern int write_message_line();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char regeneration_message_buffer[157];
 char regeneration_actor_format[] = "the %s ";
 char regeneration_actor_suffix[] = "regenerates!";
 char regeneration_player_message[] = "you regenerate";
+#endif
 
 int regenerate_focus_actor(void)
 {
     if (shared_regeneration_state.focus_actor !=
             shared_regeneration_state.current_actor &&
-        regeneration_position_difference(
+        find_visible_actor(
             shared_regeneration_state.current_actor->row,
             shared_regeneration_state.current_actor->column,
             shared_regeneration_state.focus_actor->row,
             shared_regeneration_state.focus_actor->column) != 0L &&
         shared_regeneration_state.focus_actor->stats->current <
             shared_regeneration_state.focus_actor->stats->maximum &&
-        random_regeneration_below(10) < 6) {
-        format_regeneration_message(
+        random_below(10) < 6) {
+        sprintf(
             regeneration_message_buffer, regeneration_actor_format,
-            regeneration_actor_name(shared_regeneration_state.focus_actor));
-        append_regeneration_message(regeneration_message_buffer,
+            describe_related_owner(shared_regeneration_state.focus_actor));
+        strcat(regeneration_message_buffer,
                                     regeneration_actor_suffix);
-        display_regeneration_message(regeneration_message_buffer);
+        write_message_line(regeneration_message_buffer);
     }
 
     if (shared_regeneration_state.focus_actor ==
             shared_regeneration_state.current_actor &&
         shared_regeneration_state.focus_actor->stats->current <
             shared_regeneration_state.focus_actor->stats->maximum &&
-        random_regeneration_below(10) < 6)
-        display_regeneration_message(regeneration_player_message);
+        random_below(10) < 6)
+        write_message_line(regeneration_player_message);
 
     shared_regeneration_state.focus_actor->stats->current +=
         shared_regeneration_state.focus_actor->regeneration / 10 + 1;

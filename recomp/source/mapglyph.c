@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Map-cell display glyph selection recovered from MAJIK.EXE. */
 
 struct glyph_effect {
@@ -43,19 +44,26 @@ struct glyph_shared_state {
     struct glyph_actor far *focus_actor;
 };
 
-extern struct glyph_shared_state glyph_shared;
-extern struct glyph_node far * far *glyph_object_lists;
-extern struct glyph_actor far * far *glyph_actor_lists;
-extern void far * far *glyph_field_lists;
+extern unsigned char actor_detach_error;
+#define glyph_shared \
+    (*(struct glyph_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define glyph_object_lists \
+    (*(struct glyph_node far * far * far *)&actor_detach_error)
+#define glyph_actor_lists \
+    (*(struct glyph_actor far * far * far *)(&actor_detach_error + 4U))
+#define glyph_field_lists \
+    (*(void far * far * far *)(&actor_detach_error + 8U))
 extern int random_below(int upper);
-extern struct glyph_effect far *find_record_by_key_14(void far *records,
-                                                      int kind);
-extern struct glyph_effect far *find_record_by_key_8(void far *records,
-                                                     int kind);
 
+#ifdef QMAJIK_NATIVE_DATA_C0D
+#define glyph_definition_groups (*(struct glyph_definition far * near (*)[1])((unsigned char near *)&nd003 + 16775))
+#define terrain_glyph_definitions (*(struct glyph_definition near (*)[1])((unsigned char near *)&nd003 + 16588))
+#define obscured_glyph (*(unsigned char near *)((unsigned char near *)&nd003 + 16610))
+#else
 struct glyph_definition far *glyph_definition_groups[1];
 struct glyph_definition terrain_glyph_definitions[1];
 unsigned char obscured_glyph;
+#endif
 
 unsigned int map_cell_glyph(register int row, int column)
 {
@@ -119,3 +127,9 @@ unsigned int map_cell_glyph(register int row, int column)
 use_definition:
     return definition->glyph;
 }
+
+
+#undef glyph_field_lists
+#undef glyph_actor_lists
+#undef glyph_object_lists
+#undef glyph_shared

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Definition-driven protection effect recovered from MAJIK.EXE. */
 
 struct protection_actor {
@@ -31,29 +32,31 @@ struct protection_shared_state {
     struct protection_actor far *current_actor;
 };
 
-extern struct protection_definition far protection_definitions[];
-extern struct protection_shared_state shared_protection_state;
-extern struct protection_record far *create_owned_protection(
-    struct protection_actor far *actor, int kind, int zero,
-    int amount, int linked_kind, int value);
-extern void schedule_protection(int zero, struct protection_actor far *actor,
-                                int first_zero, int second_zero,
-                                struct protection_record far *effect,
-                                int delay, int event_kind, int final_zero);
+extern unsigned char type_data_tail;
+#define protection_definitions \
+    ((struct protection_definition far *)(&type_data_tail - 4257U))
+#define shared_protection_state \
+    (*(struct protection_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern void far *create_at_head_8();
+extern int create_event_record();
+#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct protection_record far *create_protection_record(
     int kind, int zero, int amount, int linked_kind, int value);
 extern void link_protection_records(struct protection_record far *first,
                                     struct protection_record far *second);
 extern void mark_protection_position(unsigned char kind, int row, int column);
-extern void start_protection_message(char far *buffer, char far *fragment);
-extern void append_protection_message(char far *buffer, char far *fragment);
-extern char far *protection_actor_name(struct protection_actor far *actor);
-extern void display_protection_message(char far *message);
+#endif
+extern int strcpy();
+extern int strcat();
+extern char far *describe_related_owner();
+extern int write_message_line();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char protection_message_buffer[157];
 char protection_prefix[] = "the ";
 char protection_player_message[] = "you are protected";
 char protection_suffix[] = " is protected";
+#endif
 
 int apply_protection(struct protection_actor far *actor,
                      struct protection_source far *source)
@@ -63,12 +66,12 @@ int apply_protection(struct protection_actor far *actor,
     register unsigned int definition;
 
     definition = source->definition & 0x7fff;
-    first = create_owned_protection(
+    first = create_at_head_8(
         actor, protection_definitions[definition].effect_kind, 0,
         source->amount * -2, 0x411,
         protection_definitions[definition].effect_value);
     first->active = 1;
-    schedule_protection(0, actor, 0, 0, first,
+    create_event_record(0, actor, 0, 0, first,
                         source->amount * 6, 0x8e, 0);
 
     second = create_protection_record(
@@ -79,15 +82,15 @@ int apply_protection(struct protection_actor far *actor,
     mark_protection_position(0x2b, actor->row, actor->column);
 
     if (shared_protection_state.current_actor == actor) {
-        display_protection_message(protection_player_message);
+        write_message_line(protection_player_message);
     } else {
-        start_protection_message(protection_message_buffer,
+        strcpy(protection_message_buffer,
                                  protection_prefix);
-        append_protection_message(protection_message_buffer,
-                                  protection_actor_name(actor));
-        append_protection_message(protection_message_buffer,
+        strcat(protection_message_buffer,
+                                  describe_related_owner(actor));
+        strcat(protection_message_buffer,
                                   protection_suffix);
-        display_protection_message(protection_message_buffer);
+        write_message_line(protection_message_buffer);
     }
     return 1;
 }

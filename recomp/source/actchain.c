@@ -16,9 +16,17 @@ struct action_record {
 typedef void (far *action_callback)(struct action_owner far *owner,
                                     struct action_record far *record);
 
-extern action_callback far action_callbacks[];
+extern unsigned char type_data_tail;
+#define action_callbacks \
+    ((action_callback far *)(&type_data_tail + 1584U))
+#ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
+#define finish_action_chain(owner, first)                               \
+    detach_and_free_object_run((struct object_run_owner far *)(owner),  \
+                               (struct object_run_node far *)(first))
+#else
 extern void finish_action_chain(struct action_owner far *owner,
                                 struct action_record far *first);
+#endif
 
 int dispatch_action_chain(struct action_owner far *owner,
                           struct action_record far *record)

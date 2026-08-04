@@ -6,14 +6,12 @@ struct common_node {
     int words[6];
 };
 
+#ifndef QMAJIK_C337_STATE_DEFINED
 struct common_node far *common_free_head;
 int common_free_count;
 int common_allocated_count;
-char common_allocation_message[] = "common node allocation failed";
-
-extern void replenish_common_nodes(void);
-extern void far *allocate_memory(unsigned bytes);
-extern void allocation_failure(char far *message);
+#endif
+char common_allocation_message[] = "get_attrib";
 
 struct common_node far *allocate_common_node(void)
 {
@@ -21,7 +19,7 @@ struct common_node far *allocate_common_node(void)
     struct common_node far *record;
 
     if (common_free_head == 0) {
-        replenish_common_nodes();
+        sweep_unreferenced_ref14();
         if (common_free_head == 0)
             goto allocate;
     }
@@ -33,9 +31,9 @@ struct common_node far *allocate_common_node(void)
     goto initialize;
 allocate:
     result = (struct common_node far *)
-             allocate_memory(sizeof(struct common_node));
+             allocate_from_pool(sizeof(struct common_node));
     if (result == 0)
-        allocation_failure(common_allocation_message);
+        report_cell_group_failure(common_allocation_message);
     else
         ++common_allocated_count;
 initialize:

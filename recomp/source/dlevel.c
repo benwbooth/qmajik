@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Dungeon-level heading renderer recovered from MAJIK.EXE. */
 
 struct shared_panel_record {
@@ -18,35 +19,42 @@ struct display_constants_record {
     int cell_height;
 };
 
-extern struct shared_panel_record shared_panel;
-extern struct display_constants_record display_constants;
-extern char far message_buffer[];
-extern void clear_panel_line(int column, int count);
-extern void move_graphics_cursor(int x, int y);
-extern void format_message(char far *destination, char far *format, ...);
-extern void draw_message_text(int color, char far *message);
+extern unsigned char display_mode;
+extern char far shared_message_buffer[];
+#define shared_panel \
+    (*(struct shared_panel_record far *)QMAJIK_GAME_DATA_BASE)
+#define display_constants                                      \
+    (*(struct display_constants_record far *)                  \
+          ((unsigned char far *)&display_mode - 2417U))
+#define message_buffer shared_message_buffer
+extern void draw_repeated_cell(int column, int count);
+extern void moveto(int x, int y);
+extern void sprintf(char far *destination, char far *format, ...);
+extern void draw_game_text(int color, char far *message);
 
+#ifndef QMAJIK_C38740_DATA_OWNER
 static char royal_city_text[] = "Royal City";
 static char city_sewers_text[] = "City Sewers";
 static char dungeon_level_format[] = "DunLev %d";
+#endif
 
 int draw_dungeon_level_heading(void)
 {
-    clear_panel_line(shared_panel.panel_column +
+    draw_repeated_cell(shared_panel.panel_column +
                          display_constants.panel_column,
                      1);
-    move_graphics_cursor((shared_panel.panel_column +
+    moveto((shared_panel.panel_column +
                           display_constants.panel_column) *
                              display_constants.cell_width,
                          display_constants.cell_height / 2 + 5);
     if (shared_panel.dungeon_level == 1) {
-        draw_message_text(display_constants.text_color, royal_city_text);
+        draw_game_text(display_constants.text_color, royal_city_text);
     } else if (shared_panel.dungeon_level == 2) {
-        draw_message_text(display_constants.text_color, city_sewers_text);
+        draw_game_text(display_constants.text_color, city_sewers_text);
     } else {
-        format_message(message_buffer, dungeon_level_format,
-                       shared_panel.dungeon_level);
-        draw_message_text(display_constants.text_color, message_buffer);
+        sprintf(message_buffer, dungeon_level_format,
+                shared_panel.dungeon_level);
+        draw_game_text(display_constants.text_color, message_buffer);
     }
     return 0;
 }

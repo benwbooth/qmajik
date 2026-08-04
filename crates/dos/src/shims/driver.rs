@@ -263,6 +263,568 @@ pub fn driver_operation_four_abi(m: &mut dyn Machine) {
     dispatch(m, &plain(4));
 }
 
+/// Original: MAJIK+0x01A4D (0810:1A4D), entered by far call.
+///
+/// Tell the installed driver that the caller has finished a device operation.
+/// This is the GRAPH module's command-six wrapper, not the overlay's bare
+/// command-six vector.
+pub fn post_device_abi(m: &mut dyn Machine) {
+    dispatch(m, &plain(6));
+}
+
+/// Reinstall a BGI device around the caller's workspace.
+///
+/// The workspace's byte at offset twenty-two selects whether the driver sees
+/// that workspace with AH set, or the library's built-in BGI address with AX
+/// cleared. The driver returns the state pointer stored in the public
+/// `_StatOfs`/`_StatSeg` pair.
+fn reinstall_device(m: &mut dyn Machine, workspace: Ref) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let bytes = m.bytes_of(data);
+    let mut high_mode = u16::from(m.read8(bytes + 0x6F9));
+    if m.read8(bytes + 0x6F8) == 5 {
+        high_mode = 3;
+    }
+    let mode = u16::from(m.read8(bytes + 0x6F7));
+    let request = if m.read8(m.bytes_of(workspace) + 22) != 0 {
+        m.set_buffer(workspace);
+        0x0100
+    } else {
+        m.set_buffer(m.read_ref(bytes + 0x235));
+        0
+    };
+
+    dispatch_values(
+        m,
+        0,
+        &[(Reg::Ax, request), (Reg::Cx, (high_mode << 8) | mode)],
+    );
+    let state = m.buffer();
+    m.write_ref(bytes + 0x2B4, state);
+}
+
+/// Original: MAJIK+0x01A64 (0810:1A64), entered by far call.
+///
+/// Reset the saved text-mode marker and fall through to the common reinstall
+/// path, exactly as the adjacent original entry points do.
+pub fn install_device_abi(m: &mut dyn Machine) {
+    // The entry instruction precedes the shared prologue and still sees the
+    // caller's DS. Preserve that observable distinction for direct callers.
+    m.write8(m.data() + 0x6FF, 0xFF);
+    let workspace = m.ref_arg(0);
+    install_device(m, workspace, false);
+}
+
+/// Original: MAJIK+0x01A69 (0810:1A69), entered by far call.
+pub fn reinstall_device_abi(m: &mut dyn Machine) {
+    let workspace = m.ref_arg(0);
+    install_device(m, workspace, false);
+}
+
+pub fn install_device(m: &mut dyn Machine, workspace: Ref, fresh: bool) {
+    if fresh {
+        // A typed GRAPHC caller shares GRAPH's DGROUP in the linked executable.
+        let data = m.block_at(m.image(DRIVER_BLOCK));
+        m.write8(m.bytes_of(data) + 0x6FF, 0xFF);
+    }
+    reinstall_device(m, workspace);
+}
+
+/// Preserve the text mode and equipment byte before a graphics mode is
+/// installed. This is the ordinary Rust form of the near helper at 0x1A0E.
+fn save_text_mode(m: &mut dyn Machine, data: Ref) {
+    let bytes = m.bytes_of(data);
+    if m.read8(bytes + 0x6FF) != 0xFF {
+        return;
+    }
+    if m.read8(bytes + 0x98) == 0xA5 {
+        m.write8(bytes + 0x6FF, 0);
+        return;
+    }
+
+    let request = (m.reg(Reg::Ax) & 0x00FF) | 0x0F00;
+    m.set_reg(Reg::Ax, request);
+    m.bios_video();
+    m.write8(bytes + 0x6FF, m.reg(Reg::Ax) as u8);
+
+    let equipment = m.read8(0x410);
+    m.write8(bytes + 0x700, equipment);
+    let driver = m.read8(bytes + 0x6F8);
+    if driver != 5 && driver != 7 {
+        m.write8(0x410, (equipment & 0xCF) | 0x20);
+    }
+    m.set_reg(Reg::Ax, u16::from(equipment));
+}
+
+/// Original: MAJIK+0x01CFF (0810:1CFF), entered by far call.
+///
+/// Save the current text mode, retain the workspace pointer, and pass it to
+/// driver operation two.
+pub fn initialise_device_abi(m: &mut dyn Machine) {
+    let workspace = m.ref_arg(0);
+    initialise_device(m, workspace);
+}
+
+pub fn initialise_device(m: &mut dyn Machine, workspace: Ref) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    save_text_mode(m, data);
+    m.write_ref(m.bytes_of(data) + 0x6FB, workspace);
+    m.set_buffer(workspace);
+    dispatch_values(m, 2, &[]);
+}
+
+/// Original: MAJIK+0x01AD9 (0810:1AD9), entered by far call.
+///
+/// Save the text mode, reinstall valid modes zero through nine, then always
+/// activate the retained device workspace through operation two.
+pub fn set_graph_mode_abi(m: &mut dyn Machine) {
+    let mode = m.arg16(0);
+    set_graph_mode(m, mode);
+}
+
+pub fn set_graph_mode(m: &mut dyn Machine, mode: u16) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let bytes = m.bytes_of(data);
+    save_text_mode(m, data);
+    let mode = mode & 0x00FF;
+    let workspace = m.read_ref(bytes + 0x6FB);
+    if mode < 10 {
+        m.write8(bytes + 0x6F7, mode as u8);
+        reinstall_device(m, workspace);
+        // The original cleans the two pushed workspace words into AX after
+        // the far call; the second pop leaves the segment word there.
+        m.set_reg(Reg::Ax, m.read16(bytes + 0x6FD));
+    }
+    m.set_buffer(workspace);
+    dispatch_values(m, 2, &[]);
+}
+
+/// Original: MAJIK+0x01B0F (0810:1B0F), entered by far call.
+///
+/// Shut down the graphics driver and restore the saved BIOS mode/equipment
+/// unless the auto-driver marker says there was no real text mode to restore.
+pub fn restore_crt_mode_abi(m: &mut dyn Machine) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let bytes = m.bytes_of(data);
+    let saved_mode = m.read8(bytes + 0x6FF);
+    if saved_mode != 0xFF {
+        dispatch_values(m, 6, &[]);
+        if m.read8(bytes + 0x98) != 0xA5 {
+            m.write8(0x410, m.read8(bytes + 0x700));
+            m.set_reg(Reg::Ax, u16::from(saved_mode));
+            m.bios_video();
+        }
+    }
+    m.write8(bytes + 0x6FF, 0xFF);
+}
+
+const INTERNAL_DRIVER: u32 = 0x6F6;
+const GRAPH_MODE: u32 = 0x6F7;
+const GRAPH_DRIVER: u32 = 0x6F8;
+const MAXIMUM_MODE: u32 = 0x6F9;
+const INTERNAL_DRIVER_MAP: u32 = 0x226C;
+const DEFAULT_MODE_MAP: u32 = 0x227A;
+const MAXIMUM_MODE_MAP: u32 = 0x2288;
+
+fn vga_present(m: &mut dyn Machine) -> bool {
+    m.set_reg(Reg::Ax, 0x1A00);
+    if !m.bios_video() || m.reg(Reg::Ax) as u8 != 0x1A {
+        return false;
+    }
+    matches!(m.reg(Reg::Bx) as u8, 7 | 8 | 0x0B | 0x0C)
+}
+
+fn ega_information(m: &mut dyn Machine) -> bool {
+    m.set_reg(Reg::Ax, 0x1200);
+    m.set_reg(Reg::Bx, 0xFF10);
+    m.set_reg(Reg::Cx, (m.reg(Reg::Cx) & 0xFF00) | 0x000F);
+    if !m.bios_video() {
+        return false;
+    }
+    let memory = m.reg(Reg::Cx) as u8 as i8;
+    let features = (m.reg(Reg::Bx) >> 8) as u8 as i8;
+    let switches = m.reg(Reg::Bx) as u8 as i8;
+    memory < 12 && features <= 1 && switches <= 3
+}
+
+fn refine_ega(m: &mut dyn Machine, bytes: u32) {
+    m.write8(bytes + GRAPH_DRIVER, 4);
+    if (m.reg(Reg::Bx) >> 8) as u8 == 1 {
+        m.write8(bytes + GRAPH_DRIVER, 5);
+        return;
+    }
+    if port::display::classify_video_mode(m.reg(Reg::Cx) as u8) || m.reg(Reg::Bx) as u8 == 0 {
+        return;
+    }
+
+    m.write8(bytes + GRAPH_DRIVER, 3);
+    if vga_present(m) || (m.read16(0xC_0039) == 0x345A && m.read16(0xC_003B) == 0x3934) {
+        m.write8(bytes + GRAPH_DRIVER, 9);
+    }
+}
+
+fn hercules_kind(m: &mut dyn Machine) -> u8 {
+    let mut changes = 0u8;
+    let mut previous = m.port_in(0x3BA) & 0x80;
+    for _ in 0..0x8000u32 {
+        let current = m.port_in(0x3BA) & 0x80;
+        if current != previous {
+            previous = current;
+            changes = changes.wrapping_add(1);
+            if changes >= 10 {
+                break;
+            }
+        }
+    }
+    if changes < 10 {
+        return 0;
+    }
+    for _ in 0..0x8000u32 {
+        if m.port_in(0x3BA) & 0x30 != 0x10 {
+            return 1;
+        }
+    }
+    2
+}
+
+fn pc3270_present(m: &mut dyn Machine) -> bool {
+    m.set_reg(Reg::Ax, 0x3006);
+    m.set_reg(Reg::Cx, 0);
+    m.set_reg(Reg::Dx, 0);
+    if !m.bios_video() || (m.reg(Reg::Cx) | m.reg(Reg::Dx)) == 0 {
+        return false;
+    }
+    let description = m.segment_base(Reg::Cx) + u32::from(m.reg(Reg::Dx));
+    let kind = m.read8(description + 2);
+    (kind == 0 || kind == 2) && m.port_in(0x188) & 4 != 0
+}
+
+fn color_memory_present(m: &mut dyn Machine) -> bool {
+    const CELL: u32 = 0xB_8000;
+    let inverted = !m.read16(CELL);
+    m.write16(CELL, inverted);
+    m.read16(CELL) == inverted
+}
+
+fn detect_hardware(m: &mut dyn Machine, bytes: u32) {
+    m.set_reg(Reg::Ax, (m.reg(Reg::Ax) & 0x00FF) | 0x0F00);
+    m.bios_video();
+    if m.reg(Reg::Ax) as u8 == 7 {
+        if ega_information(m) {
+            refine_ega(m, bytes);
+            return;
+        }
+        if hercules_kind(m) != 0 {
+            m.write8(bytes + GRAPH_DRIVER, 7);
+            return;
+        }
+        if color_memory_present(m) {
+            m.write8(bytes + GRAPH_DRIVER, 1);
+        }
+        return;
+    }
+
+    if ega_information(m) {
+        refine_ega(m, bytes);
+        return;
+    }
+    if pc3270_present(m) {
+        m.write8(bytes + GRAPH_DRIVER, 10);
+        return;
+    }
+    m.write8(bytes + GRAPH_DRIVER, 1);
+    if vga_present(m) {
+        m.write8(bytes + GRAPH_DRIVER, 2);
+    }
+}
+
+fn apply_detected_driver(m: &mut dyn Machine, bytes: u32) {
+    let driver = m.read8(bytes + GRAPH_DRIVER);
+    if driver >= 14 {
+        return;
+    }
+    let index = u32::from(driver);
+    m.write8(
+        bytes + INTERNAL_DRIVER,
+        m.read8(m.image(INTERNAL_DRIVER_MAP) + index),
+    );
+    m.write8(
+        bytes + GRAPH_MODE,
+        m.read8(m.image(DEFAULT_MODE_MAP) + index),
+    );
+    m.write8(
+        bytes + MAXIMUM_MODE,
+        m.read8(m.image(MAXIMUM_MODE_MAP) + index),
+    );
+}
+
+fn apply_explicit_driver(m: &mut dyn Machine, bytes: u32) {
+    let driver = m.read8(bytes + GRAPH_DRIVER);
+    if driver >= 14 {
+        return;
+    }
+    let index = u32::from(driver);
+    m.write8(
+        bytes + MAXIMUM_MODE,
+        m.read8(m.image(MAXIMUM_MODE_MAP) + index),
+    );
+    m.write8(
+        bytes + INTERNAL_DRIVER,
+        m.read8(m.image(INTERNAL_DRIVER_MAP) + index),
+    );
+}
+
+fn detect_and_apply(m: &mut dyn Machine, bytes: u32) {
+    m.write8(bytes + INTERNAL_DRIVER, 0xFF);
+    m.write8(bytes + GRAPH_DRIVER, 0xFF);
+    m.write8(bytes + GRAPH_MODE, 0);
+    detect_hardware(m, bytes);
+    apply_detected_driver(m, bytes);
+}
+
+fn write_detection_results(m: &mut dyn Machine, bytes: u32, driver_result: u32, mode_result: u32) {
+    let driver = m.read8(bytes + GRAPH_DRIVER);
+    m.write16(
+        driver_result,
+        if driver == 0xFF {
+            0xFFFF
+        } else {
+            u16::from(driver)
+        },
+    );
+    m.write16(mode_result, u16::from(m.read8(bytes + GRAPH_MODE)));
+}
+
+/// Original: MAJIK+0x01C5B (0810:1C5B), entered by far call.
+///
+/// Resolve an explicit BGI driver or run Borland's BIOS/port-I/O hardware
+/// detector, then return the internal driver, public driver, and mode through
+/// the caller's three pointers.
+pub fn autodetect_abi(m: &mut dyn Machine) {
+    let current_result = m.bytes_of(m.ref_arg(0));
+    let driver_result = m.bytes_of(m.ref_arg(2));
+    let mode_result = m.bytes_of(m.ref_arg(4));
+    autodetect(m, current_result, driver_result, mode_result);
+}
+
+pub fn autodetect(m: &mut dyn Machine, current_result: u32, driver_result: u32, mode_result: u32) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let bytes = m.bytes_of(data);
+
+    m.write8(bytes + INTERNAL_DRIVER, 0xFF);
+    m.write8(bytes + GRAPH_MODE, 0);
+    m.write8(bytes + MAXIMUM_MODE, 10);
+    let requested_driver = m.read16(driver_result) as u8;
+    m.write8(bytes + GRAPH_DRIVER, requested_driver);
+
+    if requested_driver == 0 {
+        detect_and_apply(m, bytes);
+        write_detection_results(m, bytes, driver_result, mode_result);
+        m.set_cost(110);
+    } else {
+        m.write8(bytes + GRAPH_MODE, m.read16(mode_result) as u8);
+        if (requested_driver as i8) < 0 {
+            m.set_cost(26);
+            return;
+        }
+        apply_explicit_driver(m, bytes);
+        m.set_cost(34);
+    }
+    m.write16(current_result, u16::from(m.read8(bytes + INTERNAL_DRIVER)));
+}
+
+/// Original: MAJIK+0x01CC2 (0810:1CC2), entered by far call.
+///
+/// Probe the hardware and report driver/mode while preserving the library's
+/// previously selected internal driver.
+pub fn detect_graph_abi(m: &mut dyn Machine) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let bytes = m.bytes_of(data);
+    let driver_result = m.bytes_of(m.ref_arg(0));
+    let mode_result = m.bytes_of(m.ref_arg(2));
+    let saved_internal = m.read8(bytes + INTERNAL_DRIVER);
+
+    detect_and_apply(m, bytes);
+    write_detection_results(m, bytes, driver_result, mode_result);
+    m.write8(bytes + INTERNAL_DRIVER, saved_internal);
+    m.set_cost(97);
+}
+
+/// Original: MAJIK+0x01D58 (0810:1D58), entered by far call.
+///
+/// Continue the current line to one point through operation ten.
+pub fn line_to_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[(0, Load::Word(Reg::Ax)), (1, Load::Word(Reg::Bx))],
+            ..plain(0x0A)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01D98 (0810:1D98), entered by far call.
+///
+/// Hand a caller-owned point array to polygon operation fourteen, selecting
+/// the outline subcommand in AX.
+pub fn draw_polygon_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[(0, Load::Word(Reg::Cx)), (1, Load::Buffer(0))],
+            fixed: Some((Reg::Ax, 6)),
+            ..plain(0x0E)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01DB8 (0810:1DB8), entered by far call.
+///
+/// The filled polygon wrapper differs from [`draw_polygon_abi`] only in its
+/// controller subcommand.
+pub fn fill_polygon_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[(0, Load::Word(Reg::Cx)), (1, Load::Buffer(0))],
+            fixed: Some((Reg::Ax, 7)),
+            ..plain(0x0E)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01DD8 (0810:1DD8), entered by far call.
+///
+/// Fill one rectangle through operation eighteen.
+pub fn fill_bar_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[
+                (0, Load::Word(Reg::Ax)),
+                (1, Load::Word(Reg::Bx)),
+                (2, Load::Word(Reg::Cx)),
+                (3, Load::Word(Reg::Dx)),
+            ],
+            ..plain(0x12)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01DFB (0810:1DFB), entered by far call.
+///
+/// Normalise the box, move to its near corner, then hand the opposite corner,
+/// depth, and top-face flag to operation sixteen.
+pub fn bar_3d_abi(m: &mut dyn Machine) {
+    let (mut left, mut top, mut right, mut bottom) =
+        (m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3));
+    let depth = m.arg16(4);
+    let top_flag = m.arg16(5) & 0x00FF;
+    if (left as i16) > (right as i16) {
+        std::mem::swap(&mut left, &mut right);
+    }
+    if (top as i16) < (bottom as i16) {
+        std::mem::swap(&mut top, &mut bottom);
+    }
+
+    dispatch_values(m, 8, &[(Reg::Ax, left), (Reg::Bx, top)]);
+    dispatch_values(
+        m,
+        0x10,
+        &[
+            (Reg::Ax, right),
+            (Reg::Bx, bottom),
+            (Reg::Cx, depth),
+            (Reg::Dx, top_flag),
+        ],
+    );
+}
+
+/// Original: MAJIK+0x01E3C (0810:1E3C), entered by far call.
+///
+/// Move to the centre, then draw the requested angular span and radii.
+pub fn ellipse_abi(m: &mut dyn Machine) {
+    let args = [
+        m.arg16(0),
+        m.arg16(1),
+        m.arg16(2),
+        m.arg16(3),
+        m.arg16(4),
+        m.arg16(5),
+    ];
+    dispatch_values(m, 8, &[(Reg::Ax, args[0]), (Reg::Bx, args[1])]);
+    dispatch_values(
+        m,
+        0x14,
+        &[
+            (Reg::Ax, args[2]),
+            (Reg::Bx, args[3]),
+            (Reg::Cx, args[4]),
+            (Reg::Dx, args[5]),
+        ],
+    );
+}
+
+/// Original: MAJIK+0x01E6C (0810:1E6C), entered by far call.
+///
+/// A filled ellipse is three driver operations: move to its centre, fill by
+/// radius, then trace the complete zero-to-360-degree outline.
+pub fn filled_ellipse_abi(m: &mut dyn Machine) {
+    let (x, y, x_radius, y_radius) = (m.arg16(0), m.arg16(1), m.arg16(2), m.arg16(3));
+    dispatch_values(m, 8, &[(Reg::Ax, x), (Reg::Bx, y)]);
+    dispatch_values(m, 0x18, &[(Reg::Ax, x_radius), (Reg::Bx, y_radius)]);
+    dispatch_values(
+        m,
+        0x14,
+        &[
+            (Reg::Ax, 0),
+            (Reg::Bx, 360),
+            (Reg::Cx, x_radius),
+            (Reg::Dx, y_radius),
+        ],
+    );
+}
+
+/// Original: MAJIK+0x01EA9 (0810:1EA9), entered by far call.
+///
+/// Move to the centre and ask operation twenty-two for a filled angular
+/// sector.
+pub fn sector_abi(m: &mut dyn Machine) {
+    let args = [
+        m.arg16(0),
+        m.arg16(1),
+        m.arg16(2),
+        m.arg16(3),
+        m.arg16(4),
+        m.arg16(5),
+    ];
+    dispatch_values(m, 8, &[(Reg::Ax, args[0]), (Reg::Bx, args[1])]);
+    dispatch_values(
+        m,
+        0x16,
+        &[
+            (Reg::Ax, args[2]),
+            (Reg::Bx, args[3]),
+            (Reg::Cx, args[4]),
+            (Reg::Dx, args[5]),
+        ],
+    );
+}
+
+/// Original: MAJIK+0x01ED9 (0810:1ED9), entered by far call.
+///
+/// Ask the arc operation for its private six-word result and copy that result
+/// into the caller's public `arccoordstype` buffer.
+pub fn get_arc_coordinates_abi(m: &mut dyn Machine) {
+    let destination = m.bytes_of(m.ref_arg(0));
+    dispatch_values(m, 0x14, &[(Reg::Ax, 0xFFFF)]);
+    let source = m.bytes_of(m.buffer());
+    for index in 0..6 {
+        let value = m.read16(source + index * 2);
+        m.write16(destination + index * 2, value);
+    }
+}
+
 /// Original: MAJIK+0x01F23 (0810:1F23), entered by far call, 4 times from 2
 /// sites.
 ///
@@ -301,15 +863,18 @@ pub fn driver_write_buffer_abi(m: &mut dyn Machine) {
 /// handed to the driver in the high half of the same register. So one call
 /// changes a setting and reports a different one.
 pub fn set_driver_setting_abi(m: &mut dyn Machine) {
-    dispatch(
-        m,
-        &Wrapper {
-            arguments: &[(0, Load::LowByte(Reg::Ax))],
-            writes_setting: Some(0x2B8),
-            reads_setting: Some(0x2B9),
-            ..plain(0x1E)
-        },
-    );
+    let value = m.arg16(0);
+    set_driver_setting(m, value);
+}
+
+pub fn set_driver_setting(m: &mut dyn Machine, value: u16) {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let base = m.bytes_of(data);
+    let low = value as u8;
+    m.write8(base + 0x2B8, low);
+    let paired = m.read8(base + 0x2B9);
+    let both = (u16::from(paired) << 8) | u16::from(low);
+    dispatch_values(m, 0x1E, &[(Reg::Ax, both)]);
 }
 
 /// Original: MAJIK+0x02249 (0810:2249), entered by far call, 1,312 times --
@@ -359,20 +924,208 @@ pub fn driver_select_abi(m: &mut dyn Machine) {
     );
 }
 
+/// Original: MAJIK+0x01F76 (0810:1F76), entered by far call.
+///
+/// Ask operation zero for a mode descriptor string and skip the private
+/// length byte at its front before returning the far pointer.
+pub fn get_mode_name_abi(m: &mut dyn Machine) {
+    let query = (m.reg(Reg::Ax) & 0xFF00) | 2;
+    let mode = m.arg16(0);
+    dispatch_values(m, 0, &[(Reg::Ax, query), (Reg::Cx, mode)]);
+    let name = m.ref_plus(m.buffer(), 1);
+    m.set_ref_result(name);
+}
+
+/// Ask operation fifty for the current mode descriptor, select one callback
+/// offset from that descriptor, and invoke it in the descriptor's segment.
+///
+/// The callback runs with the graphics driver's data block in DS. Its one
+/// value arrives in AX rather than on the stack. The surrounding GRAPH
+/// wrapper preserves SI and DI across both calls.
+fn mode_callback(
+    m: &mut dyn Machine,
+    field: u32,
+    request_ax: u16,
+    callback_ax: Option<u16>,
+) -> u16 {
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let (si, di) = (m.reg(Reg::Si), m.reg(Reg::Di));
+
+    m.set_reg(Reg::Ax, request_ax);
+    dispatch_values(m, 0x32, &[]);
+    let descriptor = m.bytes_of(m.buffer());
+    let callback_offset = m.read16(descriptor + field);
+    m.set_reg(Reg::Bx, callback_offset);
+    let callback = m.buffer();
+    if let Some(value) = callback_ax {
+        m.set_reg(Reg::Ax, value);
+    }
+    // The original does not restore SI between the descriptor query and its
+    // callback. The outer wrapper restores the caller's SI only afterwards.
+    m.set_reg(Reg::Si, 0x32);
+    m.call_through(callback, data);
+    let answer = m.reg(Reg::Ax);
+
+    m.set_reg(Reg::Si, si);
+    m.set_reg(Reg::Di, di);
+    answer
+}
+
+/// Original: MAJIK+0x01B4E (0810:1B4E), entered by far call.
+///
+/// Select the mode descriptor's visual-page callback at offset twelve.
+pub fn set_visual_page_abi(m: &mut dyn Machine) {
+    let page = m.arg16(0) & 0x00FF;
+    mode_callback(m, 12, page, Some(page));
+}
+
+/// Original: MAJIK+0x01B71 (0810:1B71), entered by far call.
+///
+/// Select the mode descriptor's active-page callback at offset ten.
+pub fn set_active_page_abi(m: &mut dyn Machine) {
+    let page = m.arg16(0) & 0x00FF;
+    mode_callback(m, 10, page, Some(page));
+}
+
+/// Original: MAJIK+0x01B97 (0810:1B97), entered by far call.
+///
+/// Select the mode descriptor's write-mode callback at offset fourteen.
+pub fn set_write_mode_abi(m: &mut dyn Machine) {
+    let mode = m.arg16(0) & 0x00FF;
+    set_write_mode(m, mode);
+}
+
+pub fn set_write_mode(m: &mut dyn Machine, mode: u16) {
+    mode_callback(m, 14, mode, Some(mode));
+}
+
+/// Original: MAJIK+0x01C0A (0810:1C0A), entered by far call.
+///
+/// Compute the storage needed for a captured rectangle. The horizontal span
+/// is rounded up to whole bytes. Operation fifty returns a mode descriptor
+/// whose field at offset eight is a callback offset in the descriptor's own
+/// segment; that callback supplies the scanline multiplier. The product of
+/// both values and the inclusive height gets a six-byte header. Any 16-bit
+/// overflow is reported as zero.
+pub fn image_size_abi(m: &mut dyn Machine) {
+    let absolute_span = |first: u16, second: u16| {
+        let difference = second.wrapping_sub(first);
+        if (difference as i16) < 0 {
+            difference.wrapping_neg()
+        } else {
+            difference
+        }
+    };
+
+    let width = absolute_span(m.arg16(0), m.arg16(2))
+        .wrapping_add(1)
+        .wrapping_add(7)
+        >> 3;
+    let height = absolute_span(m.arg16(1), m.arg16(3)).wrapping_add(1);
+    let stride = mode_callback(m, 8, width, None);
+    let size = u32::from(width)
+        .wrapping_mul(u32::from(stride))
+        .wrapping_mul(u32::from(height))
+        .wrapping_add(6);
+    m.set_reg(
+        Reg::Ax,
+        if size > u32::from(u16::MAX) {
+            0
+        } else {
+            size as u16
+        },
+    );
+}
+
+/// Original: MAJIK+0x01FD2 (0810:1FD2), entered by far call.
+///
+/// Install one RGB palette entry. The top bit distinguishes RGB component
+/// values from the indexed-palette form of the same driver operation.
+pub fn set_rgb_palette_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[
+                (0, Load::Word(Reg::Ax)),
+                (1, Load::Word(Reg::Bx)),
+                (2, Load::Word(Reg::Cx)),
+                (3, Load::Word(Reg::Dx)),
+            ],
+            raised: Some((Reg::Ax, 0x8000)),
+            ..plain(0x1A)
+        },
+    );
+}
+
+/// Original: MAJIK+0x01FF8 (0810:1FF8), entered by far call.
+///
+/// Install one indexed palette entry. Only the low byte of the index reaches
+/// the driver; the colour value remains a whole word.
+pub fn set_palette_abi(m: &mut dyn Machine) {
+    dispatch(
+        m,
+        &Wrapper {
+            arguments: &[(0, Load::ZeroExtended(Reg::Ax)), (1, Load::Word(Reg::Bx))],
+            ..plain(0x1A)
+        },
+    );
+}
+
+/// Original: MAJIK+0x0205B (0810:205B), entered by far call.
+///
+/// Flood fill is the exceptional public driver wrapper: command forty-four
+/// runs on a stack owned by the active BGI workspace. The workspace stores a
+/// base offset, segment, and byte count at offsets twelve, fourteen, and
+/// sixteen. The wrapper leaves two bytes unused at the top, saves its old
+/// stack beneath that, calls the driver, then restores the caller's stack.
+pub fn flood_fill_abi(m: &mut dyn Machine) {
+    const WORKSPACE_POINTER: u32 = 0x6FB;
+    const STACK_BASE: u32 = 0x0C;
+    const STACK_SEGMENT: u32 = 0x0E;
+    const STACK_BYTES: u32 = 0x10;
+
+    let data = m.block_at(m.image(DRIVER_BLOCK));
+    let bytes = m.bytes_of(data);
+    let target = m.read_ref(bytes + DISPATCH);
+    let workspace = m.read_ref(bytes + WORKSPACE_POINTER);
+    let workspace_bytes = m.bytes_of(workspace);
+    let stack_base = m.read16(workspace_bytes + STACK_BASE);
+    let stack_segment = m.read16(workspace_bytes + STACK_SEGMENT);
+    let stack_bytes = m.read16(workspace_bytes + STACK_BYTES);
+    let stack_top = stack_base.wrapping_add(stack_bytes).wrapping_sub(2);
+    let alternate_stack = m.ref_plus(m.block_at(workspace_bytes + STACK_SEGMENT), stack_top);
+    let return_site = m.ref_within(0, 0x2093);
+    let (si, di) = (m.reg(Reg::Si), m.reg(Reg::Di));
+
+    // LES SI,[workspace] leaves ES naming the workspace while the public
+    // arguments occupy AX, BX, and CX. DX still contains the alternate SS
+    // when the driver is entered.
+    m.set_buffer(workspace);
+    m.set_reg(Reg::Ax, m.arg16(0));
+    m.set_reg(Reg::Bx, m.arg16(1));
+    m.set_reg(Reg::Cx, m.arg16(2));
+    m.set_reg(Reg::Dx, stack_segment);
+    m.set_reg(Reg::Si, 0x2C);
+    m.call_through_on_stack(target, data, alternate_stack, 8, return_site);
+
+    m.set_reg(Reg::Si, si);
+    m.set_reg(Reg::Di, di);
+}
+
 /// Original: MAJIK+0x01F3E (0810:1F3E), entered by far call.
 ///
 /// The same query as [`read_driver_value_abi`] -- operation fifty-eight with AL
 /// cleared -- answering from BX instead of CX. One driver call, two wrappers,
 /// two different halves of the answer.
 pub fn read_driver_other_value_abi(m: &mut dyn Machine) {
-    dispatch(
-        m,
-        &Wrapper {
-            cleared: Some(Reg::Ax),
-            answers_with: Some(Reg::Bx),
-            ..plain(0x3A)
-        },
-    );
+    let value = read_driver_other_value(m);
+    m.set_reg(Reg::Ax, value);
+}
+
+pub fn read_driver_other_value(m: &mut dyn Machine) -> u16 {
+    let cleared = m.reg(Reg::Ax) & 0xFF00;
+    dispatch_values(m, 0x3A, &[(Reg::Ax, cleared)]);
+    m.reg(Reg::Bx)
 }
 
 /// Original: MAJIK+0x01F59 (0810:1F59), entered by far call.
@@ -380,14 +1133,13 @@ pub fn read_driver_other_value_abi(m: &mut dyn Machine) {
 /// Operation fifty-eight again, this time asked with AL set rather than
 /// cleared, and answering with the whole pointer the driver left behind.
 pub fn read_driver_pointer_abi(m: &mut dyn Machine) {
-    dispatch(
-        m,
-        &Wrapper {
-            fixed: Some((Reg::Ax, 1)),
-            answers_with_buffer: true,
-            ..plain(0x3A)
-        },
-    );
+    let value = read_driver_pointer(m);
+    m.set_ref_result(value);
+}
+
+pub fn read_driver_pointer(m: &mut dyn Machine) -> Ref {
+    dispatch_values(m, 0x3A, &[(Reg::Ax, 1)]);
+    m.buffer()
 }
 
 /// Original: MAJIK+0x01F97 (0810:1F97), entered by far call.
@@ -601,6 +1353,28 @@ pub fn draw_string_abi(m: &mut dyn Machine) {
     m.set_reg(Reg::Ax, left);
 }
 
+/// Original: MAJIK+0x021AA (0810:21AA), entered by far call.
+///
+/// Measure the one-character sample stored immediately before this routine and
+/// return the height the driver leaves in CX.
+pub fn text_height_abi(m: &mut dyn Machine) {
+    const HEIGHT_SAMPLE: u16 = 0x21A8;
+
+    let sample = m.ref_within(0, HEIGHT_SAMPLE);
+    m.set_buffer(sample);
+    dispatch_values(m, 0x28, &[(Reg::Cx, 1)]);
+    m.set_reg(Reg::Ax, m.reg(Reg::Cx));
+}
+
+/// Original: MAJIK+0x021CB (0810:21CB), entered by far call.
+///
+/// Query a pixel and return only the low byte of the driver's DX result.
+pub fn get_pixel_abi(m: &mut dyn Machine) {
+    let (x, y) = (m.arg16(0), m.arg16(1));
+    dispatch_values(m, 0x2E, &[(Reg::Ax, x), (Reg::Bx, y)]);
+    m.set_reg(Reg::Ax, m.reg(Reg::Dx) & 0x00FF);
+}
+
 /// Original: MAJIK+0x0109D (0810:109D), entered by far call, 12 times.
 ///
 /// Start a fresh drawing: reset the driver, then move to the origin.
@@ -694,20 +1468,28 @@ const SIZE_MASK: u16 = 0x7F7F;
 /// itself and a fallback size -- so for most fonts the answer is not the
 /// product that was just computed.
 pub fn text_metrics_abi(m: &mut dyn Machine) {
+    let (font, direction, size) = (m.arg16(0), m.arg16(1), m.arg16(2));
+    set_text_style(m, font, direction, size);
+}
+
+pub fn set_text_style(m: &mut dyn Machine, font_number: u16, direction: u16, size: u16) {
     let data = m.block_at(m.image(DRIVER_BLOCK));
     let base = m.bytes_of(data);
     let font = m.read_ref(base + FONT_POINTER);
+    // `LES BX,[font]` leaves ES naming the font when BX is repurposed for the
+    // scaled width. The driver is allowed to observe that segment.
+    m.set_buffer(font);
     let at = m.bytes_of(font);
 
     let packed = m.read16(at + FONT_SIZES) & SIZE_MASK;
-    let scale = u16::from(m.arg16(2) as u8);
+    let scale = u16::from(size as u8);
     // An eight-bit multiply, so a large font at a large scale wraps rather than
     // growing past a word.
     let tall = u16::from((packed >> 8) as u8).wrapping_mul(scale);
     let mut wide = u16::from(packed as u8).wrapping_mul(scale);
 
-    let first = m.arg16(0) as u8;
-    let second = m.arg16(1) as u8;
+    let first = font_number as u8;
+    let second = direction as u8;
     let requested = (u16::from(second) << 8) | u16::from(first);
     // The scale sits in the low half of a register whose high half the caller
     // left there, and the multiply above is too narrow to have disturbed it.
@@ -837,17 +1619,22 @@ pub fn register_driver_abi(m: &mut dyn Machine) {
     fail(m, NOT_KNOWN)
 }
 
-/// Original: MAJIK+0x01F97 (0810:1F97), entered by far call.
+/// Original: MAJIK+0x01F97 (0810:1F97), `getmaxmode`, entered by far call.
 ///
-/// Ask the driver how many colours the mode offers, and answer one less --
-/// the highest usable index. The request sets only the low byte of AX, so the
-/// high byte goes to the driver as whatever the caller left there, exactly as
-/// the original leaves it.
-pub fn highest_colour_abi(m: &mut dyn Machine) {
+/// Ask the driver how many modes it offers and answer one less -- the highest
+/// usable mode index. The request sets only the low byte of AX, so the high
+/// byte goes to the driver as whatever the caller left there, exactly as the
+/// original leaves it.
+pub fn highest_mode(m: &mut dyn Machine) -> u16 {
     let ax = (m.reg(Reg::Ax) & 0xFF00) | 1;
     dispatch_values(m, 0, &[(Reg::Ax, ax)]);
-    let colours = m.reg(Reg::Cx);
-    m.set_reg(Reg::Ax, colours.wrapping_sub(1));
+    let modes = m.reg(Reg::Cx);
+    modes.wrapping_sub(1)
+}
+
+pub fn highest_mode_abi(m: &mut dyn Machine) {
+    let mode = highest_mode(m);
+    m.set_reg(Reg::Ax, mode);
 }
 
 /// The helper that remembers the pre-graphics video state, entered by near

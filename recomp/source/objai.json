@@ -20,70 +20,70 @@
           "meaning": "linker-selected reference to _retarget_ai_actor",
           "mz_relocation": true,
           "public_offset": 60,
-          "target_name": "_retarget_ai_actor"
+          "target_name": "_update_actor_awareness"
         },
         {
           "executable_value_le": 122553715,
           "meaning": "linker-selected reference to _random_1_to_n",
           "mz_relocation": true,
           "public_offset": 71,
-          "target_name": "_random_1_to_n"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _ai_grid",
           "mz_relocation": true,
           "public_offset": 112,
-          "target_name": "_ai_grid"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _ai_grid",
           "mz_relocation": false,
           "public_offset": 119,
-          "target_name": "_ai_grid"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16556,
           "meaning": "linker-selected reference to _ai_feature_groups",
           "mz_relocation": true,
           "public_offset": 152,
-          "target_name": "_ai_feature_groups"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 10,
           "meaning": "linker-selected reference to _ai_feature_groups",
           "mz_relocation": false,
           "public_offset": 159,
-          "target_name": "_ai_feature_groups"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_ai_record",
           "mz_relocation": true,
           "public_offset": 203,
-          "target_name": "_find_ai_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_ai_record",
           "mz_relocation": true,
           "public_offset": 230,
-          "target_name": "_find_ai_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 183831761,
           "meaning": "linker-selected reference to _detach_ai_feature",
           "mz_relocation": true,
           "public_offset": 265,
-          "target_name": "_detach_ai_feature"
+          "target_name": "_detach_object_chain"
         },
         {
           "executable_value_le": 310065461,
           "meaning": "linker-selected reference to _insert_ai_feature",
           "mz_relocation": true,
           "public_offset": 284,
-          "target_name": "_insert_ai_feature"
+          "target_name": "_insert_inventory_chain"
         },
         {
           "executable_value_le": 71438,
@@ -133,14 +133,14 @@
           "meaning": "linker-selected reference to _ai_has_line_of_sight",
           "mz_relocation": true,
           "public_offset": 535,
-          "target_name": "_ai_has_line_of_sight"
+          "target_name": "_find_visible_actor"
         },
         {
           "executable_value_le": 122553715,
           "meaning": "linker-selected reference to _random_1_to_n",
           "mz_relocation": true,
           "public_offset": 593,
-          "target_name": "_random_1_to_n"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 256387257,
@@ -154,7 +154,7 @@
           "meaning": "linker-selected reference to _random_1_to_n",
           "mz_relocation": true,
           "public_offset": 648,
-          "target_name": "_random_1_to_n"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 13768,
@@ -173,14 +173,14 @@
           "meaning": "linker-selected reference to _ai_handlers",
           "mz_relocation": true,
           "public_offset": 717,
-          "target_name": "_ai_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _ai_handlers",
           "mz_relocation": false,
           "public_offset": 724,
-          "target_name": "_ai_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 17369,
@@ -193,7 +193,7 @@
           "meaning": "linker-selected reference to _show_ai_message",
           "mz_relocation": true,
           "public_offset": 740,
-          "target_name": "_show_ai_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 13768,
@@ -206,7 +206,7 @@
           "meaning": "linker-selected reference to _random_1_to_n",
           "mz_relocation": true,
           "public_offset": 800,
-          "target_name": "_random_1_to_n"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 256387257,
@@ -220,7 +220,7 @@
           "meaning": "linker-selected reference to _random_1_to_n",
           "mz_relocation": true,
           "public_offset": 875,
-          "target_name": "_random_1_to_n"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 13768,
@@ -239,14 +239,14 @@
           "meaning": "linker-selected reference to _ai_handlers",
           "mz_relocation": true,
           "public_offset": 944,
-          "target_name": "_ai_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _ai_handlers",
           "mz_relocation": false,
           "public_offset": 951,
-          "target_name": "_ai_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 17373,
@@ -259,7 +259,7 @@
           "meaning": "linker-selected reference to _show_ai_message",
           "mz_relocation": true,
           "public_offset": 967,
-          "target_name": "_show_ai_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 13768,
@@ -279,7 +279,7 @@
           "meaning": "linker-selected reference to _random_1_to_n",
           "mz_relocation": true,
           "public_offset": 1098,
-          "target_name": "_random_1_to_n"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 13768,
@@ -292,7 +292,7 @@
           "meaning": "linker-selected reference to _actor_turn_attribute",
           "mz_relocation": true,
           "public_offset": 1130,
-          "target_name": "_actor_turn_attribute"
+          "target_name": "_actor_minimum_value"
         },
         {
           "executable_value_le": 13764,
@@ -305,14 +305,14 @@
           "meaning": "linker-selected reference to _ai_handlers",
           "mz_relocation": true,
           "public_offset": 1192,
-          "target_name": "_ai_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _ai_handlers",
           "mz_relocation": false,
           "public_offset": 1199,
-          "target_name": "_ai_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 17377,
@@ -325,7 +325,7 @@
           "meaning": "linker-selected reference to _show_ai_message",
           "mz_relocation": true,
           "public_offset": 1215,
-          "target_name": "_show_ai_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 13768,
@@ -338,7 +338,7 @@
           "meaning": "linker-selected reference to _regenerate_ai_actor",
           "mz_relocation": true,
           "public_offset": 1274,
-          "target_name": "_regenerate_ai_actor"
+          "target_name": "_update_actor_rest"
         }
       ],
       "image_offset": 71727,

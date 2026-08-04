@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Sparkling-fountain interaction recovered from MAJIK.EXE. */
 
 struct fountain_definition {
@@ -49,39 +50,55 @@ struct fountain_map_row {
     struct fountain_map_cell cells[50];
 };
 
-extern struct fountain_actor far * far fountain_current_actor;
-extern struct fountain_map_row far * far fountain_map;
-extern struct fountain_definition far * far fountain_definitions[];
-extern struct fountain_definition far fountain_required_definition;
-extern char far fountain_message_buffer[];
+extern unsigned char nd003a;
+extern char far shared_message_buffer[];
+#define fountain_current_actor \
+    (*(struct fountain_actor far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 323U))
+#define fountain_map \
+    (*(struct fountain_map_row far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 315U))
+#define fountain_definitions \
+    ((struct fountain_definition far * far *) \
+         (&nd003a + 16765U))
+#define fountain_required_definition \
+    (*(struct fountain_definition far *)(&nd003a + 16226U))
+#define fountain_message_buffer shared_message_buffer
 
-extern void set_fountain_mode(int mode);
-extern void far *find_fountain_record(void far *records, int kind);
-extern void fountain_message(char far *message);
-extern void attach_fountain_record(void far *records, int kind,
-                                   struct fountain_actor far *actor);
-extern int calculate_fountain_resistance(struct fountain_actor far *actor,
-                                         int kind, int resistance);
-extern int fountain_random(int upper);
-extern void apply_fountain_record(struct fountain_object far *object,
-                                  void far *record);
-extern void far *create_fountain_record(struct fountain_object far *object,
-                                        int kind, int value, int amount,
-                                        int effect, int subtype);
-extern void copy_fountain_text(char far *destination, char far *source);
-extern char far *describe_fountain_object(struct fountain_object far *object);
-extern void append_fountain_text(char far *destination, char far *source);
-extern int calculate_fountain_cost(struct fountain_actor far *actor);
+extern int play_sound_effect(int effect);
+extern void far *find_record_by_key_8(void far *records, int kind);
+extern int write_message_line(char far *message);
+extern int visit_action_nodes(void far *records, int kind, void far *owner);
+extern int total_actor_effect(void far *actor, int kind, int value);
+extern int random_below(int upper);
+extern int detach_and_free_object_run(void far *owner, void far *record);
+extern void far *create_at_head_20(void far *owner, int value_4, int value_8, int value_9, int value_7, int value_5);
+extern int strcpy(char far *destination, char far *source);
+extern char far *format_item_display_name(void far *item);
+extern int strcat(char far *destination, char far *source);
+extern int actor_minimum_value(void far *actor);
 
-char fountain_missing_record[1] = {0};
-char fountain_duplicate_record[1] = {0};
-char fountain_unexpected_record[1] = {0};
-char fountain_state_zero[1] = {0};
-char fountain_state_four[1] = {0};
-char fountain_success[1] = {0};
-char fountain_failure[1] = {0};
-char fountain_wrong_actor[1] = {0};
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define fountain_missing_record ((char near *)&nd006 + 699)
+#define fountain_duplicate_record ((char near *)&nd006 + 703)
+#define fountain_unexpected_record ((char near *)&nd006 + 717)
+#define fountain_state_zero ((char near *)&nd006 + 730)
+#define fountain_state_four ((char near *)&nd006 + 794)
+#define fountain_success ((char near *)&nd006 + 759)
+#define fountain_failure ((char near *)&nd006 + 774)
+#define fountain_wrong_actor ((char near *)&nd006 + 828)
+#define fountain_player_message ((char near *)&nd006 + 864)
+#else
+char fountain_missing_record[] = "od1";
+char fountain_duplicate_record[] = "operate what?";
+char fountain_unexpected_record[] = "it is locked";
+char fountain_state_zero[] = "you use the key in your hand";
+char fountain_state_four[] = "you use the picklock in your hand";
+char fountain_success[] = "you unlock it!";
+char fountain_failure[] = "it will not unlock!";
+char fountain_wrong_actor[] = "not being a Thief, you have no luck";
 char fountain_player_message[1] = {0};
+#endif
 
 int use_sparkling_fountain(struct fountain_actor far *actor,
                            struct fountain_object far *object)
@@ -90,26 +107,26 @@ int use_sparkling_fountain(struct fountain_actor far *actor,
     void far *other;
     struct fountain_part far *part;
 
-    set_fountain_mode(0);
-    record = find_fountain_record(object->records, 0x54);
+    play_sound_effect(0);
+    record = find_record_by_key_8(object->records, 0x54);
     if (record == 0) {
-        fountain_message(fountain_missing_record);
+        write_message_line(fountain_missing_record);
         goto finish;
     }
 
-    other = find_fountain_record(object->records, 0x55);
+    other = find_record_by_key_8(object->records, 0x55);
     if (other != 0) {
-        fountain_message(fountain_duplicate_record);
+        write_message_line(fountain_duplicate_record);
         goto finish;
     }
 
-    attach_fountain_record(object->records, 0x45f, actor);
+    visit_action_nodes(object->records, 0x45f, actor);
     if ((actor->flags & 0x80) != 0)
         return 1;
 
-    other = find_fountain_record(object->records, 0x57);
+    other = find_record_by_key_8(object->records, 0x57);
     if (other != 0) {
-        fountain_message(fountain_unexpected_record);
+        write_message_line(fountain_unexpected_record);
 
         part = actor->body->alternate;
         if (part != 0) {
@@ -128,7 +145,7 @@ int use_sparkling_fountain(struct fountain_actor far *actor,
             }
         }
         if (part != 0) {
-            fountain_message(fountain_state_zero);
+            write_message_line(fountain_state_zero);
             goto calculate;
         }
 
@@ -151,43 +168,49 @@ int use_sparkling_fountain(struct fountain_actor far *actor,
         if (part == 0)
             goto finish;
 
-        fountain_message(fountain_state_four);
+        write_message_line(fountain_state_four);
 special:
         if (actor->kind == 0x0b || actor->kind == 0x0d ||
             actor->kind == 0x13 || actor->kind == 5) {
 calculate:
-            if (calculate_fountain_resistance(
+            if (total_actor_effect(
                     actor, 0x41e, actor->stats->resistance) +
-                    part->value > fountain_random(100)) {
-                set_fountain_mode(9);
-                fountain_message(fountain_success);
-                apply_fountain_record(object, other);
+                    part->value > random_below(100)) {
+                play_sound_effect(9);
+                write_message_line(fountain_success);
+                detach_and_free_object_run(object, other);
                 goto apply;
             }
-            set_fountain_mode(1);
-            fountain_message(fountain_failure);
+            play_sound_effect(1);
+            write_message_line(fountain_failure);
         } else {
-            fountain_message(fountain_wrong_actor);
+            write_message_line(fountain_wrong_actor);
         }
         goto finish;
     }
 
 apply:
     if (fountain_current_actor == actor) {
-        copy_fountain_text(fountain_message_buffer,
+        strcpy(fountain_message_buffer,
                            fountain_player_message);
-        append_fountain_text(fountain_message_buffer,
-                             describe_fountain_object(object));
-        fountain_message(fountain_message_buffer);
+        strcat(fountain_message_buffer,
+                             format_item_display_name(object));
+        write_message_line(fountain_message_buffer);
     }
-    apply_fountain_record(object, record);
-    record = create_fountain_record(object, 0x53, 0, 1, 0, 0);
-    other = find_fountain_record(object->records, 0x91);
+    detach_and_free_object_run(object, record);
+    record = create_at_head_20(object, 0x53, 0, 1, 0, 0);
+    other = find_record_by_key_8(object->records, 0x91);
     if (other != 0)
-        apply_fountain_record(object, other);
+        detach_and_free_object_run(object, other);
     fountain_map[object->row].cells[object->column].flags |= 1;
 
 finish:
-    actor->accumulated += calculate_fountain_cost(actor);
+    actor->accumulated += actor_minimum_value(actor);
     return 1;
 }
+
+#undef fountain_message_buffer
+#undef fountain_required_definition
+#undef fountain_definitions
+#undef fountain_map
+#undef fountain_current_actor

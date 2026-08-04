@@ -20,7 +20,7 @@
           "meaning": "linker-selected reference to _position_is_available",
           "mz_relocation": true,
           "public_offset": 27,
-          "target_name": "_position_is_available"
+          "target_name": "_cell_accepts_object"
         },
         {
           "executable_value_le": 122553715,
@@ -55,7 +55,7 @@
           "meaning": "linker-selected reference to _position_is_available",
           "mz_relocation": true,
           "public_offset": 162,
-          "target_name": "_position_is_available"
+          "target_name": "_cell_accepts_object"
         },
         {
           "executable_value_le": 16866,

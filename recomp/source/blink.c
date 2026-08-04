@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Three-cycle map-cell blink recovered from MAJIK.EXE. */
 
 struct blink_actor;
@@ -24,23 +25,20 @@ struct blink_shared_state {
     struct blink_actor far *current_actor;
 };
 
-struct blink_display_constants {
-    char unused_0000[0x98b];
-    unsigned int cell_width;
-    char unused_098d[0x0c];
-    int normal_draw_mode;
-    char unused_099b[8];
-    unsigned int cell_height;
-};
-
-extern struct blink_shared_state shared_blink_state;
-extern struct blink_display_constants blink_display_constants;
-extern int actor_sees_blink_position(struct blink_actor far *actor,
-                                     int row, int column);
-extern int blink_position_is_visible(int row, int column);
-extern void set_blink_viewport(int left, int top, long extent, int clip);
-extern void move_blink_cursor(int x, int y);
-extern void draw_blink_character(int mode, char far *character);
+#define shared_blink_state \
+    (*(struct blink_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char display_mode;
+#define blink_cell_width \
+    (*(unsigned int far *)(&display_mode + 26U))
+#define blink_draw_mode \
+    (*(int far *)(&display_mode + 40U))
+#define blink_cell_height \
+    (*(unsigned int far *)(&display_mode + 50U))
+extern int path_reaches_coordinate();
+extern int position_is_in_view(int row, int column);
+extern void putimage();
+extern void moveto(int x, int y);
+extern void draw_game_text(int mode, char far *character);
 
 int blink_map_position(unsigned char character, register int row,
                        register int column)
@@ -48,41 +46,41 @@ int blink_map_position(unsigned char character, register int row,
     int cycle;
     int delay;
 
-    if (actor_sees_blink_position(shared_blink_state.current_actor,
+    if (path_reaches_coordinate(shared_blink_state.current_actor,
                                   row, column) != 0 &&
-        blink_position_is_visible(row, column) == 1) {
+        position_is_in_view(row, column) == 1) {
         for (cycle = 0; cycle < 3; ++cycle) {
-            set_blink_viewport(
+            putimage(
                 (row - shared_blink_state.viewport_row + 1) *
-                    blink_display_constants.cell_width,
+                    blink_cell_width,
                 (column - shared_blink_state.viewport_column + 1) *
-                    blink_display_constants.cell_height,
+                    blink_cell_height,
                 shared_blink_state.screen_extent, 0);
-            move_blink_cursor(
+            moveto(
                 (row - shared_blink_state.viewport_row + 1) *
-                    blink_display_constants.cell_width,
+                    blink_cell_width,
                 (column - shared_blink_state.viewport_column + 1) *
-                    blink_display_constants.cell_height);
+                    blink_cell_height);
             shared_blink_state.display_character = character;
-            draw_blink_character(blink_display_constants.normal_draw_mode,
+            draw_game_text(blink_draw_mode,
                                  &shared_blink_state.display_character);
             for (delay = 1; delay <= 16000; ++delay) {
             }
 
-            set_blink_viewport(
+            putimage(
                 (row - shared_blink_state.viewport_row + 1) *
-                    blink_display_constants.cell_width,
+                    blink_cell_width,
                 (column - shared_blink_state.viewport_column + 1) *
-                    blink_display_constants.cell_height,
+                    blink_cell_height,
                 shared_blink_state.screen_extent, 0);
-            move_blink_cursor(
+            moveto(
                 (row - shared_blink_state.viewport_row + 1) *
-                    blink_display_constants.cell_width,
+                    blink_cell_width,
                 (column - shared_blink_state.viewport_column + 1) *
-                    blink_display_constants.cell_height);
+                    blink_cell_height);
             if ((shared_blink_state.display_character =
                      shared_blink_state.map[row].cells[column].glyph) != ' ')
-                draw_blink_character(0,
+                draw_game_text(0,
                                      &shared_blink_state.display_character);
             for (delay = 1; delay <= 16000; ++delay) {
             }

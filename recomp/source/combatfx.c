@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Escalating combat effect and reinforcement recovered from MAJIK.EXE. */
 
 struct combat_stats {
@@ -45,46 +46,30 @@ struct combat_record {
 
 typedef struct combat_cell combat_row[50];
 
-extern combat_row far * far combat_map;
-extern struct combat_definition far * far * far combat_definitions;
-extern struct combat_actor far * far current_actor;
-extern struct combat_actor far * far combat_actor_head;
-extern int far combat_turn;
+extern unsigned char actor_detach_error;
+#define combat_map \
+    (*(combat_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define combat_turn (*(int far *)(QMAJIK_GAME_DATA_BASE + 286U))
+#define combat_actor_head \
+    (*(struct combat_actor far * far *)(QMAJIK_GAME_DATA_BASE + 319U))
+#define current_actor \
+    (*(struct combat_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+#define combat_definitions \
+    (*(struct combat_definition far * far * far *)&actor_detach_error)
 
-extern int combat_random(void);
-extern int calculate_combat_resistance(struct combat_actor far *actor,
-                                       int kind, int value);
-extern void display_combat_message(char far *message);
-extern void select_combat_mode(int mode);
-extern void create_combat_status(int first,
-                                 struct combat_actor far *actor,
-                                 int second, int third, int fourth,
-                                 int fifth, int amount, int kind,
-                                 int flags);
-extern void kill_combat_actor(struct combat_actor far *actor);
-extern struct combat_record far *create_combat_record(
-    int kind, int first, int amount, int third, int fourth);
+#ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
 extern void apply_combat_record(struct combat_actor far *actor,
                                 struct combat_record far *record);
-extern void release_combat_record(struct combat_record far *record);
-extern void apply_combat_followup(struct combat_actor far *actor,
-                                  struct combat_source far *source);
+#endif
 extern int random_below(int upper);
-extern struct combat_actor far *create_combat_actor(
-    int kind, int first, int second, int level);
-extern void repair_combat_display(struct combat_actor far *actor,
-                                  int enabled);
-extern void choose_combat_position(int far *row, int far *column);
-extern void place_combat_actor(int row, int column,
-                               struct combat_actor far *actor);
 
-char combat_resisted_message[1] = {0};
-char combat_initial_message[1] = {0};
-char combat_second_message[1] = {0};
-char combat_record_message[1] = {0};
-char combat_followup_message[1] = {0};
-char combat_heavy_message[1] = {0};
-char combat_reinforcement_message[1] = {0};
+char combat_resisted_message[] = "you avoid a pit trap";
+char combat_initial_message[] = "you fall into a pit!";
+char combat_second_message[] = "you hit spikes at the bottom!";
+char combat_record_message[] = "you are stunned";
+char combat_followup_message[] = "the spikes were poisoned!";
+char combat_heavy_message[] = "a boulder falls on your head!";
+char combat_reinforcement_message[] = "the trapkeeper arrives!";
 
 int apply_escalating_combat_effect(struct combat_actor far *actor,
                                    struct combat_source far *source)
@@ -99,57 +84,56 @@ int apply_escalating_combat_effect(struct combat_actor far *actor,
     int column;
     register int damage;
 
-    if (combat_random() % 100 + source->amount <
-        calculate_combat_resistance(actor, 0x41e,
-                                    actor->stats->resistance)) {
-        display_combat_message(combat_resisted_message);
+    if (rand() % 100 + source->amount <
+        total_actor_effect(actor, 0x41e, actor->stats->resistance)) {
+        write_message_line(combat_resisted_message);
         return 0;
     }
 
     definition = combat_definitions[
         combat_map[actor->row][actor->column].definition];
     damage = definition->damage;
-    select_combat_mode(6);
-    display_combat_message(combat_initial_message);
+    play_sound_effect(6);
+    write_message_line(combat_initial_message);
     actor->stats->health -= damage;
 
     if (actor->stats->health < 0) {
-        kill_combat_actor(actor);
+        destroy_actor(actor);
         return 0;
     }
 
     actor->state_flags |= 0x40;
-    create_combat_status(0, actor, 0, 0, 0, 0,
-                         damage * 30, 0x96, 0x40);
+    create_event_record(0, actor, 0, 0, 0, 0,
+                        damage * 30, 0x96, 0x40);
 
     if (damage < 5)
         return 1;
     if (damage > 5) {
-        display_combat_message(combat_second_message);
+        write_message_line(combat_second_message);
         actor->stats->health -= damage;
         if (actor->stats->health < 0) {
-            kill_combat_actor(actor);
+            destroy_actor(actor);
             return 1;
         }
     }
 
     if (damage > 10) {
-        display_combat_message(combat_record_message);
-        record = create_combat_record(0x801f, 0, damage, 0, 0);
+        write_message_line(combat_record_message);
+        record = create_word_record(0x801f, 0, damage, 0, 0);
         apply_combat_record(actor, record);
-        release_combat_record(record);
+        recycle_node_chain(record);
     }
 
     if (damage > 15) {
-        display_combat_message(combat_followup_message);
-        apply_combat_followup(actor, source);
+        write_message_line(combat_followup_message);
+        apply_poison(actor, source);
     }
 
     if (damage > 20) {
-        display_combat_message(combat_heavy_message);
+        write_message_line(combat_heavy_message);
         actor->stats->health -= damage;
         if (actor->stats->health < 0) {
-            kill_combat_actor(actor);
+            destroy_actor(actor);
             return 0;
         }
     }
@@ -157,7 +141,7 @@ int apply_escalating_combat_effect(struct combat_actor far *actor,
     if (damage <= 25)
         return 0;
 
-    display_combat_message(combat_reinforcement_message);
+    write_message_line(combat_reinforcement_message);
     row_pointer = &row;
     column_pointer = &column;
     *row_pointer = actor->row;
@@ -165,15 +149,15 @@ int apply_escalating_combat_effect(struct combat_actor far *actor,
 
     new_actor = 0;
     while (new_actor == 0) {
-        new_actor = create_combat_actor(random_below(22) - 1,
+        new_actor = create_class_object(random_below(22) - 1,
                                         -1, -1, damage);
     }
 
     new_actor->target = current_actor;
-    repair_combat_display(new_actor, 1);
+    select_record_mode(new_actor, 1);
     new_actor->turn = combat_turn + 1;
-    choose_combat_position(row_pointer, column_pointer);
-    place_combat_actor(*row_pointer, *column_pointer, new_actor);
+    find_open_position(row_pointer, column_pointer);
+    place_cell_payload(*row_pointer, *column_pointer, new_actor);
 
     cursor = new_actor;
     while (cursor->next != 0)
@@ -184,3 +168,9 @@ int apply_escalating_combat_effect(struct combat_actor far *actor,
     combat_actor_head = new_actor;
     return 0;
 }
+
+#undef combat_definitions
+#undef current_actor
+#undef combat_actor_head
+#undef combat_turn
+#undef combat_map

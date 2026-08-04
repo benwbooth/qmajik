@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Whole-map object-table cleanup pass recovered from MAJIK.EXE. */
 
 struct map_cell {
@@ -14,15 +15,20 @@ struct shared_map_state_record {
     map_row far *map_cells;
 };
 
-extern struct shared_map_state_record shared_map_state;
-extern void far * far *first_object_table;
-extern void far * far *second_object_table;
-extern void far * far *third_object_table;
-extern void clear_cell_state(int row, int column, int kind, int value);
-extern void release_first_cell_objects(int row, int column);
-extern void release_second_cell_objects(int row, int column);
-extern void release_third_cell_objects(int row, int column);
-extern void finish_map_cleanup(void);
+extern unsigned char actor_detach_error;
+#define shared_map_state \
+    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
+#define first_object_table \
+    (*(void far * far * far *)&actor_detach_error)
+#define second_object_table \
+    (*(void far * far * far *)(&actor_detach_error + 8U))
+#define third_object_table \
+    (*(void far * far * far *)(&actor_detach_error + 4U))
+extern int set_cell_kind();
+extern int remove_cell_object();
+extern int remove_map_cell_link();
+extern int update_cell_object_at();
+extern void rebuild_related_references(void);
 
 int release_all_map_objects(void)
 {
@@ -31,18 +37,18 @@ int release_all_map_objects(void)
 
     for (row = 0; row < 100; ++row) {
         for (column = 0; column < 50; ++column) {
-            clear_cell_state(row, column, 3, 0);
+            set_cell_kind(row, column, 3, 0);
             if (first_object_table[
                     shared_map_state.map_cells[row][column].first_index] != 0)
-                release_first_cell_objects(row, column);
+                remove_cell_object(row, column);
             if (second_object_table[
                     shared_map_state.map_cells[row][column].third_index] != 0)
-                release_second_cell_objects(row, column);
+                remove_map_cell_link(row, column);
             if (third_object_table[
                     shared_map_state.map_cells[row][column].second_index] != 0)
-                release_third_cell_objects(row, column);
+                update_cell_object_at(row, column);
         }
     }
-    finish_map_cleanup();
+    rebuild_related_references();
     return 0;
 }

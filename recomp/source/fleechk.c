@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor fleeing gate recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -13,13 +14,18 @@ struct action_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct action_state_record action_state;
-extern void display_action_message(char far *message);
+#define action_state \
+    (*(struct action_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern int write_message_line();
+#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern void start_actor_fleeing(struct actor_record far *actor,
                                 void far *source);
+#endif
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 static char no_effect_message[] = "it has no effect";
 static char fleeing_message[] = "it turns and runs!";
+#endif
 
 int apply_fleeing_if_vulnerable(struct actor_record far *actor,
                                 void far *source)
@@ -30,12 +36,12 @@ int apply_fleeing_if_vulnerable(struct actor_record far *actor,
         goto actor_flees;
 
     if (action_state.focus == action_state.current_actor)
-        display_action_message(no_effect_message);
+        write_message_line(no_effect_message);
     goto finished;
 
 actor_flees:
     if (action_state.focus == action_state.current_actor)
-        display_action_message(fleeing_message);
+        write_message_line(fleeing_message);
     start_actor_fleeing(actor, source);
 
 finished:

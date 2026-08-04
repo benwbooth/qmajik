@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor touch-action setup recovered from MAJIK.EXE. */
 
 struct actor_status {
@@ -34,21 +35,25 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#define target_kinds ((struct target_kind_record near *)QMAJIK_TYPE_BYTES)
+#else
 struct target_kind_record target_kinds[1];
-extern struct shared_actor_state_record far shared_actor_state;
-extern int resolve_record_position(struct actor_record far *actor,
-                                   unsigned far *row,
-                                   unsigned far *column);
-extern int total_actor_effect(struct actor_record far *actor, int kind,
-                              int value);
-extern int actor_minimum_value(struct actor_record far *actor);
-extern void display_message(char far *message);
-extern int perform_touch_trace(struct target_record far *target,
-                               unsigned far *row, unsigned far *column,
-                               unsigned old_row, unsigned old_column,
-                               int strength, int touch_kind, int mode);
+#endif
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern int resolve_record_position();
+extern int total_actor_effect();
+extern int actor_minimum_value();
+extern int write_message_line(char far *message);
+extern int trace_grid_effect();
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#define aborted_message ((char near *)9713)
+#else
 char aborted_message[] = "aborted";
+#endif
 
 int begin_actor_touch(struct actor_record far *actor,
                       struct target_record far *target)
@@ -71,7 +76,7 @@ int begin_actor_touch(struct actor_record far *actor,
     column_pointer = &position[1];
     if (resolve_record_position(actor, row_pointer, column_pointer) == 0) {
         if (shared_actor_state.current_actor == actor)
-            display_message(aborted_message);
+            write_message_line(aborted_message);
         return 0;
     }
 
@@ -87,9 +92,9 @@ int begin_actor_touch(struct actor_record far *actor,
     old_column = *column_pointer;
     *row_pointer = new_row;
     *column_pointer = new_column;
-    result = perform_touch_trace(target, row_pointer, column_pointer,
-                                 old_row, old_column, strength,
-                                 touch_kind, 1);
+    result = trace_grid_effect(target, row_pointer, column_pointer,
+                               old_row, old_column, strength,
+                               touch_kind, 1);
 
     if ((actor->flags & 0x80) == 0 &&
         shared_actor_state.current_actor != actor) {

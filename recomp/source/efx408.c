@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Linked 0x408/0x40b effect construction recovered from MAJIK.EXE. */
 
 struct effect408_actor {
@@ -21,28 +22,28 @@ struct effect408_shared_state {
     struct effect408_actor far *current_actor;
 };
 
-extern struct effect408_shared_state far shared_effect408_state;
-extern struct effect408_record far *create_owned_effect408(
-    struct effect408_actor far *actor, int kind, int zero,
-    int amount, int linked_kind, int final_zero);
-extern void schedule_effect408(int zero, struct effect408_actor far *actor,
-                               int first_zero, int second_zero,
-                               struct effect408_record far *effect,
-                               int delay, int event_kind, int final_zero);
+#define shared_effect408_state \
+    (*(struct effect408_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern void far *create_at_head_8();
+extern int create_event_record();
+#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct effect408_record far *create_effect408_record(
     int kind, int zero, int amount, int linked_kind, int final_zero);
 extern void link_effect408_records(struct effect408_record far *first,
                                    struct effect408_record far *second);
 extern void mark_effect408_position(unsigned char kind, int row, int column);
-extern void display_message(char far *message);
-extern void start_actor_message(char far *destination, char far *text);
-extern char far *actor_name(struct effect408_actor far *actor);
-extern void append_actor_message(char far *destination, char far *text);
+#endif
+extern int write_message_line();
+extern int strcpy();
+extern char far *describe_related_owner();
+extern int strcat();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char effect408_message_buffer[160];
 char effect408_actor_prefix[] = "the ";
-char effect408_player_message[] = "you are affected";
-char effect408_actor_suffix[] = " is affected";
+char effect408_player_message[] = "you are blessed";
+char effect408_actor_suffix[] = " is blessed";
+#endif
 
 int apply_effect408(struct effect408_actor far *actor,
                     struct effect408_source far *source)
@@ -51,10 +52,10 @@ int apply_effect408(struct effect408_actor far *actor,
     struct effect408_record far *first;
     struct effect408_record far *third;
 
-    first = create_owned_effect408(actor, 0x7f, 0,
+    first = create_at_head_8(actor, 0x7f, 0,
                                    source->amount / 4 + 1, 0x408, 0);
     first->active = 1;
-    schedule_effect408(0, actor, 0, 0, first,
+    create_event_record(0, actor, 0, 0, first,
                        source->amount * 30 + 30, 0x8e, 0);
 
     second = create_effect408_record(0x7f, 0, source->amount, 0x40b, 0);
@@ -66,14 +67,14 @@ int apply_effect408(struct effect408_actor far *actor,
     mark_effect408_position(0x2b, actor->row, actor->column);
 
     if (shared_effect408_state.current_actor == actor) {
-        display_message(effect408_player_message);
+        write_message_line(effect408_player_message);
     } else {
-        start_actor_message(effect408_message_buffer,
+        strcpy(effect408_message_buffer,
                             effect408_actor_prefix);
-        append_actor_message(effect408_message_buffer, actor_name(actor));
-        append_actor_message(effect408_message_buffer,
+        strcat(effect408_message_buffer, describe_related_owner(actor));
+        strcat(effect408_message_buffer,
                              effect408_actor_suffix);
-        display_message(effect408_message_buffer);
+        write_message_line(effect408_message_buffer);
     }
     return 1;
 }

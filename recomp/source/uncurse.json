@@ -20,56 +20,56 @@
           "meaning": "linker-selected reference to _remove_owned_record",
           "mz_relocation": true,
           "public_offset": 50,
-          "target_name": "_remove_owned_record"
+          "target_name": "_detach_and_free_object_run"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_record",
           "mz_relocation": true,
           "public_offset": 73,
-          "target_name": "_find_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _focus_state",
           "mz_relocation": true,
           "public_offset": 99,
-          "target_name": "_focus_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
           "meaning": "linker-selected reference to _focus_state",
           "mz_relocation": false,
           "public_offset": 106,
-          "target_name": "_focus_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
           "meaning": "linker-selected reference to _focus_state",
           "mz_relocation": false,
           "public_offset": 110,
-          "target_name": "_focus_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _focus_state",
           "mz_relocation": true,
           "public_offset": 113,
-          "target_name": "_focus_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
           "meaning": "linker-selected reference to _focus_state",
           "mz_relocation": false,
           "public_offset": 120,
-          "target_name": "_focus_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _focus_state",
           "mz_relocation": false,
           "public_offset": 127,
-          "target_name": "_focus_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 14,
@@ -82,7 +82,7 @@
           "meaning": "linker-selected reference to _display_message",
           "mz_relocation": true,
           "public_offset": 145,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 31,
@@ -95,7 +95,7 @@
           "meaning": "linker-selected reference to _display_message",
           "mz_relocation": true,
           "public_offset": 159,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         }
       ],
       "image_offset": 153145,

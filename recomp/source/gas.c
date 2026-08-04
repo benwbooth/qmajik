@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Noxious-gas exposure and vitality damage recovered from MAJIK.EXE. */
 
 struct gas_status {
@@ -26,19 +27,22 @@ struct gas_shared_state {
     struct gas_actor far *current_actor;
 };
 
-extern struct gas_shared_state far shared_gas_state;
-extern char far message_buffer[];
-extern int random_below(int upper);
-extern void set_actor_message_color(int color);
-extern void display_message(char far *message);
-extern long position_distance(int first_row, int first_column,
-                              int second_row, int second_column);
-extern void start_actor_message(char far *destination, char far *text);
-extern char far *actor_name(struct gas_actor far *actor);
-extern void append_actor_message(char far *destination, char far *text);
-extern void kill_actor(struct gas_actor far *actor);
+#define shared_gas_state \
+    (*(struct gas_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern char far shared_message_buffer[];
+#define message_buffer shared_message_buffer
+extern int random_below();
+extern int play_sound_effect();
+extern int write_message_line();
+extern long find_visible_actor();
+extern int strcpy();
+extern char far * describe_related_owner();
+extern int strcat();
+extern void far * destroy_actor();
 
+#ifndef gas_message_prefix
 char gas_message_prefix[] = "the ";
+#endif
 char player_choke_message[] = "the stink makes you choke";
 char player_fumes_message[] = "you are surrounded by noxious fumes";
 char actor_choke_suffix[] = " is gasping and choking";
@@ -57,30 +61,30 @@ int apply_noxious_gas(struct gas_actor far *actor,
 
     damage = effect->amount;
     if (shared_gas_state.current_actor == actor) {
-        set_actor_message_color(10);
+        play_sound_effect(10);
         if (random_below(10) < 6)
-            display_message(player_choke_message);
+            write_message_line(player_choke_message);
         else
-            display_message(player_fumes_message);
+            write_message_line(player_fumes_message);
     } else if (random_below(10) < 6 &&
-               position_distance(
+               find_visible_actor(
                    shared_gas_state.current_actor->row,
                    shared_gas_state.current_actor->column,
                    actor->row, actor->column) != 0L) {
-        start_actor_message(message_buffer, gas_message_prefix);
-        append_actor_message(message_buffer, actor_name(actor));
-        append_actor_message(message_buffer, actor_choke_suffix);
-        display_message(message_buffer);
+        strcpy(message_buffer, gas_message_prefix);
+        strcat(message_buffer, describe_related_owner(actor));
+        strcat(message_buffer, actor_choke_suffix);
+        write_message_line(message_buffer);
     } else
         goto apply_damage;
-    set_actor_message_color(17);
+    play_sound_effect(17);
 
 apply_damage:
     damage = damage < 0 ? 0 : damage / 3;
     actor->status->vitality -= damage;
     if (actor->status->vitality >= 0)
         goto return_zero;
-    kill_actor(actor);
+    destroy_actor(actor);
 
 return_one:
     return 1;

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Melee-hit damage, weapon handling, armour, and defender reactions. */
 
 struct melee_record {
@@ -77,28 +78,35 @@ struct melee_shared_state {
     struct melee_actor far *focus;
 };
 
-extern struct melee_shared_state melee_shared;
-extern struct melee_item_definition far * far melee_definition_groups[];
-extern int (far *melee_damage_actions[])(
+#define melee_shared (*(struct melee_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char nd003a;
+#define melee_definition_groups \
+    ((struct melee_item_definition far * far *)(&nd003a + 16765U))
+typedef int (far *melee_damage_action)(
     struct melee_actor far *actor, struct melee_record far *record);
-extern char far melee_message_buffer[];
+extern unsigned char type_data_tail;
+#define melee_damage_actions \
+    ((melee_damage_action far *)(&type_data_tail + 1584U))
+extern char far shared_message_buffer[];
+#define melee_message_buffer shared_message_buffer
 
-char corrosion_message[1];
-char crumble_message[1];
-char damage_message_format[1];
-char health_the_message[1];
-char health_monster_message[1];
-char health_is_message[1];
-char health_you_are_message[1];
-char pain_message[1];
-char melee_interrupted_message[1];
-char wakes_message[1];
-char health_tier_message_0[1];
-char health_tier_message_1[1];
-char health_tier_message_2[1];
-char health_tier_message_3[1];
-char health_tier_message_4[1];
-char health_tier_message_5[1];
+char health_tier_message_0[] = " mortally injured!";
+char health_tier_message_1[] = " slightly hurt!";
+char health_tier_message_2[] = " badly damaged!";
+char health_tier_message_3[] = " wounded!";
+char health_tier_message_4[] = " seriously wounded!";
+char health_tier_message_5[] = " severely injured!";
+char corrosion_message[] = "the poison corrodes the weapon";
+char crumble_message[] = "the weapon crumbles!";
+char damage_message_format[] = "you do %d hit points of damage.";
+char health_the_message[] = "the ";
+char health_monster_message[] = "monster";
+char health_is_message[] = " is";
+char health_you_are_message[] = "you are";
+char pain_message[] = "it screams out in pain!";
+char melee_interrupted_message[] = "the spellcast is interrupted!";
+char wakes_message[] = "it wakes up!";
+#ifndef QMAJIK_C337_HEALTH_TABLE_DEFINED
 char far *melee_health_messages[] = {
     health_tier_message_0,
     health_tier_message_1,
@@ -107,39 +115,40 @@ char far *melee_health_messages[] = {
     health_tier_message_4,
     health_tier_message_5
 };
+#endif
 
-extern int melee_attribute_sum(struct melee_actor far *actor,
+extern int total_actor_effect(struct melee_actor far *actor,
                                int kind, int seed);
-extern struct melee_record far *find_melee_primary(
+extern struct melee_record far *find_record_by_key_8(
     struct melee_record far *records, int key);
-extern struct melee_record far *find_melee_secondary(
+extern struct melee_record far *find_record_by_key_14(
     struct melee_record far *records, int key);
-extern void play_melee_sound(int sound);
-extern void display_melee_message(char far *message);
-extern int remove_melee_weapon();
-extern int roll_melee_dice(int base, int count, int sides);
-extern void dispatch_melee_chain(struct melee_record far *records,
+extern void play_sound_effect(int sound);
+extern void write_message_line(char far *message);
+extern int remove_actor_record();
+extern int add_random_rolls(int base, int count, int sides);
+extern void visit_action_nodes(struct melee_record far *records,
                                  int key,
                                  struct melee_actor far *target);
-extern int melee_material_bonus(struct melee_actor far *target,
+extern int apply_material_reaction(struct melee_actor far *target,
                                 struct melee_item far *item, int damage);
-extern int resolve_offhand_attack(struct melee_actor far *attacker,
+extern int resolve_actor_attack(struct melee_actor far *attacker,
                                   struct melee_actor far *defender);
-extern int wear_melee_armour(struct melee_actor far *actor, int damage);
-extern void format_melee_message(char far *destination,
+extern int intercept_damage_with_shield(struct melee_actor far *actor, int damage);
+extern void sprintf(char far *destination,
                                  char far *format, ...);
-extern void copy_melee_message(char far *destination, char far *source);
-extern void append_melee_message(char far *destination, char far *source);
-extern char far *describe_melee_actor(struct melee_actor far *actor);
-extern int melee_line_of_sight(int first_row, int first_column,
+extern void strcpy(char far *destination, char far *source);
+extern void strcat(char far *destination, char far *source);
+extern char far *describe_related_owner(struct melee_actor far *actor);
+extern int find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
-extern void melee_hit_reaction(struct melee_actor far *actor);
-extern int random_melee_value(int maximum);
-extern void melee_area_burst(struct melee_actor far *actor);
-extern void destroy_melee_actor(struct melee_actor far *actor);
-extern void expire_melee_effect(struct melee_actor far *actor,
+extern void visible_actor_reaction(struct melee_actor far *actor);
+extern int random_below(int maximum);
+extern void create_actor_position_record(struct melee_actor far *actor);
+extern void destroy_actor(struct melee_actor far *actor);
+extern void remove_actor_effect_chain(struct melee_actor far *actor,
                                 struct melee_record far *record);
-extern void set_melee_actor_state(struct melee_actor far *actor, int state);
+extern void select_record_mode(struct melee_actor far *actor, int state);
 
 int melee_apply_hit_damage(struct melee_actor far *attacker,
                            struct melee_actor far *defender)
@@ -157,14 +166,14 @@ int melee_apply_hit_damage(struct melee_actor far *attacker,
     register int damage = 0;
     register int armour;
 
-    strength = melee_attribute_sum(
+    strength = total_actor_effect(
         attacker, 0x406, attacker->statistics->strength);
     damage += (strength - 18) / 2;
     damage = damage < 0 ? 0 : damage;
-    damage += melee_attribute_sum(
+    damage += total_actor_effect(
         attacker, 0x409, attacker->statistics->damage_bonus);
 
-    armour = melee_attribute_sum(defender, 0x1d, 0);
+    armour = total_actor_effect(defender, 0x1d, 0);
     if (defender != melee_shared.focus)
         armour *= 3;
     armour = armour > 90 ? 90 : armour;
@@ -176,10 +185,10 @@ int melee_apply_hit_damage(struct melee_actor far *attacker,
         goto offhand_gate;
 
     item = attacker->equipment->main_hand;
-    if (find_melee_primary(item->records, 0x4c) != 0) {
-        play_melee_sound(0x13);
+    if (find_record_by_key_8(item->records, 0x4c) != 0) {
+        play_sound_effect(0x13);
         if (attacker == melee_shared.focus)
-            display_melee_message(corrosion_message);
+            write_message_line(corrosion_message);
         --item->durability;
         if (item->durability <= 0) {
             if (attacker->equipment->main_hand ==
@@ -187,25 +196,25 @@ int melee_apply_hit_damage(struct melee_actor far *attacker,
                 attacker->equipment->off_hand = 0;
             attacker->equipment->main_hand = 0;
             if (attacker == melee_shared.focus)
-                display_melee_message(crumble_message);
+                write_message_line(crumble_message);
             item->position_row = 0;
             item->position_column = 0;
-            remove_melee_weapon(item, 0);
+            remove_actor_record(item, 0);
         }
     }
 
     descriptors = melee_definition_groups[item->group][item->type].descriptors;
     descriptor = &descriptors[item->variant];
     if ((descriptor->flags & 0x100) != 0) {
-        damage += roll_melee_dice(descriptor->dice_base,
+        damage += add_random_rolls(descriptor->dice_base,
                                   descriptor->dice_count,
                                   descriptor->dice_sides);
         weapon_rolled = 1;
     }
-    dispatch_melee_chain(item->records, 0x402, defender);
+    visit_action_nodes(item->records, 0x402, defender);
     if ((defender->flags & 0x80) != 0)
         return 1;
-    damage = melee_material_bonus(defender, item, damage);
+    damage = apply_material_reaction(defender, item, damage);
     if ((defender->flags & 0x80) != 0)
         return 1;
 
@@ -227,18 +236,18 @@ offhand_gate:
         goto apply_damage;
 
     item = attacker->equipment->off_hand;
-    if (find_melee_primary(item->records, 0x4c) != 0) {
-        play_melee_sound(0x13);
+    if (find_record_by_key_8(item->records, 0x4c) != 0) {
+        play_sound_effect(0x13);
         if (attacker == melee_shared.focus)
-            display_melee_message(corrosion_message);
+            write_message_line(corrosion_message);
         --item->durability;
         if (item->durability <= 0) {
             attacker->equipment->off_hand = 0;
             if (attacker == melee_shared.focus)
-                display_melee_message(crumble_message);
+                write_message_line(crumble_message);
             item->position_row = 0;
             item->position_column = 0;
-            remove_melee_weapon(item, 0);
+            remove_actor_record(item, 0);
         }
     }
 
@@ -247,27 +256,27 @@ offhand_gate:
     if ((descriptor->flags & 0x100) == 0)
         goto apply_damage;
     if (weapon_rolled != 0) {
-        if (resolve_offhand_attack(attacker, defender) == 0)
+        if (resolve_actor_attack(attacker, defender) == 0)
             goto apply_damage;
-        play_melee_sound(1);
+        play_sound_effect(1);
     }
-    damage += roll_melee_dice(descriptor->dice_base,
+    damage += add_random_rolls(descriptor->dice_base,
                               descriptor->dice_count,
                               descriptor->dice_sides);
-    dispatch_melee_chain(item->records, 0x402, defender);
+    visit_action_nodes(item->records, 0x402, defender);
     if ((defender->flags & 0x80) != 0)
         return 1;
-    damage = melee_material_bonus(defender, item, damage);
+    damage = apply_material_reaction(defender, item, damage);
     if ((defender->flags & 0x80) != 0)
         return 1;
 
 apply_damage:
-    on_damage = find_melee_secondary(defender->records, 0x405);
+    on_damage = find_record_by_key_14(defender->records, 0x405);
     if (on_damage != 0)
         melee_damage_actions[on_damage->selector](defender, on_damage);
 
-    damage = wear_melee_armour(defender, damage);
-    armour += melee_attribute_sum(
+    damage = intercept_damage_with_shield(defender, damage);
+    armour += total_actor_effect(
         defender, 0x40a, defender->statistics->resistance);
     armour = armour > 90 ? 90 : armour;
     damage = damage - (damage * armour) / 100;
@@ -276,9 +285,9 @@ apply_damage:
     remaining_health = defender->statistics->health;
 
     if (attacker == melee_shared.focus) {
-        format_melee_message(melee_message_buffer,
+        sprintf(melee_message_buffer,
                              damage_message_format, damage);
-        display_melee_message(melee_message_buffer);
+        write_message_line(melee_message_buffer);
     }
 
     if (remaining_health > 0)
@@ -288,67 +297,67 @@ apply_damage:
 
     if (health_tier == 0 || health_tier >= 2) {
         if (defender != melee_shared.focus) {
-            copy_melee_message(melee_message_buffer, health_the_message);
-            if (melee_line_of_sight(
+            strcpy(melee_message_buffer, health_the_message);
+            if (find_visible_actor(
                     melee_shared.focus->row, melee_shared.focus->column,
                     defender->row, defender->column) != 0)
-                append_melee_message(melee_message_buffer,
-                                     describe_melee_actor(defender));
+                strcat(melee_message_buffer,
+                                     describe_related_owner(defender));
             else
-                append_melee_message(melee_message_buffer,
+                strcat(melee_message_buffer,
                                      health_monster_message);
-            append_melee_message(melee_message_buffer, health_is_message);
+            strcat(melee_message_buffer, health_is_message);
         } else {
-            copy_melee_message(melee_message_buffer,
+            strcpy(melee_message_buffer,
                                health_you_are_message);
         }
         if (health_tier < 5)
-            append_melee_message(melee_message_buffer,
+            strcat(melee_message_buffer,
                                  melee_health_messages[health_tier]);
         else
-            append_melee_message(melee_message_buffer,
+            strcat(melee_message_buffer,
                                  melee_health_messages[5]);
 
         if (defender == melee_shared.focus ||
-            melee_line_of_sight(
+            find_visible_actor(
                 melee_shared.focus->row, melee_shared.focus->column,
                 defender->row, defender->column) != 0)
-            display_melee_message(melee_message_buffer);
+            write_message_line(melee_message_buffer);
     }
 
     if (defender == melee_shared.focus) {
-        melee_hit_reaction(defender);
-    } else if (defender->owner == 0 && random_melee_value(20) < 3) {
-        display_melee_message(pain_message);
-        melee_area_burst(defender);
+        visible_actor_reaction(defender);
+    } else if (defender->owner == 0 && random_below(20) < 3) {
+        write_message_line(pain_message);
+        create_actor_position_record(defender);
     }
 
     if (defender->statistics->health < 0)
-        destroy_melee_actor(defender);
+        destroy_actor(defender);
     if ((defender->flags & 0x80) != 0)
         return 1;
-    if ((run_record = find_melee_primary(defender->records, 0x1a)) != 0)
-        expire_melee_effect(defender, run_record);
+    if ((run_record = find_record_by_key_8(defender->records, 0x1a)) != 0)
+        remove_actor_effect_chain(defender, run_record);
 
     if (defender == melee_shared.focus || defender->owner != 0) {
         if ((defender->flags & 1) != 0)
             return 1;
-        if (melee_line_of_sight(
+        if (find_visible_actor(
                 melee_shared.focus->row, melee_shared.focus->column,
                 defender->row, defender->column) != 0) {
             if ((defender->flags & 4) != 0)
-                display_melee_message(melee_interrupted_message);
+                write_message_line(melee_interrupted_message);
             else
-                display_melee_message(wakes_message);
+                write_message_line(wakes_message);
         }
     } else {
         defender->state_flags &= 0xfe;
         if ((defender->flags & 2) != 0 &&
-            melee_line_of_sight(
+            find_visible_actor(
                 melee_shared.focus->row, melee_shared.focus->column,
                 defender->row, defender->column) != 0)
-            display_melee_message(wakes_message);
+            write_message_line(wakes_message);
     }
-    set_melee_actor_state(defender, 1);
+    select_record_mode(defender, 1);
     return 1;
 }

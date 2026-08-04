@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Screen-grid redraw recovered from MAJIK.EXE. */
 
 struct actor_position_record {
@@ -9,57 +10,61 @@ struct actor_position_record {
     int actor_column;
 };
 
-extern int far display_mode;
-extern int far cell_width;
-extern int far cell_height;
-extern int far text_scale_x_numerator;
-extern int far text_scale_x_denominator;
-extern int far text_scale_y_numerator;
-extern int far text_scale_y_denominator;
+extern unsigned char display_mode;
 extern int far viewport_left;
 extern int far viewport_top;
 extern int far viewport_right;
 extern int far viewport_bottom;
-extern void far * far screen_image;
-extern unsigned char far output_glyph;
-extern struct actor_position_record far shared_position_state;
+#define display_mode_value (*(int far *)&display_mode)
+#define cell_width (*(int far *)(&display_mode + 26U))
+#define cell_height (*(int far *)(&display_mode + 50U))
+#define screen_image \
+    (*(void far * near *)(QMAJIK_GAME_DATA_BASE + 272U))
+#define output_glyph (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + 96U))
+#define shared_position_state \
+    (*(struct actor_position_record far *)QMAJIK_GAME_DATA_BASE)
 
 extern void setgraphmode(int mode);
 extern void settextjustify(int horizontal, int vertical);
 extern void setusercharsize(int x_numerator, int x_denominator,
                             int y_numerator, int y_denominator);
 extern void settextstyle(int font, int direction, int size);
-extern void moveto(int x, int y);
-extern void draw_screen_image(int x, int y, void far *image, int operation);
-extern void prepare_screen_redraw(void);
-extern void draw_actor_map_position(long packed_row_and_column);
-extern void refresh_map_display(int row, int column, int mode);
-extern void draw_display_glyph(int color, unsigned char far *glyph);
+extern int moveto(int x, int y);
+extern void putimage(int x, int y, void far *image, int operation);
+extern void draw_dungeon_level_heading(void);
+extern void process_all_stages(long packed_row_and_column);
+extern void redraw_map_viewport(int row, int column, int mode);
+extern int draw_game_text();
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define redraw_screen_cells \
+    (*(int near (*)[24][20])((unsigned char near *)&nd005 + 3782))
+#else
 int redraw_screen_cells[24][20];
+#endif
 
 int redraw_screen_rows(int rows)
 {
     register int row;
     register int column;
 
-    if (display_mode == 2) {
+    if (display_mode_value == 2) {
         setgraphmode(0);
         settextjustify(0, 2);
         setusercharsize(1, 1, 1, 1);
         settextstyle(0, 0, 0);
-        setusercharsize(text_scale_x_numerator, text_scale_x_denominator,
-                        text_scale_y_numerator, text_scale_y_denominator);
+        setusercharsize(viewport_left, viewport_right,
+                        viewport_top, viewport_bottom);
         settextstyle(0, 0, 0);
-        prepare_screen_redraw();
-        draw_actor_map_position(
+        draw_dungeon_level_heading();
+        process_all_stages(
             *(long far *)&shared_position_state.actor_row);
-        refresh_map_display(shared_position_state.display_row,
+        redraw_map_viewport(shared_position_state.display_row,
                             shared_position_state.display_column, 1);
     } else {
         for (row = 0; row < rows; ++row) {
             for (column = 0; column < 24; ++column) {
-                draw_screen_image((column + 1) * cell_width,
+                putimage((column + 1) * cell_width,
                                   (row + 1) * cell_height,
                                   screen_image, 0);
                 if ((output_glyph =
@@ -67,7 +72,7 @@ int redraw_screen_rows(int rows)
                     != ' ') {
                     moveto((column + 1) * cell_width,
                            (row + 1) * cell_height);
-                    draw_display_glyph(redraw_screen_cells[column][row] >> 8,
+                    draw_game_text(redraw_screen_cells[column][row] >> 8,
                                        &output_glyph);
                 }
             }
@@ -75,3 +80,11 @@ int redraw_screen_rows(int rows)
     }
     return 0;
 }
+
+
+#undef shared_position_state
+#undef output_glyph
+#undef screen_image
+#undef cell_height
+#undef cell_width
+#undef display_mode_value

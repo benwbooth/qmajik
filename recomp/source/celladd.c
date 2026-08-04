@@ -1,3 +1,4 @@
+#include "gstate.h"
 struct cell_node {
     struct cell_node far *next;
     struct cell_node far *previous;
@@ -26,15 +27,25 @@ struct mark_row {
     struct mark_cell cells[50];
 };
 
-extern struct cell_row far *grid_cells;
-extern struct mark_row far *map_marks;
+extern unsigned char nd001a;
+#define grid_cells \
+    (*(struct cell_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define map_marks \
+    (*(struct mark_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
+#ifdef QMAJIK_NATIVE_DATA_CELL
+#define cell_node_groups (*(struct cell_node far * far * near *)((unsigned char near *)&nd002 + 18))
+#define cell_object_groups (*(struct cell_node far * far * near *)((unsigned char near *)&nd002 + 10))
+#else
 struct cell_node far * far *cell_node_groups;
 struct cell_node far * far *cell_object_groups;
-extern char far *cell_group_error_message;
-extern char far *cell_object_group_error_message;
+#endif
+#define cell_group_error_message \
+    (*(char far * far *)(&nd001a + 34U))
+#define cell_object_group_error_message \
+    (*(char far * far *)(&nd001a + 38U))
 
 int report_cell_group_failure(char far *message);
-int finalize_cell_object_chain(struct cell_node far *chain, int flags);
+int visit_chained_owner_actions(void far *chain, int flags);
 
 int add_node_chain_to_cell(int source_row, int column,
                            struct cell_node far *chain)
@@ -108,7 +119,7 @@ int add_object_chain_to_cell(int row, int column,
             cursor->next = old_head;
             old_head->previous = cursor;
         }
-        finalize_cell_object_chain(chain, 0x3f0);
+        visit_chained_owner_actions(chain, 0x3f0);
     }
     return 0;
 }

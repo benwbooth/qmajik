@@ -2,14 +2,23 @@
   "schema": 1,
   "source": "gapband.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
   "assembly_rewrites": [],
   "functions": [
     {
       "public": "_choose_unnamed_value_band",
       "image_offset": 71554,
       "expected_fixups": [
-        {"public_offset": 7, "executable_value_le": 17877, "mz_relocation": true, "meaning": "module data-segment base"}
+        {
+          "public_offset": 7,
+          "executable_value_le": 17877,
+          "mz_relocation": true,
+          "meaning": "module data-segment base"
+        }
       ]
     }
   ]

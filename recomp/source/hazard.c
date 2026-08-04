@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Position-effect damage update recovered from MAJIK.EXE. */
 
 struct status_record {
@@ -24,27 +25,31 @@ struct shared_actor_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_record shared_actor_state;
-extern void select_runtime_mode(int mode);
-extern void clear_position_effect(void far *position, int kind);
-extern struct effect_record far *find_position_effect(void far *position,
-                                                       int kind);
-extern void handle_actor_death(struct actor_record far *actor);
-extern int draw_hit_points(struct actor_record far *actor);
+#define shared_actor_state \
+    (*(struct shared_actor_record far *)QMAJIK_GAME_DATA_BASE)
+extern int play_sound_effect();
+extern int visit_chained_owner_actions();
+extern void far * find_record_by_key_8();
+#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
+extern void far * destroy_actor();
+#else
+extern void far * destroy_actor();
+#endif
+extern int draw_hit_points();
 
 int apply_position_damage(struct actor_record far *actor,
                           void far *cleared_position)
 {
     struct effect_record far *effect;
 
-    select_runtime_mode(2);
-    clear_position_effect(cleared_position, 0x405);
-    if ((effect = find_position_effect(actor->position, 0x0b)) != 0) {
+    play_sound_effect(2);
+    visit_chained_owner_actions(cleared_position, 0x405);
+    if ((effect = find_record_by_key_8(actor->position, 0x0b)) != 0) {
         actor->status->hit_points -=
             (int)((unsigned int)actor->damage_scale * effect->amount) / 1000;
     }
     if (actor->status->hit_points < 0)
-        handle_actor_death(actor);
+        destroy_actor(actor);
     if (shared_actor_state.current_actor == actor)
         draw_hit_points(actor);
     return 0;

@@ -20,56 +20,56 @@
           "meaning": "linker-selected reference to _create_positioned_record",
           "mz_relocation": true,
           "public_offset": 32,
-          "target_name": "_create_positioned_record"
+          "target_name": "_create_generated_actor"
         },
         {
           "executable_value_le": 183836237,
           "meaning": "linker-selected reference to _apply_position",
           "mz_relocation": true,
           "public_offset": 52,
-          "target_name": "_apply_position"
+          "target_name": "_place_map_object"
         },
         {
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _create_positioned_record",
           "mz_relocation": true,
           "public_offset": 75,
-          "target_name": "_create_positioned_record"
+          "target_name": "_create_generated_actor"
         },
         {
           "executable_value_le": 183836237,
           "meaning": "linker-selected reference to _apply_position",
           "mz_relocation": true,
           "public_offset": 95,
-          "target_name": "_apply_position"
+          "target_name": "_place_map_object"
         },
         {
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _create_positioned_record",
           "mz_relocation": true,
           "public_offset": 118,
-          "target_name": "_create_positioned_record"
+          "target_name": "_create_generated_actor"
         },
         {
           "executable_value_le": 183836237,
           "meaning": "linker-selected reference to _apply_position",
           "mz_relocation": true,
           "public_offset": 138,
-          "target_name": "_apply_position"
+          "target_name": "_place_map_object"
         },
         {
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _create_positioned_record",
           "mz_relocation": true,
           "public_offset": 161,
-          "target_name": "_create_positioned_record"
+          "target_name": "_create_generated_actor"
         },
         {
           "executable_value_le": 183836237,
           "meaning": "linker-selected reference to _apply_position",
           "mz_relocation": true,
           "public_offset": 181,
-          "target_name": "_apply_position"
+          "target_name": "_place_map_object"
         }
       ],
       "image_offset": 42713,

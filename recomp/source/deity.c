@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor prayer and deity-favor update recovered from MAJIK.EXE. */
 
 struct deity_actor {
@@ -25,18 +26,14 @@ struct deity_record {
     int favor;
 };
 
-extern struct deity_shared_state shared_deity_state;
-extern int random_deity_below(int limit);
-extern long deity_position_difference(int first_row, int first_column,
-                                      int second_row, int second_column);
-extern void start_deity_message(int channel, char near *buffer,
-                                char far *fragment);
-extern char far *deity_actor_name(struct deity_actor far *actor);
-extern void append_deity_message(int channel, char near *buffer,
-                                 char far *fragment);
-extern void show_deity_message(int channel, char near *buffer);
-extern int deity_actor_cost(struct deity_actor far *actor);
+#define shared_deity_state \
+    (*(struct deity_shared_state *)QMAJIK_GAME_DATA_BASE)
+extern int random_below(int limit);
+extern long find_visible_actor(int first_row, int first_column,
+                               int second_row, int second_column);
+extern char far *describe_related_owner(struct deity_actor far *actor);
 
+#ifndef QMAJIK_C3AC8_DATA_OWNER
 char odin_name[] = "Odin";
 char zeus_name[] = "Zeus";
 char freya_name[] = "Freya";
@@ -57,6 +54,12 @@ int selected_deity;
 char deity_message_buffer[157];
 char deity_message_prefix[] = "the ";
 char deity_message_suffix[] = " is praying to ";
+#else
+#define deity_records ((struct deity_record near *)shared_deity_events)
+#define selected_deity shared_deity_selection
+extern char far shared_message_buffer[];
+#define deity_message_buffer shared_message_buffer
+#endif
 
 int update_deity_prayer(struct deity_actor far *actor)
 {
@@ -65,21 +68,21 @@ int update_deity_prayer(struct deity_actor far *actor)
 
     selected_deity = shared_deity_state.focus_actor->deity;
     if (shared_deity_state.current_actor->deity == selected_deity ||
-        random_deity_below(20) < 13)
+        random_below(20) < 13)
         return 0;
 
-    if (deity_position_difference(shared_deity_state.current_actor->row,
-                                  shared_deity_state.current_actor->column,
-                                  shared_deity_state.focus_actor->row,
-                                  shared_deity_state.focus_actor->column) != 0L &&
-        random_deity_below(20) < 8) {
-        start_deity_message(6, deity_message_buffer, deity_message_prefix);
-        append_deity_message(6, deity_message_buffer,
-                             deity_actor_name(actor));
-        append_deity_message(6, deity_message_buffer, deity_message_suffix);
+    if (find_visible_actor(shared_deity_state.current_actor->row,
+                           shared_deity_state.current_actor->column,
+                           shared_deity_state.focus_actor->row,
+                           shared_deity_state.focus_actor->column) != 0L &&
+        random_below(20) < 8) {
+        strcpy(deity_message_buffer, deity_message_prefix);
+        strcat(deity_message_buffer,
+               describe_related_owner(actor));
+        strcat(deity_message_buffer, deity_message_suffix);
         deity_name = deity_records[selected_deity].name;
-        append_deity_message(6, deity_message_buffer, deity_name);
-        show_deity_message(6, deity_message_buffer);
+        strcat(deity_message_buffer, deity_name);
+        write_message_line(deity_message_buffer);
     }
 
     if (actor->actor_class == 6 || actor->actor_class == 12 ||
@@ -95,6 +98,6 @@ int update_deity_prayer(struct deity_actor far *actor)
     deity_records[selected_deity].favor =
         deity_records[selected_deity].favor > 100
             ? 100 : deity_records[selected_deity].favor;
-    actor->action_cost += deity_actor_cost(actor);
+    actor->action_cost += actor_minimum_value(actor);
     return 1;
 }

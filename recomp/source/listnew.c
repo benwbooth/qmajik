@@ -1,5 +1,6 @@
 /* Typed record allocation and head insertion recovered from MAJIK.EXE. */
 
+#ifndef QMAJIK_OMIT_RECORD_HEADS
 struct record_words {
     struct record_words far *next;
     struct record_words far *previous;
@@ -18,7 +19,7 @@ struct record_owner {
     struct record_words far *head_20;
 };
 
-extern struct record_words far *allocate_record_words(void);
+extern struct record_words far *allocate_common_node(void);
 extern int initialize_words(int far *record, int value_4, int value_8,
                             int value_9, int value_7, int value_5);
 
@@ -29,7 +30,7 @@ struct record_words far *create_at_head_8(struct record_owner far *owner,
 {
     struct record_words far *record;
 
-    record = allocate_record_words();
+    record = allocate_common_node();
     initialize_words((int far *)record, value_4, value_8, value_9,
                      value_7, value_5);
     record->next = owner->head_8;
@@ -46,7 +47,7 @@ struct record_words far *create_at_head_20(struct record_owner far *owner,
 {
     struct record_words far *record;
 
-    record = allocate_record_words();
+    record = allocate_common_node();
     initialize_words((int far *)record, value_4, value_8, value_9,
                      value_7, value_5);
     record->next = owner->head_20;
@@ -55,7 +56,9 @@ struct record_words far *create_at_head_20(struct record_owner far *owner,
     owner->head_20 = record;
     return record;
 }
+#endif
 
+#ifndef QMAJIK_OMIT_VALUE_NODE
 struct value_node {
     struct value_node far *next;
     struct value_node far *previous;
@@ -93,3 +96,4 @@ void create_value_node(struct value_owner far *owner, int value_8,
         record->next->previous = record;
     owner->head_20 = record;
 }
+#endif

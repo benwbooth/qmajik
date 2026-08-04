@@ -27,7 +27,7 @@
           "meaning": "linker-selected reference to _apply_positioned_amount",
           "mz_relocation": false,
           "public_offset": 68,
-          "target_name": "_apply_positioned_amount"
+          "target_name": "_apply_bounded_area"
         }
       ],
       "image_offset": 136286,
@@ -46,7 +46,7 @@
           "meaning": "linker-selected reference to _apply_coordinate_pair",
           "mz_relocation": false,
           "public_offset": 32,
-          "target_name": "_apply_coordinate_pair"
+          "target_name": "_spread_map_effect"
         }
       ],
       "image_offset": 136366,
@@ -72,7 +72,7 @@
           "meaning": "linker-selected reference to _apply_positioned_amount",
           "mz_relocation": false,
           "public_offset": 68,
-          "target_name": "_apply_positioned_amount"
+          "target_name": "_apply_bounded_area"
         }
       ],
       "image_offset": 136411,
@@ -91,7 +91,7 @@
           "meaning": "linker-selected reference to _apply_coordinate_pair",
           "mz_relocation": false,
           "public_offset": 32,
-          "target_name": "_apply_coordinate_pair"
+          "target_name": "_spread_map_effect"
         }
       ],
       "image_offset": 136492,

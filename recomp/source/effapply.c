@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Definition-driven actor effect application recovered from MAJIK.EXE. */
 
 struct applied_effect {
@@ -71,23 +72,22 @@ struct effect_shared_state {
     struct effect_actor far *focus_actor;
 };
 
-extern struct effect_shared_state far effect_shared;
-extern struct effect_actor far * far *effect_actor_groups;
-extern struct effect_definition far effect_definitions[];
+extern unsigned char actor_detach_error;
+extern unsigned char type_data_tail;
+#define effect_shared \
+    (*(struct effect_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define effect_actor_groups \
+    (*(struct effect_actor far * far * far *)(&actor_detach_error + 4U))
+#define effect_definitions \
+    ((struct effect_definition far *)(&type_data_tail - 4257U))
 extern int effect_random(int limit);
-extern struct applied_effect far *find_applied_effect(
-    struct applied_effect far *effects, int kind);
-extern void rebuild_effect_display(void);
-extern void remove_applied_effect(struct effect_actor far *actor,
-                                  struct applied_effect far *effect);
-extern void begin_effect_message(int channel, char near *buffer,
-                                 char far *fragment);
-extern void append_effect_message(int channel, char near *buffer,
-                                  char far *fragment);
-extern void show_effect_message(int channel, char near *buffer);
 
+#ifndef effect_no_longer
 char effect_no_longer[] = "you are no longer as ";
+#endif
+#ifndef effect_message_buffer
 char effect_message_buffer[536];
+#endif
 
 int apply_actor_effect(struct effect_source far *source,
                        struct effect_action far *action)
@@ -128,9 +128,9 @@ int apply_actor_effect(struct effect_source far *source,
         }
     }
     if ((effect_definitions[definition].flags & 0x400) != 0)
-        rebuild_effect_display();
+        mark_terrain_grid();
 
-    effect = find_applied_effect(
+    effect = find_record_by_key_8(
         actor->effects, effect_definitions[definition].effect_kind);
     while (effect != 0) {
         if ((effect_definitions[definition].flags & 2) != 0) {
@@ -138,12 +138,10 @@ int apply_actor_effect(struct effect_source far *source,
             if (effect->amount == 0)
                 goto remove_effect;
             if (effect_shared.focus_actor == actor) {
-                begin_effect_message(6, effect_message_buffer,
-                                     effect_no_longer);
-                append_effect_message(
-                    6, effect_message_buffer,
-                    effect_definitions[definition].description);
-                show_effect_message(6, effect_message_buffer);
+                strcpy(shared_message_buffer, effect_no_longer);
+                strcat(shared_message_buffer,
+                       effect_definitions[definition].description);
+                write_message_line(shared_message_buffer);
             }
             goto repair_actor_flags;
         }
@@ -153,27 +151,32 @@ int apply_actor_effect(struct effect_source far *source,
                    (effect->linked->flags & 1) != 0)
                 effect = effect->linked;
 remove_effect:
-            remove_applied_effect(actor, effect);
+            remove_actor_effect_chain(actor, effect);
             goto repair_actor_flags;
         }
-        effect = find_applied_effect(
+        effect = find_record_by_key_8(
             effect->next, effect_definitions[definition].effect_kind);
     }
     return 0;
 
 repair_actor_flags:
     if ((effect_definitions[definition].flags & 0x4000) != 0 &&
-        find_applied_effect(
+        find_record_by_key_8(
             actor->effects,
             effect_definitions[definition].effect_kind) == 0)
         actor->status_flags &=
             ~effect_definitions[definition].actor_flag_mask;
 
     if ((effect_definitions[definition].flags & 0x8000) != 0 &&
-        find_applied_effect(
+        find_record_by_key_8(
             actor->effects,
             effect_definitions[definition].effect_kind) == 0)
         actor->action_flags &=
             ~effect_definitions[definition].actor_flag_mask;
     return 0;
 }
+
+
+#undef effect_definitions
+#undef effect_actor_groups
+#undef effect_shared

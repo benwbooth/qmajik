@@ -2,7 +2,7 @@
   "schema": 1,
   "source": "collect.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z", "-k"],
+  "compiler_flags": ["-mh", "-O", "-Z"],
   "assembly_rewrites": [],
   "functions": [
     {
@@ -12,8 +12,8 @@
         {"public_offset": 9, "executable_value_le": 20845, "mz_relocation": true, "meaning": "game data-segment base"},
         {"public_offset": 29, "executable_value_le": 426, "mz_relocation": false, "meaning": "result-array segment-word offset for the initial record"},
         {"public_offset": 33, "executable_value_le": 424, "mz_relocation": false, "meaning": "result-array offset-word offset for the initial record"},
-        {"public_offset": 52, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_related_head", "meaning": "related-list head segment"},
-        {"public_offset": 59, "executable_value_le": 319, "mz_relocation": false, "target_name": "_related_head", "meaning": "related-list head offset"},
+        {"public_offset": 52, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_c041k1_data_prefix", "meaning": "related-list head segment"},
+        {"public_offset": 59, "executable_value_le": 319, "mz_relocation": false, "target_name": "_c041k1_data_prefix", "meaning": "related-list head offset"},
         {"public_offset": 104, "executable_value_le": 426, "mz_relocation": false, "meaning": "result-array segment-word offset for a related node"},
         {"public_offset": 108, "executable_value_le": 424, "mz_relocation": false, "meaning": "result-array offset-word offset for a related node"},
         {"public_offset": 159, "executable_value_le": 426, "mz_relocation": false, "meaning": "result-array terminator segment-word offset"},

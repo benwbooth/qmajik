@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Elliptical terrain clearing and sparse marking recovered from MAJIK.EXE. */
 
 struct ellipse_cell {
@@ -14,12 +15,13 @@ struct ellipse_shared_state {
     int sparse_mark_threshold;
 };
 
-extern struct ellipse_shared_state ellipse_shared;
-extern int ellipse_random(void);
+#define ellipse_shared \
+    (*(struct ellipse_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern int rand(void);
 extern int ellipse_random_below(int limit);
-extern int ellipse_position_valid(int row, int column);
-extern void clear_ellipse_position(int row, int column, int value);
-extern void mark_ellipse_position(int row, int column, int kind, int value);
+extern int position_in_bounds(int row, int column);
+extern int mark_cell_six();
+extern int set_cell_kind();
 
 int update_elliptical_terrain(int center_row, int center_column)
 {
@@ -30,9 +32,9 @@ int update_elliptical_terrain(int center_row, int center_column)
     register int row_delta;
     register int column_delta;
 
-    radius = ellipse_random() % 4 + 3;
+    radius = rand() % 4 + 3;
     found_kind_two = 0;
-    if (ellipse_random() % 30 < ellipse_shared.sparse_mark_threshold)
+    if (rand() % 30 < ellipse_shared.sparse_mark_threshold)
         sparse_marking = 1;
     else
         sparse_marking = 0;
@@ -43,40 +45,40 @@ int update_elliptical_terrain(int center_row, int center_column)
              column_delta <= column_scale * radius; ++column_delta) {
             if (row_delta * row_delta + column_delta * column_delta <=
                 radius * radius) {
-                if (ellipse_position_valid(center_row + row_delta,
+                if (position_in_bounds(center_row + row_delta,
                                            center_column + column_delta)) {
                     if (ellipse_shared.map[center_row + row_delta]
                                            [center_column + column_delta]
                                                .kind == 2)
                         found_kind_two = 1;
-                    clear_ellipse_position(center_row + row_delta,
+                    mark_cell_six(center_row + row_delta,
                                            center_column + column_delta, 0);
                 }
-                if (ellipse_position_valid(center_row - row_delta,
+                if (position_in_bounds(center_row - row_delta,
                                            center_column + column_delta)) {
                     if (ellipse_shared.map[center_row - row_delta]
                                            [center_column + column_delta]
                                                .kind == 2)
                         found_kind_two = 1;
-                    clear_ellipse_position(center_row - row_delta,
+                    mark_cell_six(center_row - row_delta,
                                            center_column + column_delta, 0);
                 }
-                if (ellipse_position_valid(center_row + row_delta,
+                if (position_in_bounds(center_row + row_delta,
                                            center_column - column_delta)) {
                     if (ellipse_shared.map[center_row + row_delta]
                                            [center_column - column_delta]
                                                .kind == 2)
                         found_kind_two = 1;
-                    clear_ellipse_position(center_row + row_delta,
+                    mark_cell_six(center_row + row_delta,
                                            center_column - column_delta, 0);
                 }
-                if (ellipse_position_valid(center_row - row_delta,
+                if (position_in_bounds(center_row - row_delta,
                                            center_column - column_delta)) {
                     if (ellipse_shared.map[center_row - row_delta]
                                            [center_column - column_delta]
                                                .kind == 2)
                         found_kind_two = 1;
-                    clear_ellipse_position(center_row - row_delta,
+                    mark_cell_six(center_row - row_delta,
                                            center_column - column_delta, 0);
                 }
             }
@@ -85,25 +87,25 @@ int update_elliptical_terrain(int center_row, int center_column)
 
     if (sparse_marking == 1 && row_delta < radius &&
         column_delta < column_scale * radius) {
-        if (ellipse_position_valid(center_row + row_delta,
+        if (position_in_bounds(center_row + row_delta,
                                    center_column + column_delta) &&
-            ellipse_random() % 10 < 1)
-            mark_ellipse_position(center_row + row_delta,
+            rand() % 10 < 1)
+            set_cell_kind(center_row + row_delta,
                                   center_column + column_delta, 8, 0);
-        if (ellipse_position_valid(center_row - row_delta,
+        if (position_in_bounds(center_row - row_delta,
                                    center_column + column_delta) &&
-            ellipse_random() % 10 < 1)
-            mark_ellipse_position(center_row - row_delta,
+            rand() % 10 < 1)
+            set_cell_kind(center_row - row_delta,
                                   center_column + column_delta, 8, 0);
-        if (ellipse_position_valid(center_row + row_delta,
+        if (position_in_bounds(center_row + row_delta,
                                    center_column - column_delta) &&
-            ellipse_random() % 10 < 1)
-            mark_ellipse_position(center_row + row_delta,
+            rand() % 10 < 1)
+            set_cell_kind(center_row + row_delta,
                                   center_column - column_delta, 8, 0);
-        if (ellipse_position_valid(center_row - row_delta,
+        if (position_in_bounds(center_row - row_delta,
                                    center_column - column_delta) &&
-            ellipse_random() % 10 < 1)
-            mark_ellipse_position(center_row - row_delta,
+            rand() % 10 < 1)
+            set_cell_kind(center_row - row_delta,
                                   center_column - column_delta, 8, 0);
     }
     return found_kind_two;

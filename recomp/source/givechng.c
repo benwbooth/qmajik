@@ -13,13 +13,11 @@ struct change_item {
 
 struct change_actor;
 
-extern struct change_item far *create_change_item(
+extern struct change_item far *create_generated_actor(
     int kind, int subtype, int denomination_kind,
     int one, int row, int column);
-extern struct change_record far *find_record_by_key_8(
-    struct change_record far *records, int kind);
-extern int insert_inventory_chain(struct change_actor far *actor,
-                                  struct change_item far *item);
+extern void far *find_record_by_key_8();
+extern int insert_inventory_chain();
 
 int give_parley_change(struct change_actor far *actor, int amount)
 {
@@ -36,7 +34,7 @@ int give_parley_change(struct change_actor far *actor, int amount)
     while (index < 4) {
         count = amount / denomination;
         if (count != 0) {
-            item = create_change_item(
+            item = create_generated_actor(
                 7, 2, denomination_kind, 1, -1, -1);
             record = find_record_by_key_8(item->records, 10);
             if (record != 0)

@@ -12,20 +12,19 @@ struct item_record {
     int amount;
 };
 
-extern void create_poison_effects(struct owner_record far *owner,
-                                  struct item_record far *item);
-extern void create_record_effect(struct owner_record far *owner,
-                                 struct item_record far *item);
-extern void finish_item_poisoning(struct owner_record far *owner,
-                                  struct item_record far *item);
-extern struct item_record far *find_record_by_key_8(
-    struct item_record far *record, int kind);
-extern void remove_chain_record(struct owner_record far *owner,
-                                struct item_record far *record);
-extern void display_action_message(char far *message);
+extern int create_poison_effects();
+extern int create_record_effect();
+#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
+extern int finish_item_poisoning();
+#endif
+extern void far *find_record_by_key_8();
+extern int detach_and_free_object_run();
+extern int write_message_line();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 static char poisoned_message[] =
     "item is now poisoned, spoiled, and unholy ";
+#endif
 
 int poison_item(struct owner_record far *owner, struct item_record far *item)
 {
@@ -36,7 +35,7 @@ int poison_item(struct owner_record far *owner, struct item_record far *item)
 
     item = find_record_by_key_8(owner->items, 0x3e);
     if (item != 0)
-        remove_chain_record(owner, item);
-    display_action_message(poisoned_message);
+        detach_and_free_object_run(owner, item);
+    write_message_line(poisoned_message);
     return 0;
 }

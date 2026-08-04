@@ -1,7 +1,12 @@
 int __abs__(int value);
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define direction_columns (*(int near (*)[10])QMAJIK_ND000_ADDRESS(16))
+#define direction_rows (*(int near (*)[10])QMAJIK_ND000_ADDRESS(36))
+#else
 int direction_columns[10];
 int direction_rows[10];
+#endif
 
 int direction_from_delta(int row_delta, int column_delta)
 {

@@ -21,8 +21,12 @@ struct type_definition {
 };
 
 extern struct type_definition far type_table[];
+#ifdef QMAJIK_TAME_TYPE_TRANSLATION_UNIT
+#define apply_type_matched_effect tame_monster
+#else
 extern void apply_type_matched_effect(struct actor_record far *actor,
                                       struct effect_record far *effect);
+#endif
 
 int apply_effect_if_type_matches(struct actor_record far *actor,
                                  struct effect_record far *effect)

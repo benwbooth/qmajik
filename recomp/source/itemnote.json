@@ -24,17 +24,17 @@
         },
         {
           "executable_value_le": 16558,
-          "meaning": "linker-selected reference to _itemnote_category_definitions",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": true,
           "public_offset": 79,
-          "target_name": "_itemnote_category_definitions"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 16775,
-          "meaning": "linker-selected reference to _itemnote_category_definitions",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": false,
           "public_offset": 86,
-          "target_name": "_itemnote_category_definitions"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 116,
@@ -76,17 +76,17 @@
         },
         {
           "executable_value_le": 16558,
-          "meaning": "linker-selected reference to _itemnote_category_definitions",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": true,
           "public_offset": 287,
-          "target_name": "_itemnote_category_definitions"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 16775,
-          "meaning": "linker-selected reference to _itemnote_category_definitions",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": false,
           "public_offset": 294,
-          "target_name": "_itemnote_category_definitions"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 120,
@@ -128,17 +128,17 @@
         },
         {
           "executable_value_le": 16558,
-          "meaning": "linker-selected reference to _itemnote_category_definitions",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": true,
           "public_offset": 634,
-          "target_name": "_itemnote_category_definitions"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 16775,
-          "meaning": "linker-selected reference to _itemnote_category_definitions",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": false,
           "public_offset": 641,
-          "target_name": "_itemnote_category_definitions"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 75899,
@@ -168,10 +168,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _emit_item_notification_error",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 856,
-          "target_name": "_emit_item_notification_error"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 5559,

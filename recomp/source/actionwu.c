@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Uppercase-W actor appraisal action recovered from MAJIK.EXE. */
 
 struct action_wu_stats {
@@ -27,25 +28,39 @@ struct action_wu_shared {
     action_wu_map_row far *map;
 };
 
-extern struct action_wu_shared sight_shared;
-extern struct action_wu_actor far * far *sight_actor_lists;
-extern struct action_wu_actor far *current_actor;
-extern char far message_buffer[];
+extern unsigned char actor_detach_error;
+extern char far shared_message_buffer[];
+#define sight_shared \
+    (*(struct action_wu_shared far *)QMAJIK_GAME_DATA_BASE)
+#define sight_actor_lists \
+    (*(struct action_wu_actor far * far * far *) \
+          (&actor_detach_error + 4U))
+#define current_actor \
+    (*(struct action_wu_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+#define message_buffer shared_message_buffer
 
+#ifndef QMAJIK_MOVE_TRANSLATION_UNIT
 extern int pick_map_target(struct action_wu_actor far *actor,
                            unsigned int far *row,
                            unsigned int far *column);
+#endif
 extern int find_visible_actor(int start_row, int start_column,
                               int target_row, int target_column);
 extern int total_actor_inventory_value(struct action_wu_actor far *actor);
 extern int total_actor_effect(struct action_wu_actor far *actor,
                               int kind, int value);
-extern int format_message(char far *destination, char far *format, ...);
+extern int sprintf(char far *destination, char far *format, ...);
 extern int write_message_line(char far *message);
 
+#ifdef QMAJIK_NATIVE_DATA_C1BBC
+#define action_wu_no_monster ((char near *)&nd007 + 785)
+#define action_wu_weight ((char near *)&nd007 + 812)
+#define action_wu_capacity ((char near *)&nd007 + 829)
+#else
 static char action_wu_no_monster[] = "can't see a monster there!";
 static char action_wu_weight[] = "he weighs %d lbs";
 static char action_wu_capacity[] = "he can carry %d lbs";
+#endif
 
 int action_w_upper(struct action_wu_actor far *actor)
 {
@@ -69,13 +84,18 @@ int action_w_upper(struct action_wu_actor far *actor)
             write_message_line(action_wu_no_monster);
         } else {
             value = total_actor_inventory_value(target);
-            format_message(message_buffer, action_wu_weight, value);
+            sprintf(message_buffer, action_wu_weight, value);
             write_message_line(message_buffer);
             value = total_actor_effect(target, 0x406,
                                        target->stats->strength) * 10 + 50;
-            format_message(message_buffer, action_wu_capacity, value);
+            sprintf(message_buffer, action_wu_capacity, value);
             write_message_line(message_buffer);
         }
     }
     return 0;
 }
+
+#undef message_buffer
+#undef current_actor
+#undef sight_actor_lists
+#undef sight_shared

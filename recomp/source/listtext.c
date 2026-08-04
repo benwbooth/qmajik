@@ -14,28 +14,37 @@ struct text_list_state {
     int entry_count;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define text_list_state \
+    (*(struct text_list_state near *)((unsigned char near *)&nd005))
+#else
 struct text_list_state text_list_state;
+#endif
 
-extern char far *far_string_copy(char far *destination, char far *source);
-extern char far *far_string_append(char far *destination, char far *source);
+extern int strcpy(char far *destination, char far *source);
+extern int strcat(char far *destination, char far *source);
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define colon_text ((char near *)&nd005 + 5083)
+#else
 static char colon_text[] = ":";
+#endif
 
 int add_text_list_entry(void far *object, char far *suffix)
 {
     if (text_list_state.entry_count <= 51) {
         text_list_state.entries[text_list_state.entry_count].object = object;
-        far_string_copy(
+        strcpy(
             text_list_state.entries[text_list_state.entry_count].text,
             text_list_state.source_text[text_list_state.source_index++]);
-        far_string_append(
+        strcat(
             text_list_state.entries[text_list_state.entry_count].text,
             colon_text);
         if (suffix != 0) {
-            far_string_append(
+            strcat(
                 text_list_state.entries[text_list_state.entry_count].text,
                 suffix);
-            far_string_append(
+            strcat(
                 text_list_state.entries[text_list_state.entry_count].text,
                 colon_text);
         }

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Status-panel and text-input helpers recovered from MAJIK.EXE. */
 
 typedef struct file_record {
@@ -69,25 +70,33 @@ struct text_input_state_record {
     int length;
 };
 
-extern struct shared_panel_record shared_panel;
-extern struct display_constants_record display_constants;
-extern struct text_input_state_record text_input_state;
-extern char far message_buffer[];
-extern void clear_panel_line(int column, int count);
-extern void move_graphics_cursor(int x, int y);
-extern void format_message(char far *destination, char far *format, ...);
-extern void draw_message_text(int color, char far *message);
-extern int calculate_armor_class(struct actor_record far *actor,
-                                 int effect_kind, int base);
-extern int graphics_cursor_y(void);
-extern int graphics_cursor_x(void);
-extern int read_routed_key(void);
-extern void draw_single_character(int color, int x, int y, char far *text);
-extern void erase_graphics_character(int x, int y, void far *saved,
-                                     int zero);
+extern unsigned char display_mode;
+extern unsigned char nd001a;
+extern char far shared_message_buffer[];
+#define shared_panel \
+    (*(struct shared_panel_record far *)QMAJIK_GAME_DATA_BASE)
+#define display_constants                                      \
+    (*(struct display_constants_record far *)                  \
+          ((unsigned char far *)&display_mode - 2417U))
+#define text_input_state \
+    (*(struct text_input_state_record far *)&nd001a)
+#define message_buffer shared_message_buffer
+extern void draw_repeated_cell(int column, int count);
+extern void moveto(int x, int y);
+extern void sprintf(char far *destination, char far *format, ...);
+extern void draw_game_text(int color, char far *message);
+extern int total_actor_effect(struct actor_record far *actor,
+                              int effect_kind, int base);
+extern int gety(void);
+extern int getx(void);
+extern int read_key_code(void);
+extern void draw_game_text_at(int color, int x, int y, char far *text);
+extern void putimage(int x, int y, void far *saved, int zero);
+extern int write_message_line(char far *message);
 extern int parse_number(unsigned char far *text);
 extern int decode_rumor(char far *text);
 
+#ifndef QMAJIK_C38740_DATA_OWNER
 char rumor_buffer[123] = {0};
 static char hit_points_format[] = "HPS:%d";
 static char energy_points_format[] = "EPS:%lu";
@@ -100,92 +109,93 @@ static char rumors_file_name[] = "rumors.h";
 static char read_mode[] = "r";
 static char unintelligible_text[] = "it is unintelligable";
 static char decoded_rumor_text[] = "you decode it, it says:";
+#endif
 
 int draw_hit_points(struct actor_record far *actor)
 {
-    clear_panel_line(shared_panel.panel_column +
+    draw_repeated_cell(shared_panel.panel_column +
                          display_constants.panel_column,
                      2);
-    move_graphics_cursor((shared_panel.panel_column +
+    moveto((shared_panel.panel_column +
                           display_constants.panel_column) *
                              display_constants.cell_width,
                          (display_constants.cell_height / 2 + 5) * 2);
-    format_message(message_buffer, hit_points_format,
-                   actor->status->hit_points);
-    draw_message_text(display_constants.text_color, message_buffer);
+    sprintf(message_buffer, hit_points_format,
+            actor->status->hit_points);
+    draw_game_text(display_constants.text_color, message_buffer);
     return 0;
 }
 
 int draw_energy_points(struct actor_record far *actor)
 {
-    clear_panel_line(shared_panel.panel_column +
+    draw_repeated_cell(shared_panel.panel_column +
                          display_constants.panel_column,
                      3);
-    move_graphics_cursor((shared_panel.panel_column +
+    moveto((shared_panel.panel_column +
                           display_constants.panel_column) *
                              display_constants.cell_width,
                          (display_constants.cell_height / 2 + 5) * 3);
-    format_message(message_buffer, energy_points_format,
-                   actor->status->energy_points);
-    draw_message_text(display_constants.text_color, message_buffer);
+    sprintf(message_buffer, energy_points_format,
+            actor->status->energy_points);
+    draw_game_text(display_constants.text_color, message_buffer);
     return 0;
 }
 
 int draw_level(struct actor_record far *actor)
 {
-    clear_panel_line(shared_panel.panel_column +
+    draw_repeated_cell(shared_panel.panel_column +
                          display_constants.panel_column,
                      4);
-    move_graphics_cursor((shared_panel.panel_column +
+    moveto((shared_panel.panel_column +
                           display_constants.panel_column) *
                              display_constants.cell_width,
                          (display_constants.cell_height / 2 + 5) * 4);
-    format_message(message_buffer, level_format, actor->level);
-    draw_message_text(display_constants.text_color, message_buffer);
+    sprintf(message_buffer, level_format, actor->level);
+    draw_game_text(display_constants.text_color, message_buffer);
     return 0;
 }
 
 int draw_armor_class(struct actor_record far *actor)
 {
-    clear_panel_line(shared_panel.panel_column +
+    draw_repeated_cell(shared_panel.panel_column +
                          display_constants.panel_column,
                      5);
-    move_graphics_cursor((shared_panel.panel_column +
+    moveto((shared_panel.panel_column +
                           display_constants.panel_column) *
                              display_constants.cell_width,
                          (display_constants.cell_height / 2 + 5) * 5);
-    format_message(message_buffer, armor_format,
-                   calculate_armor_class(actor, 0x40a,
-                                         actor->status->armor_base));
-    draw_message_text(display_constants.text_color, message_buffer);
+    sprintf(message_buffer, armor_format,
+            total_actor_effect(actor, 0x40a,
+                               actor->status->armor_base));
+    draw_game_text(display_constants.text_color, message_buffer);
     return 0;
 }
 
 int draw_mana(struct actor_record far *actor)
 {
-    clear_panel_line(shared_panel.panel_column +
+    draw_repeated_cell(shared_panel.panel_column +
                          display_constants.panel_column,
                      6);
-    move_graphics_cursor((shared_panel.panel_column +
+    moveto((shared_panel.panel_column +
                           display_constants.panel_column) *
                              display_constants.cell_width,
                          (display_constants.cell_height / 2 + 5) * 6);
-    format_message(message_buffer, mana_format, actor->status->mana);
-    draw_message_text(display_constants.text_color, message_buffer);
+    sprintf(message_buffer, mana_format, actor->status->mana);
+    draw_game_text(display_constants.text_color, message_buffer);
     return 0;
 }
 
 int draw_time(struct actor_record far *actor)
 {
-    clear_panel_line(shared_panel.panel_column +
+    draw_repeated_cell(shared_panel.panel_column +
                          display_constants.panel_column,
                      7);
-    move_graphics_cursor((shared_panel.panel_column +
+    moveto((shared_panel.panel_column +
                           display_constants.panel_column) *
                              display_constants.cell_width,
                          (display_constants.cell_height / 2 + 5) * 7);
-    format_message(message_buffer, time_format, shared_panel.time_value);
-    draw_message_text(display_constants.text_color, message_buffer);
+    sprintf(message_buffer, time_format, shared_panel.time_value);
+    draw_game_text(display_constants.text_color, message_buffer);
     return 0;
 }
 
@@ -196,12 +206,12 @@ char far *read_text_input(char far *text)
     int key;
     int cursor_x;
 
-    cursor_y = graphics_cursor_y();
+    cursor_y = gety();
     index = 0;
     text[index] = '\0';
     do {
-        cursor_x = graphics_cursor_x();
-        key = read_routed_key();
+        cursor_x = getx();
+        key = read_key_code();
         switch (key) {
         case 0x0d:
         case 0x1b:
@@ -210,10 +220,10 @@ char far *read_text_input(char far *text)
         case 8:
             --index;
             if (index >= 0) {
-                move_graphics_cursor(cursor_x - display_constants.origin_x + 1,
-                                     cursor_y);
-                erase_graphics_character(graphics_cursor_x(), cursor_y,
-                                         shared_panel.cursor_save, 0);
+                moveto(cursor_x - display_constants.origin_x + 1,
+                       cursor_y);
+                putimage(getx(), cursor_y,
+                         shared_panel.cursor_save, 0);
                 --text_input_state.length;
             } else {
                 index = 0;
@@ -223,11 +233,11 @@ char far *read_text_input(char far *text)
             text[index] = (char)key;
             ++index;
             shared_panel.last_key = (char)key;
-            draw_single_character(display_constants.text_color,
-                                  cursor_x, cursor_y,
-                                  &shared_panel.last_key);
-            move_graphics_cursor(display_constants.origin_x + cursor_x - 1,
-                                 cursor_y);
+            draw_game_text_at(display_constants.text_color,
+                              cursor_x, cursor_y,
+                              &shared_panel.last_key);
+            moveto(display_constants.origin_x + cursor_x - 1,
+                   cursor_y);
             ++text_input_state.length;
         }
     } while (key != 0x1b && key != 0x0d);
@@ -240,14 +250,14 @@ int read_and_echo_key(void)
     register int cursor_y;
     int key;
 
-    cursor_y = graphics_cursor_y();
-    cursor_x = graphics_cursor_x();
-    key = read_routed_key();
+    cursor_y = gety();
+    cursor_x = getx();
+    key = read_key_code();
     if (key != 0x1b) {
         shared_panel.last_key = (char)key;
-        draw_single_character(display_constants.text_color,
-                              cursor_x, cursor_y,
-                              &shared_panel.last_key);
+        draw_game_text_at(display_constants.text_color,
+                          cursor_x, cursor_y,
+                          &shared_panel.last_key);
     }
     return key;
 }
@@ -337,10 +347,10 @@ int show_rumor_event(struct actor_record far *actor)
 {
     if (shared_panel.current_actor->status->literacy < 14 &&
         random_below(20) < 10) {
-        display_message(unintelligible_text);
+        write_message_line(unintelligible_text);
     } else {
-        display_message(decoded_rumor_text);
-        display_message(show_random_rumor());
+        write_message_line(decoded_rumor_text);
+        write_message_line(show_random_rumor());
     }
     return 0;
 }

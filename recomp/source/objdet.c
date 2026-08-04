@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Map-cell object-chain detachment recovered from MAJIK.EXE. */
 
 struct object_node {
@@ -45,16 +46,24 @@ struct object_category {
     struct object_definition far *definitions;
 };
 
-extern struct display_row far * far object_display;
-extern struct object_row far * far object_grid;
+extern unsigned char nd003a;
+#define object_display \
+    (*(struct display_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
+#define object_grid \
+    (*(struct object_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#ifdef QMAJIK_NATIVE_DATA_CELL
+#define object_groups (*(struct object_node far * far * near *)((unsigned char near *)&nd002 + 10))
+#else
 struct object_node far * far *object_groups;
-extern struct object_category far object_categories[];
+#endif
+#define object_categories \
+    ((struct object_category far *)(&nd003a + 16765U))
 
-extern int finalize_object_chain(struct object_node far *node, int flags);
-extern int report_object_chain_error(char far *message);
+extern int visit_chained_owner_actions(void far *node, int flags);
+extern int report_cell_group_failure(char far *message);
 
-char object_head_error[1] = {0};
-char object_member_error[1] = {0};
+char object_head_error[] = "lmi1";
+char object_member_error[] = "lmi2";
 
 int detach_object_chain(struct object_node far *record)
 {
@@ -63,11 +72,11 @@ int detach_object_chain(struct object_node far *record)
     struct object_definition far *definition;
 
     object_display[record->row].cells[record->column].flags |= 1;
-    finalize_object_chain(record, 0x3ee);
+    visit_chained_owner_actions(record, 0x3ee);
     cursor = object_groups[
         object_grid[record->row].cells[record->column].object_group];
     if (cursor == 0)
-        report_object_chain_error(object_head_error);
+        report_cell_group_failure(object_head_error);
 
     if (cursor == record && cursor->next == 0) {
         object_groups[
@@ -79,7 +88,7 @@ int detach_object_chain(struct object_node far *record)
         while (cursor != 0 && cursor != record)
             cursor = cursor->next;
         if (cursor == 0)
-            report_object_chain_error(object_member_error);
+            report_cell_group_failure(object_member_error);
 
         definition = object_categories[record->kind].definitions +
                      record->category;

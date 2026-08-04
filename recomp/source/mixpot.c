@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Two-potion mixing recovered from MAJIK.EXE. */
 
 struct mixed_potion_effect {
@@ -41,20 +42,12 @@ struct potion_mix_shared_state {
     struct potion_mixer far *focus_actor;
 };
 
-extern struct potion_mix_shared_state potion_mix_shared;
-extern char far *potion_mix_blocked_message;
-extern void display_potion_mix_message(char far *message);
-extern struct mixed_potion_effect far *find_mixed_potion_effect(
-    struct mixed_potion_effect far *effect, int kind);
-extern void select_potion_mix_mode(int mode);
-extern int potion_mix_progress_reward(struct potion_mixer far *actor);
-extern int random_below(int limit);
-extern void defeat_potion_mixer(struct potion_mixer far *actor);
-extern void remove_mixed_potion(int row, int column,
-                                struct mixed_potion far *potion);
-extern void release_mixed_potion(struct mixed_potion far *potion,
-                                 long amount);
-extern struct mixed_potion far *create_mixed_potion(
+#define potion_mix_shared \
+    (*(struct potion_mix_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char far nd005;
+#define potion_mix_blocked_message \
+    (*(char far * far *)(&nd005 + 20))
+extern struct mixed_potion far *create_generated_actor(
     int first, int second, int third, int fourth, int fifth, int sixth);
 
 static char two_potions_required[] = "you must have two potions!";
@@ -75,47 +68,49 @@ int mix_carried_potions(struct potion_mixer far *actor)
     if (potion_mix_shared.focus_actor != actor)
         return 0;
     if ((actor->flags & 4) != 0) {
-        display_potion_mix_message(potion_mix_blocked_message);
+        write_message_line(potion_mix_blocked_message);
         return 0;
     }
 
     first = actor->potions->first;
     second = actor->potions->second;
     if (first == 0 || second == 0 ||
-        (first_effect = find_mixed_potion_effect(
+        (first_effect = find_record_by_key_14(
              first->effects, 0x41c)) == 0 ||
-        (second_effect = find_mixed_potion_effect(
+        (second_effect = find_record_by_key_14(
              second->effects, 0x41c)) == 0) {
-        display_potion_mix_message(two_potions_required);
+        write_message_line(two_potions_required);
         return 0;
     }
 
-    display_potion_mix_message(mixing_message);
-    display_potion_mix_message(incantation_message);
-    display_potion_mix_message(incantation_words);
-    select_potion_mix_mode(7);
-    actor->progress += potion_mix_progress_reward(actor) * 3;
+    write_message_line(mixing_message);
+    write_message_line(incantation_message);
+    write_message_line(incantation_words);
+    play_sound_effect(7);
+    actor->progress += actor_minimum_value(actor) * 3;
 
     if (actor->rank / 3 + actor->rank <= first_effect->strength ||
         actor->rank / 3 + actor->rank <= second_effect->strength) {
-        display_potion_mix_message(rumbling_message);
-        select_potion_mix_mode(14);
-        display_potion_mix_message(potion_explosion_message);
+        write_message_line(rumbling_message);
+        play_sound_effect(14);
+        write_message_line(potion_explosion_message);
         actor->statistics->health -= random_below(6);
         if (actor->statistics->health < 0) {
-            defeat_potion_mixer(actor);
+            destroy_actor(actor);
             return 0;
         }
     } else {
         actor->potions->first = 0;
-        remove_mixed_potion(actor->row, actor->column, first);
-        release_mixed_potion(first, 1L);
+        place_map_object(actor->row, actor->column, first);
+        remove_actor_record(first, 1L);
         actor->potions->second = 0;
-        remove_mixed_potion(actor->row, actor->column, second);
-        release_mixed_potion(second, 1L);
-        first = create_mixed_potion(
+        place_map_object(actor->row, actor->column, second);
+        remove_actor_record(second, 1L);
+        first = create_generated_actor(
             1, 0x0e, -1, actor->rank + 1, -1, -1);
         actor->potions->first = first;
     }
     return 1;
 }
+
+#undef potion_mix_blocked_message

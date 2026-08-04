@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Minimum actor-value calculation recovered from MAJIK.EXE. */
 
 struct actor_status {
@@ -15,16 +16,16 @@ struct current_actor_record {
     struct actor_record far *current_actor;
 };
 
-extern struct current_actor_record current_actor_record;
-extern int evaluate_target(struct actor_record far *actor,
-                           int kind, int base_value);
+#define current_actor_record \
+    (*(struct current_actor_record far *)QMAJIK_GAME_DATA_BASE)
+extern int total_actor_effect();
 
 int actor_minimum_value(struct actor_record far *actor)
 {
     register int value;
 
     value = actor->status->base_value;
-    value = evaluate_target(actor, 0x418, value);
+    value = total_actor_effect(actor, 0x418, value);
     if (current_actor_record.current_actor == actor && value < 2)
         return 2;
     if (value <= 0)

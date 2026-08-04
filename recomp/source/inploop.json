@@ -24,10 +24,10 @@
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _actor_turn_cost",
+          "meaning": "linker-selected reference to _actor_minimum_value",
           "mz_relocation": true,
           "public_offset": 43,
-          "target_name": "_actor_turn_cost"
+          "target_name": "_actor_minimum_value"
         },
         {
           "executable_value_le": 1000,
@@ -37,10 +37,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 70,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 1024,
@@ -50,38 +50,38 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 82,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 69021972,
-          "meaning": "linker-selected reference to _read_key",
+          "meaning": "linker-selected reference to _read_key_code",
           "mz_relocation": true,
           "public_offset": 89,
-          "target_name": "_read_key"
+          "target_name": "_read_key_code"
         },
         {
           "executable_value_le": 947132851,
-          "meaning": "linker-selected reference to _quit_game",
+          "meaning": "linker-selected reference to _draw_six_line_panel",
           "mz_relocation": true,
           "public_offset": 115,
-          "target_name": "_quit_game"
+          "target_name": "_draw_six_line_panel"
         },
         {
           "executable_value_le": 947127439,
-          "meaning": "linker-selected reference to _refresh_status",
+          "meaning": "linker-selected reference to _draw_time",
           "mz_relocation": true,
           "public_offset": 120,
-          "target_name": "_refresh_status"
+          "target_name": "_draw_time"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 140,
-          "target_name": "_find_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 23473,
@@ -105,10 +105,10 @@
         },
         {
           "executable_value_le": 501755249,
-          "meaning": "linker-selected reference to _update_actor_view",
+          "meaning": "linker-selected reference to _refresh_actor_view_edges",
           "mz_relocation": true,
           "public_offset": 215,
-          "target_name": "_update_actor_view"
+          "target_name": "_refresh_actor_view_edges"
         },
         {
           "executable_value_le": 278,
@@ -118,17 +118,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 236,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2467,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 243,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 276,
@@ -138,24 +138,24 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 261,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2443,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 268,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 4550,
-          "meaning": "linker-selected reference to _set_cursor_position",
+          "meaning": "linker-selected reference to _moveto",
           "mz_relocation": true,
           "public_offset": 272,
-          "target_name": "_set_cursor_position"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 23473,
@@ -172,17 +172,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 317,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2467,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 324,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 276,
@@ -192,24 +192,24 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 342,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2443,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 349,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 4550,
-          "meaning": "linker-selected reference to _set_cursor_position",
+          "meaning": "linker-selected reference to _moveto",
           "mz_relocation": true,
           "public_offset": 353,
-          "target_name": "_set_cursor_position"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 274,
@@ -231,17 +231,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 385,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2467,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 392,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 276,
@@ -251,38 +251,38 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 410,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2443,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 417,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 5820,
-          "meaning": "linker-selected reference to _draw_cursor_block",
+          "meaning": "linker-selected reference to _putimage",
           "mz_relocation": true,
           "public_offset": 421,
-          "target_name": "_draw_cursor_block"
+          "target_name": "_putimage"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _delay_on",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 439,
-          "target_name": "_delay_on"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 16,
-          "meaning": "linker-selected reference to _delay_on",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 445,
-          "target_name": "_delay_on"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 278,
@@ -292,17 +292,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 467,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2467,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 474,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 276,
@@ -312,24 +312,24 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 492,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2443,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 499,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 4550,
-          "meaning": "linker-selected reference to _set_cursor_position",
+          "meaning": "linker-selected reference to _moveto",
           "mz_relocation": true,
           "public_offset": 503,
-          "target_name": "_set_cursor_position"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 315,
@@ -351,38 +351,38 @@
         },
         {
           "executable_value_le": 908397900,
-          "meaning": "linker-selected reference to _draw_cell_text",
+          "meaning": "linker-selected reference to _draw_game_text",
           "mz_relocation": true,
           "public_offset": 565,
-          "target_name": "_draw_cell_text"
+          "target_name": "_draw_game_text"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _delay_off",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 583,
-          "target_name": "_delay_off"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 18,
-          "meaning": "linker-selected reference to _delay_off",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 589,
-          "target_name": "_delay_off"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 1071513615,
-          "meaning": "linker-selected reference to _poll_input",
+          "meaning": "linker-selected reference to _bioskey",
           "mz_relocation": true,
           "public_offset": 601,
-          "target_name": "_poll_input"
+          "target_name": "_bioskey"
         },
         {
           "executable_value_le": 69021972,
-          "meaning": "linker-selected reference to _read_key",
+          "meaning": "linker-selected reference to _read_key_code",
           "mz_relocation": true,
           "public_offset": 614,
-          "target_name": "_read_key"
+          "target_name": "_read_key_code"
         },
         {
           "executable_value_le": 7865,
@@ -716,10 +716,10 @@
         },
         {
           "executable_value_le": 122552327,
-          "meaning": "linker-selected reference to _quit_prompt",
+          "meaning": "linker-selected reference to _clear_message_area",
           "mz_relocation": true,
           "public_offset": 860,
-          "target_name": "_quit_prompt"
+          "target_name": "_clear_message_area"
         },
         {
           "executable_value_le": 1063,
@@ -729,24 +729,24 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 872,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 69021972,
-          "meaning": "linker-selected reference to _read_key",
+          "meaning": "linker-selected reference to _read_key_code",
           "mz_relocation": true,
           "public_offset": 879,
-          "target_name": "_read_key"
+          "target_name": "_read_key_code"
         },
         {
           "executable_value_le": 947132851,
-          "meaning": "linker-selected reference to _quit_game",
+          "meaning": "linker-selected reference to _draw_six_line_panel",
           "mz_relocation": true,
           "public_offset": 908,
-          "target_name": "_quit_game"
+          "target_name": "_draw_six_line_panel"
         },
         {
           "executable_value_le": 388055961,
@@ -882,31 +882,31 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 1243,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 388040856,
-          "meaning": "linker-selected reference to _select_item",
+          "meaning": "linker-selected reference to _choose_actor_direction",
           "mz_relocation": true,
           "public_offset": 1256,
-          "target_name": "_select_item"
+          "target_name": "_choose_actor_direction"
         },
         {
           "executable_value_le": 69018913,
-          "meaning": "linker-selected reference to _choose_item_action",
+          "meaning": "linker-selected reference to _create_at_head_8",
           "mz_relocation": true,
           "public_offset": 1297,
-          "target_name": "_choose_item_action"
+          "target_name": "_create_at_head_8"
         },
         {
           "executable_value_le": 501744228,
-          "meaning": "linker-selected reference to _apply_item_action",
+          "meaning": "linker-selected reference to _update_actor_directed_walk",
           "mz_relocation": true,
           "public_offset": 1319,
-          "target_name": "_apply_item_action"
+          "target_name": "_update_actor_directed_walk"
         },
         {
           "executable_value_le": 388039000,
@@ -994,10 +994,10 @@
         },
         {
           "executable_value_le": 310053888,
-          "meaning": "linker-selected reference to _move_direction",
+          "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1547,
-          "target_name": "_move_direction"
+          "target_name": "_object_attempt_step"
         },
         {
           "executable_value_le": 24008,
@@ -1008,10 +1008,10 @@
         },
         {
           "executable_value_le": 310053888,
-          "meaning": "linker-selected reference to _move_direction",
+          "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1591,
-          "target_name": "_move_direction"
+          "target_name": "_object_attempt_step"
         },
         {
           "executable_value_le": 24008,
@@ -1022,10 +1022,10 @@
         },
         {
           "executable_value_le": 310053888,
-          "meaning": "linker-selected reference to _move_direction",
+          "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1635,
-          "target_name": "_move_direction"
+          "target_name": "_object_attempt_step"
         },
         {
           "executable_value_le": 24008,
@@ -1036,10 +1036,10 @@
         },
         {
           "executable_value_le": 310053888,
-          "meaning": "linker-selected reference to _move_direction",
+          "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1679,
-          "target_name": "_move_direction"
+          "target_name": "_object_attempt_step"
         },
         {
           "executable_value_le": 24008,
@@ -1050,10 +1050,10 @@
         },
         {
           "executable_value_le": 310053888,
-          "meaning": "linker-selected reference to _move_direction",
+          "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1723,
-          "target_name": "_move_direction"
+          "target_name": "_object_attempt_step"
         },
         {
           "executable_value_le": 24008,
@@ -1064,10 +1064,10 @@
         },
         {
           "executable_value_le": 310053888,
-          "meaning": "linker-selected reference to _move_direction",
+          "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1767,
-          "target_name": "_move_direction"
+          "target_name": "_object_attempt_step"
         },
         {
           "executable_value_le": 24008,
@@ -1078,10 +1078,10 @@
         },
         {
           "executable_value_le": 310053888,
-          "meaning": "linker-selected reference to _move_direction",
+          "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1811,
-          "target_name": "_move_direction"
+          "target_name": "_object_attempt_step"
         },
         {
           "executable_value_le": 24008,
@@ -1092,10 +1092,10 @@
         },
         {
           "executable_value_le": 310053888,
-          "meaning": "linker-selected reference to _move_direction",
+          "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1855,
-          "target_name": "_move_direction"
+          "target_name": "_object_attempt_step"
         },
         {
           "executable_value_le": 276,
@@ -1252,10 +1252,10 @@
         },
         {
           "executable_value_le": 675545096,
-          "meaning": "linker-selected reference to _center_actor_view",
+          "meaning": "linker-selected reference to _update_actor_rest",
           "mz_relocation": true,
           "public_offset": 1994,
-          "target_name": "_center_actor_view"
+          "target_name": "_update_actor_rest"
         },
         {
           "executable_value_le": 1085,
@@ -1265,10 +1265,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 2013,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 1085,
@@ -1278,17 +1278,17 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 2028,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 675545096,
-          "meaning": "linker-selected reference to _center_actor_view",
+          "meaning": "linker-selected reference to _update_actor_rest",
           "mz_relocation": true,
           "public_offset": 2045,
-          "target_name": "_center_actor_view"
+          "target_name": "_update_actor_rest"
         },
         {
           "executable_value_le": 276,
@@ -1368,17 +1368,17 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 2139,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 947126282,
-          "meaning": "linker-selected reference to _post_actor_action",
+          "meaning": "linker-selected reference to _process_all_stages",
           "mz_relocation": true,
           "public_offset": 2156,
-          "target_name": "_post_actor_action"
+          "target_name": "_process_all_stages"
         },
         {
           "executable_value_le": 284,

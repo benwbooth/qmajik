@@ -45,10 +45,10 @@
         },
         {
           "executable_value_le": 69020901,
-          "meaning": "linker-selected reference to _remove_chain_record",
+          "meaning": "linker-selected reference to _detach_and_free_object_run",
           "mz_relocation": true,
           "public_offset": 117,
-          "target_name": "_remove_chain_record"
+          "target_name": "_detach_and_free_object_run"
         },
         {
           "executable_value_le": 1598,
@@ -58,10 +58,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_action_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 130,
-          "target_name": "_display_action_message"
+          "target_name": "_write_message_line"
         }
       ],
       "image_offset": 150068,

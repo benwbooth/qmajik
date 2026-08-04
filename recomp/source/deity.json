@@ -20,14 +20,14 @@
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": true,
           "public_offset": 14,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": false,
           "public_offset": 21,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 64,
@@ -40,14 +40,14 @@
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": true,
           "public_offset": 33,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": false,
           "public_offset": 40,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 64,
@@ -60,77 +60,77 @@
           "meaning": "linker-selected reference to _random_deity_below",
           "mz_relocation": true,
           "public_offset": 59,
-          "target_name": "_random_deity_below"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": true,
           "public_offset": 75,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": false,
           "public_offset": 82,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": true,
           "public_offset": 92,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": false,
           "public_offset": 99,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": true,
           "public_offset": 109,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": false,
           "public_offset": 116,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": true,
           "public_offset": 126,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _shared_deity_state",
           "mz_relocation": false,
           "public_offset": 133,
-          "target_name": "_shared_deity_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69013153,
           "meaning": "linker-selected reference to _deity_position_difference",
           "mz_relocation": true,
           "public_offset": 143,
-          "target_name": "_deity_position_difference"
+          "target_name": "_find_visible_actor"
         },
         {
           "executable_value_le": 122553715,
           "meaning": "linker-selected reference to _random_deity_below",
           "mz_relocation": true,
           "public_offset": 162,
-          "target_name": "_random_deity_below"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 678,
@@ -149,14 +149,14 @@
           "meaning": "linker-selected reference to _start_deity_message",
           "mz_relocation": true,
           "public_offset": 189,
-          "target_name": "_start_deity_message"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 256376927,
           "meaning": "linker-selected reference to _deity_actor_name",
           "mz_relocation": true,
           "public_offset": 203,
-          "target_name": "_deity_actor_name"
+          "target_name": "_describe_related_owner"
         },
         {
           "executable_value_le": 20239,
@@ -169,7 +169,7 @@
           "meaning": "linker-selected reference to _append_deity_message",
           "mz_relocation": true,
           "public_offset": 220,
-          "target_name": "_append_deity_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 683,
@@ -188,7 +188,7 @@
           "meaning": "linker-selected reference to _append_deity_message",
           "mz_relocation": true,
           "public_offset": 241,
-          "target_name": "_append_deity_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 64,
@@ -213,7 +213,7 @@
           "meaning": "linker-selected reference to _append_deity_message",
           "mz_relocation": true,
           "public_offset": 281,
-          "target_name": "_append_deity_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 20239,
@@ -226,7 +226,7 @@
           "meaning": "linker-selected reference to _show_deity_message",
           "mz_relocation": true,
           "public_offset": 297,
-          "target_name": "_show_deity_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 64,
@@ -281,7 +281,7 @@
           "meaning": "linker-selected reference to _deity_actor_cost",
           "mz_relocation": true,
           "public_offset": 451,
-          "target_name": "_deity_actor_cost"
+          "target_name": "_actor_minimum_value"
         }
       ],
       "image_offset": 244393,

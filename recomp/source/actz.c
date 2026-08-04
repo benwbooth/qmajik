@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Zap-item keyboard action recovered from MAJIK.EXE. */
 
 struct action_z_effect {
@@ -23,17 +24,25 @@ struct action_z_actor {
     unsigned char flags;
 };
 
-extern struct action_z_actor far * far current_actor;
+#define current_actor \
+    (*(struct action_z_actor far * near *) \
+          (QMAJIK_GAME_DATA_BASE + 323U))
 
 extern int write_message_line(char far *text);
-extern void far *find_record_by_key_8(void far *records, int key);
+extern void far *find_record_by_key_8();
 extern int clear_screen_entries(void);
-extern struct action_z_item far *select_actor_item_by_mask(
-    struct action_z_actor far *actor, unsigned int mask);
-extern int actor_minimum_value(struct action_z_actor far *actor);
-extern int visit_chained_owner_actions(struct action_z_item far *item,
-                                       int action);
+extern void far *select_actor_item_by_mask();
+extern int actor_minimum_value();
+extern int visit_chained_owner_actions();
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define action_z_nothing (*(char far * near *)((unsigned char near *)&nd005 + 16))
+#define action_z_blocked (*(char far * near *)((unsigned char near *)&nd005 + 20))
+#define action_z_no_hands ((char near *)&nd005 + 5518)
+#define action_z_confused ((char near *)&nd005 + 5581)
+#define action_z_no_charges ((char near *)&nd005 + 5602)
+#define action_z_zero_charges ((char near *)&nd005 + 5628)
+#else
 static char action_z_nothing_text[] = "Nothing chosen.";
 static char action_z_blocked_text[] =
     "Hey! NO horsing around near my stuff!";
@@ -43,6 +52,7 @@ static char action_z_no_hands[] = "You have no hands!";
 static char action_z_confused[] = "too confused to zap!";
 static char action_z_no_charges[] = "No charges on this puppy!";
 static char action_z_zero_charges[] = "Zero charges left!";
+#endif
 
 int action_z(struct action_z_actor far *actor)
 {
@@ -85,3 +95,5 @@ no_hands:
 done:
     return 0;
 }
+
+#undef current_actor

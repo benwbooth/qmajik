@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Ctrl-Y tamed-monster command action recovered from MAJIK.EXE. */
 
 struct yell_record {
@@ -64,20 +65,21 @@ struct yell_definition {
     char unused_0009[2];
 };
 
-extern struct yell_shared_state special_shared;
-extern struct yell_actor far * far *special_actor_lists;
-extern struct yell_record far * far *special_field_lists;
-extern struct yell_definition far * far definition_groups[];
-extern char far message_buffer[];
+#define special_shared (*(struct yell_shared_state *)QMAJIK_GAME_DATA_BASE)
+typedef struct yell_actor far * far *yell_actor_table;
+typedef struct yell_record far * far *yell_field_table;
+extern unsigned char actor_detach_error;
+#define special_actor_lists \
+    (*(yell_actor_table *)(&actor_detach_error + 4U))
+#define special_field_lists \
+    (*(yell_field_table *)(&actor_detach_error + 8U))
+extern unsigned char nd003a;
+#define definition_groups \
+    ((struct yell_definition far * far *)(&nd003a + 16765U))
+extern char far shared_message_buffer[];
+#define message_buffer shared_message_buffer
 
-extern struct yell_record far *find_record_by_key_8(
-    struct yell_record far *records, int kind);
-extern int write_message_line(char far *message);
-extern int pick_map_target(struct yell_actor far *actor,
-                           int far *row, int far *column);
 extern int create_actor_position_record(struct yell_actor far *actor);
-extern void set_actor_state(struct yell_actor far *actor, int state);
-extern int redraw_current_game_screen(void);
 extern unsigned int read_key_code(void);
 extern struct yell_item far *exchange_object(
     struct yell_actor far *source, struct yell_actor far *destination);
@@ -86,24 +88,18 @@ extern int unlink_actor_node(struct yell_actor far *actor,
 extern int visit_action_nodes(struct yell_record far *records,
                               int wanted_kind,
                               struct yell_item far *context);
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
 extern char far *format_item_display_name(struct yell_item far *item);
 extern int place_map_object(int row, int column,
                             struct yell_item far *item);
 extern void far *remove_actor_record(struct yell_item far *item,
                                      void far *announce_source);
 extern int actor_minimum_value(struct yell_actor far *actor);
-extern int prompt_item_action(void);
-extern long coordinates_differ(int first_row, int first_column,
-                               int second_row, int second_column);
+extern int getch(void);
 extern int read_and_echo_key(void);
 extern int action_c(struct yell_actor far *actor);
 extern int action_g(struct yell_actor far *actor);
 extern int action_w_for_actor(struct yell_actor far *actor);
 extern int action_t_for_actor(struct yell_actor far *actor);
-extern char far *read_text_input(char far *text);
-extern int parse_text_value(char far *text);
 extern int __abs__(int value);
 
 static char yell_confused[] = "you are too confused!";
@@ -191,14 +187,14 @@ int action_y_upper(struct yell_actor far *actor)
         if ((slave->flags & 2) == 0)
             return 0;
         write_message_line(yell_wakes_exclaim);
-        set_actor_state(slave, 1);
+        select_record_mode(slave, 1);
         return 0;
     }
 
     if ((slave->flags & 2) != 0 &&
         slave != special_shared.current_actor) {
         write_message_line(yell_wakes);
-        set_actor_state(slave, 1);
+        select_record_mode(slave, 1);
     }
 
     if (find_record_by_key_8(slave->records, 0x89) != 0) {
@@ -257,7 +253,7 @@ exchange_heading:
     write_message_line(yell_exchange);
     write_message_line(yell_exchange_choices);
 exchange_choice:
-    key = prompt_item_action();
+    key = getch();
 exchange_process_choice:
     switch (key) {
     case 'g':
@@ -282,7 +278,7 @@ exchange_process_choice:
     if ((item = exchange_object(exchange_source,
                                 exchange_destination)) == 0) {
         write_message_line(yell_quit_exchange);
-        if (prompt_item_action() == 'n')
+        if (getch() == 'n')
             goto exchange_cost;
         goto exchange_done;
     } else if (exchange_destination == slave) {
@@ -293,8 +289,8 @@ exchange_process_choice:
             item->row = slave->row;
             item->column = slave->column;
             visit_action_nodes(item->records, 0x3ff, item);
-            copy_text(message_buffer, yell_eats_prefix);
-            append_text(message_buffer, format_item_display_name(item));
+            strcpy(message_buffer, yell_eats_prefix);
+            strcat(message_buffer, format_item_display_name(item));
             write_message_line(message_buffer);
             place_map_object(slave->row, slave->column, item);
             remove_actor_record(item, (void far *)1L);
@@ -304,7 +300,7 @@ exchange_process_choice:
 exchange_cost:
     actor->action_count += actor_minimum_value(actor) / 6 + 1;
     write_message_line(yell_more_exchange);
-    if ((exchange_key = prompt_item_action()) == 0x1b) {
+    if ((exchange_key = getch()) == 0x1b) {
 exchange_done:
         redraw_current_game_screen();
         position = find_record_by_key_8(slave->records, 0x58);
@@ -373,7 +369,7 @@ command_take_off:
         position->kind = 0x94;
         write_message_line(yell_standoff);
         read_text_input(message_buffer);
-        key = parse_text_value(message_buffer);
+        key = atol(message_buffer);
         key = key <= 0 ? 2 : key;
         key = key > 10 ? 10 : key;
         position->amount = key;
@@ -389,7 +385,7 @@ set_new_target:
         write_message_line(yell_moves_attack);
         position->kind = 0x94;
         position->amount = 2;
-        if (coordinates_differ(slave->row, slave->column,
+        if (find_visible_actor(slave->row, slave->column,
                                target->row, target->column) == 0)
             write_message_line(yell_cannot_see);
         slave->target = target;

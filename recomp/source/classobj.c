@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Class-object allocation and template-driven statistic setup from MAJIK.EXE. */
 
 struct statistic_record {
@@ -79,6 +80,17 @@ struct attribute_definition {
     int values[3];
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define class_groups (*(struct class_group near (*)[1])((unsigned char near *)&nd004 + 12612))
+#define first_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 12882))
+#define second_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 12978))
+#define third_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13074))
+#define fourth_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13170))
+#define fifth_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13266))
+#define sixth_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13362))
+#define seventh_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13458))
+#define eighth_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13554))
+#else
 struct class_group class_groups[1];
 struct attribute_definition first_attribute_table[1];
 struct attribute_definition second_attribute_table[1];
@@ -88,25 +100,34 @@ struct attribute_definition fifth_attribute_table[1];
 struct attribute_definition sixth_attribute_table[1];
 struct attribute_definition seventh_attribute_table[1];
 struct attribute_definition eighth_attribute_table[1];
+#endif
 
-extern int far current_generation_level;
+#define current_generation_level \
+    (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
-extern int class_random(int limit);
+extern int random_below(int limit);
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern int count_class_definitions(int category, int level);
 extern int count_class_forms(struct class_definition far *definition,
                              int level);
-extern struct class_object far *allocate_class_object(void);
-extern void add_class_record(struct class_object far *object, int kind,
+#endif
+extern struct class_object far *allocate_large_record(void);
+extern void create_at_head_8(struct class_object far *object, int kind,
                              int first, int second, int third, int fourth);
-extern int roll_class_dice(int sides, int count, int addition);
-extern void far *allocate_class_container(void);
-extern void stock_class_container(struct class_object far *object, int level);
+extern int add_random_rolls(int sides, int count, int addition);
+extern void far *allocate_pointer_bundle(void);
+extern int initialize_creature_extras();
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void add_class_attribute(struct class_object far *object,
                                 struct attribute_definition far *definition,
                                 int level);
+#endif
 
-struct class_object far *create_class_object(int category, int subtype,
-                                             int form, int level)
+struct class_object far *create_class_object(category, subtype, form, level)
+int category;
+int subtype;
+int form;
+int level;
 {
     struct class_definition far *definitions;
     struct class_definition far *definition;
@@ -122,13 +143,13 @@ struct class_object far *create_class_object(int category, int subtype,
     level = level > 30 ? 30 : level;
 
     if (category < 0)
-        category = class_random(22) - 1;
+        category = random_below(22) - 1;
 
     definitions = class_groups[category].definitions;
     if (subtype < 0) {
         index = count_class_definitions(category, level);
         if (index != 0)
-            subtype = class_random(index) - 1;
+            subtype = random_below(index) - 1;
         else
             return 0;
     }
@@ -137,7 +158,7 @@ struct class_object far *create_class_object(int category, int subtype,
     root = current = 0;
     for (copies = (definition->eighth_attributes & 0xc00) >> 10;
          copies >= 0; --copies) {
-        current = allocate_class_object();
+        current = allocate_large_record();
         if (root == 0) {
             root = current;
             current->back_reference = 0;
@@ -160,8 +181,8 @@ struct class_object far *create_class_object(int category, int subtype,
 
         condition = (definition->eighth_attributes & 0xf000) >> 12;
         if (condition == 10) {
-            condition = (unsigned char)(class_random(3) - 1);
-            if (class_random(10) < 6)
+            condition = (unsigned char)(random_below(3) - 1);
+            if (random_below(10) < 6)
                 current->condition = 0;
             else
                 current->condition = 6;
@@ -170,22 +191,22 @@ struct class_object far *create_class_object(int category, int subtype,
                 current->condition = condition;
             else
                 current->condition =
-                    (unsigned char)(class_random(9) - 1);
+                    (unsigned char)(random_below(9) - 1);
         }
 
         if (definition->forms != 0) {
             if (form < 0) {
                 index = count_class_forms(definition, level);
-                form = index == 0 ? 0 : class_random(index) - 1;
+                form = index == 0 ? 0 : random_below(index) - 1;
             }
-            add_class_record(current, 0x1c, 0, form, 0, 0);
+            create_at_head_8(current, 0x1c, 0, form, 0, 0);
         }
 
         minimum = 1;
         if ((definition->seventh_attributes & 1) != 0) {
             if (current->category != 0)
                 current->level =
-                    (unsigned char)(class_random(4) + level - 1);
+                    (unsigned char)(random_below(4) + level - 1);
             else
                 current->level = (unsigned char)level;
             current->level = current->level > 30 ? 30 : current->level;
@@ -199,7 +220,7 @@ struct class_object far *create_class_object(int category, int subtype,
                 (definition->second_derived_value *
                  (current->level / 10)) / 4;
             current->statistics->maximum_health =
-                roll_class_dice(definition->dice_sides,
+                add_random_rolls(definition->dice_sides,
                                 definition->dice_count +
                                     current->level / 10,
                                 definition->dice_addition);
@@ -215,28 +236,28 @@ struct class_object far *create_class_object(int category, int subtype,
                 current->statistics->experience =
                     definition->experience + current->level * 250;
                 if (current->level > 10)
-                    add_class_record(current, 0x50, 0,
+                    create_at_head_8(current, 0x50, 0,
                                      current->level, 0, 0);
                 if (current->level > 16)
                     current->state_flags |= 0x40;
                 if (current->level > 20)
-                    add_class_record(current, 0x41, 0,
+                    create_at_head_8(current, 0x41, 0,
                                      current->level, 0, 0);
                 if (current->level > 25)
-                    add_class_record(current, 9, 0,
+                    create_at_head_8(current, 9, 0,
                                      current->level, 0, 0);
 
                 if (current_generation_level < 20)
                     current->statistics->speed_maximum = definition->speed;
                 else if (current_generation_level < 50)
                     current->statistics->speed_maximum =
-                        (unsigned char)(class_random(3) + 3);
+                        (unsigned char)(random_below(3) + 3);
                 else if (current_generation_level < 70)
                     current->statistics->speed_maximum =
-                        (unsigned char)(class_random(2) + 2);
+                        (unsigned char)(random_below(2) + 2);
                 else
                     current->statistics->speed_maximum =
-                        (unsigned char)class_random(2);
+                        (unsigned char)random_below(2);
             }
 
             current->statistics->speed_current =
@@ -261,13 +282,13 @@ struct class_object far *create_class_object(int category, int subtype,
             current->statistics->current[7] =
                 definition->eighth_statistic + current->level / 5;
         } else {
-            current->level = (unsigned char)(class_random(5) +
+            current->level = (unsigned char)(random_below(5) +
                                              definition->minimum_level - 1);
             current->level = current->level > 30 ? 30 : current->level;
             current->first_derived_value = definition->first_derived_value;
             current->second_derived_value = definition->second_derived_value;
             current->statistics->maximum_health =
-                roll_class_dice(definition->dice_sides,
+                add_random_rolls(definition->dice_sides,
                                 definition->dice_count,
                                 definition->dice_addition);
             current->statistics->current_health =
@@ -296,13 +317,13 @@ struct class_object far *create_class_object(int category, int subtype,
         current->statistics->maximum[5] = current->statistics->current[5];
 
         current->statistics->random_maximum =
-            (unsigned char)roll_class_dice(4, level, 4);
+            (unsigned char)add_random_rolls(4, level, 4);
         current->statistics->random_current =
             current->statistics->random_maximum;
 
         if ((definition->seventh_attributes & 4) != 0) {
-            current->container = allocate_class_container();
-            stock_class_container(current, level);
+            current->container = allocate_pointer_bundle();
+            initialize_creature_extras(current, level);
         }
 
         bit = 1;

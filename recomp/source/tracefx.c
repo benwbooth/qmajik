@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Grid-line effect tracing and callback dispatch recovered from MAJIK.EXE. */
 
 extern int __abs__(int value);
@@ -64,18 +65,35 @@ struct trace_graphics_state {
     int cell_height;
 };
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#define trace_definitions ((struct trace_definition near *)QMAJIK_TYPE_BYTES)
+#define trace_handlers ((trace_handler near *)(QMAJIK_TYPE_BYTES + 5841))
+#else
 struct trace_definition trace_definitions[1];
 trace_handler trace_handlers[1];
+#endif
 extern struct trace_shared_state far trace_shared;
 extern struct trace_graphics_state far trace_graphics;
 extern unsigned long far * far trace_object_table;
 extern unsigned long far * far trace_actor_table;
 
-extern int trace_cell_is_valid(int row, int column);
-extern int trace_cell_is_visible(struct trace_actor far *actor,
-                                 int row, int column);
-extern void set_trace_draw_position(int x, int y);
-extern void draw_trace_character(int window, char far *text);
+extern unsigned char actor_detach_error;
+extern unsigned char display_mode;
+#define trace_shared \
+    (*(struct trace_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define trace_graphics                                             \
+    (*(struct trace_graphics_state far *)                           \
+         ((unsigned char far *)&display_mode - 2417U))
+#define trace_object_table \
+    (*(unsigned long far * near *)&actor_detach_error)
+#define trace_actor_table \
+    (*(unsigned long far * near *)(&actor_detach_error + 4U))
+
+extern int position_is_in_view(int row, int column);
+extern int path_reaches_coordinate();
+extern void moveto(int x, int y);
+extern void draw_game_text();
 
 int trace_grid_effect(struct trace_source far *source,
                       int far *row, int far *column,
@@ -142,21 +160,21 @@ int trace_grid_effect(struct trace_source far *source,
             break;
         }
 
-        if (trace_cell_is_valid(*row, *column) == 0)
+        if (position_is_in_view(*row, *column) == 0)
             goto trace_callbacks;
-        if (trace_cell_is_visible(trace_shared.player_actor,
-                                  *row, *column) == 0)
+        if (path_reaches_coordinate(trace_shared.player_actor,
+                                    *row, *column) == 0)
             goto trace_callbacks;
 
         if (glyph != 0) {
-            set_trace_draw_position(
+            moveto(
                 (*row - trace_shared.view_row + 1) *
                     trace_graphics.cell_width,
                 (*column - trace_shared.view_column + 1) *
                     trace_graphics.cell_height);
             trace_shared.draw_character = (char)glyph;
-            draw_trace_character(trace_graphics.text_window,
-                                 &trace_shared.draw_character);
+            draw_game_text(trace_graphics.text_window,
+                           &trace_shared.draw_character);
             trace_shared.display_map[*row][*column].glyph = (char)glyph;
             trace_shared.display_map[*row][*column].flags |= 1;
         }

@@ -13,28 +13,30 @@ struct viewdraw_state {
     char unused_0000[0x0c];
     int view_columns;
     int view_rows;
+    char unused_0010[8];
+    char unused_0018[0x48];
+    unsigned char output_glyph;
+    char unused_0061[0xaf];
     int clear_width;
     int clear_height;
     int current_view_row;
     int current_view_column;
-    char unused_0018[0x48];
-    unsigned char output_glyph;
-    char unused_0061[0xc8];
+    char unused_0118[0x11];
     int previous_view_row;
     int previous_view_column;
     char unused_012d[0x0e];
     struct viewdraw_row far *display;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define viewdraw_state (*(struct viewdraw_state near *)QMAJIK_ND000_ADDRESS(0))
+#else
 struct viewdraw_state viewdraw_state;
-
-extern unsigned int viewdraw_row_scale;
-extern unsigned int viewdraw_column_scale;
-extern void clear_viewdraw_cell(int row_pixels, int column_pixels,
-                                int width, int height, int color);
-extern void move_viewdraw_cursor(int row_pixels, int column_pixels);
-extern void draw_viewdraw_glyph(int mode, unsigned char far *glyph);
-extern void finish_viewdraw(void);
+#endif
+#define viewdraw_cell_width \
+    (*(int far *)((unsigned char far *)&display_mode + 26U))
+#define viewdraw_cell_height \
+    (*(int far *)((unsigned char far *)&display_mode + 50U))
 
 int redraw_map_viewport(int source_row_start, int source_column_start,
                         int force_redraw)
@@ -60,9 +62,9 @@ int redraw_map_viewport(int source_row_start, int source_column_start,
              column_offset < viewdraw_state.view_columns;
              ++column_offset) {
             if (source_row > end_row || source_column > end_column) {
-                clear_viewdraw_cell(
-                    (row_offset + 1) * viewdraw_row_scale,
-                    (column_offset + 1) * viewdraw_column_scale,
+                putimage(
+                    (row_offset + 1) * viewdraw_cell_width,
+                    (column_offset + 1) * viewdraw_cell_height,
                     viewdraw_state.clear_width,
                     viewdraw_state.clear_height, 0);
             } else {
@@ -79,16 +81,16 @@ int redraw_map_viewport(int source_row_start, int source_column_start,
                                        column_offset]
                                 .glyph != glyph ||
                         force_redraw != 0) {
-                        clear_viewdraw_cell(
-                            (row_offset + 1) * viewdraw_row_scale,
-                            (column_offset + 1) * viewdraw_column_scale,
+                        putimage(
+                            (row_offset + 1) * viewdraw_cell_width,
+                            (column_offset + 1) * viewdraw_cell_height,
                             viewdraw_state.clear_width,
                             viewdraw_state.clear_height, 0);
-                        move_viewdraw_cursor(
-                            (row_offset + 1) * viewdraw_row_scale,
-                            (column_offset + 1) * viewdraw_column_scale);
+                        moveto(
+                            (row_offset + 1) * viewdraw_cell_width,
+                            (column_offset + 1) * viewdraw_cell_height);
                         viewdraw_state.output_glyph = glyph;
-                        draw_viewdraw_glyph(
+                        draw_game_text(
                             0, &viewdraw_state.output_glyph);
                     }
                 } else if (viewdraw_state
@@ -97,9 +99,9 @@ int redraw_map_viewport(int source_row_start, int source_column_start,
                                    .cells[viewdraw_state.previous_view_column +
                                           column_offset]
                                    .glyph != ' ') {
-                    clear_viewdraw_cell(
-                        (row_offset + 1) * viewdraw_row_scale,
-                        (column_offset + 1) * viewdraw_column_scale,
+                    putimage(
+                        (row_offset + 1) * viewdraw_cell_width,
+                        (column_offset + 1) * viewdraw_cell_height,
                         viewdraw_state.clear_width,
                         viewdraw_state.clear_height, 0);
                 }
@@ -113,6 +115,6 @@ int redraw_map_viewport(int source_row_start, int source_column_start,
     viewdraw_state.previous_view_column =
         viewdraw_state.current_view_column;
     if (force_redraw != 0)
-        finish_viewdraw();
+        draw_layered_viewport_border();
     return 0;
 }

@@ -10,8 +10,8 @@
       "image_offset": 129375,
       "expected_fixups": [
         {"public_offset": 10, "executable_value_le": 19621, "mz_relocation": true, "meaning": "module data-segment base"},
-        {"public_offset": 28, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_marks", "meaning": "map-mark grid segment for starting cell"},
-        {"public_offset": 35, "executable_value_le": 315, "mz_relocation": false, "target_name": "_map_marks", "meaning": "map-mark grid offset for starting cell"},
+        {"public_offset": 28, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_c041k1_data_prefix", "meaning": "map-mark grid segment for starting cell"},
+        {"public_offset": 35, "executable_value_le": 315, "mz_relocation": false, "target_name": "_c041k1_data_prefix", "meaning": "map-mark grid offset for starting cell"},
         {"public_offset": 236, "executable_value_le": 7117, "mz_relocation": false, "meaning": "switch jump-table base"},
         {"public_offset": 238, "executable_value_le": 7149, "mz_relocation": false, "meaning": "switch case 1 target"},
         {"public_offset": 240, "executable_value_le": 7152, "mz_relocation": false, "meaning": "switch case 2 target"},
@@ -29,10 +29,10 @@
         {"public_offset": 264, "executable_value_le": 7213, "mz_relocation": false, "meaning": "switch case 14 default target"},
         {"public_offset": 266, "executable_value_le": 7213, "mz_relocation": false, "meaning": "switch case 15 default target"},
         {"public_offset": 268, "executable_value_le": 7196, "mz_relocation": false, "meaning": "switch case 16 target"},
-        {"public_offset": 358, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_map_marks", "meaning": "map-mark grid segment for traversed cell"},
-        {"public_offset": 365, "executable_value_le": 315, "mz_relocation": false, "target_name": "_map_marks", "meaning": "map-mark grid offset for traversed cell"},
-        {"public_offset": 388, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_grid_cells", "meaning": "terrain grid segment"},
-        {"public_offset": 395, "executable_value_le": 264, "mz_relocation": false, "target_name": "_grid_cells", "meaning": "terrain grid offset"}
+        {"public_offset": 358, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_c041k1_data_prefix", "meaning": "map-mark grid segment for traversed cell"},
+        {"public_offset": 365, "executable_value_le": 315, "mz_relocation": false, "target_name": "_c041k1_data_prefix", "meaning": "map-mark grid offset for traversed cell"},
+        {"public_offset": 388, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_c041k1_data_prefix", "meaning": "terrain grid segment"},
+        {"public_offset": 395, "executable_value_le": 264, "mz_relocation": false, "target_name": "_c041k1_data_prefix", "meaning": "terrain grid offset"}
       ]
     }
   ]

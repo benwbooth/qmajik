@@ -1,10 +1,9 @@
+#include "gstate.h"
 /* Unnamed ten-actor population pass recovered from MAJIK.EXE. */
 
-extern int far current_level;
-extern void far * far create_generated_actor(
-    int category, int variant, int definition_index, int level,
-    int equipment_index, int list_index);
-extern int far place_map_object(int row, int column, void far *object);
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
+extern void far *create_generated_actor();
+extern int place_map_object();
 
 int populate_ten_unnamed_actors(void)
 {

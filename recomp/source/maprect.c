@@ -1,9 +1,10 @@
+#include "gstate.h"
 /* Random map-path driver recovered from MAJIK.EXE. */
 
 extern int random_below(int upper);
 extern int carve_map_line(int x1, int y1, int x2, int y2, int kind);
 extern int normalize_map_state_six(void);
-extern int far current_level;
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
 int create_random_map_paths(void)
 {

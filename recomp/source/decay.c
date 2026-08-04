@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Probabilistic linked-record decay recovered from MAJIK.EXE. */
 
 struct decaying_record {
@@ -17,13 +18,17 @@ struct display_state_record {
     struct display_cell far (*cells)[50];
 };
 
-extern struct display_state_record display_state_record;
-extern int random_below(int limit);
-extern struct decaying_record far *find_record(void far *records, int kind);
-extern void detach_position_record(struct decaying_record far *record,
-                                   int row, int column);
-extern void release_chain_record(struct decaying_record far *record);
-extern void display_message(char far *message);
+#define display_state_record \
+    (*(struct display_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern int random_below();
+#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
+extern void far * find_record_by_key_8();
+#else
+extern void far * find_record_by_key_8();
+#endif
+extern int unlink_cell_link();
+extern int recycle_node_chain();
+extern int write_message_line();
 
 static char missing_position_message[] = "rda";
 
@@ -37,15 +42,15 @@ int decay_position_record(struct decaying_record far *record)
         return 1;
     if (random_below(20) >= 3) {
         record->amount = record->amount - record->amount / 3;
-        if ((position = find_record(record, 0x47)) == 0) {
-            display_message(missing_position_message);
+        if ((position = find_record_by_key_8(record, 0x47)) == 0) {
+            write_message_line(missing_position_message);
             return 1;
         }
         row = position->amount >> 8;
         column = position->amount & 0xff;
         if (record->amount < 5) {
-            detach_position_record(record, row, column);
-            release_chain_record(record);
+            unlink_cell_link(record, row, column);
+            recycle_node_chain(record);
             display_state_record.cells[row][column].flags |= 1;
             return 1;
         }

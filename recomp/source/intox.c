@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Randomized intoxication/status changes recovered from MAJIK.EXE. */
 
 struct intoxication_status {
@@ -21,59 +22,61 @@ struct intoxication_shared_state {
     struct intoxication_actor far *current_actor;
 };
 
-extern struct intoxication_shared_state far shared_intoxication_state;
-extern int random_below(int upper);
-extern void display_message(char far *message);
-extern int actor_is_visible_from(struct intoxication_actor far *viewer,
-                                 int row, int column);
-extern void start_actor_message(char far *destination, char far *text);
-extern char far *actor_name(struct intoxication_actor far *actor);
-extern void append_actor_message(char far *destination, char far *text);
-extern void refresh_actor_display(struct intoxication_actor far *actor);
+#define shared_intoxication_state \
+    (*(struct intoxication_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern int random_below();
+extern int write_message_line();
+extern int path_reaches_coordinate();
+extern int strcpy();
+extern char far *describe_related_owner();
+extern int strcat();
+extern void process_all_stages(struct intoxication_actor far *actor);
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char intoxication_message_buffer[160];
 char intoxication_prefix[] = "the ";
-char intoxication_seen_suffix[] = " looks unsteady";
-char intoxication_first_message[] = "you feel light-headed";
-char intoxication_second_message[] = "you feel less inhibited";
-char intoxication_third_message[] = "you feel clumsy";
-char intoxication_fourth_message[] = "you feel confused";
+char intoxication_seen_suffix[] = " is stiffening";
+char intoxication_first_message[] = "you are stiffening";
+char intoxication_second_message[] = "you are slower";
+char intoxication_third_message[] = "you are weaker";
+char intoxication_fourth_message[] = "you are less agile";
+#endif
 
 int apply_random_intoxication(struct intoxication_actor far *actor)
 {
     if (random_below(20) < 11) {
         if (shared_intoxication_state.current_actor == actor) {
-            display_message(intoxication_first_message);
-        } else if (actor_is_visible_from(
+            write_message_line(intoxication_first_message);
+        } else if (path_reaches_coordinate(
                        shared_intoxication_state.current_actor,
                        actor->row, actor->column) != 0) {
-            start_actor_message(intoxication_message_buffer,
+            strcpy(intoxication_message_buffer,
                                 intoxication_prefix);
-            append_actor_message(intoxication_message_buffer,
-                                 actor_name(actor));
-            append_actor_message(intoxication_message_buffer,
+            strcat(intoxication_message_buffer,
+                                 describe_related_owner(actor));
+            strcat(intoxication_message_buffer,
                                  intoxication_seen_suffix);
-            display_message(intoxication_message_buffer);
+            write_message_line(intoxication_message_buffer);
         }
 
         if (random_below(20) < 11) {
             if (shared_intoxication_state.current_actor == actor)
-                display_message(intoxication_second_message);
+                write_message_line(intoxication_second_message);
             ++actor->status->intoxication;
         }
         if (random_below(20) < 11) {
             if (shared_intoxication_state.current_actor == actor)
-                display_message(intoxication_third_message);
+                write_message_line(intoxication_third_message);
             --actor->status->first_attribute;
         }
         if (random_below(20) < 11) {
             if (shared_intoxication_state.current_actor == actor)
-                display_message(intoxication_fourth_message);
+                write_message_line(intoxication_fourth_message);
             --actor->status->second_attribute;
         }
 
         if (shared_intoxication_state.current_actor == actor)
-            refresh_actor_display(actor);
+            process_all_stages(actor);
     }
     return 0;
 }

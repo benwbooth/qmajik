@@ -39,26 +39,33 @@ struct inv_variant {
     char unused_09[2];
 };
 
-extern struct inv_variant far * far inv_variant_groups[];
+extern unsigned char nd003a;
+#define inv_variant_groups \
+    ((struct inv_variant far * far *)(&nd003a + 16765U))
+#ifndef QMAJIK_MENU_TRANSLATION_UNIT
 extern int inventory_items_match(struct inv_item far *incoming,
                                  struct inv_item far *existing);
-extern struct inv_record far *find_inventory_record(
-    struct inv_record far *records, unsigned int kind);
-extern struct inv_record far *create_inventory_record(
+#endif
+extern void far *find_record_by_key_8();
+extern struct inv_record far *add_actor_record(
     struct inv_item far *owner, int kind, int first, int amount,
     int second, int third);
-extern void finish_merged_inventory_item(struct inv_item far *item);
-extern void show_inventory_message(char far *message);
-extern void remove_inventory_cell_item(struct inv_item far *item, int kind);
-extern void show_inventory_overflow(int actor_row, int actor_column,
+extern int release_pooled_chain();
+extern int write_message_line(char far *message);
+extern int visit_chained_owner_actions();
+extern void add_object_chain_to_cell(int actor_row, int actor_column,
                                     struct inv_item far *item);
-extern void process_inventory_record(struct inv_item far *item,
-                                     struct inv_record far *record);
+extern int detach_and_free_object_run();
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define inventory_overflow_message ((char near *)&nd005 + 6126)
+#else
 static char inventory_overflow_message[] = "inventory overflow";
+#endif
 
-int insert_inventory_chain(struct inv_actor far *actor,
-                           struct inv_item far *item)
+int insert_inventory_chain(actor, item)
+struct inv_actor far *actor;
+struct inv_item far *item;
 {
     struct inv_item far *tail;
     struct inv_item far *scan;
@@ -86,24 +93,24 @@ int insert_inventory_chain(struct inv_actor far *actor,
                     scan = scan->next;
             }
             else {
-                if ((existing_record = find_inventory_record(
+                if ((existing_record = find_record_by_key_8(
                          scan->records, 10)) == 0) {
-                    if ((source_record = find_inventory_record(
+                    if ((source_record = find_record_by_key_8(
                              item->records, 10)) == 0)
-                        existing_record = create_inventory_record(
+                        existing_record = add_actor_record(
                             scan, 10, 0, 2, 0, 0);
                     else
-                        existing_record = create_inventory_record(
+                        existing_record = add_actor_record(
                             scan, 10, 0, source_record->amount + 1, 0, 0);
                 }
                 else {
-                    if ((source_record = find_inventory_record(
+                    if ((source_record = find_record_by_key_8(
                              item->records, 10)) == 0)
                         existing_record->amount++;
                     else
                         existing_record->amount += source_record->amount;
                 }
-                finish_merged_inventory_item(item);
+                release_pooled_chain(item);
                 goto inventory_finished;
             }
         }
@@ -113,9 +120,9 @@ int insert_inventory_chain(struct inv_actor far *actor,
     scan = actor->items;
     while (scan != 0) {
         if (count > 49) {
-            show_inventory_message(inventory_overflow_message);
-            remove_inventory_cell_item(item, 0x3ee);
-            show_inventory_overflow(actor->row, actor->column, item);
+            write_message_line(inventory_overflow_message);
+            visit_chained_owner_actions(item, 0x3ee);
+            add_object_chain_to_cell(actor->row, actor->column, item);
             return 1;
         }
         while ((scan->flags & 1) != 0 || (scan->flags & 0x10) != 0) {
@@ -132,20 +139,22 @@ int insert_inventory_chain(struct inv_actor far *actor,
         actor->items->previous = tail;
         tail->next = actor->items;
     }
-    remove_inventory_cell_item(item, 0x3ee);
+    visit_chained_owner_actions(item, 0x3ee);
     actor->items = item;
     item->row = 0;
     item->column = 0;
     for (;;) {
-        if ((existing_record = find_inventory_record(
+        if ((existing_record = find_record_by_key_8(
                  item->records, 0x8010)) == 0) {
-            if ((existing_record = find_inventory_record(
+            if ((existing_record = find_record_by_key_8(
                      item->records, 0x8011)) == 0)
                 goto inventory_finished;
         }
-        process_inventory_record(item, existing_record);
+        detach_and_free_object_run(item, existing_record);
     }
 
 inventory_finished:
     return 0;
 }
+
+#undef inv_variant_groups

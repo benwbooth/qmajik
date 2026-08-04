@@ -1,4 +1,8 @@
+#include "gstate.h"
 /* Random directional terrain walk recovered from MAJIK.EXE. */
+
+#ifndef QMAJIK_MAPWALK_COMMON
+#define QMAJIK_MAPWALK_COMMON
 
 struct mapwalk_cell {
     int object_list;
@@ -18,15 +22,21 @@ struct mapwalk_shared_state {
     int level;
 };
 
-extern struct mapwalk_shared_state mapwalk_shared;
-extern void far * far *mapwalk_object_heads;
-extern int mapwalk_random(void);
+extern unsigned char actor_detach_error;
+#define mapwalk_shared \
+    (*(struct mapwalk_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define mapwalk_object_heads \
+    (*(void far * far * far *)&actor_detach_error)
+extern int rand(void);
 extern int mapwalk_random_below(int limit);
-extern int mapwalk_position_blocked(int row, int column,
+extern int adjacent_cell_matches(int row, int column,
                                     int direction, int mode);
-extern void mark_mapwalk_position(int row, int column, int level);
-extern void create_mapwalk_feature(int row, int column, int level);
+extern int set_cell_state();
+extern int populate_terrain_cell();
 
+#endif
+
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int generate_expanding_map_paths(void)
 {
     int outer_limit;
@@ -47,7 +57,7 @@ int generate_expanding_map_paths(void)
     row = 1;
     column = 25;
     if (column > 0 && column < 50)
-        mark_mapwalk_position(row, column, 0);
+        set_cell_state(row, column, 0);
     direction = (mapwalk_random_below(0x12) % 3) * 3;
     run_length = mapwalk_random_below(0x14) / mapwalk_shared.level + 1;
     reflected_direction = 6;
@@ -80,9 +90,9 @@ int generate_expanding_map_paths(void)
 
                 if (mapwalk_random_below(feature_limit) < 2 &&
                     mapwalk_shared.map[row][column].kind != 6)
-                    create_mapwalk_feature(row, column,
+                    populate_terrain_cell(row, column,
                                            mapwalk_shared.level);
-                mark_mapwalk_position(row, column, 0);
+                set_cell_state(row, column, 0);
             }
             outer_counter++;
         }
@@ -99,7 +109,9 @@ int generate_expanding_map_paths(void)
     }
     return 0;
 }
+#endif
 
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 int generate_directional_mapwalk(int direction_mode, int requested_steps)
 {
     int column;
@@ -122,35 +134,35 @@ int generate_directional_mapwalk(int direction_mode, int requested_steps)
 
     switch (direction_mode) {
     case 1:
-        direction = (mapwalk_random() % 4) * 2 + 2;
+        direction = (rand() % 4) * 2 + 2;
         break;
     case 2:
         do {
-        } while ((direction = (mapwalk_random() % 4) * 2 + 1) == 5);
+        } while ((direction = (rand() % 4) * 2 + 1) == 5);
         break;
     case 3:
         do {
-        } while ((direction = mapwalk_random() % 9 + 1) == 5);
+        } while ((direction = rand() % 9 + 1) == 5);
         break;
     }
 
     done = 0;
     while (done == 0) {
-        if (mapwalk_position_blocked(
+        if (adjacent_cell_matches(
                 row + mapwalk_shared.row_delta[direction],
                 column + mapwalk_shared.column_delta[direction],
                 direction, 2) == 1) {
             switch (direction_mode) {
             case 1:
-                direction = (mapwalk_random() % 4) * 2 + 2;
+                direction = (rand() % 4) * 2 + 2;
                 break;
             case 2:
                 do {
-                } while ((direction = (mapwalk_random() % 4) * 2 + 1) == 5);
+                } while ((direction = (rand() % 4) * 2 + 1) == 5);
                 break;
             case 3:
                 do {
-                } while ((direction = mapwalk_random() % 9 + 1) == 5);
+                } while ((direction = rand() % 9 + 1) == 5);
                 break;
             }
 
@@ -159,8 +171,8 @@ int generate_directional_mapwalk(int direction_mode, int requested_steps)
                 failures = 0;
                 do {
                     do {
-                        row = mapwalk_random() % 96 + 2;
-                        column = mapwalk_random() % 46 + 2;
+                        row = rand() % 96 + 2;
+                        column = rand() % 46 + 2;
                     } while (mapwalk_shared.map[row][column].kind != 2);
                 } while (mapwalk_object_heads[
                              mapwalk_shared.map[row][column].object_list] !=
@@ -168,13 +180,13 @@ int generate_directional_mapwalk(int direction_mode, int requested_steps)
 
                 if (requested_steps == 0 &&
                     mapwalk_shared.map[row][column].kind != 6)
-                    create_mapwalk_feature(row, column,
+                    populate_terrain_cell(row, column,
                                            mapwalk_shared.level);
             }
         } else {
             row = mapwalk_shared.row_delta[direction] + row;
             column = mapwalk_shared.column_delta[direction] + column;
-            mark_mapwalk_position(row, column, mapwalk_shared.level);
+            set_cell_state(row, column, mapwalk_shared.level);
 
             if (mapwalk_shared.level < 10)
                 feature_limit = 100;
@@ -184,21 +196,21 @@ int generate_directional_mapwalk(int direction_mode, int requested_steps)
                 feature_limit = 6000;
             if (mapwalk_random_below(feature_limit) < 2 &&
                 mapwalk_shared.map[row][column].kind != 6)
-                create_mapwalk_feature(row, column, mapwalk_shared.level);
+                populate_terrain_cell(row, column, mapwalk_shared.level);
 
-            if (mapwalk_random() % 10 <= 2) {
+            if (rand() % 10 <= 2) {
                 switch (direction_mode) {
                 case 1:
-                    direction = (mapwalk_random() % 4) * 2 + 2;
+                    direction = (rand() % 4) * 2 + 2;
                     break;
                 case 2:
                     do {
                     } while ((direction =
-                                  (mapwalk_random() % 4) * 2 + 1) == 5);
+                                  (rand() % 4) * 2 + 1) == 5);
                     break;
                 case 3:
                     do {
-                    } while ((direction = mapwalk_random() % 9 + 1) == 5);
+                    } while ((direction = rand() % 9 + 1) == 5);
                     break;
                 }
             }
@@ -210,3 +222,4 @@ int generate_directional_mapwalk(int direction_mode, int requested_steps)
     }
     return 0;
 }
+#endif

@@ -1,4 +1,8 @@
+#include "gstate.h"
 /* Actor relocation and display repair recovered from MAJIK.EXE. */
+
+#ifndef QMAJIK_RELOCATE_DECLARATIONS
+#define QMAJIK_RELOCATE_DECLARATIONS
 
 struct relocate_stats {
     char unused_00[0x14];
@@ -26,39 +30,27 @@ struct relocate_cell {
 
 typedef struct relocate_cell relocate_row[50];
 
-extern struct relocate_actor far * far secondary_actor;
-extern struct relocate_actor far * far current_actor;
-extern relocate_row far * far relocate_map;
-extern unsigned char far display_glyph;
-extern int far viewport_row;
-extern int far viewport_column;
-extern long far viewport_dimensions;
-extern int far cell_width;
-extern int far cell_height;
+#define secondary_actor \
+    (*(struct relocate_actor far * far *)(QMAJIK_GAME_DATA_BASE + 309U))
+#define current_actor \
+    (*(struct relocate_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+#define relocate_map \
+    (*(relocate_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
+#define display_glyph \
+    (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + 96U))
+#define viewport_row (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
+#define viewport_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
+#define viewport_dimensions (*(long far *)(QMAJIK_GAME_DATA_BASE + 272U))
+#define cell_width \
+    (*(int far *)((unsigned char far *)&display_mode + 26U))
+#define cell_height \
+    (*(int far *)((unsigned char far *)&display_mode + 50U))
 
-extern void far *find_relocate_record(void far *records, int kind);
-extern void display_relocate_text(char far *message);
-extern int read_relocate_key(void);
-extern void choose_relocate_position(struct relocate_actor far *actor,
-                                     int far *row, int far *column);
-extern int relocate_position_is_open(int row, int column);
-extern void select_relocate_display_mode(int mode);
-extern void remove_relocate_actor(struct relocate_actor far *actor);
-extern void move_relocate_cursor(int row, int column);
-extern int relocate_cell_glyph(int row, int column);
-extern int relocate_cell_is_visible(int row, int column);
-extern void restore_relocate_screen(int left, int top, long dimensions,
-                                    int mode);
-extern void draw_relocate_glyph(int mode, char far *glyph);
+extern void far *find_record_by_key_8(void far *records, int kind);
+extern int read_key_code(void);
+extern void pick_map_target(struct relocate_actor far *actor,
+                            int far *row, int far *column);
 extern int random_below(int upper);
-extern int relocate_abs(int value);
-extern int relocate_position_is_valid(int row, int column);
-extern void add_relocate_actor(int row, int column,
-                               struct relocate_actor far *actor);
-extern int current_actor_has_cell(struct relocate_actor far *actor);
-extern void adjust_relocate_view(int row, int column, int mode, int flags,
-                                 unsigned char glyph);
-extern void refresh_relocate_actor(struct relocate_actor far *actor);
 
 struct relocated_feature {
     char unused_00[0x0d];
@@ -72,12 +64,14 @@ struct relocate_dirty_cell {
 };
 typedef struct relocate_dirty_cell relocate_dirty_row[50];
 
-extern relocate_dirty_row far *relocate_grid2;
-extern void play_relocate_sound(int effect);
-extern void detach_relocated_feature(struct relocated_feature far *feature);
-extern void place_relocated_feature(int row, int column,
-                                    struct relocated_feature far *feature);
+#define relocate_grid2 \
+    (*(relocate_dirty_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
+extern void detach_object_chain(struct relocated_feature far *feature);
+extern int place_map_object();
 
+#endif
+
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int relocate_feature_distant(struct relocated_feature far *feature)
 {
     int old_row;
@@ -87,25 +81,27 @@ int relocate_feature_distant(struct relocated_feature far *feature)
 
     old_row = feature->row;
     old_column = feature->column;
-    play_relocate_sound(0x0d);
-    detach_relocated_feature(feature);
+    play_sound_effect(0x0d);
+    detach_object_chain(feature);
     relocate_grid2[old_row][old_column].flags |= 1;
 
     row = column = -1;
-    while (relocate_abs(row - old_row) < 10 ||
-           relocate_abs(column - old_column) < 10 ||
-           relocate_position_is_valid(row, column) == 0 ||
-           relocate_position_is_open(row, column) == 0) {
+    while (abs(row - old_row) < 10 ||
+           abs(column - old_column) < 10 ||
+           position_in_bounds(row, column) == 0 ||
+           cell_accepts_object(row, column) == 0) {
         row = random_below(0x62) + 1;
         column = random_below(0x30) + 1;
     }
-    place_relocated_feature(row, column, feature);
+    place_map_object(row, column, feature);
     return 0;
 }
+#endif
 
-char relocate_blocked_text[1] = {0};
-char relocate_missing_text[1] = {0};
-char relocate_depart_text[1] = {0};
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
+static char relocate_target_prompt[] = "teleport to where? (hit any key)";
+char relocate_missing_text[] = "sorry...";
+char relocate_depart_text[] = "you teleport away";
 
 int relocate_actor(struct relocate_actor far *actor)
 {
@@ -118,24 +114,24 @@ int relocate_actor(struct relocate_actor far *actor)
     register int old_column;
 
     if (secondary_actor == actor && current_actor == actor &&
-        find_relocate_record(actor->records, 0x8a) != 0) {
-        display_relocate_text(relocate_blocked_text);
-        read_relocate_key();
+        find_record_by_key_8(actor->records, 0x8a) != 0) {
+        write_message_line(relocate_target_prompt);
+        read_key_code();
         row_pointer = &new_row;
         column_pointer = &new_column;
         *row_pointer = actor->row;
         *column_pointer = actor->column;
-        choose_relocate_position(actor, row_pointer, column_pointer);
+        pick_map_target(actor, row_pointer, column_pointer);
         new_row = *row_pointer;
         new_column = *column_pointer;
-        if (relocate_position_is_open(new_row, new_column) == 0) {
+        if (cell_accepts_object(new_row, new_column) == 0) {
             new_row = 0;
             new_column = 0;
-            display_relocate_text(relocate_missing_text);
+            write_message_line(relocate_missing_text);
             goto choose_random_position;
         } else {
-            select_relocate_display_mode(13);
-            remove_relocate_actor(actor);
+            play_sound_effect(13);
+            detach_actor_from_cell(actor);
             goto place_actor;
         }
     }
@@ -143,23 +139,23 @@ int relocate_actor(struct relocate_actor far *actor)
 choose_random_position:
     old_row = actor->row;
     old_column = actor->column;
-    select_relocate_display_mode(13);
-    remove_relocate_actor(actor);
+    play_sound_effect(13);
+    detach_actor_from_cell(actor);
 
     if (current_actor == actor) {
-        move_relocate_cursor((old_row - viewport_row + 1) * cell_width,
+        moveto((old_row - viewport_row + 1) * cell_width,
                              (old_column - viewport_column + 1) *
                                  cell_height);
-        old_glyph = relocate_cell_glyph(old_row, old_column);
-        if (relocate_cell_is_visible(old_row, old_column) != 0) {
-            restore_relocate_screen(
+        old_glyph = map_cell_glyph(old_row, old_column);
+        if (position_is_in_view(old_row, old_column) != 0) {
+            putimage(
                 (old_row - viewport_row + 1) * cell_width,
                 (old_column - viewport_column + 1) * cell_height,
                 viewport_dimensions, 0);
             display_glyph = old_glyph;
-            draw_relocate_glyph(0, (char far *)&display_glyph);
+            draw_game_text(0, (char far *)&display_glyph);
         }
-        display_relocate_text(relocate_depart_text);
+        write_message_line(relocate_depart_text);
         relocate_map[old_row][old_column].glyph = old_glyph;
     }
     relocate_map[old_row][old_column].flags |= 1;
@@ -167,20 +163,21 @@ choose_random_position:
     do {
         new_row = random_below(0x61) + 1;
         new_column = random_below(0x2f) + 1;
-    } while (relocate_abs(new_row - old_row) < 10 ||
-             relocate_abs(new_column - old_column) < 10 ||
-             relocate_position_is_valid(new_row, new_column) == 0 ||
-             relocate_position_is_open(new_row, new_column) == 0);
+    } while (abs(new_row - old_row) < 10 ||
+             abs(new_column - old_column) < 10 ||
+             position_in_bounds(new_row, new_column) == 0 ||
+             cell_accepts_object(new_row, new_column) == 0);
 
 place_actor:
     actor->flags &= 0xfb;
-    add_relocate_actor(new_row, new_column, actor);
+    place_cell_payload(new_row, new_column, actor);
 
     if (current_actor == actor) {
-        if (current_actor_has_cell(current_actor) == 0)
-            adjust_relocate_view(current_actor->row, current_actor->column,
+        if (record_is_in_view(current_actor) == 0)
+            adjust_scrolling_view(current_actor->row, current_actor->column,
                                  0, 4, current_actor->glyph);
-        refresh_relocate_actor(actor);
+        refresh_actor_view_edges(actor);
     }
     return 1;
 }
+#endif

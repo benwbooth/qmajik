@@ -15,14 +15,16 @@ struct gathered_owner {
     struct gathered_item far * far *item_slots;
 };
 
-extern struct gathered_result far *find_owner_result(
+extern struct gathered_result far *take_node_by_key_22(
     int row, int column, struct gathered_owner far *owner);
-extern struct gathered_result far *find_item_result(
+extern struct gathered_result far *take_node_by_key_18(
     int row, int column, struct gathered_item far *item);
 
-int gather_nearby_results(volatile int row, volatile int column,
-                          struct gathered_result far * far *output,
-                          struct gathered_owner far *owner)
+int link_source_record(row, column, output, owner)
+volatile int row;
+volatile int column;
+struct gathered_result far * far *output;
+struct gathered_owner far *owner;
 {
     struct gathered_result far *result;
     struct gathered_item far *item;
@@ -38,7 +40,7 @@ owner_result_body:
             }
             *output = result;
 owner_result_check:
-        result = find_owner_result(row, column, owner);
+        result = take_node_by_key_22(row, column, owner);
         if (result != 0)
             goto owner_result_body;
 
@@ -55,7 +57,7 @@ slot_result_body:
                         }
                         *output = result;
 slot_result_check:
-                    result = find_item_result(row, column, item);
+                    result = take_node_by_key_18(row, column, item);
                     if (result != 0)
                         goto slot_result_body;
                     item = item->next;
@@ -74,7 +76,7 @@ loose_result_body:
                 }
                 *output = result;
 loose_result_check:
-            result = find_item_result(row, column, item);
+            result = take_node_by_key_18(row, column, item);
             if (result != 0)
                 goto loose_result_body;
             item = item->next;

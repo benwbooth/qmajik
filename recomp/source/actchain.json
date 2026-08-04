@@ -20,14 +20,14 @@
           "meaning": "linker-selected reference to _action_callbacks",
           "mz_relocation": true,
           "public_offset": 117,
-          "target_name": "_action_callbacks"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _action_callbacks",
           "mz_relocation": false,
           "public_offset": 124,
-          "target_name": "_action_callbacks"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 28341,

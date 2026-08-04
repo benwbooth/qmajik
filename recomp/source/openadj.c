@@ -1,12 +1,28 @@
+#include "gstate.h"
 /* Three-direction open-cell predicate recovered from MAJIK.EXE. */
 
 extern int far direction_columns[];
 extern int far direction_rows[];
+
+#define direction_columns ((int far *)(QMAJIK_GAME_DATA_BASE + 16U))
+#define direction_rows ((int far *)(QMAJIK_GAME_DATA_BASE + 36U))
+#ifdef QMAJIK_PATH_TRANSLATION_UNIT
+#define cell_is_open has_four_kind_transitions
+#else
 extern int cell_is_open(int row, int column);
+#endif
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#define opposite_directions ((int near *)(QMAJIK_TYPE_BYTES + 6605))
+#else
 int opposite_directions[10] = {0, 9, 8, 7, 6, 5, 4, 3, 2, 1};
+#endif
 
-int has_two_open_directions(int row, int column, int direction)
+int has_two_open_directions(row, column, direction)
+int row;
+int column;
+int direction;
 {
     register int count;
     register int test_direction;

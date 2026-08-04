@@ -128,24 +128,24 @@
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 234,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 238,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _copy_text",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 242,
-          "target_name": "_copy_text"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 218170853,
@@ -156,38 +156,38 @@
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 265,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 269,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_text",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 273,
-          "target_name": "_append_text"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 20239,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 281,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
-          "meaning": "linker-selected reference to _message_buffer",
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 285,
-          "target_name": "_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 122553099,

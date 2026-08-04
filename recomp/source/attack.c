@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor-to-actor attack resolution recovered from MAJIK.EXE. */
 
 struct attack_stats {
@@ -60,31 +61,31 @@ struct attack_effect {
     int amount;
 };
 
-extern struct attack_subtype far * far attack_groups[];
-extern struct attack_actor far * far current_actor;
-extern char far attack_message_buffer[];
+extern unsigned char nd003a;
+#define attack_groups \
+    ((struct attack_subtype far * far *)(&nd003a + 16765U))
+#define current_actor \
+    (*(struct attack_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+extern char far shared_message_buffer[];
+#define attack_message_buffer shared_message_buffer
 
-extern void select_attack_mode(int mode);
-extern void far *find_attack_record(void far *records, int kind);
-extern int calculate_attack_value(struct attack_actor far *actor,
-                                  int kind, int value);
-extern int calculate_equipment_bonus(int first, int second, int third);
-extern int attack_distance(int first_row, int first_column,
-                           int second_row, int second_column);
+extern int add_random_rolls(int first, int second, int third);
+extern int find_visible_actor(int first_row, int first_column,
+                              int second_row, int second_column);
 extern int random_below(int upper);
-extern void copy_attack_text(char far *destination, char far *source);
-extern void append_attack_text(char far *destination, char far *source);
-extern char far *describe_attack_actor(struct attack_actor far *actor);
-extern void display_attack_message(char far *message);
-extern void repair_attack_actor(struct attack_actor far *actor,
-                                int enabled);
-extern int calculate_attack_delay(struct attack_actor far *actor);
+extern int strcpy(char far *destination, char far *source);
+extern int strcat(char far *destination, char far *source);
+extern char far *describe_related_owner(struct attack_actor far *actor);
+extern void write_message_line(char far *message);
+extern void select_record_mode(struct attack_actor far *actor,
+                               int enabled);
+extern int actor_minimum_value(struct attack_actor far *actor);
 
-char attack_message_start[1] = {0};
-char attack_hit_message[1] = {0};
-char attack_miss_message[1] = {0};
-char attack_hidden_target[1] = {0};
-char attack_message_end[1] = {0};
+char attack_message_start[] = "you ";
+char attack_hit_message[] = "hit the ";
+char attack_miss_message[] = "try to hit the ";
+char attack_hidden_target[] = "monster";
+char attack_message_end[] = "!";
 
 int resolve_actor_attack(struct attack_actor far *attacker,
                          struct attack_actor far *target)
@@ -97,14 +98,14 @@ int resolve_actor_attack(struct attack_actor far *attacker,
     register int chance;
     register int value;
 
-    select_attack_mode(4);
+    play_sound_effect(4);
 
-    if (find_attack_record(target->records, 0x4b) != 0 ||
-        find_attack_record(target->records, 0x4a) != 0) {
+    if (find_record_by_key_8(target->records, 0x4b) != 0 ||
+        find_record_by_key_8(target->records, 0x4a) != 0) {
         chance = 91;
     } else {
-        chance = calculate_attack_value(attacker, 0x408,
-                                        attacker->stats->attack);
+        chance = total_actor_effect(attacker, 0x408,
+                                    attacker->stats->attack);
 
         if (attacker->equipment != 0) {
             if (attacker->equipment->primary != 0) {
@@ -113,7 +114,7 @@ int resolve_actor_attack(struct attack_actor far *attacker,
                     (attack_groups[item->group] + item->subtype)->descriptors;
                 descriptor = descriptors + item->variant;
                 if ((descriptor->flags & 0x100) != 0)
-                    chance += calculate_equipment_bonus(
+                    chance += add_random_rolls(
                         descriptor->first, descriptor->second,
                         descriptor->third);
             }
@@ -126,25 +127,25 @@ int resolve_actor_attack(struct attack_actor far *attacker,
                     (attack_groups[item->group] + item->subtype)->descriptors;
                 descriptor = descriptors + item->variant;
                 if ((descriptor->flags & 0x100) != 0)
-                    chance += calculate_equipment_bonus(
+                    chance += add_random_rolls(
                         descriptor->first, descriptor->second,
                         descriptor->third);
             }
         }
 
-        value = calculate_attack_value(attacker, 0x41e,
-                                       attacker->stats->resistance);
+        value = total_actor_effect(attacker, 0x41e,
+                                   attacker->stats->resistance);
         chance += value;
-        value = calculate_attack_value(target, 0x41e,
-                                       target->stats->resistance);
+        value = total_actor_effect(target, 0x41e,
+                                   target->stats->resistance);
         chance -= value;
-        chance += calculate_attack_value(target, 0x411, 0);
+        chance += total_actor_effect(target, 0x411, 0);
 
-        if (attack_distance(target->row, target->column,
-                            attacker->row, attacker->column) == 0)
+        if (find_visible_actor(target->row, target->column,
+                               attacker->row, attacker->column) == 0)
             chance += 20;
 
-        if ((effect = find_attack_record(target->records, 0x8f)) != 0)
+        if ((effect = find_record_by_key_8(target->records, 0x8f)) != 0)
             chance -= effect->amount;
         if ((target->state_flags & 0x10) != 0)
             chance -= 10;
@@ -159,25 +160,24 @@ int resolve_actor_attack(struct attack_actor far *attacker,
         result = 0;
 
     if (current_actor == attacker) {
-        copy_attack_text(attack_message_buffer, attack_message_start);
+        strcpy(attack_message_buffer, attack_message_start);
         if (result != 0)
-            append_attack_text(attack_message_buffer, attack_hit_message);
+            strcat(attack_message_buffer, attack_hit_message);
         else
-            append_attack_text(attack_message_buffer, attack_miss_message);
+            strcat(attack_message_buffer, attack_miss_message);
 
-        if (attack_distance(current_actor->row, current_actor->column,
-                            target->row, target->column) != 0)
-            append_attack_text(attack_message_buffer,
-                               describe_attack_actor(target));
+        if (find_visible_actor(current_actor->row, current_actor->column,
+                               target->row, target->column) != 0)
+            strcat(attack_message_buffer,
+                   describe_related_owner(target));
         else
-            append_attack_text(attack_message_buffer,
-                               attack_hidden_target);
-        append_attack_text(attack_message_buffer, attack_message_end);
-        display_attack_message(attack_message_buffer);
+            strcat(attack_message_buffer, attack_hidden_target);
+        strcat(attack_message_buffer, attack_message_end);
+        write_message_line(attack_message_buffer);
 
         if ((target->flags & 2) != 0) {
-            repair_attack_actor(target, 1);
-            target->turn += calculate_attack_delay(target) / 2 + 1;
+            select_record_mode(target, 1);
+            target->turn += actor_minimum_value(target) / 2 + 1;
         }
     }
     target->target = attacker;

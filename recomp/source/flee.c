@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor fleeing update recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -18,30 +19,33 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char flee_message_buffer[160];
+#endif
 extern int try_actor_direction_fallbacks(struct actor_record far *actor,
                                          int direction);
-extern int random_below(int upper);
-extern void display_message(char far *message);
-extern long coordinates_differ(int first_row, int first_column,
-                               int second_row, int second_column);
-extern void start_actor_message(char far *buffer, char far *fragment);
-extern void append_actor_message(char far *buffer, char far *fragment);
-extern char far *actor_name(struct actor_record far *actor);
-extern void remove_actor_effect(struct actor_record far *actor,
-                                struct action_record far *action);
-extern int actor_has_active_move(struct actor_record far *actor);
-extern int mark_adjacent_cell(int row, int column, int direction, int mode,
-                              unsigned char variant);
-extern void redraw_current_actor(struct actor_record far *actor);
+extern int random_below();
+extern int write_message_line();
+extern long find_visible_actor();
+extern int strcpy();
+extern int strcat();
+extern char far *describe_related_owner();
+extern int remove_actor_effect_chain();
+extern int record_is_in_view();
+extern int adjust_scrolling_view(int row, int column, int direction,
+                                 int mode, unsigned char variant);
+extern int refresh_actor_view_edges();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 static char regained_control_message[] =
     "you are more in control of your feet";
 static char actor_prefix[] = "the ";
 static char actor_regained_control_suffix[] =
     " has regained control over it's feet";
 static char still_running_message[] = "you are still running away";
+#endif
 
 int update_actor_fleeing(struct actor_record far *actor,
                          struct action_record far *action)
@@ -49,24 +53,24 @@ int update_actor_fleeing(struct actor_record far *actor,
     try_actor_direction_fallbacks(actor, action->direction);
     if (random_below(10) < 4) {
         if (shared_actor_state.current_actor == actor) {
-            display_message(regained_control_message);
-        } else if (coordinates_differ(
+            write_message_line(regained_control_message);
+        } else if (find_visible_actor(
                        shared_actor_state.current_actor->row,
                        shared_actor_state.current_actor->column,
                        actor->row, actor->column) != 0) {
-            start_actor_message(flee_message_buffer, actor_prefix);
-            append_actor_message(flee_message_buffer, actor_name(actor));
-            append_actor_message(flee_message_buffer,
+            strcpy(flee_message_buffer, actor_prefix);
+            strcat(flee_message_buffer, describe_related_owner(actor));
+            strcat(flee_message_buffer,
                                  actor_regained_control_suffix);
-            display_message(flee_message_buffer);
+            write_message_line(flee_message_buffer);
         }
-        remove_actor_effect(actor, action);
+        remove_actor_effect_chain(actor, action);
     } else if (shared_actor_state.current_actor == actor) {
-        if (actor_has_active_move(shared_actor_state.current_actor) == 0)
-            mark_adjacent_cell(actor->row, actor->column,
+        if (record_is_in_view(shared_actor_state.current_actor) == 0)
+            adjust_scrolling_view(actor->row, actor->column,
                                action->direction, 4, actor->variant);
-        redraw_current_actor(actor);
-        display_message(still_running_message);
+        refresh_actor_view_edges(actor);
+        write_message_line(still_running_message);
     }
     return 1;
 }

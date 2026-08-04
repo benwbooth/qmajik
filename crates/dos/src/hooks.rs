@@ -27,6 +27,13 @@ enum Ran {
     Overran,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PortResult {
+    Returned,
+    Waiting,
+    Exited(u8),
+}
+
 /// A hook: the port that stands in for the original at this address.
 pub struct Hook {
     pub function: PortedFunction,
@@ -163,6 +170,8 @@ struct PortView<'a> {
     /// Set when the port asked to leave through the graphics dispatcher's
     /// frame rather than by returning.
     frame_exit: bool,
+    /// Set when the port ended the DOS process instead of returning.
+    exit_code: Option<u8>,
 }
 
 impl PortMachine for PortView<'_> {
@@ -324,6 +333,52 @@ impl PortMachine for PortView<'_> {
         self.machine.call_far(segment, offset);
         self.machine.cpu.seg[3] = restore;
     }
+    fn call_through_on_stack(
+        &mut self,
+        target: Ref,
+        data: Ref,
+        stack: Ref,
+        frame_bytes: u16,
+        return_site: Ref,
+    ) {
+        let (target_segment, target_offset) = split_ref(target);
+        let (data_segment, _) = split_ref(data);
+        let (stack_segment, stack_top) = split_ref(stack);
+        let (return_segment, return_offset) = split_ref(return_site);
+        let restore_ds = self.machine.cpu.seg[3];
+        let restore_ss = self.machine.cpu.seg[2];
+        let restore_sp = self.machine.cpu.gpr[4];
+
+        let saved_sp = restore_sp.wrapping_sub(frame_bytes);
+        let saved_sp_slot = stack_top.wrapping_sub(2);
+        let saved_ss_slot = saved_sp_slot.wrapping_sub(2);
+        self.machine
+            .mem
+            .write16(x86::linear(stack_segment, saved_sp_slot), saved_sp);
+        self.machine
+            .mem
+            .write16(x86::linear(stack_segment, saved_ss_slot), restore_ss);
+
+        self.machine.cpu.seg[3] = data_segment;
+        self.machine.cpu.seg[2] = stack_segment;
+        self.machine.cpu.gpr[4] = saved_ss_slot;
+        self.machine.call_far(target_segment, target_offset);
+
+        // call_far uses FFFF:FFFF as its private return sentinel. Replace its
+        // now-dead words with the linked original's real far return address.
+        let return_ip_slot = saved_ss_slot.wrapping_sub(4);
+        self.machine
+            .mem
+            .write16(x86::linear(stack_segment, return_ip_slot), return_offset);
+        self.machine.mem.write16(
+            x86::linear(stack_segment, return_ip_slot.wrapping_add(2)),
+            return_segment,
+        );
+
+        self.machine.cpu.seg[2] = restore_ss;
+        self.machine.cpu.gpr[4] = restore_sp;
+        self.machine.cpu.seg[3] = restore_ds;
+    }
     fn set_buffer(&mut self, value: Ref) {
         let (segment, offset) = split_ref(value);
         self.machine.cpu.seg[0] = segment;
@@ -333,10 +388,16 @@ impl PortMachine for PortView<'_> {
         self.machine.last_port_cost = Some(instructions);
     }
     fn state(&mut self) -> &mut Vec<u16> {
-        self.machine.port_scratch.entry(self.image_offset).or_default()
+        self.machine
+            .port_scratch
+            .entry(self.image_offset)
+            .or_default()
     }
     fn exit_driver_frame(&mut self) {
         self.frame_exit = true;
+    }
+    fn terminate(&mut self, code: u16) {
+        self.exit_code = Some(code as u8);
     }
     fn buffer(&self) -> Ref {
         pack_ref(self.machine.cpu.seg[0], self.machine.cpu.gpr[3])
@@ -405,11 +466,14 @@ impl PortMachine for PortView<'_> {
     fn scratch(&mut self, bytes: u16) -> Ref {
         // Far enough below the stack pointer that nothing the call itself
         // pushes can reach it, and inside the region the comparison treats as
-        // dead.
+        // dead. A very low stack pointer cannot afford the usual clearance;
+        // saturate within the current 64K stack block rather than wrapping the
+        // temporary to its high end, which would turn dead stack storage into
+        // an observable write above the live frame.
         const CLEARANCE: u16 = 256;
-        let at = self.machine.cpu.gpr[4]
-            .wrapping_sub(CLEARANCE)
-            .wrapping_sub(bytes);
+        let sp = self.machine.cpu.gpr[4];
+        let clearance = CLEARANCE.min(sp.saturating_sub(bytes));
+        let at = sp.saturating_sub(clearance).saturating_sub(bytes);
         pack_ref(self.machine.cpu.seg[2], at)
     }
     fn block_at(&self, at: u32) -> Ref {
@@ -497,9 +561,8 @@ impl Machine {
     /// Run the port in place of the original and return from the call.
     /// Run the port in place of the original.
     ///
-    /// Answers whether it asked to be called again instead of returning, which
-    /// is how a port that needs to wait for input says so.
-    pub fn run_port(&mut self, hook: &Hook) -> bool {
+    /// Answers whether it returned, waited, or ended the DOS process.
+    pub(crate) fn run_port_result(&mut self, hook: &Hook) -> PortResult {
         let far = hook.function.far;
         let entry_cs = self.cpu.seg[1];
         let mut view = PortView {
@@ -508,11 +571,13 @@ impl Machine {
             far,
             waiting: false,
             frame_exit: false,
+            exit_code: None,
         };
         (hook.function.run)(&mut view);
         let waiting = view.waiting;
         let frame_exit = view.frame_exit;
-        if !waiting {
+        let exit_code = view.exit_code;
+        if !waiting && exit_code.is_none() {
             if frame_exit {
                 self.return_through_driver_frame();
             } else {
@@ -529,7 +594,22 @@ impl Machine {
                 self.cpu.gpr[4] = self.cpu.gpr[4].wrapping_add(hook.function.pops);
             }
         }
-        waiting
+        if let Some(code) = exit_code {
+            PortResult::Exited(code)
+        } else if waiting {
+            PortResult::Waiting
+        } else {
+            PortResult::Returned
+        }
+    }
+
+    /// Run a port directly, preserving the original public helper's answer:
+    /// true only when it is waiting for input.
+    ///
+    /// The machine's normal step path uses the richer internal result so a
+    /// terminating port can surface `Stop::Exited`.
+    pub fn run_port(&mut self, hook: &Hook) -> bool {
+        self.run_port_result(hook) == PortResult::Waiting
     }
 
     /// One line describing the call, for the log.
@@ -685,7 +765,7 @@ impl Machine {
         // reported as uncomparable rather than compared.
         if crate::shims::NEVER_RETURNS.contains(&hook.function.image_offset) {
             self.last_port_cost = None;
-            self.run_port(hook);
+            let _ = self.run_port_result(hook);
             // Charge the clock exactly as Port mode would, or the verify
             // run's timeline drifts from the played one by this call's whole
             // cost and every comparison afterwards happens in a different
@@ -752,7 +832,7 @@ impl Machine {
         self.dos = dos_before;
         self.cpu = entry_cpu;
         self.mem.begin_journal();
-        self.run_port(hook);
+        let _ = self.run_port_result(hook);
         let port_cpu = self.cpu.clone();
         let port_writes = self.mem.take_journal();
 

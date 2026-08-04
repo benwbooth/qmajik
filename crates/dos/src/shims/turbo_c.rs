@@ -966,7 +966,10 @@ pub fn read_folding_newlines_abi(m: &mut dyn Machine) {
     let read_target = m.ref_within(READ_HANDLE_BLOCK, READ_HANDLE_OFFSET);
     loop {
         cost += CALL_READ;
-        let n = m.call_with(read_target, &[handle, raw as u16, (raw >> 16) as u16, count]);
+        let n = m.call_with(
+            read_target,
+            &[handle, raw as u16, (raw >> 16) as u16, count],
+        );
         // Nothing, or a failure: answered as it stands, untranslated.
         if n.wrapping_add(1) < 2 {
             m.set_reg(Reg::Ax, n);
@@ -1013,10 +1016,7 @@ pub fn read_folding_newlines_abi(m: &mut dyn Machine) {
                     cost += TRAILING_CR;
                     let partner = m.scratch(1);
                     let praw = partner.raw();
-                    m.call_with(
-                        read_target,
-                        &[handle, praw as u16, (praw >> 16) as u16, 1],
-                    );
+                    m.call_with(read_target, &[handle, praw as u16, (praw >> 16) as u16, 1]);
                     let fetched = m.read8(m.bytes_of(partner));
                     m.write8(m.bytes_of(m.ref_plus(buffer, kept)), fetched);
                     kept = kept.wrapping_add(1);

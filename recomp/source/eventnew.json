@@ -26,9 +26,9 @@
         {"public_offset": 36, "executable_value_le": 293, "mz_relocation": false, "meaning": "event free-list segment-word update"},
         {"public_offset": 40, "executable_value_le": 291, "mz_relocation": false, "meaning": "event free-list offset-word update"},
         {"public_offset": 53, "executable_value_le": 254, "mz_relocation": false, "meaning": "event free-count offset"},
-        {"public_offset": 62, "executable_value_le": 465310771, "mz_relocation": true, "target_name": "_allocate_memory", "meaning": "far heap-allocation call"},
+        {"public_offset": 62, "executable_value_le": 465310771, "mz_relocation": true, "target_name": "_allocate_from_pool", "meaning": "far heap-allocation call"},
         {"public_offset": 79, "executable_value_le": 1121, "mz_relocation": false, "meaning": "allocation-failure message offset"},
-        {"public_offset": 83, "executable_value_le": 122553886, "mz_relocation": true, "target_name": "_allocation_failure", "meaning": "far allocation-failure call"}
+        {"public_offset": 83, "executable_value_le": 122553886, "mz_relocation": true, "target_name": "_report_cell_group_failure", "meaning": "far allocation-failure call"}
       ]
     }
   ]

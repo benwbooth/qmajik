@@ -24,10 +24,10 @@
         },
         {
           "executable_value_le": 183836237,
-          "meaning": "linker-selected reference to _move_effect406_source",
+          "meaning": "linker-selected reference to _place_map_object",
           "mz_relocation": true,
           "public_offset": 135,
-          "target_name": "_move_effect406_source"
+          "target_name": "_place_map_object"
         },
         {
           "executable_value_le": 188406,
@@ -38,52 +38,52 @@
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _random_effect406_below",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 184,
-          "target_name": "_random_effect406_below"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _random_effect406_below",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 211,
-          "target_name": "_random_effect406_below"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _random_effect406_below",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 257,
-          "target_name": "_random_effect406_below"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 218173818,
-          "meaning": "linker-selected reference to _create_effect406_record",
+          "meaning": "linker-selected reference to _add_actor_record",
           "mz_relocation": true,
           "public_offset": 317,
-          "target_name": "_create_effect406_record"
+          "target_name": "_add_actor_record"
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_effect406_marker",
+          "meaning": "linker-selected reference to _create_word_record",
           "mz_relocation": true,
           "public_offset": 360,
-          "target_name": "_create_effect406_marker"
+          "target_name": "_create_word_record"
         },
         {
           "executable_value_le": 565379531,
-          "meaning": "linker-selected reference to _attach_effect406_marker",
+          "meaning": "linker-selected reference to _insert_node_after",
           "mz_relocation": true,
           "public_offset": 382,
-          "target_name": "_attach_effect406_marker"
+          "target_name": "_insert_node_after"
         },
         {
           "executable_value_le": 793849655,
-          "meaning": "linker-selected reference to _apply_effect406_record",
+          "meaning": "linker-selected reference to _projectile_fly_to_target",
           "mz_relocation": true,
           "public_offset": 402,
-          "target_name": "_apply_effect406_record"
+          "target_name": "_projectile_fly_to_target"
         }
       ],
       "image_offset": 188851,

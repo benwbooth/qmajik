@@ -27,16 +27,17 @@ struct object_record {
     struct detail_record far *details;
 };
 
-extern struct object_record far *allocate_object_record(void);
-extern struct detail_record far *allocate_detail_record(void);
+extern struct object_record far *allocate_record_24(void);
+extern struct detail_record far *allocate_common_node(void);
 
-struct object_record far *clone_object_record(struct object_record far *source)
+void far *clone_object_record(source)
+struct object_record far *source;
 {
     struct object_record far *copy;
     struct detail_record far *source_detail;
     struct detail_record far *copy_detail;
 
-    copy = allocate_object_record();
+    copy = allocate_record_24();
     copy->previous = 0;
     copy->next = 0;
     copy->value_08 = source->value_08;
@@ -52,7 +53,7 @@ struct object_record far *clone_object_record(struct object_record far *source)
 
     source_detail = source->details;
     while (source_detail != 0) {
-        copy_detail = allocate_detail_record();
+        copy_detail = allocate_common_node();
         copy_detail->previous = copy->details;
         if (copy->details != 0)
             copy_detail->previous->next = copy_detail;

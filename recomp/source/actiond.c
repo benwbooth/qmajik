@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* D drop-item action recovered from MAJIK.EXE. */
 
 struct drop_record {
@@ -67,42 +68,53 @@ struct drop_definition {
     char unused_0009[2];
 };
 
-extern struct drop_shared_state special_shared;
-extern struct drop_item far * far *special_object_lists;
-extern struct drop_definition far * far definition_groups[];
-extern char far message_buffer[];
+extern unsigned char nd003a;
+extern unsigned char actor_detach_error;
+extern char far shared_message_buffer[];
+#define special_shared \
+    (*(struct drop_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define definition_groups \
+    ((struct drop_definition far * far *)(&nd003a + 16765U))
+#define special_object_lists \
+    (*(struct drop_item far * far * near *)&actor_detach_error)
+#define message_buffer shared_message_buffer
 
 extern int clear_screen_entries(void);
-extern struct drop_item far *notify_matching_items(
-    struct drop_actor far *actor, unsigned int primary_mask,
-    unsigned int secondary_mask);
+extern void far *notify_matching_items();
 extern int write_message_line(char far *message);
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
-extern char far *format_item_display_name(struct drop_item far *item);
-extern int format_message(char far *destination, char far *format, ...);
-extern int read_text_value(char far *buffer);
-extern int parse_text_value(char far *buffer);
-extern unsigned int read_key_code(void);
-extern struct drop_record far *find_record_by_key_8(
-    struct drop_record far *records, int kind);
+extern int strcpy();
+extern int strcat();
+extern char far *format_item_display_name();
+extern int sprintf(char far *destination, char far *format, ...);
+extern int read_text_input(char far *buffer);
+extern int atol(char far *buffer);
+extern int read_key_code();
+extern void far *find_record_by_key_8();
 extern int random_below(int upper);
-extern int total_actor_effect(struct drop_actor far *actor,
-                              int kind, int value);
-extern int place_current_linked_target(struct drop_actor far *actor);
-extern int unlink_actor_node(struct drop_actor far *actor,
-                             struct drop_item far *item);
-extern struct drop_item far *clone_object_record(
-    struct drop_item far *item);
-extern int remove_amount_record(struct drop_item far *item,
-                                struct drop_record far *record);
-extern int visit_chained_owner_actions(struct drop_item far *item,
-                                       int wanted_kind);
-extern int place_item_on_map(int row, int column,
+extern int total_actor_effect();
+extern int place_current_linked_target();
+extern int unlink_actor_node();
+extern void far *clone_object_record();
+extern int detach_and_free_object_run();
+extern int visit_chained_owner_actions();
+extern int place_map_object(int row, int column,
                              struct drop_item far *item);
 extern int play_sound_effect(int effect);
-extern int actor_minimum_value(struct drop_actor far *actor);
+extern int actor_minimum_value();
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define drop_remove_first ((char near *)&nd005 + 6097)
+#define drop_remove_suffix ((char near *)&nd005 + 6119)
+#define drop_no_hands ((char near *)&nd005 + 6176)
+#define drop_nothing ((char near *)&nd005 + 6219)
+#define drop_amount_prompt ((char near *)&nd005 + 6235)
+#define drop_container_prefix ((char near *)&nd005 + 6255)
+#define drop_container_join ((char near *)&nd005 + 6261)
+#define drop_container_suffix ((char near *)&nd005 + 6269)
+#define drop_prefix ((char near *)&nd005 + 6284)
+#define drop_put_prefix ((char near *)&nd005 + 4742)
+#define drop_twitch ((char near *)&nd005 + 5474)
+#else
 static char drop_remove_first[] = "You must take off the";
 static char drop_remove_suffix[] = " first";
 static char drop_no_hands[] =
@@ -115,6 +127,7 @@ static char drop_container_suffix[] = " (y/n/<ESC>)? ";
 static char drop_prefix[] = "you dropped";
 static char drop_put_prefix[] = "You put the";
 static char drop_twitch[] = "your hands twitch";
+#endif
 
 int action_d(struct drop_actor far *actor)
 {
@@ -140,9 +153,9 @@ int action_d(struct drop_actor far *actor)
 
     if (actor->hands->secondary == selected &&
         actor->hands->paired == selected) {
-        copy_text(message_buffer, drop_remove_first);
-        append_text(message_buffer, format_item_display_name(selected));
-        append_text(message_buffer, drop_remove_suffix);
+        strcpy(message_buffer, drop_remove_first);
+        strcat(message_buffer, format_item_display_name(selected));
+        strcat(message_buffer, drop_remove_suffix);
         write_message_line(message_buffer);
         goto failed;
     }
@@ -152,11 +165,11 @@ int action_d(struct drop_actor far *actor)
              selected->records, 10)) != 0 &&
         amount_record->amount > 1) {
         write_message_line(format_item_display_name(selected));
-        format_message(message_buffer, drop_amount_prompt,
+        sprintf(message_buffer, drop_amount_prompt,
                        amount_record->amount);
         write_message_line(message_buffer);
-        read_text_value(input);
-        amount = parse_text_value(input);
+        read_text_input(input);
+        amount = atol(input);
         if (amount == 0)
             goto nothing_dropped;
     }
@@ -175,9 +188,9 @@ scan_body:
     if (find_record_by_key_8(ground_item->records, 0x53) == 0)
         goto advance_one;
 
-    copy_text(message_buffer, drop_container_prefix);
-    append_text(message_buffer, format_item_display_name(ground_item));
-    append_text(message_buffer, drop_container_suffix);
+    strcpy(message_buffer, drop_container_prefix);
+    strcat(message_buffer, format_item_display_name(ground_item));
+    strcat(message_buffer, drop_container_suffix);
     key = 0;
     while (key != 0x1b && key != 'n' && key != 'y') {
         write_message_line(message_buffer);
@@ -256,7 +269,7 @@ scan_done:
             if (amount > 1)
                 amount_record->amount = amount;
             else
-                remove_amount_record(copy, amount_record);
+                detach_and_free_object_run(copy, amount_record);
         }
         selected = copy;
         goto place_result;
@@ -277,7 +290,7 @@ held_item:
             if (amount > 1)
                 amount_record->amount = amount;
             else
-                remove_amount_record(copy, amount_record);
+                detach_and_free_object_run(copy, amount_record);
         }
         selected = copy;
         goto detach_complete;
@@ -301,15 +314,15 @@ place_result:
             ground_item->next->previous = selected;
         ground_item->next = selected;
         selected->previous = ground_item;
-        copy_text(message_buffer, drop_put_prefix);
-        append_text(message_buffer, format_item_display_name(selected));
-        append_text(message_buffer, drop_container_join);
-        append_text(message_buffer,
+        strcpy(message_buffer, drop_put_prefix);
+        strcat(message_buffer, format_item_display_name(selected));
+        strcat(message_buffer, drop_container_join);
+        strcat(message_buffer,
                     format_item_display_name(ground_item));
     } else {
-        place_item_on_map(actor->row, actor->column, selected);
-        copy_text(message_buffer, drop_prefix);
-        append_text(message_buffer, format_item_display_name(selected));
+        place_map_object(actor->row, actor->column, selected);
+        strcpy(message_buffer, drop_prefix);
+        strcat(message_buffer, format_item_display_name(selected));
     }
     play_sound_effect(0);
     write_message_line(message_buffer);
@@ -318,3 +331,8 @@ succeeded:
     actor->action_count += actor_minimum_value(actor);
     return 1;
 }
+
+#undef message_buffer
+#undef special_object_lists
+#undef definition_groups
+#undef special_shared

@@ -17,38 +17,38 @@
         },
         {
           "executable_value_le": 16558,
-          "meaning": "linker-selected reference to _definition_groups",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": true,
           "public_offset": 54,
-          "target_name": "_definition_groups"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 16775,
-          "meaning": "linker-selected reference to _definition_groups",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": false,
           "public_offset": 61,
-          "target_name": "_definition_groups"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 10384,
-          "meaning": "linker-selected reference to _special_definition",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": false,
           "public_offset": 92,
-          "target_name": "_special_definition"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 16558,
-          "meaning": "linker-selected reference to _special_definition",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": true,
           "public_offset": 95,
-          "target_name": "_special_definition"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 310051019,
-          "meaning": "linker-selected reference to _mark_linked_item",
+          "meaning": "linker-selected reference to _add_text_list_entry",
           "mz_relocation": true,
           "public_offset": 124,
-          "target_name": "_mark_linked_item"
+          "target_name": "_add_text_list_entry"
         }
       ],
       "image_offset": 94749,

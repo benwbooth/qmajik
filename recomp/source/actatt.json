@@ -17,10 +17,10 @@
         },
         {
           "executable_value_le": 565379321,
-          "meaning": "linker-selected reference to _create_attachment_record",
+          "meaning": "linker-selected reference to _create_word_record",
           "mz_relocation": true,
           "public_offset": 48,
-          "target_name": "_create_attachment_record"
+          "target_name": "_create_word_record"
         },
         {
           "executable_value_le": 195637,
@@ -31,10 +31,10 @@
         },
         {
           "executable_value_le": 863962983,
-          "meaning": "linker-selected reference to _finish_attachment_record",
+          "meaning": "linker-selected reference to _recycle_node_chain",
           "mz_relocation": true,
           "public_offset": 83,
-          "target_name": "_finish_attachment_record"
+          "target_name": "_recycle_node_chain"
         }
       ],
       "image_offset": 197998,

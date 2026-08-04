@@ -69,8 +69,12 @@ pub struct SourceUnitDeclaration {
     pub link_object: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub compiler_flags: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub compiler_flags_override_verification: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub image_offsets: Vec<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub data_image_offsets: Vec<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification_manifest: Option<PathBuf>,
 }
@@ -85,9 +89,13 @@ fn select_source_compiler_flags(
     unit_flags: &[String],
     verification_flags: &[String],
     default_flags: &[String],
+    allow_verification_override: bool,
 ) -> Result<Vec<String>, String> {
     if !unit_flags.is_empty() {
-        if !verification_flags.is_empty() && unit_flags != verification_flags {
+        if !allow_verification_override
+            && !verification_flags.is_empty()
+            && unit_flags != verification_flags
+        {
             return Err(format!(
                 "source-unit compiler flags {:?} disagree with byte-verification flags {:?}",
                 unit_flags, verification_flags
@@ -104,6 +112,7 @@ fn select_source_compiler_flags(
 pub fn effective_source_compiler_flags(
     unit: &SourceUnitDeclaration,
     default_flags: &[String],
+    source_flag_extensions: &BTreeMap<PathBuf, Vec<String>>,
 ) -> Result<Vec<String>, String> {
     let verification_flags = if let Some(path) = &unit.verification_manifest {
         let manifest: VerificationCompilerFlags = serde_json::from_slice(
@@ -114,8 +123,21 @@ pub fn effective_source_compiler_flags(
     } else {
         Vec::new()
     };
-    select_source_compiler_flags(&unit.compiler_flags, &verification_flags, default_flags)
-        .map_err(|error| format!("{}: {error}", unit.source.display()))
+    let mut flags = select_source_compiler_flags(
+        &unit.compiler_flags,
+        &verification_flags,
+        default_flags,
+        unit.compiler_flags_override_verification,
+    )
+    .map_err(|error| format!("{}: {error}", unit.source.display()))?;
+    if let Some(extensions) = source_flag_extensions.get(&unit.source) {
+        for extension in extensions {
+            if !flags.contains(extension) {
+                flags.push(extension.clone());
+            }
+        }
+    }
+    Ok(flags)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
@@ -123,6 +145,13 @@ pub struct ModuleBaseOverride {
     pub input: PathBuf,
     pub module: String,
     pub image_base: usize,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
+pub struct NativeDataCompilerRange {
+    pub image_offset: usize,
+    pub bytes: usize,
+    pub reason: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -140,6 +169,10 @@ pub struct ProgramCensusManifest {
     pub callgraph: PathBuf,
     pub code_image_end: usize,
     #[serde(default)]
+    pub historical_data_segment_bases: Vec<usize>,
+    #[serde(default)]
+    pub native_data_compiler_ranges: Vec<NativeDataCompilerRange>,
+    #[serde(default)]
     pub libraries: Vec<PathBuf>,
     #[serde(default)]
     pub objects: Vec<PathBuf>,
@@ -149,6 +182,8 @@ pub struct ProgramCensusManifest {
     pub source_units: Vec<SourceUnitDeclaration>,
     #[serde(default)]
     pub source_compile_flags: Vec<String>,
+    #[serde(default)]
+    pub source_compile_flag_extensions: BTreeMap<PathBuf, Vec<String>>,
     #[serde(default)]
     pub required_entrypoints: Vec<RequiredEntrypoint>,
 }
@@ -749,7 +784,7 @@ mod tests {
         let defaults = vec!["-mh".into(), "-O".into(), "-Z".into()];
         let verified = vec!["-mh".into(), "-O".into(), "-Z".into(), "-k".into()];
         assert_eq!(
-            select_source_compiler_flags(&[], &verified, &defaults).unwrap(),
+            select_source_compiler_flags(&[], &verified, &defaults, false).unwrap(),
             verified
         );
     }
@@ -758,7 +793,17 @@ mod tests {
     fn conflicting_explicit_and_verification_flags_are_rejected() {
         let explicit = vec!["-mh".into(), "-O".into()];
         let verified = vec!["-mh".into(), "-O".into(), "-k".into()];
-        let error = select_source_compiler_flags(&explicit, &verified, &[]).unwrap_err();
+        let error = select_source_compiler_flags(&explicit, &verified, &[], false).unwrap_err();
         assert!(error.contains("disagree"));
+    }
+
+    #[test]
+    fn historical_translation_unit_flags_can_override_formulation_flags() {
+        let explicit = vec!["-mh".into(), "-O".into(), "-Z".into(), "-k".into()];
+        let verified = vec!["-mh".into(), "-O".into(), "-Z".into()];
+        assert_eq!(
+            select_source_compiler_flags(&explicit, &verified, &[], true).unwrap(),
+            explicit
+        );
     }
 }

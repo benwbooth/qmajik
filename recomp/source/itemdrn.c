@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Item-gated actor vitality drain recovered from MAJIK.EXE. */
 
 struct actor_status {
@@ -5,40 +6,39 @@ struct actor_status {
     int vitality;
 };
 
-struct actor_record {
+struct item_drain_actor {
     char unused_00[8];
     void far *items;
     char unused_0c[8];
     struct actor_status far *status;
 };
 
-struct effect_record {
+struct item_drain_effect {
     char unused_00[8];
     int kind;
 };
 
-struct shared_actor_state_record {
+struct item_drain_shared_state {
     char unused_0000[0x135];
-    struct actor_record far *focus;
+    struct item_drain_actor far *focus;
     char unused_0139[10];
-    struct actor_record far *current_actor;
+    struct item_drain_actor far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
+#define item_drain_shared \
+    (*(struct item_drain_shared_state *)QMAJIK_GAME_DATA_BASE)
 extern char far shared_message_buffer[];
-extern void far *find_record(void far *records, int kind);
-extern void begin_item_message(char far *destination, char far *prefix);
-extern char far *far_string_append(char far *destination, char far *source);
-extern void display_message(char far *message);
-extern void remove_actor(struct actor_record far *actor);
+#define shared_message_buffer shared_message_buffer
+extern void far *find_record_by_key_8(void far *records, int kind);
+extern int strcat();
 
-char item_drain_prefix[] = "the item is ";
-char item_drain_first[] = "draining you";
-char item_drain_second[] = "consuming you";
-char item_drain_death[] = "you collapse";
+char item_drain_prefix[] = "the monster screams in rage at the ";
+char item_drain_first[] = "holyness";
+char item_drain_second[] = "unholyness";
+char item_drain_death[] = "it is banished!";
 
-int apply_item_vitality_drain(struct actor_record far *actor,
-                              struct effect_record far *effect)
+int apply_item_vitality_drain(struct item_drain_actor far *actor,
+                              struct item_drain_effect far *effect)
 {
     register int item_kind;
 
@@ -47,19 +47,19 @@ int apply_item_vitality_drain(struct actor_record far *actor,
     else
         item_kind = 0xa4;
 
-    if (find_record(actor->items, item_kind) != 0) {
-        if (shared_actor_state.focus == shared_actor_state.current_actor) {
-            begin_item_message(shared_message_buffer, item_drain_prefix);
+    if (find_record_by_key_8(actor->items, item_kind) != 0) {
+        if (item_drain_shared.focus == item_drain_shared.current_actor) {
+            sprintf(shared_message_buffer, item_drain_prefix);
             if (item_kind == 0x7d)
-                far_string_append(shared_message_buffer, item_drain_first);
+                strcat(shared_message_buffer, item_drain_first);
             else
-                far_string_append(shared_message_buffer, item_drain_second);
-            display_message(shared_message_buffer);
+                strcat(shared_message_buffer, item_drain_second);
+            write_message_line(shared_message_buffer);
         }
         actor->status->vitality -= actor->status->vitality / 6 + 1;
         if (actor->status->vitality < 0) {
-            display_message(item_drain_death);
-            remove_actor(actor);
+            write_message_line(item_drain_death);
+            destroy_actor(actor);
             return 1;
         }
     }

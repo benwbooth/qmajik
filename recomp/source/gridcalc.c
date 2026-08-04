@@ -1,3 +1,4 @@
+#include "gstate.h"
 struct grid_cell {
     char unused[4];
     int list_index;
@@ -27,6 +28,15 @@ struct direction_link {
 
 extern struct direction_link far direction_links[];
 
+extern unsigned char actor_detach_error;
+#define grid_cells \
+    (*(struct grid_row far * near *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define direction_columns ((int far *)(QMAJIK_GAME_DATA_BASE + 16U))
+#define direction_rows ((int far *)(QMAJIK_GAME_DATA_BASE + 36U))
+#define direction_links \
+    ((struct direction_link far *)(QMAJIK_GAME_DATA_BASE + 56U))
+
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x1de8
 int count_adjacent_kind_two(int row, int column)
 {
     register int direction;
@@ -77,10 +87,15 @@ int has_four_kind_transitions(int row, int column)
     }
     return 0;
 }
+#endif
 
 extern struct item_node far * far *item_groups;
 extern int far current_level;
+#define item_groups \
+    (*(struct item_node far * far * near *)(&actor_detach_error + 8U))
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x21b3
 int calculate_cell_value(int row, int column)
 {
     struct item_node far *node;
@@ -105,3 +120,4 @@ int calculate_cell_value(int row, int column)
         value += 25;
     return value;
 }
+#endif

@@ -23,11 +23,18 @@ struct sight_shared_state {
     sight_map_row far *map;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define sight_shared (*(struct sight_shared_state near *)QMAJIK_ND000_ADDRESS(0))
+#else
 struct sight_shared_state sight_shared;
-extern struct sight_actor far * far *sight_actor_lists;
-extern int actor_concealment(struct sight_actor far *actor);
-extern int sight_position_is_open(int row, int column);
-extern int sight_roll(int row, int column);
+#endif
+typedef struct sight_actor far * far *sight_actor_table;
+extern unsigned char actor_detach_error;
+#define sight_actor_lists \
+    (*(sight_actor_table *)(&actor_detach_error + 4U))
+extern int evaluate_record_target();
+extern int cell_transmits_sight(int row, int column);
+extern int calculate_cell_value(int row, int column);
 
 struct sight_actor far *find_visible_actor(int start_row, int start_column,
                                            int target_row, int target_column)
@@ -61,7 +68,7 @@ struct sight_actor far *find_visible_actor(int start_row, int start_column,
         ignores_obstacles = 1;
     else
         ignores_obstacles = 0;
-    threshold = actor_concealment(source_actor);
+    threshold = evaluate_record_target(source_actor);
     threshold = 100 - threshold;
     delta_row = target_row - row;
     delta_column = target_column - column;
@@ -107,7 +114,7 @@ struct sight_actor far *find_visible_actor(int start_row, int start_column,
         }
 
         if (ignores_obstacles == 0 &&
-            sight_position_is_open(row, column) == 0) {
+            cell_transmits_sight(row, column) == 0) {
             if (row != target_row || column != target_column)
                 return 0;
         }
@@ -119,7 +126,7 @@ struct sight_actor far *find_visible_actor(int start_row, int start_column,
         return 0;
     target_actor =
         sight_actor_lists[sight_shared.map[row][column].actor_list];
-    if (target_actor == 0 || sight_roll(row, column) < threshold)
+    if (target_actor == 0 || calculate_cell_value(row, column) < threshold)
         return 0;
     if ((target_actor->flags & 0x20) != 0) {
         if ((source_actor->flags & 0x40) == 0)

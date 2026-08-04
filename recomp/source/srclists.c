@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Global source-list rebuild recovered from MAJIK.EXE. */
 
 struct source_node {
@@ -5,22 +6,20 @@ struct source_node {
     struct source_node far *previous;
 };
 
+#ifndef QMAJIK_M34_STATE_DEFINED
 struct source_node far *first_source_head;
 struct source_node far *source_records[25];
 struct source_node far *second_source_head;
+#endif
 
-extern struct source_node far * far shared_source_head;
-extern char far shared_source_013f;
-extern void register_source_record(void far *shared_source,
-                                   void far *record);
-extern void activate_source_record(void far *record);
-extern void append_source_record(void far *head, void far *record);
-extern void link_source_record(void far *shared_source, void far *head,
-                               void far *record);
-extern void attach_source_record(int row, int column,
-                                 struct source_node far *record);
-extern void link_source_pair(struct source_node far *first,
-                             struct source_node far *second);
+#define shared_source_head \
+    (*(struct source_node far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
+#define shared_source_013f \
+    (*(char far *)(QMAJIK_GAME_DATA_BASE + 319U))
+extern void detach_actor_from_cell(void far *record);
+extern int link_source_record();
+extern void place_cell_payload();
+extern int link_source_pair();
 
 int rebuild_source_lists(void)
 {
@@ -33,9 +32,9 @@ int rebuild_source_lists(void)
     first_source_head = 0;
 
     while (record != 0) {
-        register_source_record(&shared_source_013f, record);
-        activate_source_record(record);
-        append_source_record(&second_source_head, record);
+        unlink_node_from(&shared_source_013f, record);
+        detach_actor_from_cell(record);
+        prepend_node(&second_source_head, record);
         link_source_record(&shared_source_head, &first_source_head, record);
         record = source_records[index++];
     }
@@ -50,14 +49,14 @@ int merge_source_lists(int row, int column)
 
     index = 0;
     record = source_records[index++];
-    attach_source_record(row, column, record);
+    place_cell_payload(row, column, record);
     goto append_record;
 
 link_record:
     link_source_pair(source_records[0], record);
 
 append_record:
-    append_source_record(&shared_source_013f, record);
+    prepend_node(&shared_source_013f, record);
     record = source_records[index++];
     if (record != 0)
         goto link_record;

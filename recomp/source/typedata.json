@@ -1080,6 +1080,11 @@
       ],
       "image_offset": 313936,
       "public": "_type_table"
+    },
+    {
+      "expected_fixups": [],
+      "image_offset": 318193,
+      "public": "_type_data_tail"
     }
   ],
   "schema": 1,

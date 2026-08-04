@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor jump action recovered from MAJIK.EXE. */
 
 struct jump_stats {
@@ -46,40 +47,42 @@ struct jump_shared_state {
     struct jump_actor far *current_actor;
 };
 
-extern struct jump_shared_state jump_shared;
-extern struct jump_actor far * far *jump_actor_groups;
-extern struct jump_record far *find_jump_record(void far *records, int kind);
+#define jump_shared (*(struct jump_shared_state far *)QMAJIK_GAME_DATA_BASE)
+typedef struct jump_actor far *jump_actor_pointer;
+typedef jump_actor_pointer far *jump_actor_table;
+extern unsigned char actor_detach_error;
+#define jump_actor_groups \
+    (*(jump_actor_table *)(&actor_detach_error + 4U))
+#ifndef QMAJIK_NAV_TRANSLATION_UNIT
 extern void update_actor_rest(struct jump_actor far *actor);
+#endif
 extern int random_below(int upper);
 extern int direction_from_delta(int row_delta, int column_delta);
-extern long jump_coordinates_differ(int first_row, int first_column,
-                                    int second_row, int second_column);
-extern void copy_jump_text(char far *destination, char far *source);
-extern void append_jump_text(char far *destination, char far *source);
-extern char far *jump_actor_name(struct jump_actor far *actor);
-extern void select_jump_mode(int mode);
-extern void display_jump_message(char far *message);
-extern int calculate_jump_value(struct jump_actor far *actor, int kind,
-                                int statistic);
-extern struct jump_record far *create_jump_record(
-    struct jump_actor far *actor, int kind, int first, int second,
-    int third, int fourth);
-extern void choose_jump_destination(int row, int column,
-                                    int far *destination_row,
-                                    int far *destination_column,
-                                    int distance, int direction);
-extern struct jump_record far *create_jump_secondary(
-    int kind, int first, int second, int third, int fourth);
-extern void attach_jump_secondary(struct jump_record far *record,
-                                  struct jump_record far *secondary);
-extern void apply_jump_record(struct jump_actor far *actor,
-                              struct jump_record far *record);
+extern int total_actor_effect(struct jump_actor far *actor, int kind,
+                              int statistic);
+extern void offset_position(int row, int column,
+                            int far *destination_row,
+                            int far *destination_column,
+                            int distance, int direction);
+extern void far *create_word_record();
+extern int insert_node_after();
+extern void move_actor_along_line(struct jump_actor far *actor,
+                                  struct jump_record far *record);
+#ifndef QMAJIK_NAV_TRANSLATION_UNIT
 extern int actor_minimum_value(struct jump_actor far *actor);
-extern char far jump_message_buffer[];
+#endif
+extern char far shared_message_buffer[];
+#define jump_message_buffer shared_message_buffer
 
+#ifdef QMAJIK_C2844_SHARED_DATA
+char jump_prefix[5];
+char jump_towards_player[19];
+char jump_suffix[7];
+#else
 static char jump_prefix[] = "the ";
 static char jump_towards_player[] = " jumps towards you";
 static char jump_suffix[] = " jumps";
+#endif
 
 int update_actor_jump(struct jump_actor far *actor)
 {
@@ -100,12 +103,12 @@ int update_actor_jump(struct jump_actor far *actor)
     if ((actor->flags & 0x10) != 0)
         return 0;
 
-    if (find_jump_record(actor->effects, 0x97) != 0) {
+    if (find_record_by_key_8(actor->effects, 0x97) != 0) {
         update_actor_rest(actor);
         return 1;
     }
 
-    if (find_jump_record(actor->effects, 0x89) != 0) {
+    if (find_record_by_key_8(actor->effects, 0x89) != 0) {
         do {
             direction = random_below(9);
         } while (direction == 5);
@@ -128,28 +131,28 @@ int update_actor_jump(struct jump_actor far *actor)
             jump_shared.current_actor)
         return 0;
 
-    if (jump_coordinates_differ(
+    if (find_visible_actor(
             jump_shared.current_actor->row,
             jump_shared.current_actor->column,
             actor->row, actor->column) != 0) {
-        copy_jump_text(jump_message_buffer, jump_prefix);
-        append_jump_text(jump_message_buffer, jump_actor_name(actor));
+        strcpy(jump_message_buffer, jump_prefix);
+        strcat(jump_message_buffer, describe_related_owner(actor));
         if (actor->target == jump_shared.current_actor)
-            append_jump_text(jump_message_buffer, jump_towards_player);
+            strcat(jump_message_buffer, jump_towards_player);
         else
-            append_jump_text(jump_message_buffer, jump_suffix);
-        select_jump_mode(6);
-        display_jump_message(jump_message_buffer);
+            strcat(jump_message_buffer, jump_suffix);
+        play_sound_effect(6);
+        write_message_line(jump_message_buffer);
     }
 
-    resistance = calculate_jump_value(actor, 0x406,
-                                      actor->stats->strength) / 3;
+    resistance = total_actor_effect(actor, 0x406,
+                                    actor->stats->strength) / 3;
     if (random_below(20) < 3)
-        create_jump_record(actor, 0x97, 0, -1, 0x406, 0);
+        create_at_head_8(actor, 0x97, 0, -1, 0x406, 0);
 
     if (random_below(100) >
-        calculate_jump_value(actor, 0x41e,
-                             actor->stats->resistance) * 2) {
+        total_actor_effect(actor, 0x41e,
+                           actor->stats->resistance) * 2) {
         if (random_below(100) < 51)
             --resistance;
         else
@@ -169,21 +172,21 @@ int update_actor_jump(struct jump_actor far *actor)
     else
         displacement = 0;
 
-    record = create_jump_record(actor, 0x0b, 0, displacement, 0, 0);
+    record = create_at_head_8(actor, 0x0b, 0, displacement, 0, 0);
     record->flags |= 1;
     row_pointer = &destination_row;
     column_pointer = &destination_column;
 
-    choose_jump_destination(actor->row, actor->column,
-                            row_pointer, column_pointer,
-                            displacement / 40, direction);
-    secondary = create_jump_secondary(
+    offset_position(actor->row, actor->column,
+                    row_pointer, column_pointer,
+                    displacement / 40, direction);
+    secondary = (struct jump_record far *)create_word_record(
         0x3f, 0, (destination_row << 8) | destination_column, 0, 0);
-    attach_jump_secondary(record, secondary);
+    insert_node_after(record, secondary);
 
     destination_row = actor->row;
     destination_column = actor->column;
-    apply_jump_record(actor, record);
+    move_actor_along_line(actor, record);
     actor->accumulated_value += actor_minimum_value(actor);
     return 1;
 }

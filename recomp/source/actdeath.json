@@ -20,21 +20,21 @@
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 31,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 38,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 42,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 17272,
@@ -47,14 +47,14 @@
           "meaning": "linker-selected reference to _display_death_message",
           "mz_relocation": true,
           "public_offset": 60,
-          "target_name": "_display_death_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 908399177,
           "meaning": "linker-selected reference to _set_death_message_delay",
           "mz_relocation": true,
           "public_offset": 71,
-          "target_name": "_set_death_message_delay"
+          "target_name": "_play_sound_effect"
         },
         {
           "executable_value_le": 17309,
@@ -67,126 +67,126 @@
           "meaning": "linker-selected reference to _display_death_message",
           "mz_relocation": true,
           "public_offset": 84,
-          "target_name": "_display_death_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 69021972,
           "meaning": "linker-selected reference to _read_death_key",
           "mz_relocation": true,
           "public_offset": 91,
-          "target_name": "_read_death_key"
+          "target_name": "_read_key_code"
         },
         {
           "executable_value_le": 947132851,
           "meaning": "linker-selected reference to _finish_dead_player",
           "mz_relocation": true,
           "public_offset": 101,
-          "target_name": "_finish_dead_player"
+          "target_name": "_draw_six_line_panel"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 106,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 113,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 117,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 120,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 127,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 134,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 164,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 171,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 186,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 193,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 198,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 947126756,
           "meaning": "linker-selected reference to _update_death_actor",
           "mz_relocation": true,
           "public_offset": 201,
-          "target_name": "_update_death_actor"
+          "target_name": "_draw_energy_points"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 208,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 215,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 220,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 68516,
@@ -200,42 +200,42 @@
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 229,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 236,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 240,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 243,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 250,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 257,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 17327,
@@ -248,7 +248,7 @@
           "meaning": "linker-selected reference to _display_death_message",
           "mz_relocation": true,
           "public_offset": 280,
-          "target_name": "_display_death_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 17356,
@@ -261,21 +261,21 @@
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": true,
           "public_offset": 292,
-          "target_name": "_death_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": false,
           "public_offset": 296,
-          "target_name": "_death_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310872,
           "meaning": "linker-selected reference to _copy_death_text",
           "mz_relocation": true,
           "public_offset": 300,
-          "target_name": "_copy_death_text"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 62687,
@@ -289,28 +289,28 @@
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": true,
           "public_offset": 322,
-          "target_name": "_death_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": false,
           "public_offset": 326,
-          "target_name": "_death_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310922,
           "meaning": "linker-selected reference to _append_death_text",
           "mz_relocation": true,
           "public_offset": 330,
-          "target_name": "_append_death_text"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 122553715,
           "meaning": "linker-selected reference to _random_death_value",
           "mz_relocation": true,
           "public_offset": 342,
-          "target_name": "_random_death_value"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 13716,
@@ -329,133 +329,133 @@
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": true,
           "public_offset": 365,
-          "target_name": "_death_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": false,
           "public_offset": 369,
-          "target_name": "_death_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 465310922,
           "meaning": "linker-selected reference to _append_death_text",
           "mz_relocation": true,
           "public_offset": 373,
-          "target_name": "_append_death_text"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 398,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 405,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 415,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 422,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69013153,
           "meaning": "linker-selected reference to _death_line_visible",
           "mz_relocation": true,
           "public_offset": 432,
-          "target_name": "_death_line_visible"
+          "target_name": "_find_visible_actor"
         },
         {
           "executable_value_le": 20239,
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": true,
           "public_offset": 444,
-          "target_name": "_death_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": false,
           "public_offset": 448,
-          "target_name": "_death_message_buffer"
+          "target_name": "_relocate_blocked_text"
         },
         {
           "executable_value_le": 122553099,
           "meaning": "linker-selected reference to _display_death_message",
           "mz_relocation": true,
           "public_offset": 452,
-          "target_name": "_display_death_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 459,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 466,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 471,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 947126756,
           "meaning": "linker-selected reference to _update_death_actor",
           "mz_relocation": true,
           "public_offset": 474,
-          "target_name": "_update_death_actor"
+          "target_name": "_draw_energy_points"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 498,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 505,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 183829292,
           "meaning": "linker-selected reference to _remove_death_object",
           "mz_relocation": true,
           "public_offset": 548,
-          "target_name": "_remove_death_object"
+          "target_name": "_add_object_chain_to_cell"
         },
         {
           "executable_value_le": 183829292,
           "meaning": "linker-selected reference to _remove_death_object",
           "mz_relocation": true,
           "public_offset": 744,
-          "target_name": "_remove_death_object"
+          "target_name": "_add_object_chain_to_cell"
         },
         {
           "executable_value_le": 12612,
@@ -468,63 +468,63 @@
           "meaning": "linker-selected reference to _create_death_remains",
           "mz_relocation": true,
           "public_offset": 872,
-          "target_name": "_create_death_remains"
+          "target_name": "_create_random_records"
         },
         {
           "executable_value_le": 122553715,
           "meaning": "linker-selected reference to _random_death_value",
           "mz_relocation": true,
           "public_offset": 894,
-          "target_name": "_random_death_value"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _create_death_actor",
           "mz_relocation": true,
           "public_offset": 927,
-          "target_name": "_create_death_actor"
+          "target_name": "_create_generated_actor"
         },
         {
           "executable_value_le": 218173818,
           "meaning": "linker-selected reference to _initialize_death_actor",
           "mz_relocation": true,
           "public_offset": 974,
-          "target_name": "_initialize_death_actor"
+          "target_name": "_add_actor_record"
         },
         {
           "executable_value_le": 183836237,
           "meaning": "linker-selected reference to _place_death_actor",
           "mz_relocation": true,
           "public_offset": 1005,
-          "target_name": "_place_death_actor"
+          "target_name": "_place_map_object"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
           "public_offset": 1013,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 319,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": false,
           "public_offset": 1020,
-          "target_name": "_death_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_death_record",
           "mz_relocation": true,
           "public_offset": 1122,
-          "target_name": "_find_death_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_death_record",
           "mz_relocation": true,
           "public_offset": 1150,
-          "target_name": "_remove_death_record"
+          "target_name": "_remove_actor_effect_chain"
         },
         {
           "executable_value_le": 17361,
@@ -537,49 +537,49 @@
           "meaning": "linker-selected reference to _display_death_message",
           "mz_relocation": true,
           "public_offset": 1165,
-          "target_name": "_display_death_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_death_record",
           "mz_relocation": true,
           "public_offset": 1187,
-          "target_name": "_find_death_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_death_record",
           "mz_relocation": true,
           "public_offset": 1215,
-          "target_name": "_remove_death_record"
+          "target_name": "_remove_actor_effect_chain"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_death_record",
           "mz_relocation": true,
           "public_offset": 1238,
-          "target_name": "_find_death_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_death_record",
           "mz_relocation": true,
           "public_offset": 1266,
-          "target_name": "_remove_death_record"
+          "target_name": "_remove_actor_effect_chain"
         },
         {
           "executable_value_le": 256384908,
           "meaning": "linker-selected reference to _release_death_actor",
           "mz_relocation": true,
           "public_offset": 1303,
-          "target_name": "_release_death_actor"
+          "target_name": "_purge_actor_effect_95"
         },
         {
           "executable_value_le": 183833855,
           "meaning": "linker-selected reference to _redraw_death_cell",
           "mz_relocation": true,
           "public_offset": 1327,
-          "target_name": "_redraw_death_cell"
+          "target_name": "_update_cell_object_at"
         }
       ],
       "image_offset": 69323,

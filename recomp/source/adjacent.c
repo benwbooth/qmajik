@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Directional adjacent-cell test recovered from MAJIK.EXE. */
 
 struct adjacent_cell {
@@ -9,9 +10,12 @@ struct adjacent_row {
     struct adjacent_cell cells[50];
 };
 
-extern int far adjacent_row_offsets[];
-extern int far adjacent_column_offsets[];
-extern struct adjacent_row far * far adjacent_grid;
+extern unsigned char nd000a;
+#define adjacent_row_offsets ((int far *)&nd000a)
+#define adjacent_column_offsets \
+    ((int far *)(QMAJIK_GAME_DATA_BASE + 16U))
+#define adjacent_grid \
+    (*(struct adjacent_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
 
 int adjacent_cell_matches(register int row, register int column,
                           int direction, int kind)

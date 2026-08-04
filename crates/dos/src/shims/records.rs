@@ -1222,7 +1222,9 @@ pub fn make_creatures_abi(m: &mut dyn Machine) {
     cost += 9;
     let templates = m.read_ref(
         m.image(BESTIARY_BLOCK)
-            + u32::from(KIND_POINTERS.wrapping_add((kind as u16).wrapping_mul(KIND_POINTER_STRIDE))),
+            + u32::from(
+                KIND_POINTERS.wrapping_add((kind as u16).wrapping_mul(KIND_POINTER_STRIDE)),
+            ),
     );
     let mut variant = signed(m.arg16(1));
     if variant < 0 {
@@ -1387,7 +1389,10 @@ pub fn make_creatures_abi(m: &mut dyn Machine) {
                 let base = u16::from(m.read8(tat + from));
                 let grown = base.wrapping_mul(tenth as u16);
                 let quarter = (i32::from(grown as i16) / i32::from(HIT_QUARTER)) as i16;
-                m.write8(fat + into, (quarter as u8).wrapping_add(m.read8(tat + from)));
+                m.write8(
+                    fat + into,
+                    (quarter as u8).wrapping_add(m.read8(tat + from)),
+                );
             }
 
             // Hits: the pool, with one extra die per ten levels.
@@ -1416,9 +1421,9 @@ pub fn make_creatures_abi(m: &mut dyn Machine) {
                 // level, thresholds add effects and state, and pace comes
                 // from the player's level band.
                 cost += 27;
-                let grown = experience.wrapping_add(
-                    i32::from(u16::from(own).wrapping_mul(EXPERIENCE_PER_LEVEL) as i16) as u32,
-                );
+                let grown = experience.wrapping_add(i32::from(
+                    u16::from(own).wrapping_mul(EXPERIENCE_PER_LEVEL) as i16,
+                ) as u32);
                 m.write16(kat + KIND_EXPERIENCE, grown as u16);
                 m.write16(kat + KIND_EXPERIENCE + 2, (grown >> 16) as u16);
 
@@ -1579,7 +1584,10 @@ pub fn make_creatures_abi(m: &mut dyn Machine) {
         // four -- the asked level, not the creature's own.
         cost += 36 + 15;
         for stat in 0..KIND_STATS {
-            m.write8(kat + KIND_STAT_COPY + stat, m.read8(kat + KIND_STAT_BASE + stat));
+            m.write8(
+                kat + KIND_STAT_COPY + stat,
+                m.read8(kat + KIND_STAT_BASE + stat),
+            );
         }
         let asked = m.arg16(3);
         let morale = call_at(m, ROLL_POOL_AT, &[MORALE_BASE, asked, MORALE_FACES]);
@@ -1676,7 +1684,13 @@ fn grant(m: &mut dyn Machine, creature: Ref, table: u16, bit: u16, level: u16) {
     let target = m.ref_within(GRANT_BLOCK, GRANT_OFFSET);
     m.call_with(
         target,
-        &[c as u16, (c >> 16) as u16, e as u16, (e >> 16) as u16, level],
+        &[
+            c as u16,
+            (c >> 16) as u16,
+            e as u16,
+            (e >> 16) as u16,
+            level,
+        ],
     );
 }
 
@@ -3680,14 +3694,20 @@ pub fn manufacture_item_abi(m: &mut dyn Machine) {
                 // the body cannot run twice); kept as the listing has it.
                 cost += 16;
                 let iat = m.bytes_of(item);
-                m.write16(iat + ITEM_FLAGS, m.read16(iat + ITEM_FLAGS) | SKIPPED_IN_SCAN);
+                m.write16(
+                    iat + ITEM_FLAGS,
+                    m.read16(iat + ITEM_FLAGS) | SKIPPED_IN_SCAN,
+                );
                 let rat = m.bytes_of(record);
                 m.write_ref(rat + RECORD_PREVIOUS, item);
                 let following = m.read_ref(iat + RECORD_NEXT);
                 m.write_ref(rat + RECORD_NEXT, following);
                 if !following.is_null() {
                     cost += 7;
-                    m.write16(rat + ITEM_FLAGS, m.read16(rat + ITEM_FLAGS) | SKIPPED_IN_SCAN);
+                    m.write16(
+                        rat + ITEM_FLAGS,
+                        m.read16(rat + ITEM_FLAGS) | SKIPPED_IN_SCAN,
+                    );
                     m.write_ref(m.bytes_of(following) + RECORD_PREVIOUS, record);
                 }
                 cost += 5;
@@ -3750,7 +3770,10 @@ pub fn manufacture_item_abi(m: &mut dyn Machine) {
             if grade != 0 {
                 cost += 9;
                 let quality = (u16::from(grade) / GRADE_PER_QUALITY) as u8;
-                m.write8(rat + ITEM_QUALITY, quality.wrapping_add(QUALITY_ABOVE_GRADE));
+                m.write8(
+                    rat + ITEM_QUALITY,
+                    quality.wrapping_add(QUALITY_ABOVE_GRADE),
+                );
             } else {
                 cost += 2;
                 m.write8(rat + ITEM_QUALITY, DEFAULT_QUALITY);
@@ -3770,8 +3793,7 @@ pub fn manufacture_item_abi(m: &mut dyn Machine) {
                 cost += 36;
                 let slot = m.bytes_of(m.ref_plus(enchantments, enchant_slot.wrapping_mul(2)));
                 let index = m.read16(slot);
-                let offset =
-                    ENCHANTMENTS_START.wrapping_add(index.wrapping_mul(ENCHANTMENT_BYTES));
+                let offset = ENCHANTMENTS_START.wrapping_add(index.wrapping_mul(ENCHANTMENT_BYTES));
                 let entry = m.image(FACTORY_DATA) + u32::from(offset);
                 let dice = [
                     m.read16(entry + ENCHANTMENT_BASE),
@@ -3792,8 +3814,7 @@ pub fn manufacture_item_abi(m: &mut dyn Machine) {
             if m.read16(dat + DESCRIPTOR_FLAGS) & HAS_QUANTITY_DICE != 0 {
                 cost += 22;
                 let count = m.read16(dat + DESCRIPTOR_FLAGS) & 0xFF;
-                let rolled =
-                    call_split(m, DICE_BLOCK, ROLL_DICE_POOL, &[0, count, QUANTITY_FACES]);
+                let rolled = call_split(m, DICE_BLOCK, ROLL_DICE_POOL, &[0, count, QUANTITY_FACES]);
                 attach_factory_effect(m, record, EFFECT_QUANTITY, rolled, 0);
             }
 
@@ -3801,7 +3822,10 @@ pub fn manufacture_item_abi(m: &mut dyn Machine) {
             cost += 3;
             if m.read16(dat + DESCRIPTOR_FLAGS) & WITHHOLDS_FLAG_EIGHT == 0 {
                 cost += 2;
-                m.write16(rat + ITEM_FLAGS, m.read16(rat + ITEM_FLAGS) | ITEM_FLAG_EIGHT);
+                m.write16(
+                    rat + ITEM_FLAGS,
+                    m.read16(rat + ITEM_FLAGS) | ITEM_FLAG_EIGHT,
+                );
             }
 
             // 0x0EAB2: classes four to six skip the whole magic block.
@@ -3863,12 +3887,8 @@ pub fn manufacture_item_abi(m: &mut dyn Machine) {
                         0
                     } else {
                         cost += 11;
-                        let rolled = call_split(
-                            m,
-                            GIVE_UP_BLOCK2,
-                            ROLL_DIE,
-                            &[BONUS_LEVEL_DIVISOR as u16],
-                        );
+                        let rolled =
+                            call_split(m, GIVE_UP_BLOCK2, ROLL_DIE, &[BONUS_LEVEL_DIVISOR as u16]);
                         rolled
                             .wrapping_add((level / BONUS_LEVEL_DIVISOR) as u16)
                             .wrapping_mul(2)

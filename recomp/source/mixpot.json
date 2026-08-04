@@ -17,66 +17,66 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _potion_mix_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 13,
-          "target_name": "_potion_mix_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _potion_mix_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 20,
-          "target_name": "_potion_mix_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _potion_mix_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 24,
-          "target_name": "_potion_mix_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 18964,
-          "meaning": "linker-selected reference to _potion_mix_blocked_message",
+          "meaning": "linker-selected reference to _nd005",
           "mz_relocation": true,
           "public_offset": 53,
-          "target_name": "_potion_mix_blocked_message"
+          "target_name": "_nd005"
         },
         {
           "executable_value_le": 22,
-          "meaning": "linker-selected reference to _potion_mix_blocked_message",
+          "meaning": "linker-selected reference to _nd005",
           "mz_relocation": false,
           "public_offset": 60,
-          "target_name": "_potion_mix_blocked_message"
+          "target_name": "_nd005"
         },
         {
           "executable_value_le": 20,
-          "meaning": "linker-selected reference to _potion_mix_blocked_message",
+          "meaning": "linker-selected reference to _nd005",
           "mz_relocation": false,
           "public_offset": 65,
-          "target_name": "_potion_mix_blocked_message"
+          "target_name": "_nd005"
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_potion_mix_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 68,
-          "target_name": "_display_potion_mix_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_mixed_potion_effect",
+          "meaning": "linker-selected reference to _find_record_by_key_14",
           "mz_relocation": true,
           "public_offset": 141,
-          "target_name": "_find_mixed_potion_effect"
+          "target_name": "_find_record_by_key_14"
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_mixed_potion_effect",
+          "meaning": "linker-selected reference to _find_record_by_key_14",
           "mz_relocation": true,
           "public_offset": 174,
-          "target_name": "_find_mixed_potion_effect"
+          "target_name": "_find_record_by_key_14"
         },
         {
           "executable_value_le": 1537,
@@ -86,10 +86,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_potion_mix_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 197,
-          "target_name": "_display_potion_mix_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 1564,
@@ -99,10 +99,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_potion_mix_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 212,
-          "target_name": "_display_potion_mix_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 1593,
@@ -112,10 +112,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_potion_mix_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 224,
-          "target_name": "_display_potion_mix_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 1635,
@@ -125,24 +125,24 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_potion_mix_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 236,
-          "target_name": "_display_potion_mix_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 908399177,
-          "meaning": "linker-selected reference to _select_potion_mix_mode",
+          "meaning": "linker-selected reference to _play_sound_effect",
           "mz_relocation": true,
           "public_offset": 247,
-          "target_name": "_select_potion_mix_mode"
+          "target_name": "_play_sound_effect"
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _potion_mix_progress_reward",
+          "meaning": "linker-selected reference to _actor_minimum_value",
           "mz_relocation": true,
           "public_offset": 259,
-          "target_name": "_potion_mix_progress_reward"
+          "target_name": "_actor_minimum_value"
         },
         {
           "executable_value_le": 1666,
@@ -152,17 +152,17 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_potion_mix_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 350,
-          "target_name": "_display_potion_mix_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 908399177,
-          "meaning": "linker-selected reference to _select_potion_mix_mode",
+          "meaning": "linker-selected reference to _play_sound_effect",
           "mz_relocation": true,
           "public_offset": 361,
-          "target_name": "_select_potion_mix_mode"
+          "target_name": "_play_sound_effect"
         },
         {
           "executable_value_le": 1695,
@@ -172,10 +172,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_potion_mix_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 372,
-          "target_name": "_display_potion_mix_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 122553715,
@@ -186,45 +186,45 @@
         },
         {
           "executable_value_le": 256383563,
-          "meaning": "linker-selected reference to _defeat_potion_mixer",
+          "meaning": "linker-selected reference to _destroy_actor",
           "mz_relocation": true,
           "public_offset": 423,
-          "target_name": "_defeat_potion_mixer"
+          "target_name": "_destroy_actor"
         },
         {
           "executable_value_le": 183836237,
-          "meaning": "linker-selected reference to _remove_mixed_potion",
+          "meaning": "linker-selected reference to _place_map_object",
           "mz_relocation": true,
           "public_offset": 476,
-          "target_name": "_remove_mixed_potion"
+          "target_name": "_place_map_object"
         },
         {
           "executable_value_le": 735445003,
-          "meaning": "linker-selected reference to _release_mixed_potion",
+          "meaning": "linker-selected reference to _remove_actor_record",
           "mz_relocation": true,
           "public_offset": 497,
-          "target_name": "_release_mixed_potion"
+          "target_name": "_remove_actor_record"
         },
         {
           "executable_value_le": 183836237,
-          "meaning": "linker-selected reference to _remove_mixed_potion",
+          "meaning": "linker-selected reference to _place_map_object",
           "mz_relocation": true,
           "public_offset": 547,
-          "target_name": "_remove_mixed_potion"
+          "target_name": "_place_map_object"
         },
         {
           "executable_value_le": 735445003,
-          "meaning": "linker-selected reference to _release_mixed_potion",
+          "meaning": "linker-selected reference to _remove_actor_record",
           "mz_relocation": true,
           "public_offset": 568,
-          "target_name": "_release_mixed_potion"
+          "target_name": "_remove_actor_record"
         },
         {
           "executable_value_le": 218175414,
-          "meaning": "linker-selected reference to _create_mixed_potion",
+          "meaning": "linker-selected reference to _create_generated_actor",
           "mz_relocation": true,
           "public_offset": 604,
-          "target_name": "_create_mixed_potion"
+          "target_name": "_create_generated_actor"
         }
       ],
       "image_offset": 162925,

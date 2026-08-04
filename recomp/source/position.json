@@ -1,20 +1,53 @@
 {
-  "schema": 1,
-  "source": "position.c",
-  "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
   "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
     {
-      "public": "_resolve_record_position",
-      "image_offset": 81754,
       "expected_fixups": [
-        {"public_offset": 5, "executable_value_le": 18964, "mz_relocation": true, "meaning": "game data-segment base"},
-        {"public_offset": 10, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_active_record", "meaning": "active-record segment"},
-        {"public_offset": 17, "executable_value_le": 325, "mz_relocation": false, "target_name": "_active_record", "meaning": "active-record segment-word offset"},
-        {"public_offset": 21, "executable_value_le": 323, "mz_relocation": false, "target_name": "_active_record", "meaning": "active-record offset-word offset"},
-        {"public_offset": 72, "executable_value_le": 465306766, "mz_relocation": true, "target_name": "_resolve_special_position", "meaning": "far special-position resolver call"}
-      ]
+        {
+          "executable_value_le": 18964,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 10,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 17,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 21,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 465306766,
+          "meaning": "linker-selected reference to _pick_map_target",
+          "mz_relocation": true,
+          "public_offset": 72,
+          "target_name": "_pick_map_target"
+        }
+      ],
+      "image_offset": 81754,
+      "public": "_resolve_record_position"
     }
-  ]
+  ],
+  "schema": 1,
+  "source": "position.c"
 }

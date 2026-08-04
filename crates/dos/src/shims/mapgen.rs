@@ -1322,7 +1322,12 @@ pub fn darken_rooms_abi(m: &mut dyn Machine) {
                 let attach = m.ref_within(ATTACH_SEGMENT, ATTACH);
                 m.call_with(
                     attach,
-                    &[row as u16, column as u16, fresh as u16, (fresh >> 16) as u16],
+                    &[
+                        row as u16,
+                        column as u16,
+                        fresh as u16,
+                        (fresh >> 16) as u16,
+                    ],
                 );
                 cost += 17;
             }
@@ -1330,8 +1335,7 @@ pub fn darken_rooms_abi(m: &mut dyn Machine) {
             // Eleven instructions sink the magnitude. There is no null check:
             // the original subtracts through whatever the find or the make
             // handed back, and so does the port.
-            let sink =
-                (level_over(m, LEVELS_PER_DARKNESS) as u16).wrapping_mul(DARKNESS_PER_MARK);
+            let sink = (level_over(m, LEVELS_PER_DARKNESS) as u16).wrapping_mul(DARKNESS_PER_MARK);
             let at = m.bytes_of(light) + LIGHT_MAGNITUDE;
             m.write16(at, m.read16(at).wrapping_sub(sink));
             cost += 11;

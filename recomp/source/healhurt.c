@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor healing or pain effect recovered from MAJIK.EXE. */
 
 struct status_record {
@@ -23,26 +24,29 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern void display_message(char far *message);
-extern int calculate_damage_roll(int count, int sides, int bonus);
-extern void handle_actor_death(struct actor_record far *actor);
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern int write_message_line();
+extern int add_random_rolls(int count, int sides, int bonus);
+extern void far *destroy_actor();
 extern int draw_hit_points(struct actor_record far *actor);
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 static char pain_message[] = "the monster cringes in pain!";
 static char player_better_message[] = "you feel better";
 static char monster_better_message[] = "it feels better";
+#endif
 
 int apply_healing_or_pain(struct actor_record far *actor,
                           struct effect_record far *effect)
 {
     if (actor->actor_kind == 3 || actor->actor_kind == 5 ||
         actor->actor_kind == 6 || actor->actor_kind == 9) {
-        display_message(pain_message);
+        write_message_line(pain_message);
         actor->status->hit_points -=
-            calculate_damage_roll(1, effect->amount / 6 + 1, 6);
+            add_random_rolls(1, effect->amount / 6 + 1, 6);
         if (actor->status->hit_points < 0)
-            handle_actor_death(actor);
+            destroy_actor(actor);
     } else {
         actor->status->hit_points +=
             actor->status->maximum_hit_points * effect->amount / 30;
@@ -51,10 +55,10 @@ int apply_healing_or_pain(struct actor_record far *actor,
                 ? actor->status->maximum_hit_points
                 : actor->status->hit_points;
         if (shared_actor_state.current_actor == actor) {
-            display_message(player_better_message);
+            write_message_line(player_better_message);
             draw_hit_points(actor);
         } else {
-            display_message(monster_better_message);
+            write_message_line(monster_better_message);
         }
     }
     return 1;

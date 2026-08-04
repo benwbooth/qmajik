@@ -17,38 +17,38 @@
         },
         {
           "executable_value_le": 735453846,
-          "meaning": "linker-selected reference to _resistance_threshold",
+          "meaning": "linker-selected reference to _total_actor_effect",
           "mz_relocation": true,
           "public_offset": 34,
-          "target_name": "_resistance_threshold"
+          "target_name": "_total_actor_effect"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_resistance_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 47,
-          "target_name": "_shared_resistance_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _shared_resistance_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 54,
-          "target_name": "_shared_resistance_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_resistance_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 58,
-          "target_name": "_shared_resistance_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_resistance_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 77,
-          "target_name": "_display_resistance_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 433,
@@ -58,10 +58,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_resistance_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 89,
-          "target_name": "_display_resistance_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 163,
@@ -77,17 +77,17 @@
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _start_resistance_message",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 109,
-          "target_name": "_start_resistance_message"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 256376927,
-          "meaning": "linker-selected reference to _resistance_actor_name",
+          "meaning": "linker-selected reference to _describe_related_owner",
           "mz_relocation": true,
           "public_offset": 123,
-          "target_name": "_resistance_actor_name"
+          "target_name": "_describe_related_owner"
         },
         {
           "executable_value_le": 6,
@@ -97,10 +97,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_resistance_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 137,
-          "target_name": "_append_resistance_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 447,
@@ -116,17 +116,17 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_resistance_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 155,
-          "target_name": "_append_resistance_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_resistance_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 172,
-          "target_name": "_display_resistance_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 163,
@@ -142,17 +142,17 @@
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _start_resistance_message",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 199,
-          "target_name": "_start_resistance_message"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 256376927,
-          "meaning": "linker-selected reference to _resistance_actor_name",
+          "meaning": "linker-selected reference to _describe_related_owner",
           "mz_relocation": true,
           "public_offset": 213,
-          "target_name": "_resistance_actor_name"
+          "target_name": "_describe_related_owner"
         },
         {
           "executable_value_le": 6,
@@ -162,10 +162,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_resistance_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 227,
-          "target_name": "_append_resistance_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 475,
@@ -181,10 +181,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_resistance_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 245,
-          "target_name": "_append_resistance_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 138043,
@@ -195,24 +195,24 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_resistance_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 286,
-          "target_name": "_shared_resistance_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _shared_resistance_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 293,
-          "target_name": "_shared_resistance_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_resistance_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 297,
-          "target_name": "_shared_resistance_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 502,
@@ -222,10 +222,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_resistance_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 315,
-          "target_name": "_display_resistance_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 163,
@@ -241,17 +241,17 @@
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _start_resistance_message",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 334,
-          "target_name": "_start_resistance_message"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 256376927,
-          "meaning": "linker-selected reference to _resistance_actor_name",
+          "meaning": "linker-selected reference to _describe_related_owner",
           "mz_relocation": true,
           "public_offset": 348,
-          "target_name": "_resistance_actor_name"
+          "target_name": "_describe_related_owner"
         },
         {
           "executable_value_le": 6,
@@ -261,10 +261,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_resistance_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 362,
-          "target_name": "_append_resistance_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 523,
@@ -280,10 +280,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_resistance_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 380,
-          "target_name": "_append_resistance_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 6,
@@ -293,10 +293,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_resistance_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 393,
-          "target_name": "_display_resistance_message"
+          "target_name": "_write_message_line"
         }
       ],
       "image_offset": 141705,

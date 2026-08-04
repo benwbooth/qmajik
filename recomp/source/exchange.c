@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor-to-actor object exchange recovered from MAJIK.EXE. */
 
 struct exchange_record {
@@ -32,23 +33,23 @@ struct exchange_current_actor_state {
     struct exchange_actor far *current_actor;
 };
 
-extern struct exchange_current_actor_state current_actor_record;
-extern char far message_buffer[];
+#define current_actor_record \
+    (*(struct exchange_current_actor_state *)QMAJIK_GAME_DATA_BASE)
+extern char far shared_message_buffer[];
+#define message_buffer shared_message_buffer
 extern struct exchange_item far *select_applicable_object(
     struct exchange_actor far *actor, int selection_kind);
-extern struct exchange_record far *find_record_by_key_8(
-    struct exchange_record far *records, int kind);
+extern void far *find_record_by_key_8();
 extern int visit_action_nodes(void far *actions, int wanted_kind,
                               void far *context);
 extern struct exchange_item far *clone_object_record(
     struct exchange_item far *source);
 extern int unlink_actor_node(struct exchange_actor far *actor,
                              struct exchange_item far *item);
-extern int insert_inventory_chain(struct exchange_actor far *actor,
-                                  struct exchange_item far *item);
+extern int insert_inventory_chain();
 extern char far *read_text_input(char far *text);
 extern char far *format_item_display_name(struct exchange_item far *item);
-extern int write_message_line(char far *text);
+extern void write_message_line(char far *text);
 extern long atol(char far *text);
 extern int sprintf(char far *destination, char far *format, ...);
 

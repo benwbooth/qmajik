@@ -40,14 +40,14 @@
           "meaning": "linker-selected reference to _initialize_spawn_position",
           "mz_relocation": true,
           "public_offset": 51,
-          "target_name": "_initialize_spawn_position"
+          "target_name": "_transform_map_area"
         },
         {
           "executable_value_le": 256388299,
           "meaning": "linker-selected reference to _prepare_spawn_position",
           "mz_relocation": true,
           "public_offset": 68,
-          "target_name": "_prepare_spawn_position"
+          "target_name": "_create_level_cell_entity"
         },
         {
           "executable_value_le": 31315,
@@ -61,21 +61,21 @@
           "meaning": "linker-selected reference to _shared_spawn_state",
           "mz_relocation": true,
           "public_offset": 173,
-          "target_name": "_shared_spawn_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _shared_spawn_state",
           "mz_relocation": false,
           "public_offset": 180,
-          "target_name": "_shared_spawn_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _create_spawn_record",
           "mz_relocation": true,
           "public_offset": 189,
-          "target_name": "_create_spawn_record"
+          "target_name": "_create_generated_actor"
         },
         {
           "executable_value_le": 31315,
@@ -117,7 +117,7 @@
           "meaning": "linker-selected reference to _place_spawn_record",
           "mz_relocation": true,
           "public_offset": 329,
-          "target_name": "_place_spawn_record"
+          "target_name": "_place_map_object"
         }
       ],
       "image_offset": 39039,

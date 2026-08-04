@@ -7,11 +7,15 @@ struct action_n_actor {
 
 extern int clear_message_area(void);
 extern int write_message_line(char far *text);
-extern int read_and_route_key(void);
-extern int action_n_name_monster(struct action_n_actor far *actor);
-extern int action_n_name_item(struct action_n_actor far *actor);
+extern int read_and_echo_key(void);
+extern int action_n_name_monster();
+extern int action_n_name_item();
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define action_n_prompt ((char near *)2672)
+#else
 char action_n_prompt[] = "name (m)onster, (i)tem, <esc> ";
+#endif
 
 int action_n(struct action_n_actor far *actor)
 {
@@ -23,7 +27,7 @@ int action_n(struct action_n_actor far *actor)
     result = 0;
     while (key != 'm' && key != 'i' && key != 27) {
         write_message_line(action_n_prompt);
-        key = read_and_route_key();
+        key = read_and_echo_key();
     }
     if (key == 27)
         return 0;

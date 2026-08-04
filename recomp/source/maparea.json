@@ -27,21 +27,21 @@
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": true,
           "public_offset": 47,
-          "target_name": "_shared_map_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": false,
           "public_offset": 54,
-          "target_name": "_shared_map_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 183831294,
           "meaning": "linker-selected reference to _mark_map_position",
           "mz_relocation": true,
           "public_offset": 85,
-          "target_name": "_mark_map_position"
+          "target_name": "_set_cell_kind"
         },
         {
           "executable_value_le": 38996,
@@ -55,77 +55,77 @@
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": true,
           "public_offset": 150,
-          "target_name": "_shared_map_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": false,
           "public_offset": 157,
-          "target_name": "_shared_map_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 183831139,
           "meaning": "linker-selected reference to _clear_map_position",
           "mz_relocation": true,
           "public_offset": 184,
-          "target_name": "_clear_map_position"
+          "target_name": "_mark_cell_six"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": true,
           "public_offset": 214,
-          "target_name": "_shared_map_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": false,
           "public_offset": 221,
-          "target_name": "_shared_map_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": true,
           "public_offset": 233,
-          "target_name": "_shared_map_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": false,
           "public_offset": 240,
-          "target_name": "_shared_map_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_room_boundary",
           "mz_relocation": true,
           "public_offset": 253,
-          "target_name": "_place_room_boundary"
+          "target_name": "_populate_terrain_cell"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": true,
           "public_offset": 263,
-          "target_name": "_shared_map_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": false,
           "public_offset": 270,
-          "target_name": "_shared_map_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_room_boundary",
           "mz_relocation": true,
           "public_offset": 283,
-          "target_name": "_place_room_boundary"
+          "target_name": "_populate_terrain_cell"
         }
       ],
       "image_offset": 39396,

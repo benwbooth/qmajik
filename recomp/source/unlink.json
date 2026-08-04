@@ -36,24 +36,24 @@
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _prepare_unlink_node",
+          "meaning": "linker-selected reference to _visit_chained_owner_actions",
           "mz_relocation": true,
           "public_offset": 124,
-          "target_name": "_prepare_unlink_node"
+          "target_name": "_visit_chained_owner_actions"
         },
         {
           "executable_value_le": 16558,
-          "meaning": "linker-selected reference to _unlink_definition_groups",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": true,
           "public_offset": 147,
-          "target_name": "_unlink_definition_groups"
+          "target_name": "_nd003a"
         },
         {
           "executable_value_le": 16775,
-          "meaning": "linker-selected reference to _unlink_definition_groups",
+          "meaning": "linker-selected reference to _nd003a",
           "mz_relocation": false,
           "public_offset": 154,
-          "target_name": "_unlink_definition_groups"
+          "target_name": "_nd003a"
         }
       ],
       "image_offset": 88791,

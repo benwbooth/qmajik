@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* T throw-item action recovered from MAJIK.EXE. */
 
 struct throw_record {
@@ -45,43 +46,47 @@ struct throw_shared_state {
     struct throw_actor far *current_actor;
 };
 
-extern struct throw_shared_state special_shared;
+#define special_shared \
+    (*(struct throw_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define action_blocked_message \
+    (*(char far * near *)((unsigned char near *)&nd005 + 20))
+#else
 char far *action_blocked_message;
+#endif
 
-extern struct throw_item far *notify_matching_items(
-    struct throw_actor far *actor, unsigned int primary_mask,
-    unsigned int secondary_mask);
-extern int resolve_record_position(struct throw_actor far *actor,
-                                   unsigned int far *row,
-                                   unsigned int far *column);
-extern int visit_chained_owner_actions(struct throw_item far *item,
-                                       int wanted_kind);
-extern struct throw_record far *find_record_by_key_8(
-    struct throw_record far *records, int kind);
+extern void far *notify_matching_items();
+extern int resolve_record_position();
+extern int visit_chained_owner_actions();
+extern void far *find_record_by_key_8();
 extern int random_below(int upper);
-extern int total_actor_effect(struct throw_actor far *actor,
-                              int kind, int value);
-extern int place_current_linked_target(struct throw_actor far *actor);
-extern int unlink_actor_node(struct throw_actor far *actor,
-                             struct throw_item far *item);
-extern struct throw_item far *clone_object_record(
-    struct throw_item far *item);
-extern int unlink_record(struct throw_record far *record);
-extern int release_record(struct throw_record far *record);
+extern int total_actor_effect();
+extern int place_current_linked_target();
+extern int unlink_actor_node();
+extern void far *clone_object_record();
+extern int unlink_node();
+extern int recycle_node_chain();
 extern int write_message_line(char far *message);
-extern int visit_throw_actions(struct throw_item far *item,
-                               int wanted_kind);
-extern int place_thrown_item(struct throw_actor far *actor,
+extern int visit_chained_owner_actions();
+extern int create_effect406(struct throw_actor far *actor,
                              struct throw_item far *item,
                              int row, int column);
-extern int refresh_actor_display(struct throw_actor far *actor);
-extern int actor_minimum_value(struct throw_actor far *actor);
+extern int refresh_actor_view_edges(struct throw_actor far *actor);
+extern int actor_minimum_value();
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define throw_aborted ((char near *)&nd005 + 5460)
+#define throw_twitch ((char near *)&nd005 + 5474)
+#define throw_succeeded ((char near *)&nd005 + 5492)
+#define throw_nothing ((char near *)&nd005 + 5502)
+#define throw_no_hands ((char near *)&nd005 + 5518)
+#else
 static char throw_aborted[] = "throw aborted";
 static char throw_twitch[] = "your hands twitch";
 static char throw_succeeded[] = "nice toss";
 static char throw_nothing[] = "Nothing thrown.";
 static char throw_no_hands[] = "You have no hands!";
+#endif
 
 int action_t(struct throw_actor far *actor)
 {
@@ -157,14 +162,14 @@ int action_t(struct throw_actor far *actor)
         record = find_record_by_key_8(thrown->records, 10);
         if (thrown->records == record)
             thrown->records = record->next;
-        unlink_record(record);
-        release_record(record);
+        unlink_node(record);
+        recycle_node_chain(record);
     }
 
     write_message_line(throw_succeeded);
-    visit_throw_actions(item, 0x3ee);
-    place_thrown_item(actor, thrown, *row_pointer, *column_pointer);
-    refresh_actor_display(actor);
+    visit_chained_owner_actions(item, 0x3ee);
+    create_effect406(actor, thrown, *row_pointer, *column_pointer);
+    refresh_actor_view_edges(actor);
     actor->action_count += actor_minimum_value(actor) / 2 + 1;
 
 succeeded:
@@ -180,3 +185,14 @@ no_hands:
 failed:
     return 0;
 }
+
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#undef throw_no_hands
+#undef throw_nothing
+#undef throw_succeeded
+#undef throw_twitch
+#undef throw_aborted
+#undef action_blocked_message
+#endif
+
+#undef special_shared

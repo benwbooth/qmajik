@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Map-field creation and fire replacement recovered from MAJIK.EXE. */
 
 struct generated_field {
@@ -33,26 +34,30 @@ struct field_terrain {
     char unused_00;
 };
 
-extern struct field_world_state field_world;
-extern struct generated_field far * far *field_record_groups;
-extern struct field_terrain far * far *field_terrain_groups;
-extern struct generated_field far *find_generated_field(
-    struct generated_field far *field, int kind);
-extern int random_below(int limit);
-extern void remove_generated_field(struct generated_field far *owner,
-                                   struct generated_field far *field);
-extern int field_position_is_visible(void far *actor, int row, int column);
-extern void display_field_message(char far *message);
+#define field_world \
+    (*(struct field_world_state far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char actor_detach_error;
+#define field_record_groups \
+    (*(struct generated_field far * far * far *)&actor_detach_error)
+#define field_terrain_groups \
+    (*(struct field_terrain far * far * far *)(&actor_detach_error + 4U))
+extern void far *find_record_by_key_8();
+extern int random_below();
+extern int detach_and_free_object_run();
+extern int path_reaches_coordinate();
+extern int write_message_line();
+#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
 extern struct generated_field far *allocate_generated_field(
     int kind, int first, int second, int third, int fourth);
 extern void link_generated_fields(struct generated_field far *first,
                                   struct generated_field far *second);
-extern void place_generated_field(int row, int column,
-                                  struct generated_field far *field);
-extern void attach_generated_field(struct field_terrain far *terrain,
-                                   struct generated_field far *field);
+#endif
+extern void add_node_chain_to_cell();
+extern void apply_escalating_wound();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 static char fire_extinguished_message[] = "the fire is extinguished";
+#endif
 
 int create_map_field(struct field_source far *source,
                      register int row, register int column)
@@ -67,13 +72,13 @@ int create_map_field(struct field_source far *source,
         if ((cursor = field_record_groups[
                  field_world.cells[row][column].record_group]) != 0) {
             while (cursor != 0) {
-                if ((first = find_generated_field(
+                if ((first = find_record_by_key_8(
                          cursor->effects, 0x8012)) != 0 &&
                     random_below(100) < source->strength * 3) {
-                    remove_generated_field(cursor, first);
-                    if (field_position_is_visible(
+                    detach_and_free_object_run(cursor, first);
+                    if (path_reaches_coordinate(
                             field_world.focus_actor, row, column) != 0)
-                        display_field_message(fire_extinguished_message);
+                        write_message_line(fire_extinguished_message);
                 }
                 cursor = cursor->next;
             }
@@ -88,11 +93,11 @@ int create_map_field(struct field_source far *source,
         second->flags |= 1;
         third = allocate_generated_field(0x48, 0, 0xa7, 0x413, 0);
         link_generated_fields(second, third);
-        place_generated_field(row, column, first);
+        add_node_chain_to_cell(row, column, first);
 
         if ((terrain = field_terrain_groups[
                  field_world.cells[row][column].terrain_group]) != 0)
-            attach_generated_field(terrain, first);
+            apply_escalating_wound(terrain, first);
     }
     return 0;
 }

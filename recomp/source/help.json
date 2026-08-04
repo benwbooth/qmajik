@@ -38,31 +38,31 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _help_title_y",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 26,
-          "target_name": "_help_title_y"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2467,
-          "meaning": "linker-selected reference to _help_title_y",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 33,
-          "target_name": "_help_title_y"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 36,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2451,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 42,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 4550,
@@ -79,17 +79,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _text_colour",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 63,
-          "target_name": "_text_colour"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2461,
-          "meaning": "linker-selected reference to _text_colour",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 70,
-          "target_name": "_text_colour"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 908397900,
@@ -100,45 +100,45 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 86,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2473,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 92,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 103,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2473,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 110,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 125,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2451,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 131,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 4550,
@@ -161,17 +161,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _text_colour",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 161,
-          "target_name": "_text_colour"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2461,
-          "meaning": "linker-selected reference to _text_colour",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 168,
-          "target_name": "_text_colour"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 908397900,
@@ -182,45 +182,45 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 179,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2473,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 185,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 196,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2473,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 203,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 218,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2451,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 224,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 4550,
@@ -243,17 +243,17 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _text_colour",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 254,
-          "target_name": "_text_colour"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2461,
-          "meaning": "linker-selected reference to _text_colour",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 261,
-          "target_name": "_text_colour"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 908397900,
@@ -264,31 +264,31 @@
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 282,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2473,
-          "meaning": "linker-selected reference to _cell_height",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 288,
-          "target_name": "_cell_height"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 20884,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": true,
           "public_offset": 306,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 2451,
-          "meaning": "linker-selected reference to _cell_width",
+          "meaning": "linker-selected reference to _display_mode",
           "mz_relocation": false,
           "public_offset": 312,
-          "target_name": "_cell_width"
+          "target_name": "_display_mode"
         },
         {
           "executable_value_le": 4550,
@@ -299,10 +299,10 @@
         },
         {
           "executable_value_le": 947127864,
-          "meaning": "linker-selected reference to _read_and_route_key",
+          "meaning": "linker-selected reference to _read_and_echo_key",
           "mz_relocation": true,
           "public_offset": 328,
-          "target_name": "_read_and_route_key"
+          "target_name": "_read_and_echo_key"
         },
         {
           "executable_value_le": 908402280,

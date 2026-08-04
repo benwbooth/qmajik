@@ -18,11 +18,10 @@ struct actor_record {
     struct status_record far *status;
 };
 
-extern struct effect_record far *find_kind_record(
+extern struct effect_record far *find_record_by_key_14(
     struct effect_record far *record, int kind);
-extern int random_below(int limit);
-extern int evaluate_target(struct actor_record far *actor,
-                           int kind, int class_value);
+extern int random_below();
+extern int total_actor_effect();
 
 int effect_resistance_succeeds(struct actor_record far *actor)
 {
@@ -32,7 +31,7 @@ int effect_resistance_succeeds(struct actor_record far *actor)
     resistance = 0;
     effect = actor->effects;
     while (effect != 0) {
-        effect = find_kind_record(effect, 0x412);
+        effect = find_record_by_key_14(effect, 0x412);
         if (effect != 0)
             resistance += effect->amount;
         if (effect != 0)
@@ -41,7 +40,7 @@ int effect_resistance_succeeds(struct actor_record far *actor)
 
     effect = actor->effects;
     while (effect != 0) {
-        effect = find_kind_record(effect, 0x40e);
+        effect = find_record_by_key_14(effect, 0x40e);
         if (effect != 0)
             resistance += effect->amount;
         if (effect != 0)
@@ -49,6 +48,6 @@ int effect_resistance_succeeds(struct actor_record far *actor)
     }
 
     return random_below(100) <
-           evaluate_target(actor, 0x41b,
+           total_actor_effect(actor, 0x41b,
                            actor->status->resistance_class) + resistance;
 }

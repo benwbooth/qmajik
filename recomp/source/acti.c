@@ -20,15 +20,24 @@ struct action_i_actor {
     union action_i_item_pointer pack;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define menu_list_count (*(int near *)((unsigned char near *)&nd005 + 3780))
+#else
 static int menu_list_count;
+#endif
 
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern int write_message_line(char far *text);
 extern void far *select_menu_list_record(char far *prompt, int silent);
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define action_i_empty_pack ((char near *)&nd005 + 6021)
+#define action_i_pack_prompt ((char near *)&nd005 + 6042)
+#else
 char action_i_empty_pack[] = "nothing in your pack";
 char action_i_pack_prompt[] = "Pack: ";
+#endif
 
 int action_i(struct action_i_actor far *actor)
 {
@@ -59,3 +68,9 @@ select_item:
 done:
     return 0;
 }
+
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#undef action_i_pack_prompt
+#undef action_i_empty_pack
+#undef menu_list_count
+#endif

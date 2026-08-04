@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Empty map-cell glyph reconstruction recovered from MAJIK.EXE. */
 
 struct mapchar_cell {
@@ -35,16 +36,25 @@ struct mapchar_terrain_definition {
     char unused_01[10];
 };
 
-extern struct mapchar_shared_state shared_mapchar_state;
-extern struct mapchar_terrain_definition mapchar_terrain_definitions[];
-extern int mapchar_wall_attribute;
-extern int mapchar_display_code(int row, int column);
+#define shared_mapchar_state \
+    (*(struct mapchar_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char nd003a;
+#define mapchar_terrain_definitions \
+    ((struct mapchar_terrain_definition far *)(&nd003a + 16578U))
+extern unsigned char display_mode;
+#define mapchar_wall_attribute \
+    (*(int far *)(&display_mode + 42U))
+extern int map_cell_glyph();
+#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern int mapchar_special_cell(int row, int column);
-extern int mapchar_position_is_visible(int row, int column);
-extern void move_mapchar_cursor(int x, int y);
-extern void draw_mapchar_glyph(int mode, unsigned char far *glyph);
-extern unsigned int mapchar_row_scale;
-extern unsigned int mapchar_column_scale;
+#endif
+extern int position_is_in_view();
+extern int moveto();
+extern int draw_game_text();
+#define mapchar_row_scale \
+    (*(unsigned int far *)(&display_mode + 26U))
+#define mapchar_column_scale \
+    (*(unsigned int far *)(&display_mode + 50U))
 
 int refresh_empty_mapchar(int unused_first, int unused_second,
                           register int row, register int column)
@@ -55,7 +65,7 @@ int refresh_empty_mapchar(int unused_first, int unused_second,
     if (shared_mapchar_state.display[row].cells[column].glyph == ' ') {
         terrain_kind =
             shared_mapchar_state.cells[row].cells[column].terrain_kind;
-        display_code = mapchar_display_code(row, column);
+        display_code = map_cell_glyph(row, column);
         if ((terrain_kind != 3 && display_code != 0xdb) ||
             mapchar_special_cell(row, column) == 0) {
             if ((display_code & 0xff) == 0xdb &&
@@ -66,15 +76,15 @@ int refresh_empty_mapchar(int unused_first, int unused_second,
                 shared_mapchar_state.display[row].cells[column].glyph =
                     mapchar_terrain_definitions[terrain_kind].glyph;
             }
-            if (mapchar_position_is_visible(row, column)) {
-                move_mapchar_cursor(
+            if (position_is_in_view(row, column)) {
+                moveto(
                     (row - shared_mapchar_state.view_row + 1) *
                         mapchar_row_scale,
                     (column - shared_mapchar_state.view_column + 1) *
                         mapchar_column_scale);
                 shared_mapchar_state.output_glyph =
                     shared_mapchar_state.display[row].cells[column].glyph;
-                draw_mapchar_glyph(0, &shared_mapchar_state.output_glyph);
+                draw_game_text(0, &shared_mapchar_state.output_glyph);
             } else {
                 shared_mapchar_state.display[row].cells[column].flags |= 1;
             }

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor theft resolution recovered from MAJIK.EXE. */
 
 struct theft_statistics {
@@ -23,36 +24,33 @@ struct theft_shared_state {
     struct theft_actor far *focus_actor;
 };
 
+#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#define theft_shared \
+    (*(struct theft_shared_state far *)QMAJIK_GAME_DATA_BASE)
+/* This call ABI carries the shared DGROUP buffer as a near offset. */
+extern char far shared_message_buffer[];
+#define theft_message_buffer shared_message_buffer
+#else
 extern struct theft_shared_state theft_shared;
+extern char far theft_message_buffer[];
+#endif
 extern int random_below(int upper);
-extern int theft_notice_threshold(struct theft_actor far *victim,
-                                  int kind, int perception);
-extern void show_theft_message(char far *message);
-extern int theft_is_possible(struct theft_actor far *thief,
-                             struct theft_actor far *victim);
-extern void remove_stolen_item(struct theft_actor far *victim,
-                               void far *item);
-extern void give_stolen_item(struct theft_actor far *thief, void far *item);
-extern void start_theft_message(int channel, char near *buffer,
-                                char far *fragment);
-extern void append_theft_message(int channel, char near *buffer,
-                                 char far *fragment);
-extern void finish_theft_message(int channel, char near *buffer);
-extern char far *theft_item_name(void far *item);
-extern char far *theft_actor_name(struct theft_actor far *actor);
-extern int theft_actor_can_see(struct theft_actor far *victim,
-                               int row, int column);
-extern void select_theft_mode(int mode);
-extern void remove_thief_from_map(struct theft_actor far *thief);
-extern void place_thief(int row, int column,
-                        struct theft_actor far *thief);
-extern int theft_progress_reward(struct theft_actor far *thief);
+extern int resolve_actor_attack();
+extern char far *format_item_display_name();
+extern void detach_actor_from_cell();
+extern void place_cell_payload();
 
+#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#define theft_actor_prefix ((char near *)293)
+#else
 char theft_message_buffer[157];
+#endif
 char theft_tug_message[] = "you feel a tug on your pack!";
 char theft_attempt_message[] = "you attempt to steal!";
 char theft_success_prefix[] = "you steal a";
+#ifndef QMAJIK_C284_TRANSLATION_UNIT
 char theft_actor_prefix[] = "the ";
+#endif
 char theft_disappears_suffix[] = " disappears!!!";
 
 int resolve_actor_theft(struct theft_actor far *victim)
@@ -60,50 +58,53 @@ int resolve_actor_theft(struct theft_actor far *victim)
     void far *item;
 
     if (random_below(100) <
-        theft_notice_threshold(victim, 0x41e,
-                               victim->statistics->perception)) {
+        total_actor_effect(victim, 0x41e,
+                           victim->statistics->perception)) {
         if (theft_shared.focus_actor == victim)
-            show_theft_message(theft_tug_message);
+            write_message_line(theft_tug_message);
         else if (theft_shared.thief == theft_shared.focus_actor)
-            show_theft_message(theft_attempt_message);
+            write_message_line(theft_attempt_message);
     }
 
-    if (theft_is_possible(theft_shared.thief, victim) != 0) {
+    if (resolve_actor_attack(theft_shared.thief, victim) != 0) {
         if ((item = victim->stealable_item) != 0) {
-            remove_stolen_item(victim, item);
-            give_stolen_item(theft_shared.thief, item);
+            unlink_actor_node(victim, item);
+            insert_inventory_chain(theft_shared.thief, item);
 
             if (theft_shared.thief == theft_shared.focus_actor) {
-                start_theft_message(6, theft_message_buffer,
-                                    theft_success_prefix);
-                append_theft_message(6, theft_message_buffer,
-                                     theft_item_name(item));
-                finish_theft_message(6, theft_message_buffer);
+                strcpy(theft_message_buffer, theft_success_prefix);
+                strcat(theft_message_buffer,
+                       format_item_display_name(item));
+                write_message_line(theft_message_buffer);
             }
 
-            if (theft_actor_can_see(victim,
-                                    theft_shared.thief->row,
-                                    theft_shared.thief->column) != 0 &&
+            if (path_reaches_coordinate(victim,
+                                        theft_shared.thief->row,
+                                        theft_shared.thief->column) != 0 &&
                 theft_shared.focus_actor == victim) {
-                select_theft_mode(13);
-                start_theft_message(6, theft_message_buffer,
-                                    theft_actor_prefix);
-                append_theft_message(
-                    6, theft_message_buffer,
-                    theft_actor_name(theft_shared.thief));
-                append_theft_message(6, theft_message_buffer,
-                                     theft_disappears_suffix);
-                finish_theft_message(6, theft_message_buffer);
+                play_sound_effect(13);
+                strcpy(theft_message_buffer,
+                       (char far *)theft_actor_prefix);
+                strcat(theft_message_buffer,
+                       describe_related_owner(theft_shared.thief));
+                strcat(theft_message_buffer,
+                       theft_disappears_suffix);
+                write_message_line(theft_message_buffer);
             }
 
             if (theft_shared.thief != theft_shared.focus_actor) {
-                remove_thief_from_map(theft_shared.thief);
-                place_thief(0, 0, theft_shared.thief);
+                detach_actor_from_cell(theft_shared.thief);
+                place_cell_payload(0, 0, theft_shared.thief);
             }
         }
     }
 
     theft_shared.thief->progress +=
-        theft_progress_reward(theft_shared.thief);
+        actor_minimum_value(theft_shared.thief);
     return 1;
 }
+
+#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#undef theft_message_buffer
+#undef theft_shared
+#endif

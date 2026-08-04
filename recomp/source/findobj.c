@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Expanding random map-object search recovered from MAJIK.EXE. */
 
 struct map_object {
@@ -16,10 +17,13 @@ struct shared_map_state_record {
     map_row far *map_cells;
 };
 
-extern struct shared_map_state_record shared_map_state;
-extern struct map_object far * far *object_table;
+extern unsigned char actor_detach_error;
+#define shared_map_state \
+    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
+#define object_table \
+    (*(struct map_object far * far * far *)&actor_detach_error)
 extern int random_below(int limit);
-extern int position_is_valid(int row, int column);
+extern int position_in_bounds(int row, int column);
 
 struct map_object far *find_random_nearby_object(int far *center_row,
                                                  int far *center_column)
@@ -37,7 +41,7 @@ struct map_object far *find_random_nearby_object(int far *center_row,
         selected_row = radius - random_below(radius * 2 - 1) + *center_row;
         selected_column = radius - random_below(radius * 2 - 1) +
                           *center_column;
-    } while (position_is_valid(selected_row, selected_column) == 0);
+    } while (position_in_bounds(selected_row, selected_column) == 0);
 
     goto reset_attempts;
 
@@ -49,7 +53,7 @@ retry_position:
     selected_row = radius - random_below(radius * 2 - 1) + *center_row;
     selected_column = radius - random_below(radius * 2 - 1) +
                       *center_column;
-    if (position_is_valid(selected_row, selected_column) == 0)
+    if (position_in_bounds(selected_row, selected_column) == 0)
         goto retry_position;
     attempts++;
     goto lookup_object;

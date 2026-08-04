@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Text and map-symbol drawing dispatcher recovered from MAJIK.EXE. */
 
 extern int getx(void);
@@ -6,12 +7,21 @@ extern void putimage(int x, int y, void far *bitmap, int mode);
 extern void setcolor(int color);
 extern void outtext(char far *text);
 extern void outtextxy(int x, int y, char far *text);
-extern void draw_character(int x, int y, int character);
-extern int far map_code_word;
+/* Keep the historical non-prototype call so the character is int-promoted. */
+extern int draw_packed_glyph();
+#define map_code_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
 
+#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
+extern void far * near startup_images[6];
+extern int near text_colour;
+#define map_code_images startup_images
+#define special_map_image startup_images[5]
+#define graphics_text_color text_colour
+#else
 void far *map_code_images[5];
 void far *special_map_image;
 int graphics_text_color;
+#endif
 
 int draw_game_text(int color, char far *text)
 {
@@ -46,7 +56,7 @@ int draw_game_text(int color, char far *text)
     } else if (code == (char)0xdb) {
         putimage(getx(), gety(), special_map_image, 0);
     } else {
-        draw_character(getx(), gety(), (unsigned char)code);
+        draw_packed_glyph(getx(), gety(), (unsigned char)code);
     }
     goto finished;
 
@@ -91,7 +101,7 @@ int draw_game_text_at(int color, int x, int y, char far *text)
     } else if (code == (char)0xdb) {
         putimage(x, y, special_map_image, 0);
     } else {
-        draw_character(x, y, (unsigned char)code);
+        draw_packed_glyph(x, y, (unsigned char)code);
     }
     goto finished;
 

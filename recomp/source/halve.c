@@ -14,11 +14,12 @@ struct target_record {
     int amount;
 };
 
-extern int random_below(int limit);
-extern void detach_target_record(struct source_record far *source,
-                                 struct target_record far *target);
+extern int random_below();
+extern int detach_and_free_object_run();
+#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern void handle_negative_source_value(struct source_record far *source,
                                          struct target_record far *target);
+#endif
 
 int halve_target_record(struct source_record far *source,
                         struct target_record far *target)
@@ -32,7 +33,7 @@ int halve_target_record(struct source_record far *source,
 
     half = target->amount / 2;
     if (half <= 2) {
-        detach_target_record(source, target);
+        detach_and_free_object_run(source, target);
         return 1;
     }
 

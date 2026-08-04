@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* H parley action recovered from MAJIK.EXE. */
 
 struct parley_record {
@@ -109,6 +110,28 @@ struct parley_display_constants {
     int cell_height;
 };
 
+#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#define spellbook_definition \
+    (*(struct parley_definition far *)(&nd003a + 16094U))
+#define spellbook_page_definition \
+    (*(struct parley_definition far *)(&nd003a + 16083U))
+#define definition_groups \
+    ((struct parley_definition far * far *)(&nd003a + 16765U))
+#define spell_definitions \
+    ((struct parley_spell_definition far *)(&type_data_tail - 4257U))
+#define special_shared \
+    (*(struct parley_shared_state far *)QMAJIK_GAME_DATA_BASE)
+typedef struct parley_actor far * far *parley_actor_table;
+typedef struct parley_record far * far *parley_field_table;
+#define special_actor_lists \
+    (*(parley_actor_table far *)(&actor_detach_error + 4U))
+#define special_field_lists \
+    (*(parley_field_table far *)(&actor_detach_error + 8U))
+#define display_constants \
+    (*(struct parley_display_constants far *) \
+         ((unsigned char far *)&display_mode - 2417U))
+#define message_buffer ((char far *)shared_message_buffer)
+#else
 extern struct parley_definition far spellbook_definition;
 extern struct parley_definition far spellbook_page_definition;
 extern struct parley_definition far * far definition_groups[];
@@ -118,86 +141,145 @@ extern struct parley_actor far * far *special_actor_lists;
 extern struct parley_record far * far *special_field_lists;
 extern struct parley_display_constants display_constants;
 extern char far message_buffer[];
+#endif
 
-extern int write_message_line(char far *message);
+extern int write_message_line();
 extern int random_below(int upper);
-extern struct parley_record far *find_record_by_key_8(
-    struct parley_record far *records, int kind);
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
-extern int create_actor_effect(struct parley_item far *item,
-                               int kind, int word_000b,
-                               int level, int code,
-                               int word_000d);
-extern int play_sound_effect(int effect);
+extern int strcpy();
+extern int strcat();
+extern void far *add_actor_record();
+extern int play_sound_effect();
 extern int remove_parley_actor(struct parley_actor far *actor);
 extern int pick_map_target(struct parley_actor far *actor,
                            int far *row, int far *column);
-extern int actor_minimum_value(struct parley_actor far *actor);
-extern int total_actor_effect(struct parley_actor far *actor,
-                              int kind, int base);
-extern struct parley_record far *create_actor_behavior_record(
-    struct parley_actor far *actor, int kind, int zero,
-    int amount, int second_zero, int third_zero);
-extern int open_parley_window(int window);
-extern int reset_parley_window(int window);
-extern int close_parley_window(int window);
-extern int move_graphics_cursor(int x, int y);
-extern int format_message(char far *destination, char far *format, ...);
-extern int draw_message_text(int color, char far *message);
-extern int set_parley_delay(int delay);
-extern int set_parley_color(int color);
+extern void far *create_at_head_8();
+extern int copy_visible_terrain(int window);
+extern int clear_screen_rows(int window);
+extern int redraw_screen_rows(int window);
+extern int moveto(int x, int y);
+extern int sprintf();
+extern int draw_game_text(int color, char far *message);
+extern int show_splash_art(int color);
 extern unsigned int read_key_code(void);
 extern int read_and_echo_key(void);
-extern char far *random_rumor(void);
+extern char far *show_random_rumor(void);
 extern int give_parley_change(struct parley_actor far *actor, int amount);
-extern int remove_owned_record(struct parley_actor far *actor,
-                               struct parley_record far *record);
-extern int set_actor_state(struct parley_actor far *actor, int state);
-extern int unlink_actor_node(struct parley_actor far *actor,
-                             struct parley_item far *item);
-extern int insert_inventory_chain(struct parley_actor far *actor,
-                                  struct parley_item far *item);
-extern struct parley_item far *notify_matching_items(
-    struct parley_actor far *actor, unsigned int first_mask,
-    unsigned int second_mask);
-extern int visit_action_nodes(struct parley_record far *records,
-                              int wanted_kind,
-                              struct parley_actor far *actor);
+extern int remove_actor_effect_chain(struct parley_actor far *actor,
+                                     struct parley_record far *record);
 extern int place_map_object(int row, int column,
                             struct parley_item far *item);
+extern int add_object_chain_to_cell(int row, int column,
+                                    struct parley_item far *item);
 extern void far *remove_actor_record(struct parley_item far *item,
                                      void far *announce_source);
-extern struct parley_record far *create_word_record(
-    int kind, int zero, int amount, int code, int selector);
-extern int insert_node_after(struct parley_record far *owner,
-                             struct parley_record far *record);
-extern int schedule_actor_effect(
+extern void far *create_word_record();
+extern int insert_node_after();
+extern int create_event_record(
     int zero, struct parley_actor far *actor, int second_zero,
     int third_zero, struct parley_record far *record, int duration,
     int selector, int final_zero);
 extern char far *itoa(int value, char far *text, int radix);
 
-static char mood_prepared[] = "prepared to attack";
-static char mood_angry[] = "angry";
-static char mood_peeved[] = "peeved";
-static char mood_unhappy[] = "unhappy";
-static char mood_irritated[] = "irritated";
-static char mood_noncommittal[] = "noncommittal";
-static char mood_more_pleased[] = "more pleased";
-static char mood_optimistic[] = "optimistic";
-static char mood_friendlier[] = "friendlier";
-static char mood_cooperative[] = "cooperative";
-static char mood_beneficiant[] = "beneficiant";
+#ifdef QMAJIK_C2844_SHARED_DATA
+char parley_mood_prepared[19];
+char parley_mood_angry[6];
+char parley_mood_peeved[7];
+char parley_mood_unhappy[8];
+char parley_mood_irritated[10];
+char parley_mood_noncommittal[13];
+char parley_mood_more_pleased[13];
+char parley_mood_optimistic[11];
+char parley_mood_friendlier[11];
+char parley_mood_cooperative[12];
+char parley_mood_beneficiant[12];
+char parley_option_attack[17];
+char parley_option_give[23];
+char parley_option_wheedle[25];
+char parley_option_ripoff[22];
+char parley_option_information[24];
+char parley_option_buy[8];
+char parley_option_sell[9];
+char parley_option_credit[17];
+char parley_select[25];
+char parley_no_monster[16];
+char parley_self[28];
+char parley_too_far[31];
+char parley_refused[39];
+char parley_silence[30];
+char parley_angry[26];
+char parley_too_dumb[27];
+char parley_success[21];
+char parley_title[15];
+char parley_shopkeeper[14];
+char parley_mood_prefix[12];
+char parley_breaks_off[32];
+char parley_attacks[13];
+char parley_continue[25];
+char parley_prompt[32];
+char parley_change[20];
+char parley_information_refused[42];
+char parley_attack_failed[40];
+char parley_free_attack[22];
+char parley_steal_attempt[21];
+char parley_stole[21];
+char parley_nothing_to_steal[29];
+char parley_caught[33];
+char parley_seen[28];
+char parley_failed[9];
+char parley_nothing_to_give[16];
+char parley_nothing_chosen[23];
+char parley_thanks[21];
+char parley_master_thanks[41];
+char parley_help[34];
+char parley_join[34];
+char parley_ungrateful[49];
+char parley_ignored[24];
+char parley_warning[33];
+char parley_buy_what[10];
+char parley_not_stock[33];
+char parley_costs[12];
+char parley_pay[13];
+char parley_friend_price[39];
+char parley_not_enough_credit[39];
+char parley_no_credit_yet[32];
+char parley_sell_what[11];
+char parley_will_pay[12];
+char parley_sell_prompt[14];
+char parley_own_stock[27];
+char parley_business[43];
+char parley_credit_prefix[10];
+char parley_credit_suffix[28];
+char parley_no_credit[37];
+char parley_option_error[34];
+int divine_spells[47];
+int arcane_spells[47];
+char no_spellbook[32];
+char no_page[17];
+char already_has_spell[35];
+char endowed_spell[41];
+char give_spell_prefix[12];
+char trainer_disappears[14];
+#else
+char parley_mood_prepared[] = "prepared to attack";
+char parley_mood_angry[] = "angry";
+char parley_mood_peeved[] = "peeved";
+char parley_mood_unhappy[] = "unhappy";
+char parley_mood_irritated[] = "irritated";
+char parley_mood_noncommittal[] = "noncommittal";
+char parley_mood_more_pleased[] = "more pleased";
+char parley_mood_optimistic[] = "optimistic";
+char parley_mood_friendlier[] = "friendlier";
+char parley_mood_cooperative[] = "cooperative";
+char parley_mood_beneficiant[] = "beneficiant";
 
-static char option_attack[] = "a - sneak attack";
-static char option_give[] = "g - give item or coins";
-static char option_wheedle[] = "w - wheedle spare change";
-static char option_ripoff[] = "r - attempt to ripoff";
-static char option_information[] = "i - ask for information";
-static char option_buy[] = "b - buy";
-static char option_sell[] = "s - sell";
-static char option_credit[] = "c - credit check";
+char parley_option_attack[] = "a - sneak attack";
+char parley_option_give[] = "g - give item or coins";
+char parley_option_wheedle[] = "w - wheedle spare change";
+char parley_option_ripoff[] = "r - attempt to ripoff";
+char parley_option_information[] = "i - ask for information";
+char parley_option_buy[] = "b - buy";
+char parley_option_sell[] = "s - sell";
+char parley_option_credit[] = "c - credit check";
 
 static char parley_select[] = "select monster to parley";
 static char parley_no_monster[] = "no monster here";
@@ -287,6 +369,7 @@ static char endowed_spell[] =
     "he states, I endow you with a new spell!";
 static char give_spell_prefix[] = "I give you ";
 static char trainer_disappears[] = "he disappears";
+#endif
 
 int parley_spell_endowment(struct parley_actor far *teacher,
                            struct parley_actor far *student,
@@ -315,14 +398,16 @@ int action_h(struct parley_actor far *actor)
     struct parley_descriptor far *descriptor;
     char number_buffer[6];
     char far *moods[11] = {
-        mood_prepared, mood_angry, mood_peeved, mood_unhappy,
-        mood_irritated, mood_noncommittal, mood_more_pleased,
-        mood_optimistic, mood_friendlier, mood_cooperative,
-        mood_beneficiant
+        parley_mood_prepared, parley_mood_angry, parley_mood_peeved,
+        parley_mood_unhappy, parley_mood_irritated,
+        parley_mood_noncommittal, parley_mood_more_pleased,
+        parley_mood_optimistic, parley_mood_friendlier,
+        parley_mood_cooperative, parley_mood_beneficiant
     };
     char far *actions[8] = {
-        option_attack, option_give, option_wheedle, option_ripoff,
-        option_information, option_buy, option_sell, option_credit
+        parley_option_attack, parley_option_give, parley_option_wheedle,
+        parley_option_ripoff, parley_option_information,
+        parley_option_buy, parley_option_sell, parley_option_credit
     };
     register int disposition;
     register int item_value;
@@ -378,8 +463,7 @@ int action_h(struct parley_actor far *actor)
             target->target = actor;
         actor->action_count += actor_minimum_value(actor);
         if (temper_record == 0)
-            create_actor_behavior_record(target, 0x6d, 0,
-                                         disposition, 0, 0);
+            create_at_head_8(target, 0x6d, 0, disposition, 0, 0);
         else
             temper_record->amount = disposition;
         goto succeeded;
@@ -392,48 +476,47 @@ int action_h(struct parley_actor far *actor)
     }
 
     write_message_line(parley_success);
-    open_parley_window(0x10);
+    copy_visible_terrain(0x10);
 
     item_value = 0;
 parley_menu:
-    reset_parley_window(0x10);
-    move_graphics_cursor(display_constants.cell_width,
-                         display_constants.cell_height);
-    format_message(message_buffer, parley_title);
-    draw_message_text(display_constants.text_color, message_buffer);
-    set_parley_delay(0x10);
-    set_parley_color(2);
+    clear_screen_rows(0x10);
+    moveto(display_constants.cell_width,
+           display_constants.cell_height);
+    sprintf(message_buffer, parley_title);
+    draw_game_text(display_constants.text_color, message_buffer);
+    play_sound_effect(0x10);
+    show_splash_art(2);
     if (action_count > 5)
         write_message_line(parley_shopkeeper);
 
     index = 0;
     while (index < action_count) {
-        move_graphics_cursor(
+        moveto(
             display_constants.cell_width,
             (index + 2) * display_constants.cell_height +
                 display_constants.cell_height);
-        format_message(message_buffer, actions[index]);
-        draw_message_text(display_constants.text_color, message_buffer);
+        sprintf(message_buffer, actions[index]);
+        draw_game_text(display_constants.text_color, message_buffer);
         ++index;
     }
 
-    copy_text(message_buffer, parley_mood_prefix);
-    append_text(message_buffer, moods[disposition]);
+    strcpy(message_buffer, parley_mood_prefix);
+    strcat(message_buffer, moods[disposition]);
     if (disposition < 2) {
-        append_text(message_buffer, parley_breaks_off);
+        strcat(message_buffer, parley_breaks_off);
         if (disposition < 1) {
             target->state_flags &= 0xfe;
-            set_actor_state(target, 1);
+            select_record_mode(target, 1);
             target->target = actor;
-            append_text(message_buffer, parley_attacks);
+            strcat(message_buffer, parley_attacks);
         }
         if (temper_record == 0)
-            create_actor_behavior_record(target, 0x6d, 0,
-                                         disposition, 0, 0);
+            create_at_head_8(target, 0x6d, 0, disposition, 0, 0);
         write_message_line(message_buffer);
         write_message_line(parley_continue);
         read_and_echo_key();
-        close_parley_window(0x10);
+        redraw_screen_rows(0x10);
     } else
         goto continue_parley;
 
@@ -442,25 +525,25 @@ spend_turn:
     goto succeeded;
 
 continue_parley:
-    append_text(message_buffer, parley_prompt);
+    strcat(message_buffer, parley_prompt);
     write_message_line(message_buffer);
     key = read_key_code();
 
     switch (key) {
     case 0x1b:
-        close_parley_window(0x10);
+        redraw_screen_rows(0x10);
         actor->action_count += actor_minimum_value(actor);
         record = find_record_by_key_8(target->records, 0x84);
         if (record == 0)
             goto succeeded;
         give_parley_change(actor, record->amount);
         write_message_line(parley_change);
-        remove_owned_record(target, record);
+        remove_actor_effect_chain(target, record);
         goto succeeded;
 
     case 'i':
         if (random_below(20) < 10 && already_replied == 0) {
-            write_message_line(random_rumor());
+            write_message_line(show_random_rumor());
             already_replied = 1;
         } else {
             write_message_line(parley_information_refused);
@@ -475,8 +558,7 @@ continue_parley:
             disposition = 0;
             if (temper_record == 0) {
 create_hostile_record:
-                create_actor_behavior_record(target, 0x6d, 0,
-                                             disposition, 0, 0);
+                create_at_head_8(target, 0x6d, 0, disposition, 0, 0);
                 goto make_hostile;
             }
             goto update_hostile_record;
@@ -485,11 +567,10 @@ create_hostile_record:
         target->action_count += actor_minimum_value(target);
         disposition = 1;
         if (temper_record == 0)
-            create_actor_behavior_record(target, 0x6d, 0,
-                                         disposition, 0, 0);
+            create_at_head_8(target, 0x6d, 0, disposition, 0, 0);
         else
             temper_record->amount = disposition;
-        close_parley_window(0x10);
+        redraw_screen_rows(0x10);
         goto failed;
 
     case 'r':
@@ -545,7 +626,7 @@ update_hostile_record:
 make_hostile:
                 target->target = actor;
                 actor->action_count += actor_minimum_value(actor);
-                close_parley_window(0x10);
+                redraw_screen_rows(0x10);
 succeeded:
                 return 1;
             }
@@ -591,7 +672,7 @@ succeeded:
         if (actor->hands->secondary == selected)
             actor->hands->secondary = 0;
 
-        place_map_object(target->row, target->column, selected);
+        add_object_chain_to_cell(target->row, target->column, selected);
         ++disposition;
         disposition = disposition > 10 ? 10 : disposition;
         definition = definition_groups[selected->group] + selected->type;
@@ -632,7 +713,7 @@ decrement_disposition_twice:
         write_message_line(parley_join);
         target->owner = actor;
         target->target = 0;
-        position_record = create_actor_behavior_record(
+        position_record = create_at_head_8(
             target, 0x58, 0, 1, 0x414, 0x94);
         record = create_word_record(0x59, 0, 0x190, 0x3fe, 0x76);
         insert_node_after(position_record, record);
@@ -646,8 +727,8 @@ decrement_disposition_twice:
             sufficient = 3000;
         else
             sufficient = 1000;
-        schedule_actor_effect(0, target, 0, 0, position_record,
-                              sufficient, 0x93, 0);
+        create_event_record(0, target, 0, 0, position_record,
+                            sufficient, 0x93, 0);
         goto parley_menu;
 
 parley_ungrateful_message:
@@ -690,10 +771,10 @@ parley_ungrateful_message:
         }
 
 show_buy_price:
-        copy_text(message_buffer, parley_costs);
-        append_text(message_buffer,
-                    itoa(item_value, number_buffer, 10));
-        append_text(message_buffer, parley_pay);
+        strcpy(message_buffer, parley_costs);
+        strcat(message_buffer,
+               itoa(item_value, number_buffer, 10));
+        strcat(message_buffer, parley_pay);
         write_message_line(message_buffer);
         answer = read_key_code();
         if (answer == 'n') {
@@ -701,10 +782,10 @@ show_buy_price:
                                      actor->statistics->charisma);
             if (key > 12) {
                 item_value -= ((key - 12) * item_value) / 12;
-                copy_text(message_buffer, parley_friend_price);
-                append_text(message_buffer,
-                            itoa(item_value, number_buffer, 10));
-                append_text(message_buffer, parley_pay);
+                strcpy(message_buffer, parley_friend_price);
+                strcat(message_buffer,
+                       itoa(item_value, number_buffer, 10));
+                strcat(message_buffer, parley_pay);
                 write_message_line(message_buffer);
                 answer = read_key_code();
             }
@@ -758,10 +839,10 @@ show_buy_price:
         }
 
 show_sell_price:
-        copy_text(message_buffer, parley_will_pay);
-        append_text(message_buffer,
-                    itoa(item_value / 2 + 1, number_buffer, 10));
-        append_text(message_buffer, parley_sell_prompt);
+        strcpy(message_buffer, parley_will_pay);
+        strcat(message_buffer,
+               itoa(item_value / 2 + 1, number_buffer, 10));
+        strcat(message_buffer, parley_sell_prompt);
         write_message_line(message_buffer);
         answer = read_key_code();
         if (answer != 'y')
@@ -772,8 +853,7 @@ show_sell_price:
         }
         record = find_record_by_key_8(target->records, 0x84);
         if (record == 0)
-            record = create_actor_behavior_record(target, 0x84, 0,
-                                                  0, 0, 0);
+            record = create_at_head_8(target, 0x84, 0, 0, 0, 0);
         record->amount += item_value / 2 + 1;
         if (actor->hands->primary == selected)
             actor->hands->primary = 0;
@@ -797,10 +877,10 @@ show_sell_price:
             record = find_record_by_key_8(record, 0x84);
         }
         if (record != 0) {
-            copy_text(message_buffer, parley_credit_prefix);
-            append_text(message_buffer,
-                        itoa(record->amount, number_buffer, 10));
-            append_text(message_buffer, parley_credit_suffix);
+            strcpy(message_buffer, parley_credit_prefix);
+            strcat(message_buffer,
+                   itoa(record->amount, number_buffer, 10));
+            strcat(message_buffer, parley_credit_suffix);
             write_message_line(message_buffer);
         } else {
             write_message_line(parley_no_credit);
@@ -909,15 +989,27 @@ missing_book:
     }
 
     write_message_line(endowed_spell);
-    copy_text(message_buffer, give_spell_prefix);
-    append_text(message_buffer, spell_definitions[*spells].name);
+    strcpy(message_buffer, give_spell_prefix);
+    strcat(message_buffer, spell_definitions[*spells].name);
     write_message_line(message_buffer);
-    create_actor_effect(item, *spells | 0x8000,
-                        spell_definitions[*spells].word_000b,
-                        spell_definitions[*spells].level, 0x417,
-                        spell_definitions[*spells].word_000d);
+    add_actor_record(item, *spells | 0x8000,
+                     spell_definitions[*spells].word_000b,
+                     spell_definitions[*spells].level, 0x417,
+                     spell_definitions[*spells].word_000d);
     play_sound_effect(13);
     write_message_line(trainer_disappears);
     remove_parley_actor(teacher);
     return 1;
 }
+
+#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#undef message_buffer
+#undef display_constants
+#undef special_field_lists
+#undef special_actor_lists
+#undef special_shared
+#undef spell_definitions
+#undef definition_groups
+#undef spellbook_page_definition
+#undef spellbook_definition
+#endif

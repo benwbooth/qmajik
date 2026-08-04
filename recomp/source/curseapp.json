@@ -17,17 +17,17 @@
         },
         {
           "executable_value_le": 69018913,
-          "meaning": "linker-selected reference to _create_owned_curseapp",
+          "meaning": "linker-selected reference to _create_at_head_8",
           "mz_relocation": true,
           "public_offset": 53,
-          "target_name": "_create_owned_curseapp"
+          "target_name": "_create_at_head_8"
         },
         {
           "executable_value_le": 69019358,
-          "meaning": "linker-selected reference to _schedule_curseapp",
+          "meaning": "linker-selected reference to _create_event_record",
           "mz_relocation": true,
           "public_offset": 116,
-          "target_name": "_schedule_curseapp"
+          "target_name": "_create_event_record"
         },
         {
           "executable_value_le": 138281,
@@ -66,24 +66,24 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_curseapp_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 258,
-          "target_name": "_shared_curseapp_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _shared_curseapp_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 265,
-          "target_name": "_shared_curseapp_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_curseapp_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 269,
-          "target_name": "_shared_curseapp_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
@@ -93,10 +93,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_curseapp_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 287,
-          "target_name": "_display_curseapp_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 163,
@@ -112,17 +112,17 @@
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _start_curseapp_message",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 306,
-          "target_name": "_start_curseapp_message"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 256376927,
-          "meaning": "linker-selected reference to _curseapp_actor_name",
+          "meaning": "linker-selected reference to _describe_related_owner",
           "mz_relocation": true,
           "public_offset": 320,
-          "target_name": "_curseapp_actor_name"
+          "target_name": "_describe_related_owner"
         },
         {
           "executable_value_le": 6,
@@ -132,10 +132,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_curseapp_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 334,
-          "target_name": "_append_curseapp_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 326,
@@ -151,10 +151,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_curseapp_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 352,
-          "target_name": "_append_curseapp_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 6,
@@ -164,10 +164,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_curseapp_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 365,
-          "target_name": "_display_curseapp_message"
+          "target_name": "_write_message_line"
         }
       ],
       "image_offset": 140849,

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Thrown-item impact, damage, messaging, and breakage handling. */
 
 struct impact_record {
@@ -62,49 +63,54 @@ struct impact_shared_state {
     struct impact_actor far *player_actor;
 };
 
-extern struct impact_shared_state impact_shared;
-extern struct impact_item_definition far * far impact_definition_groups[];
-extern char far impact_message_buffer[];
+extern unsigned char nd003a;
+extern char far shared_message_buffer[];
+#define impact_shared \
+    (*(struct impact_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define impact_definition_groups \
+    ((struct impact_item_definition far * far *) \
+         (&nd003a + 16765U))
+#define impact_message_buffer shared_message_buffer
 
-extern void set_impact_message_delay(int delay);
-extern void far *impact_position_visible(int first_row, int first_column,
-                                         int second_row, int second_column);
-extern char far *impact_item_name(struct impact_item far *item);
-extern char far *impact_actor_name(struct impact_actor far *actor);
-extern void format_impact_message(char far *destination,
-                                  char far *format, ...);
-extern void append_impact_message(char far *destination, char far *source);
-extern void display_impact_message(char far *message);
-extern void place_impact_item(int row, int column,
-                              struct impact_item far *item);
-extern struct impact_record far *find_impact_record(
-    struct impact_record far *records, int kind);
-extern void remove_impact_record(struct impact_actor far *actor,
+extern int play_sound_effect(int effect);
+extern long find_visible_actor(int first_row, int first_column, int second_row, int second_column);
+extern char far *format_item_display_name(void far *item);
+extern char far *describe_related_owner(void far *actor);
+extern int sprintf(char far *destination, char far *format, ...);
+extern int strcat(char far *destination, char far *source);
+extern int write_message_line(char far *message);
+extern int place_map_object();
+extern void far *find_record_by_key_8(void far *records, int kind);
+extern void remove_actor_effect_chain(struct impact_actor far *actor,
                                  struct impact_record far *record);
-extern int roll_impact_value(int base, int count, int sides);
-extern void apply_impact_record(struct impact_record far *records, int kind,
-                                struct impact_actor far *actor);
-extern struct impact_record far *find_secondary_impact_record(
-    struct impact_record far *records, int kind);
-extern int scale_impact_damage(struct impact_actor far *actor, int amount);
-extern int impact_resistance(struct impact_actor far *actor, int kind,
-                             int resistance);
-extern int adjust_impact_damage(struct impact_actor far *actor,
+extern int add_random_rolls(int base, int count, int sides);
+extern int visit_action_nodes(void far *records, int kind, void far *owner);
+extern void far *find_record_by_key_14();
+extern int intercept_damage_with_shield();
+extern int total_actor_effect(void far *actor, int kind, int value);
+extern int apply_material_reaction(struct impact_actor far *actor,
                                 struct impact_item far *item, int amount);
-extern int actor_at_impact_is_visible(struct impact_actor far *actor,
-                                      int row, int column);
-extern void set_impacted_actor_state(struct impact_actor far *actor,
-                                     int state);
-extern void destroy_impacted_actor(struct impact_actor far *actor);
-extern int random_impact_value(int limit);
-extern void damage_impact_item(struct impact_item far *item, long amount);
+extern int path_reaches_coordinate(void far *actor, int row, int column);
+extern int select_record_mode(void far *record, int mode);
+extern void far *destroy_actor(void far *actor);
+extern int random_below(int limit);
+extern void far *remove_actor_record(void far *actor, void far *source);
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define other_actor_impact_format ((char near *)&nd006 + 2503)
+#define player_impact_format ((char near *)&nd006 + 2519)
+#define shattered_impact_message ((char near *)&nd006 + 2534)
+#define interrupted_impact_message ((char near *)&nd006 + 2549)
+#define waking_impact_format ((char near *)&nd006 + 2574)
+#define waking_impact_suffix ((char near *)&nd006 + 2581)
+#else
 static char other_actor_impact_format[] = "the%s hits the ";
 static char player_impact_format[] = "the%s hits you";
 static char shattered_impact_message[] = "it shatters!!!";
 static char interrupted_impact_message[] = "the spell is interrupted";
 static char waking_impact_format[] = "the %s";
 static char waking_impact_suffix[] = " wakes up";
+#endif
 
 int resolve_item_impact(struct impact_actor far *actor,
                         struct impact_item far *item)
@@ -123,84 +129,88 @@ int resolve_item_impact(struct impact_actor far *actor,
         actor->state_flags &= 0xfe;
     }
 
-    set_impact_message_delay(3);
-    if (impact_position_visible(impact_shared.player_actor->row,
+    play_sound_effect(3);
+    if (find_visible_actor(impact_shared.player_actor->row,
                                 impact_shared.player_actor->column,
                                 actor->row, actor->column) != 0) {
         if (impact_shared.player_actor != actor) {
-            format_impact_message(impact_message_buffer,
+            sprintf(impact_message_buffer,
                                   other_actor_impact_format,
-                                  impact_item_name(item));
-            append_impact_message(impact_message_buffer,
-                                  impact_actor_name(actor));
+                                  format_item_display_name(item));
+            strcat(impact_message_buffer,
+                                  describe_related_owner(actor));
         } else {
-            format_impact_message(impact_message_buffer,
+            sprintf(impact_message_buffer,
                                   player_impact_format,
-                                  impact_item_name(item));
+                                  format_item_display_name(item));
         }
-        display_impact_message(impact_message_buffer);
+        write_message_line(impact_message_buffer);
     }
 
-    place_impact_item(actor->row, actor->column, item);
+    place_map_object(actor->row, actor->column, item);
     if ((actor->flags & 0x80) != 0)
         return 1;
 
-    if ((record = find_impact_record(actor->records, 0x1a)) != 0)
-        remove_impact_record(actor, record);
+    if ((record = find_record_by_key_8(actor->records, 0x1a)) != 0)
+        remove_actor_effect_chain(actor, record);
 
     amount = 0;
     variants = impact_definition_groups[item->group][item->type].variants;
     definition = &variants[item->variant];
     if ((definition->flags & 0x100) != 0) {
-        amount += roll_impact_value(definition->dice_base,
+        amount += add_random_rolls(definition->dice_base,
                                     definition->dice_count,
                                     definition->dice_sides);
     } else {
         amount = item->force / 7 + 1;
     }
 
-    apply_impact_record(item->records, 0x402, actor);
-    if (item->behavior != 0x80 && random_impact_value(20) < 11 &&
-        find_secondary_impact_record(item->records, 0x41c) != 0) {
-        if (actor_at_impact_is_visible(impact_shared.player_actor,
+    visit_action_nodes(item->records, 0x402, actor);
+    if (item->behavior != 0x80 && random_below(20) < 11 &&
+        find_record_by_key_14(item->records, 0x41c) != 0) {
+        if (path_reaches_coordinate(impact_shared.player_actor,
                                        actor->row, actor->column) != 0)
-            display_impact_message(shattered_impact_message);
-        set_impact_message_delay(4);
-        apply_impact_record(item->records, 0x41c, item);
+            write_message_line(shattered_impact_message);
+        play_sound_effect(4);
+        visit_action_nodes(item->records, 0x41c, item);
         goto damage_item;
     }
 
-    amount = scale_impact_damage(actor, amount);
-    resistance = impact_resistance(actor, 0x40a,
+    amount = intercept_damage_with_shield(actor, amount);
+    resistance = total_actor_effect(actor, 0x40a,
                                    actor->statistics->resistance);
     amount = amount - (amount * resistance) / 100;
-    amount = adjust_impact_damage(actor, item, amount);
+    amount = apply_material_reaction(actor, item, amount);
     actor->statistics->health -= amount;
 
     if ((actor->flags & 0x80) == 0 && (actor->flags & 1) == 0) {
         if (impact_shared.player_actor == actor) {
             if ((actor->flags & 4) != 0) {
-                display_impact_message(interrupted_impact_message);
-                set_impacted_actor_state(actor, 1);
+                write_message_line(interrupted_impact_message);
+                select_record_mode(actor, 1);
             }
         } else if ((actor->flags & 2) != 0) {
-            format_impact_message(impact_message_buffer,
+            sprintf(impact_message_buffer,
                                   waking_impact_format,
-                                  impact_actor_name(actor));
-            append_impact_message(impact_message_buffer,
+                                  describe_related_owner(actor));
+            strcat(impact_message_buffer,
                                   waking_impact_suffix);
-            display_impact_message(impact_message_buffer);
-            set_impacted_actor_state(actor, 1);
+            write_message_line(impact_message_buffer);
+            select_record_mode(actor, 1);
         }
     }
 
     if ((actor->flags & 0x80) == 0 && actor->statistics->health < 0)
-        destroy_impacted_actor(actor);
+        destroy_actor(actor);
 
-    if (random_impact_value(10) < 3 && item->force < 20 &&
+    if (random_below(10) < 3 && item->force < 20 &&
         item->behavior != 0x80) {
 damage_item:
-        damage_impact_item(item, 1L);
+        remove_actor_record(item, 1L);
     }
     return 1;
 }
+
+#undef impact_message_buffer
+#undef impact_definition_groups
+#undef impact_shared

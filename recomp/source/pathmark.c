@@ -1,3 +1,4 @@
+#include "gstate.h"
 int cdecl __abs__(int value);
 
 struct mark_cell {
@@ -18,8 +19,10 @@ struct terrain_row {
     struct terrain_cell cells[50];
 };
 
-extern struct mark_row far *map_marks;
-extern struct terrain_row far *grid_cells;
+#define map_marks \
+    (*(struct mark_row far * near *)(QMAJIK_GAME_DATA_BASE + 315U))
+#define grid_cells \
+    (*(struct terrain_row far * near *)(QMAJIK_GAME_DATA_BASE + 264U))
 
 int mark_line_path(int start_row, int start_column,
                    int target_row, int target_column,

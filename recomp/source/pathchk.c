@@ -31,13 +31,22 @@ struct path_shared_state {
     path_row far *map;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define path_shared (*(struct path_shared_state near *)QMAJIK_ND000_ADDRESS(0))
+#else
 struct path_shared_state path_shared;
-extern struct path_node far * far *path_object_lists;
-extern void far * far *path_field_lists;
-extern int path_start_is_valid(int row, int column);
-extern int path_actor_visibility(struct path_actor far *actor);
-extern int path_target_roll(int row, int column);
-extern void far *find_path_record(void far *records, unsigned int kind);
+#endif
+typedef struct path_node far * far *path_object_table;
+typedef void far * far *path_field_table;
+extern unsigned char actor_detach_error;
+#define path_object_lists \
+    (*(path_object_table *)&actor_detach_error)
+#define path_field_lists \
+    (*(path_field_table *)(&actor_detach_error + 8U))
+extern int position_in_bounds(int row, int column);
+extern int evaluate_record_target();
+extern int calculate_cell_value(int row, int column);
+extern void far *find_record_by_key_8();
 
 int path_reaches_coordinate(struct path_actor far *actor,
                             int target_row, int target_column)
@@ -60,15 +69,15 @@ int path_reaches_coordinate(struct path_actor far *actor,
 
     row = actor->row;
     column = actor->column;
-    if (path_start_is_valid(row, column) == 0 ||
+    if (position_in_bounds(row, column) == 0 ||
         __abs__(target_row - row) > 12 ||
         __abs__(target_column - column) > 12 ||
         (actor->state_flags & 0x80) != 0)
         return 0;
 
-    threshold = path_actor_visibility(actor);
+    threshold = evaluate_record_target(actor);
     threshold = 100 - threshold;
-    if (path_target_roll(target_row, target_column) < threshold)
+    if (calculate_cell_value(target_row, target_column) < threshold)
         return 0;
     if ((actor->flags & 8) != 0)
         ignores_obstacles = 1;
@@ -122,14 +131,14 @@ int path_reaches_coordinate(struct path_actor far *actor,
         remaining_column = target_column - column;
 
         field = path_field_lists[path_shared.map[row][column].field_list];
-        if (find_path_record(field, 0x45c) != 0 &&
+        if (find_record_by_key_8(field, 0x45c) != 0 &&
             ignores_obstacles == 0)
             goto path_blocked;
 
         node = path_object_lists[path_shared.map[row][column].object_list];
         while (node != 0) {
-            if (find_path_record(node->records, 0x45c) != 0 &&
-                find_path_record(node->records, 0x55) == 0 &&
+            if (find_record_by_key_8(node->records, 0x45c) != 0 &&
+                find_record_by_key_8(node->records, 0x55) == 0 &&
                 ignores_obstacles == 0)
                 goto path_blocked;
             node = node->next;

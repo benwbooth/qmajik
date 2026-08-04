@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Record-position selection recovered from MAJIK.EXE. */
 
 struct position_record {
@@ -10,8 +11,9 @@ struct position_record {
     unsigned char flags;
 };
 
-extern void far * far active_record;
-extern int resolve_special_position(struct position_record far *record,
+#define active_record \
+    (*(void far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
+extern int pick_map_target(struct position_record far *record,
                                     unsigned far *row,
                                     unsigned far *column);
 
@@ -20,7 +22,7 @@ int resolve_record_position(struct position_record far *record,
 {
     if (active_record == record ||
         (record->guard != 0 && (record->flags & 4) != 0))
-        return resolve_special_position(record, row, column);
+        return pick_map_target(record, row, column);
     if (record->source != 0) {
         *row = record->source->row;
         *column = record->source->column;
@@ -30,3 +32,5 @@ int resolve_record_position(struct position_record far *record,
     *column = record->column;
     return 0;
 }
+
+#undef active_record

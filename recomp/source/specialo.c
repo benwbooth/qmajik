@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Special map-object activation recovered from MAJIK.EXE. */
 
 struct special_variant {
@@ -47,29 +48,29 @@ struct special_shared_state {
     special_display_row far *display;
 };
 
-extern struct special_shared_state special_shared;
-extern struct special_object far * far *special_object_lists;
-extern struct special_variant far * far special_variant_groups[];
-extern struct special_variant first_special_variant;
-extern struct special_variant second_special_variant;
-extern int random_special_below(int limit);
-extern struct generated_effect far *create_generated_effect(
-    int first, int second, int amount, int fourth, int fifth);
-extern void add_actor_attachment(struct special_actor far *actor,
-                                 int selector);
-extern void poison_special_actor(struct special_actor far *actor,
-                                 struct generated_effect far *effect);
-extern void cure_special_actor(struct special_actor far *actor,
-                               struct generated_effect far *effect);
-extern void place_generated_effect(int row, int column,
-                                   struct generated_effect far *effect);
-extern char far *special_object_name(struct special_object far *object);
-extern void format_special_message(char far *buffer, char far *format, ...);
-extern void show_special_message(char far *message);
-extern void destroy_special_object(struct special_object far *object,
-                                   long mode);
-extern void recycle_generated_effect(struct generated_effect far *effect);
-extern char far special_message_buffer[];
+#define special_shared (*(struct special_shared_state far *)QMAJIK_GAME_DATA_BASE)
+typedef struct special_object far *special_object_pointer;
+typedef special_object_pointer far *special_object_table;
+#define special_object_lists \
+    (*(special_object_table *)&actor_detach_error)
+#define special_variant_groups \
+    ((struct special_variant far * far *)(&nd003a + 16765U))
+#define first_special_variant \
+    (*(struct special_variant far *)(&nd003a + 16193U))
+#define second_special_variant \
+    (*(struct special_variant far *)(&nd003a + 16204U))
+extern void far *create_word_record();
+extern void create_actor_attachment(struct special_actor far *actor,
+                                    int selector);
+extern void apply_poison(struct special_actor far *actor,
+                         struct generated_effect far *effect);
+extern void cure_poison(struct special_actor far *actor,
+                        struct generated_effect far *effect);
+extern void execute_cell_position_callbacks(
+    int row, int column, struct generated_effect far *effect);
+extern char far *format_item_display_name();
+extern int sprintf();
+#define special_message_buffer shared_message_buffer
 
 static char insufficient_message[] = "Woweee!";
 static char default_message[] = "Hmmmmm...";
@@ -95,44 +96,43 @@ int activate_special_object(struct special_actor far *actor)
     if (object == 0)
         return 0;
     if (object->amount < 5) {
-        show_special_message(insufficient_message);
+        write_message_line(insufficient_message);
         return 0;
     }
 
-    selection = random_special_below(10);
-    effect = create_generated_effect(0, 0, object->amount, 0, 0);
+    selection = random_below(10);
+    effect = (struct generated_effect far *)create_word_record(0, 0, object->amount, 0, 0);
     switch (selection) {
     case 1:
-        add_actor_attachment(actor, 50);
+        create_actor_attachment(actor, 50);
         break;
     case 2:
-        poison_special_actor(actor, effect);
+        apply_poison(actor, effect);
         break;
     case 3:
-        cure_special_actor(actor, effect);
+        cure_poison(actor, effect);
         break;
     case 4:
         effect->kind = 0x809c;
         goto place_effect;
     case 5:
     case 6:
-        effect->kind = random_special_below(13) + 0x8068;
+        effect->kind = random_below(13) + 0x8068;
         goto place_effect;
     case 7:
         effect->kind = 0x8041;
 place_effect:
         special_shared.display[actor->row][actor->column].flags |= 2;
-        place_generated_effect(actor->row, actor->column, effect);
+        execute_cell_position_callbacks(actor->row, actor->column, effect);
         break;
     default:
-        show_special_message(default_message);
-        format_special_message(special_message_buffer,
-                               disappearance_format,
-                               special_object_name(object));
-        show_special_message(special_message_buffer);
-        destroy_special_object(object, 1L);
+        write_message_line(default_message);
+        sprintf(special_message_buffer, disappearance_format,
+                format_item_display_name(object));
+        write_message_line(special_message_buffer);
+        remove_actor_record(object, 1L);
         break;
     }
-    recycle_generated_effect(effect);
+    recycle_node_chain(effect);
     return 0;
 }

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Monster per-turn action selection recovered from MAJIK.EXE. */
 
 #include <stdlib.h>
@@ -58,28 +59,45 @@ struct ai_result {
 typedef int (far *ai_handler)(struct ai_actor far *actor,
                               struct ai_action far *action);
 
-extern struct ai_row far * far ai_grid;
-extern volatile unsigned long far * far ai_feature_groups;
+extern unsigned char actor_detach_error;
+extern unsigned char type_data_tail;
+#define ai_grid \
+    (*(struct ai_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define ai_feature_groups \
+    (*(volatile unsigned long far * far *)&actor_detach_error)
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define ai_filter_results (*(struct ai_result near (*)[21])((unsigned char near *)&nd004 + 13764))
+#else
 struct ai_result ai_filter_results[21];
-extern ai_handler far ai_handlers[];
+#endif
+#define ai_handlers \
+    ((ai_handler far *)(&type_data_tail + 1584U))
 
-extern void retarget_ai_actor(struct ai_actor far *actor);
-extern int random_1_to_n(int maximum);
-extern void far *find_ai_record(void far *records, int kind);
-extern void detach_ai_feature(struct ai_feature far *feature);
-extern void insert_ai_feature(struct ai_actor far *actor,
-                              struct ai_feature far *feature);
+extern void update_actor_awareness(struct ai_actor far *actor);
+extern int random_below(int maximum);
+extern void far *find_record_by_key_8();
+extern void detach_object_chain(struct ai_feature far *feature);
+extern int insert_inventory_chain();
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern int value_band(struct ai_actor far *actor);
-extern long ai_has_line_of_sight(int actor_row, int actor_column,
-                                 int target_row, int target_column);
+#endif
+extern long find_visible_actor();
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern int collect_filter_nodes(struct ai_actor far *actor, unsigned mask);
-extern void show_ai_message(char far *message);
-extern int actor_turn_attribute(struct ai_actor far *actor);
-extern void regenerate_ai_actor(struct ai_actor far *actor);
+#endif
+extern int write_message_line(char far *message);
+extern int actor_minimum_value();
+extern void update_actor_rest(struct ai_actor far *actor);
 
-char first_missing_action_message[1];
-char second_missing_action_message[1];
-char third_missing_action_message[1];
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define first_missing_action_message ((char near *)&nd004 + 17369)
+#define second_missing_action_message ((char near *)&nd004 + 17373)
+#define third_missing_action_message ((char near *)&nd004 + 17377)
+#else
+char first_missing_action_message[] = "mm1";
+char second_missing_action_message[] = "mm2";
+char third_missing_action_message[] = "mm3";
+#endif
 
 int object_ai_turn(struct ai_actor far *actor)
 {
@@ -98,22 +116,22 @@ int object_ai_turn(struct ai_actor far *actor)
 
     acted = 0;
     if (actor->target != 0 && (actor->target->flags & 0x80) != 0)
-        retarget_ai_actor(actor);
+        update_actor_awareness(actor);
 
-    if (random_1_to_n(20) < 11 && actor->carried_items != 0) {
+    if (random_below(20) < 11 && actor->carried_items != 0) {
         if ((feature_address = ai_feature_groups[
                 ai_grid[actor->row].cells[actor->column].feature_group]) != 0 &&
             ((struct ai_feature far *)feature_address)->kind < 50 &&
-            find_ai_record(
+            find_record_by_key_8(
                 ((struct ai_feature far *)feature_address)->records,
                 0x55) == 0 &&
-            find_ai_record(
+            find_record_by_key_8(
                 ((struct ai_feature far *)feature_address)->records,
                 0x56) == 0 &&
             (actor->action_flags & 0x20) == 0 &&
             (actor->action_flags & 0x10) == 0) {
-            detach_ai_feature((struct ai_feature far *)feature_address);
-            insert_ai_feature(
+            detach_object_chain((struct ai_feature far *)feature_address);
+            insert_inventory_chain(
                 actor, (struct ai_feature far *)feature_address);
         }
     }
@@ -137,7 +155,7 @@ int object_ai_turn(struct ai_actor far *actor)
     case 1:
     case 2:
 first_strategy:
-        mask = ai_has_line_of_sight(
+        mask = find_visible_actor(
             actor->row, actor->column,
             actor->target->row, actor->target->column) != 0
             ? 1 : 0x80;
@@ -147,7 +165,7 @@ first_strategy:
             mask |= 8;
         else
             mask |= 0x800;
-        if ((mask & 8) != 0 && random_1_to_n(100) > 80 &&
+        if ((mask & 8) != 0 && random_below(100) > 80 &&
             (mask & 0x80) != 0) {
             mask |= 1;
             mask &= 0xff7f;
@@ -158,14 +176,14 @@ first_strategy:
 first_retry:
         if (count == 0)
             goto no_candidates;
-        slot = random_1_to_n(count) - 1;
+        slot = random_below(count) - 1;
         if (ai_filter_results[slot].used != 0)
             goto first_retry;
         action = ai_filter_results[slot].action;
         if (action->handler != 0)
             acted = ai_handlers[action->handler](actor, action);
         else
-            show_ai_message(first_missing_action_message);
+            write_message_line(first_missing_action_message);
         if (acted != 0 || count == 1)
             goto cleanup;
         ai_filter_results[slot].used = 1;
@@ -176,7 +194,7 @@ first_retry:
 
     case 3:
     case 4:
-        if (random_1_to_n(100) >= 75)
+        if (random_below(100) >= 75)
             goto first_strategy;
         mask = 0x40;
         if (distance > 5)
@@ -191,14 +209,14 @@ first_retry:
 second_retry:
         if (count == 0)
             goto no_candidates;
-        slot = random_1_to_n(count) - 1;
+        slot = random_below(count) - 1;
         if (ai_filter_results[slot].used != 0)
             goto second_retry;
         action = ai_filter_results[slot].action;
         if (action->handler != 0)
             acted = ai_handlers[action->handler](actor, action);
         else
-            show_ai_message(second_missing_action_message);
+            write_message_line(second_missing_action_message);
         if (acted != 0 || count == 1)
             goto cleanup;
         ai_filter_results[slot].used = 1;
@@ -227,13 +245,13 @@ no_target:
 third_retry:
     if (count == 0)
         goto no_candidates;
-    slot = random_1_to_n(count) - 1;
+    slot = random_below(count) - 1;
     if (ai_filter_results[slot].used == 0)
         goto third_action;
     goto third_retry;
 
 no_candidates:
-    actor->turn_tally += actor_turn_attribute(actor);
+    actor->turn_tally += actor_minimum_value(actor);
     return 1;
 
 third_action:
@@ -241,7 +259,7 @@ third_action:
     if (action->handler != 0)
         acted = ai_handlers[action->handler](actor, action);
     else
-        show_ai_message(third_missing_action_message);
+        write_message_line(third_missing_action_message);
     if (acted != 0 || count == 1)
         goto cleanup;
     ai_filter_results[slot].used = 1;
@@ -254,6 +272,6 @@ cleanup:
     if (acted != 0)
         return 1;
 regenerate:
-    regenerate_ai_actor(actor);
+    update_actor_rest(actor);
     return 1;
 }

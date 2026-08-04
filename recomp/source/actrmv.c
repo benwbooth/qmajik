@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor removal and relationship cleanup recovered from MAJIK.EXE. */
 
 struct removal_record {
@@ -17,17 +18,22 @@ struct removal_actor {
     unsigned char flags;
 };
 
-extern struct removal_actor far *actor_list;
-extern int remove_actor_from_cell(struct removal_actor far *actor);
-extern struct removal_record far *find_record_by_key_8(
-    struct removal_record far *records, int kind);
-extern int remove_owned_record(struct removal_actor far *actor,
-                               struct removal_record far *record);
+#define actor_list \
+    (*(struct removal_actor far * far *)(QMAJIK_GAME_DATA_BASE + 319U))
+extern int remove_actor_from_cell();
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
+extern void far *find_record_by_key_8();
+#endif
+extern int remove_actor_effect_chain();
 extern int write_message_line(char far *message);
-extern int refresh_map_cell(int row, int column);
+extern int update_cell_object_at();
 
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define missing_owner_record ((char near *)&nd004 + 17365)
+#else
 static char missing_owner_record[] =
     "actor owner record missing during removal";
+#endif
 
 int remove_parley_actor(struct removal_actor far *actor)
 {
@@ -46,19 +52,19 @@ int remove_parley_actor(struct removal_actor far *actor)
             scan->target = 0;
             record = find_record_by_key_8(scan->records, 0x58);
             if (record != 0)
-                remove_owned_record(scan, record);
+                remove_actor_effect_chain(scan, record);
             else
                 write_message_line(missing_owner_record);
             record = find_record_by_key_8(scan->records, 0x59);
             if (record != 0)
-                remove_owned_record(scan, record);
+                remove_actor_effect_chain(scan, record);
             record = find_record_by_key_8(scan->records, 0x81);
             if (record != 0)
-                remove_owned_record(scan, record);
+                remove_actor_effect_chain(scan, record);
         }
         scan = scan->next;
     }
 
-    refresh_map_cell(actor->row, actor->column);
+    update_cell_object_at(actor->row, actor->column);
     return 0;
 }

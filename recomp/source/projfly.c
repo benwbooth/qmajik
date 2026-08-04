@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Projectile flight, animation, and impact recovery from MAJIK.EXE. */
 
 #include <stdlib.h>
@@ -73,31 +74,23 @@ struct projectile_timing {
     unsigned int column_scale;
 };
 
-extern struct projectile_runtime projectile_runtime;
-extern struct projectile_timing projectile_timing;
-extern struct glyph_entry far * far projectile_glyph_groups[];
-extern volatile unsigned long far * far hit_feature_addresses;
-extern volatile unsigned long far * far hit_object_addresses;
-
-extern int projectile_line_of_sight(long focus, int row, int column);
-extern void play_projectile_sound(int sound);
-extern void place_projectile(int row, int column,
-                             struct projectile far *projectile);
-extern int projectile_cell_is_open(int row, int column);
-extern int projectile_hits_object(void far *object,
-                                  struct projectile far *projectile,
-                                  int mode);
-extern void resolve_projectile_object_hit(void far *object,
-                                          struct projectile far *projectile);
-extern void resolve_projectile_feature_hit(
-    struct projectile far *projectile, struct hit_feature far *feature);
-extern int projectile_is_visible(int row, int column);
-extern void position_projectile_glyph(int row_pixel, int column_pixel);
-extern void draw_projectile_glyph(int style, unsigned char far *glyph);
-extern void restore_projectile_region(int row_pixel, int column_pixel,
-                                      long viewport_pixels, int mode);
-extern void retire_projectile(struct projectile far *projectile,
-                              struct flight_record far *flight);
+extern unsigned char actor_detach_error;
+extern unsigned char nd003a;
+extern unsigned char display_mode;
+extern int option_dwell_rate;
+#define projectile_runtime \
+    (*(struct projectile_runtime far *)QMAJIK_GAME_DATA_BASE)
+#define projectile_glyph_groups \
+    ((struct glyph_entry far * far * far)(&nd003a + 16765U))
+#define hit_feature_addresses \
+    (*(volatile unsigned long far * far * far *)&actor_detach_error)
+#define hit_object_addresses \
+    (*(volatile unsigned long far * far * far *)(&actor_detach_error + 4U))
+#define projectile_row_scale \
+    (*(unsigned int far *)(&display_mode + 26U))
+#define projectile_style (*(int far *)(&display_mode + 40U))
+#define projectile_column_scale \
+    (*(unsigned int far *)(&display_mode + 50U))
 
 int projectile_fly_to_target(struct projectile far *projectile,
                              struct flight_record far *flight)
@@ -124,14 +117,14 @@ int projectile_fly_to_target(struct projectile far *projectile,
     register int row;
     register int column;
 
-    if (projectile_line_of_sight(
+    if (path_reaches_coordinate(
             projectile_runtime.focus,
             projectile->row, projectile->column) != 0)
-        play_projectile_sound(10);
+        play_sound_effect(10);
 
     if (flight != 0) {
         if (flight->value == 0) {
-            place_projectile(projectile->row, projectile->column,
+            place_map_object(projectile->row, projectile->column,
                              projectile);
             goto release;
         }
@@ -195,13 +188,13 @@ int projectile_fly_to_target(struct projectile far *projectile,
             break;
         }
 
-        if (projectile_cell_is_open(row, column) == 0) {
+        if (cell_accepts_object(row, column) == 0) {
             if ((hit_object_address = hit_object_addresses[
                     projectile_runtime.world[row].cells[column]
                         .object_group]) != 0 &&
-                projectile_hits_object(
+                dispatch_linked_effects(
                     (void far *)hit_object_address, projectile, 0) != 0) {
-                resolve_projectile_object_hit(
+                resolve_item_impact(
                     (void far *)hit_object_address, projectile);
                 goto retire;
             }
@@ -210,54 +203,54 @@ int projectile_fly_to_target(struct projectile far *projectile,
                     projectile_runtime.world[row].cells[column]
                         .feature_group]) != 0 &&
                 ((struct hit_feature far *)hit_feature_address)->kind >= 50) {
-                resolve_projectile_feature_hit(
+                apply_mode_four_action(
                     projectile,
                     (struct hit_feature far *)hit_feature_address);
                 goto retire;
             }
 
-            place_projectile(previous_row, previous_column, projectile);
+            place_map_object(previous_row, previous_column, projectile);
             goto retire;
         }
 
         if (projectile == 0 || projectile->state == 0x80)
             return 0;
 
-        if (projectile_is_visible(row, column) != 0 &&
-            projectile_line_of_sight(
+        if (position_is_in_view(row, column) != 0 &&
+            path_reaches_coordinate(
                 projectile_runtime.focus, row, column) != 0) {
-            position_projectile_glyph(
+            moveto(
                 (row - projectile_runtime.row_origin + 1) *
-                    projectile_timing.row_scale,
+                    projectile_row_scale,
                 (column - projectile_runtime.column_origin + 1) *
-                    projectile_timing.column_scale);
+                    projectile_column_scale);
             projectile_runtime.glyph = (unsigned char)glyph;
-            draw_projectile_glyph(
-                projectile_timing.projectile_style,
+            draw_game_text(
+                projectile_style,
                 &projectile_runtime.glyph);
 
             under_glyph = projectile_runtime.visual[row]
                               .cells[column].glyph;
-            for (delay = 0; delay < projectile_timing.delay; ++delay)
+            for (delay = 0; delay < option_dwell_rate; ++delay)
                 ;
 
-            position_projectile_glyph(
+            moveto(
                 (row - projectile_runtime.row_origin + 1) *
-                    projectile_timing.row_scale,
+                    projectile_row_scale,
                 (column - projectile_runtime.column_origin + 1) *
-                    projectile_timing.column_scale);
+                    projectile_column_scale);
             projectile_runtime.glyph = (unsigned char)under_glyph;
-            restore_projectile_region(
+            putimage(
                 (row - projectile_runtime.row_origin + 1) *
-                    projectile_timing.row_scale,
+                    projectile_row_scale,
                 (column - projectile_runtime.column_origin + 1) *
-                    projectile_timing.column_scale,
+                    projectile_column_scale,
                 *((long far *)&projectile_runtime.viewport_pixels[0]), 0);
 
             projectile_runtime.visual[row].cells[column].glyph =
                 projectile_runtime.glyph;
             if (projectile_runtime.glyph != ' ')
-                draw_projectile_glyph(0, &projectile_runtime.glyph);
+                draw_game_text(0, &projectile_runtime.glyph);
             projectile_runtime.visual[row].cells[column].flags |= 1;
         }
 
@@ -267,12 +260,21 @@ int projectile_fly_to_target(struct projectile far *projectile,
         delta_column = target_column - column;
     }
 
-    place_projectile(row, column, projectile);
+    place_map_object(row, column, projectile);
 
 retire:
     if (projectile->state == 0x80)
         return 0;
 release:
-    retire_projectile(projectile, flight);
+    detach_and_free_object_run(projectile, flight);
     return 0;
 }
+
+
+#undef projectile_column_scale
+#undef projectile_style
+#undef projectile_row_scale
+#undef hit_object_addresses
+#undef hit_feature_addresses
+#undef projectile_glyph_groups
+#undef projectile_runtime

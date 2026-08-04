@@ -17,24 +17,24 @@
         },
         {
           "executable_value_le": 17877,
-          "meaning": "linker-selected reference to _transfer_definition_groups",
+          "meaning": "linker-selected reference to _corrosion_message",
           "mz_relocation": true,
           "public_offset": 31,
-          "target_name": "_transfer_definition_groups"
+          "target_name": "_corrosion_message"
         },
         {
           "executable_value_le": 12612,
-          "meaning": "linker-selected reference to _transfer_definition_groups",
+          "meaning": "linker-selected reference to _corrosion_message",
           "mz_relocation": false,
           "public_offset": 38,
-          "target_name": "_transfer_definition_groups"
+          "target_name": "_corrosion_message"
         },
         {
           "executable_value_le": 310050934,
-          "meaning": "linker-selected reference to _prepare_item_transfer",
+          "meaning": "linker-selected reference to _clear_screen_entries",
           "mz_relocation": true,
           "public_offset": 64,
-          "target_name": "_prepare_item_transfer"
+          "target_name": "_clear_screen_entries"
         },
         {
           "executable_value_le": 388038669,
@@ -65,10 +65,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _transfer_diagnostic",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 106,
-          "target_name": "_transfer_diagnostic"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 18964,
@@ -92,17 +92,17 @@
         },
         {
           "executable_value_le": 310051923,
-          "meaning": "linker-selected reference to _select_transfer_actor",
+          "meaning": "linker-selected reference to _select_menu_list_record",
           "mz_relocation": true,
           "public_offset": 137,
-          "target_name": "_select_transfer_actor"
+          "target_name": "_select_menu_list_record"
         },
         {
           "executable_value_le": 310050934,
-          "meaning": "linker-selected reference to _prepare_item_transfer",
+          "meaning": "linker-selected reference to _clear_screen_entries",
           "mz_relocation": true,
           "public_offset": 201,
-          "target_name": "_prepare_item_transfer"
+          "target_name": "_clear_screen_entries"
         },
         {
           "executable_value_le": 388038873,
@@ -133,10 +133,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _transfer_diagnostic",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 243,
-          "target_name": "_transfer_diagnostic"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 18964,
@@ -160,24 +160,24 @@
         },
         {
           "executable_value_le": 310051923,
-          "meaning": "linker-selected reference to _select_transfer_actor",
+          "meaning": "linker-selected reference to _select_menu_list_record",
           "mz_relocation": true,
           "public_offset": 274,
-          "target_name": "_select_transfer_actor"
+          "target_name": "_select_menu_list_record"
         },
         {
           "executable_value_le": 310050934,
-          "meaning": "linker-selected reference to _prepare_item_transfer",
+          "meaning": "linker-selected reference to _clear_screen_entries",
           "mz_relocation": true,
           "public_offset": 299,
-          "target_name": "_prepare_item_transfer"
+          "target_name": "_clear_screen_entries"
         },
         {
           "executable_value_le": 310051019,
-          "meaning": "linker-selected reference to _prepare_transfer_item",
+          "meaning": "linker-selected reference to _add_text_list_entry",
           "mz_relocation": true,
           "public_offset": 338,
-          "target_name": "_prepare_transfer_item"
+          "target_name": "_add_text_list_entry"
         },
         {
           "executable_value_le": 833,
@@ -187,17 +187,17 @@
         },
         {
           "executable_value_le": 310052975,
-          "meaning": "linker-selected reference to _select_transfer_item",
+          "meaning": "linker-selected reference to _select_actor_from_menu",
           "mz_relocation": true,
           "public_offset": 374,
-          "target_name": "_select_transfer_item"
+          "target_name": "_select_actor_from_menu"
         },
         {
           "executable_value_le": 310050934,
-          "meaning": "linker-selected reference to _prepare_item_transfer",
+          "meaning": "linker-selected reference to _clear_screen_entries",
           "mz_relocation": true,
           "public_offset": 392,
-          "target_name": "_prepare_item_transfer"
+          "target_name": "_clear_screen_entries"
         },
         {
           "executable_value_le": 388038669,
@@ -228,10 +228,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _transfer_diagnostic",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 434,
-          "target_name": "_transfer_diagnostic"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 18964,
@@ -255,10 +255,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _transfer_diagnostic",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 462,
-          "target_name": "_transfer_diagnostic"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 1302,
@@ -268,10 +268,10 @@
         },
         {
           "executable_value_le": 310051923,
-          "meaning": "linker-selected reference to _select_transfer_actor",
+          "meaning": "linker-selected reference to _select_menu_list_record",
           "mz_relocation": true,
           "public_offset": 479,
-          "target_name": "_select_transfer_actor"
+          "target_name": "_select_menu_list_record"
         },
         {
           "executable_value_le": 793,
@@ -281,10 +281,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _transfer_diagnostic",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 502,
-          "target_name": "_transfer_diagnostic"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 1238,
@@ -294,10 +294,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _transfer_diagnostic",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 551,
-          "target_name": "_transfer_diagnostic"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 1322,
@@ -307,31 +307,31 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _transfer_diagnostic",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 584,
-          "target_name": "_transfer_diagnostic"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 19621,
-          "meaning": "linker-selected reference to _transfer_item_definitions",
+          "meaning": "linker-selected reference to _type_data_tail",
           "mz_relocation": true,
           "public_offset": 611,
-          "target_name": "_transfer_item_definitions"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 2,
-          "meaning": "linker-selected reference to _transfer_item_definitions",
+          "meaning": "linker-selected reference to _type_data_tail",
           "mz_relocation": false,
           "public_offset": 618,
-          "target_name": "_transfer_item_definitions"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 218177035,
-          "meaning": "linker-selected reference to _insert_transfer_item",
+          "meaning": "linker-selected reference to _attach_generation_record",
           "mz_relocation": true,
           "public_offset": 861,
-          "target_name": "_insert_transfer_item"
+          "target_name": "_attach_generation_record"
         },
         {
           "executable_value_le": 1372,
@@ -341,17 +341,17 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _transfer_diagnostic",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 893,
-          "target_name": "_transfer_diagnostic"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 863962983,
-          "meaning": "linker-selected reference to _handle_duplicate_transfer_item",
+          "meaning": "linker-selected reference to _recycle_node_chain",
           "mz_relocation": true,
           "public_offset": 906,
-          "target_name": "_handle_duplicate_transfer_item"
+          "target_name": "_recycle_node_chain"
         },
         {
           "executable_value_le": 1354,
@@ -361,10 +361,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _transfer_diagnostic",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 1043,
-          "target_name": "_transfer_diagnostic"
+          "target_name": "_write_message_line"
         }
       ],
       "image_offset": 208362,

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Definition-dispatched actor action application recovered from MAJIK.EXE. */
 
 struct apply_stats {
@@ -50,24 +51,36 @@ struct apply_shared_state {
 
 typedef int (far *apply_handler)();
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#define apply_definitions ((struct apply_definition near *)QMAJIK_TYPE_BYTES)
+#define apply_handlers ((apply_handler near *)(QMAJIK_TYPE_BYTES + 5841))
+#else
 struct apply_definition apply_definitions[177];
 apply_handler apply_handlers[1];
+#endif
 
 extern struct apply_shared_state apply_shared;
 extern unsigned long far *apply_object_groups;
 extern unsigned long far *apply_actor_groups;
-extern int find_apply_destination(struct apply_actor far *actor,
-                                  int far *row, int far *column);
-extern void show_apply_message(char far *message);
-extern int apply_actor_value(struct apply_actor far *actor, int kind,
-                             int value);
-extern int travel_apply_action(int far *row, int far *column,
-                               int destination_row,
-                               int destination_column, int power,
-                               int glyph, int mode);
-extern int apply_actor_minimum_value(struct apply_actor far *actor);
+extern unsigned char actor_detach_error;
+#define apply_shared \
+    (*(struct apply_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define apply_object_groups \
+    (*(unsigned long far * near *)&actor_detach_error)
+#define apply_actor_groups \
+    (*(unsigned long far * near *)(&actor_detach_error + 4U))
+extern int resolve_record_position();
+extern int write_message_line(char far *message);
+extern int total_actor_effect();
+extern int walk_visible_coordinate_line();
+extern int actor_minimum_value();
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#define unavailable_apply_message ((char near *)9713)
+#else
 static char unavailable_apply_message[] = "action unavailable";
+#endif
 
 int apply_actor_action(struct apply_actor far *actor,
                        struct apply_action far *action)
@@ -92,14 +105,14 @@ int apply_actor_action(struct apply_actor far *actor,
     column = 0;
     row_address = &row;
     column_address = &column;
-    if (find_apply_destination(actor, row_address, column_address) == 0) {
+    if (resolve_record_position(actor, row_address, column_address) == 0) {
         if (apply_shared.focus_actor == actor)
-            show_apply_message(unavailable_apply_message);
+            write_message_line(unavailable_apply_message);
         return 0;
     }
 
-    actor_value = apply_actor_value(actor, 0x41b,
-                                    actor->stats->value);
+    actor_value = total_actor_effect(actor, 0x41b,
+                                     actor->stats->value);
     power = actor_value * 10 + actor->level_value * 5;
     power = power < 10 ? 10 : power;
     glyph = apply_definitions[action->definition & 0x7fff].glyph;
@@ -112,15 +125,15 @@ int apply_actor_action(struct apply_actor far *actor,
     *column_address = actor_column;
 
     if (apply_shared.focus_actor != actor) {
-        if (travel_apply_action(row_address, column_address,
-                                destination_row, destination_column,
-                                power, glyph, 0) == 0)
+        if (walk_visible_coordinate_line(row_address, column_address,
+                                         destination_row, destination_column,
+                                         power, glyph, 0) == 0)
             return 0;
     }
     else {
-        travel_apply_action(row_address, column_address,
-                            destination_row, destination_column,
-                            power, glyph, 0);
+        walk_visible_coordinate_line(row_address, column_address,
+                                     destination_row, destination_column,
+                                     power, glyph, 0);
     }
 
     actor_row = *row_address;
@@ -147,7 +160,7 @@ int apply_actor_action(struct apply_actor far *actor,
 
     if ((actor->flags & 0x80) == 0 &&
         apply_shared.focus_actor != actor) {
-        actor->accumulated_action += apply_actor_minimum_value(actor);
+        actor->accumulated_action += actor_minimum_value(actor);
         return 1;
     }
     return result;

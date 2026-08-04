@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Damage and age-scaled displacement effect recovered from MAJIK.EXE. */
 
 struct age_stats {
@@ -30,32 +31,37 @@ struct age_shared_state {
     struct age_actor far *focus_actor;
 };
 
-extern struct age_shared_state age_shared;
-extern int age_origin_row;
-extern int age_origin_column;
-extern void show_age_message(char far *message);
+#define age_shared \
+    (*(struct age_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char type_data_tail;
+#define age_origin_row \
+    (*(int far *)(&type_data_tail + 2368U))
+#define age_origin_column \
+    (*(int far *)(&type_data_tail + 2370U))
+extern int write_message_line();
+#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern int age_resistance(struct age_actor far *actor, int kind);
-extern void initialize_age_actor(struct age_actor far *actor, int enabled);
-extern void kill_age_actor(struct age_actor far *actor);
-extern struct age_effect far *create_age_effect(
-    struct age_actor far *actor, int kind, int first, int magnitude,
-    int second, int third);
-extern int age_direction(int row_difference, int column_difference);
+#endif
+extern int select_record_mode();
+extern void far * destroy_actor();
+extern void far * create_at_head_8();
+extern int direction_from_delta();
+#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern void choose_age_displacement(unsigned int row, unsigned int column,
                                     unsigned int far *new_row,
                                     unsigned int far *new_column,
                                     int distance, int direction);
-extern void far *create_age_position_record(
-    int kind, int first, unsigned int position, int second, int third);
-extern void link_age_position_record(struct age_effect far *effect,
-                                     void far *position);
-extern void finish_age_effect(struct age_actor far *actor,
-                              struct age_effect far *effect);
+#endif
+extern void far * create_word_record();
+extern int insert_node_after();
+extern int move_actor_along_line();
 
-static char focus_age_damage_message[] = "focus age damage";
-static char initialized_age_actor_message[] = "age actor initialized";
-static char displaced_age_actor_message[] = "age actor displaced";
-static char stationary_age_actor_message[] = "age actor stationary";
+static char focus_age_damage_message[] = "you are seized tightly!";
+#define initialized_age_actor_message focus_age_damage_message
+static char displaced_age_actor_message[] =
+    "an unseen hand throws you across the room!";
+static char stationary_age_actor_message[] =
+    "an unseen hand shakes you around";
 
 int apply_age_displacement(struct age_actor far *actor,
                            struct age_source far *source)
@@ -73,7 +79,7 @@ int apply_age_displacement(struct age_actor far *actor,
     register int damage;
 
     if (age_shared.focus_actor == actor)
-        show_age_message(focus_age_damage_message);
+        write_message_line(focus_age_damage_message);
 
     damage = source->strength;
     resistance = age_resistance(actor, 0x1d);
@@ -84,11 +90,11 @@ int apply_age_displacement(struct age_actor far *actor,
     damage = damage < 0 ? 0 : damage;
     actor->stats->current_value -= damage;
     if ((actor->flags & 4) != 0) {
-        initialize_age_actor(actor, 1);
-        show_age_message(initialized_age_actor_message);
+        select_record_mode(actor, 1);
+        write_message_line(spellcast_interrupted);
     }
     if (actor->stats->current_value < 0) {
-        kill_age_actor(actor);
+        destroy_actor(actor);
         return 1;
     }
 
@@ -107,27 +113,27 @@ int apply_age_displacement(struct age_actor far *actor,
         magnitude = 0;
 
     if (magnitude > 0) {
-        effect = create_age_effect(actor, 0x0b, 0, magnitude, 0, 0);
+        effect = create_at_head_8(actor, 0x0b, 0, magnitude, 0, 0);
         effect->flags |= 1;
         row_address = &row;
         column_address = &column;
-        direction = age_direction(actor->row - age_origin_row,
+        direction = direction_from_delta(actor->row - age_origin_row,
                                   actor->column - age_origin_column);
         choose_age_displacement(actor->row, actor->column,
                                 row_address, column_address,
                                 magnitude / 10, direction);
-        position = create_age_position_record(
+        position = create_word_record(
             0x3f, 0, (row << 8) | column, 0, 0);
-        link_age_position_record(effect, position);
+        insert_node_after(effect, position);
         row = actor->row;
         column = actor->column;
         if (age_shared.focus_actor == actor) {
             if (actor->row != row && actor->column != column)
-                show_age_message(displaced_age_actor_message);
+                write_message_line(displaced_age_actor_message);
             else
-                show_age_message(stationary_age_actor_message);
+                write_message_line(stationary_age_actor_message);
         }
-        finish_age_effect(actor, effect);
+        move_actor_along_line(actor, effect);
     }
     return 0;
 }

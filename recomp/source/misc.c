@@ -1,13 +1,21 @@
+#ifndef QMAJIK_OMIT_VIEW_PREDICATES
 struct view_record {
     char unused[0x2b];
     unsigned char row;
     unsigned char column;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define view_row (*(int near *)QMAJIK_ND000_ADDRESS(276))
+#define view_height (*(int near *)QMAJIK_ND000_ADDRESS(14))
+#define view_column (*(int near *)QMAJIK_ND000_ADDRESS(278))
+#define view_width (*(int near *)QMAJIK_ND000_ADDRESS(12))
+#else
 int view_row;
 int view_height;
 int view_column;
 int view_width;
+#endif
 
 int record_is_in_view(struct view_record far *record)
 {
@@ -24,7 +32,9 @@ int position_is_in_view(int row, int column)
            column >= view_column &&
            column < view_column + view_width;
 }
+#endif
 
+#ifndef QMAJIK_OMIT_THRESHOLD_COUNT
 struct threshold_record {
     char unused[0x12];
     unsigned char threshold;
@@ -40,7 +50,9 @@ int count_threshold_records(struct threshold_record far *record,
         ++record;
     return count;
 }
+#endif
 
+#ifndef QMAJIK_OMIT_MODE_SELECTION
 struct mode_record {
     char unused[0x2d];
     unsigned char modes;
@@ -69,9 +81,12 @@ int select_record_mode(struct mode_record far *record, int mode)
     }
     return 0;
 }
+#endif
 
-extern int direction_columns[];
-extern int direction_rows[];
+#ifndef QMAJIK_OMIT_POSITION_OFFSET
+extern unsigned char nd000a;
+#define direction_columns ((int far *)(&nd000a - 20))
+#define direction_rows ((int far *)(&nd000a))
 
 int offset_position(int row, int column, int far *answer_row,
                     int far *answer_column, int distance, int direction)
@@ -88,3 +103,4 @@ int offset_position(int row, int column, int far *answer_row,
         *answer_row = 1;
     return 0;
 }
+#endif

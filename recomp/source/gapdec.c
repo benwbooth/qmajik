@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Unnamed halving and exhausted-chain cleanup recovered from MAJIK.EXE. */
 
 struct unnamed_amount_node {
@@ -26,18 +27,16 @@ struct unnamed_related_link {
     void far *key;
 };
 
-extern int far detach_and_free_object_run(
-    struct unnamed_amount_owner far *owner,
-    struct unnamed_amount_node far *node);
-extern int far remove_actor_effect_chain(
-    struct unnamed_status_owner far *owner,
-    struct unnamed_amount_node far *node);
+extern int detach_and_free_object_run();
+extern int remove_actor_effect_chain();
 extern struct unnamed_related_link far * far
     find_and_unlink_unnamed_node();
 extern int far unlink_wide_link(
     struct unnamed_related_link far * far *head,
     struct unnamed_related_link far *record);
-extern struct unnamed_related_link far * far link_head;
+#define link_head \
+    (*(struct unnamed_related_link far * far *) \
+      (QMAJIK_GAME_DATA_BASE + 305U))
 
 int halve_unnamed_object_amount(struct unnamed_amount_owner far *owner,
                                 struct unnamed_amount_node far *node)

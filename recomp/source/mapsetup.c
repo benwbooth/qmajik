@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Top-level map-generation selector recovered from MAJIK.EXE. */
 
 extern int random_below(int upper);
@@ -7,12 +8,13 @@ extern int clear_all_cells(void);
 extern int build_structured_map(void);
 extern int create_random_map_paths(void);
 extern int build_varied_map(void);
-extern int prepare_level_map(int level);
-extern int finish_level_map(int level, int mode);
+extern int populate_generated_actors(int level);
+extern int populate_level_actors(int level, int mode);
 extern int spawn_four_origin_records(int level);
-extern unsigned char far map_code_byte;
-extern int far map_code_word;
-extern int far current_level;
+extern unsigned char nd003a;
+#define map_code_byte (*(unsigned char far *)(&nd003a + 16600U))
+#define map_code_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
 int generate_level_map(void)
 {
@@ -30,18 +32,18 @@ int generate_level_map(void)
     select_random_map_code();
     initialize_map_grid();
     create_random_map_paths();
-    prepare_level_map(current_level);
+    populate_generated_actors(current_level);
 
 finish_mode_one:
-    finish_level_map(current_level, 1);
+    populate_level_actors(current_level, 1);
     goto map_ready;
 
 finish_mode_zero:
     select_random_map_code();
     initialize_map_grid();
     build_varied_map();
-    prepare_level_map(current_level);
-    finish_level_map(current_level, 0);
+    populate_generated_actors(current_level);
+    populate_level_actors(current_level, 0);
 
 map_ready:
     spawn_four_origin_records(current_level);

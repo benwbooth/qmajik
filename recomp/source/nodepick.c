@@ -9,9 +9,8 @@ struct flagged_node {
     int second_value;
 };
 
-extern long values_match_kind(int first, int second, int kind);
-extern void process_flagged_node(struct flagged_node far *node,
-                                 void far *context);
+extern void far *find_record_by_key_14();
+extern int add_text_list_entry(void far *object, char far *suffix);
 
 struct flagged_node far *select_flagged_node(struct flagged_node far *node)
 {
@@ -20,9 +19,9 @@ struct flagged_node far *select_flagged_node(struct flagged_node far *node)
     result = 0;
     if (node != 0) {
         for (node = node->next; node != 0; node = node->next) {
-            if (values_match_kind(node->first_value,
+            if (find_record_by_key_14(node->first_value,
                                   node->second_value, 0x464) != 0) {
-                process_flagged_node(node, 0);
+                add_text_list_entry(node, 0);
                 result = node;
             }
             if ((node->flags & 1) == 0)

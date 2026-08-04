@@ -41,12 +41,11 @@ struct unnamed_value_actor {
     struct unnamed_actor_descriptor far *descriptor;
 };
 
-extern struct unnamed_value_definition far * far value_definition_groups[];
-extern struct unnamed_value_entry far special_unnamed_value_entries[];
-extern struct unnamed_value_record far *find_record_by_key_8(
-    struct unnamed_value_record far *records, int key);
-extern int far total_actor_effect(struct unnamed_value_actor far *actor,
-                                  int kind, int value);
+extern unsigned char nd003a;
+#define value_definition_groups \
+    ((struct unnamed_value_definition far * far *)(&nd003a + 16765U))
+#define special_unnamed_value_entries \
+    ((struct unnamed_value_entry far *)(&nd003a + 13179U))
 
 unsigned long calculate_unnamed_effect_value(
     struct unnamed_value_actor far *actor,
@@ -86,6 +85,6 @@ unsigned long calculate_unnamed_effect_value(
                                     actor->descriptor->value);
     adjustment -= 12;
     if (adjustment > 0)
-        result += (result * (adjustment - 12)) % 12UL;
+        result += (result * (adjustment - 12)) / 12UL;
     return result;
 }

@@ -54,8 +54,12 @@ fn main() {
         let (a, b) = (counters(&reference), counters(&candidate));
         println!(
             "key {step}: made {:04X}/{:04X} seed {:08X}/{:08X} instr {}/{} ticks {}/{}",
-            a[0], b[0], a[4], b[4],
-            reference.instructions, candidate.instructions,
+            a[0],
+            b[0],
+            a[4],
+            b[4],
+            reference.instructions,
+            candidate.instructions,
             reference.instructions / reference.instructions_per_tick,
             candidate.instructions / candidate.instructions_per_tick,
         );

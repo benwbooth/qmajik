@@ -2,7 +2,7 @@
 
 void far *saved_bundles[100];
 int saved_bundle_count;
-char saved_bundle_overflow_message[] = "saved bundle overflow";
+char saved_bundle_overflow_message[] = "fe1";
 
 extern void release_node_chain(void far *node);
 extern void release_failure(char far *message);

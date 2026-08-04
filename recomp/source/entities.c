@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Map entity-chain creation recovered from MAJIK.EXE. */
 
 struct map_cell {
@@ -30,13 +31,17 @@ struct entity_state_record {
     struct entity_node far *entity_head;
 };
 
-extern struct entity_state_record entity_state;
-extern struct object_slot far *middle_slots;
+extern unsigned char actor_detach_error;
+#define entity_state \
+    (*(struct entity_state_record far *)QMAJIK_GAME_DATA_BASE)
+#define middle_slots \
+    (*(struct object_slot far * far *)(&actor_detach_error + 4U))
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern struct entity_node far *allocate_entity(int type, int first,
                                                int second, int limit);
-extern void initialize_entity(struct entity_node far *entity, int mode);
-extern void attach_entity_to_cell(int row, int column,
-                                  struct entity_node far *entity);
+#endif
+extern int select_record_mode();
+extern int place_cell_payload();
 
 int create_chained_cell_entity(int row, int column)
 {
@@ -47,7 +52,7 @@ int create_chained_cell_entity(int row, int column)
             entity_state.map_cells[row][column].middle_index].object == 0) {
         entity = allocate_entity(0x16, -1, -1, -1);
         if (entity != 0) {
-            initialize_entity(entity, 1);
+            select_record_mode(entity, 1);
             entity->value = entity_state.current_turn + 10;
             cursor = entity;
             while (cursor->next != 0)
@@ -56,7 +61,7 @@ int create_chained_cell_entity(int row, int column)
             if (entity_state.entity_head != 0)
                 cursor->next->previous = cursor;
             entity_state.entity_head = entity;
-            attach_entity_to_cell(row, column, entity);
+            place_cell_payload(row, column, entity);
         }
     }
     return 0;
@@ -76,9 +81,9 @@ int create_level_cell_entity(int row, int column)
     }
     entity = allocate_entity(0, 0x11, 0, limit);
     if (entity != 0) {
-        initialize_entity(entity, 1);
+        select_record_mode(entity, 1);
         entity->value = entity_state.current_turn + 10;
-        attach_entity_to_cell(row, column, entity);
+        place_cell_payload(row, column, entity);
         entity->next = entity_state.entity_head;
         if (entity_state.entity_head != 0)
             entity->next->previous = entity;

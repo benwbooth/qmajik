@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Grid-line actor movement and collision dispatch recovered from MAJIK.EXE. */
 
 struct line_actor {
@@ -30,29 +31,19 @@ struct line_row {
     struct line_cell cells[50];
 };
 
-extern struct line_actor far * far line_current_actor;
-extern struct line_row far * far line_map;
-extern unsigned long far *line_actor_groups;
-extern unsigned long far *line_object_groups;
+extern unsigned char actor_detach_error;
+#define line_current_actor \
+    (*(struct line_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+#define line_map \
+    (*(struct line_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define line_object_groups \
+    (*(unsigned long far * far *)&actor_detach_error)
+#define line_actor_groups \
+    (*(unsigned long far * far *)(&actor_detach_error + 4U))
 
-extern struct line_actor far *select_line_actor(
-    int first_row, int first_column, int second_row, int second_column);
-extern void set_line_mode(int mode);
-extern int line_position_is_passable(int row, int column);
-extern void detach_line_actor(struct line_actor far *actor);
-extern void add_line_actor(int row, int column,
-                           struct line_actor far *actor);
-extern void collide_line_actors(struct line_actor far *actor,
-                                unsigned long other);
-extern void collide_line_object(struct line_actor far *actor,
-                                unsigned long object);
-extern void apply_line_record(struct line_actor far *actor,
-                              struct line_record far *record);
-extern int line_actor_needs_centering(struct line_actor far *actor);
-extern void center_line_view(int row, int column, int first,
-                             int second, int view_kind);
-extern void prepare_line_actor(struct line_actor far *actor);
+#ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
 extern void finish_special_line_actor(struct line_actor far *actor);
+#endif
 extern int __abs__(int value);
 
 int move_actor_along_line(struct line_actor far *actor,
@@ -90,10 +81,10 @@ int move_actor_along_line(struct line_actor far *actor,
         remaining = record->amount / 10;
     }
 
-    if (select_line_actor(
+    if (find_visible_actor(
             line_current_actor->row, line_current_actor->column,
             actor->row, actor->column) != 0)
-        set_line_mode(10);
+        play_sound_effect(10);
 
     target = record->next;
     target_row = target->amount >> 8;
@@ -143,29 +134,29 @@ int move_actor_along_line(struct line_actor far *actor,
         break;
         }
 
-        if (line_position_is_passable(row, column) == 0) {
+        if (cell_accepts_object(row, column) == 0) {
             if (original_row != saved_row ||
                 original_column != saved_column) {
-                detach_line_actor(actor);
-                add_line_actor(saved_row, saved_column, actor);
+                detach_actor_from_cell(actor);
+                add_actor_to_cell(saved_row, saved_column, actor);
             }
 
             if ((cell_actor = line_actor_groups[
                      line_map[row].cells[column].actor_group]) != 0) {
-                collide_line_actors(actor, cell_actor);
+                resolve_actor_collision(actor, cell_actor);
                 goto collision_complete;
             }
 
             if ((cell_object = line_object_groups[
                      line_map[row].cells[column].object_group]) != 0 &&
                 ((struct line_actor far *)cell_object)->level >= 50) {
-                collide_line_object(actor, cell_object);
+                apply_position_damage(actor, cell_object);
 collision_complete:
                 if ((actor->flags & 0x80) != 0)
                     return 0;
             }
 
-            apply_line_record(actor, record);
+            remove_actor_effect_chain(actor, record);
             return 0;
         }
 
@@ -180,18 +171,24 @@ collision_complete:
     }
 
     if (original_row != row || original_column != column) {
-        detach_line_actor(actor);
-        add_line_actor(row, column, actor);
+        detach_actor_from_cell(actor);
+        add_actor_to_cell(row, column, actor);
     }
-    apply_line_record(actor, record);
+    remove_actor_effect_chain(actor, record);
 
     if (line_current_actor == actor) {
-        if (line_actor_needs_centering(actor) == 0)
-            center_line_view(actor->row, actor->column, 0, 4,
-                             actor->view_kind);
-        prepare_line_actor(actor);
+        if (record_is_in_view(actor) == 0)
+            adjust_scrolling_view(actor->row, actor->column, 0, 4,
+                                  actor->view_kind);
+        refresh_actor_view_edges(actor);
     }
     if ((actor->state & 0x40) != 0)
         finish_special_line_actor(actor);
     return 0;
 }
+
+
+#undef line_actor_groups
+#undef line_object_groups
+#undef line_map
+#undef line_current_actor

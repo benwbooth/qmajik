@@ -21,14 +21,14 @@
           "meaning": "linker-selected reference to _closegraph",
           "mz_relocation": true,
           "public_offset": 11,
-          "target_name": "_closegraph"
+          "target_name": "_cleardevice"
         },
         {
           "executable_value_le": 947126361,
           "meaning": "linker-selected reference to _initialize_display",
           "mz_relocation": true,
           "public_offset": 16,
-          "target_name": "_initialize_display"
+          "target_name": "_draw_dungeon_level_heading"
         },
         {
           "executable_value_le": 325,
@@ -47,7 +47,7 @@
           "meaning": "linker-selected reference to _focus_display_on",
           "mz_relocation": true,
           "public_offset": 29,
-          "target_name": "_focus_display_on"
+          "target_name": "_process_all_stages"
         },
         {
           "executable_value_le": 108,
@@ -87,7 +87,7 @@
           "meaning": "linker-selected reference to _initialize_display",
           "mz_relocation": true,
           "public_offset": 67,
-          "target_name": "_initialize_display"
+          "target_name": "_draw_dungeon_level_heading"
         },
         {
           "executable_value_le": 327,
@@ -100,7 +100,7 @@
           "meaning": "linker-selected reference to _display_action_message",
           "mz_relocation": true,
           "public_offset": 77,
-          "target_name": "_display_action_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 284,
@@ -125,7 +125,7 @@
           "meaning": "linker-selected reference to _clamp_panel_row",
           "mz_relocation": true,
           "public_offset": 107,
-          "target_name": "_clamp_panel_row"
+          "target_name": "_clamp_panel_column"
         },
         {
           "executable_value_le": 276,
@@ -150,7 +150,7 @@
           "meaning": "linker-selected reference to _clamp_panel_column",
           "mz_relocation": true,
           "public_offset": 133,
-          "target_name": "_clamp_panel_column"
+          "target_name": "_clamp_panel_row"
         },
         {
           "executable_value_le": 278,
@@ -175,7 +175,7 @@
           "meaning": "linker-selected reference to _draw_map_panel",
           "mz_relocation": true,
           "public_offset": 154,
-          "target_name": "_draw_map_panel"
+          "target_name": "_redraw_map_viewport"
         },
         {
           "executable_value_le": 986185739,
@@ -201,7 +201,7 @@
           "meaning": "linker-selected reference to _update_actor_for_level",
           "mz_relocation": true,
           "public_offset": 175,
-          "target_name": "_update_actor_for_level"
+          "target_name": "_refresh_actor_view_edges"
         },
         {
           "executable_value_le": 108,

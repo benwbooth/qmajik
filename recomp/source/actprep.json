@@ -41,7 +41,7 @@
           "meaning": "linker-selected reference to _continue_actor_state",
           "mz_relocation": true,
           "public_offset": 84,
-          "target_name": "_continue_actor_state"
+          "target_name": "_object_ai_turn"
         }
       ],
       "image_offset": 22009,

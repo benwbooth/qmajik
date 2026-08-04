@@ -1,18 +1,22 @@
 /* Modal wait loop recovered from MAJIK.EXE. */
 
-extern void initialize_modal_wait(void);
-extern void select_record_mode(int mode);
+extern void cleardevice(void);
+extern int play_sound_effect(int mode);
+#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
+#define set_modal_state show_splash_art
+#else
 extern void set_modal_state(int state);
-extern int poll_modal_input(int mode);
-extern void finish_modal_wait(void);
+#endif
+extern int bioskey(int mode);
+extern unsigned int read_key_code(void);
 
 int run_modal_wait(void)
 {
-    initialize_modal_wait();
-    select_record_mode(0x0d);
+    cleardevice();
+    play_sound_effect(0x0d);
     set_modal_state(0);
-    while (poll_modal_input(1) == 0)
-        select_record_mode(0x12);
-    finish_modal_wait();
+    while (bioskey(1) == 0)
+        play_sound_effect(0x12);
+    read_key_code();
     return 0;
 }

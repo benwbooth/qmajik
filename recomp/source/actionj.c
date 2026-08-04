@@ -28,31 +28,46 @@ struct action_j_record {
     unsigned int flags;
 };
 
-extern int write_message_line(char far *text);
-extern struct action_j_record far *find_record_by_key_8(
-    void far *records, int kind);
+extern int write_message_line(char far *message);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern void far *find_record_by_key_8(void far *records, int kind);
+#endif
 extern int random_below(int upper);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 extern int choose_actor_direction(struct action_j_actor far *actor);
+#endif
 extern int play_sound_effect(int effect);
 extern struct action_j_record far *create_at_head_8(
     struct action_j_actor far *actor, int kind, int first,
     int second, int third, int fourth);
-extern int total_actor_effect(struct action_j_actor far *actor,
-                              int kind, int statistic);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern int total_actor_effect(void far *actor, int kind, int value);
+#endif
 extern int total_actor_inventory_value(struct action_j_actor far *actor);
 extern int offset_position(int row, int column,
                            int far *destination_row,
                            int far *destination_column,
                            int distance, int direction);
-extern struct action_j_record far *create_word_record(
-    int kind, int first, int second, int third, int fourth);
-extern int insert_node_after(struct action_j_record far *record,
-                             struct action_j_record far *secondary);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern void far *create_word_record(int first, int second, int third, int fourth, int fifth);
+#endif
+extern int insert_node_after(void far *position, void far *record);
 extern int move_actor_along_line(struct action_j_actor far *actor,
                                  struct action_j_record far *record);
-extern int refresh_actor_view_edges(struct action_j_actor far *actor);
-extern int actor_minimum_value(struct action_j_actor far *actor);
+extern int refresh_actor_view_edges(void far *actor);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern int actor_minimum_value(void far *actor);
+#endif
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define jump_flying ((char near *)&nd006 + 2029)
+#define jump_levitated ((char near *)&nd006 + 2059)
+#define jump_whoosh ((char near *)&nd006 + 2087)
+#define jump_tired ((char near *)&nd006 + 2097)
+#define jump_heavy ((char near *)&nd006 + 2124)
+#define jump_short ((char near *)&nd006 + 2143)
+#define jump_far ((char near *)&nd006 + 2167)
+#else
 static char jump_flying[] = "you are flying and can't jump";
 static char jump_levitated[] = "can't jump while levitated!";
 static char jump_whoosh[] = "Whoosh!!!";
@@ -60,6 +75,7 @@ static char jump_tired[] = "you are tired, better wait";
 static char jump_heavy[] = "too heavy to jump!";
 static char jump_short[] = "you don't jump very far";
 static char jump_far[] = "you leap some distance!";
+#endif
 
 int action_j(struct action_j_actor far *actor)
 {

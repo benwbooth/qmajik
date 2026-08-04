@@ -20,25 +20,40 @@ struct menu_metrics {
 extern struct menu_entry menu_entries[];
 extern int menu_entry_count;
 extern char far *menu_boundary_names[];
-extern struct menu_metrics menu_metrics;
-extern char far menu_text_buffer[];
+extern unsigned char display_mode;
+extern char far shared_message_buffer[];
+#define menu_metrics                                          \
+    (*(struct menu_metrics far *)                             \
+          ((unsigned char far *)&display_mode - 2417U))
+#define menu_text_buffer shared_message_buffer
+extern unsigned char far nd005;
+#define menu_entries ((struct menu_entry far *)(&nd005 + 178))
+#define menu_entry_count (*(int far *)(&nd005 + 3780))
+#define menu_boundary_names ((char far * far *)(&nd005 + 3570))
 
-extern void begin_menu_display(void);
-extern void clear_menu_display(void);
-extern char far *menu_value_name(void far *value);
-extern void format_menu_text(char far *destination, char far *format,
-                             char far *key_text, char far *value_name);
-extern void draw_menu_text(int column, int row, int line, char far *text);
-extern void copy_menu_text(char far *destination, char far *source);
-extern void append_menu_text(char far *destination, char far *source);
-extern void show_menu_prompt(char far *text);
-extern int read_menu_key(void);
+extern void cleardevice(void);
+extern void draw_layered_viewport_border(void);
+extern char far *format_item_display_name();
+extern int sprintf(char far *destination, char far *format, ...);
+extern void draw_game_text_at(int column, int row, int line, char far *text);
+extern int strcpy(char far *destination, char far *source);
+extern int strcat(char far *destination, char far *source);
+extern int write_message_line(char far *text);
+extern int read_and_echo_key(void);
 
+#ifdef QMAJIK_NATIVE_DATA_C1BBC
+#define menu_line_format ((char near *)&nd007 + 76)
+#define menu_prompt_separator ((char near *)&nd007 + 81)
+#define menu_range_separator ((char near *)&nd007 + 84)
+#define menu_more_marker ((char near *)&nd007 + 88)
+#define menu_prompt_suffix ((char near *)&nd007 + 126)
+#else
 static char menu_line_format[] = "menu line";
 static char menu_prompt_separator[] = "separator";
 static char menu_range_separator[] = "range";
 static char menu_more_marker[] = "more";
 static char menu_prompt_suffix[] = "suffix";
+#endif
 
 void far *pick_menu_object(char far *prompt)
 {
@@ -58,33 +73,34 @@ void far *pick_menu_object(char far *prompt)
     last_entry = menu_entry_count > 14 ? 14 : menu_entry_count - 1;
 
     while (key != 0x1b) {
-        begin_menu_display();
-        clear_menu_display();
+        cleardevice();
+        draw_layered_viewport_border();
         row_number = 1;
         entry_index = first_entry;
         while (entry_index < last_entry + 1) {
             if (menu_entries[entry_index].value != 0) {
-                format_menu_text(menu_text_buffer, menu_line_format,
-                                 (char far *)&menu_entries[entry_index],
-                                 menu_value_name(menu_entries[entry_index].value));
-                draw_menu_text(menu_metrics.column, menu_metrics.row,
-                               (menu_metrics.line_height / 2 + 5) *
-                                   row_number++ + menu_metrics.line_origin,
-                               menu_text_buffer);
+                sprintf(menu_text_buffer, menu_line_format,
+                        (char far *)&menu_entries[entry_index],
+                        format_item_display_name(
+                            menu_entries[entry_index].value));
+                draw_game_text_at(menu_metrics.column, menu_metrics.row,
+                                  (menu_metrics.line_height / 2 + 5) *
+                                      row_number++ + menu_metrics.line_origin,
+                                  menu_text_buffer);
             }
             entry_index++;
         }
 
-        copy_menu_text(menu_text_buffer, prompt);
-        append_menu_text(menu_text_buffer, menu_prompt_separator);
-        append_menu_text(menu_text_buffer, menu_boundary_names[first_entry]);
-        append_menu_text(menu_text_buffer, menu_range_separator);
-        append_menu_text(menu_text_buffer, menu_boundary_names[last_entry]);
+        strcpy(menu_text_buffer, prompt);
+        strcat(menu_text_buffer, menu_prompt_separator);
+        strcat(menu_text_buffer, menu_boundary_names[first_entry]);
+        strcat(menu_text_buffer, menu_range_separator);
+        strcat(menu_text_buffer, menu_boundary_names[last_entry]);
         if (menu_entry_count > 14)
-            append_menu_text(menu_text_buffer, menu_more_marker);
-        append_menu_text(menu_text_buffer, menu_prompt_suffix);
-        show_menu_prompt(menu_text_buffer);
-        key = read_menu_key();
+            strcat(menu_text_buffer, menu_more_marker);
+        strcat(menu_text_buffer, menu_prompt_suffix);
+        write_message_line(menu_text_buffer);
+        key = read_and_echo_key();
         if (key == 0x1b)
             break;
         if (key == ' ' && menu_entry_count > 14) {
@@ -122,3 +138,7 @@ void far *pick_menu_object(char far *prompt)
     }
     return result;
 }
+
+#undef menu_entries
+#undef menu_entry_count
+#undef menu_boundary_names

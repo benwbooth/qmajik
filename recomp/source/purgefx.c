@@ -19,14 +19,13 @@ struct actor_record {
     struct carried_record far * far *record_groups;
 };
 
-extern unsigned char far * far effect_buffers[];
-extern struct effect_record far *find_record_by_key_8(void far *records,
-                                                       int kind);
+extern unsigned char nd003a;
+#define effect_buffers \
+    ((unsigned char far * far *)(&nd003a + 16944U))
+extern void far *find_record_by_key_8();
 extern int clear_bytes(void far *target, unsigned int count);
-extern void remove_actor_effect(struct actor_record far *actor,
-                                struct effect_record far *effect);
-extern int remove_chain_record(struct carried_record far *owner,
-                               struct effect_record far *effect);
+extern int remove_actor_effect_chain();
+extern int detach_and_free_object_run();
 
 int purge_actor_effect_95(struct actor_record far *actor)
 {
@@ -37,7 +36,7 @@ int purge_actor_effect_95(struct actor_record far *actor)
 
     if ((effect = find_record_by_key_8(actor->effects, 0x95)) != 0) {
         clear_bytes(effect_buffers[effect->buffer_index], 0x28);
-        remove_actor_effect(actor, effect);
+        remove_actor_effect_chain(actor, effect);
     }
 
     if (actor->record_groups != 0) {
@@ -48,7 +47,7 @@ int purge_actor_effect_95(struct actor_record far *actor)
                 if ((effect = find_record_by_key_8(record->effects,
                                                    0x95)) != 0) {
                     clear_bytes(effect_buffers[effect->buffer_index], 0x28);
-                    remove_chain_record(record, effect);
+                    detach_and_free_object_run(record, effect);
                 }
                 record = record->next;
             }
@@ -62,7 +61,7 @@ int purge_actor_effect_95(struct actor_record far *actor)
             if ((effect = find_record_by_key_8(record->effects,
                                                0x95)) != 0) {
                 clear_bytes(effect_buffers[effect->buffer_index], 0x28);
-                remove_chain_record(record, effect);
+                detach_and_free_object_run(record, effect);
             }
             record = record->next;
         }

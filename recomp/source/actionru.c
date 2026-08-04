@@ -41,30 +41,38 @@ struct read_actor {
     unsigned char state_flags;
 };
 
-extern char far message_buffer[];
+extern char far shared_message_buffer[];
+#define message_buffer shared_message_buffer
 extern int clear_screen_entries(void);
 extern int calculate_cell_value(int row, int column);
 extern int evaluate_record_target(struct read_actor far *actor);
-extern struct read_item far *notify_matching_items(
-    struct read_actor far *actor, unsigned int primary_mask,
-    unsigned int secondary_mask);
-extern struct read_record far *find_record_by_key_8(
-    struct read_record far *records, int kind);
+extern void far *notify_matching_items();
+extern void far *find_record_by_key_8();
 extern int random_below(int upper);
-extern int total_actor_effect(struct read_actor far *actor,
-                              int kind, int value);
-extern int place_current_linked_target(struct read_actor far *actor);
-extern int unlink_actor_node(struct read_actor far *actor,
-                             struct read_item far *item);
-extern int visit_chained_owner_actions(struct read_item far *item,
-                                       int wanted_kind);
-extern int release_pooled_chain(struct read_item far *item);
-extern void copy_text(char far *buffer, char far *text);
-extern void append_text(char far *buffer, char far *text);
-extern char far *format_item_display_name(struct read_item far *item);
+extern int total_actor_effect();
+extern int place_current_linked_target();
+extern int unlink_actor_node();
+extern int visit_chained_owner_actions();
+extern int release_pooled_chain();
+extern int strcpy();
+extern int strcat();
+extern char far *format_item_display_name();
 extern int write_message_line(char far *text);
-extern int actor_minimum_value(struct read_actor far *actor);
+extern int actor_minimum_value();
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define read_menu_list_count (*(int near *)((unsigned char near *)&nd005 + 3780))
+#define read_blocked_message \
+    (*(char far * near *)((unsigned char near *)&nd005 + 20))
+#define read_twitch ((char near *)&nd005 + 5474)
+#define read_no_hands ((char near *)&nd005 + 5518)
+#define read_blind ((char near *)&nd005 + 5647)
+#define read_too_dark ((char near *)&nd005 + 5662)
+#define read_flying ((char near *)&nd005 + 5688)
+#define read_prefix ((char near *)&nd005 + 5714)
+#define read_disintegrates ((char near *)&nd005 + 5727)
+#define read_nothing ((char near *)&nd005 + 5762)
+#else
 static int read_menu_list_count;
 static char read_blocked_text[] =
     "Hey! NO horsing around near my shop!";
@@ -77,6 +85,7 @@ static char read_flying[] = "cannot read while flying!";
 static char read_prefix[] = "You read the";
 static char read_disintegrates[] = "it disintegrates after being read!";
 static char read_nothing[] = "Nothing read";
+#endif
 
 int action_r_upper(struct read_actor far *actor)
 {
@@ -99,8 +108,8 @@ int action_r_upper(struct read_actor far *actor)
         item = notify_matching_items(actor, 0x1000, 0);
         if (read_menu_list_count != 0) {
             if (item != 0) {
-                copy_text(message_buffer, read_prefix);
-                append_text(message_buffer,
+                strcpy(message_buffer, read_prefix);
+                strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
                 record = find_record_by_key_8(item->records, 10);
@@ -137,3 +146,5 @@ int action_r_upper(struct read_actor far *actor)
     }
     return 0;
 }
+
+#undef message_buffer

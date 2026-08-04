@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Definition-driven strike damage and actor cleanup recovered from MAJIK.EXE. */
 
 struct strike_record {
@@ -70,43 +71,48 @@ struct strike_shared_state {
     struct strike_actor far *player_actor;
 };
 
+#ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
+#define strike_shared \
+    (*(struct strike_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define strike_definitions \
+    ((struct strike_definition far *)(&type_data_tail - 4257U))
+#define strike_item_groups \
+    ((struct strike_item_definition far * far *)(&nd003a + 16765U))
+#define burned_item_marker ((char far *)(&nd003a + 9846U))
+#define burst_item_marker ((char far *)(&nd003a + 10869U))
+#else
 extern struct strike_shared_state strike_shared;
 extern struct strike_definition far strike_definitions[];
 extern struct strike_item_definition far *strike_item_groups[];
-extern char far strike_message_buffer[];
 extern char far burned_item_marker[];
 extern char far burst_item_marker[];
-
-extern void set_strike_message_delay(int delay);
-extern void copy_strike_message(char far *destination, char far *source);
-extern void append_strike_message(char far *destination, char far *source);
-extern void display_strike_message(char far *message);
-extern void display_player_strike_message(char far *message);
-extern void far *strike_position_visible(int first_row, int first_column,
-                                         int second_row, int second_column);
-extern char far *describe_struck_actor(struct strike_actor far *actor);
-extern int calculate_strike_resistance(struct strike_actor far *actor,
-                                       int kind);
-extern int roll_strike_damage(int base, int count, int bonus);
-extern void refresh_struck_actor(struct strike_actor far *actor);
-extern int random_strike_value(int limit);
+#endif
+#ifndef strike_message_buffer
+extern char far strike_message_buffer[];
+#endif
+extern int count_effect_amount();
+extern int add_random_rolls();
+extern int draw_hit_points();
+#ifdef QMAJIK_STRIKE_ITEM_TRANSLATION_UNIT
+#define unlink_strike_item(actor, item, status)                         \
+    unlink_inventory_node((struct inventory_owner far *)(actor),        \
+                          (struct inventory_node far *)(item), (status))
+#else
 extern int unlink_strike_item(struct strike_actor far *actor,
                               struct strike_item far *item,
                               char far *status_text);
-extern void destroy_struck_actor(struct strike_actor far *actor);
-extern void set_struck_actor_state(struct strike_actor far *actor,
-                                   int state);
-extern void finish_struck_actor(struct strike_actor far *actor);
-extern struct strike_record far *find_strike_record(
-    struct strike_record far *records, int kind);
-extern void remove_strike_record(struct strike_actor far *actor,
-                                 struct strike_record far *record);
+#endif
+extern int visible_actor_reaction();
 
 static char strike_message_prefix[] = "a";
 static char strike_player_suffix[] = " hits you!";
 static char strike_observer_separator[] = " hits the ";
+#ifndef strike_message_suffix
 static char strike_message_suffix[] = "!";
+#endif
+#ifndef strike_observer_prefix
 static char strike_observer_prefix[] = "the ";
+#endif
 static char strike_player_resisted[] = "you resist the effect!";
 static char strike_observer_resisted[] = " resists the effect!";
 static char burned_item_status[] = "burned";
@@ -126,28 +132,26 @@ int resolve_strike_damage(struct strike_actor far *actor,
     strike_shared.display_map[actor->row][actor->column].flags |= 1;
 
     if (strike_shared.player_actor == actor) {
-        set_strike_message_delay(15);
-        copy_strike_message(strike_message_buffer, strike_message_prefix);
-        append_strike_message(strike_message_buffer,
-                              strike_definitions[definition].name);
-        append_strike_message(strike_message_buffer, strike_player_suffix);
-        display_player_strike_message(strike_message_buffer);
+        play_sound_effect(15);
+        strcpy(strike_message_buffer, strike_message_prefix);
+        strcat(strike_message_buffer,
+               strike_definitions[definition].name);
+        strcat(strike_message_buffer, strike_player_suffix);
+        write_message_line(strike_message_buffer);
         goto strike_message_done;
     }
-    if (strike_position_visible(
+    if (find_visible_actor(
                    strike_shared.player_actor->row,
                    strike_shared.player_actor->column,
                    actor->row, actor->column) != 0) {
-        set_strike_message_delay(15);
-        copy_strike_message(strike_message_buffer, strike_message_prefix);
-        append_strike_message(strike_message_buffer,
-                              strike_definitions[definition].name);
-        append_strike_message(strike_message_buffer,
-                              strike_observer_separator);
-        append_strike_message(strike_message_buffer,
-                              describe_struck_actor(actor));
-        append_strike_message(strike_message_buffer, strike_message_suffix);
-        display_strike_message(strike_message_buffer);
+        play_sound_effect(15);
+        strcpy(strike_message_buffer, strike_message_prefix);
+        strcat(strike_message_buffer,
+               strike_definitions[definition].name);
+        strcat(strike_message_buffer, strike_observer_separator);
+        strcat(strike_message_buffer, describe_related_owner(actor));
+        strcat(strike_message_buffer, strike_message_suffix);
+        write_message_line(strike_message_buffer);
     }
 
     if (strike_shared.current_actor != actor && actor->owner == 0 &&
@@ -155,13 +159,13 @@ int resolve_strike_damage(struct strike_actor far *actor,
         actor->target = strike_shared.current_actor;
 
 strike_message_done:
-    resistance = calculate_strike_resistance(
+    resistance = count_effect_amount(
         actor, strike_definitions[definition].resistance_kind);
     if (strike_shared.player_actor != actor)
         resistance = resistance * 3;
     resistance = resistance > 90 ? 90 : resistance;
 
-    damage = roll_strike_damage(
+    damage = add_random_rolls(
         1, source->amount / 7 + 1,
         strike_definitions[definition].roll_bonus);
     damage += 2;
@@ -170,35 +174,32 @@ strike_message_done:
 
     if (damage == 0) {
         if (strike_shared.player_actor == actor) {
-            display_strike_message(strike_player_resisted);
-        } else if (strike_position_visible(
+            write_message_line(strike_player_resisted);
+        } else if (find_visible_actor(
                        strike_shared.player_actor->row,
                        strike_shared.player_actor->column,
                        actor->row, actor->column) != 0) {
-            copy_strike_message(strike_message_buffer,
-                                strike_observer_prefix);
-            append_strike_message(strike_message_buffer,
-                                  describe_struck_actor(actor));
-            append_strike_message(strike_message_buffer,
-                                  strike_observer_resisted);
-            display_strike_message(strike_message_buffer);
+            strcpy(strike_message_buffer, strike_observer_prefix);
+            strcat(strike_message_buffer, describe_related_owner(actor));
+            strcat(strike_message_buffer, strike_observer_resisted);
+            write_message_line(strike_message_buffer);
         }
     }
 
     actor->statistics->health -= damage;
     if (strike_shared.player_actor == actor)
-        refresh_struck_actor(actor);
+        draw_hit_points(actor);
 
     if (strike_shared.player_actor == actor) {
         if ((definition == 0x26 || definition == 0x4f ||
              definition == 0x12 || definition == 0x38 ||
              definition == 0x3e) &&
-            random_strike_value(100) < source->amount) {
+            random_below(100) < source->amount) {
             item = actor->inventory;
             while (item != 0) {
                 if (strike_item_groups[item->group][item->type].name ==
                         burned_item_marker &&
-                    random_strike_value(100) < 34) {
+                    random_below(100) < 34) {
                     unlink_strike_item(actor, item, burned_item_status);
                     break;
                 }
@@ -208,12 +209,12 @@ strike_message_done:
 
         if ((definition == 0x51 || definition == 0x14 ||
              definition == 0x37 || definition == 0x3d) &&
-            random_strike_value(100) < source->amount) {
+            random_below(100) < source->amount) {
             item = actor->inventory;
             while (item != 0) {
                 if (strike_item_groups[item->group][item->type].name ==
                         burst_item_marker &&
-                    random_strike_value(100) < 34) {
+                    random_below(100) < 34) {
                     unlink_strike_item(actor, item, burst_item_status);
                     break;
                 }
@@ -223,21 +224,29 @@ strike_message_done:
     }
 
     if (actor->statistics->health < 0) {
-        destroy_struck_actor(actor);
+        destroy_actor(actor);
         return 1;
     }
 
     if ((actor->flags & 2) != 0) {
-        set_struck_actor_state(actor, 1);
-        if (strike_position_visible(
+        select_record_mode(actor, 1);
+        if (find_visible_actor(
                 strike_shared.player_actor->row,
                 strike_shared.player_actor->column,
                 actor->row, actor->column) != 0)
-            display_strike_message(strike_wake_message);
+            write_message_line(strike_wake_message);
     }
 
-    finish_struck_actor(actor);
-    if ((record = find_strike_record(actor->records, 0x1a)) != 0)
-        remove_strike_record(actor, record);
+    visible_actor_reaction(actor);
+    if ((record = find_record_by_key_8(actor->records, 0x1a)) != 0)
+        remove_actor_effect_chain(actor, record);
     return 0;
 }
+
+#ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
+#undef burst_item_marker
+#undef burned_item_marker
+#undef strike_item_groups
+#undef strike_definitions
+#undef strike_shared
+#endif

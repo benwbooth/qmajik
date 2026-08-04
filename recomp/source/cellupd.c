@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* General map-cell record amount update recovered from MAJIK.EXE. */
 
 struct amount_record {
@@ -27,35 +28,39 @@ struct shared_map_state_record {
     display_row far *display_cells;
 };
 
-extern struct shared_map_state_record shared_map_state;
-extern void far * far *object_table;
-extern int position_is_valid(int row, int column);
-extern struct amount_record far *find_record(void far *records, int kind);
-extern struct amount_record far *create_word_record(
-    int value_4, int value_8, int value_9, int value_7, int value_5);
-extern void add_record_to_cell(int row, int column,
-                               struct amount_record far *record);
-extern void remove_record_from_cell(int row, int column,
-                                    struct amount_record far *record);
+extern unsigned char actor_detach_error;
+#define shared_map_state \
+    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
+#define object_table \
+    (*(void far * far * near *)(&actor_detach_error + 8U))
+extern int position_in_bounds(int row, int column);
+#ifndef QMAJIK_EFFECT_TRANSLATION_UNIT
+extern void far *find_record_by_key_8();
+#endif
+extern void far *create_word_record();
+extern void add_node_chain_to_cell(int row, int column,
+                                   struct amount_record far *record);
+extern void remove_cell_link(int row, int column,
+                             struct amount_record far *record);
 
 int update_cell_record_amount(int row, int column, int kind,
                               unsigned int scale, unsigned int amount)
 {
     struct amount_record far *record;
 
-    if (position_is_valid(row, column) != 0) {
-        record = find_record(
+    if (position_in_bounds(row, column) != 0) {
+        record = find_record_by_key_8(
             object_table[
                 shared_map_state.map_cells[row][column].object_index],
             kind);
         if (record == 0) {
             record = create_word_record(kind, 0, 0, 0, 0);
-            add_record_to_cell(row, column, record);
+            add_node_chain_to_cell(row, column, record);
         }
         if (record != 0) {
             record->amount += scale * amount;
             if (record->amount == 0)
-                remove_record_from_cell(row, column, record);
+                remove_cell_link(row, column, record);
         }
         shared_map_state.display_cells[row][column].flags |= 1;
     }

@@ -23,20 +23,16 @@ struct effect406_record {
     unsigned int flags;
 };
 
+#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern int effect406_actor_value(struct effect406_actor far *actor,
                                  int kind, int power);
-extern int random_effect406_below(int limit);
-extern void move_effect406_source(int row, int column,
-                                  struct effect406_source far *source);
-extern struct effect406_record far *create_effect406_record(
-    struct effect406_source far *source, int kind, int first,
-    int amount, int second, int third);
-extern void far *create_effect406_marker(int kind, int first, int packed,
-                                         int second, int third);
-extern void attach_effect406_marker(struct effect406_record far *effect,
-                                    void far *marker);
-extern void apply_effect406_record(struct effect406_source far *source,
-                                   struct effect406_record far *effect);
+#endif
+extern int random_below();
+extern int place_map_object();
+extern void far * add_actor_record();
+extern void far * create_word_record();
+extern int insert_node_after();
+extern int projectile_fly_to_target();
 
 int create_effect406(struct effect406_actor far *actor,
                      struct effect406_source far *source,
@@ -59,25 +55,25 @@ int create_effect406(struct effect406_actor far *actor,
         amount = amount / divisor;
 
     if (amount <= 0) {
-        move_effect406_source(source->row, source->column, source);
+        place_map_object(source->row, source->column, source);
     } else {
         second_value = effect406_actor_value(actor, 0x41e,
                                              actor->status->second_power);
-        if (random_effect406_below(100) > second_value * 3 + 4) {
-            row = row + 2 - random_effect406_below(3);
+        if (random_below(100) > second_value * 3 + 4) {
+            row = row + 2 - random_below(3);
             row = row < 1 ? 1 : row;
             row = row > 98 ? 98 : row;
-            column = column + 2 - random_effect406_below(3);
+            column = column + 2 - random_below(3);
             column = column < 1 ? 1 : column;
             column = column > 48 ? 48 : column;
         }
 
-        effect = create_effect406_record(source, 0xb, 0, amount, 0, 0);
+        effect = add_actor_record(source, 0xb, 0, amount, 0, 0);
         effect->flags |= 1;
-        marker = create_effect406_marker(0x3f, 0,
+        marker = create_word_record(0x3f, 0,
                                          row << 8 | column, 0, 0);
-        attach_effect406_marker(effect, marker);
-        apply_effect406_record(source, effect);
+        insert_node_after(effect, marker);
+        projectile_fly_to_target(source, effect);
     }
     return 0;
 }

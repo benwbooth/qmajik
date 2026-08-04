@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Monster and item naming keyboard helpers recovered from MAJIK.EXE. */
 
 struct naming_record {
@@ -43,39 +44,51 @@ struct naming_shared_state {
     naming_map_row far *map;
 };
 
-extern struct naming_shared_state glyph_shared;
-extern struct naming_actor far * far *glyph_actor_lists;
-extern struct naming_item far * far *special_object_lists;
-extern char far *name_slots[40];
+#define glyph_shared \
+    (*(struct naming_shared_state *)QMAJIK_GAME_DATA_BASE)
+typedef struct naming_actor far * far *naming_actor_table;
+typedef struct naming_item far * far *naming_item_table;
+extern unsigned char actor_detach_error;
+#define glyph_actor_lists \
+    (*(naming_actor_table *)(&actor_detach_error + 4U))
+#define special_object_lists \
+    (*(naming_item_table *)&actor_detach_error)
+extern unsigned char nd003a;
+#define name_slots ((char far * far *)(&nd003a + 16944U))
 extern int menu_list_count;
-extern char far message_buffer[];
+extern unsigned char far nd005;
+#define menu_list_count (*(int far *)(&nd005 + 3780))
+extern char far shared_message_buffer[];
+#define message_buffer shared_message_buffer
 
 extern int write_message_line(char far *text);
-extern int pick_map_target(struct naming_actor far *actor,
-                           int far *row, int far *column);
-extern struct naming_record far *find_record_by_key_8(
-    struct naming_record far *records, int kind);
+extern int pick_map_target();
 extern int read_and_echo_key(void);
-extern int read_key(void);
+extern int getch(void);
 extern int clear_bytes(char far *where, int count);
-extern int remove_actor_effect_chain(struct naming_actor far *actor,
-                                     struct naming_record far *record);
-extern int detach_and_free_object_run(struct naming_item far *item,
-                                      struct naming_record far *record);
+extern void remove_actor_effect_chain();
+extern int detach_and_free_object_run();
 extern char far *read_text_input(char far *text);
-extern int text_length(char far *text);
-extern struct naming_record far *create_word_record(
-    int kind, int zero, int amount, int zero_2, int zero_3);
-extern int append_flagged_node(struct naming_record far * far *head,
-                               struct naming_record far *record,
-                               unsigned int flags);
-extern int copy_text(char far *destination, char far *source);
+extern int strlen(char far *text);
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern void far *select_menu_list_record(char far *prompt, int silent);
-extern int draw_actor_inventory(struct naming_actor far *actor,
-                                unsigned int display_mask);
+extern void draw_actor_inventory();
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define naming_aborted ((char near *)370)
+#define naming_nothing_chosen ((char near *)596)
+#define naming_full ((char near *)2703)
+#define naming_no_monster ((char near *)2738)
+#define naming_change_prompt ((char near *)2756)
+#define naming_what_name ((char near *)2795)
+#define naming_changing_monster ((char near *)2807)
+#define naming_item_location ((char near *)2831)
+#define naming_no_item ((char near *)2876)
+#define naming_what_item ((char near *)2890)
+#define naming_no_equipment ((char near *)2902)
+#define naming_changing_item ((char near *)2923)
+#else
 static char naming_aborted[] = "aborted";
 static char naming_nothing_chosen[] = "nothing chosen";
 static char naming_full[] = "you can't remember that many names";
@@ -90,6 +103,7 @@ static char naming_no_item[] = "no item here!";
 static char naming_what_item[] = "name what? ";
 static char naming_no_equipment[] = "not wearing anything";
 static char naming_changing_item[] = "changing item's name";
+#endif
 
 int action_n_name_monster(struct naming_actor far *actor)
 {
@@ -129,7 +143,8 @@ int action_n_name_monster(struct naming_actor far *actor)
         goto failed;
     }
 
-    record = find_record_by_key_8(monster->records, 0x95);
+    record = (struct naming_record far *)find_record_by_key_8(
+        monster->records, 0x95);
     if (record != 0) {
         key = 'f';
         while (key != 'c' && key != 'd' && key != 27) {
@@ -147,14 +162,14 @@ int action_n_name_monster(struct naming_actor far *actor)
 
     write_message_line(naming_what_name);
     read_text_input(message_buffer);
-    coordinates[2] = text_length(message_buffer);
+    coordinates[2] = strlen(message_buffer);
     if (coordinates[2] != 0)
         goto have_monster_name;
 failed:
     return 0;
 
 have_monster_name:
-    message_buffer[45] = 0;
+    message_buffer[39] = 0;
 
     if (record != 0) {
         write_message_line(naming_changing_monster);
@@ -162,10 +177,11 @@ have_monster_name:
         chosen_name = name_slots[record->amount];
     } else {
         chosen_name = name_slots[free_index];
-        record = create_word_record(0x95, 0, free_index, 0, 0);
-        append_flagged_node(&monster->records, record, 0);
+        record = (struct naming_record far *)create_word_record(
+            0x95, 0, free_index, 0, 0);
+        attach_generation_record(&monster->records, record, 0);
     }
-    copy_text(chosen_name, message_buffer);
+    strcpy(chosen_name, message_buffer);
 
 succeeded:
     return 1;
@@ -194,7 +210,7 @@ int action_n_name_item(struct naming_actor far *actor)
     key = 0;
     while (key != 'f' && key != 'e' && key != 27) {
         write_message_line(naming_item_location);
-        key = read_key();
+        key = getch();
     }
     if (key == 27)
         goto failed;
@@ -232,7 +248,8 @@ int action_n_name_item(struct naming_actor far *actor)
             goto failed;
     }
 
-    record = find_record_by_key_8(item->records, 0x95);
+    record = (struct naming_record far *)find_record_by_key_8(
+        item->records, 0x95);
     if (record != 0) {
         key = 'f';
         while (key != 'c' && key != 'd' && key != 27) {
@@ -250,14 +267,14 @@ int action_n_name_item(struct naming_actor far *actor)
 
     write_message_line(naming_what_name);
     read_text_input(message_buffer);
-    length = text_length(message_buffer);
+    length = strlen(message_buffer);
     if (length != 0)
         goto have_item_name;
 failed:
     return 0;
 
 have_item_name:
-    message_buffer[45] = 0;
+    message_buffer[39] = 0;
 
     if (record != 0) {
         write_message_line(naming_changing_item);
@@ -265,11 +282,14 @@ have_item_name:
         chosen_name = name_slots[record->amount];
     } else {
         chosen_name = name_slots[free_index];
-        record = create_word_record(0x95, 0, free_index, 0, 0);
-        append_flagged_node(&item->records, record, 0);
+        record = (struct naming_record far *)create_word_record(
+            0x95, 0, free_index, 0, 0);
+        attach_generation_record(&item->records, record, 0);
     }
-    copy_text(chosen_name, message_buffer);
+    strcpy(chosen_name, message_buffer);
 
 succeeded:
     return 1;
 }
+
+#undef menu_list_count

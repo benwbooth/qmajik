@@ -13,12 +13,10 @@ struct released_large_record {
     unsigned char flags;
 };
 
+#ifndef QMAJIK_C337_STATE_DEFINED
 struct released_large_record far *released_large_head;
 int released_large_count;
-
-extern void release_pooled_chain(void far *chain);
-extern void release_pointer_bundle(void far *bundle);
-extern void recycle_node_payload(void far *payload);
+#endif
 
 int release_large_record(struct released_large_record far *record)
 {
@@ -30,7 +28,7 @@ int release_large_record(struct released_large_record far *record)
         record->chain_24 = 0;
         release_pointer_bundle(record->bundle_28);
         record->bundle_28 = 0;
-        recycle_node_payload(record->payload_8);
+        recycle_node_chain(record->payload_8);
         record->payload_8 = 0;
         record->pointer_16 = 0;
         record->pointer_12 = 0;

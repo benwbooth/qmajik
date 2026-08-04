@@ -36,10 +36,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 57,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 20877,
@@ -62,10 +62,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 108,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 20886,
@@ -113,17 +113,17 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 194,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _random_one_to",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 232,
-          "target_name": "_random_one_to"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 20888,
@@ -146,10 +146,10 @@
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _random_one_to",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 267,
-          "target_name": "_random_one_to"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 20899,
@@ -224,10 +224,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 393,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 16954,
@@ -250,10 +250,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 467,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 20920,
@@ -276,10 +276,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 518,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 2075,
@@ -414,59 +414,59 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 689,
-          "target_name": "_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 696,
-          "target_name": "_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 707,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _view_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 747,
-          "target_name": "_view_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
-          "meaning": "linker-selected reference to _view_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 754,
-          "target_name": "_view_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 818,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 19621,
-          "meaning": "linker-selected reference to _item_definitions",
+          "meaning": "linker-selected reference to _type_data_tail",
           "mz_relocation": true,
           "public_offset": 848,
-          "target_name": "_item_definitions"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5,
-          "meaning": "linker-selected reference to _item_definitions",
+          "meaning": "linker-selected reference to _type_data_tail",
           "mz_relocation": false,
           "public_offset": 855,
-          "target_name": "_item_definitions"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 17130,
@@ -483,24 +483,24 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 908,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 945,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 256377792,
-          "meaning": "linker-selected reference to _build_embedded_item_name",
+          "meaning": "linker-selected reference to _format_corpse_name",
           "mz_relocation": true,
           "public_offset": 973,
-          "target_name": "_build_embedded_item_name"
+          "target_name": "_format_corpse_name"
         },
         {
           "executable_value_le": 20886,
@@ -593,17 +593,17 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 1192,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 1228,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 20962,
@@ -665,17 +665,17 @@
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_secondary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_14",
           "mz_relocation": true,
           "public_offset": 1359,
-          "target_name": "_find_secondary_record"
+          "target_name": "_find_record_by_key_14"
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_secondary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_14",
           "mz_relocation": true,
           "public_offset": 1395,
-          "target_name": "_find_secondary_record"
+          "target_name": "_find_record_by_key_14"
         },
         {
           "executable_value_le": 20962,
@@ -737,17 +737,17 @@
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_secondary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_14",
           "mz_relocation": true,
           "public_offset": 1515,
-          "target_name": "_find_secondary_record"
+          "target_name": "_find_record_by_key_14"
         },
         {
           "executable_value_le": 69019283,
-          "meaning": "linker-selected reference to _find_secondary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_14",
           "mz_relocation": true,
           "public_offset": 1551,
-          "target_name": "_find_secondary_record"
+          "target_name": "_find_record_by_key_14"
         },
         {
           "executable_value_le": 20962,
@@ -809,10 +809,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 1669,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 17130,
@@ -893,24 +893,24 @@
         },
         {
           "executable_value_le": 19621,
-          "meaning": "linker-selected reference to _item_definitions",
+          "meaning": "linker-selected reference to _type_data_tail",
           "mz_relocation": true,
           "public_offset": 1820,
-          "target_name": "_item_definitions"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 7,
-          "meaning": "linker-selected reference to _item_definitions",
+          "meaning": "linker-selected reference to _type_data_tail",
           "mz_relocation": false,
           "public_offset": 1827,
-          "target_name": "_item_definitions"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5,
-          "meaning": "linker-selected reference to _item_definitions",
+          "meaning": "linker-selected reference to _type_data_tail",
           "mz_relocation": false,
           "public_offset": 1832,
-          "target_name": "_item_definitions"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 17130,
@@ -927,17 +927,17 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 1875,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 1915,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 20973,
@@ -1075,38 +1075,38 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 2192,
-          "target_name": "_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 2199,
-          "target_name": "_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 2213,
-          "target_name": "_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _current_actor",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 2220,
-          "target_name": "_current_actor"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_primary_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 2231,
-          "target_name": "_find_primary_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 17130,
@@ -1116,10 +1116,10 @@
         },
         {
           "executable_value_le": 218173119,
-          "meaning": "linker-selected reference to _scramble_display_name",
+          "meaning": "linker-selected reference to _randomize_text",
           "mz_relocation": true,
           "public_offset": 2248,
-          "target_name": "_scramble_display_name"
+          "target_name": "_randomize_text"
         },
         {
           "executable_value_le": 17130,

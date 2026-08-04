@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor interaction with a web field recovered from MAJIK.EXE. */
 
 struct web_status {
@@ -41,19 +42,15 @@ struct web_shared_state {
     struct web_actor far *current_actor;
 };
 
-extern struct web_shared_state shared_web_state;
-extern struct web_record far * far *web_cell_heads;
-extern char far web_message_buffer[];
-extern int web_actor_value(struct web_actor far *actor, int kind, int power);
-extern void display_web_message(char far *message);
-extern long web_position_difference(int first_row, int first_column,
-                                    int second_row, int second_column);
-extern char far *web_actor_name(struct web_actor far *actor);
-extern void format_web_message(char far *buffer, char far *format,
-                               char far *name);
-extern void schedule_web_event(int first, struct web_actor far *actor,
-                               int second, int third, int fourth, int fifth,
-                               int duration, int event, int flags);
+extern unsigned char actor_detach_error;
+#define shared_web_state \
+    (*(struct web_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define web_cell_heads \
+    (*(struct web_record far * far * far *)&actor_detach_error)
+#ifndef web_message_buffer
+extern char far shared_message_buffer[];
+#define web_message_buffer shared_message_buffer
+#endif
 
 char web_escape_self[] = "you rip through the web!";
 char web_escape_actor[] = " it rips through the web!";
@@ -65,32 +62,36 @@ int apply_web_to_actor(struct web_actor far *actor,
 {
     struct web_record far *web;
 
-    if (web_actor_value(actor, 0x406, actor->status->web_power) -
+    if (total_actor_effect(actor, 0x406, actor->status->web_power) -
             source->amount / 6 > 17) {
         if (shared_web_state.current_actor == actor) {
-            display_web_message(web_escape_self);
-        } else if (web_position_difference(
+            write_message_line(web_escape_self);
+        } else if (find_visible_actor(
                        shared_web_state.current_actor->row,
                        shared_web_state.current_actor->column,
                        actor->row, actor->column) != 0L) {
-            display_web_message(web_escape_actor);
+            write_message_line(web_escape_actor);
         }
     } else {
         web = web_cell_heads[
             shared_web_state.cells[actor->row].cells[actor->column].list_index];
         if (shared_web_state.current_actor == actor) {
-            display_web_message(web_stuck_self);
-        } else if (web_position_difference(
+            write_message_line(web_stuck_self);
+        } else if (find_visible_actor(
                        shared_web_state.current_actor->row,
                        shared_web_state.current_actor->column,
                        actor->row, actor->column) != 0L) {
-            format_web_message(web_message_buffer, web_stuck_format,
-                               web_actor_name(actor));
-            display_web_message(web_message_buffer);
+            sprintf(web_message_buffer, web_stuck_format,
+                    describe_related_owner(actor));
+            write_message_line(web_message_buffer);
         }
         actor->flags |= 0x40;
-        schedule_web_event(0, actor, 0, 0, 0, 0,
-                           web->duration * 50, 0x96, 0x40);
+        create_event_record(0, actor, 0, 0, 0, 0,
+                            web->duration * 50, 0x96, 0x40);
     }
     return 0;
 }
+
+
+#undef web_cell_heads
+#undef shared_web_state

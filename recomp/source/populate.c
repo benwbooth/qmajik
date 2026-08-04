@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Random level population recovered from MAJIK.EXE. */
 
 struct population_actor {
@@ -12,22 +13,24 @@ struct population_actor {
     unsigned char column;
 };
 
-extern int far reduced_population;
-extern int far population_clock;
-extern struct population_actor far * far population_head;
+extern unsigned char nd001a;
+#define reduced_population (*(int far *)(&nd001a + 70U))
+#define population_clock (*(int far *)(QMAJIK_GAME_DATA_BASE + 286U))
+#define population_head \
+    (*(struct population_actor far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 319U))
 
 extern int random_below(int upper);
 extern int count_level_items(int kind, int level);
-extern struct population_actor far *create_population_actor(
-    int kind, int variant, int special, int level);
-extern void select_population_mode(struct population_actor far *actor,
-                                   int mode);
+struct class_object;
+extern struct class_object far *create_class_object();
+extern int select_record_mode();
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void add_population_default(struct population_actor far *actor);
+#endif
 extern int find_open_position(int far *row, int far *column);
-extern int create_random_records(int class_value, int count,
-                                 int row, int column);
-extern int place_population_actor(int row, int column,
-                                  struct population_actor far *actor);
+extern int create_random_records();
+extern int place_cell_payload();
 
 int populate_level_actors(int level, int fixed_kind)
 {
@@ -74,7 +77,7 @@ int populate_level_actors(int level, int fixed_kind)
             else
                 variant = -1;
 
-            actor = create_population_actor(
+            actor = create_class_object(
                 kind, variant, -1, level / 3 + 1);
             if (actor == 0) {
                 --index;
@@ -82,9 +85,9 @@ int populate_level_actors(int level, int fixed_kind)
             }
 
             if (random_below(20) < 11)
-                select_population_mode(actor, 1);
+                select_record_mode(actor, 1);
             else
-                select_population_mode(actor, 2);
+                select_record_mode(actor, 2);
 
             if (level > 30 && remaining == 0 &&
                 actor->level > (level - 30) / 2) {
@@ -92,7 +95,7 @@ int populate_level_actors(int level, int fixed_kind)
                 remaining = remaining > 10 ? 10 : remaining;
                 prior_level = actor->level;
                 anchor = actor;
-                select_population_mode(anchor, 1);
+                select_record_mode(anchor, 1);
                 add_population_default(anchor);
             }
         } else {
@@ -101,7 +104,7 @@ int populate_level_actors(int level, int fixed_kind)
 
             variant = count_level_items(kind, prior_level);
             variant = variant - 1;
-            actor = create_population_actor(
+            actor = create_class_object(
                 kind, variant, -1, prior_level);
             if (actor == 0) {
                 --index;
@@ -111,9 +114,9 @@ int populate_level_actors(int level, int fixed_kind)
             }
 
             if (random_below(20) < 7)
-                select_population_mode(actor, 1);
+                select_record_mode(actor, 1);
             else
-                select_population_mode(actor, 2);
+                select_record_mode(actor, 2);
 
             --remaining;
             if (remaining == 0) {
@@ -133,7 +136,7 @@ int populate_level_actors(int level, int fixed_kind)
         }
 
         actor->turn = random_below(10) + population_clock + 1;
-        place_population_actor(*row_pointer, *column_pointer, actor);
+        place_cell_payload(*row_pointer, *column_pointer, actor);
 
         tail = actor;
         while (tail->next != 0)

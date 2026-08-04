@@ -20,7 +20,7 @@
           "meaning": "linker-selected reference to _create_change_item",
           "mz_relocation": true,
           "public_offset": 63,
-          "target_name": "_create_change_item"
+          "target_name": "_create_generated_actor"
         },
         {
           "executable_value_le": 69019208,

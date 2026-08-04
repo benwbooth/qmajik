@@ -13,7 +13,7 @@
         {"public_offset": 24, "executable_value_le": 18964, "mz_relocation": true, "target_name": "_command_text", "meaning": "command-text table segment"},
         {"public_offset": 31, "executable_value_le": 3572, "mz_relocation": false, "target_name": "_command_text", "meaning": "command-text pointer segment field"},
         {"public_offset": 36, "executable_value_le": 3570, "mz_relocation": false, "target_name": "_command_text", "meaning": "command-text pointer offset field"},
-        {"public_offset": 44, "executable_value_le": 465310872, "mz_relocation": true, "target_name": "_copy_text", "meaning": "text copy helper"}
+        {"public_offset": 44, "executable_value_le": 465310872, "mz_relocation": true, "target_name": "_strcpy", "meaning": "text copy helper"}
       ]
     }
   ]

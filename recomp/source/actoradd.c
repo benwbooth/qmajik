@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Map-cell actor insertion and display update recovered from MAJIK.EXE. */
 
 struct added_node {
@@ -59,29 +60,42 @@ struct added_shared_state {
     struct added_actor far *current_actor;
 };
 
-extern struct added_shared_state far added_shared;
+extern unsigned char nd001a;
+extern int far display_mode;
+extern int far display_value_09a1;
+extern int far display_value_09ad;
+#define added_shared \
+    (*(struct added_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#ifdef QMAJIK_NATIVE_DATA_CELL
+#define added_object_groups (*(struct added_node far * far * near *)((unsigned char near *)&nd002 + 10))
+#define added_actor_groups (*(struct added_actor far * far * near *)((unsigned char near *)&nd002 + 14))
+#define added_field_groups (*(struct added_node far * far * near *)((unsigned char near *)&nd002 + 18))
+#else
 struct added_node far * far *added_object_groups;
 struct added_actor far * far *added_actor_groups;
 struct added_node far * far *added_field_groups;
+#endif
 
-extern int far added_cell_width;
-extern int far added_cell_height;
-extern int far added_current_color;
-extern int far added_other_color;
-extern char far * far added_group_error;
+#define added_cell_width \
+    (*(int far *)((unsigned char far *)&display_mode + 26U))
+#define added_cell_height \
+    (*(int far *)((unsigned char far *)&display_mode + 50U))
+#define added_current_color display_value_09ad
+#define added_other_color display_value_09a1
+#define added_group_error (*(char far * far *)(&nd001a + 42U))
 
-extern void report_added_actor_error(char far *message);
-extern void finalize_added_actor(struct added_actor far *actor, int kind);
-extern void finalize_added_attachment(struct added_node far *node, int kind);
-extern int added_actors_visible(int first_row, int first_column,
-                                int second_row, int second_column);
-extern int added_cell_visible(int row, int column);
-extern void set_added_viewport(int left, int top, long dimensions, int mode);
-extern void position_added_cursor(int x, int y);
+extern int report_cell_group_failure(char far *message);
+extern int visit_owner_actions(void far *actor, int kind);
+extern int visit_chained_owner_actions(void far *node, int kind);
+extern int find_visible_actor(int first_row, int first_column,
+                              int second_row, int second_column);
+extern int position_is_in_view(int row, int column);
+extern void putimage();
+extern void moveto();
 extern int random_below(int upper);
-extern void draw_added_glyph(int color, char far *glyph);
-extern void notify_added_record(void far *records, int kind,
-                                struct added_actor far *actor);
+extern void draw_game_text();
+extern void visit_action_nodes(void far *records, int kind,
+                               struct added_actor far *actor);
 
 static char occupied_actor_group_error[] = "pm1";
 
@@ -102,51 +116,51 @@ int add_actor_to_cell(int row, int column,
             added_shared.map[row][column].actor_group = value;
             added_actor_groups[value] = actor;
         } else {
-            report_added_actor_error(added_group_error);
+            report_cell_group_failure(added_group_error);
         }
     } else {
-        report_added_actor_error(occupied_actor_group_error);
+        report_cell_group_failure(occupied_actor_group_error);
     }
 
     actor->column = (unsigned char)column;
     actor->row = (unsigned char)row;
-    finalize_added_actor(actor, 0x3f0);
+    visit_owner_actions(actor, 0x3f0);
 
     if (actor->attachments != 0) {
         if (actor->attachments->next != 0) {
             actor->attachments->next->row = (unsigned char)row;
             actor->attachments->next->column = (unsigned char)column;
-            finalize_added_attachment(actor->attachments->next, 0x3f0);
+            visit_chained_owner_actions(actor->attachments->next, 0x3f0);
         }
         if (actor->attachments->previous != 0) {
             if (actor->attachments->next != actor->attachments->previous) {
                 actor->attachments->previous->row = (unsigned char)row;
                 actor->attachments->previous->column = (unsigned char)column;
-                finalize_added_attachment(actor->attachments->previous,
-                                          0x3f0);
+                visit_chained_owner_actions(actor->attachments->previous,
+                                            0x3f0);
             }
         }
     }
 
     if (added_shared.display_enabled != 0) {
-        if (added_actors_visible(
+        if (find_visible_actor(
                 added_shared.current_actor->row,
                 added_shared.current_actor->column,
                 actor->row, actor->column) != 0 &&
-            added_cell_visible(actor->row, actor->column) != 0) {
+            position_is_in_view(actor->row, actor->column) != 0) {
             if (actor->linked_actor != 0 ||
                 added_shared.current_actor == actor)
                 value = added_current_color;
             else
                 value = added_other_color;
 
-            set_added_viewport(
+            putimage(
                 (actor->row - added_shared.viewport_row + 1) *
                     added_cell_width,
                 (actor->column - added_shared.viewport_column + 1) *
                     added_cell_height,
                 added_shared.viewport_dimensions, 0);
-            position_added_cursor(
+            moveto(
                 (actor->row - added_shared.viewport_row + 1) *
                     added_cell_width,
                 (actor->column - added_shared.viewport_column + 1) *
@@ -157,7 +171,7 @@ int add_actor_to_cell(int row, int column,
                     (unsigned char)(random_below(0x3a) + 0x40);
             else
                 added_shared.output_glyph = actor->glyph;
-            draw_added_glyph(0, &added_shared.output_glyph);
+            draw_game_text(0, &added_shared.output_glyph);
             added_shared.display[actor->row][actor->column].flags &= 0xfe;
             added_shared.display[actor->row][actor->column].glyph =
                 actor->glyph;
@@ -169,8 +183,8 @@ int add_actor_to_cell(int row, int column,
                 added_shared.map[row][column].object_group];
             while (cursor != 0) {
                 if (added_shared.current_actor == actor)
-                    notify_added_record(cursor->records, 0x45e, actor);
-                notify_added_record(cursor->records, 0x3f1, actor);
+                    visit_action_nodes(cursor->records, 0x45e, actor);
+                visit_action_nodes(cursor->records, 0x3f1, actor);
                 cursor = cursor->next;
             }
 
@@ -178,8 +192,8 @@ int add_actor_to_cell(int row, int column,
                 added_shared.map[row][column].field_group];
             if (field != 0) {
                 if (added_shared.current_actor == actor)
-                    notify_added_record(field, 0x45e, actor);
-                notify_added_record(field, 0x3f1, actor);
+                    visit_action_nodes(field, 0x45e, actor);
+                visit_action_nodes(field, 0x3f1, actor);
             }
         }
     }

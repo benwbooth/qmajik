@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Map display-cell synchronization recovered from MAJIK.EXE. */
 
 struct map_cell {
@@ -31,13 +32,20 @@ struct shared_map_state_record {
     display_row far *display_cells;
 };
 
-extern struct shared_map_state_record shared_map_state;
-extern struct terrain_record far * far *terrain_records;
-extern int position_needs_immediate_draw(int row, int column);
-extern void position_graphics_cursor(int row_pixels, int column_pixels);
-extern void draw_display_glyph(int mode, unsigned char far *glyph);
-extern int display_row_scale;
-extern int display_column_scale;
+#define shared_map_state \
+    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char actor_detach_error;
+#define terrain_records \
+    (*(struct terrain_record far * far * far *) \
+      (&actor_detach_error + 4U))
+extern int position_is_in_view();
+extern int moveto();
+extern int draw_game_text();
+extern unsigned char display_mode;
+#define display_row_scale \
+    (*(int far *)(&display_mode + 26U))
+#define display_column_scale \
+    (*(int far *)(&display_mode + 50U))
 
 int update_map_display_cell(int unused_1, int unused_2, int row, int column)
 {
@@ -54,15 +62,15 @@ int update_map_display_cell(int unused_1, int unused_2, int row, int column)
             terrain->glyph) {
             shared_map_state.display_cells[display_row][display_column].glyph =
                 terrain->glyph;
-            if (position_needs_immediate_draw(display_row, display_column)) {
-                position_graphics_cursor(
+            if (position_is_in_view(display_row, display_column)) {
+                moveto(
                     (display_row - shared_map_state.view_row + 1) *
                         display_row_scale,
                     (display_column - shared_map_state.view_column + 1) *
                         display_column_scale);
                 shared_map_state.output_glyph =
                     shared_map_state.display_cells[display_row][display_column].glyph;
-                draw_display_glyph(0, &shared_map_state.output_glyph);
+                draw_game_text(0, &shared_map_state.output_glyph);
             } else {
                 shared_map_state.display_cells[display_row][display_column].flags |= 1;
             }

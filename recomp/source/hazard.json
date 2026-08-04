@@ -17,52 +17,52 @@
         },
         {
           "executable_value_le": 908399177,
-          "meaning": "linker-selected reference to _select_runtime_mode",
+          "meaning": "linker-selected reference to _play_sound_effect",
           "mz_relocation": true,
           "public_offset": 17,
-          "target_name": "_select_runtime_mode"
+          "target_name": "_play_sound_effect"
         },
         {
           "executable_value_le": 69022243,
-          "meaning": "linker-selected reference to _clear_position_effect",
+          "meaning": "linker-selected reference to _visit_chained_owner_actions",
           "mz_relocation": true,
           "public_offset": 33,
-          "target_name": "_clear_position_effect"
+          "target_name": "_visit_chained_owner_actions"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_position_effect",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 56,
-          "target_name": "_find_position_effect"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 256383563,
-          "meaning": "linker-selected reference to _handle_actor_death",
+          "meaning": "linker-selected reference to _destroy_actor",
           "mz_relocation": true,
           "public_offset": 127,
-          "target_name": "_handle_actor_death"
+          "target_name": "_destroy_actor"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_actor_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 134,
-          "target_name": "_shared_actor_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _shared_actor_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 141,
-          "target_name": "_shared_actor_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_actor_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 145,
-          "target_name": "_shared_actor_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 947126595,

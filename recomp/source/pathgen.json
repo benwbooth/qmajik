@@ -20,14 +20,14 @@
           "meaning": "linker-selected reference to _pathgen_position_is_valid",
           "mz_relocation": true,
           "public_offset": 23,
-          "target_name": "_pathgen_position_is_valid"
+          "target_name": "_position_in_bounds"
         },
         {
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _pathgen_position_is_valid",
           "mz_relocation": true,
           "public_offset": 43,
-          "target_name": "_pathgen_position_is_valid"
+          "target_name": "_position_in_bounds"
         },
         {
           "executable_value_le": 31315,
@@ -41,105 +41,105 @@
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 86,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 93,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 106,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 113,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 122554702,
           "meaning": "linker-selected reference to _pathgen_position_has_value",
           "mz_relocation": true,
           "public_offset": 162,
-          "target_name": "_pathgen_position_has_value"
+          "target_name": "_map_has_opposite_open_neighbors"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 191,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 198,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _mark_pathgen_cell",
           "mz_relocation": true,
           "public_offset": 203,
-          "target_name": "_mark_pathgen_cell"
+          "target_name": "_populate_terrain_cell"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 236,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 243,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 267,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 274,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _mark_pathgen_cell",
           "mz_relocation": true,
           "public_offset": 283,
-          "target_name": "_mark_pathgen_cell"
+          "target_name": "_populate_terrain_cell"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 307,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 314,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 31315,
@@ -153,63 +153,63 @@
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 367,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 374,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 122554702,
           "meaning": "linker-selected reference to _pathgen_position_has_value",
           "mz_relocation": true,
           "public_offset": 398,
-          "target_name": "_pathgen_position_has_value"
+          "target_name": "_map_has_opposite_open_neighbors"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 409,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 416,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _mark_pathgen_cell",
           "mz_relocation": true,
           "public_offset": 421,
-          "target_name": "_mark_pathgen_cell"
+          "target_name": "_populate_terrain_cell"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 435,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 442,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 183831088,
           "meaning": "linker-selected reference to _apply_pathgen_cell",
           "mz_relocation": true,
           "public_offset": 447,
-          "target_name": "_apply_pathgen_cell"
+          "target_name": "_set_cell_state"
         },
         {
           "executable_value_le": 31315,
@@ -230,84 +230,84 @@
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 522,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 529,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 540,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 36,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 547,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _pathgen_position_is_valid",
           "mz_relocation": true,
           "public_offset": 553,
-          "target_name": "_pathgen_position_is_valid"
+          "target_name": "_position_in_bounds"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 564,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 571,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 579,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 586,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
           "public_offset": 597,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 36,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": false,
           "public_offset": 604,
-          "target_name": "_pathgen_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 183831139,
           "meaning": "linker-selected reference to _apply_pathgen_neighbor",
           "mz_relocation": true,
           "public_offset": 610,
-          "target_name": "_apply_pathgen_neighbor"
+          "target_name": "_mark_cell_six"
         }
       ],
       "image_offset": 31556,

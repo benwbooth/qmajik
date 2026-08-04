@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Targeted actor pursuit and retreat choice recovered from MAJIK.EXE. */
 
 extern int __abs__(int value);
@@ -34,33 +35,37 @@ struct chase_row {
     struct chase_cell cells[50];
 };
 
-extern struct chase_actor far *find_chase_record(void far *records,
-                                                  int kind);
-extern int chase_mode_is_active(struct chase_actor far *actor,
-                                struct chase_mode far *mode);
+extern int object_ai_turn();
+#ifdef QMAJIK_FREE_ACTOR_TRANSLATION_UNIT
+#define perform_distant_chase(actor, mode)                              \
+    release_bound_actor((struct actor_record far *)(actor),             \
+                        (struct effect_record far *)(mode))
+#else
 extern void perform_distant_chase(struct chase_actor far *actor,
                                   struct chase_mode far *mode);
-extern void resolve_chase_threat(struct chase_actor far *actor);
-extern long chase_coordinates_differ(int first_row, int first_column,
-                                     int second_row, int second_column);
-extern char far *describe_chase_actor(struct chase_actor far *actor);
-extern int format_chase_message(char far *destination,
-                                char far *format, ...);
-extern int display_chase_message(char far *message);
-extern void prepare_chase_actor(struct chase_actor far *actor);
-extern int select_retreat_cell(struct chase_actor far *actor,
-                               int far *row, int far *column);
-extern int chase_direction(int row_difference, int column_difference);
-extern void move_chase_actor(struct chase_actor far *actor, int direction);
-extern void perform_default_chase(struct chase_actor far *actor);
+#endif
+extern long find_visible_actor(int first_row, int first_column,
+                               int second_row, int second_column);
+extern char far *describe_related_owner(struct chase_actor far *actor);
+extern int sprintf();
+extern int refresh_actor_view_edges();
+extern int direction_from_delta(int row_difference,
+                                int column_difference);
 
-extern struct chase_actor far * far current_actor;
-extern struct chase_row far * far chase_grid;
-extern struct chase_actor far * far * far chase_actor_groups;
-extern char far chase_message[];
+#define current_actor \
+    (*(struct chase_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+#define chase_grid \
+    (*(struct chase_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+typedef struct chase_actor far *chase_actor_pointer;
+typedef chase_actor_pointer far *chase_actor_table;
+extern unsigned char actor_detach_error;
+#define chase_actor_groups \
+    (*(chase_actor_table *)(&actor_detach_error + 4U))
+extern char far shared_message_buffer[];
+#define chase_message shared_message_buffer
 
-char chase_flinch_format[1] = {0};
-char chase_missing_actor[1] = {0};
+char chase_flinch_format[] = "the %s yells that he needs a target!";
+char chase_missing_actor[] = "can't see 'em boss!";
 
 int choose_chase_action(struct chase_actor far *actor,
                         struct chase_mode far *mode)
@@ -76,8 +81,8 @@ int choose_chase_action(struct chase_actor far *actor,
     column_pointer = &column;
     row = column = 0;
 
-    if (find_chase_record(actor->records, 0x89) == 0 ||
-        chase_mode_is_active(actor, mode) != 0) {
+    if (find_record_by_key_8(actor->records, 0x89) == 0 ||
+        choose_random_action(actor, mode) != 0) {
         if ((actor->row - actor->target->row) *
                 (actor->row - actor->target->row) +
             (actor->column - actor->target->column) *
@@ -87,12 +92,12 @@ int choose_chase_action(struct chase_actor far *actor,
         }
         if ((actor->flags & 1) != 0) {
                 if ((selected = actor->threat) != 0) {
-                    resolve_chase_threat(actor);
+                    object_ai_turn(actor);
                     if ((selected->flags & 0x80) != 0)
                         actor->threat = 0;
                     if (actor->threat != 0)
                         goto finished;
-                    if (chase_coordinates_differ(
+                    if (find_visible_actor(
                             current_actor->row, current_actor->column,
                             actor->row, actor->column) == 0)
                         goto finished;
@@ -100,20 +105,19 @@ int choose_chase_action(struct chase_actor far *actor,
                             ->courage < 10)
                         goto finished;
 
-                    format_chase_message(
-                        chase_message, chase_flinch_format,
-                        describe_chase_actor(actor));
-                    display_chase_message(chase_message);
-                    prepare_chase_actor(current_actor);
+                    sprintf(chase_message, chase_flinch_format,
+                            describe_related_owner(actor));
+                    write_message_line(chase_message);
+                    refresh_actor_view_edges(current_actor);
 
-                    if (select_retreat_cell(current_actor, row_pointer,
-                                            column_pointer) != 0) {
+                    if (pick_map_target(current_actor, row_pointer,
+                                        column_pointer) != 0) {
                         selected = chase_actor_groups[
                             chase_grid[*row_pointer]
                                 .cells[*column_pointer]
                                 .actor_group];
                         if (selected == 0) {
-                            display_chase_message(chase_missing_actor);
+                            write_message_line(chase_missing_actor);
                             goto finished;
                         }
                         if (selected != current_actor && selected != actor)
@@ -129,7 +133,7 @@ int choose_chase_action(struct chase_actor far *actor,
                 if (__abs__(actor->target->row - actor->row) > mode->distance ||
                     __abs__(actor->target->column - actor->column) >
                         mode->distance) {
-                    direction = chase_direction(
+                    direction = direction_from_delta(
                         actor->target->row - actor->row,
                         actor->target->column - actor->column);
                 } else {
@@ -138,17 +142,17 @@ int choose_chase_action(struct chase_actor far *actor,
                         __abs__(actor->target->column - actor->column) >=
                             mode->distance)
                         goto default_action;
-                    direction = chase_direction(
+                    direction = direction_from_delta(
                         actor->row - actor->target->row,
                         actor->column - actor->target->column);
                 }
-                move_chase_actor(actor, direction);
+                try_actor_direction_fallbacks(actor, direction);
                 goto finished;
         }
     }
 
 default_action:
-    perform_default_chase(actor);
+    update_actor_rest(actor);
 
 finished:
     return 1;

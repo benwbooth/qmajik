@@ -1,3 +1,4 @@
+#include "gstate.h"
 struct related_node {
     struct related_node far *next;
     char unused[8];
@@ -5,9 +6,12 @@ struct related_node {
     long value;
 };
 
-extern struct related_node far *related_head;
+#define related_head \
+    (*(struct related_node far **)(QMAJIK_GAME_DATA_BASE + 319U))
 
+#ifndef QMAJIK_M34_STATE_DEFINED
 struct related_node far *related_results[25];
+#endif
 
 int collect_related_nodes(struct related_node far *record)
 {

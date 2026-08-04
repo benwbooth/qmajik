@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Fog-warning predicate recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -15,7 +16,8 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below(int upper);
 extern int write_message_line(char far *text);
 

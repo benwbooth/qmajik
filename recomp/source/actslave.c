@@ -54,44 +54,33 @@ struct slave_definition {
     char unused_0009[2];
 };
 
+#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#define definition_groups \
+    ((struct slave_definition far * far *)(&nd003a + 16765U))
+#define message_buffer ((char far *)shared_message_buffer)
+#else
 extern struct slave_definition far * far definition_groups[];
 extern char far message_buffer[];
+#endif
 extern int far menu_list_count;
+extern unsigned char far nd005;
+#define menu_list_count (*(int far *)(&nd005 + 3780))
 
 extern int clear_screen_entries(void);
 extern int draw_actor_inventory(struct slave_actor far *actor,
                                 unsigned int display_mask);
-extern struct slave_item far *notify_matching_items(
-    struct slave_actor far *actor, unsigned int primary_mask,
-    unsigned int secondary_mask);
 extern struct slave_item far *select_menu_list_record(
     char far *prompt, int silent);
 extern int select_actor_hand_slot(struct slave_actor far *actor);
 extern int find_available_hand_slot(struct slave_actor far *actor,
                                     struct slave_item far *item);
 extern int random_below(int upper);
-extern int total_actor_effect(struct slave_actor far *actor,
-                              int kind, int value);
 extern int place_current_linked_target(struct slave_actor far *actor);
-extern int unlink_actor_node(struct slave_actor far *actor,
-                             struct slave_item far *item);
-extern int insert_inventory_chain(struct slave_actor far *actor,
-                                  struct slave_item far *item);
-extern int visit_chained_owner_actions(struct slave_item far *item,
-                                       int wanted_kind);
-extern struct slave_record far *find_record_by_key_8(
-    struct slave_record far *records, int kind);
+extern int visit_chained_owner_actions(void far *item, int wanted_kind);
 extern int show_generic_fatal_message(int first, int second);
-extern int visit_action_nodes(struct slave_record far *records,
-                              int wanted_kind, void far *context);
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
 extern char far *format_item_display_name(struct slave_item far *item);
-extern int write_message_line(char far *message);
-extern int play_sound_effect(int effect);
-extern int visit_wear_actions(struct slave_item far *item,
-                              int wanted_kind);
-extern int actor_minimum_value(struct slave_actor far *actor);
+extern int walk_mutating_effects(struct slave_item far *item,
+                                 int wanted_kind);
 extern int refresh_actor_item(struct slave_actor far *actor,
                               struct slave_item far *item);
 
@@ -113,7 +102,11 @@ static char nothing_worn[] = "not wearing anything";
 static char takeoff_prompt[] = "Take off what?";
 static char nothing_to_fast[] = "there is nothing to fasten it to!";
 static char no_place_to_put[] = "no place to put it";
+#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#define article ((char near *)293)
+#else
 static char article[] = "the ";
+#endif
 static char puts_the[] = " puts the";
 static char in_pack[] = "in it's pack";
 static char puts_on[] = " puts on the";
@@ -217,13 +210,13 @@ regular_item_selected:
                     actor->equipment->slots[1], 0x3eb) != 0)
                 goto finished;
             insert_inventory_chain(actor, actor->equipment->slots[1]);
-            copy_text(message_buffer, article);
-            append_text(message_buffer, format_item_display_name(actor));
-            append_text(message_buffer, puts_the);
-            append_text(message_buffer,
-                        format_item_display_name(
-                            actor->equipment->slots[1]));
-            append_text(message_buffer, in_pack);
+            strcpy(message_buffer, (char far *)article);
+            strcat(message_buffer, describe_related_owner(actor));
+            strcat(message_buffer, puts_the);
+            strcat(message_buffer,
+                   format_item_display_name(
+                       actor->equipment->slots[1]));
+            strcat(message_buffer, in_pack);
             write_message_line(message_buffer);
             if (actor->equipment->slots[1] ==
                 actor->equipment->slots[0])
@@ -235,13 +228,13 @@ regular_item_selected:
     *equipment_cursor = selected;
 
 equipped:
-    copy_text(message_buffer, article);
-    append_text(message_buffer, format_item_display_name(actor));
-    append_text(message_buffer, puts_on);
-    append_text(message_buffer, format_item_display_name(selected));
+    strcpy(message_buffer, (char far *)article);
+    strcat(message_buffer, describe_related_owner(actor));
+    strcat(message_buffer, puts_on);
+    strcat(message_buffer, format_item_display_name(selected));
     play_sound_effect(0);
     write_message_line(message_buffer);
-    visit_wear_actions(selected, 0x3e9);
+    walk_mutating_effects(selected, 0x3e9);
 
 finished:
     actor->action_count += actor_minimum_value(actor);
@@ -328,10 +321,10 @@ int takeoff_selected_item(struct slave_actor far *actor,
     }
 
     insert_inventory_chain(actor, selected);
-    copy_text(message_buffer, article);
-    append_text(message_buffer, format_item_display_name(actor));
-    append_text(message_buffer, takes_off);
-    append_text(message_buffer, format_item_display_name(selected));
+    strcpy(message_buffer, (char far *)article);
+    strcat(message_buffer, describe_related_owner(actor));
+    strcat(message_buffer, takes_off);
+    strcat(message_buffer, format_item_display_name(selected));
     play_sound_effect(0);
     write_message_line(message_buffer);
 
@@ -339,3 +332,9 @@ finished:
     actor->action_count += actor_minimum_value(actor);
     return 1;
 }
+
+#undef menu_list_count
+#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#undef message_buffer
+#undef definition_groups
+#endif

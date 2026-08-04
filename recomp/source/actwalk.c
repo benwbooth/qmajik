@@ -9,7 +9,9 @@ struct action_node {
 typedef int (far *action_node_handler)(void far *context,
                                        struct action_node far *node);
 
-extern action_node_handler far action_node_handlers[];
+extern unsigned char type_data_tail;
+#define action_node_handlers \
+    ((action_node_handler far *)(&type_data_tail + 1584U))
 
 int visit_action_nodes(struct action_node far *node, int wanted_kind,
                        void far *context)
@@ -58,7 +60,9 @@ struct chained_action_owner {
     struct action_node far *actions;
 };
 
-extern struct action_kind far * far action_kinds[];
+extern unsigned char nd003a;
+#define action_kinds \
+    ((struct action_kind far * far *)(&nd003a + 16765U))
 
 int visit_chained_owner_actions(struct chained_action_owner far *record,
                                 int wanted_kind)

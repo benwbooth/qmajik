@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Paired scaled-effect wrappers recovered from MAJIK.EXE. */
 
 struct amount_record {
@@ -12,25 +13,25 @@ struct shared_actor_state_record {
     void far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern void far *create_positioned_record(int group, int type,
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern void far *create_generated_actor(int group, int type,
                                           int first, int value,
                                           int second, int third);
-extern void apply_position(int row, int column, void far *record);
-extern void process_spawned_effect(void far *record,
-                                   struct amount_record far *source);
+extern int place_map_object();
+extern int apply_light();
 
 int apply_scaled_effect_one(struct amount_record far *source,
                             int row, int column)
 {
     void far *record;
 
-    record = create_positioned_record(9, 2, 0, 1, -1, -1);
-    apply_position(row, column, record);
+    record = create_generated_actor(9, 2, 0, 1, -1, -1);
+    place_map_object(row, column, record);
     if (shared_actor_state.position_reference !=
         shared_actor_state.current_actor)
         source->amount *= 10;
-    process_spawned_effect(record, source);
+    apply_light(record, source);
     if (shared_actor_state.position_reference !=
         shared_actor_state.current_actor)
         source->amount /= 10;
@@ -42,12 +43,12 @@ int apply_scaled_effect_two(struct amount_record far *source,
 {
     void far *record;
 
-    record = create_positioned_record(9, 2, 0, 1, -1, -1);
-    apply_position(row, column, record);
+    record = create_generated_actor(9, 2, 0, 1, -1, -1);
+    place_map_object(row, column, record);
     if (shared_actor_state.position_reference !=
         shared_actor_state.current_actor)
         source->amount *= 10;
-    process_spawned_effect(record, source);
+    apply_light(record, source);
     if (shared_actor_state.position_reference !=
         shared_actor_state.current_actor)
         source->amount /= 10;

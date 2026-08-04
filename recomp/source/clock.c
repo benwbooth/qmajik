@@ -1,4 +1,8 @@
+#include "gstate.h"
 /* Calendar-clock cascade recovered from MAJIK.EXE. */
+
+#ifndef QMAJIK_CLOCK_DECLARATIONS
+#define QMAJIK_CLOCK_DECLARATIONS
 
 struct shared_calendar_state_record {
     char unused_0000[0x62];
@@ -9,20 +13,12 @@ struct shared_calendar_state_record {
     int year;
 };
 
-extern struct shared_calendar_state_record shared_calendar_state;
+#define shared_calendar_state \
+    (*(struct shared_calendar_state_record near *)QMAJIK_GAME_DATA_BASE)
 extern int write_message_line(char far *text);
-extern int update_full_moon_actors(void);
+extern int transform_random_actors(void);
 extern int wake_matching_actors(void);
 extern int put_matching_actors_to_sleep(void);
-
-static char night_message[] = "it is night";
-static char morning_message[] = "good morning";
-static char new_moon_message[] = "it is a new moon";
-static char full_moon_message[] = "it is full moon";
-static char winter_message[] = "it is Winter. Happy New Year!";
-static char spring_message[] = "it is Spring";
-static char summer_message[] = "it is Summer";
-static char autumn_message[] = "it is Autumn";
 
 struct tell_time_state_record {
     char unused_0000[0x62];
@@ -37,11 +33,27 @@ struct tell_time_state_record {
     void far *focus_actor;
 };
 
-extern struct tell_time_state_record tell_time_state;
-extern char far tell_time_buffer[];
+#define tell_time_state \
+    (*(struct tell_time_state_record near *)QMAJIK_GAME_DATA_BASE)
+extern char far shared_message_buffer[];
+#define tell_time_buffer shared_message_buffer
 extern int sprintf(char far *destination, char far *format, ...);
 extern void play_sound_effect(int effect);
 
+#endif
+
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+static char night_message[] = "it is night";
+static char morning_message[] = "good morning";
+static char new_moon_message[] = "it is a new moon";
+static char full_moon_message[] = "it is full moon";
+static char winter_message[] = "it is Winter. Happy New Year!";
+static char spring_message[] = "it is Spring";
+static char summer_message[] = "it is Summer";
+static char autumn_message[] = "it is Autumn";
+#endif
+
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 static char tell_time_intro[] = "at the tone, the time and date is:";
 static char tell_time_format[] = "%d:%d %d-%d-%d";
 
@@ -58,7 +70,9 @@ int object_tell_time_effect(void)
     }
     return 0;
 }
+#endif
 
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int advance_calendar_clock(void)
 {
     ++shared_calendar_state.ticks;
@@ -80,7 +94,7 @@ int advance_calendar_clock(void)
                 write_message_line(new_moon_message);
             else if (shared_calendar_state.lunar_day == 15) {
                 write_message_line(full_moon_message);
-                update_full_moon_actors();
+                transform_random_actors();
             }
             if (shared_calendar_state.lunar_day > 30) {
                 shared_calendar_state.lunar_day = 0;
@@ -102,3 +116,4 @@ int advance_calendar_clock(void)
     }
     return 0;
 }
+#endif

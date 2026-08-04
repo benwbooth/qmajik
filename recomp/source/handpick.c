@@ -31,16 +31,22 @@ struct hand_definition {
     char unused_0009[2];
 };
 
-extern struct hand_definition far * far definition_groups[];
+extern unsigned char nd003a;
+#define definition_groups \
+    ((struct hand_definition far * far *)(&nd003a + 16765U))
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
-extern struct hand_item far *select_menu_list_record(char far *prompt,
-                                                      int silent);
+extern void far *select_menu_list_record();
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define hand_prompt ((char near *)&nd005 + 5571)
+#else
 static char hand_prompt[] = "In hand: ";
+#endif
 
-struct hand_item far *select_actor_item_by_mask(struct hand_actor far *actor,
-                                                unsigned int mask)
+void far *select_actor_item_by_mask(actor, mask)
+struct hand_actor far *actor;
+unsigned int mask;
 {
     struct hand_descriptor far *descriptor;
     struct hand_definition far *definition;
@@ -78,3 +84,5 @@ struct hand_item far *select_actor_item_by_mask(struct hand_actor far *actor,
     }
     return select_menu_list_record(hand_prompt, 1);
 }
+
+#undef definition_groups

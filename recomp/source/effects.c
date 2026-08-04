@@ -1,10 +1,19 @@
+#include "gstate.h"
 /* Small record-effect routines recovered from MAJIK.EXE. */
 
-extern void far * far active_record;
-extern void show_text(char far *text);
+#define active_record \
+    (*(void far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
+extern int write_message_line();
 
-char message_0432[] = "";
-char message_048f[] = "";
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+char message_0432[] = "your magical energies swell";
+#endif
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
+char message_048f[] = "the magical aura fades away";
+#endif
+
+#ifndef QMAJIK_EFFECTS_COMMON
+#define QMAJIK_EFFECTS_COMMON
 
 struct charge_meter {
     char unused[0x12];
@@ -22,6 +31,7 @@ struct effect_value {
     int value;
 };
 
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int add_scaled_charge(struct effect_owner far *owner,
                       struct effect_value far *effect)
 {
@@ -31,9 +41,10 @@ int add_scaled_charge(struct effect_owner far *owner,
             ? owner->meter->maximum
             : owner->meter->current;
     if (active_record == owner)
-        show_text(message_0432);
+        write_message_line(message_0432);
     return 0;
 }
+#endif
 
 struct effect_node {
     struct effect_node far *next;
@@ -48,9 +59,11 @@ struct effect_list_owner {
     struct effect_node far *effects;
 };
 
-extern void apply_effect_node(struct effect_list_owner far *owner,
-                              struct effect_node far *effect);
+extern int detach_and_free_object_run();
 
+#endif
+
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 int consume_eligible_effect(struct effect_list_owner far *owner,
                             struct effect_value far *threshold)
 {
@@ -60,11 +73,14 @@ int consume_eligible_effect(struct effect_list_owner far *owner,
     while (effect != 0) {
         if ((effect->flags & 0x8000) != 0 &&
             effect->value <= threshold->value) {
-            apply_effect_node(owner, effect);
-            show_text(message_048f);
+            detach_and_free_object_run(owner, effect);
+            write_message_line(message_048f);
             break;
         }
         effect = effect->next;
     }
     return 1;
 }
+#endif
+
+#undef active_record

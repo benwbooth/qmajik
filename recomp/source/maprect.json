@@ -55,14 +55,14 @@
           "meaning": "linker-selected reference to _current_level",
           "mz_relocation": true,
           "public_offset": 91,
-          "target_name": "_current_level"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _current_level",
           "mz_relocation": false,
           "public_offset": 97,
-          "target_name": "_current_level"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 38634,

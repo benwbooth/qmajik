@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor-generation module helpers recovered from MAJIK.EXE. */
 
 struct actor_value_node {
@@ -56,10 +57,15 @@ struct generation_template {
     unsigned int continuation;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C0D
+#define actor_category_groups ((struct actor_variant_group far * near *)((unsigned char near *)&nd003 + 16775))
+#define generation_templates (*(struct generation_template near (*)[1])((unsigned char near *)&nd003 + 1654))
+#else
 struct actor_variant_group far *actor_category_groups[1];
 struct generation_template generation_templates[1];
+#endif
 
-extern struct actor_value_node far *allocate_actor_value(void);
+#ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
 void add_actor_record(struct actor_record far *actor, int value_8,
                       int value_16, int value_18, int value_14,
@@ -67,7 +73,7 @@ void add_actor_record(struct actor_record far *actor, int value_8,
 {
     struct actor_value_node far *record;
 
-    record = allocate_actor_value();
+    record = allocate_common_node();
     record->value_8 = value_8;
     record->value_18 = value_18;
     record->value_14 = value_14;
@@ -183,6 +189,9 @@ int choose_record_list(struct actor_definition far *definition,
     }
     return 0;
 }
+
+#endif
+
 /* Randomized actor population and leader-chain construction from MAJIK.EXE. */
 
 struct population_record;
@@ -220,21 +229,20 @@ struct population_record {
     char bytes[1];
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C0D
+#define population_groups ((struct population_group far * near *)((unsigned char near *)&nd003 + 16775))
+#else
 struct population_group far *population_groups[1];
-extern int far current_generation_level;
+#endif
+#define current_generation_level \
+    (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
-extern int population_random(int limit);
 extern int actor_variant_count(int category);
 extern struct actor_record far *create_generated_actor(
     int category, int variant, int definition_index, int level,
     int equipment_index, int list_index);
-extern unsigned long create_population_record(
-    int kind, int first_value, int second_value,
-    int third_value, int fourth_value);
-extern void attach_population_record(struct population_record far *records,
-                                     unsigned long record);
-extern void place_population_actor(int row, int column,
-                                   struct population_actor far *actor);
+
+#ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
 int populate_generated_actors(int level)
 {
@@ -266,35 +274,35 @@ int populate_generated_actors(int level)
         if (attempts > 40)
             return 0;
 
-        if (population_random(100) < threshold) {
-            if (population_random(100) < 75)
+        if (random_below(100) < threshold) {
+            if (random_below(100) < 75)
                 category = 1;
-            else if (population_random(100) < 51)
+            else if (random_below(100) < 51)
                 category = 2;
             else
                 category = 3;
         } else {
-            value = population_random(6) + 2;
+            value = random_below(6) + 2;
             if (value == 3)
                 category = 1;
             else
                 category = value;
         }
 
-        variant = population_random(actor_variant_count(category)) - 1;
+        variant = random_below(actor_variant_count(category)) - 1;
         if (current_generation_level < 6 &&
-            population_random(50) < 3) {
+            random_below(50) < 3) {
             category = 4;
             variant = 13;
         } else if (current_generation_level < 6 &&
-                   population_random(50) < 3) {
+                   random_below(50) < 3) {
             category = 1;
             variant = 18;
         }
 
         current = create_generated_actor(
             category, variant, -1,
-            population_random(8) + (level * 3) / 5 - 4,
+            random_below(8) + (level * 3) / 5 - 4,
             -1, -1);
 
         if (current == 0) {
@@ -329,24 +337,24 @@ int populate_generated_actors(int level)
         goto next_attempt;
 
 first_actor:
-        if (population_random(100) < current_generation_level) {
-            if (population_random(20) < 11)
+        if (random_below(100) < current_generation_level) {
+            if (random_below(20) < 11)
                 value = 0xfa;
             else
                 value = 0xdb;
-            record = create_population_record(0x55, 0, value, 0x413, 0);
-            attach_population_record(current->records, record);
+            record = create_word_record(0x55, 0, value, 0x413, 0);
+            insert_node_after(current->records, record);
         }
 
 place_actor:
-        place_population_actor(0, 0, current);
+        place_map_object(0, 0, current);
 
 check_leader:
         if (leader == 0) {
             group = population_groups[current->category] + current->variant;
             definition = group->definitions + current->definition_index;
             if ((definition->flags & 0x8000) != 0) {
-                followers_remaining = population_random(4) + level / 5 - 1;
+                followers_remaining = random_below(4) + level / 5 - 1;
                 if (followers_remaining != 0)
                     leader = current;
             }
@@ -361,11 +369,6 @@ next_attempt:
 
 extern int random_below(int limit);
 extern int actor_variant_count(int kind);
-extern void far *create_random_record(int kind, int value, int minus_one,
-                                      int class_value, int minus_one2,
-                                      int minus_one3);
-extern void place_random_record(int row, int column, void far *record);
-
 int create_random_records(int class_value, int count, int row, int column)
 {
     int value;
@@ -382,14 +385,17 @@ int create_random_records(int class_value, int count, int row, int column)
         } while (kind > 4 && kind != 7);
 
         value = random_below(actor_variant_count(kind)) - 1;
-        record = create_random_record(kind, value, -1, class_value, -1, -1);
+        record = create_generated_actor(kind, value, -1, class_value, -1, -1);
         if (record == 0)
             index--;
         else
-            place_random_record(row, column, record);
+            place_map_object(row, column, record);
     }
     return 0;
 }
+
+#endif
+
 /* Generated-actor construction recovered from MAJIK.EXE. */
 
 
@@ -426,8 +432,14 @@ struct generation_record {
     unsigned int flags;
 };
 
-extern struct generation_definition far generation_definitions[];
+extern unsigned char type_data_tail;
+#define generation_definitions \
+    ((struct generation_definition far *)(&type_data_tail - 4257U))
+#ifdef QMAJIK_NATIVE_DATA_C0D
+#define generation_item_definitions (*(struct item_definition near (*)[1])((unsigned char near *)&nd003 + 10))
+#else
 struct item_definition generation_item_definitions[1];
+#endif
 
 extern int actor_variant_count(int category);
 extern int count_actor_definitions(struct actor_definition far *definitions,
@@ -438,20 +450,14 @@ extern int count_record_lists(struct actor_definition far *definition,
                               int level);
 extern int choose_record_list(struct actor_definition far *definition,
                               int choice);
-extern int actor_random(int limit);
-extern int scaled_actor_value(int third, int first, int second);
-extern struct actor_record far *allocate_actor_record(void);
 extern void add_actor_record(struct actor_record far *actor, int kind,
                              int second, int value, int fourth,
                              int fifth);
-extern struct actor_effect far *find_actor_record(void far *records,
-                                                  int kind);
-extern unsigned long create_generation_record(
-    int kind, int first_value, int second_value,
-    int third_value, int fourth_value);
 extern int attach_generation_record(struct generation_record far * far *records,
                                     struct generation_record far *record,
                                     unsigned int mode);
+
+#ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
 struct actor_record far *create_generated_actor(
     int category, int variant, int definition_index, int level,
@@ -478,7 +484,7 @@ struct actor_record far *create_generated_actor(
 
     group = actor_category_groups[category];
     if (variant == -1)
-        variant = actor_random(actor_variant_count(category)) - 1;
+        variant = random_below(actor_variant_count(category)) - 1;
 
     definitions = group[variant].definitions;
     if (definition_index < 0) {
@@ -487,14 +493,14 @@ struct actor_record far *create_generated_actor(
                                         parameter);
         if (value < 1)
             return 0;
-        definition_index = actor_random(value) - 1;
+        definition_index = random_below(value) - 1;
     }
 
     definition = definitions + definition_index;
     root = 0;
 
     while (definition != 0) {
-        current = allocate_actor_record();
+        current = allocate_record_24();
         if (root == 0) {
             root = current;
         } else {
@@ -516,16 +522,16 @@ struct actor_record far *create_generated_actor(
         current->variant = (unsigned char)variant;
 
         if ((definition->primary_flags & 0x200) != 0) {
-            flagged = scaled_actor_value(definition->scale_third,
-                                         definition->scale_first,
-                                         definition->scale_second);
+            flagged = add_random_rolls(definition->scale_third,
+                                       definition->scale_first,
+                                       definition->scale_second);
             add_actor_record(current, 0x40a, 0, flagged, 0x40a, 0);
         }
 
         if (equipment_index < 0) {
             value = count_equipment_choices(definition, actor_level);
             equipment_index = value != 0
-                ? (actor_random(value) - 1) * 2
+                ? (random_below(value) - 1) * 2
                 : 0;
         }
 
@@ -533,22 +539,22 @@ struct actor_record far *create_generated_actor(
             current->strength = definition->definition_class / 10 + 2;
         else
             current->strength = 10;
-        current->strength += actor_random(current->level);
+        current->strength += random_below(current->level);
 
         if (definition->equipment_choices != 0) {
             choice = definition->equipment_choices;
             choice = choice + equipment_index;
             item = generation_item_definitions + *choice;
-            current->strength += scaled_actor_value(item->scale_third,
-                                                    item->scale_second,
-                                                    item->scale_first);
+            current->strength += add_random_rolls(item->scale_third,
+                                                  item->scale_second,
+                                                  item->scale_first);
             add_actor_record(current, 4, 0, item->kind, 0, 0);
         }
 
         if ((definition->primary_flags & 0x800) != 0) {
-            flagged = scaled_actor_value(0,
-                                         definition->primary_flags & 0xff,
-                                         4);
+            flagged = add_random_rolls(0,
+                                       definition->primary_flags & 0xff,
+                                       4);
             add_actor_record(current, 10, 0, flagged, 0, 0);
         }
 
@@ -557,32 +563,32 @@ struct actor_record far *create_generated_actor(
 
         if (category < 4 || category > 6) {
             if ((definition->primary_flags & 0x200) != 0 &&
-                actor_random(20) < 14) {
+                random_below(20) < 14) {
                 current->flags |= 0x200;
                 if (actor_level < 3)
                     value = 0;
                 else
-                    value = actor_random(actor_level / 4);
+                    value = random_below(actor_level / 4);
                 add_actor_record(current, 0x9b, 0, value, 0x40a, 0);
-                if (actor_random(20) < 11)
+                if (random_below(20) < 11)
                     break;
             }
 
             if ((definition->secondary_flags & 0x400) != 0 &&
-                actor_random(20) < 14) {
+                random_below(20) < 14) {
                 current->flags |= 0x100;
                 if (actor_level < 3)
                     value = 0;
                 else
-                    value = (actor_random(3) + actor_level / 3) * 2;
+                    value = (random_below(3) + actor_level / 3) * 2;
                 add_actor_record(current, 0x99, 0, value, 0x408, 0);
 
                 if (actor_level < 3)
                     value = 0;
                 else
-                    value = actor_random(actor_level / 3);
+                    value = random_below(actor_level / 3);
                 add_actor_record(current, 0x9a, 0, value, 0x409, 0);
-                if (actor_random(20) < 11)
+                if (random_below(20) < 11)
                     break;
             }
 
@@ -590,7 +596,7 @@ struct actor_record far *create_generated_actor(
                 value = count_record_lists(definition, actor_level);
                 if (value == 0)
                     break;
-                value = actor_random(value);
+                value = random_below(value);
                 list_index = choose_record_list(definition, value);
             }
 
@@ -600,7 +606,7 @@ struct actor_record far *create_generated_actor(
                 entry = generation_templates + *list;
                 while (entry != 0) {
                     flagged = entry->kind & 0x8000;
-                    effect = (struct actor_effect far *)create_generation_record(
+                    effect = (struct actor_effect far *)create_word_record(
                         entry->kind,
                         flagged ? generation_definitions[
                             entry->kind & 0x7fff].generated_first_value : 0,
@@ -627,18 +633,18 @@ struct actor_record far *create_generated_actor(
     }
 
     if ((current->flags & 0x200) != 0) {
-        if (find_actor_record(current->records, 0x80) == 0)
+        if (find_record_by_key_8(current->records, 0x80) == 0)
             goto finished;
-        effect = find_actor_record(current->records, 0x9b);
+        effect = find_record_by_key_8(current->records, 0x9b);
     } else {
         if ((current->flags & 0x100) == 0)
             goto finished;
-        if (find_actor_record(current->records, 0x80) == 0)
+        if (find_record_by_key_8(current->records, 0x80) == 0)
             goto finished;
-        effect = find_actor_record(current->records, 0x99);
+        effect = find_record_by_key_8(current->records, 0x99);
         if (effect != 0)
             effect->value *= -1;
-        effect = find_actor_record(current->records, 0x9a);
+        effect = find_record_by_key_8(current->records, 0x9a);
     }
     if (effect != 0)
         effect->value *= -1;
@@ -646,6 +652,9 @@ struct actor_record far *create_generated_actor(
 finished:
     return root;
 }
+
+#endif
+
 struct generated_actor {
     struct generated_actor far *next;
     struct generated_actor far *previous;
@@ -661,12 +670,12 @@ struct generated_actor {
     void far *records;
 };
 
-extern int generation_list_one[];
-extern int generation_list_two[];
-extern unsigned long create_generation_record(
-    int kind, int first_value, int second_value,
-    int third_value, int fourth_value);
-extern int generation_random(int limit);
+extern int divine_spells[];
+extern int arcane_spells[];
+#define generation_list_one ((int far *)divine_spells)
+#define generation_list_two ((int far *)arcane_spells)
+
+#ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
 int attach_generation_record(struct generation_record far * far *head,
                              struct generation_record far *record,
@@ -687,6 +696,8 @@ int attach_generation_record(struct generation_record far * far *head,
     return 0;
 }
 
+#endif
+
 struct item_variant {
     char bytes[11];
 };
@@ -700,15 +711,27 @@ struct chained_record {
     unsigned char group;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C0D
+#define variant_groups ((struct item_variant far * near *)((unsigned char near *)&nd003 + 16775))
+#define first_chain_variant (*(struct item_variant near *)((unsigned char near *)&nd003 + 15917))
+#define following_chain_variant (*(struct item_variant near *)((unsigned char near *)&nd003 + 16720))
+#else
 struct item_variant far *variant_groups[1];
 struct item_variant first_chain_variant;
 struct item_variant following_chain_variant;
+#endif
 
-extern void display_message(char far *message);
+#ifdef QMAJIK_NATIVE_DATA_C0D
+#define chain_complete_message_one ((char far *)((char near *)&nd003 + 20985))
+#define chain_complete_message_two ((char far *)((char near *)&nd003 + 21018))
+#define chain_complete_message_three ((char far *)((char near *)&nd003 + 21038))
+#else
+char chain_complete_message_one[] = "you have collected all the gems!";
+char chain_complete_message_two[] = "you are a winner!!!";
+char chain_complete_message_three[] = "please retire this character";
+#endif
 
-char chain_complete_message_one[] = "chain complete";
-char chain_complete_message_two[] = "thirteen links";
-char chain_complete_message_three[] = "assembled";
+#ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
 int inspect_thirteen_link_chain(int unused_1, int unused_2,
                                 struct chained_record far *record)
@@ -737,9 +760,9 @@ scan_cursor:
     count++;
     if (count != 13)
         goto advance_cursor;
-    display_message(chain_complete_message_one);
-    display_message(chain_complete_message_two);
-    display_message(chain_complete_message_three);
+    write_message_line(chain_complete_message_one);
+    write_message_line(chain_complete_message_two);
+    write_message_line(chain_complete_message_three);
 
 invalid_chain:
     return 0;
@@ -759,6 +782,10 @@ test_cursor:
     goto invalid_chain;
 }
 
+#endif
+
+#ifndef QMAJIK_PARTYALL_HEAD_ONLY
+
 struct generated_actor far *generate_layered_party(unsigned int flags,
                                                     int levels)
 {
@@ -771,14 +798,14 @@ struct generated_actor far *generate_layered_party(unsigned int flags,
     root = create_generated_actor(1, 11, 0, 1, -1, -1);
     root->flags |= 1;
     root->flags |= flags << 6;
-    record = create_generation_record(0x94, 0,
-                                      (flags & 1) != 0 ? 7 : 8,
-                                      0, 0);
+    record = create_word_record(0x94, 0,
+                                (flags & 1) != 0 ? 7 : 8,
+                                0, 0);
     attach_generation_record(&root->records, record, 0);
 
     for (level = 8; level > 0; --level) {
         current = create_generated_actor(1, 11, 3, 1, -1, -1);
-        record = create_generation_record(0x94, 0, level - 1, 0, 0);
+        record = create_word_record(0x94, 0, level - 1, 0, 0);
         attach_generation_record(&current->records, record, 0);
 
         current->next = root->next;
@@ -803,8 +830,8 @@ struct generated_actor far *generate_layered_party(unsigned int flags,
 
             goto check_one_definition;
 one_definition:
-                if (generation_random(100) > 50) {
-                    record = create_generation_record(
+                if (random_below(100) > 50) {
+                    record = create_word_record(
                         generation_list_one[index] | 0x8000,
                         generation_definitions[
                             generation_list_one[index]].generated_first_value,
@@ -836,8 +863,8 @@ one_done:
 
             goto check_two_definition;
 two_definition:
-                if (generation_random(100) > 50) {
-                    record = create_generation_record(
+                if (random_below(100) > 50) {
+                    record = create_word_record(
                         generation_list_two[index] | 0x8000,
                         generation_definitions[
                             generation_list_two[index]].generated_first_value,
@@ -863,3 +890,11 @@ two_done:
     }
     return root;
 }
+
+#endif
+
+
+#undef generation_list_two
+#undef generation_list_one
+#undef generation_definitions
+#undef current_generation_level

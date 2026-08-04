@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Smoke-damage actor update recovered from MAJIK.EXE. */
 
 struct actor_stats {
@@ -26,17 +27,22 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern char far message_buffer[];
-extern int random_below(int upper);
-extern void service_actor_event(int event);
-extern void display_message(char far *message);
-extern long coordinates_differ(int first_row, int first_column,
-                               int second_row, int second_column);
-extern void start_actor_message(char far *buffer, char far *fragment);
-extern void append_actor_message(char far *buffer, char far *fragment);
-extern char far *actor_name(struct actor_record far *actor);
-extern void handle_actor_death(struct actor_record far *actor);
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern char far shared_message_buffer[];
+#define message_buffer shared_message_buffer
+extern int random_below();
+extern int play_sound_effect();
+extern int write_message_line();
+extern long find_visible_actor();
+extern int strcpy();
+extern int strcat();
+extern char far * describe_related_owner();
+#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
+extern void far * destroy_actor();
+#else
+extern void far * destroy_actor();
+#endif
 
 static char player_smoke_message[] = "the smoke makes you cough";
 static char actor_prefix[] = "the ";
@@ -55,25 +61,25 @@ int update_actor_smoke_damage(struct actor_record far *actor,
         goto survived;
 
     damage = effect->amount;
-    service_actor_event(17);
+    play_sound_effect(17);
     if (shared_actor_state.current_actor == actor) {
         if (random_below(10) < 6)
-            display_message(player_smoke_message);
+            write_message_line(player_smoke_message);
     } else if (random_below(10) < 6 &&
-               coordinates_differ(shared_actor_state.current_actor->row,
+               find_visible_actor(shared_actor_state.current_actor->row,
                                    shared_actor_state.current_actor->column,
                                    actor->row, actor->column) != 0) {
-        start_actor_message(message_buffer, actor_prefix);
-        append_actor_message(message_buffer, actor_name(actor));
-        append_actor_message(message_buffer, actor_smoke_suffix);
-        display_message(message_buffer);
+        strcpy(message_buffer, actor_prefix);
+        strcat(message_buffer, describe_related_owner(actor));
+        strcat(message_buffer, actor_smoke_suffix);
+        write_message_line(message_buffer);
     }
 
     damage = damage < 0 ? 0 : damage / 4;
     actor->stats->current_health -= damage;
     if (actor->stats->current_health >= 0)
         goto survived;
-    handle_actor_death(actor);
+    destroy_actor(actor);
     return 1;
 
 survived:

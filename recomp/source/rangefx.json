@@ -17,10 +17,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 57,
-          "target_name": "_find_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 179881,
@@ -31,24 +31,24 @@
         },
         {
           "executable_value_le": 218173818,
-          "meaning": "linker-selected reference to _create_actor_effect",
+          "meaning": "linker-selected reference to _add_actor_record",
           "mz_relocation": true,
           "public_offset": 151,
-          "target_name": "_create_actor_effect"
+          "target_name": "_add_actor_record"
         },
         {
           "executable_value_le": 218173818,
-          "meaning": "linker-selected reference to _create_actor_effect",
+          "meaning": "linker-selected reference to _add_actor_record",
           "mz_relocation": true,
           "public_offset": 193,
-          "target_name": "_create_actor_effect"
+          "target_name": "_add_actor_record"
         },
         {
           "executable_value_le": 69019358,
-          "meaning": "linker-selected reference to _schedule_actor_effect",
+          "meaning": "linker-selected reference to _create_event_record",
           "mz_relocation": true,
           "public_offset": 243,
-          "target_name": "_schedule_actor_effect"
+          "target_name": "_create_event_record"
         }
       ],
       "image_offset": 183527,

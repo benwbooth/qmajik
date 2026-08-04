@@ -26,20 +26,43 @@ struct invoke_actor {
 typedef int (far *invoke_handler)(struct invoke_actor far *actor,
                                   struct invoke_item far *item);
 
+#ifndef QMAJIK_INVOKE_TRANSLATION_UNIT
 extern struct invoke_actor far *current_actor;
+#endif
 extern char far *action_blocked_message;
 extern int menu_list_count;
+extern unsigned char far nd005;
+#define action_blocked_message (*(char far * far *)(&nd005 + 20))
+#define menu_list_count (*(int far *)(&nd005 + 3780))
+#ifndef QMAJIK_INVOKE_TRANSLATION_UNIT
 extern invoke_handler invoke_handlers[];
+#endif
 extern int write_message_line(char far *message);
 extern unsigned int read_key_code(void);
+#ifdef QMAJIK_INVOKE_TRANSLATION_UNIT
+#define invoke_innate_action(actor)                                     \
+    invoke_innate_action((struct innate_actor far *)(actor))
+#else
 extern int invoke_innate_action(struct invoke_actor far *actor);
+#endif
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern struct invoke_item far *select_actor_from_menu(char far *prompt,
                                                        int silent);
-extern int prepare_action_dispatch(int mode);
+extern int play_sound_effect(int mode);
+#ifndef QMAJIK_INVOKE_TRANSLATION_UNIT
 extern int actor_minimum_value(struct invoke_actor far *actor);
+#endif
 
+#ifdef QMAJIK_NATIVE_DATA_C1BBC
+#define invoke_confused ((char near *)&nd007 + 1027)
+#define invoke_prompt ((char near *)&nd007 + 1120)
+#define invoke_ability_suffix ((char near *)&nd007 + 1158)
+#define invoke_nothing_available ((char near *)&nd007 + 1176)
+#define invoke_select_prompt ((char near *)&nd007 + 1069)
+#define invoke_nothing_selected ((char near *)&nd007 + 1195)
+#define invoke_missing_handler ((char near *)&nd007 + 1211)
+#else
 static char invoke_confused[] = "too confused to invoke!";
 static char invoke_prompt[] = "Invoke (i)tem or (a)bility or <ESC>? ";
 static char invoke_ability_suffix[] = "intrinsic ability";
@@ -47,6 +70,7 @@ static char invoke_nothing_available[] = "nothing to invoke!";
 static char invoke_select_prompt[] = "Invoke what? ";
 static char invoke_nothing_selected[] = "nothing invoked";
 static char invoke_missing_handler[] = "inv9";
+#endif
 
 int action_i_upper(struct invoke_actor far *actor)
 {
@@ -90,7 +114,7 @@ int action_i_upper(struct invoke_actor far *actor)
         write_message_line(invoke_nothing_selected);
         return 0;
     }
-    prepare_action_dispatch(8);
+    play_sound_effect(8);
     if (item->handler != 0)
         invoke_handlers[item->handler](actor, item);
     else
@@ -98,3 +122,6 @@ int action_i_upper(struct invoke_actor far *actor)
     actor->action_count += actor_minimum_value(actor) / 2 + 1;
     return 1;
 }
+
+#undef menu_list_count
+#undef action_blocked_message

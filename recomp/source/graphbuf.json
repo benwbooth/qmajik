@@ -21,7 +21,7 @@
           "meaning": "linker-selected reference to _set_graph_buffer_mode",
           "mz_relocation": true,
           "public_offset": 15,
-          "target_name": "_set_graph_buffer_mode"
+          "target_name": "_setgraphmode"
         },
         {
           "executable_value_le": 296,
@@ -40,21 +40,21 @@
           "meaning": "linker-selected reference to _set_graph_text_justify",
           "mz_relocation": true,
           "public_offset": 40,
-          "target_name": "_set_graph_text_justify"
+          "target_name": "_settextjustify"
         },
         {
           "executable_value_le": 6576,
           "meaning": "linker-selected reference to _set_graph_user_char_size",
           "mz_relocation": true,
           "public_offset": 54,
-          "target_name": "_set_graph_user_char_size"
+          "target_name": "_setusercharsize"
         },
         {
           "executable_value_le": 6124,
           "meaning": "linker-selected reference to _set_graph_text_style",
           "mz_relocation": true,
           "public_offset": 67,
-          "target_name": "_set_graph_text_style"
+          "target_name": "_settextstyle"
         },
         {
           "executable_value_le": 302,
@@ -85,14 +85,14 @@
           "meaning": "linker-selected reference to _set_graph_user_char_size",
           "mz_relocation": true,
           "public_offset": 91,
-          "target_name": "_set_graph_user_char_size"
+          "target_name": "_setusercharsize"
         },
         {
           "executable_value_le": 6124,
           "meaning": "linker-selected reference to _set_graph_text_style",
           "mz_relocation": true,
           "public_offset": 104,
-          "target_name": "_set_graph_text_style"
+          "target_name": "_settextstyle"
         },
         {
           "executable_value_le": 3378,
@@ -105,7 +105,7 @@
           "meaning": "linker-selected reference to _graph_text_height",
           "mz_relocation": true,
           "public_offset": 117,
-          "target_name": "_graph_text_height"
+          "target_name": "_textheight"
         },
         {
           "executable_value_le": 2467,
@@ -124,7 +124,7 @@
           "meaning": "linker-selected reference to _graph_text_width",
           "mz_relocation": true,
           "public_offset": 133,
-          "target_name": "_graph_text_width"
+          "target_name": "_textwidth"
         },
         {
           "executable_value_le": 2443,
@@ -161,14 +161,14 @@
           "meaning": "linker-selected reference to _graph_image_size",
           "mz_relocation": true,
           "public_offset": 165,
-          "target_name": "_graph_image_size"
+          "target_name": "_imagesize"
         },
         {
           "executable_value_le": 1010368521,
           "meaning": "linker-selected reference to _allocate_graph_bitmap",
           "mz_relocation": true,
           "public_offset": 176,
-          "target_name": "_allocate_graph_bitmap"
+          "target_name": "_malloc"
         },
         {
           "executable_value_le": 2449,
@@ -199,14 +199,14 @@
           "meaning": "linker-selected reference to _graph_image_size",
           "mz_relocation": true,
           "public_offset": 210,
-          "target_name": "_graph_image_size"
+          "target_name": "_imagesize"
         },
         {
           "executable_value_le": 1010368521,
           "meaning": "linker-selected reference to _allocate_graph_bitmap",
           "mz_relocation": true,
           "public_offset": 221,
-          "target_name": "_allocate_graph_bitmap"
+          "target_name": "_malloc"
         },
         {
           "executable_value_le": 294,
@@ -237,7 +237,7 @@
           "meaning": "linker-selected reference to _capture_graph_image",
           "mz_relocation": true,
           "public_offset": 252,
-          "target_name": "_capture_graph_image"
+          "target_name": "_getimage"
         },
         {
           "executable_value_le": 294,
@@ -268,7 +268,7 @@
           "meaning": "linker-selected reference to _capture_graph_image",
           "mz_relocation": true,
           "public_offset": 290,
-          "target_name": "_capture_graph_image"
+          "target_name": "_getimage"
         },
         {
           "executable_value_le": 2473,
@@ -287,14 +287,14 @@
           "meaning": "linker-selected reference to _graph_image_size",
           "mz_relocation": true,
           "public_offset": 330,
-          "target_name": "_graph_image_size"
+          "target_name": "_imagesize"
         },
         {
           "executable_value_le": 1010369069,
           "meaning": "linker-selected reference to _allocate_large_graph_bitmap",
           "mz_relocation": true,
           "public_offset": 345,
-          "target_name": "_allocate_large_graph_bitmap"
+          "target_name": "_farmalloc"
         },
         {
           "executable_value_le": 2415,
@@ -313,7 +313,7 @@
           "meaning": "linker-selected reference to _set_graph_buffer_mode",
           "mz_relocation": true,
           "public_offset": 362,
-          "target_name": "_set_graph_buffer_mode"
+          "target_name": "_setgraphmode"
         },
         {
           "executable_value_le": 296,
@@ -332,21 +332,21 @@
           "meaning": "linker-selected reference to _set_graph_text_justify",
           "mz_relocation": true,
           "public_offset": 387,
-          "target_name": "_set_graph_text_justify"
+          "target_name": "_settextjustify"
         },
         {
           "executable_value_le": 6576,
           "meaning": "linker-selected reference to _set_graph_user_char_size",
           "mz_relocation": true,
           "public_offset": 401,
-          "target_name": "_set_graph_user_char_size"
+          "target_name": "_setusercharsize"
         },
         {
           "executable_value_le": 6124,
           "meaning": "linker-selected reference to _set_graph_text_style",
           "mz_relocation": true,
           "public_offset": 414,
-          "target_name": "_set_graph_text_style"
+          "target_name": "_settextstyle"
         },
         {
           "executable_value_le": 302,
@@ -377,14 +377,14 @@
           "meaning": "linker-selected reference to _set_graph_user_char_size",
           "mz_relocation": true,
           "public_offset": 438,
-          "target_name": "_set_graph_user_char_size"
+          "target_name": "_setusercharsize"
         },
         {
           "executable_value_le": 6124,
           "meaning": "linker-selected reference to _set_graph_text_style",
           "mz_relocation": true,
           "public_offset": 451,
-          "target_name": "_set_graph_text_style"
+          "target_name": "_settextstyle"
         },
         {
           "executable_value_le": 2467,

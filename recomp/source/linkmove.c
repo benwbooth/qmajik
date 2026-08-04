@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Linked-actor movement fallback recovered from MAJIK.EXE. */
 
 struct linked_move_actor {
@@ -24,21 +25,24 @@ struct linked_move_shared_state {
     struct linked_direction_neighbors neighbors[10];
 };
 
-extern struct linked_move_shared_state linked_move_shared;
+#define linked_move_shared \
+    (*(struct linked_move_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern int __abs__(int value);
-extern int random_linked_move_below(int limit);
-extern int linked_direction_from_delta(int row_delta, int column_delta);
-extern int attempt_linked_actor_direction(
-    struct linked_move_actor far *actor, int direction);
-extern void remove_linked_actor_effect(
-    struct linked_move_actor far *actor,
-    struct linked_move_record far *record);
-extern struct linked_move_record far *create_linked_move_record(
-    struct linked_move_actor far *actor, int kind, int first,
-    int amount, int type, int class_value);
+extern int random_below(int limit);
+extern int direction_from_delta(int row_delta, int column_delta);
+extern int object_attempt_step();
+extern int remove_actor_effect_chain();
+extern void far *create_at_head_8();
+#ifdef QMAJIK_MOVE_TRANSLATION_UNIT
+#define update_linked_actor_wandering(actor, record)                    \
+    update_actor_wandering(                                             \
+        (struct wandering_actor_record far *)(actor),                   \
+        (struct wandering_action_record far *)(record))
+#else
 extern void update_linked_actor_wandering(
     struct linked_move_actor far *actor,
     struct linked_move_record far *record);
+#endif
 
 int move_toward_linked_actor(struct linked_move_actor far *actor,
                              struct linked_move_record far *record)
@@ -53,49 +57,49 @@ int move_toward_linked_actor(struct linked_move_actor far *actor,
     delta_row = actor->linked_actor->row - actor->row;
     delta_column = actor->linked_actor->column - actor->column;
     if (__abs__(delta_row) <= 1 && __abs__(delta_column) <= 1) {
-        remove_linked_actor_effect(actor, record);
+        remove_actor_effect_chain(actor, record);
         actor->accumulated_action++;
         goto movement_finished;
     }
 
-    if (random_linked_move_below(100) < 34)
-        remove_linked_actor_effect(actor, record);
+    if (random_below(100) < 34)
+        remove_actor_effect_chain(actor, record);
 
-    direction = linked_direction_from_delta(delta_row, delta_column);
-    result = attempt_linked_actor_direction(actor, direction);
+    direction = direction_from_delta(delta_row, delta_column);
+    result = object_attempt_step(actor, direction);
     if (result != 0)
         goto movement_finished;
 
-    if (random_linked_move_below(100) < 51)
+    if (random_below(100) < 51)
         choose_right = 1;
     else
         choose_right = 0;
 
     if (choose_right)
-        result = attempt_linked_actor_direction(
+        result = object_attempt_step(
             actor, linked_move_shared.neighbors[direction].right);
     else
-        result = attempt_linked_actor_direction(
+        result = object_attempt_step(
             actor, linked_move_shared.neighbors[direction].left);
     if (result != 0)
         goto movement_finished;
 
     if (!choose_right)
-        result = attempt_linked_actor_direction(
+        result = object_attempt_step(
             actor, linked_move_shared.neighbors[direction].right);
     else
-        result = attempt_linked_actor_direction(
+        result = object_attempt_step(
             actor, linked_move_shared.neighbors[direction].left);
     if (result != 0)
         goto movement_finished;
 
     if (choose_right) {
         next_direction = linked_move_shared.neighbors[direction].right;
-        result = attempt_linked_actor_direction(
+        result = object_attempt_step(
             actor, linked_move_shared.neighbors[next_direction].right);
     } else {
         next_direction = linked_move_shared.neighbors[direction].left;
-        result = attempt_linked_actor_direction(
+        result = object_attempt_step(
             actor, linked_move_shared.neighbors[next_direction].left);
     }
     if (result != 0)
@@ -103,17 +107,17 @@ int move_toward_linked_actor(struct linked_move_actor far *actor,
 
     if (!choose_right) {
         next_direction = linked_move_shared.neighbors[direction].right;
-        result = attempt_linked_actor_direction(
+        result = object_attempt_step(
             actor, linked_move_shared.neighbors[next_direction].right);
     } else {
         next_direction = linked_move_shared.neighbors[direction].left;
-        result = attempt_linked_actor_direction(
+        result = object_attempt_step(
             actor, linked_move_shared.neighbors[next_direction].left);
     }
 
     if (result == 0) {
-        record = create_linked_move_record(
-            actor, 0x1a, 0, random_linked_move_below(9), 0x414, 0xa5);
+        record = create_at_head_8(
+            actor, 0x1a, 0, random_below(9), 0x414, 0xa5);
         update_linked_actor_wandering(actor, record);
     }
 

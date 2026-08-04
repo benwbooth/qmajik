@@ -1,3 +1,4 @@
+#include "gstate.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x09E77 (174E:2997).
  *
@@ -16,12 +17,14 @@ struct mapgen_row {
     struct mapgen_cell cells[50];
 };
 
-extern struct mapgen_row far *world_grid;
-extern int far current_level;
+#define world_grid \
+    (*(struct mapgen_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
-extern void set_map_border_walls(void);
 extern int random_one_to(int limit);
 extern int random_centered(int first, int second);
+#ifndef QMAJIK_MAP_TRANSLATION_UNIT
+extern void set_map_border_walls(void);
 extern void carve_random_walk_corridors(void);
 extern void walk_scatter_features(int count, int mode);
 extern int carve_random_room(int column, int row);
@@ -41,8 +44,13 @@ extern void scatter_random_kind25_deductions(void);
 extern void replace_cell_state_6_with_2(void);
 extern void set_inner_cells_state_8_to_3(void);
 extern void scatter_random_object_groups(void);
+#endif
 
+#ifdef QMAJIK_NATIVE_DATA_MAP
+#define floor_scatter_enabled (*(int near *)((unsigned char near *)&nd001 + 70))
+#else
 int floor_scatter_enabled;
+#endif
 
 int generate_large_map(void)
 {

@@ -17,17 +17,17 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 18,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 25,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 122553715,
@@ -38,31 +38,31 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 58,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 65,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _glyph_field_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": true,
           "public_offset": 89,
-          "target_name": "_glyph_field_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 18,
-          "meaning": "linker-selected reference to _glyph_field_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": false,
           "public_offset": 96,
-          "target_name": "_glyph_field_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 69019283,
@@ -79,45 +79,45 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 165,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 172,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _glyph_actor_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": true,
           "public_offset": 196,
-          "target_name": "_glyph_actor_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 14,
-          "meaning": "linker-selected reference to _glyph_actor_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": false,
           "public_offset": 203,
-          "target_name": "_glyph_actor_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 236,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 243,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69019283,
@@ -134,31 +134,31 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 344,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 351,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16556,
-          "meaning": "linker-selected reference to _glyph_object_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": true,
           "public_offset": 374,
-          "target_name": "_glyph_object_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 10,
-          "meaning": "linker-selected reference to _glyph_object_lists",
+          "meaning": "linker-selected reference to _actor_detach_error",
           "mz_relocation": false,
           "public_offset": 381,
-          "target_name": "_glyph_object_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 69019283,
@@ -188,17 +188,17 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 587,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
-          "meaning": "linker-selected reference to _glyph_shared",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 594,
-          "target_name": "_glyph_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16588,

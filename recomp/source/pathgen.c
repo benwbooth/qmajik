@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Randomized terrain path generation recovered from MAJIK.EXE. */
 
 extern int __abs__(int value);
@@ -20,13 +21,14 @@ struct pathgen_shared_state {
     int level;
 };
 
-extern struct pathgen_shared_state pathgen_shared;
-extern int pathgen_position_is_valid(int row, int column);
+#define pathgen_shared \
+    (*(struct pathgen_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern int position_in_bounds(int row, int column);
 extern int pathgen_random(int limit);
-extern int pathgen_position_has_value(int row, int column);
-extern void mark_pathgen_cell(int row, int column, int level);
-extern void apply_pathgen_cell(int row, int column, int level);
-extern void apply_pathgen_neighbor(int row, int column, int level);
+extern int map_has_opposite_open_neighbors(int row, int column);
+extern int populate_terrain_cell();
+extern int set_cell_state();
+extern int mark_cell_six();
 
 int generate_terrain_path(int start_row, int start_column,
                           int target_row, int target_column,
@@ -46,8 +48,8 @@ int generate_terrain_path(int start_row, int start_column,
 
     column = start_column;
     row = start_row;
-    if (pathgen_position_is_valid(row, column) == 0 ||
-        pathgen_position_is_valid(target_row, target_column) == 0)
+    if (position_in_bounds(row, column) == 0 ||
+        position_in_bounds(target_row, target_column) == 0)
         return 0;
 
     add_neighbors = 0;
@@ -67,16 +69,16 @@ int generate_terrain_path(int start_row, int start_column,
     previous_row = 0;
     previous_column = 0;
     while (row_difference != 0 || column_difference != 0) {
-        if (pathgen_position_has_value(row, column) != 0 && started != 0) {
+        if (map_has_opposite_open_neighbors(row, column) != 0 && started != 0) {
             if (previous_row == 0 && previous_column == 0)
-                mark_pathgen_cell(row, column, pathgen_shared.level);
+                populate_terrain_cell(row, column, pathgen_shared.level);
             previous_row = row;
             previous_column = column;
         }
 
         if (started != 0 && stop_kind != 0 &&
             pathgen_shared.map[row][column].kind == stop_kind) {
-            mark_pathgen_cell(previous_row, previous_column,
+            populate_terrain_cell(previous_row, previous_column,
                               pathgen_shared.level);
             return 0;
         }
@@ -86,11 +88,11 @@ int generate_terrain_path(int start_row, int start_column,
 
         if (started != 0 && pathgen_random(random_limit) < 2 &&
             pathgen_shared.map[row][column].kind == 3 &&
-            pathgen_position_has_value(row, column) != 0)
-            mark_pathgen_cell(row, column, pathgen_shared.level);
+            map_has_opposite_open_neighbors(row, column) != 0)
+            populate_terrain_cell(row, column, pathgen_shared.level);
 
         if (started != 0)
-            apply_pathgen_cell(row, column, pathgen_shared.level);
+            set_cell_state(row, column, pathgen_shared.level);
 
         if (add_neighbors != 0 && started != 0) {
             neighbor_index = 0;
@@ -98,14 +100,14 @@ int generate_terrain_path(int start_row, int start_column,
                 do {
                     direction = pathgen_random(9);
                 } while (direction == 5);
-                while (pathgen_position_is_valid(
+                while (position_in_bounds(
                            row + pathgen_shared.row_offsets[direction],
                            column + pathgen_shared.column_offsets[direction]) == 0) {
                     do {
                         direction = pathgen_random(9);
                     } while (direction == 5);
                 }
-                apply_pathgen_neighbor(
+                mark_cell_six(
                     row + pathgen_shared.row_offsets[direction],
                     column + pathgen_shared.column_offsets[direction],
                     pathgen_shared.level);

@@ -1,19 +1,28 @@
 /* Uppercase-O options action recovered from MAJIK.EXE. */
 
-extern char far message_buffer[];
-extern int default_spellcast_option;
+extern char far shared_message_buffer[];
+extern unsigned char nd006;
+#define default_spellcast_option (*(int far *)&nd006)
 extern int write_message_line(char far *text);
 extern unsigned int read_key_code(void);
 extern int read_and_echo_key(void);
 extern int clear_message_area(void);
-extern void copy_text(char far *buffer, char far *text);
+extern int strcpy(char far *buffer, char far *text);
 extern int sprintf(char far *destination, char far *format, ...);
 
+#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
+extern unsigned int near option_flash_rate;
+extern int near option_dwell_rate;
+extern int near option_message_screen_type;
+extern int near option_sound_enabled;
+extern int near option_pictures_enabled;
+#else
 unsigned int option_flash_rate = 2000;
-unsigned int option_dwell_rate = 2000;
+int option_dwell_rate = 2000;
 int option_message_screen_type;
 int option_sound_enabled = 1;
 int option_pictures_enabled = 1;
+#endif
 
 static char option_message_prompt[] =
     "toggle message screen type? (y/n)";
@@ -65,9 +74,9 @@ read_flash_rate:
             break;
         }
 show_flash_rate:
-        sprintf(message_buffer, option_flash_format,
+        sprintf(shared_message_buffer, option_flash_format,
                 option_flash_rate);
-        write_message_line(message_buffer);
+        write_message_line(shared_message_buffer);
         if (key != 27)
             goto read_flash_rate;
     } else if (key == 27) {
@@ -90,9 +99,9 @@ read_dwell_rate:
             break;
         }
 show_dwell_rate:
-        sprintf(message_buffer, option_dwell_format,
+        sprintf(shared_message_buffer, option_dwell_format,
                 option_dwell_rate);
-        write_message_line(message_buffer);
+        write_message_line(shared_message_buffer);
         if (key != 27)
             goto read_dwell_rate;
     } else if (key == 27) {
@@ -111,11 +120,11 @@ show_dwell_rate:
         return 0;
 
     if (option_sound_enabled != 0)
-        copy_text(message_buffer, option_sound_on);
+        strcpy(shared_message_buffer, option_sound_on);
     else
-        copy_text(message_buffer, option_sound_off);
-    copy_text(message_buffer, option_sound_prompt);
-    write_message_line(message_buffer);
+        strcpy(shared_message_buffer, option_sound_off);
+    strcpy(shared_message_buffer, option_sound_prompt);
+    write_message_line(shared_message_buffer);
     key = read_and_echo_key();
     if (key == 'y')
         option_sound_enabled = 1 - option_sound_enabled;
@@ -123,11 +132,11 @@ show_dwell_rate:
         return 0;
 
     if (option_pictures_enabled != 0)
-        copy_text(message_buffer, option_pictures_on);
+        strcpy(shared_message_buffer, option_pictures_on);
     else
-        copy_text(message_buffer, option_pictures_off);
-    copy_text(message_buffer, option_pictures_prompt);
-    write_message_line(message_buffer);
+        strcpy(shared_message_buffer, option_pictures_off);
+    strcpy(shared_message_buffer, option_pictures_prompt);
+    write_message_line(shared_message_buffer);
     key = read_and_echo_key();
     if (key == 'y')
         option_pictures_enabled = 1 - option_pictures_enabled;

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Item-definition callback execution recovered from MAJIK.EXE. */
 
 struct item_actor {
@@ -61,17 +62,28 @@ struct item_screen_state {
 
 typedef int (far *item_handler)();
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#define item_definitions ((struct item_definition near *)QMAJIK_TYPE_BYTES)
+#define item_handlers ((item_handler near *)(QMAJIK_TYPE_BYTES + 5841))
+#else
 struct item_definition item_definitions[177];
 item_handler item_handlers[1];
+#endif
 
-extern struct item_shared_state item_shared;
-extern struct item_screen_state item_screen;
-extern void far * far *item_cell_groups;
-extern int item_position_is_visible(int row, int column);
-extern int item_position_in_sight(struct item_actor far *actor,
-                                  int row, int column);
-extern void move_item_cursor(int x, int y);
-extern void draw_item_glyph(int context, unsigned char far *glyph);
+extern unsigned char actor_detach_error;
+extern unsigned char display_mode;
+#define item_shared \
+    (*(struct item_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define item_screen                                                \
+    (*(struct item_screen_state far *)                              \
+         ((unsigned char far *)&display_mode - 2417U))
+#define item_cell_groups \
+    (*(void far * far * near *)&actor_detach_error)
+extern int position_is_in_view(int row, int column);
+extern int path_reaches_coordinate();
+extern void moveto(int x, int y);
+extern void draw_game_text();
 
 int execute_item_callbacks(struct item_actor far *actor,
                            struct executable_item far *item)
@@ -93,15 +105,15 @@ int execute_item_callbacks(struct item_actor far *actor,
     result = 0;
 
     if (glyph != 0 &&
-        item_position_is_visible(row, column) != 0 &&
-        item_position_in_sight(item_shared.focus_actor, row, column) != 0) {
-        move_item_cursor(
+        position_is_in_view(row, column) != 0 &&
+        path_reaches_coordinate(item_shared.focus_actor, row, column) != 0) {
+        moveto(
             (row - item_shared.view_row + 1) * item_screen.row_scale,
             (column - item_shared.view_column + 1) *
                 item_screen.column_scale);
         item_shared.output_glyph = glyph;
-        draw_item_glyph(item_screen.draw_context,
-                        &item_shared.output_glyph);
+        draw_game_text(item_screen.draw_context,
+                       &item_shared.output_glyph);
         item_shared.display[row][column].glyph = item_shared.output_glyph;
         item_shared.display[row][column].flags |= 1;
     }

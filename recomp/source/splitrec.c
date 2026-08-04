@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Definition-scaled record splitting recovered from MAJIK.EXE. */
 
 struct split_source {
@@ -25,15 +26,11 @@ struct split_shared_state {
     void far *current_actor;
 };
 
-extern struct split_definition far split_definitions[];
-extern struct split_shared_state shared_split_state;
-extern void prepare_split_records(int mode);
-extern struct split_record far *create_split_record(
-    int kind, int zero, int amount, int linked_kind, int final_zero);
-extern void place_split_record(struct split_record far *record, int count,
-                               int row, int column);
-extern void release_split_record(struct split_record far *record);
-extern void refresh_split_actor(void far *actor);
+extern unsigned char type_data_tail;
+#define split_definitions \
+    ((struct split_definition far *)(&type_data_tail - 4257U))
+#define shared_split_state \
+    (*(struct split_shared_state far *)QMAJIK_GAME_DATA_BASE)
 
 int split_source_records(struct split_source far *source,
                          int row, int column)
@@ -42,34 +39,38 @@ int split_source_records(struct split_source far *source,
     register int count;
     register unsigned int source_kind;
 
-    prepare_split_records(0x0e);
+    play_sound_effect(0x0e);
     source_kind = source->kind;
     count = source->amount /
             split_definitions[source_kind & 0x7fff].divisor;
 
     if (source_kind == 0x804f)
-        record = create_split_record(0x803e, 0, source->amount, 0, 0);
+        record = create_word_record(0x803e, 0, source->amount, 0, 0);
     else if (source_kind == 0x8051)
-        record = create_split_record(0x803d, 0, source->amount, 0, 0);
+        record = create_word_record(0x803d, 0, source->amount, 0, 0);
     else
-        record = create_split_record(0x803f, 0, source->amount, 0, 0);
+        record = create_word_record(0x803f, 0, source->amount, 0, 0);
 
-    place_split_record(record, count, row, column);
+    apply_bounded_area(record, count, row, column);
     record->amount = source->amount / 2 + 1;
     record->kind = 0x802a;
-    place_split_record(record, count / 2 + 1, row, column);
+    apply_bounded_area(record, count / 2 + 1, row, column);
     record->kind = 0x801f;
-    place_split_record(record, count / 2 + 1, row, column);
+    apply_bounded_area(record, count / 2 + 1, row, column);
 
     if (source_kind == 0x804f) {
         record->kind = 0x8020;
-        place_split_record(record, count / 7 + 1, row, column);
+        apply_bounded_area(record, count / 7 + 1, row, column);
     } else if (source_kind == 0x8051) {
         record->kind = 0x8014;
-        place_split_record(record, count / 2 + 1, row, column);
+        apply_bounded_area(record, count / 2 + 1, row, column);
     }
 
-    release_split_record(record);
-    refresh_split_actor(shared_split_state.current_actor);
+    recycle_node_chain(record);
+    refresh_actor_view_edges(shared_split_state.current_actor);
     return 1;
 }
+
+
+#undef shared_split_state
+#undef split_definitions

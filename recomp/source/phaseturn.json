@@ -97,14 +97,14 @@
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": true,
           "public_offset": 446,
-          "target_name": "_phase_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": false,
           "public_offset": 453,
-          "target_name": "_phase_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 69020194,
@@ -132,14 +132,14 @@
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": true,
           "public_offset": 613,
-          "target_name": "_phase_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": false,
           "public_offset": 620,
-          "target_name": "_phase_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 325,
@@ -158,7 +158,7 @@
           "meaning": "linker-selected reference to _run_player_turn",
           "mz_relocation": true,
           "public_offset": 654,
-          "target_name": "_run_player_turn"
+          "target_name": "_player_input_loop"
         },
         {
           "executable_value_le": 323,
@@ -203,28 +203,28 @@
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": true,
           "public_offset": 770,
-          "target_name": "_phase_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": false,
           "public_offset": 777,
-          "target_name": "_phase_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 19621,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": true,
           "public_offset": 826,
-          "target_name": "_phase_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _phase_handlers",
           "mz_relocation": false,
           "public_offset": 833,
-          "target_name": "_phase_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 69019283,

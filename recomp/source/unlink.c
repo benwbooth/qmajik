@@ -31,8 +31,10 @@ struct unlink_subdefinition {
     unsigned int flags;
 };
 
-extern struct unlink_definition far * far unlink_definition_groups[];
-extern void prepare_unlink_node(struct unlink_node far *node, int kind);
+extern unsigned char nd003a;
+#define unlink_definition_groups \
+    ((struct unlink_definition far * far *)(&nd003a + 16765U))
+extern int visit_chained_owner_actions();
 
 struct object_run_owner {
     char unused_00[0x10];
@@ -48,8 +50,14 @@ struct object_run_node {
     unsigned int flags;
 };
 
+#ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
+extern void recycle_node_chain();
+#define free_object_run recycle_node_chain
+#else
 extern void free_object_run(struct object_run_node far *node);
+#endif
 
+#ifndef QMAJIK_OMIT_OBJECT_RUN
 int detach_and_free_object_run(struct object_run_owner far *owner,
                                struct object_run_node far *node)
 {
@@ -82,7 +90,9 @@ int detach_and_free_object_run(struct object_run_owner far *owner,
     }
     return 0;
 }
+#endif
 
+#ifndef QMAJIK_OMIT_ACTOR_UNLINK
 int unlink_actor_node(struct unlink_owner far *owner,
                       struct unlink_node far *node)
 {
@@ -98,7 +108,7 @@ int unlink_actor_node(struct unlink_owner far *owner,
         if (current != 0) {
             current->row = owner->row;
             current->column = owner->column;
-            prepare_unlink_node(node, 0x3f0);
+            visit_chained_owner_actions(node, 0x3f0);
 
             definition =
                 &unlink_definition_groups[node->category][node->kind];
@@ -129,8 +139,11 @@ int unlink_actor_node(struct unlink_owner far *owner,
                 current->next->previous = node->previous;
             current->next = 0;
             node->previous = 0;
-            return 0;
-        }
+    return 0;
+}
+
+#undef unlink_definition_groups
     }
     return 1;
 }
+#endif

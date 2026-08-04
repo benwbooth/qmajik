@@ -37,17 +37,17 @@
         },
         {
           "executable_value_le": 465310872,
-          "meaning": "linker-selected reference to _start_actor_message",
+          "meaning": "linker-selected reference to _strcpy",
           "mz_relocation": true,
           "public_offset": 26,
-          "target_name": "_start_actor_message"
+          "target_name": "_strcpy"
         },
         {
           "executable_value_le": 218170853,
-          "meaning": "linker-selected reference to _actor_name",
+          "meaning": "linker-selected reference to _format_item_display_name",
           "mz_relocation": true,
           "public_offset": 40,
-          "target_name": "_actor_name"
+          "target_name": "_format_item_display_name"
         },
         {
           "executable_value_le": 20239,
@@ -65,10 +65,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_actor_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 57,
-          "target_name": "_append_actor_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 314,
@@ -92,10 +92,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_actor_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 78,
-          "target_name": "_append_actor_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 122553715,
@@ -106,17 +106,17 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_linked_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 128,
-          "target_name": "_find_linked_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 69020901,
-          "meaning": "linker-selected reference to _apply_linked_record",
+          "meaning": "linker-selected reference to _detach_and_free_object_run",
           "mz_relocation": true,
           "public_offset": 177,
-          "target_name": "_apply_linked_record"
+          "target_name": "_detach_and_free_object_run"
         },
         {
           "executable_value_le": 981,
@@ -140,10 +140,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_actor_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 200,
-          "target_name": "_append_actor_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 992,
@@ -167,10 +167,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_actor_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 221,
-          "target_name": "_append_actor_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 999,
@@ -194,10 +194,10 @@
         },
         {
           "executable_value_le": 465310922,
-          "meaning": "linker-selected reference to _append_actor_message",
+          "meaning": "linker-selected reference to _strcat",
           "mz_relocation": true,
           "public_offset": 244,
-          "target_name": "_append_actor_message"
+          "target_name": "_strcat"
         },
         {
           "executable_value_le": 20239,
@@ -215,17 +215,17 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 260,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_linked_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 282,
-          "target_name": "_find_linked_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 122553715,
@@ -242,10 +242,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 329,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         }
       ],
       "image_offset": 204440,

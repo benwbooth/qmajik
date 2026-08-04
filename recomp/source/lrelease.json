@@ -12,7 +12,7 @@
         {"public_offset": 8, "executable_value_le": 20795, "mz_relocation": true, "meaning": "module data-segment base"},
         {"public_offset": 57, "executable_value_le": 863962814, "mz_relocation": true, "target_name": "_release_pooled_chain", "meaning": "far pooled-chain release call"},
         {"public_offset": 87, "executable_value_le": 863962698, "mz_relocation": true, "target_name": "_release_pointer_bundle", "meaning": "far pointer-bundle release call"},
-        {"public_offset": 117, "executable_value_le": 863962983, "mz_relocation": true, "target_name": "_recycle_node_payload", "meaning": "far payload-recycle call"},
+        {"public_offset": 117, "executable_value_le": 863962983, "mz_relocation": true, "target_name": "_recycle_node_chain", "meaning": "far payload-recycle call"},
         {"public_offset": 169, "executable_value_le": 470, "mz_relocation": false, "meaning": "released large-record head segment-word offset"},
         {"public_offset": 172, "executable_value_le": 468, "mz_relocation": false, "meaning": "released large-record head offset-word offset"},
         {"public_offset": 192, "executable_value_le": 468, "mz_relocation": false, "meaning": "released large-record head pointer offset"},

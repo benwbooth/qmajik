@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* C cast-spell action recovered from MAJIK.EXE. */
 
 struct cast_record {
@@ -86,43 +87,93 @@ struct cast_shared_state {
     struct cast_actor far *current_actor;
 };
 
-extern struct cast_class_group far cast_class_groups[];
-extern struct cast_spell_definition far cast_spell_definitions[];
-extern struct cast_shared_state special_shared;
-extern struct cast_record far * far *special_field_lists;
+extern unsigned char nd004;
+#define name_group_table_base ((unsigned char far *)&nd004 + 0x3144)
+extern unsigned char type_data_tail;
+extern unsigned char actor_detach_error;
+extern char far shared_message_buffer[];
+#define cast_class_groups \
+    ((struct cast_class_group far *)name_group_table_base)
+#define cast_spell_definitions \
+    ((struct cast_spell_definition far *) \
+         (&type_data_tail - 4257U))
+#define cast_map \
+    (*(cast_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define cast_current_actor \
+    (*(struct cast_actor far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 323U))
+#define special_field_lists \
+    (*(struct cast_record far * far * far *) \
+         (&actor_detach_error + 8U))
 extern int menu_list_count;
 extern char far *action_blocked_message;
-extern char far message_buffer[];
-extern unsigned char minimum_action_value;
+extern unsigned char far nd005;
+#define menu_list_count (*(int far *)(&nd005 + 3780))
+#define action_blocked_message (*(char far * far *)(&nd005 + 20))
+#define message_buffer shared_message_buffer
+#define minimum_action_value \
+    (*(unsigned char far *)(&type_data_tail - 462U))
 
 extern int write_message_line(char far *message);
 extern int calculate_cell_value(int row, int column);
-extern int evaluate_record_target(struct cast_actor far *actor);
-extern struct cast_record far *find_record_by_key_8(
-    struct cast_record far *records, int kind);
+extern int evaluate_record_target(void far *record);
+extern void far *find_record_by_key_8(void far *records, int kind);
 extern int clear_screen_entries(void);
+#ifdef QMAJIK_CAST_SELECTION_TRANSLATION_UNIT
+#define select_special_item(actor)                                      \
+    ((struct cast_item far *)select_special_item(                       \
+        (struct item_holder far *)(actor)))
+#define select_flagged_node(item)                                       \
+    ((struct cast_item far *)select_flagged_node(                       \
+        (struct flagged_node far *)(item)))
+#else
 extern struct cast_item far *select_special_item(
     struct cast_actor far *actor);
-extern struct cast_item far *select_menu_list_record(
-    char far *prompt, int silent);
+#endif
+extern void far *select_menu_list_record(char far *prompt, int silent);
+#ifndef QMAJIK_CAST_SELECTION_TRANSLATION_UNIT
 extern struct cast_item far *select_flagged_node(
     struct cast_item far *item);
+#endif
 extern int create_actor_attachment(struct cast_actor far *actor,
                                    int selector);
-extern int add_text_list_entry(struct cast_record far *record,
-                               char far *suffix);
+extern int add_text_list_entry(void far *object, char far *suffix);
 extern struct cast_record far *select_actor_from_menu(
     char far *prompt, int show_details);
-extern int format_message(char far *destination, char far *format, ...);
+extern int sprintf(char far *destination, char far *format, ...);
 extern char far *read_text_input(char far *text);
-extern int parse_text_value(char far *text);
-extern int select_record_mode(struct cast_actor far *actor, int mode);
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
+extern int atol(char far *text);
+extern int select_record_mode(void far *record, int mode);
+extern int strcpy(char far *destination, char far *source);
+extern int strcat(char far *destination, char far *source);
 extern int play_sound_effect(int effect);
 extern struct cast_event far *allocate_event_record(void);
-extern int prepend_wide_link(struct cast_event far *event);
+extern int prepend_wide_link(void far *record);
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define default_spellcast_option \
+    (*(int near *)((unsigned char near *)&nd006 + 0))
+#define cast_unavailable ((char near *)&nd006 + 2)
+#define cast_too_dark ((char near *)&nd006 + 21)
+#define cast_words_swim ((char near *)&nd006 + 53)
+#define cast_blind ((char near *)&nd006 + 87)
+#define cast_flying ((char near *)&nd006 + 119)
+#define cast_confused ((char near *)&nd006 + 151)
+#define cast_no_book ((char near *)&nd006 + 173)
+#define cast_which_book ((char near *)&nd006 + 194)
+#define cast_none ((char near *)&nd006 + 206)
+#define cast_cannot_read ((char near *)&nd006 + 211)
+#define cast_no_pages ((char near *)&nd006 + 238)
+#define cast_which_page ((char near *)&nd006 + 261)
+#define cast_headache ((char near *)&nd006 + 273)
+#define cast_which_spell ((char near *)&nd006 + 302)
+#define cast_level_prompt ((char near *)&nd006 + 315)
+#define cast_level_too_high ((char near *)&nd006 + 345)
+#define cast_aborted ((char near *)&nd006 + 370)
+#define cast_not_enough_mana ((char near *)&nd006 + 378)
+#define cast_silence ((char near *)&nd006 + 395)
+#define cast_begin ((char near *)&nd006 + 441)
+#else
 int default_spellcast_option = 0;
 static char cast_unavailable[] = "can't cast spells!";
 static char cast_too_dark[] = "too dark to read the spellbook!";
@@ -145,6 +196,7 @@ static char cast_not_enough_mana[] = "not enough mana!";
 static char cast_silence[] =
     "no spell can be cast in the profound silence!";
 static char cast_begin[] = "begin casting";
+#endif
 
 int action_c(struct cast_actor far *actor)
 {
@@ -172,7 +224,7 @@ int action_c(struct cast_actor far *actor)
         write_message_line(cast_words_swim);
         goto failed;
     }
-    if (actor == special_shared.current_actor &&
+    if (actor == cast_current_actor &&
         (actor->state_flags & 4) != 0) {
         write_message_line(action_blocked_message);
         goto failed;
@@ -274,14 +326,14 @@ spell_selected:
             3 +
         1;
     actor_level = actor->level;
-    format_message(message_buffer, cast_level_prompt,
+    sprintf(message_buffer, cast_level_prompt,
                    minimum_level, actor_level);
     write_message_line(message_buffer);
     read_text_input(message_buffer);
     if (message_buffer[0] == '\0')
         cast_level = actor_level;
     else
-        cast_level = parse_text_value(message_buffer);
+        cast_level = atol(message_buffer);
     if (cast_level < 1 || cast_level > 30) {
         if (cast_level > 30)
             write_message_line(cast_level_too_high);
@@ -311,15 +363,15 @@ level_ready:
 
     if (find_record_by_key_8(
             special_field_lists[
-                special_shared.map[actor->row][actor->column].fields],
+                cast_map[actor->row][actor->column].fields],
             0x98) != 0) {
         write_message_line(cast_silence);
         goto succeeded;
     }
 
     select_record_mode(actor, 4);
-    copy_text(message_buffer, cast_begin);
-    append_text(message_buffer,
+    strcpy(message_buffer, cast_begin);
+    strcat(message_buffer,
                 cast_spell_definitions[record->kind & 0x7fff].name);
     write_message_line(message_buffer);
     play_sound_effect(7);
@@ -335,3 +387,13 @@ level_ready:
 succeeded:
     return 1;
 }
+
+#undef action_blocked_message
+#undef menu_list_count
+#undef minimum_action_value
+#undef message_buffer
+#undef special_field_lists
+#undef cast_current_actor
+#undef cast_map
+#undef cast_spell_definitions
+#undef cast_class_groups

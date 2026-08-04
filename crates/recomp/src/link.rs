@@ -27,13 +27,23 @@ pub struct WholeLinkReport {
     pub reused_objects: bool,
     pub normalized_symbols: bool,
     pub archived_public_targets: usize,
+    pub inferred_historical_code_segment_bases: Vec<usize>,
+    pub inferred_historical_data_segment_bases: Vec<usize>,
     pub data_alias_evidence: DataAliasEvidence,
     pub external_aliases: usize,
     pub external_alias_conflicts: Vec<ExternalAliasConflict>,
     pub stripped_publics: usize,
+    pub stripped_public_names: Vec<String>,
     pub verified_source_code_publics: usize,
     pub verified_source_code_bytes: usize,
     pub verified_source_code_ranges: Vec<LinkCodeRange>,
+    pub compiler_segmented_code_objects: usize,
+    pub compiler_segmented_code_publics: usize,
+    pub compiler_segment_objects_blocked_by_external_relaxation: usize,
+    pub compiler_segment_objects_blocked_by_external_relaxation_names: Vec<String>,
+    pub external_relaxation_edges: Vec<ExternalRelaxationEdge>,
+    pub cross_historical_code_segment_objects: Vec<String>,
+    pub artificial_code_slice_objects: usize,
     pub opaque_code_gap_bytes: usize,
     pub opaque_code_gap_ranges: Vec<LinkCodeRange>,
     pub executable: String,
@@ -64,6 +74,16 @@ pub struct ExternalAliasConflict {
     pub object: String,
     pub symbol: String,
     pub targets: Vec<String>,
+}
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+pub struct ExternalRelaxationEdge {
+    pub object: String,
+    pub caller: String,
+    pub caller_image_offset: usize,
+    pub caller_public_offset: u32,
+    pub target: Option<String>,
+    pub target_image_offset: Option<usize>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -125,22 +145,9 @@ fn source_object_name(source: &str) -> Result<String, String> {
     Ok(format!("{}.OBJ", stem.to_ascii_uppercase()))
 }
 
-fn function_alias_plan(
+fn selected_code_publics_from_manifest(
     manifest: &ProgramCensusManifest,
-    selected_objects: &BTreeSet<String>,
-    available_publics: &BTreeSet<String>,
-    archived_publics_by_offset: &BTreeMap<usize, BTreeSet<String>>,
-    archived_externals: &BTreeSet<String>,
-    archived_external_targets: &BTreeMap<String, BTreeSet<u32>>,
-) -> Result<
-    (
-        ObjectAliases,
-        Vec<ExternalAliasConflict>,
-        BTreeMap<usize, BTreeSet<String>>,
-        BTreeMap<usize, BTreeSet<String>>,
-    ),
-    String,
-> {
+) -> Result<BTreeMap<usize, BTreeSet<String>>, String> {
     let mut selected_publics_by_offset = BTreeMap::<usize, BTreeSet<String>>::new();
     for unit in manifest
         .source_units
@@ -170,7 +177,7 @@ fn function_alias_plan(
             else {
                 continue;
             };
-            if selected_offsets.contains(&offset) && available_publics.contains(public) {
+            if selected_offsets.contains(&offset) {
                 selected_publics_by_offset
                     .entry(offset)
                     .or_default()
@@ -178,6 +185,32 @@ fn function_alias_plan(
             }
         }
     }
+    Ok(selected_publics_by_offset)
+}
+
+fn function_alias_plan(
+    manifest: &ProgramCensusManifest,
+    selected_objects: &BTreeSet<String>,
+    source_external_owners: &BTreeMap<String, BTreeSet<String>>,
+    available_publics: &BTreeSet<String>,
+    archived_publics_by_offset: &BTreeMap<usize, BTreeSet<String>>,
+    archived_externals: &BTreeSet<String>,
+    archived_external_targets: &BTreeMap<String, BTreeSet<u32>>,
+) -> Result<
+    (
+        ObjectAliases,
+        Vec<ExternalAliasConflict>,
+        BTreeMap<usize, BTreeSet<String>>,
+        BTreeMap<usize, BTreeSet<String>>,
+    ),
+    String,
+> {
+    // Keep the manifest's canonical public even when the compiler object uses
+    // an alternate C identifier.  Recovered historical translation units can
+    // deliberately use an ABI-compatible alias to make Turbo C recognize an
+    // internal call; the normalizer renames that public after the alias plan
+    // has proved its target from the original executable.
+    let selected_publics_by_offset = selected_code_publics_from_manifest(manifest)?;
 
     let mut directories = BTreeSet::new();
     for unit in manifest
@@ -196,7 +229,63 @@ fn function_alias_plan(
     }
 
     let mut manifests = Vec::new();
+    let mut loaded_manifests = BTreeSet::<(String, PathBuf)>::new();
     let mut publics_by_offset = archived_publics_by_offset.clone();
+    // A verification manifest describes the recovered function, while the
+    // program manifest declares which compiler object now owns it.  Associate
+    // the evidence with the declared owner rather than assuming that the
+    // verification manifest's original one-function source is still the link
+    // object.  This is what permits many independently recovered functions to
+    // be consolidated back into one historical Turbo C translation unit.
+    for unit in manifest
+        .source_units
+        .iter()
+        .filter(|unit| unit.link_object || !unit.image_offsets.is_empty())
+    {
+        let Some(path) = &unit.verification_manifest else {
+            continue;
+        };
+        let object = source_object_name(
+            unit.source
+                .to_str()
+                .ok_or_else(|| format!("{} is not UTF-8", unit.source.display()))?,
+        )?;
+        if !selected_objects.contains(&object) {
+            continue;
+        }
+        let resolved = path
+            .canonicalize()
+            .map_err(|error| format!("cannot resolve {}: {error}", path.display()))?;
+        if !loaded_manifests.insert((object.clone(), resolved)) {
+            continue;
+        }
+        let value: serde_json::Value = serde_json::from_slice(
+            &fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?,
+        )
+        .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+        let selected_offsets = unit.image_offsets.iter().copied().collect::<BTreeSet<_>>();
+        if let Some(functions) = value.get("functions").and_then(|value| value.as_array()) {
+            for function in functions {
+                let Some(public) = function.get("public").and_then(|value| value.as_str()) else {
+                    continue;
+                };
+                let Some(offset) = function
+                    .get("image_offset")
+                    .and_then(|value| value.as_u64())
+                    .and_then(|value| usize::try_from(value).ok())
+                else {
+                    continue;
+                };
+                if selected_offsets.contains(&offset) || available_publics.contains(public) {
+                    publics_by_offset
+                        .entry(offset)
+                        .or_default()
+                        .insert(public.to_owned());
+                }
+            }
+        }
+        manifests.push((object, value));
+    }
     for directory in directories {
         for entry in fs::read_dir(&directory)
             .map_err(|error| format!("cannot read {}: {error}", directory.display()))?
@@ -217,6 +306,12 @@ fn function_alias_plan(
             };
             let object = source_object_name(source)?;
             if !selected_objects.contains(&object) {
+                continue;
+            }
+            let resolved = path
+                .canonicalize()
+                .map_err(|error| format!("cannot resolve {}: {error}", path.display()))?;
+            if !loaded_manifests.insert((object.clone(), resolved)) {
                 continue;
             }
             let Some(functions) = value.get("functions").and_then(|value| value.as_array()) else {
@@ -336,14 +431,26 @@ fn function_alias_plan(
     }
 
     for (alias, targets) in global_target_offsets {
-        if targets.len() == 1
-            && !available_publics.contains(&alias)
-            && archived_externals.contains(&alias)
-        {
-            publics_by_offset
-                .entry(*targets.iter().next().unwrap())
-                .or_default()
-                .insert(alias);
+        if targets.len() == 1 {
+            let target = *targets.iter().next().unwrap();
+            if let Some(selected) = selected_publics_by_offset.get(&target) {
+                let canonical = selected
+                    .contains(&alias)
+                    .then(|| alias.clone())
+                    .or_else(|| selected.iter().next().cloned())
+                    .expect("selected public set is non-empty");
+                if canonical != alias {
+                    for object in source_external_owners.get(&alias).into_iter().flatten() {
+                        proposals
+                            .entry((object.clone(), alias.clone()))
+                            .or_default()
+                            .insert(canonical.clone());
+                    }
+                }
+            }
+            if !available_publics.contains(&alias) && archived_externals.contains(&alias) {
+                publics_by_offset.entry(target).or_default().insert(alias);
+            }
         }
     }
 
@@ -369,6 +476,84 @@ fn function_alias_plan(
         publics_by_offset,
         selected_publics_by_offset,
     ))
+}
+
+fn infer_historical_code_segment_bases(
+    manifest: &ProgramCensusManifest,
+    selected_publics_by_offset: &BTreeMap<usize, BTreeSet<String>>,
+    code_publics_by_offset: &BTreeMap<usize, BTreeSet<String>>,
+) -> Result<Vec<usize>, String> {
+    let manifest_paths = manifest
+        .source_units
+        .iter()
+        .filter(|unit| !unit.image_offsets.is_empty())
+        .filter_map(|unit| unit.verification_manifest.clone())
+        .collect::<BTreeSet<_>>();
+    let mut bases = BTreeSet::new();
+
+    for path in manifest_paths {
+        let value: serde_json::Value = serde_json::from_slice(
+            &fs::read(&path).map_err(|error| format!("cannot read {}: {error}", path.display()))?,
+        )
+        .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+        let functions = value
+            .get("functions")
+            .and_then(|value| value.as_array())
+            .ok_or_else(|| format!("{} has no functions", path.display()))?;
+
+        for fixup in functions
+            .iter()
+            .filter_map(|function| function.get("expected_fixups")?.as_array())
+            .flatten()
+        {
+            let Some(target_name) = fixup.get("target_name").and_then(|value| value.as_str())
+            else {
+                continue;
+            };
+            let Some(value) = fixup
+                .get("executable_value_le")
+                .and_then(|value| value.as_u64())
+                .filter(|value| u64::from(u16::MAX) < *value && *value <= u64::from(u32::MAX))
+                .map(|value| value as u32)
+            else {
+                continue;
+            };
+
+            let segment_base = usize::from((value >> 16) as u16) * 16;
+            let physical = segment_base + usize::from(value as u16);
+            let is_selected_code_target = selected_publics_by_offset.contains_key(&physical)
+                && code_publics_by_offset
+                    .get(&physical)
+                    .is_some_and(|publics| publics.contains(target_name));
+            if is_selected_code_target {
+                bases.insert(segment_base);
+            }
+        }
+    }
+
+    if bases.is_empty() {
+        return Err("cannot infer any historical game CODE segment bases".into());
+    }
+    Ok(bases.into_iter().collect())
+}
+
+fn historical_code_segment_name(
+    image_offset: usize,
+    historical_bases: &[usize],
+) -> Result<String, String> {
+    historical_code_segment_base(image_offset, historical_bases)
+        .map(|base| format!("C{base:05X}"))
+        .ok_or_else(|| {
+            format!("no historical CODE segment base precedes image offset {image_offset:#x}")
+        })
+}
+
+fn historical_code_segment_base(image_offset: usize, historical_bases: &[usize]) -> Option<usize> {
+    historical_bases
+        .iter()
+        .copied()
+        .take_while(|base| *base <= image_offset)
+        .last()
 }
 
 fn archived_publics_by_offset(
@@ -532,6 +717,7 @@ fn data_alias_plan(
     selected_objects: &BTreeSet<String>,
     parsed_objects: &[(PathBuf, OmfObject)],
     code_publics_by_offset: &BTreeMap<usize, BTreeSet<String>>,
+    function_aliases: &ObjectAliases,
 ) -> Result<
     (
         ObjectAliases,
@@ -558,7 +744,7 @@ fn data_alias_plan(
     for unit in manifest
         .source_units
         .iter()
-        .filter(|unit| !unit.image_offsets.is_empty())
+        .filter(|unit| !unit.image_offsets.is_empty() || !unit.data_image_offsets.is_empty())
     {
         let Some(path) = &unit.verification_manifest else {
             continue;
@@ -567,17 +753,23 @@ fn data_alias_plan(
             &fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?,
         )
         .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
-        let source = value
-            .get("source")
-            .and_then(|value| value.as_str())
-            .ok_or_else(|| format!("{} has no source", path.display()))?;
-        let object_name = source_object_name(source)?;
+        let object_name = source_object_name(
+            unit.source
+                .to_str()
+                .ok_or_else(|| format!("{} is not UTF-8", unit.source.display()))?,
+        )?;
         if !selected_objects.contains(&object_name) {
             continue;
         }
         let object = objects
             .get(&object_name)
             .ok_or_else(|| format!("no parsed object for {object_name}"))?;
+        let selected_offsets = unit
+            .image_offsets
+            .iter()
+            .chain(&unit.data_image_offsets)
+            .copied()
+            .collect::<BTreeSet<_>>();
         for function in value
             .get("functions")
             .and_then(|value| value.as_array())
@@ -592,7 +784,32 @@ fn data_alias_plan(
                 .and_then(|value| value.as_u64())
                 .and_then(|value| usize::try_from(value).ok())
                 .ok_or_else(|| format!("{public} has no valid image offset"))?;
-            let comparison = compare_public(object, public, image, image_offset, &relocations)?;
+            if !selected_offsets.contains(&image_offset) {
+                continue;
+            }
+            let object_public = object
+                .publics
+                .iter()
+                .find(|candidate| candidate.name == public)
+                .map(|candidate| candidate.name.as_str())
+                .or_else(|| {
+                    function_aliases.get(&object_name).and_then(|aliases| {
+                        object
+                            .publics
+                            .iter()
+                            .find(|candidate| {
+                                aliases
+                                    .get(&candidate.name)
+                                    .is_some_and(|target| target == public)
+                            })
+                            .map(|candidate| candidate.name.as_str())
+                    })
+                })
+                .ok_or_else(|| {
+                    format!("{object_name} has no CODE public for canonical {public}")
+                })?;
+            let comparison =
+                compare_public(object, object_public, image, image_offset, &relocations)?;
             if !comparison.relocation_aware_match {
                 return Err(format!(
                     "cannot recover data identities from byte-mismatched {public}"
@@ -663,6 +880,44 @@ fn data_alias_plan(
                     .or_default()
                     .insert((base, original_offset));
             }
+        }
+    }
+
+    // A public can appear to have several starts when an unexported static
+    // follows it in the same OMF segment: without symbol-size records, the
+    // parser conservatively attributes that static's fixups to the preceding
+    // public.  Resolve only the cases where one candidate is independently
+    // corroborated by more uniquely located publics than every alternative.
+    // This is especially important for shared tables viewed through several
+    // source-level structure types.
+    let location_support = public_locations
+        .values()
+        .filter(|locations| locations.len() == 1)
+        .flat_map(|locations| locations.iter().copied())
+        .fold(
+            BTreeMap::<(u16, u16), usize>::new(),
+            |mut support, location| {
+                *support.entry(location).or_default() += 1;
+                support
+            },
+        );
+    for locations in public_locations
+        .values_mut()
+        .filter(|locations| locations.len() > 1)
+    {
+        let mut ranked = locations
+            .iter()
+            .copied()
+            .map(|location| {
+                (
+                    location_support.get(&location).copied().unwrap_or(0),
+                    location,
+                )
+            })
+            .collect::<Vec<_>>();
+        ranked.sort_unstable_by(|left, right| right.cmp(left));
+        if ranked[0].0 > 0 && ranked.get(1).is_none_or(|next| ranked[0].0 > next.0) {
+            *locations = BTreeSet::from([ranked[0].1]);
         }
     }
 
@@ -1107,6 +1362,17 @@ fn object_path(source: &Path) -> Result<PathBuf, String> {
     Ok(source.with_file_name(format!("{}.OBJ", stem.to_ascii_uppercase())))
 }
 
+fn is_dos_83_component(component: &str) -> bool {
+    let mut parts = component.split('.');
+    let base = parts.next().unwrap_or_default();
+    let extension = parts.next();
+    !base.is_empty()
+        && base.len() <= 8
+        && extension.is_none_or(|extension| !extension.is_empty() && extension.len() <= 3)
+        && parts.next().is_none()
+        && component.is_ascii()
+}
+
 fn dos_path(drive: char, root: &Path, path: &Path) -> Result<String, String> {
     let path = if path.exists() {
         path.canonicalize()
@@ -1141,9 +1407,9 @@ fn dos_path(drive: char, root: &Path, path: &Path) -> Result<String, String> {
         let component = component
             .to_str()
             .ok_or_else(|| format!("non-UTF-8 DOS path component in {}", path.display()))?;
-        if component.len() > 12 {
+        if !is_dos_83_component(component) {
             return Err(format!(
-                "path component {component:?} is not safe to pass to the DOS linker"
+                "path component {component:?} is not an 8.3-safe DOS linker path"
             ));
         }
         if !first {
@@ -1251,6 +1517,36 @@ pub fn link_whole_program(
             manifest.schema
         ));
     }
+    let manifest_selected_publics_by_offset = selected_code_publics_from_manifest(&manifest)?;
+    let inferred_historical_code_segment_bases = if normalize_symbols {
+        infer_historical_code_segment_bases(
+            &manifest,
+            &manifest_selected_publics_by_offset,
+            &manifest_selected_publics_by_offset,
+        )?
+    } else {
+        Vec::new()
+    };
+    let mut configured_historical_data_segment_bases =
+        manifest.historical_data_segment_bases.clone();
+    configured_historical_data_segment_bases.sort_unstable();
+    configured_historical_data_segment_bases.dedup();
+    if normalize_symbols
+        && !configured_historical_data_segment_bases.is_empty()
+        && configured_historical_data_segment_bases.len()
+            != inferred_historical_code_segment_bases.len()
+    {
+        return Err(format!(
+            "manifest declares {} historical DATA segments for {} inferred CODE segments",
+            configured_historical_data_segment_bases.len(),
+            inferred_historical_code_segment_bases.len()
+        ));
+    }
+    let historical_data_group_by_code_base = inferred_historical_code_segment_bases
+        .iter()
+        .copied()
+        .zip(configured_historical_data_segment_bases.iter().copied())
+        .collect::<BTreeMap<_, _>>();
 
     let workspace = std::env::current_dir()
         .map_err(|error| format!("cannot resolve current directory: {error}"))?
@@ -1269,7 +1565,7 @@ pub fn link_whole_program(
         .canonicalize()
         .map_err(|error| format!("cannot resolve {}: {error}", output_directory.display()))?;
 
-    let mut source_specs = BTreeMap::<PathBuf, (Vec<String>, usize)>::new();
+    let mut source_specs = BTreeMap::<PathBuf, (Vec<String>, usize, BTreeSet<usize>)>::new();
     for unit in manifest
         .source_units
         .iter()
@@ -1279,14 +1575,27 @@ pub fn link_whole_program(
             .source
             .canonicalize()
             .map_err(|error| format!("cannot resolve {}: {error}", unit.source.display()))?;
-        let flags = effective_source_compiler_flags(unit, &manifest.source_compile_flags)?;
+        let flags = effective_source_compiler_flags(
+            unit,
+            &manifest.source_compile_flags,
+            &manifest.source_compile_flag_extensions,
+        )?;
         let image_offset = unit
             .image_offsets
             .iter()
             .copied()
             .min()
             .unwrap_or(usize::MAX);
-        if let Some((previous_flags, minimum_image_offset)) = source_specs.get_mut(&source) {
+        let historical_code_bases = unit
+            .image_offsets
+            .iter()
+            .filter_map(|offset| {
+                historical_code_segment_base(*offset, &inferred_historical_code_segment_bases)
+            })
+            .collect::<BTreeSet<_>>();
+        if let Some((previous_flags, minimum_image_offset, previous_code_bases)) =
+            source_specs.get_mut(&source)
+        {
             if previous_flags != &flags {
                 return Err(format!(
                     "{} is declared with inconsistent compiler flags {:?} and {:?}",
@@ -1296,9 +1605,10 @@ pub fn link_whole_program(
                 ));
             }
             *minimum_image_offset = (*minimum_image_offset).min(image_offset);
+            previous_code_bases.extend(historical_code_bases);
             continue;
         }
-        source_specs.insert(source, (flags, image_offset));
+        source_specs.insert(source, (flags, image_offset, historical_code_bases));
     }
     let mut ordered_sources = source_specs.into_iter().collect::<Vec<_>>();
     ordered_sources.sort_by(|left, right| {
@@ -1310,7 +1620,40 @@ pub fn link_whole_program(
 
     let mut source_objects = Vec::new();
     let mut source_image_offsets = Vec::new();
-    for (source, (flags, image_offset)) in ordered_sources {
+    for (source, (mut flags, image_offset, historical_code_bases)) in ordered_sources {
+        if normalize_symbols && historical_code_bases.len() == 1 {
+            // The manifest's per-unit flags are authoritative: a declared CODE
+            // segment name must agree with the historical segment that owns the
+            // unit's verified publics, and DATA group membership is declared
+            // only for units whose original translation unit spans several
+            // recovered objects. Units without a declaration get the inferred
+            // historical CODE segment name.
+            let code_base = *historical_code_bases.first().unwrap();
+            let code_flag = format!("-zCC{code_base:05X}");
+            match flags.iter().find(|flag| flag.starts_with("-zC")) {
+                Some(declared) if *declared != code_flag => {
+                    return Err(format!(
+                        "{} declares CODE segment flag {declared}, but its verified \
+                         publics live in historical segment {code_flag}",
+                        source.display()
+                    ));
+                }
+                Some(_) => {}
+                None => flags.push(code_flag.clone()),
+            }
+            if let Some(declared) = flags.iter().find(|flag| flag.starts_with("-zS")) {
+                let data_base = historical_data_group_by_code_base.get(&code_base);
+                let expected = data_base.map(|base| format!("-zSD{base:05X}"));
+                if expected.as_deref() != Some(declared.as_str()) {
+                    return Err(format!(
+                        "{} declares DATA group flag {declared}, but historical CODE \
+                         segment {code_flag} pairs with {}",
+                        source.display(),
+                        expected.as_deref().unwrap_or("no configured DATA group")
+                    ));
+                }
+            }
+        }
         let object = if reuse_objects {
             object_path(&source)?
         } else {
@@ -1345,6 +1688,30 @@ pub fn link_whole_program(
             .or_default()
             .extend(unit.image_offsets.iter().copied());
     }
+    let cross_historical_code_segment_objects = selected_code_offsets_by_object
+        .iter()
+        .filter_map(|(object, offsets)| {
+            let bases = offsets
+                .iter()
+                .filter_map(|offset| {
+                    historical_code_segment_base(*offset, &inferred_historical_code_segment_bases)
+                })
+                .collect::<BTreeSet<_>>();
+            (bases.len() > 1).then(|| object.clone())
+        })
+        .collect::<Vec<_>>();
+    let selected_code_public_names_by_object = selected_code_offsets_by_object
+        .iter()
+        .map(|(object, offsets)| {
+            let names = offsets
+                .iter()
+                .filter_map(|offset| manifest_selected_publics_by_offset.get(offset))
+                .flatten()
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            (object.clone(), names)
+        })
+        .collect::<BTreeMap<_, _>>();
 
     let executable = output_directory.join("MAJIK.EXE");
     let map_file = output_directory.join("MAJIK.MAP");
@@ -1360,6 +1727,7 @@ pub fn link_whole_program(
     let mut object_arguments = Vec::new();
 
     let mut public_owners = BTreeMap::<String, Vec<String>>::new();
+    let mut source_external_owners = BTreeMap::<String, BTreeSet<String>>::new();
     let mut parsed_objects = Vec::new();
     for object_path in &source_objects {
         let object = parse_omf_object(
@@ -1372,26 +1740,41 @@ pub fn link_whole_program(
                 .or_default()
                 .push(object_path.display().to_string());
         }
+        let object_name = object_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| format!("{} has no UTF-8 file name", object_path.display()))?
+            .to_ascii_uppercase();
+        for external in &object.externals {
+            source_external_owners
+                .entry(external.name.clone())
+                .or_default()
+                .insert(object_name.clone());
+        }
         parsed_objects.push((object_path.clone(), object));
     }
     let duplicate_publics = public_owners
         .iter()
         .filter(|(_, owners)| owners.len() > 1)
-        .filter(|(symbol, _)| {
+        .filter(|(symbol, owners)| {
             if !normalize_symbols {
                 return true;
             }
-            parsed_objects.iter().any(|(_, object)| {
-                let code_segments = object
-                    .segments
-                    .iter()
-                    .filter(|segment| segment.class_name.eq_ignore_ascii_case("CODE"))
-                    .map(|segment| segment.index)
-                    .collect::<BTreeSet<_>>();
-                object.publics.iter().any(|public| {
-                    public.name == **symbol && code_segments.contains(&public.segment_index)
+            owners
+                .iter()
+                .filter_map(|owner| {
+                    Path::new(owner)
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .map(str::to_ascii_uppercase)
                 })
-            })
+                .filter(|object| {
+                    selected_code_public_names_by_object
+                        .get(object)
+                        .is_some_and(|names| names.contains(*symbol))
+                })
+                .count()
+                > 1
         })
         .map(|(symbol, objects)| DuplicatePublic {
             symbol: symbol.clone(),
@@ -1401,12 +1784,23 @@ pub fn link_whole_program(
     let preferred_public_owners = public_owners
         .iter()
         .filter_map(|(symbol, owners)| {
-            owners.first().and_then(|owner| {
-                Path::new(owner)
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .map(|name| (symbol.clone(), name.to_ascii_uppercase()))
-            })
+            owners
+                .iter()
+                .find(|owner| {
+                    Path::new(owner)
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .map(str::to_ascii_uppercase)
+                        .and_then(|object| selected_code_public_names_by_object.get(&object))
+                        .is_some_and(|names| names.contains(symbol))
+                })
+                .or_else(|| owners.first())
+                .and_then(|owner| {
+                    Path::new(owner)
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .map(|name| (symbol.clone(), name.to_ascii_uppercase()))
+                })
         })
         .collect::<BTreeMap<_, _>>();
 
@@ -1439,6 +1833,7 @@ pub fn link_whole_program(
         function_alias_plan(
             &manifest,
             &selected_object_names,
+            &source_external_owners,
             &available_publics,
             &archived_publics,
             &archived_externals,
@@ -1452,12 +1847,23 @@ pub fn link_whole_program(
             BTreeMap::new(),
         )
     };
+    if normalize_symbols {
+        let confirmed_historical_code_segment_bases = infer_historical_code_segment_bases(
+            &manifest,
+            &selected_publics_by_offset,
+            &code_publics_by_offset,
+        )?;
+        if confirmed_historical_code_segment_bases != inferred_historical_code_segment_bases {
+            return Err("compiled objects contradict manifest-inferred CODE segments".into());
+        }
+    }
     let (data_alias_evidence, fixup_aliases) = if normalize_symbols {
         let (data_aliases, data_fixup_aliases, data_conflicts, evidence) = data_alias_plan(
             &manifest,
             &selected_object_names,
             &parsed_objects,
-            &code_publics_by_offset,
+            &selected_publics_by_offset,
+            &aliases,
         )?;
         external_alias_conflicts.extend(data_conflicts);
         merge_alias_plans(&mut aliases, &mut external_alias_conflicts, data_aliases);
@@ -1465,6 +1871,32 @@ pub fn link_whole_program(
     } else {
         (DataAliasEvidence::default(), ObjectFixupAliases::new())
     };
+    let inferred_historical_data_segment_bases = data_alias_evidence
+        .data_segments
+        .iter()
+        .flat_map(|segment| segment.base_candidates.iter())
+        .map(|base| usize::from(*base) * 16)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    if normalize_symbols {
+        if inferred_historical_data_segment_bases.len()
+            != inferred_historical_code_segment_bases.len()
+        {
+            return Err(format!(
+                "inferred {} historical CODE segments but {} DATA segments",
+                inferred_historical_code_segment_bases.len(),
+                inferred_historical_data_segment_bases.len()
+            ));
+        }
+        if !configured_historical_data_segment_bases.is_empty()
+            && inferred_historical_data_segment_bases != configured_historical_data_segment_bases
+        {
+            return Err("compiled objects contradict manifest-declared DATA segments".into());
+        }
+    }
+    // DATA grouping is emitted by Turbo C itself through the recovered -zS
+    // compiler option. No OMF segment placement or overlay rewrite is used.
     let external_aliases = aliases.values().map(BTreeMap::len).sum();
 
     let mut normalized_externals = BTreeSet::new();
@@ -1496,6 +1928,7 @@ pub fn link_whole_program(
         .collect::<Vec<_>>();
 
     let mut stripped_publics = 0usize;
+    let mut stripped_public_names = Vec::new();
     let mut retained_publics = BTreeSet::new();
     let link_objects = if normalize_symbols {
         let normalized_directory = output_directory.join("OBJ");
@@ -1530,6 +1963,13 @@ pub fn link_whole_program(
                 .collect::<BTreeSet<_>>();
             retained_publics.extend(keep_publics.iter().cloned());
             stripped_publics += object.publics.len() - keep_publics.len();
+            stripped_public_names.extend(
+                object
+                    .publics
+                    .iter()
+                    .filter(|public| !keep_publics.contains(&public.name))
+                    .map(|public| format!("{object_name}:{}", public.name)),
+            );
             let destination = normalized_directory.join(&object_name);
             let empty_aliases = BTreeMap::new();
             let object_aliases = aliases.get(&object_name).unwrap_or(&empty_aliases);
@@ -1558,6 +1998,11 @@ pub fn link_whole_program(
     };
     let mut verified_source_code_ranges = Vec::new();
     let mut opaque_code_gap_ranges = Vec::new();
+    let mut compiler_segmented_code_objects = 0usize;
+    let mut compiler_segmented_code_publics = 0usize;
+    let mut compiler_segment_objects_blocked_by_external_relaxation = BTreeSet::new();
+    let mut external_relaxation_edges = BTreeSet::new();
+    let mut artificial_code_slice_objects = 0usize;
     let ordered_source_objects = if let Some(census) = &census {
         let target_publics_by_image = code_publics_by_offset
             .iter()
@@ -1605,6 +2050,12 @@ pub fn link_whole_program(
                 .filter(|segment| segment.class_name.eq_ignore_ascii_case("CODE"))
                 .map(|segment| segment.index)
                 .collect::<BTreeSet<_>>();
+            let own_code_publics = object
+                .publics
+                .iter()
+                .filter(|public| code_segments.contains(&public.segment_index))
+                .map(|public| public.name.as_str())
+                .collect::<BTreeSet<_>>();
             for public in object
                 .publics
                 .iter()
@@ -1628,6 +2079,31 @@ pub fn link_whole_program(
                         public.name
                     ));
                 }
+                let mut blocked_by_external_relaxation = false;
+                for fixup in comparison.fixups.iter().filter(|fixup| {
+                    fixup.location == "relaxed_far_call"
+                        && fixup
+                            .target_name
+                            .as_deref()
+                            .is_none_or(|target| !own_code_publics.contains(target))
+                }) {
+                    blocked_by_external_relaxation = true;
+                    external_relaxation_edges.insert(ExternalRelaxationEdge {
+                        object: object_name.clone(),
+                        caller: public.name.clone(),
+                        caller_image_offset: image_offset,
+                        caller_public_offset: fixup.public_offset,
+                        target: fixup.target_name.clone(),
+                        target_image_offset: fixup
+                            .target_name
+                            .as_deref()
+                            .and_then(|target| public_images.get(target).copied()),
+                    });
+                }
+                if blocked_by_external_relaxation {
+                    compiler_segment_objects_blocked_by_external_relaxation
+                        .insert(object_name.clone());
+                }
                 comparison_lengths.insert(image_offset, comparison.bytes);
                 verified_source_code_ranges.push(LinkCodeRange {
                     image_start: image_offset,
@@ -1638,7 +2114,7 @@ pub fn link_whole_program(
         }
         let mut slices = Vec::new();
         let mut slice_index = 0usize;
-        let mut selected_slice_offsets = BTreeSet::new();
+        let mut selected_contribution_offsets = BTreeSet::new();
         for (source_index, object_path) in link_objects.iter().enumerate() {
             let object_name = object_path
                 .file_name()
@@ -1684,9 +2160,73 @@ pub fn link_whole_program(
                 continue;
             }
             code_publics.sort();
+            let code_segment = (code_segments.len() == 1)
+                .then(|| {
+                    object
+                        .segments
+                        .iter()
+                        .find(|segment| code_segments.contains(&segment.index))
+                })
+                .flatten();
+            let mut publics_in_object_order = object
+                .publics
+                .iter()
+                .filter(|public| code_segments.contains(&public.segment_index))
+                .collect::<Vec<_>>();
+            publics_in_object_order.sort_by_key(|public| (public.segment_index, public.offset));
+            let selected_names = code_publics
+                .iter()
+                .map(|(_, name)| name.as_str())
+                .collect::<BTreeSet<_>>();
+            let one_historical_segment = code_publics
+                .iter()
+                .filter_map(|(offset, _)| {
+                    historical_code_segment_base(*offset, &inferred_historical_code_segment_bases)
+                })
+                .collect::<BTreeSet<_>>();
+            let compiler_segment_name = one_historical_segment
+                .first()
+                .map(|base| format!("C{base:05X}"));
+            let source_order_matches = publics_in_object_order
+                .iter()
+                .map(|public| public.name.as_str())
+                .eq(code_publics.iter().map(|(_, name)| name.as_str()));
+            let linked_ranges_are_contiguous = code_publics.windows(2).all(|pair| {
+                comparison_lengths
+                    .get(&pair[0].0)
+                    .is_some_and(|bytes| pair[0].0 + bytes == pair[1].0)
+            });
+            let compiler_segmented = code_segment.is_some_and(|segment| {
+                one_historical_segment.len() == 1
+                    && compiler_segment_name.as_deref() == Some(segment.name.as_str())
+                    && publics_in_object_order.len() == selected_names.len()
+                    && publics_in_object_order
+                        .first()
+                        .is_some_and(|public| public.offset == 0)
+                    && publics_in_object_order
+                        .last()
+                        .is_some_and(|public| public.end_offset == segment.length)
+                    && source_order_matches
+                    && linked_ranges_are_contiguous
+                    && !compiler_segment_objects_blocked_by_external_relaxation
+                        .contains(&object_name)
+            });
+            if compiler_segmented {
+                for (image_offset, _) in &code_publics {
+                    if !selected_contribution_offsets.insert(*image_offset) {
+                        return Err(format!(
+                            "more than one selected CODE contribution starts at {image_offset:#x}"
+                        ));
+                    }
+                }
+                compiler_segmented_code_objects += 1;
+                compiler_segmented_code_publics += code_publics.len();
+                slices.push((code_publics[0].0, object_path.clone()));
+                continue;
+            }
             let data_owner = code_publics[0].1.clone();
             for (image_offset, public) in code_publics {
-                if !selected_slice_offsets.insert(image_offset) {
+                if !selected_contribution_offsets.insert(image_offset) {
                     return Err(format!(
                         "more than one selected CODE contribution starts at {image_offset:#x}"
                     ));
@@ -1698,12 +2238,16 @@ pub fn link_whole_program(
                         "refusing to slice byte-mismatched CODE public {public}"
                     ));
                 }
+                let historical_segment_name = historical_code_segment_name(
+                    image_offset,
+                    &inferred_historical_code_segment_bases,
+                )?;
                 let sliced = slice_code_public(
                     &bytes,
                     &object,
                     &public,
                     &comparison,
-                    &format!("F{image_offset:05X}"),
+                    &historical_segment_name,
                     public == data_owner,
                     &target_publics_by_image,
                     code_publics_by_offset
@@ -1715,6 +2259,7 @@ pub fn link_whole_program(
                     .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
                 slices.push((image_offset, path));
                 slice_index += 1;
+                artificial_code_slice_objects += 1;
             }
         }
         let mut ranges = comparison_lengths
@@ -1744,24 +2289,38 @@ pub fn link_whole_program(
             .chain(std::iter::once((game_code_end, game_code_end)))
         {
             if start > cursor {
-                let gap = image
-                    .get(cursor..start)
-                    .ok_or("opaque game-CODE gap exceeds the original image")?;
-                let path = slice_directory.join(format!("G{gap_index:04}.OBJ"));
-                let object = opaque_code_gap(
-                    &format!("GAP{gap_index:04}"),
-                    &format!("P{cursor:05X}"),
-                    gap,
-                )?;
-                fs::write(&path, object)
-                    .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
-                slices.push((cursor, path));
-                opaque_code_gap_ranges.push(LinkCodeRange {
-                    image_start: cursor,
-                    image_end: start,
-                    bytes: gap.len(),
-                });
-                gap_index += 1;
+                let mut gap_start = cursor;
+                while gap_start < start {
+                    let gap_end = inferred_historical_code_segment_bases
+                        .iter()
+                        .copied()
+                        .find(|base| *base > gap_start)
+                        .unwrap_or(start)
+                        .min(start);
+                    let gap = image
+                        .get(gap_start..gap_end)
+                        .ok_or("opaque game-CODE gap exceeds the original image")?;
+                    let path = slice_directory.join(format!("G{gap_index:04}.OBJ"));
+                    let historical_segment_name = historical_code_segment_name(
+                        gap_start,
+                        &inferred_historical_code_segment_bases,
+                    )?;
+                    let object = opaque_code_gap(
+                        &format!("GAP{gap_index:04}"),
+                        &historical_segment_name,
+                        gap,
+                    )?;
+                    fs::write(&path, object)
+                        .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+                    slices.push((gap_start, path));
+                    opaque_code_gap_ranges.push(LinkCodeRange {
+                        image_start: gap_start,
+                        image_end: gap_end,
+                        bytes: gap.len(),
+                    });
+                    gap_index += 1;
+                    gap_start = gap_end;
+                }
             }
             cursor = cursor.max(end);
         }
@@ -1848,13 +2407,27 @@ pub fn link_whole_program(
         reused_objects: reuse_objects,
         normalized_symbols: normalize_symbols,
         archived_public_targets,
+        inferred_historical_code_segment_bases,
+        inferred_historical_data_segment_bases,
         data_alias_evidence,
         external_aliases,
         external_alias_conflicts,
         stripped_publics,
+        stripped_public_names,
         verified_source_code_publics: verified_source_code_ranges.len(),
         verified_source_code_bytes,
         verified_source_code_ranges,
+        compiler_segmented_code_objects,
+        compiler_segmented_code_publics,
+        compiler_segment_objects_blocked_by_external_relaxation:
+            compiler_segment_objects_blocked_by_external_relaxation.len(),
+        compiler_segment_objects_blocked_by_external_relaxation_names:
+            compiler_segment_objects_blocked_by_external_relaxation
+                .into_iter()
+                .collect(),
+        external_relaxation_edges: external_relaxation_edges.into_iter().collect(),
+        cross_historical_code_segment_objects,
+        artificial_code_slice_objects,
         opaque_code_gap_bytes,
         opaque_code_gap_ranges,
         executable: executable.display().to_string(),
@@ -1869,4 +2442,37 @@ pub fn link_whole_program(
         linker_reported_errors,
         scope: "First-principles Turbo Link attempt from recovered game objects and archived libraries. A successful link is not an identity claim; compare the resulting MZ file with the original.",
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn historical_code_segment_names_follow_the_preceding_inferred_base() {
+        let bases = [0x041d0, 0x074e0, 0x0af50];
+        assert_eq!(
+            historical_code_segment_name(0x041d3, &bases).unwrap(),
+            "C041D0"
+        );
+        assert_eq!(
+            historical_code_segment_name(0x074df, &bases).unwrap(),
+            "C041D0"
+        );
+        assert_eq!(
+            historical_code_segment_name(0x074e0, &bases).unwrap(),
+            "C074E0"
+        );
+        assert!(historical_code_segment_name(0x041cf, &bases).is_err());
+    }
+
+    #[test]
+    fn dos_linker_paths_enforce_eight_dot_three_components() {
+        for component in ["HIST", "MAJIK.EXE", "A000.OBJ"] {
+            assert!(is_dos_83_component(component));
+        }
+        for component in ["HISTORICAL", "MAJIK.TLINK.EXE", "TOOLONG99.C"] {
+            assert!(!is_dos_83_component(component));
+        }
+    }
 }

@@ -7,26 +7,38 @@ struct packed_picture {
     void far *data;
 };
 
+#ifdef QMAJIK_C362_TRANSLATION_UNIT
+#define picture_records \
+    ((struct packed_picture near (*)[3])(graphics_resource_path + 5))
+#define continue_picture_loading display_mode
+#define picture_base_name graphics_resource_path
+#else
 struct packed_picture picture_records[70][3];
 int continue_picture_loading;
-char picture_base_name[1];
+char picture_base_name[] = "";
+#endif
 
-extern char far picture_message_buffer[];
-extern void format_picture_message(char far *buffer, char far *format, ...);
-extern void append_picture_message(char far *buffer, char far *fragment);
-extern int open_picture_file(char far *name, int flags, int mode);
-extern int read_picture_file(int handle, void far *buffer, unsigned int count);
-extern void close_picture_file(int handle);
-extern void far *allocate_picture_memory(long bytes);
-extern void report_picture_error(char far *message);
-extern void reset_picture_display(int first, int second, int third);
-extern void show_picture_failure(int first, int second, char far *message);
-extern void prepare_picture_shutdown(void);
-extern void restore_picture_screen(void);
-extern void restore_picture_input(void);
-extern void terminate_picture_program(int status);
+extern char far shared_message_buffer[];
+#define picture_message_buffer shared_message_buffer
+extern int sprintf(char far *buffer, char far *format, ...);
+extern int strcat(char far *buffer, char far *fragment);
+extern int open();
+extern int read();
+extern int close(int handle);
+extern void far *farmalloc(long bytes);
+extern int printf(char far *message, ...);
+extern void settextstyle(int first, int second, int third);
+extern void outtextxy(int first, int second, char far *message);
+extern unsigned int read_key_code(void);
+extern void closegraph(void);
+extern void restorecrtmode(void);
+extern void exit(int status);
 
+#ifdef QMAJIK_C362_TRANSLATION_UNIT
+#define picture_name_format resource_name_format
+#else
 static char picture_name_format[] = "%s";
+#endif
 static char picture_extension[] = "pic";
 static char unavailable_suffix[] = " is unavailable";
 static char picture_memory_error[] = "no memory - see p. 37 of Guide.";
@@ -40,39 +52,39 @@ int load_packed_pictures(void)
     register int inner;
     register int outer;
 
-    format_picture_message(picture_message_buffer, picture_name_format,
-                           picture_base_name);
-    append_picture_message(picture_message_buffer, picture_extension);
-    handle = open_picture_file(picture_message_buffer, 0x8104, 0x180);
+    sprintf(picture_message_buffer, picture_name_format,
+            picture_base_name);
+    strcat(picture_message_buffer, picture_extension);
+    handle = open(picture_message_buffer, 0x8104, 0x180);
     if (handle == -1) {
-        reset_picture_display(0, 0, 0);
-        append_picture_message(picture_message_buffer,
-                               unavailable_suffix);
-        show_picture_failure(1, 1, picture_message_buffer);
-        prepare_picture_shutdown();
-        restore_picture_screen();
-        restore_picture_input();
-        terminate_picture_program(0);
+        settextstyle(0, 0, 0);
+        strcat(picture_message_buffer,
+               unavailable_suffix);
+        outtextxy(1, 1, picture_message_buffer);
+        read_key_code();
+        closegraph();
+        restorecrtmode();
+        exit(0);
     }
 
     for (outer = 0; outer < 70; outer++) {
         for (inner = 0; inner < 3; inner++) {
-            if (read_picture_file(handle, &size, 2) == 0)
+            if (read(handle, &size, 2) == 0)
                 goto done;
             picture_records[outer][inner].size = size;
             if (size != 0) {
-                read_picture_file(handle, &first_metric, 2);
+                read(handle, &first_metric, 2);
                 picture_records[outer][inner].first_metric = first_metric;
-                read_picture_file(handle, &second_metric, 2);
+                read(handle, &second_metric, 2);
                 picture_records[outer][inner].second_metric = second_metric;
                 if ((picture_records[outer][inner].data =
-                         allocate_picture_memory((long)size)) == 0) {
-                    report_picture_error(picture_memory_error);
-                    terminate_picture_program(1);
+                         farmalloc((long)size)) == 0) {
+                    printf(picture_memory_error);
+                    exit(1);
                 }
-                read_picture_file(handle,
-                                  picture_records[outer][inner].data,
-                                  size);
+                read(handle,
+                     picture_records[outer][inner].data,
+                     size);
             }
             if (continue_picture_loading == 0)
                 break;
@@ -80,6 +92,6 @@ int load_packed_pictures(void)
     }
 
 done:
-    close_picture_file(handle);
+    close(handle);
     return 0;
 }

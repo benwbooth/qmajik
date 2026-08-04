@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Focused-actor lingering-status message recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -14,27 +15,31 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern unsigned char type_table[];
-extern int random_below(int limit);
-extern void format_message(char far *destination, char far *format, ...);
-extern void display_message(char far *message);
-extern void finish_actor_action(struct actor_record far *actor);
+extern int random_below();
+extern int sprintf();
+extern int write_message_line();
+extern int update_actor_rest();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char message_buffer[536];
+static char lingering_status_format[] = "you are still %s";
+#endif
 
 int report_lingering_status(struct actor_record far *actor,
                             struct effect_record far *effect)
 {
     if (shared_actor_state.current_actor == actor) {
         if (random_below(10) < 6) {
-            format_message(
-                message_buffer, "you are still %s",
+            sprintf(
+                message_buffer, lingering_status_format,
                 *(char far * far *)(
                     type_table + (effect->kind & 0x7fff) * 33 + 0x1b));
-            display_message(message_buffer);
+            write_message_line(message_buffer);
         }
     }
-    finish_actor_action(actor);
+    update_actor_rest(actor);
     return 1;
 }

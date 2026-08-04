@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Unnamed encoded map-target dispatch recovered from MAJIK.EXE. */
 
 struct unnamed_target_cell {
@@ -21,9 +22,16 @@ struct unnamed_target_position {
     char unused;
 };
 
-extern unnamed_target_row far * far target_map_cells;
-extern struct unnamed_target_actor far * far *target_actor_table;
-extern struct unnamed_target_position far * far *target_object_table;
+extern unsigned char actor_detach_error;
+#define target_map_cells \
+    (*(unnamed_target_row far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 264U))
+#define target_actor_table \
+    (*(struct unnamed_target_actor far * far * far *) \
+         (&actor_detach_error + 4U))
+#define target_object_table \
+    (*(struct unnamed_target_position far * far * far *) \
+         &actor_detach_error)
 extern int far resolve_item_impact(struct unnamed_target_actor far *actor,
                                    void far *item);
 extern int far apply_mode_four_action(
@@ -49,3 +57,7 @@ int dispatch_unnamed_encoded_target(
     }
     return 0;
 }
+
+#undef target_object_table
+#undef target_actor_table
+#undef target_map_cells

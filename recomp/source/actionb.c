@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* B bash action recovered from MAJIK.EXE. */
 
 struct bash_record {
@@ -67,39 +68,61 @@ struct bash_shared_state {
     bash_display_row far *display_map;
 };
 
-extern struct bash_shared_state special_shared;
-extern struct bash_record far * far *special_object_lists;
-extern struct bash_actor far * far *special_actor_lists;
+extern unsigned char nd000a;
+extern unsigned char actor_detach_error;
+#define bash_column_delta ((int far *)(&nd000a - 20))
+#define bash_row_delta ((int far *)(&nd000a))
+#define bash_map \
+    (*(bash_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define bash_display_map \
+    (*(bash_display_row far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 315U))
+#define special_object_lists \
+    (*(struct bash_record far * far * far *)&actor_detach_error)
+#define special_actor_lists \
+    (*(struct bash_actor far * far * far *) \
+         (&actor_detach_error + 4U))
 
 extern int write_message_line(char far *message);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 extern int choose_actor_direction(struct bash_actor far *actor);
+#endif
 extern int resolve_actor_attack(struct bash_actor far *actor,
                                 struct bash_actor far *target);
 extern int play_sound_effect(int effect);
-extern struct bash_record far *find_record_by_key_8(
-    struct bash_record far *records, int kind);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern void far *find_record_by_key_8(void far *records, int kind);
+#endif
 extern int random_below(int upper);
-extern int intercept_damage_with_shield(struct bash_actor far *actor,
-                                        int amount);
-extern struct bash_record far *create_word_record(
-    int value_4, int value_8, int value_9, int value_7, int value_5);
+extern int intercept_damage_with_shield();
+extern void far *create_word_record(int first, int second, int third, int fourth, int fifth);
 extern int apply_definition_effect(struct bash_actor far *actor,
                                    struct bash_record far *effect);
-extern int recycle_node_chain(struct bash_record far *effect);
-extern void far *destroy_actor(struct bash_actor far *actor);
+extern int recycle_node_chain(void far *record);
+extern void far *destroy_actor(void far *actor);
 extern int clear_screen_entries(void);
-extern int add_text_list_entry(struct bash_record far *record,
-                               char far *suffix);
-extern struct bash_record far *select_menu_list_record(
-    char far *prompt, int silent);
-extern void far *remove_actor_record(struct bash_record far *record,
-                                     void far *announce_source);
-extern int remove_owned_record(struct bash_record far *owner,
-                               struct bash_record far *record);
-extern int visit_bash_actions(struct bash_record far *record,
-                              int wanted_kind);
-extern int actor_minimum_value(struct bash_actor far *actor);
+extern int add_text_list_entry(void far *object, char far *suffix);
+extern void far *select_menu_list_record(char far *prompt, int silent);
+extern void far *remove_actor_record(void far *actor, void far *source);
+extern int detach_and_free_object_run(void far *owner, void far *record);
+extern int visit_chained_owner_actions(void far *owner, int kind);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern int actor_minimum_value(void far *actor);
+#endif
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define bash_flying ((char near *)&nd006 + 926)
+#define bash_levitated ((char near *)&nd006 + 951)
+#define bash_target_with_shield ((char near *)&nd006 + 979)
+#define bash_target ((char near *)&nd006 + 1009)
+#define bash_nothing ((char near *)&nd006 + 1022)
+#define bash_what ((char near *)&nd006 + 1038)
+#define bash_with_shield ((char near *)&nd006 + 1049)
+#define bash_ouch ((char near *)&nd006 + 1076)
+#define bash_self_death ((char near *)&nd006 + 1088)
+#define bash_explodes ((char near *)&nd006 + 1117)
+#define bash_break_lock ((char near *)&nd006 + 1143)
+#else
 static char bash_flying[] = "can't bash while flying!";
 static char bash_levitated[] = "can't bash while levitated!";
 static char bash_target_with_shield[] =
@@ -112,6 +135,7 @@ static char bash_ouch[] = "owwwwwwwch!";
 static char bash_self_death[] = "you bashed yourself to death";
 static char bash_explodes[] = "it explodes in your face!";
 static char bash_break_lock[] = "you break the lock!";
+#endif
 
 int action_b(struct bash_actor far *actor)
 {
@@ -136,12 +160,12 @@ int action_b(struct bash_actor far *actor)
     if (direction == 0)
         goto failed;
 
-    target_row = actor->row + special_shared.direction_rows[direction];
+    target_row = actor->row + bash_row_delta[direction];
     target_column =
-        actor->column + special_shared.direction_columns[direction];
+        actor->column + bash_column_delta[direction];
 
     if ((target = special_actor_lists[
-             special_shared.map[target_row][target_column].actors]) != 0) {
+             bash_map[target_row][target_column].actors]) != 0) {
         if (resolve_actor_attack(actor, target) == 0)
             goto succeeded;
         play_sound_effect(5);
@@ -173,7 +197,7 @@ int action_b(struct bash_actor far *actor)
     }
 
     selected = special_object_lists[
-        special_shared.map[target_row][target_column].objects];
+        bash_map[target_row][target_column].objects];
     if (selected == 0)
         goto nothing_to_bash;
 
@@ -244,7 +268,7 @@ object_selected:
     if (selected->durability < 0) {
         play_sound_effect(14);
         write_message_line(bash_explodes);
-        special_shared.display_map[selected->row][selected->column]
+        bash_display_map[selected->row][selected->column]
             .flags |= 1;
         remove_actor_record(selected, (void far *)1L);
     }
@@ -253,9 +277,9 @@ object_selected:
         random_below(20) < 5) {
         play_sound_effect(9);
         write_message_line(bash_break_lock);
-        remove_owned_record(selected, found);
+        detach_and_free_object_run(selected, found);
     }
-    visit_bash_actions(selected, 0x3ed);
+    visit_chained_owner_actions(selected, 0x3ed);
 
 succeeded:
     actor->action_count += actor_minimum_value(actor) / 3 + 1;
@@ -263,3 +287,10 @@ succeeded:
 action_done:
     return 1;
 }
+
+#undef special_actor_lists
+#undef special_object_lists
+#undef bash_display_map
+#undef bash_map
+#undef bash_row_delta
+#undef bash_column_delta

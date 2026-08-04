@@ -6,24 +6,32 @@ struct actor_record {
     unsigned char column;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define current_actor (*(struct actor_record far * near *)QMAJIK_ND000_ADDRESS(323))
+#define display_updates_enabled (*(int near *)QMAJIK_ND000_ADDRESS(108))
+#define panel_mode (*(int near *)QMAJIK_ND000_ADDRESS(284))
+#define panel_row (*(int near *)QMAJIK_ND000_ADDRESS(276))
+#define panel_column (*(int near *)QMAJIK_ND000_ADDRESS(278))
+#else
 struct actor_record far *current_actor;
 int display_updates_enabled;
 int panel_mode;
 int panel_row;
 int panel_column;
+#endif
 
-extern void closegraph(void);
-extern void initialize_display(void);
-extern void focus_display_on(struct actor_record far *actor);
-extern void clear_terrain_grid(void);
+extern int cleardevice();
+extern int draw_dungeon_level_heading();
+extern int process_all_stages();
+extern int clear_terrain_grid();
 extern void generate_level_map(void);
 extern int merge_source_lists(int row, int column);
-extern void display_action_message(char far *message);
-extern int clamp_panel_row(int row);
-extern int clamp_panel_column(int column);
-extern void draw_map_panel(int row, int column, int mode);
+extern int write_message_line(char far *message);
+extern int clamp_panel_column(int row);
+extern int clamp_panel_row(int column);
+extern int redraw_map_viewport();
 extern void create_level_effects(void);
-extern void update_actor_for_level(struct actor_record far *actor);
+extern void refresh_actor_view_edges();
 
 static char deep_dungeon_message[] = "you are deep in the dungeon";
 
@@ -31,25 +39,25 @@ int initialize_level(void)
 {
     register int saved_display_updates;
 
-    closegraph();
-    initialize_display();
-    focus_display_on(current_actor);
+    cleardevice();
+    draw_dungeon_level_heading();
+    process_all_stages(current_actor);
     saved_display_updates = display_updates_enabled;
     display_updates_enabled = 0;
     clear_terrain_grid();
     generate_level_map();
     merge_source_lists(0, 0);
-    initialize_display();
-    display_action_message(deep_dungeon_message);
+    draw_dungeon_level_heading();
+    write_message_line(deep_dungeon_message);
 
     panel_mode = 4;
     panel_row = current_actor->row - 12;
-    panel_row = clamp_panel_row(panel_row);
+    panel_row = clamp_panel_column(panel_row);
     panel_column = current_actor->column - 8;
-    panel_column = clamp_panel_column(panel_column);
-    draw_map_panel(panel_row, panel_column, 1);
+    panel_column = clamp_panel_row(panel_column);
+    redraw_map_viewport(panel_row, panel_column, 1);
     create_level_effects();
-    update_actor_for_level(current_actor);
+    refresh_actor_view_edges(current_actor);
     display_updates_enabled = saved_display_updates;
     return 0;
 }

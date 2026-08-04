@@ -21,10 +21,16 @@ struct corpse_name_tables {
     struct name_group groups[1];
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define corpse_name_tables (*(struct corpse_name_tables near *)((unsigned char near *)&nd004))
+#define corpse_suffix ((char near *)&nd004 + 16858)
+#else
 struct corpse_name_tables corpse_name_tables;
+#define corpse_suffix " corpse"
+#endif
 
-extern char far *far_string_copy(char far *destination, char far *source);
-extern char far *far_string_concat(char far *destination, char far *source);
+extern char far *strcpy(char far *destination, char far *source);
+extern char far *strcat(char far *destination, char far *source);
 
 struct linked_entry {
     struct linked_entry far *next;
@@ -57,11 +63,16 @@ struct kind_property {
     char unused_0f[18];
 };
 
-extern struct kind_property kind_properties[];
-extern int default_entry_value_10;
-extern int default_entry_value_0a;
-extern struct linked_entry far *allocate_linked_entry(void);
-extern void update_owner_links(struct linked_entry_owner far *owner, int mode);
+extern unsigned char type_data_tail;
+#define kind_properties \
+    ((struct kind_property far *) \
+         ((unsigned char far *)&type_data_tail - 4257U))
+#define default_entry_value_10 \
+    (*(int far *)(&type_data_tail + 572U))
+#define default_entry_value_0a \
+    (*(int far *)(&type_data_tail + 574U))
+extern struct linked_entry far *allocate_common_node(void);
+extern int select_record_mode();
 
 char far *format_corpse_name(int unused_1, int unused_2,
                              struct corpse_record far *record)
@@ -72,8 +83,8 @@ char far *format_corpse_name(int unused_1, int unused_2,
 
     variants = corpse_name_tables.groups[record->group].variants;
     name = variants[record->variant].name;
-    far_string_copy(text, name);
-    far_string_concat(text, " corpse");
+    strcpy(text, name);
+    strcat(text, corpse_suffix);
     return text;
 }
 
@@ -83,7 +94,7 @@ int add_described_entry(struct linked_entry_owner far *owner,
 {
     struct linked_entry far *entry;
 
-    entry = allocate_linked_entry();
+    entry = allocate_common_node();
     entry->kind = descriptor->kind;
     entry->value_12 = value;
     entry->value_0e = descriptor->value_04;
@@ -110,7 +121,7 @@ int add_default_entry(struct linked_entry_owner far *owner)
 {
     struct linked_entry far *entry;
 
-    entry = allocate_linked_entry();
+    entry = allocate_common_node();
     entry->kind = 0x8092;
     entry->value_12 = owner->level;
     entry->value_0e = 0x3f3;
@@ -122,6 +133,6 @@ int add_default_entry(struct linked_entry_owner far *owner)
     if (owner->head != 0)
         entry->next->previous = entry;
     owner->head = entry;
-    update_owner_links(owner, 1);
+    select_record_mode(owner, 1);
     return 0;
 }

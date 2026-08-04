@@ -26,10 +26,13 @@ struct unnamed_pack_owner {
     struct unnamed_pack_object far *pack;
 };
 
-extern struct unnamed_pack_definition far * far pack_definition_groups[];
-extern int far clear_screen_entries(void);
-extern int far add_text_list_entry(void far *object, char far *suffix);
-extern void far * far select_menu_list_record(char far *prompt, int silent);
+extern unsigned char nd003a;
+#define pack_definition_groups \
+    ((struct unnamed_pack_definition far * far *) \
+         (&nd003a + 16765U))
+extern int clear_screen_entries();
+extern int add_text_list_entry(void far *object, char far *suffix);
+extern void far *select_menu_list_record();
 
 void far *select_unnamed_pack_object(struct unnamed_pack_owner far *owner,
                                      register int filter)
@@ -61,5 +64,11 @@ skip_object:
                 object = object->next;
         }
     }
+#ifdef QMAJIK_NATIVE_DATA_MENU
+    return select_menu_list_record((char near *)&nd005 + 6168, 1);
+#else
     return select_menu_list_record("In pack", 1);
+#endif
 }
+
+#undef pack_definition_groups

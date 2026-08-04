@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor-selected action execution recovered from MAJIK.EXE. */
 
 struct action_auxiliary {
@@ -34,23 +35,36 @@ struct action_definition {
     char unused_05[0x1c];
 };
 
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#define action_definitions ((struct action_definition near *)QMAJIK_TYPE_BYTES)
+#define action_aborted_message ((char near *)9713)
+#else
 struct action_definition action_definitions[128] = { { { 0 }, 1, 0 } };
 static char action_aborted_message[] = "aborted";
+#endif
+
+#ifdef QMAJIK_TYPEDATA_INTERNAL
+#define action_destination_row (*(int near *)6625)
+#define action_destination_column (*(int near *)6627)
+#else
 int action_destination_row;
 int action_destination_column;
+#endif
 
-extern struct action_actor far *action_focus_actor;
-extern int select_action_target(struct action_actor far *actor,
-                                int far *row, int far *column);
-extern int compute_action_strength(struct action_actor far *actor,
-                                   int kind, int quality);
-extern int trace_selected_action(int far *row, int far *column,
-                                 int selected_row, int selected_column,
-                                 int strength, int action_code, int mode);
+#define action_focus_actor \
+    (*(struct action_actor far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
+extern int resolve_record_position();
+extern int total_actor_effect();
+extern int walk_visible_coordinate_line();
+#ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
+#define apply_action_item apply_bounded_area
+#else
 extern void apply_action_item(struct action_item far *item, int amount,
                               int row, int column);
-extern int action_progress_reward(struct action_actor far *actor);
-extern void show_action_message(char far *message);
+#endif
+extern int actor_minimum_value();
+extern int write_message_line(char far *message);
 
 int execute_selected_action(struct action_actor far *actor,
                             struct action_item far *item)
@@ -72,13 +86,13 @@ int execute_selected_action(struct action_actor far *actor,
     selected_column = 0;
     row_address = &selected_row;
     column_address = &selected_column;
-    if (select_action_target(actor, row_address, column_address) == 0) {
+    if (resolve_record_position(actor, row_address, column_address) == 0) {
         if (action_focus_actor == actor)
-            show_action_message(action_aborted_message);
+            write_message_line(action_aborted_message);
         return 0;
     }
 
-    score = compute_action_strength(
+    score = total_actor_effect(
         actor, 0x41b, actor->auxiliary->quality);
     strength = score * 10 + actor->skill * 5;
     strength = strength < 10 ? 10 : strength;
@@ -93,15 +107,15 @@ int execute_selected_action(struct action_actor far *actor,
     *column_address = actor_column;
 
     if (action_focus_actor != actor) {
-        if (trace_selected_action(
+        if (walk_visible_coordinate_line(
                 row_address, column_address,
                 saved_row, saved_column, strength,
                 action_code, 0) == 0)
             return 0;
     } else {
-        trace_selected_action(row_address, column_address,
-                              saved_row, saved_column, strength,
-                              action_code, 0);
+        walk_visible_coordinate_line(row_address, column_address,
+                                     saved_row, saved_column, strength,
+                                     action_code, 0);
     }
 
     actor_row = *row_address;
@@ -119,6 +133,6 @@ int execute_selected_action(struct action_actor far *actor,
     }
 
     if (action_focus_actor != actor)
-        actor->progress += action_progress_reward(actor);
+        actor->progress += actor_minimum_value(actor);
     return 1;
 }

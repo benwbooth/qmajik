@@ -36,39 +36,41 @@ struct transfer_item_definition {
     char unused_03[0x1e];
 };
 
-extern struct transfer_definition_group far transfer_definition_groups[];
-extern struct transfer_item_definition far transfer_item_definitions[];
+extern unsigned char nd004;
+#define name_group_table_base ((unsigned char far *)&nd004 + 0x3144)
+extern unsigned char type_data_tail;
+#define transfer_definition_groups \
+    ((struct transfer_definition_group far *)name_group_table_base)
+#define transfer_item_definitions \
+    ((struct transfer_item_definition far *)(&type_data_tail - 4257U))
 extern int far transfer_menu_count;
+extern unsigned char far nd005;
+#define transfer_menu_count (*(int far *)(&nd005 + 3780))
 
-extern void prepare_item_transfer(void);
-extern struct transfer_actor far *select_special_item(
-    struct transfer_actor far *actor);
-extern struct transfer_actor far *select_flagged_node(
-    struct transfer_actor far *actor);
-extern struct transfer_actor far *select_transfer_actor(char far *prompt,
-                                                        int silent);
-extern struct transfer_item far *select_transfer_item(char far *prompt,
-                                                      int silent);
-extern void prepare_transfer_item(struct transfer_item far *item,
-                                  int first, int second);
-extern void insert_transfer_item(struct transfer_item far **head,
-                                 struct transfer_item far *item, int mode);
-extern void handle_duplicate_transfer_item(struct transfer_item far *item);
-extern void transfer_diagnostic(char far *message);
+extern void far *select_special_item();
+extern void far *select_flagged_node();
 
-char transfer_first_source_missing[1] = {0};
-char transfer_source_prompt[1] = {0};
-char transfer_bad_target[1] = {0};
-char transfer_owner_missing[1] = {0};
-char transfer_owner_prompt[1] = {0};
-char transfer_item_prompt[1] = {0};
-char transfer_target_source_missing[1] = {0};
-char transfer_second_source_missing[1] = {0};
-char transfer_target_prompt[1] = {0};
-char transfer_no_owner[1] = {0};
-char transfer_same_target[1] = {0};
-char transfer_complete[1] = {0};
-char transfer_duplicate_kind[1] = {0};
+char transfer_first_source_missing[] = "no spellbook in pack";
+char transfer_source_prompt[] = "copy from which book?";
+char transfer_bad_target[] = "cannot read this spellbook!";
+#ifndef transfer_owner_missing
+char transfer_owner_missing[] = "no pages in spellbook!";
+#endif
+char transfer_owner_prompt[] = "which page?";
+#ifndef transfer_item_prompt
+char transfer_item_prompt[] = "which spell?";
+#endif
+#ifndef transfer_target_source_missing
+char transfer_target_source_missing[] = "no spellbook in pack";
+#endif
+char transfer_second_source_missing[] = "no spellbook to copy to";
+char transfer_target_prompt[] = "copy to which book?";
+#ifndef transfer_no_owner
+char transfer_no_owner[] = "none";
+#endif
+char transfer_same_target[] = "cannot copy a spell onto itself";
+char transfer_complete[] = "spell transcribed";
+char transfer_duplicate_kind[] = "cannot copy spell onto itself";
 
 int transfer_selected_item(struct transfer_actor far *actor,
                            struct transfer_item far *item)
@@ -83,81 +85,81 @@ int transfer_selected_item(struct transfer_actor far *actor,
 
     definition = transfer_definition_groups[actor->category].definitions;
     definition += actor->subtype;
-    prepare_item_transfer();
+    clear_screen_entries();
     chosen = select_special_item(actor);
     if (transfer_menu_count == 0) {
-        transfer_diagnostic(transfer_first_source_missing);
+        write_message_line(transfer_first_source_missing);
         return 0;
     }
     if (transfer_menu_count > 1)
-        chosen = select_transfer_actor(transfer_source_prompt, 0);
+        chosen = select_menu_list_record(transfer_source_prompt, 0);
     if (chosen == 0) {
-        transfer_diagnostic(transfer_no_owner);
+        write_message_line(transfer_no_owner);
         return 0;
     }
     if ((definition->flags & 8) != 0) {
         if ((chosen->flags & 0x40) == 0) {
-            transfer_diagnostic(transfer_bad_target);
+            write_message_line(transfer_bad_target);
             return 0;
         }
     } else if ((chosen->flags & 0x80) == 0) {
-        transfer_diagnostic(transfer_bad_target);
+        write_message_line(transfer_bad_target);
         return 0;
     }
 
-    prepare_item_transfer();
+    clear_screen_entries();
     source = select_flagged_node(chosen);
     if (transfer_menu_count == 0) {
-        transfer_diagnostic(transfer_owner_missing);
+        write_message_line(transfer_owner_missing);
         return 0;
     }
     if (transfer_menu_count > 1)
-        source = select_transfer_actor(transfer_owner_prompt, 0);
+        source = select_menu_list_record(transfer_owner_prompt, 0);
     if (source == 0) {
-        transfer_diagnostic(transfer_no_owner);
+        write_message_line(transfer_no_owner);
         return 0;
     }
 
-    prepare_item_transfer();
+    clear_screen_entries();
     item = source->items;
     while (item != 0) {
         if ((item->kind & 0x8000) != 0)
-            prepare_transfer_item(item, 0, 0);
+            add_text_list_entry(item, 0, 0);
         item = item->next;
     }
-    item = select_transfer_item(transfer_item_prompt, 0);
+    item = select_actor_from_menu(transfer_item_prompt, 0);
     if (item == 0) {
-        transfer_diagnostic(transfer_no_owner);
+        write_message_line(transfer_no_owner);
         return 0;
     }
 
-    prepare_item_transfer();
+    clear_screen_entries();
     target = select_special_item(actor);
     if (transfer_menu_count == 0) {
-        transfer_diagnostic(transfer_target_source_missing);
+        write_message_line(transfer_target_source_missing);
         return 0;
     }
     if (transfer_menu_count == 1) {
-        transfer_diagnostic(transfer_second_source_missing);
+        write_message_line(transfer_second_source_missing);
         return 0;
     }
-    target = select_transfer_actor(transfer_target_prompt, 0);
+    target = select_menu_list_record(transfer_target_prompt, 0);
     if (target == 0) {
-        transfer_diagnostic(transfer_no_owner);
+        write_message_line(transfer_no_owner);
         return 0;
     }
     if ((definition->flags & 8) != 0) {
         if ((target->flags & 0x40) == 0) {
-            transfer_diagnostic(transfer_bad_target);
+            write_message_line(transfer_bad_target);
             return 0;
         }
     } else if ((target->flags & 0x80) == 0) {
-        transfer_diagnostic(transfer_bad_target);
+        write_message_line(transfer_bad_target);
         return 0;
     }
 
     if (target == chosen) {
-        transfer_diagnostic(transfer_same_target);
+        write_message_line(transfer_same_target);
         return 1;
     }
 
@@ -183,11 +185,11 @@ int transfer_selected_item(struct transfer_actor far *actor,
     item->next = 0;
 
     if (insertion == 0) {
-        insert_transfer_item(&target->items, item, 0);
+        attach_generation_record(&target->items, item, 0);
     } else {
         if (insertion->kind == item->kind) {
-            transfer_diagnostic(transfer_duplicate_kind);
-            handle_duplicate_transfer_item(item);
+            write_message_line(transfer_duplicate_kind);
+            recycle_node_chain(item);
             return 1;
         }
         if (target->items == insertion)
@@ -198,6 +200,10 @@ int transfer_selected_item(struct transfer_actor far *actor,
         item->next = insertion;
         insertion->previous = item;
     }
-    transfer_diagnostic(transfer_complete);
+    write_message_line(transfer_complete);
     return 1;
 }
+
+#undef transfer_menu_count
+#undef transfer_item_definitions
+#undef transfer_definition_groups

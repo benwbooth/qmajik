@@ -19,8 +19,11 @@ struct actor_record {
     struct item_record far * far *equipment;
 };
 
-extern struct effect_record far *find_record(
-    struct effect_record far *record, int kind);
+#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
+extern void far * find_record_by_key_8();
+#else
+extern void far * find_record_by_key_8();
+#endif
 
 int count_effect_amount(struct actor_record far *actor, int kind)
 {
@@ -33,11 +36,11 @@ int count_effect_amount(struct actor_record far *actor, int kind)
 
     wanted_kind = kind;
     total = 0;
-    effect = find_record(actor->effects, wanted_kind);
+    effect = find_record_by_key_8(actor->effects, wanted_kind);
     while (effect != 0) {
         total += effect->amount;
         effect = effect->next;
-        effect = find_record(effect, wanted_kind);
+        effect = find_record_by_key_8(effect, wanted_kind);
     }
 
     if (actor->equipment != 0) {
@@ -45,11 +48,11 @@ int count_effect_amount(struct actor_record far *actor, int kind)
         for (index = 0; index < 16; ++index) {
             item = *slot;
             while (item != 0) {
-                effect = find_record(item->effects, wanted_kind);
+                effect = find_record_by_key_8(item->effects, wanted_kind);
                 while (effect != 0) {
                     total += effect->amount;
                     effect = effect->next;
-                    effect = find_record(effect, wanted_kind);
+                    effect = find_record_by_key_8(effect, wanted_kind);
                 }
                 item = item->next;
             }

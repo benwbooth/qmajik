@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* K kick action recovered from MAJIK.EXE. */
 
 struct kick_record {
@@ -60,38 +61,66 @@ struct kick_shared_state {
     struct kick_actor far *current_actor;
 };
 
-extern struct kick_shared_state special_shared;
-extern struct kick_record far * far *special_object_lists;
-extern struct kick_actor far * far *special_actor_lists;
+extern unsigned char nd000a;
+extern unsigned char actor_detach_error;
+#define kick_column_delta ((int far *)(&nd000a - 20))
+#define kick_row_delta ((int far *)(&nd000a))
+#define kick_map \
+    (*(kick_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define kick_display_map \
+    (*(kick_display_row far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 315U))
+#define kick_current_actor \
+    (*(struct kick_actor far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 323U))
+#define special_object_lists \
+    (*(struct kick_record far * far * far *)&actor_detach_error)
+#define special_actor_lists \
+    (*(struct kick_actor far * far * far *) \
+         (&actor_detach_error + 4U))
 extern char far *action_blocked_message;
+extern unsigned char far nd005;
+#define action_blocked_message (*(char far * far *)(&nd005 + 20))
 
 extern int write_message_line(char far *message);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 extern int choose_actor_direction(struct kick_actor far *actor);
 extern int resolve_actor_attack(struct kick_actor far *actor,
                                 struct kick_actor far *target);
+#endif
 extern int play_sound_effect(int effect);
 extern int random_below(int upper);
-extern void far *destroy_actor(struct kick_actor far *actor);
-extern int actor_minimum_value(struct kick_actor far *actor);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern void far *destroy_actor(void far *actor);
+extern int actor_minimum_value(void far *actor);
+#endif
 extern int clear_screen_entries(void);
-extern struct kick_record far *find_record_by_key_8(
-    struct kick_record far *records, int kind);
-extern int add_text_list_entry(struct kick_record far *record,
-                               char far *suffix);
-extern struct kick_record far *select_menu_list_record(
-    char far *prompt, int silent);
-extern int remove_movable_record(struct kick_record far *record);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern void far *find_record_by_key_8(void far *records, int kind);
+extern int add_text_list_entry(void far *object, char far *suffix);
+extern void far *select_menu_list_record(char far *prompt, int silent);
+#endif
+extern int detach_object_chain(void far *record);
 extern int position_in_bounds(int row, int column);
-extern int place_thrown_item(struct kick_actor far *actor,
-                             struct kick_record far *record,
-                             int row, int column);
-extern void far *remove_actor_record(struct kick_record far *record,
-                                     void far *announce_source);
-extern int remove_owned_record(struct kick_record far *owner,
-                               struct kick_record far *record);
-extern int visit_kick_actions(struct kick_record far *record,
-                              int wanted_kind);
+extern int create_effect406(void far *actor, void far *source, int row, int column);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern void far *remove_actor_record(void far *actor, void far *source);
+extern int detach_and_free_object_run(void far *owner, void far *record);
+#endif
+extern int visit_chained_owner_actions(void far *owner, int kind);
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define kick_flying ((char near *)&nd006 + 1163)
+#define kick_monster ((char near *)&nd006 + 1193)
+#define kick_off_balance ((char near *)&nd006 + 1214)
+#define kick_nothing ((char near *)&nd006 + 1234)
+#define kick_what ((char near *)&nd006 + 1250)
+#define kick_object ((char near *)&nd006 + 1261)
+#define kick_ouch ((char near *)&nd006 + 1274)
+#define kick_self_death ((char near *)&nd006 + 1283)
+#define kick_explodes ((char near *)&nd006 + 1117)
+#define kick_break_lock ((char near *)&nd006 + 1143)
+#else
 static char kick_flying[] = "you are flying and can't kick";
 static char kick_monster[] = "you kick the monster";
 static char kick_off_balance[] = "you are off balance";
@@ -102,6 +131,7 @@ static char kick_ouch[] = "Yoweeeee!";
 static char kick_self_death[] = "you kicked yourself to death";
 static char kick_explodes[] = "it explodes in your face!";
 static char kick_break_lock[] = "you break the lock!";
+#endif
 
 int action_k(struct kick_actor far *actor)
 {
@@ -114,7 +144,7 @@ int action_k(struct kick_actor far *actor)
     register int direction;
     register int saved_direction;
 
-    if (actor == special_shared.current_actor &&
+    if (actor == kick_current_actor &&
         (actor->state_flags & 4) != 0) {
         write_message_line(action_blocked_message);
         goto failed;
@@ -128,12 +158,12 @@ int action_k(struct kick_actor far *actor)
     saved_direction = direction;
     if (direction == 0)
         goto failed;
-    target_row = actor->row + special_shared.direction_rows[direction];
+    target_row = actor->row + kick_row_delta[direction];
     target_column =
-        actor->column + special_shared.direction_columns[direction];
+        actor->column + kick_column_delta[direction];
 
     if ((target = special_actor_lists[
-             special_shared.map[target_row][target_column].actors]) != 0) {
+             kick_map[target_row][target_column].actors]) != 0) {
         if (resolve_actor_attack(actor, target) == 0)
             goto succeeded;
         write_message_line(kick_monster);
@@ -149,7 +179,7 @@ int action_k(struct kick_actor far *actor)
     }
 
     selected = special_object_lists[
-        special_shared.map[target_row][target_column].objects];
+        kick_map[target_row][target_column].objects];
     if (selected == 0)
         goto nothing_to_kick;
 
@@ -188,16 +218,16 @@ failed:
 object_selected:
     play_sound_effect(5);
     write_message_line(kick_object);
-    remove_movable_record(selected);
+    detach_object_chain(selected);
     selected->row = (unsigned char)target_row;
     selected->column = (unsigned char)target_column;
     direction = 0;
     while (position_in_bounds(target_row, target_column) != 0) {
-        target_row += special_shared.direction_rows[saved_direction];
+        target_row += kick_row_delta[saved_direction];
         target_column +=
-            special_shared.direction_columns[saved_direction];
+            kick_column_delta[saved_direction];
     }
-    place_thrown_item(actor, selected, target_row, target_column);
+    create_effect406(actor, selected, target_row, target_column);
 
     if (random_below(20) < 3) {
         write_message_line(kick_off_balance);
@@ -217,7 +247,7 @@ object_selected:
     if (selected->durability < 0) {
         play_sound_effect(14);
         write_message_line(kick_explodes);
-        special_shared.display_map[selected->row][selected->column]
+        kick_display_map[selected->row][selected->column]
             .flags |= 1;
         remove_actor_record(selected, (void far *)1L);
         goto succeeded;
@@ -227,9 +257,9 @@ object_selected:
         random_below(20) < 5) {
         play_sound_effect(9);
         write_message_line(kick_break_lock);
-        remove_owned_record(selected, found);
+        detach_and_free_object_run(selected, found);
     }
-    visit_kick_actions(selected, 0x3ed);
+    visit_chained_owner_actions(selected, 0x3ed);
 
 succeeded:
     actor->action_count += actor_minimum_value(actor) / 3 + 1;
@@ -237,3 +267,12 @@ succeeded:
 action_done:
     return 1;
 }
+
+#undef action_blocked_message
+#undef special_actor_lists
+#undef special_object_lists
+#undef kick_current_actor
+#undef kick_display_map
+#undef kick_map
+#undef kick_row_delta
+#undef kick_column_delta

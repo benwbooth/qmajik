@@ -20,21 +20,21 @@
           "meaning": "linker-selected reference to _dispatch_shared",
           "mz_relocation": true,
           "public_offset": 16,
-          "target_name": "_dispatch_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 311,
           "meaning": "linker-selected reference to _dispatch_shared",
           "mz_relocation": false,
           "public_offset": 23,
-          "target_name": "_dispatch_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 309,
           "meaning": "linker-selected reference to _dispatch_shared",
           "mz_relocation": false,
           "public_offset": 28,
-          "target_name": "_dispatch_shared"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 13,
@@ -65,28 +65,28 @@
           "meaning": "linker-selected reference to _select_runtime_mode",
           "mz_relocation": true,
           "public_offset": 21,
-          "target_name": "_select_runtime_mode"
+          "target_name": "_play_sound_effect"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_record",
           "mz_relocation": true,
           "public_offset": 52,
-          "target_name": "_find_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 19621,
           "meaning": "linker-selected reference to _effect_handlers",
           "mz_relocation": true,
           "public_offset": 97,
-          "target_name": "_effect_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 5841,
           "meaning": "linker-selected reference to _effect_handlers",
           "mz_relocation": false,
           "public_offset": 104,
-          "target_name": "_effect_handlers"
+          "target_name": "_type_data_tail"
         },
         {
           "executable_value_le": 122553715,

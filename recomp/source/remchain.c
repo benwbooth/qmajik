@@ -46,19 +46,33 @@ struct removal_definition {
     char unused_1f[2];
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define removal_shared (*(struct removal_shared_state near *)QMAJIK_ND000_ADDRESS(0))
+#else
 struct removal_shared_state removal_shared;
-extern struct removal_definition far removal_definitions[];
-extern void start_removal_message(int channel, char near *buffer,
-                                  char far *fragment);
-extern void append_removal_message(int channel, char near *buffer,
-                                   char far *fragment);
-extern void show_removal_message(int channel, char near *buffer);
+#endif
+extern unsigned char type_data_tail;
+#define removal_definitions \
+    ((struct removal_definition far *)(&type_data_tail - 4257U))
+extern int strcpy(char far *destination, char far *source);
+extern int strcat(char far *destination, char far *source);
+extern int write_message_line(char far *text);
+#ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
+#define rebuild_removal_display mark_terrain_grid
+#else
 extern void rebuild_removal_display(void);
-extern void release_removal_chain(struct removal_node far *node);
-extern void refresh_removal_actor(struct removal_actor far *actor);
+#endif
+extern void recycle_node_chain();
+extern int process_all_stages();
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define removal_message_prefix ((char near *)QMAJIK_ND000_ADDRESS(1125))
+extern char far shared_message_buffer[];
+#define removal_message_buffer shared_message_buffer
+#else
 char removal_message_prefix[] = "you are no longer as ";
 char removal_message_buffer[157];
+#endif
 
 int remove_actor_effect_chain(struct removal_actor far *actor,
                               struct removal_node far *node)
@@ -84,12 +98,12 @@ int remove_actor_effect_chain(struct removal_actor far *actor,
                         ~removal_definitions[node->definition]
                              .actor_flag_mask;
                 if (removal_definitions[node->definition].description != 0) {
-                    start_removal_message(6, removal_message_buffer,
-                                          removal_message_prefix);
-                    append_removal_message(
-                        6, removal_message_buffer,
+                    strcpy(removal_message_buffer,
+                           removal_message_prefix);
+                    strcat(
+                        removal_message_buffer,
                         removal_definitions[node->definition].description);
-                    show_removal_message(6, removal_message_buffer);
+                    write_message_line(removal_message_buffer);
                     if ((removal_definitions[node->definition].flags &
                          0x200) != 0) {
                         actor_cursor = removal_shared.actors;
@@ -119,8 +133,8 @@ int remove_actor_effect_chain(struct removal_actor far *actor,
         actor->effects = node->next;
     node->next = 0;
     original->previous = 0;
-    release_removal_chain(original);
+    recycle_node_chain(original);
     if (actor == removal_shared.focus_actor)
-        refresh_removal_actor(actor);
+        process_all_stages(actor);
     return 0;
 }

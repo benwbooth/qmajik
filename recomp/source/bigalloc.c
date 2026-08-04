@@ -56,15 +56,13 @@ struct large_record {
     unsigned char byte_48;
 };
 
+#ifndef QMAJIK_C337_STATE_DEFINED
 struct large_record far *large_record_free_head;
 int large_record_free_count;
 int large_record_allocated_count;
-char large_record_allocation_message[] = "large record allocation failed";
-char detail_allocation_message[] = "detail allocation failed";
-
-extern void replenish_large_records(void);
-extern void far *allocate_memory(unsigned bytes);
-extern void allocation_failure(char far *message);
+#endif
+char large_record_allocation_message[] = "get_mon1";
+char detail_allocation_message[] = "get_mon2";
 
 struct large_record far *allocate_large_record(void)
 {
@@ -73,7 +71,7 @@ struct large_record far *allocate_large_record(void)
     struct large_record far *record;
 
     if (large_record_free_head == 0) {
-        replenish_large_records();
+        sweep_unreferenced_ref22();
         if (large_record_free_head == 0)
             goto allocate;
     }
@@ -86,14 +84,14 @@ struct large_record far *allocate_large_record(void)
     goto initialize;
 allocate:
     result = (struct large_record far *)
-             allocate_memory(sizeof(struct large_record));
+             allocate_from_pool(sizeof(struct large_record));
     if (result == 0) {
-        allocation_failure(large_record_allocation_message);
+        report_cell_group_failure(large_record_allocation_message);
         goto initialize;
     }
-    detail = (struct detail_28 far *)allocate_memory(sizeof(struct detail_28));
+    detail = (struct detail_28 far *)allocate_from_pool(sizeof(struct detail_28));
     if (detail == 0)
-        allocation_failure(detail_allocation_message);
+        report_cell_group_failure(detail_allocation_message);
     record = result;
     record->detail = detail;
     ++large_record_allocated_count;

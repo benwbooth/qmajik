@@ -20,21 +20,21 @@
           "meaning": "linker-selected reference to _path_start_is_valid",
           "mz_relocation": true,
           "public_offset": 36,
-          "target_name": "_path_start_is_valid"
+          "target_name": "_position_in_bounds"
         },
         {
           "executable_value_le": 888733701,
           "meaning": "linker-selected reference to _path_actor_visibility",
           "mz_relocation": true,
           "public_offset": 103,
-          "target_name": "_path_actor_visibility"
+          "target_name": "_evaluate_record_target"
         },
         {
           "executable_value_le": 565386288,
           "meaning": "linker-selected reference to _path_target_roll",
           "mz_relocation": true,
           "public_offset": 128,
-          "target_name": "_path_target_roll"
+          "target_name": "_calculate_cell_value"
         },
         {
           "executable_value_le": 4744,
@@ -149,21 +149,21 @@
           "meaning": "linker-selected reference to _path_field_lists",
           "mz_relocation": true,
           "public_offset": 496,
-          "target_name": "_path_field_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 18,
           "meaning": "linker-selected reference to _path_field_lists",
           "mz_relocation": false,
           "public_offset": 503,
-          "target_name": "_path_field_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_path_record",
           "mz_relocation": true,
           "public_offset": 525,
-          "target_name": "_find_path_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 264,
@@ -176,28 +176,28 @@
           "meaning": "linker-selected reference to _path_object_lists",
           "mz_relocation": true,
           "public_offset": 576,
-          "target_name": "_path_object_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 10,
           "meaning": "linker-selected reference to _path_object_lists",
           "mz_relocation": false,
           "public_offset": 583,
-          "target_name": "_path_object_lists"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_path_record",
           "mz_relocation": true,
           "public_offset": 614,
-          "target_name": "_find_path_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_path_record",
           "mz_relocation": true,
           "public_offset": 641,
-          "target_name": "_find_path_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 264,

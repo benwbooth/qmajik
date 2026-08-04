@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Lowercase-O adjacent-object operation recovered from MAJIK.EXE. */
 
 struct operate_record {
@@ -40,26 +41,52 @@ struct operate_shared_state {
     operate_map_row far *map;
 };
 
-extern struct operate_shared_state special_shared;
-extern struct operate_item far * far *special_object_lists;
-extern struct operate_actor far * far *glyph_actor_lists;
-extern char far message_buffer[];
+extern unsigned char nd000a;
+extern unsigned char actor_detach_error;
+extern char far shared_message_buffer[];
+#define operate_column_delta ((int far *)(&nd000a - 20))
+#define operate_row_delta ((int far *)(&nd000a))
+#define operate_map \
+    (*(operate_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define special_object_lists \
+    (*(struct operate_item far * far * far *)&actor_detach_error)
+#define glyph_actor_lists \
+    (*(struct operate_actor far * far * far *) \
+         (&actor_detach_error + 4U))
+#define message_buffer shared_message_buffer
 
-extern int write_message_line(char far *text);
+extern int write_message_line(char far *message);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 extern int choose_actor_direction(struct operate_actor far *actor);
-extern int actor_minimum_value(struct operate_actor far *actor);
+#endif
+extern int actor_minimum_value(void far *actor);
 extern int position_in_bounds(int row, int column);
-extern struct operate_record far *find_record_by_key_8(
-    struct operate_record far *records, int kind);
-extern int copy_text(char far *destination, char far *source);
-extern int append_text(char far *destination, char far *source);
-extern char far *format_item_display_name(struct operate_item far *item);
-extern int read_key(void);
+extern void far *find_record_by_key_8(void far *records, int kind);
+extern int strcpy(char far *destination, char far *source);
+extern int strcat(char far *destination, char far *source);
+extern char far *format_item_display_name(void far *item);
+extern int getch(void);
+#ifdef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern int close_special_object();
+extern int use_sparkling_fountain();
+#else
 extern int close_special_object(struct operate_actor far *actor,
                                 struct operate_item far *item);
 extern int use_sparkling_fountain(struct operate_actor far *actor,
                                   struct operate_item far *item);
+#endif
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define operate_flying ((char near *)&nd006 + 520)
+#define operate_monster ((char near *)&nd006 + 555)
+#define operate_bounds ((char near *)&nd006 + 582)
+#define operate_nothing_chosen ((char near *)&nd006 + 596)
+#define operate_close ((char near *)&nd006 + 611)
+#define operate_bad_key ((char near *)&nd006 + 621)
+#define operate_question ((char near *)&nd006 + 204)
+#define operate_open ((char near *)&nd006 + 641)
+#define operate_nothing ((char near *)&nd006 + 650)
+#else
 static char operate_flying[] = "can't operate things while flying!";
 static char operate_monster[] = "the monster is in the way!";
 static char operate_bounds[] = "out of bounds";
@@ -69,6 +96,7 @@ static char operate_bad_key[] = "please enter y or n";
 static char operate_question[] = "?";
 static char operate_open[] = "open the";
 static char operate_nothing[] = "nothing to operate";
+#endif
 
 int action_o(struct operate_actor far *actor)
 {
@@ -88,19 +116,19 @@ int action_o(struct operate_actor far *actor)
     if (key == 0)
         goto failed;
 
-    target_row = actor->row + special_shared.direction_rows[key];
+    target_row = actor->row + operate_row_delta[key];
     target_column = actor->column +
-                    special_shared.direction_columns[key];
+                    operate_column_delta[key];
 
     if (glyph_actor_lists[
-            special_shared.map[target_row][target_column].actor_list] != 0) {
+            operate_map[target_row][target_column].actor_list] != 0) {
         write_message_line(operate_monster);
         actor->action_count += actor_minimum_value(actor);
         goto succeeded;
     }
     if (position_in_bounds(target_row, target_column) != 0) {
         item = special_object_lists[
-            special_shared.map[target_row][target_column].object_list];
+            operate_map[target_row][target_column].object_list];
         if (item == 0) {
             write_message_line(operate_nothing_chosen);
             goto failed;
@@ -118,11 +146,11 @@ item_loop:
         goto next_item;
     if (find_record_by_key_8(item->records, 0x53) != 0) {
         if (single_item == 0) {
-            copy_text(message_buffer, operate_close);
-            append_text(message_buffer, format_item_display_name(item));
-            append_text(message_buffer, operate_question);
+            strcpy(message_buffer, operate_close);
+            strcat(message_buffer, format_item_display_name(item));
+            strcat(message_buffer, operate_question);
             write_message_line(message_buffer);
-            while ((key = read_key()) != 'y' && key != 'n')
+            while ((key = getch()) != 'y' && key != 'n')
                 write_message_line(operate_bad_key);
         }
         if (key == 'y' || single_item != 0) {
@@ -135,11 +163,11 @@ item_loop:
     if (find_record_by_key_8(item->records, 0x54) == 0)
         goto next_item;
     if (single_item == 0) {
-        copy_text(message_buffer, operate_open);
-        append_text(message_buffer, format_item_display_name(item));
-        append_text(message_buffer, operate_question);
+        strcpy(message_buffer, operate_open);
+        strcat(message_buffer, format_item_display_name(item));
+        strcat(message_buffer, operate_question);
         write_message_line(message_buffer);
-        while ((key = read_key()) != 'y' && key != 'n')
+        while ((key = getch()) != 'y' && key != 'n')
             write_message_line(operate_bad_key);
     }
     if (key == 'y' || single_item != 0) {
@@ -160,3 +188,10 @@ item_condition:
 failed:
     return 0;
 }
+
+#undef message_buffer
+#undef glyph_actor_lists
+#undef special_object_lists
+#undef operate_map
+#undef operate_row_delta
+#undef operate_column_delta

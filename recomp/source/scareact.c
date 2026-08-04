@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Directional fear-action creation and messaging recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -18,51 +19,51 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern int direction_from_actor(struct actor_record far *from,
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern int apply_record_delta(struct actor_record far *from,
                                 struct actor_record far *to);
-extern int random_below(int limit);
-extern void set_actor_state(struct actor_record far *actor, int state);
-extern struct source_effect far *create_actor_effect(
-    struct actor_record far *actor, int kind, int amount, int direction,
-    int event, int flags);
-extern void far *actor_at_line(int first_row, int first_column,
-                               int second_row, int second_column);
-extern void start_actor_message(char far *buffer, char far *fragment);
-extern void append_actor_message(char far *buffer, char far *fragment);
-extern void show_actor_message(char far *buffer);
-extern char far *actor_name(struct actor_record far *actor);
-extern void display_message(char far *message);
+extern int random_below();
+extern int select_record_mode();
+extern void far *create_at_head_8();
+extern long find_visible_actor();
+extern int strcpy();
+extern int strcat();
+extern int write_message_line();
+extern char far *describe_related_owner();
+extern int write_message_line();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char scare_action_message[157];
 char scare_action_prefix[] = "the ";
-char scare_action_suffix[] = " becomes afraid";
-char scare_action_self[] = "you become afraid";
+char scare_action_suffix[] = " runs away";
+char scare_action_self[] = "you are running away";
+#endif
 
 int create_directional_fear_action(struct actor_record far *actor,
                                    struct source_effect far *source)
 {
     register int direction;
 
-    direction = direction_from_actor(shared_actor_state.focus_actor, actor);
+    direction = apply_record_delta(shared_actor_state.focus_actor, actor);
     if (direction == 0) {
         do {
         } while ((direction = random_below(9)) == 5);
     }
 
-    set_actor_state(actor, 1);
-    source = create_actor_effect(actor, 0xa9, source->amount, direction,
+    select_record_mode(actor, 1);
+    source = create_at_head_8(actor, 0xa9, source->amount, direction,
                                  0x414, 0x8c);
 
     if (shared_actor_state.current_actor == actor) {
-        display_message(scare_action_self);
-    } else if (actor_at_line(shared_actor_state.current_actor->row,
+        write_message_line(scare_action_self);
+    } else if (find_visible_actor(shared_actor_state.current_actor->row,
                              shared_actor_state.current_actor->column,
                              actor->row, actor->column) != 0) {
-        start_actor_message(scare_action_message, scare_action_prefix);
-        append_actor_message(scare_action_message, actor_name(actor));
-        append_actor_message(scare_action_message, scare_action_suffix);
-        show_actor_message(scare_action_message);
+        strcpy(scare_action_message, scare_action_prefix);
+        strcat(scare_action_message, describe_related_owner(actor));
+        strcat(scare_action_message, scare_action_suffix);
+        write_message_line(scare_action_message);
     }
     return 1;
 }

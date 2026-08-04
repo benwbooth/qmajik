@@ -27,7 +27,9 @@ typedef int (far *effect_handler)(struct actor_record far *actor,
                                   struct effect_record far *effect,
                                   int value);
 
-extern effect_handler effect_handlers[];
+extern unsigned char type_data_tail;
+#define effect_handlers \
+    ((effect_handler far *)(&type_data_tail + 1584U))
 
 int total_actor_effect(struct actor_record far *actor, int kind, int value)
 {

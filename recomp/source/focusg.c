@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Three focus-actor glyph transitions recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -26,43 +27,45 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern char far message_buffer[];
+#define shared_actor_state \
+    (*(struct shared_actor_state_record near *)QMAJIK_GAME_DATA_BASE)
+extern char far shared_message_buffer[];
+#define message_buffer shared_message_buffer
 extern int random_below(int limit);
-extern int position_needs_immediate_draw(int row, int column);
-extern int actor_observes_position(struct actor_record far *actor,
+extern int position_is_in_view(int row, int column);
+extern int path_reaches_coordinate(struct actor_record far *actor,
                                    int row, int column);
-extern void start_actor_message(char far *buffer, char far *fragment);
-extern void append_actor_message(char far *buffer, char far *fragment);
-extern char far *actor_name(struct actor_record far *actor);
-extern void display_message(char far *message);
-extern int focus_actor_value(struct actor_record far *actor);
+extern int strcpy();
+extern int strcat();
+extern char far *describe_related_owner();
+extern int write_message_line();
+extern int actor_minimum_value();
 
 char focus_glyph_prefix[] = "the ";
-char focus_glyph_b_suffix[] = " changes into b";
-char focus_glyph_v_suffix[] = " changes into V";
-char focus_glyph_a_suffix[] = " changes into a";
+char focus_glyph_b_suffix[] = " turns into a bat!";
+char focus_glyph_v_suffix[] = " regains his form!";
+char focus_glyph_a_suffix[] = " turns into a wolf!";
 
 int change_focus_glyph_b(void)
 {
     if (shared_actor_state.focus_actor->glyph == 0x62 || random_below(10) < 6)
         return 0;
     shared_actor_state.focus_actor->glyph = 0x62;
-    if (position_needs_immediate_draw(shared_actor_state.focus_actor->row,
-                                      shared_actor_state.focus_actor->column) &&
-        actor_observes_position(shared_actor_state.current_actor,
+    if (position_is_in_view(shared_actor_state.focus_actor->row,
+                            shared_actor_state.focus_actor->column) &&
+        path_reaches_coordinate(shared_actor_state.current_actor,
                                 shared_actor_state.focus_actor->row,
                                 shared_actor_state.focus_actor->column)) {
-        start_actor_message(message_buffer, focus_glyph_prefix);
-        append_actor_message(message_buffer,
-                             actor_name(shared_actor_state.focus_actor));
-        append_actor_message(message_buffer, focus_glyph_b_suffix);
-        display_message(message_buffer);
+        strcpy(message_buffer, focus_glyph_prefix);
+        strcat(message_buffer,
+               describe_related_owner(shared_actor_state.focus_actor));
+        strcat(message_buffer, focus_glyph_b_suffix);
+        write_message_line(message_buffer);
     }
     shared_actor_state.display_cells[shared_actor_state.focus_actor->row]
         [shared_actor_state.focus_actor->column].flags |= 1;
     shared_actor_state.focus_actor->accumulated_value +=
-        focus_actor_value(shared_actor_state.focus_actor);
+        actor_minimum_value(shared_actor_state.focus_actor);
     return 1;
 }
 
@@ -71,21 +74,21 @@ int change_focus_glyph_v(void)
     if (shared_actor_state.focus_actor->glyph == 0x56 || random_below(10) < 6)
         return 0;
     shared_actor_state.focus_actor->glyph = 0x56;
-    if (position_needs_immediate_draw(shared_actor_state.focus_actor->row,
-                                      shared_actor_state.focus_actor->column) &&
-        actor_observes_position(shared_actor_state.current_actor,
+    if (position_is_in_view(shared_actor_state.focus_actor->row,
+                            shared_actor_state.focus_actor->column) &&
+        path_reaches_coordinate(shared_actor_state.current_actor,
                                 shared_actor_state.focus_actor->row,
                                 shared_actor_state.focus_actor->column)) {
-        start_actor_message(message_buffer, focus_glyph_prefix);
-        append_actor_message(message_buffer,
-                             actor_name(shared_actor_state.focus_actor));
-        append_actor_message(message_buffer, focus_glyph_v_suffix);
-        display_message(message_buffer);
+        strcpy(message_buffer, focus_glyph_prefix);
+        strcat(message_buffer,
+               describe_related_owner(shared_actor_state.focus_actor));
+        strcat(message_buffer, focus_glyph_v_suffix);
+        write_message_line(message_buffer);
     }
     shared_actor_state.display_cells[shared_actor_state.focus_actor->row]
         [shared_actor_state.focus_actor->column].flags |= 1;
     shared_actor_state.focus_actor->accumulated_value +=
-        focus_actor_value(shared_actor_state.focus_actor);
+        actor_minimum_value(shared_actor_state.focus_actor);
     return 1;
 }
 
@@ -94,20 +97,20 @@ int change_focus_glyph_a(void)
     if (shared_actor_state.focus_actor->glyph == 0x61 || random_below(10) < 6)
         return 0;
     shared_actor_state.focus_actor->glyph = 0x61;
-    if (position_needs_immediate_draw(shared_actor_state.focus_actor->row,
-                                      shared_actor_state.focus_actor->column) &&
-        actor_observes_position(shared_actor_state.current_actor,
+    if (position_is_in_view(shared_actor_state.focus_actor->row,
+                            shared_actor_state.focus_actor->column) &&
+        path_reaches_coordinate(shared_actor_state.current_actor,
                                 shared_actor_state.focus_actor->row,
                                 shared_actor_state.focus_actor->column)) {
-        start_actor_message(message_buffer, focus_glyph_prefix);
-        append_actor_message(message_buffer,
-                             actor_name(shared_actor_state.focus_actor));
-        append_actor_message(message_buffer, focus_glyph_a_suffix);
-        display_message(message_buffer);
+        strcpy(message_buffer, focus_glyph_prefix);
+        strcat(message_buffer,
+               describe_related_owner(shared_actor_state.focus_actor));
+        strcat(message_buffer, focus_glyph_a_suffix);
+        write_message_line(message_buffer);
     }
     shared_actor_state.display_cells[shared_actor_state.focus_actor->row]
         [shared_actor_state.focus_actor->column].flags |= 1;
     shared_actor_state.focus_actor->accumulated_value +=
-        focus_actor_value(shared_actor_state.focus_actor);
+        actor_minimum_value(shared_actor_state.focus_actor);
     return 1;
 }

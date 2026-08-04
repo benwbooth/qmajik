@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Three-stage actor resource restoration recovered from MAJIK.EXE. */
 
 struct actor_resources {
@@ -28,15 +29,17 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern void far *find_record(void far *records, int kind);
-extern void remove_actor_effect(struct actor_record far *actor,
-                                void far *effect);
-extern void display_message(char far *message);
+#define shared_actor_state \
+    (*(struct shared_actor_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern void far *find_record_by_key_8();
+extern int remove_actor_effect_chain();
+extern int write_message_line();
 
-char restore_first_message[] = "one condition improves";
-char restore_second_message[] = "another condition improves";
-char restore_third_message[] = "a final condition improves";
+#ifndef QMAJIK_NATIVE_DATA_STAT
+char restore_first_message[] = "you are faster";
+char restore_second_message[] = "you are stronger";
+char restore_third_message[] = "you are nimbler";
+#endif
 
 int restore_actor_resources(struct actor_record far *actor,
                             struct source_effect far *source)
@@ -44,8 +47,8 @@ int restore_actor_resources(struct actor_record far *actor,
     void far *effect;
     register int remaining;
 
-    if ((effect = find_record(actor->effects, 0x86)) != 0)
-        remove_actor_effect(actor, effect);
+    if ((effect = find_record_by_key_8(actor->effects, 0x86)) != 0)
+        remove_actor_effect_chain(actor, effect);
 
     remaining = source->amount / 10 + 1;
     while (remaining != 0 &&
@@ -54,7 +57,7 @@ int restore_actor_resources(struct actor_record far *actor,
         actor->resources->current_first--;
         remaining--;
         if (shared_actor_state.current_actor == actor)
-            display_message(restore_first_message);
+            write_message_line(restore_first_message);
     }
 
     while (remaining != 0 &&
@@ -63,7 +66,7 @@ int restore_actor_resources(struct actor_record far *actor,
         actor->resources->current_second++;
         remaining--;
         if (shared_actor_state.current_actor == actor)
-            display_message(restore_second_message);
+            write_message_line(restore_second_message);
     }
 
     while (remaining != 0 &&
@@ -72,7 +75,7 @@ int restore_actor_resources(struct actor_record far *actor,
         actor->resources->current_third++;
         remaining--;
         if (shared_actor_state.current_actor == actor)
-            display_message(restore_third_message);
+            write_message_line(restore_third_message);
     }
     return 0;
 }

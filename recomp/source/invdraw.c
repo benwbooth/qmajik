@@ -26,12 +26,22 @@ struct inventory_actor {
     struct item_record far * far *slots;
 };
 
-extern struct item_type far * far item_type_groups[];
+extern unsigned char nd003a;
+#define item_type_groups \
+    ((struct item_type far * far *)(&nd003a + 16765U))
+#ifndef QMAJIK_MENU_TRANSLATION_UNIT
 extern void draw_inventory_item(struct item_record far *item,
                                 void far *position);
+#endif
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define inventory_slot_positions \
+    (*(void far * near (*)[16])((unsigned char near *)&nd005 + 114))
+#define nested_inventory_position ((char near *)&nd005 + 6296)
+#else
 void far *inventory_slot_positions[16];
-char nested_inventory_position[1];
+char nested_inventory_position[] = " pin";
+#endif
 
 int draw_actor_inventory(struct inventory_actor far *actor,
                          unsigned int display_mask)
@@ -76,3 +86,5 @@ int draw_actor_inventory(struct inventory_actor far *actor,
     }
     return 0;
 }
+
+#undef item_type_groups

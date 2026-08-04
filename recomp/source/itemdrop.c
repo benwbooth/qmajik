@@ -22,12 +22,15 @@ struct item_definition {
     char unused_05[6];
 };
 
+#ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
+#define definition_groups \
+    ((struct item_definition far * far *)(&nd003a + 16765U))
+#else
 extern struct item_definition far *definition_groups[];
+#endif
+#ifndef QMAJIK_MESSAGE_BUFFER_DECLARED
 extern char far message_buffer[];
-extern void format_message(char far *destination, char far *format, ...);
-extern void display_message(char far *message);
-extern void release_inventory_node(struct inventory_node far *node,
-                                   int zero);
+#endif
 
 static char inventory_status_format[] = "A %s in your pack is %s";
 
@@ -44,12 +47,16 @@ int unlink_inventory_node(struct inventory_owner far *owner,
 
     node->previous = 0;
     node->next = 0;
-    format_message(message_buffer, inventory_status_format,
-                   definition_groups[node->group][node->type].name,
-                   status_text);
-    display_message(message_buffer);
+    sprintf(message_buffer, inventory_status_format,
+            definition_groups[node->group][node->type].name,
+            status_text);
+    write_message_line(message_buffer);
     node->row = 0;
     node->column = 0;
-    release_inventory_node(node, 0);
+    remove_actor_record(node, 0);
     return 0;
 }
+
+#ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
+#undef definition_groups
+#endif

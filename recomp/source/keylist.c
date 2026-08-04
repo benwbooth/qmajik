@@ -8,9 +8,6 @@ struct keyed_link {
     void far *key_22;
 };
 
-extern int unlink_node_from_tail_order(struct keyed_link far * far *head,
-                                       struct keyed_link far *record);
-
 struct keyed_link far *take_node_by_key_22(
     struct keyed_link far * far *head, void far *key)
 {

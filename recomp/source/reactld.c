@@ -1,27 +1,39 @@
 /* Reaction-message resource loading recovered from MAJIK.EXE. */
 
-extern char far message_buffer[];
-extern void format_message(char far *destination, char far *format, ...);
-extern void append_actor_message(char far *buffer, char far *fragment);
-extern char far *describe_reaction(void);
-extern int reaction_is_alternate(char far *first, char far *second);
-extern int open_message_resource(char far *name, unsigned int mode);
-extern unsigned int message_resource_size(int handle);
-extern void far *allocate_block(unsigned long bytes);
-extern void read_message_resource(int handle, void far *buffer,
-                                  unsigned int bytes);
-extern void consume_message_resource(void far *context, void far *buffer,
-                                     int mode);
-extern void close_message_resource(int handle);
-extern void release_block(void far *block);
+extern char far shared_message_buffer[];
+extern int sprintf(char far *destination, char far *format, ...);
+extern int strcat(char far *buffer, char far *fragment);
+extern char far *getdrivername(void);
+extern int text_different(char far *first, char far *second);
+extern int open();
+extern unsigned int filelength(int handle);
+extern void far *farmalloc(long bytes);
+extern int read();
+/* The original call is ABI-compatible with BGI's five-word argument list. */
+extern void putimage();
+extern int close(int handle);
+extern void farfree(void far *block);
 
-char reaction_format[] = "the %s flinches away from the %s";
-char reaction_description[] = "reaction";
-char reaction_first[] = " first";
-char reaction_second[] = " second";
-char reaction_third[] = " third";
-char reaction_other[] = " other";
+char reaction_format[] = "%s.";
+#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
+extern char near splash_hercules[];
+extern char near first_resource_name[];
+extern char near third_resource_name[];
+extern int near display_mode;
+#define reaction_description splash_hercules
+char reaction_first[] = "hrc";
+#define reaction_second third_resource_name
+#define reaction_third first_resource_name
+char reaction_other[] = "cgb";
+#define reaction_message_variant display_mode
+#else
+char reaction_description[] = "HERC";
+char reaction_first[] = "hrc";
+char reaction_second[] = "ega";
+char reaction_third[] = "cga";
+char reaction_other[] = "cgb";
 int reaction_message_variant;
+#endif
 
 int load_reaction_resource(void far *actor, void far *context)
 {
@@ -29,26 +41,25 @@ int load_reaction_resource(void far *actor, void far *context)
     register int handle;
     register unsigned int size;
 
-    format_message(message_buffer, reaction_format, actor);
+    sprintf(shared_message_buffer, reaction_format, actor);
     if (reaction_message_variant == 1) {
-        if (!reaction_is_alternate(describe_reaction(),
-                                   reaction_description))
-            append_actor_message(message_buffer, reaction_first);
+        if (!text_different(getdrivername(), reaction_description))
+            strcat(shared_message_buffer, reaction_first);
         else
-            append_actor_message(message_buffer, reaction_second);
+            strcat(shared_message_buffer, reaction_second);
     } else if (reaction_message_variant == 2) {
-        append_actor_message(message_buffer, reaction_third);
+        strcat(shared_message_buffer, reaction_third);
     } else {
-        append_actor_message(message_buffer, reaction_other);
+        strcat(shared_message_buffer, reaction_other);
     }
 
-    if ((handle = open_message_resource(message_buffer, 0x8004)) != -1) {
-        size = message_resource_size(handle);
-        if ((data = allocate_block(size)) != 0) {
-            read_message_resource(handle, data, size);
-            consume_message_resource(context, data, 0);
-            close_message_resource(handle);
-            release_block(data);
+    if ((handle = open(shared_message_buffer, 0x8004)) != -1) {
+        size = filelength(handle);
+        if ((data = farmalloc((unsigned long)size)) != 0) {
+            read(handle, data, size);
+            putimage(context, data, 0);
+            close(handle);
+            farfree(data);
         }
     }
     return 0;

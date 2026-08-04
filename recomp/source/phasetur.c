@@ -40,24 +40,34 @@ struct phase_actor {
 
 typedef int (far *phase_handler)();
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define phase_active_actor (*(struct phase_actor far * near *)QMAJIK_ND000_ADDRESS(309))
+#define phase_actor_list (*(struct phase_actor far * near *)QMAJIK_ND000_ADDRESS(319))
+#define phase_focus_actor (*(struct phase_actor far * near *)QMAJIK_ND000_ADDRESS(323))
+#else
 struct phase_actor far *phase_active_actor;
 struct phase_actor far *phase_actor_list;
 struct phase_actor far *phase_focus_actor;
-extern phase_handler far phase_handlers[];
+#endif
+extern unsigned char type_data_tail;
+#define phase_handlers \
+    ((phase_handler far *)(&type_data_tail + 1584U))
 
 extern int random_below(int upper);
 extern void draw_hit_points(struct phase_actor far *actor);
 extern void draw_mana(struct phase_actor far *actor);
-extern struct phase_record far *find_record_by_key_14(
-    struct phase_record far *record, int key);
-extern int remove_actor_effect_chain(struct phase_actor far *actor,
-                                     struct phase_record far *record);
-extern int run_player_turn(struct phase_actor far *actor);
-extern int prepare_actor_state(struct phase_actor far *actor);
+extern void far *find_record_by_key_14();
+extern int remove_actor_effect_chain();
+extern int player_input_loop();
+extern int prepare_actor_state();
 extern int write_message_line(char far *message);
-extern int actor_minimum_value(struct phase_actor far *actor);
+extern int actor_minimum_value();
 
-char phase_progress_message[1] = {0};
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define phase_progress_message ((char near *)QMAJIK_ND000_ADDRESS(365))
+#else
+char phase_progress_message[] = "monclock not incd";
+#endif
 
 int run_phase_turns(int phase)
 {
@@ -98,7 +108,7 @@ int run_phase_turns(int phase)
         }
 
         focus_hit_points = phase_focus_actor->stats->hit_points;
-        if ((record = find_record_by_key_14(
+        if ((record = (struct phase_record far *)find_record_by_key_14(
                  actor->records, 0x3fe)) != 0) {
             do {
                 next = record;
@@ -112,12 +122,12 @@ int run_phase_turns(int phase)
                     break;
                 if (handler_result != 0 && record->flags != 0x80)
                     remove_actor_effect_chain(actor, record);
-                record = find_record_by_key_14(next, 0x3fe);
+                record = (struct phase_record far *)find_record_by_key_14(next, 0x3fe);
             } while (record != 0);
         }
 
         if (handler_result == 0) {
-            if ((record = find_record_by_key_14(
+            if ((record = (struct phase_record far *)find_record_by_key_14(
                      actor->records, 0x414)) == 0) {
                 if ((actor->flags & 4) != 0) {
                     if (actor->action != 0)
@@ -127,7 +137,7 @@ int run_phase_turns(int phase)
                 } else {
                     if (actor != phase_focus_actor)
                         goto creature_turn;
-                    player_result = run_player_turn(actor);
+                    player_result = player_input_loop(actor);
 actor_turn_complete:
                     if (phase_focus_actor->stats->hit_points !=
                         focus_hit_points) {
@@ -154,7 +164,7 @@ record_loop:
                         (handler_result = phase_handlers[record->handler](
                              actor, record)) != 0)
                         goto action_complete;
-                    record = find_record_by_key_14(next, 0x414);
+                    record = (struct phase_record far *)find_record_by_key_14(next, 0x414);
                     if (record == 0)
                         goto action_complete;
 record_condition:

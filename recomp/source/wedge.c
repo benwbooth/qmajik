@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Directional map-wedge painting recovered from MAJIK.EXE. */
 
 struct wedge_cell {
@@ -17,12 +18,17 @@ struct wedge_world_state {
     int paint_value;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_MAP
+#define wedge_direction_order (*(int near (*)[10])((unsigned char near *)&nd001))
+#else
 int wedge_direction_order[10] = {0, 2, 3, 6, 1, 5, 9, 4, 7, 8};
+#endif
 
-extern struct wedge_world_state wedge_world;
+#define wedge_world \
+    (*(struct wedge_world_state far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below(int limit);
-extern int wedge_position_is_valid(int row, int column);
-extern void paint_wedge_cell(int row, int column, int value);
+extern int position_in_bounds(int row, int column);
+extern int mark_cell_six();
 
 int paint_directional_wedge(int row, int column, int direction, int size)
 {
@@ -51,11 +57,11 @@ int paint_directional_wedge(int row, int column, int direction, int size)
     }
     direction_index = wedge_direction_order[direction];
 
-    if (wedge_position_is_valid(row, column) != 0) {
+    if (position_in_bounds(row, column) != 0) {
         if (wedge_world.cells[row][column].kind == 2)
             found_special = 1;
         if (wedge_world.cells[row][column].kind != 2)
-            paint_wedge_cell(row, column, wedge_world.paint_value);
+            mark_cell_six(row, column, wedge_world.paint_value);
     }
 
     outer_step = 0;
@@ -65,11 +71,11 @@ int paint_directional_wedge(int row, int column, int direction, int size)
         scan_column =
             wedge_world.column_steps[direction_index] + current_column;
         while ((remaining -= 2) > 0) {
-            if (wedge_position_is_valid(scan_row, scan_column) != 0) {
+            if (position_in_bounds(scan_row, scan_column) != 0) {
                 if (wedge_world.cells[scan_row][scan_column].kind == 2)
                     found_special = 1;
                 if (wedge_world.cells[scan_row][scan_column].kind != 2)
-                    paint_wedge_cell(scan_row, scan_column,
+                    mark_cell_six(scan_row, scan_column,
                                      wedge_world.paint_value);
             }
             scan_row = wedge_world.row_steps[direction_index] + scan_row;
@@ -78,7 +84,7 @@ int paint_directional_wedge(int row, int column, int direction, int size)
         }
         current_row = wedge_world.row_steps[direction] + current_row;
         current_column = wedge_world.column_steps[direction] + current_column;
-        if (wedge_position_is_valid(current_row, current_column) == 0)
+        if (position_in_bounds(current_row, current_column) == 0)
             break;
         outer_step++;
     }

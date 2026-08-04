@@ -6,10 +6,11 @@ struct gapdir_actor {
     unsigned char column;
 };
 
+#ifndef QMAJIK_DIRECTION_TRANSLATION_UNIT
 int direction_columns[10];
 int direction_rows[10];
-
 extern int far direction_from_delta(int row_delta, int column_delta);
+#endif
 extern int far cell_accepts_object();
 extern int far rand(void);
 

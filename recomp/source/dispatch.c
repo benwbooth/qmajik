@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Linked effect-handler dispatch recovered from MAJIK.EXE. */
 
 struct effect_record {
@@ -31,17 +32,30 @@ typedef int (far *effect_handler)(int first, int second,
                                   struct effect_record far *effect,
                                   int value);
 
-extern effect_handler effect_handlers[];
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
+extern unsigned char type_data_tail;
+#define effect_handlers \
+    ((effect_handler far *)(&type_data_tail + 1584U))
+#endif
 typedef int (far *kind_handler)(void far *context,
                                 struct kind_node far *node);
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+#ifdef QMAJIK_TYPEDATA_EXTERNAL
+#include "typeview.h"
+#define kind_descriptors ((struct kind_descriptor near *)QMAJIK_TYPE_BYTES)
+#define kind_handlers ((kind_handler near *)(QMAJIK_TYPE_BYTES + 5841))
+#else
 struct kind_descriptor kind_descriptors[1];
 kind_handler kind_handlers[1];
-extern struct dispatch_shared_state dispatch_shared;
-extern void select_runtime_mode(int mode);
-extern struct effect_record far *find_record(
-    struct effect_record far *record, int kind);
+#endif
+#endif
+#define dispatch_shared \
+    (*(struct dispatch_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern int play_sound_effect(int mode);
+extern void far *find_record_by_key_8();
 extern int random_below(int limit);
 
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int dispatch_kind_descriptor(void far *unused,
                              struct kind_node far *node)
 {
@@ -49,7 +63,9 @@ int dispatch_kind_descriptor(void far *unused,
         dispatch_shared.context, node);
     return 1;
 }
+#endif
 
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 int dispatch_linked_effects(int first, int second,
                             struct effect_owner far *owner, int value)
 {
@@ -57,10 +73,10 @@ int dispatch_linked_effects(int first, int second,
     register int result;
 
     result = value;
-    select_runtime_mode(4);
+    play_sound_effect(4);
     effect = owner->effects;
     while (effect != 0) {
-        effect = find_record(effect, 0x408);
+        effect = find_record_by_key_8(effect, 0x408);
         if (effect == 0)
             break;
         if (effect->handler != 0)
@@ -71,3 +87,4 @@ int dispatch_linked_effects(int first, int second,
     }
     return 3 - random_below(2) + result;
 }
+#endif

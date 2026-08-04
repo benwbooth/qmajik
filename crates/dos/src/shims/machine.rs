@@ -217,6 +217,25 @@ pub trait Machine {
     /// graphics driver keeps everything there and would read rubbish without it.
     fn call_through(&mut self, target: Ref, data: Ref);
 
+    /// Call the graphics driver on a caller-supplied alternate stack.
+    ///
+    /// Flood fill is the one GRAPH wrapper that does this. Before the far call
+    /// it switches to `stack`, pushes the old SP and SS, and after the driver
+    /// returns restores both. `frame_bytes` accounts for words the original
+    /// wrapper had already saved below the hook-visible SP.
+    ///
+    /// The abandoned stack words retain `return_site`; they are observable
+    /// memory after the call, so they cannot be replaced by an emulator-only
+    /// return sentinel.
+    fn call_through_on_stack(
+        &mut self,
+        target: Ref,
+        data: Ref,
+        stack: Ref,
+        frame_bytes: u16,
+        return_site: Ref,
+    );
+
     /// Put a reference where the graphics driver expects a buffer.
     ///
     /// The driver takes one in a fixed register pair, which is the one place a
@@ -331,6 +350,14 @@ pub trait Machine {
     /// shadow check has to know to watch for the far exit as well as the
     /// near return, and the list is what tells it.
     fn exit_driver_frame(&mut self);
+
+    /// End the DOS process with the low byte of `code`.
+    ///
+    /// A port must be able to express a callee such as Turbo C's `exit`
+    /// without returning through a stack frame the original never returned
+    /// through. This is process control, not a simulated interrupt, so callers
+    /// do not need to know which DOS service implemented it.
+    fn terminate(&mut self, code: u16);
 
     /// Somewhere to build a temporary, valid until the port returns.
     ///

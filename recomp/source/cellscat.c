@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Randomized terrain-cell scatter recovered from MAJIK.EXE. */
 
 struct scatter_map_cell {
@@ -17,11 +18,12 @@ struct scatter_shared_state {
     int feature_level;
 };
 
-extern struct scatter_shared_state scatter_shared;
+#define scatter_shared \
+    (*(struct scatter_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern int __abs__(int value);
 extern int random_scatter_below(int limit);
-extern int scatter_position_in_bounds(int row, int column);
-extern void mark_scatter_cell(int row, int column, int level);
+extern int position_in_bounds(int row, int column);
+extern int mark_cell_six();
 
 int scatter_cells_around(int center_row, int center_column)
 {
@@ -59,12 +61,12 @@ int scatter_cells_around(int center_row, int center_column)
                         .map[row_delta + center_row]
                             [column_delta + center_column]
                         .terrain_kind != 2)
-                    mark_scatter_cell(row_delta + center_row,
+                    mark_cell_six(row_delta + center_row,
                                       column_delta + center_column,
                                       scatter_shared.feature_level);
             }
 
-            if (scatter_position_in_bounds(row_delta + center_row,
+            if (position_in_bounds(row_delta + center_row,
                                            column_delta + center_column) == 0)
                 continue;
 
@@ -79,7 +81,7 @@ int scatter_cells_around(int center_row, int center_column)
                             .map[row_delta + center_row]
                                 [column_delta + center_column]
                             .terrain_kind != 2)
-                        mark_scatter_cell(row_delta + center_row,
+                        mark_cell_six(row_delta + center_row,
                                           column_delta + center_column,
                                           scatter_shared.feature_level);
                 }
@@ -93,7 +95,7 @@ int scatter_cells_around(int center_row, int center_column)
                         .map[row_delta + center_row]
                             [column_delta + center_column]
                         .terrain_kind != 2)
-                    mark_scatter_cell(row_delta + center_row,
+                    mark_cell_six(row_delta + center_row,
                                       column_delta + center_column,
                                       scatter_shared.feature_level);
             }
@@ -104,7 +106,7 @@ int scatter_cells_around(int center_row, int center_column)
                     do {
                         direction = random_scatter_below(9);
                     } while (direction == 5);
-                    while (scatter_position_in_bounds(
+                    while (position_in_bounds(
                                center_row + row_delta +
                                    scatter_shared.row_delta[direction],
                                center_column + column_delta +
@@ -114,7 +116,7 @@ int scatter_cells_around(int center_row, int center_column)
                             direction = random_scatter_below(9);
                         } while (direction == 5);
                     }
-                    mark_scatter_cell(
+                    mark_cell_six(
                         center_row + row_delta +
                             scatter_shared.row_delta[direction],
                         center_column + column_delta +

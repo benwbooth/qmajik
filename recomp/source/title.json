@@ -21,7 +21,7 @@
           "meaning": "linker-selected reference to _clear_graphics_screen",
           "mz_relocation": true,
           "public_offset": 10,
-          "target_name": "_clear_graphics_screen"
+          "target_name": "_cleardevice"
         },
         {
           "executable_value_le": 225693,
@@ -47,7 +47,7 @@
           "meaning": "linker-selected reference to _position_graphics_cursor",
           "mz_relocation": true,
           "public_offset": 32,
-          "target_name": "_position_graphics_cursor"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 3217,
@@ -85,7 +85,7 @@
           "meaning": "linker-selected reference to _position_graphics_cursor",
           "mz_relocation": true,
           "public_offset": 68,
-          "target_name": "_position_graphics_cursor"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 3233,
@@ -123,7 +123,7 @@
           "meaning": "linker-selected reference to _position_graphics_cursor",
           "mz_relocation": true,
           "public_offset": 104,
-          "target_name": "_position_graphics_cursor"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 3253,
@@ -161,7 +161,7 @@
           "meaning": "linker-selected reference to _position_graphics_cursor",
           "mz_relocation": true,
           "public_offset": 140,
-          "target_name": "_position_graphics_cursor"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 3285,
@@ -199,7 +199,7 @@
           "meaning": "linker-selected reference to _position_graphics_cursor",
           "mz_relocation": true,
           "public_offset": 176,
-          "target_name": "_position_graphics_cursor"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 3307,
@@ -237,7 +237,7 @@
           "meaning": "linker-selected reference to _position_graphics_cursor",
           "mz_relocation": true,
           "public_offset": 212,
-          "target_name": "_position_graphics_cursor"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 3325,
@@ -275,7 +275,7 @@
           "meaning": "linker-selected reference to _position_graphics_cursor",
           "mz_relocation": true,
           "public_offset": 248,
-          "target_name": "_position_graphics_cursor"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 3342,
@@ -313,7 +313,7 @@
           "meaning": "linker-selected reference to _position_graphics_cursor",
           "mz_relocation": true,
           "public_offset": 284,
-          "target_name": "_position_graphics_cursor"
+          "target_name": "_moveto"
         },
         {
           "executable_value_le": 3356,
@@ -339,21 +339,21 @@
           "meaning": "linker-selected reference to _service_title_wait",
           "mz_relocation": true,
           "public_offset": 313,
-          "target_name": "_service_title_wait"
+          "target_name": "_play_sound_effect"
         },
         {
           "executable_value_le": 1071513615,
           "meaning": "linker-selected reference to _title_key_ready",
           "mz_relocation": true,
           "public_offset": 323,
-          "target_name": "_title_key_ready"
+          "target_name": "_bioskey"
         },
         {
           "executable_value_le": 69021972,
           "meaning": "linker-selected reference to _finish_title_screen",
           "mz_relocation": true,
           "public_offset": 333,
-          "target_name": "_finish_title_screen"
+          "target_name": "_read_key_code"
         }
       ],
       "image_offset": 226115,

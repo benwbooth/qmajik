@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Weapon-impact and equipment-damage resolution recovered from MAJIK.EXE. */
 
 struct weapon_stats {
@@ -33,30 +34,31 @@ struct weapon_shared_state {
     struct weapon_actor far *focus_actor;
 };
 
-extern struct weapon_shared_state weapon_shared;
-extern char far weapon_message_buffer[];
-extern int weapon_random(int limit);
-extern void set_weapon_mode(int mode);
-extern void show_weapon_message(char far *message);
-extern void copy_weapon_text(char far *destination, char far *source);
-extern void append_weapon_text(char far *destination, char far *source);
-extern char far *weapon_item_name(struct weapon_item far *item);
-extern void remove_broken_weapon_item(struct weapon_actor far *actor,
-                                      struct weapon_item far *item,
-                                      char far *reason);
-extern void far *weapon_line_target(int first_row, int first_column,
-                                    int second_row, int second_column);
-extern char far *weapon_actor_name(struct weapon_actor far *actor);
-extern int weapon_resistance(struct weapon_actor far *actor, int kind);
-extern void kill_weapon_actor(struct weapon_actor far *actor);
+#define weapon_shared \
+    (*(struct weapon_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern char far shared_message_buffer[];
+#define weapon_message_buffer shared_message_buffer
+extern int random_below();
+extern int play_sound_effect();
+extern int write_message_line();
+extern int strcpy();
+extern int strcat();
+extern char far * format_item_display_name();
+extern int unlink_inventory_node();
+extern long find_visible_actor();
+extern char far * describe_related_owner();
+extern int count_effect_amount();
+extern void far * destroy_actor();
 
-static char focus_hit_message[] = "focus hit";
-static char focus_glance_message[] = "focus glance";
-static char item_damage_prefix[] = "item damage ";
-static char item_damage_suffix[] = " damaged";
-static char broken_item_reason[] = "broken";
-static char remote_hit_prefix[] = "remote hit ";
-static char remote_hit_suffix[] = " struck";
+static char focus_hit_message[] = "the acid burns you";
+static char focus_glance_message[] = "you are surrounded by acid";
+static char item_damage_prefix[] = "the";
+static char item_damage_suffix[] = " in your pack corrodes!";
+static char broken_item_reason[] = "crumbled";
+#ifndef remote_hit_prefix
+static char remote_hit_prefix[] = "the ";
+#endif
+static char remote_hit_suffix[] = " is burned by acid";
 
 int resolve_weapon_impact(struct weapon_actor far *actor,
                           struct weapon_effect far *effect)
@@ -69,31 +71,31 @@ int resolve_weapon_impact(struct weapon_actor far *actor,
         return 1;
     if (effect->kind == 0x80)
         return 1;
-    if (weapon_random(4) - 1 == 0)
+    if (random_below(4) - 1 == 0)
         return 0;
 
     damage = effect->strength;
     if (weapon_shared.focus_actor == actor) {
-        set_weapon_mode(0x13);
-        if (weapon_random(10) < 6)
-            show_weapon_message(focus_hit_message);
+        play_sound_effect(0x13);
+        if (random_below(10) < 6)
+            write_message_line(focus_hit_message);
         else
-            show_weapon_message(focus_glance_message);
+            write_message_line(focus_glance_message);
 
-        if (weapon_random(100) < effect->strength) {
+        if (random_below(100) < effect->strength) {
             item = actor->items;
             while (item != 0) {
-                if (weapon_random(100) < 34) {
+                if (random_below(100) < 34) {
                     item->amount = item->amount - 1;
-                    copy_weapon_text(weapon_message_buffer,
+                    strcpy(weapon_message_buffer,
                                      item_damage_prefix);
-                    append_weapon_text(weapon_message_buffer,
-                                       weapon_item_name(item));
-                    append_weapon_text(weapon_message_buffer,
+                    strcat(weapon_message_buffer,
+                                       format_item_display_name(item));
+                    strcat(weapon_message_buffer,
                                        item_damage_suffix);
-                    show_weapon_message(weapon_message_buffer);
+                    write_message_line(weapon_message_buffer);
                     if (item->amount <= 0) {
-                        remove_broken_weapon_item(actor, item,
+                        unlink_inventory_node(actor, item,
                                                   broken_item_reason);
                         break;
                     }
@@ -102,20 +104,20 @@ int resolve_weapon_impact(struct weapon_actor far *actor,
             }
         }
     }
-    else if (weapon_random(10) < 6) {
-        if (weapon_line_target(weapon_shared.focus_actor->row,
+    else if (random_below(10) < 6) {
+        if (find_visible_actor(weapon_shared.focus_actor->row,
                                weapon_shared.focus_actor->column,
                                actor->row, actor->column) != 0) {
-            copy_weapon_text(weapon_message_buffer, remote_hit_prefix);
-            append_weapon_text(weapon_message_buffer,
-                               weapon_actor_name(actor));
-            append_weapon_text(weapon_message_buffer,
+            strcpy(weapon_message_buffer, remote_hit_prefix);
+            strcat(weapon_message_buffer,
+                               describe_related_owner(actor));
+            strcat(weapon_message_buffer,
                                remote_hit_suffix);
-            show_weapon_message(weapon_message_buffer);
+            write_message_line(weapon_message_buffer);
         }
     }
 
-    resistance = weapon_resistance(actor, 0x44);
+    resistance = count_effect_amount(actor, 0x44);
     if (weapon_shared.focus_actor != actor)
         resistance *= 3;
     resistance = resistance > 90 ? 90 : resistance;
@@ -123,7 +125,7 @@ int resolve_weapon_impact(struct weapon_actor far *actor,
     damage = damage < 0 ? 0 : damage / 2;
     actor->stats->current_value -= damage;
     if (actor->stats->current_value < 0) {
-        kill_weapon_actor(actor);
+        destroy_actor(actor);
         return 1;
     }
     return 0;

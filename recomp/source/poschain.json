@@ -39,7 +39,7 @@
           "meaning": "linker-selected reference to _apply_positioned_amount",
           "mz_relocation": true,
           "public_offset": 90,
-          "target_name": "_apply_positioned_amount"
+          "target_name": "_apply_bounded_area"
         }
       ],
       "image_offset": 129842,

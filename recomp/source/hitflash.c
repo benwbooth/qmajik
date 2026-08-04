@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Impact damage and visible-cell flash recovered from MAJIK.EXE. */
 
 struct impact_source {
@@ -28,23 +29,26 @@ struct impact_shared_state {
     void far *focus_actor;
 };
 
-extern int random_below(int upper);
-extern int cell_is_visible(int row, int column);
-extern void select_impact_mode(int mode);
-extern int position_is_in_view(void far *actor,
-                               int row,
-                               int column);
-extern void draw_impact_image(unsigned int x, unsigned int y,
-                              void far *image, int mode);
-extern void redraw_impact_cell(unsigned int x, unsigned int y);
-extern int impact_cell_character(int row, int column);
-extern void display_impact_character(int mode, char far *character);
+extern int random_below();
+extern int position_is_in_view();
+extern int play_sound_effect();
+extern int path_reaches_coordinate();
+extern int putimage();
+extern int moveto();
+extern int map_cell_glyph();
+extern int draw_game_text();
+#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern void destroy_impacted_source(struct impact_source far *source,
                                     struct impact_effect far *effect);
+#endif
 
-extern struct impact_shared_state impact_shared;
-extern unsigned int far impact_cell_width;
-extern unsigned int far impact_cell_height;
+#define impact_shared \
+    (*(struct impact_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char display_mode;
+#define impact_cell_width \
+    (*(unsigned int far *)(&display_mode + 26U))
+#define impact_cell_height \
+    (*(unsigned int far *)(&display_mode + 50U))
 
 static char restored_character[] = "~";
 
@@ -58,40 +62,40 @@ int apply_visible_impact(struct impact_source far *source,
     if (source->kind != 0x80 && effect->kind != 0x80) {
         damage = effect->strength / 3 + 1;
         if (random_below(10) < 4 &&
-            cell_is_visible(source->row, source->column) != 0) {
-            select_impact_mode(12);
-            if (position_is_in_view(impact_shared.focus_actor,
-                                    source->row, source->column) != 0) {
-                draw_impact_image(
+            position_is_in_view(source->row, source->column) != 0) {
+            play_sound_effect(12);
+            if (path_reaches_coordinate(impact_shared.focus_actor,
+                                        source->row, source->column) != 0) {
+                putimage(
                     (source->row - impact_shared.view_row + 1) *
                         impact_cell_width,
                     (source->column - impact_shared.view_column + 1) *
                         impact_cell_height,
                     impact_shared.cell_image, 0);
-                redraw_impact_cell(
+                moveto(
                     (source->row - impact_shared.view_row + 1) *
                         impact_cell_width,
                     (source->column - impact_shared.view_column + 1) *
                         impact_cell_height);
-                character = impact_cell_character(source->row,
+                character = map_cell_glyph(source->row,
                                                   source->column);
                 impact_shared.display_character = (unsigned char)character;
-                display_impact_character(
+                draw_game_text(
                     0, &impact_shared.display_character);
                 for (delay = 0; delay <= 5000; delay++)
                     ;
-                draw_impact_image(
+                putimage(
                     (source->row - impact_shared.view_row + 1) *
                         impact_cell_width,
                     (source->column - impact_shared.view_column + 1) *
                         impact_cell_height,
                     impact_shared.cell_image, 0);
-                redraw_impact_cell(
+                moveto(
                     (source->row - impact_shared.view_row + 1) *
                         impact_cell_width,
                     (source->column - impact_shared.view_column + 1) *
                         impact_cell_height);
-                display_impact_character(0, restored_character);
+                draw_game_text(0, restored_character);
                 for (delay = 0; delay <= 10000; delay++)
                     ;
             }

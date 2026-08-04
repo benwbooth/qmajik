@@ -1,15 +1,22 @@
 /* Splash-screen artwork dispatcher recovered from MAJIK.EXE. */
 
+#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
+extern int near option_pictures_enabled;
+extern int near display_mode;
+#define splash_graphics_ready option_pictures_enabled
+#define splash_display_type display_mode
+#else
 int splash_graphics_ready;
 int splash_display_type;
+#endif
 
-extern char far *current_splash_driver(void);
-extern int splash_compare(char far *left, char far *right);
-extern int splash_adapter(void);
-extern void prepare_splash_art(void);
-extern void draw_splash_art(char far *name, int x, int y,
-                            int color, int operation);
-extern void splash_pause(int ticks);
+extern char far *getdrivername(void);
+extern int text_different(char far *left, char far *right);
+extern int getgraphmode(void);
+extern int draw_layered_viewport_border(void);
+/* This historical call shape is the ABI-compatible picture-loader entry. */
+extern int load_reaction_resource();
+extern int play_sound_effect(int effect);
 
 char splash_hercules[] = "HERC";
 char splash_dragon_left[] = "drag1";
@@ -35,62 +42,61 @@ int show_splash_art(int picture)
     switch (picture) {
     case 0:
         if (splash_display_type == 1) {
-            if (splash_compare(current_splash_driver(),
-                               splash_hercules) == 0) {
-                draw_splash_art(splash_dragon_left, 150, 10, 1, 0);
-                draw_splash_art(splash_dragon_right, 389, 0, 1, 0);
-                splash_pause(7);
-                draw_splash_art(splash_logo, 140, 242, 1, 0);
+            if (text_different(getdrivername(), splash_hercules) == 0) {
+                load_reaction_resource(splash_dragon_left, 150, 10, 1, 0);
+                load_reaction_resource(splash_dragon_right, 389, 0, 1, 0);
+                play_sound_effect(7);
+                load_reaction_resource(splash_logo, 140, 242, 1, 0);
             } else {
-                if ((adapter = splash_adapter()) == 1 || adapter == 1 ||
+                if ((adapter = getgraphmode()) == 1 || adapter == 1 ||
                     adapter == 0 ||
                     adapter == 1) {
-                    draw_splash_art(splash_dragon_left, 130, 30, 4, 0);
-                    draw_splash_art(splash_dragon_right, 369, 20, 4, 0);
-                    splash_pause(7);
-                    draw_splash_art(splash_cga_logo, 170, 270, 15, 0);
+                    load_reaction_resource(splash_dragon_left, 130, 30, 4, 0);
+                    load_reaction_resource(splash_dragon_right, 369, 20, 4, 0);
+                    play_sound_effect(7);
+                    load_reaction_resource(splash_cga_logo, 170, 270, 15, 0);
                 } else {
-                    prepare_splash_art();
-                    draw_splash_art(splash_dragon_left, 130, 30, 4, 0);
-                    draw_splash_art(splash_dragon_right, 369, 20, 4, 0);
-                    splash_pause(7);
-                    draw_splash_art(splash_logo, 120, 300, 15, 0);
+                    draw_layered_viewport_border();
+                    load_reaction_resource(splash_dragon_left, 130, 30, 4, 0);
+                    load_reaction_resource(splash_dragon_right, 369, 20, 4, 0);
+                    play_sound_effect(7);
+                    load_reaction_resource(splash_logo, 120, 300, 15, 0);
                 }
             }
         } else if (splash_display_type == 2) {
-            draw_splash_art(splash_cga_dragon, 35, 0, 2, 0);
-            splash_pause(7);
-            draw_splash_art(splash_cga_logo, 30, 134, 3, 0);
+            load_reaction_resource(splash_cga_dragon, 35, 0, 2, 0);
+            play_sound_effect(7);
+            load_reaction_resource(splash_cga_logo, 30, 134, 3, 0);
         } else {
-            prepare_splash_art();
-            draw_splash_art(splash_cga_dragon, 50, 25, 1, 0);
-            splash_pause(7);
-            draw_splash_art(splash_cga_logo, 325, 50, 1, 0);
+            draw_layered_viewport_border();
+            load_reaction_resource(splash_cga_dragon, 50, 25, 1, 0);
+            play_sound_effect(7);
+            load_reaction_resource(splash_cga_logo, 325, 50, 1, 0);
         }
         break;
     case 1:
         if (splash_display_type == 1)
-            draw_splash_art(splash_illustration_four, 215, 38, 15, 0);
+            load_reaction_resource(splash_illustration_four, 215, 38, 15, 0);
         else
-            draw_splash_art(splash_cga_illustration_four, 221, 25, 15, 0);
+            load_reaction_resource(splash_cga_illustration_four, 221, 25, 15, 0);
         break;
     case 2:
         if (splash_display_type == 1)
-            draw_splash_art(splash_death, 215, 23, 15, 0);
+            load_reaction_resource(splash_death, 215, 23, 15, 0);
         else
-            draw_splash_art(splash_cga_death, 220, 10, 15, 0);
+            load_reaction_resource(splash_cga_death, 220, 10, 15, 0);
         break;
     case 3:
         if (splash_display_type == 1)
-            draw_splash_art(splash_background, 215, 20, 15, 0);
+            load_reaction_resource(splash_background, 215, 20, 15, 0);
         else
-            draw_splash_art(splash_cga_background, 220, 10, 15, 0);
+            load_reaction_resource(splash_cga_background, 220, 10, 15, 0);
         break;
     case 4:
         if (splash_display_type == 1)
-            draw_splash_art(splash_illustration_zero, 215, 20, 15, 0);
+            load_reaction_resource(splash_illustration_zero, 215, 20, 15, 0);
         else
-            draw_splash_art(splash_cga_illustration_zero, 220, 4, 15, 0);
+            load_reaction_resource(splash_cga_illustration_zero, 220, 4, 15, 0);
         break;
     }
     return 0;

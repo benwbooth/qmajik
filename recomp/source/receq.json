@@ -17,10 +17,10 @@
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 152,
-          "target_name": "_find_record"
+          "target_name": "_find_record_by_key_8"
         }
       ],
       "image_offset": 90039,

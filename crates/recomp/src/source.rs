@@ -73,7 +73,11 @@ pub fn check_source_manifest(
 
     let mut units = Vec::new();
     for unit in game_units {
-        let unit_flags = effective_source_compiler_flags(unit, &flags)?;
+        let unit_flags = effective_source_compiler_flags(
+            unit,
+            &flags,
+            &manifest.source_compile_flag_extensions,
+        )?;
         let source_text = fs::read_to_string(&unit.source)
             .map_err(|error| format!("cannot read {}: {error}", unit.source.display()))?;
         if let Some(token) = forbidden_c_token(&source_text) {

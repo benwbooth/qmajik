@@ -6,10 +6,6 @@ struct unnamed_keyed_node {
     void far *key;
 };
 
-extern int far unlink_node_from_tail_order(
-    struct unnamed_keyed_node far * far *head,
-    struct unnamed_keyed_node far *record);
-
 struct unnamed_keyed_node far *find_and_unlink_unnamed_node(
     struct unnamed_keyed_node far * far *head, void far *key)
 {

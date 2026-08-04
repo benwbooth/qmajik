@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Wall-cell state update recovered from MAJIK.EXE. */
 
 struct map_cell {
@@ -21,9 +22,8 @@ struct map_state_record {
     void far *current_actor;
 };
 
-extern struct map_state_record map_state;
-extern int render_map_cell(void far *actor, int row, int column);
-extern void display_message(char far *message);
+#define map_state \
+    (*(struct map_state_record far *)QMAJIK_GAME_DATA_BASE)
 
 static char wall_message[] = "a wall appears!";
 
@@ -33,8 +33,11 @@ int mark_wall_cell(void far *unused, int row, int column)
         map_state.map_cells[row][column].state = 3;
         map_state.display_cells[row][column].flags |= 1;
         if (map_state.focus == map_state.current_actor &&
-            render_map_cell(map_state.focus, row, column) != 0)
-            display_message(wall_message);
+            path_reaches_coordinate(map_state.focus, row, column) != 0)
+            write_message_line(wall_message);
     }
     return 0;
 }
+
+
+#undef map_state

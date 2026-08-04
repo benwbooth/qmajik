@@ -23,25 +23,22 @@ struct collision_effect {
     unsigned int flags;
 };
 
+#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern int collision_underflow(struct collision_actor far *actor,
                                struct collision_source far *source);
-extern struct collision_effect far *create_collision_effect(
-    struct collision_actor far *actor, int kind, int first, int amount,
-    int second, int third);
-extern int collision_origin_row;
-extern int collision_origin_column;
-extern int collision_position_index(int row, int column);
-extern void select_collision_position(int row, int column,
-                                      int far *selected_row,
-                                      int far *selected_column,
-                                      int distance, int direction);
-extern void far *create_collision_marker(int kind, int first, int packed,
-                                         int second, int third);
-extern void link_collision_marker(struct collision_effect far *effect,
-                                  void far *marker);
-extern void detach_collision_actor(struct collision_actor far *actor);
-extern void apply_collision_effect(struct collision_actor far *actor,
-                                   struct collision_effect far *effect);
+#endif
+extern void far * add_actor_record();
+extern unsigned char type_data_tail;
+#define collision_origin_row \
+    (*(int far *)(&type_data_tail + 2368U))
+#define collision_origin_column \
+    (*(int far *)(&type_data_tail + 2370U))
+extern int direction_from_delta();
+extern int offset_position();
+extern void far * create_word_record();
+extern int insert_node_after();
+extern int detach_object_chain();
+extern int projectile_fly_to_target();
 
 int process_collision_effect(struct collision_actor far *actor,
                              struct collision_source far *source)
@@ -71,28 +68,28 @@ int process_collision_effect(struct collision_actor far *actor,
     if (divisor <= 0)
         divisor = 10;
     scaled_amount = source->amount * 10 / divisor;
-    effect = create_collision_effect(
+    effect = add_actor_record(
         actor, 0xb, 0,
         scaled_amount <= 0 ? 1 : scaled_amount, 0, 0);
     effect->flags |= 1;
 
     row_address = &selected_row;
     column_address = &selected_column;
-    direction = collision_position_index(
+    direction = direction_from_delta(
         actor->row - collision_origin_row,
         actor->column - collision_origin_column);
-    select_collision_position(actor->row, actor->column,
+    offset_position(actor->row, actor->column,
                               row_address, column_address,
                               scaled_amount / 10, direction);
-    marker = create_collision_marker(
+    marker = create_word_record(
         0x3f, 0, selected_row << 8 | selected_column, 0, 0);
-    link_collision_marker(effect, marker);
+    insert_node_after(effect, marker);
 
     selected_row = actor->row;
     selected_column = actor->column;
-    detach_collision_actor(actor);
+    detach_object_chain(actor);
     actor->row = selected_row;
     actor->column = selected_column;
-    apply_collision_effect(actor, effect);
+    projectile_fly_to_target(actor, effect);
     return 0;
 }

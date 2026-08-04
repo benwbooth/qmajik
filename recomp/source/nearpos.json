@@ -20,67 +20,67 @@
           "meaning": "linker-selected reference to _position_accepts_record",
           "mz_relocation": true,
           "public_offset": 59,
-          "target_name": "_position_accepts_record"
+          "target_name": "_cell_accepts_object"
         },
         {
           "executable_value_le": 183836531,
           "meaning": "linker-selected reference to _place_record_at",
           "mz_relocation": true,
           "public_offset": 85,
-          "target_name": "_place_record_at"
+          "target_name": "_place_cell_payload"
         },
         {
           "executable_value_le": 183835498,
           "meaning": "linker-selected reference to _position_accepts_record",
           "mz_relocation": true,
           "public_offset": 105,
-          "target_name": "_position_accepts_record"
+          "target_name": "_cell_accepts_object"
         },
         {
           "executable_value_le": 183836531,
           "meaning": "linker-selected reference to _place_record_at",
           "mz_relocation": true,
           "public_offset": 131,
-          "target_name": "_place_record_at"
+          "target_name": "_place_cell_payload"
         },
         {
           "executable_value_le": 183835498,
           "meaning": "linker-selected reference to _position_accepts_record",
           "mz_relocation": true,
           "public_offset": 172,
-          "target_name": "_position_accepts_record"
+          "target_name": "_cell_accepts_object"
         },
         {
           "executable_value_le": 183836531,
           "meaning": "linker-selected reference to _place_record_at",
           "mz_relocation": true,
           "public_offset": 197,
-          "target_name": "_place_record_at"
+          "target_name": "_place_cell_payload"
         },
         {
           "executable_value_le": 183835498,
           "meaning": "linker-selected reference to _position_accepts_record",
           "mz_relocation": true,
           "public_offset": 215,
-          "target_name": "_position_accepts_record"
+          "target_name": "_cell_accepts_object"
         },
         {
           "executable_value_le": 183836531,
           "meaning": "linker-selected reference to _place_record_at",
           "mz_relocation": true,
           "public_offset": 240,
-          "target_name": "_place_record_at"
+          "target_name": "_place_cell_payload"
         },
         {
           "executable_value_le": 183836531,
           "meaning": "linker-selected reference to _place_record_at",
           "mz_relocation": true,
           "public_offset": 282,
-          "target_name": "_place_record_at"
+          "target_name": "_place_cell_payload"
         }
       ],
       "image_offset": 218569,
-      "public": "_find_and_place_near_actor"
+      "public": "_link_source_pair"
     }
   ],
   "schema": 1,

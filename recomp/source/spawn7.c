@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Seven-record randomized placement recovered from MAJIK.EXE. */
 
 struct spawned_record {
@@ -10,21 +11,25 @@ struct spawn_shared_state {
     int level;
 };
 
-extern struct spawn_shared_state far shared_spawn_state;
+#define shared_spawn_state \
+    (*(struct spawn_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern int position_is_open(int row, int column);
-extern void fatal_error(char far *message);
-extern int initialize_spawn_position(int row, int column, int mode);
-extern void prepare_spawn_position(int row, int column);
+extern int fatal_error();
+extern int transform_map_area(int row, int column, int mode);
+extern void create_level_cell_entity(int row, int column);
 extern int random_below(int upper);
-extern struct spawned_record far *create_spawn_record(
-    int kind, int variant, int first_limit, int level,
-    int second_limit, int third_limit);
-extern void place_spawn_record(int row, int column,
-                               struct spawned_record far *record);
+extern void far *create_generated_actor();
+extern int place_map_object();
 
-char invalid_spawn_position[] = "invalid spawn position";
+#ifdef QMAJIK_NATIVE_DATA_MAP
+#define invalid_spawn_position ((char near *)&nd001 + 212)
+#else
+char invalid_spawn_position[] = "bds1";
+#endif
 
-int spawn_seven_records(int row, int column)
+int spawn_seven_records(row, column)
+int row;
+int column;
 {
     int index;
     int candidate_row;
@@ -35,8 +40,8 @@ int spawn_seven_records(int row, int column)
 
     if (position_is_open(row, column) == 0)
         fatal_error(invalid_spawn_position);
-    index = initialize_spawn_position(row, column, 0);
-    prepare_spawn_position(row, column);
+    index = transform_map_area(row, column, 0);
+    create_level_cell_entity(row, column);
 
     kind = random_below(7);
     variant = -1;
@@ -58,7 +63,7 @@ int spawn_seven_records(int row, int column)
     }
 
     for (index = 0; index < 7; ++index) {
-        record = create_spawn_record(kind, variant, -1,
+        record = create_generated_actor(kind, variant, -1,
                                      shared_spawn_state.level, -1, -1);
         if (record != 0) {
             record->flags |= 4;
@@ -69,7 +74,7 @@ int spawn_seven_records(int row, int column)
                 candidate_row = (4 - random_below(8)) + row;
                 candidate_column = (3 - random_below(6)) + column;
             }
-            place_spawn_record(candidate_row, candidate_column, record);
+            place_map_object(candidate_row, candidate_column, record);
         }
     }
     return 0;

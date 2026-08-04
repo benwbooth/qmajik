@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Uppercase-D trap-disarming action recovered from MAJIK.EXE. */
 
 struct disarm_record {
@@ -60,27 +61,51 @@ struct disarm_shared_state {
     struct disarm_actor far *current_actor;
 };
 
-extern struct disarm_shared_state special_shared;
-extern struct disarm_item far * far *special_object_lists;
+extern unsigned char nd000a;
+extern unsigned char actor_detach_error;
+#define disarm_column_delta ((int far *)(&nd000a - 20))
+#define disarm_row_delta ((int far *)(&nd000a))
+#define disarm_map \
+    (*(disarm_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define disarm_current_actor \
+    (*(struct disarm_actor far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 323U))
+#define special_object_lists \
+    (*(struct disarm_item far * far * far *)&actor_detach_error)
 extern char far *action_blocked_message;
+extern unsigned char far nd005;
+#define action_blocked_message (*(char far * far *)(&nd005 + 20))
 
-extern int write_message_line(char far *text);
-extern struct disarm_record far *find_record_by_key_8(
-    struct disarm_record far *records, int kind);
+extern int write_message_line(char far *message);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern void far *find_record_by_key_8(void far *records, int kind);
 extern int choose_actor_direction(struct disarm_actor far *actor);
+#endif
 extern int clear_screen_entries(void);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern void far *select_menu_list_record(char far *prompt, int silent);
+#endif
 extern int play_sound_effect(int effect);
 extern int random_below(int upper);
-extern int total_actor_effect(struct disarm_actor far *actor,
-                              int kind, int value);
-extern int detach_and_free_object_run(struct disarm_item far *item,
-                                      struct disarm_record far *record);
-extern int visit_action_nodes(struct disarm_record far *records,
-                              int wanted_kind, void far *context);
-extern int actor_minimum_value(struct disarm_actor far *actor);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern int total_actor_effect(void far *actor, int kind, int value);
+#endif
+extern int detach_and_free_object_run(void far *owner, void far *record);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern int visit_action_nodes(void far *records, int kind, void far *owner);
+extern int actor_minimum_value(void far *actor);
+#endif
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define disarm_flying ((char near *)&nd006 + 1880)
+#define disarm_confused ((char near *)&nd006 + 1913)
+#define disarm_nothing_available ((char near *)&nd006 + 1937)
+#define disarm_prompt ((char near *)&nd006 + 1955)
+#define disarm_nothing_chosen ((char near *)&nd006 + 1973)
+#define disarm_attempt ((char near *)&nd006 + 1988)
+#define disarm_success ((char near *)&nd006 + 2014)
+#else
 static char disarm_flying[] = "can't disarm traps while flying!";
 static char disarm_confused[] = "too confused to disarm!";
 static char disarm_nothing_available[] = "nothing to disarm";
@@ -88,6 +113,7 @@ static char disarm_prompt[] = "disarm what trap?";
 static char disarm_nothing_chosen[] = "disarm nothing";
 static char disarm_attempt[] = "you attempt to disarm it!";
 static char disarm_success[] = "you disarm it!";
+#endif
 
 int action_d_upper(struct disarm_actor far *actor)
 {
@@ -98,7 +124,7 @@ int action_d_upper(struct disarm_actor far *actor)
     register int direction;
     register int target_row;
 
-    if (special_shared.current_actor == actor &&
+    if (disarm_current_actor == actor &&
         (actor->state_flags & 4) != 0) {
         write_message_line(action_blocked_message);
     } else if ((actor->state_flags & 0x10) != 0) {
@@ -109,12 +135,12 @@ int action_d_upper(struct disarm_actor far *actor)
         direction = choose_actor_direction(actor);
         if (direction != 0) {
             target_row = actor->row +
-                         special_shared.direction_rows[direction];
+                         disarm_row_delta[direction];
             target_column = actor->column +
-                            special_shared.direction_columns[direction];
+                            disarm_column_delta[direction];
             direction = 0;
             item = special_object_lists[
-                special_shared.map[target_row][target_column].object_list];
+                disarm_map[target_row][target_column].object_list];
             clear_screen_entries();
             while (item != 0) {
                 if ((record = find_record_by_key_8(
@@ -164,3 +190,10 @@ selected_trap:
         actor->action_count += actor_minimum_value(actor) * 2;
     return 1;
 }
+
+#undef action_blocked_message
+#undef special_object_lists
+#undef disarm_current_actor
+#undef disarm_map
+#undef disarm_row_delta
+#undef disarm_column_delta

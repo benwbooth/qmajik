@@ -7,20 +7,25 @@ struct actor_record {
 
 struct spirit_entry;
 
-extern struct spirit_entry far *find_linked_entry(void far *head, int kind);
-extern void remove_linked_entry(struct actor_record far *actor,
-                                struct spirit_entry far *entry);
-extern int write_message_line(char far *text);
+extern void far *find_record_by_key_8();
+extern int remove_actor_effect_chain();
+extern int write_message_line();
+
+#ifndef QMAJIK_NATIVE_DATA_STAT
+static char spirit_removed_message[] =
+    "you see a dark cloud dissipate";
+static char spirit_missing_message[] = "no spirit is found";
+#endif
 
 int remove_spirit(struct actor_record far *actor)
 {
     struct spirit_entry far *entry;
 
-    if ((entry = find_linked_entry(actor->linked_entries, 0x8b)) != 0) {
-        remove_linked_entry(actor, entry);
-        write_message_line("you see a dark cloud dissipate");
+    if ((entry = find_record_by_key_8(actor->linked_entries, 0x8b)) != 0) {
+        remove_actor_effect_chain(actor, entry);
+        write_message_line(spirit_removed_message);
     } else {
-        write_message_line("no spirit is found");
+        write_message_line(spirit_missing_message);
     }
     return 1;
 }

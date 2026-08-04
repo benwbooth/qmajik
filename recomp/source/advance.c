@@ -29,20 +29,36 @@ struct advancement_actor {
     unsigned char level;
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define advancement_requirements (*(unsigned long near (*)[22])((unsigned char near *)&nd004 + 13626))
+#else
 unsigned long advancement_requirements[22];
-extern int advancement_random(int limit);
-extern void advancement_wait(int ticks);
-extern void show_advancement_message(char far *message);
-extern void refresh_advanced_actor(struct advancement_actor far *actor);
-extern void finish_actor_advancement(struct advancement_actor far *actor);
+#endif
+extern int random_below(int limit);
+extern int play_sound_effect(int effect);
+extern int write_message_line(char far *message);
+extern void draw_level(struct advancement_actor far *actor);
+extern void process_all_stages(struct advancement_actor far *actor);
 
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define advancement_message_1 ((char near *)&nd004 + 16871)
+#define advancement_message_2 ((char near *)&nd004 + 16895)
+#define advancement_message_3 ((char near *)&nd004 + 16914)
+#define advancement_message_4 ((char near *)&nd004 + 16933)
+#define advancement_message_5 ((char near *)&nd004 + 16951)
+#define advancement_message_6 ((char near *)&nd004 + 16967)
+#define advancement_message_7 ((char near *)&nd004 + 16985)
+#define advancement_message_8 ((char near *)&nd004 + 17010)
+#else
 char advancement_message_1[] = "advancement";
-char advancement_message_2[] = "experience";
-char advancement_message_3[] = "strength";
-char advancement_message_4[] = "speed";
-char advancement_message_5[] = "agility";
-char advancement_message_6[] = "power";
+char advancement_message_2[] = "you get more mana!";
+char advancement_message_3[] = "you feel stronger!";
+char advancement_message_4[] = "you feel smarter!";
+char advancement_message_5[] = "you feel wiser!";
+char advancement_message_6[] = "you feel nimbler!";
 char advancement_message_7[] = "ability";
+char advancement_message_8[] = "you feel sturdier";
+#endif
 
 int advance_actor_level(struct advancement_actor far *actor)
 {
@@ -66,66 +82,66 @@ int advance_actor_level(struct advancement_actor far *actor)
             if (actor->level >= 30)
                 return 0;
             actor->level++;
-            advancement_wait(8);
-            show_advancement_message(advancement_message_1);
-            show_advancement_message(advancement_message_2);
+            play_sound_effect(8);
+            write_message_line(advancement_message_1);
+            write_message_line(advancement_message_2);
 
             if (kind == 12 || kind == 14 || kind == 15 ||
                 kind == 6 || kind == 20)
                 actor->stats->primary_growth +=
-                    advancement_random(actor->stats->attribute_4) / 3 + 2;
+                    random_below(actor->stats->attribute_4) / 3 + 2;
             else
                 actor->stats->primary_growth +=
-                    advancement_random(actor->stats->attribute_3) / 3 + 2;
+                    random_below(actor->stats->attribute_3) / 3 + 2;
 
             if ((kind == 1 || kind == 21 || kind == 4 || kind == 5 ||
                  kind == 3 || kind == 13 || kind == 15 || kind == 6) &&
-                advancement_random(20) < 6) {
-                show_advancement_message(advancement_message_3);
+                random_below(20) < 6) {
+                write_message_line(advancement_message_3);
                 actor->stats->attribute_0++;
                 actor->stats->growth_0++;
             }
 
             if ((kind == 2 || kind == 7 || kind == 8 || kind == 9 ||
                  kind == 3 || kind == 21 || kind == 20) &&
-                advancement_random(20) < 6) {
-                show_advancement_message(advancement_message_4);
+                random_below(20) < 6) {
+                write_message_line(advancement_message_4);
                 actor->stats->attribute_3++;
                 actor->stats->growth_3++;
             }
 
             if ((kind == 12 || kind == 14 || kind == 15 ||
                  kind == 6 || kind == 20) &&
-                advancement_random(20) < 6) {
-                show_advancement_message(advancement_message_5);
+                random_below(20) < 6) {
+                write_message_line(advancement_message_5);
                 actor->stats->attribute_4++;
                 actor->stats->growth_4++;
             }
 
             if ((kind == 6 || kind == 11 || kind == 5 || kind == 13) &&
-                advancement_random(20) < 6) {
-                show_advancement_message(advancement_message_6);
+                random_below(20) < 6) {
+                write_message_line(advancement_message_6);
                 actor->stats->attribute_1++;
                 actor->stats->growth_1++;
             }
 
             actor->stats->capacity +=
-                advancement_random(actor->stats->attribute_2) / 3 + 3;
-            show_advancement_message(advancement_message_7);
+                random_below(actor->stats->attribute_2) / 3 + 3;
+            write_message_line(advancement_message_7);
 
             if (kind == 1 || kind == 21 || kind == 4 || kind == 5 ||
                 kind == 3 || kind == 13 || kind == 15 || kind == 6)
                 index = 6;
             else
                 index = 3;
-            if (advancement_random(20) < index) {
-                show_advancement_message(advancement_message_1);
+            if (random_below(20) < index) {
+                write_message_line(advancement_message_8);
                 actor->stats->attribute_2++;
                 actor->stats->growth_2++;
             }
 
-            refresh_advanced_actor(actor);
-            finish_actor_advancement(actor);
+            draw_level(actor);
+            process_all_stages(actor);
         } else {
             done = 1;
         }

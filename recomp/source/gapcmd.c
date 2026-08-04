@@ -1,7 +1,8 @@
 /* Unnamed command-character lookup recovered from MAJIK.EXE. */
 
 extern char far * far command_text[];
-extern int far copy_text(char far *destination, char far *source);
+extern unsigned char far nd005;
+#define command_text ((char far * far *)(&nd005 + 3570))
 
 int find_unnamed_command(char command)
 {
@@ -9,9 +10,11 @@ int find_unnamed_command(char command)
     register int index;
 
     for (index = 0; index < 52; ++index) {
-        copy_text(text, command_text[index]);
+        strcpy(text, command_text[index]);
         if (command == text[0])
             break;
     }
     return index;
 }
+
+#undef command_text

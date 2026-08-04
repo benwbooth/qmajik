@@ -34,28 +34,28 @@
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": true,
           "public_offset": 71,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": false,
           "public_offset": 78,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": true,
           "public_offset": 115,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": false,
           "public_offset": 121,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 31315,
@@ -69,28 +69,28 @@
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": true,
           "public_offset": 139,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": false,
           "public_offset": 146,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": true,
           "public_offset": 164,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": false,
           "public_offset": 170,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 31315,
@@ -104,28 +104,28 @@
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": true,
           "public_offset": 185,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": false,
           "public_offset": 192,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": true,
           "public_offset": 217,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": false,
           "public_offset": 224,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 38996,
@@ -139,91 +139,91 @@
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": true,
           "public_offset": 275,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": false,
           "public_offset": 282,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16556,
           "meaning": "linker-selected reference to _trap_record_groups",
           "mz_relocation": true,
           "public_offset": 305,
-          "target_name": "_trap_record_groups"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 18,
           "meaning": "linker-selected reference to _trap_record_groups",
           "mz_relocation": false,
           "public_offset": 312,
-          "target_name": "_trap_record_groups"
+          "target_name": "_actor_detach_error"
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_trap_record",
           "mz_relocation": true,
           "public_offset": 324,
-          "target_name": "_find_trap_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 565379321,
           "meaning": "linker-selected reference to _allocate_trap_record",
           "mz_relocation": true,
           "public_offset": 352,
-          "target_name": "_allocate_trap_record"
+          "target_name": "_create_word_record"
         },
         {
           "executable_value_le": 183828894,
           "meaning": "linker-selected reference to _place_trap_record",
           "mz_relocation": true,
           "public_offset": 370,
-          "target_name": "_place_trap_record"
+          "target_name": "_add_node_chain_to_cell"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": true,
           "public_offset": 378,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": false,
           "public_offset": 384,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": true,
           "public_offset": 408,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": false,
           "public_offset": 414,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": true,
           "public_offset": 440,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _trap_world",
           "mz_relocation": false,
           "public_offset": 446,
-          "target_name": "_trap_world"
+          "target_name": "_c041k1_data_prefix"
         }
       ],
       "image_offset": 40095,

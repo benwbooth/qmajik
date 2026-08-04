@@ -12,10 +12,10 @@ pub struct ClipRectangle {
 /// Whether a point is inside the clipping rectangle.
 ///
 /// The two upper bounds are unsigned and the two lower bounds signed, and the
-/// mixture is not an accident to be tidied away: a coordinate past the right
-/// edge is rejected as a large unsigned number, while a negative one is
-/// rejected as a small signed one. So a point at x = -1 is outside by the left
-/// test rather than accidentally inside by the right.
+/// mixture is not an accident to be tidied away. The unsigned checks run
+/// first, so with ordinary positive screen bounds a coordinate of -1 is seen
+/// as 65535 and rejected at the right or bottom edge. The signed lower checks
+/// remain observable when a caller supplies high-bit upper bounds.
 pub fn clip_point_visible(x: u16, y: u16, clip: ClipRectangle, clipping_off: bool) -> bool {
     if clipping_off {
         return true;
@@ -27,6 +27,413 @@ pub fn clip_point_visible(x: u16, y: u16, clip: ClipRectangle, clipping_off: boo
         return false;
     }
     true
+}
+
+/// One endpoint in the graphics driver's line clipper.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ClipPoint {
+    pub x: u16,
+    pub y: u16,
+}
+
+/// Scratch state the original clipper leaves in its private data segment.
+///
+/// `endpoints` is absent only on the two fast paths, where clipping is
+/// disabled or both endpoints are already visible. The delta words are
+/// written later still: a signed subtraction overflow can leave neither or
+/// only the horizontal one behind.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ClipWorkspace {
+    pub state: u8,
+    pub endpoints: Option<[ClipPoint; 2]>,
+    pub delta_x: Option<u16>,
+    pub delta_y: Option<u16>,
+}
+
+/// Everything observable about one call to the graphics driver's line
+/// clipper, including its path-dependent instruction count.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ClipLineResult {
+    pub accepted: bool,
+    pub endpoints: [ClipPoint; 2],
+    pub workspace: ClipWorkspace,
+    pub instructions: u64,
+}
+
+fn point_visible_with_cost(
+    point: ClipPoint,
+    clip: ClipRectangle,
+    clipping_off: bool,
+) -> (bool, u64) {
+    if clipping_off {
+        return (true, 4);
+    }
+    if point.x > clip.right {
+        return (false, 6);
+    }
+    if point.y > clip.bottom {
+        return (false, 8);
+    }
+    if (point.x as i16) < clip.left as i16 {
+        return (false, 10);
+    }
+    ((point.y as i16) >= clip.top as i16, 12)
+}
+
+fn line_outcode_with_cost(point: ClipPoint, clip: ClipRectangle) -> (u8, u64) {
+    let mut code = 0;
+    let mut instructions = 13;
+    if (point.x as i16) < clip.left as i16 {
+        code = 1;
+        instructions += 1;
+    }
+    if (point.x as i16) > clip.right as i16 {
+        code = 2;
+        instructions += 1;
+    }
+    if (point.y as i16) < clip.top as i16 {
+        code += 4;
+        instructions += 1;
+    }
+    if (point.y as i16) > clip.bottom as i16 {
+        code += 8;
+        instructions += 1;
+    }
+    (code, instructions)
+}
+
+fn rejected(workspace: ClipWorkspace, instructions_before_outer_tail: u64) -> ClipLineResult {
+    ClipLineResult {
+        accepted: false,
+        endpoints: [ClipPoint {
+            x: 0xFFFF,
+            y: 0xFFFF,
+        }; 2],
+        workspace: ClipWorkspace {
+            state: 0,
+            ..workspace
+        },
+        // The outer function tests the state and runs its seven-instruction
+        // rejection tail.
+        instructions: instructions_before_outer_tail + 9,
+    }
+}
+
+fn accepted_after_loop(
+    workspace: ClipWorkspace,
+    instructions_before_outer_tail: u64,
+) -> ClipLineResult {
+    ClipLineResult {
+        accepted: true,
+        endpoints: workspace.endpoints.expect("clip loop has endpoint state"),
+        workspace,
+        // The outer function tests the state, reloads four registers, sets
+        // carry and returns.
+        instructions: instructions_before_outer_tail + 8,
+    }
+}
+
+/// Clip a line exactly as the linked BGIOVR module does.
+///
+/// This is Cohen-Sutherland in broad outline, but the observable details are
+/// the 8086 implementation's: visibility and outcodes do not use the same
+/// signedness, endpoint deltas reject on signed-word overflow, intersections
+/// use a signed 32-bit product followed by signed division, and all endpoint
+/// additions wrap to sixteen bits.
+pub fn clip_line(
+    first: ClipPoint,
+    second: ClipPoint,
+    clip: ClipRectangle,
+    clipping_off: bool,
+) -> ClipLineResult {
+    const LINE_INTACT: u8 = 1;
+    const LINE_CLIPPED: u8 = 2;
+
+    let mut instructions = 3;
+    let mut workspace = ClipWorkspace {
+        state: LINE_INTACT,
+        endpoints: None,
+        delta_x: None,
+        delta_y: None,
+    };
+
+    if clipping_off {
+        return ClipLineResult {
+            accepted: true,
+            endpoints: [first, second],
+            workspace,
+            instructions: instructions + 2,
+        };
+    }
+
+    let (first_visible, first_visible_cost) = point_visible_with_cost(first, clip, clipping_off);
+    instructions += 1 + first_visible_cost + 1;
+    if first_visible {
+        // Exchange both endpoint register pairs, test the second, then put
+        // them back before acting on the answer.
+        instructions += 2;
+        let (second_visible, second_visible_cost) =
+            point_visible_with_cost(second, clip, clipping_off);
+        instructions += 1 + second_visible_cost + 2 + 1;
+        if second_visible {
+            return ClipLineResult {
+                accepted: true,
+                endpoints: [first, second],
+                workspace,
+                instructions: instructions + 1,
+            };
+        }
+    }
+
+    let mut current = first;
+    let mut other = second;
+    workspace.endpoints = Some([current, other]);
+    // Four stores and the call into the cutting loop.
+    instructions += 5;
+
+    // The cutting loop checks once before calculating the deltas. This is
+    // redundant for ordinary rectangles after the fast visibility tests, but
+    // is observable for deliberately malformed bounds.
+    let (initial_current_code, initial_current_cost) = line_outcode_with_cost(current, clip);
+    let (initial_other_code, initial_other_cost) = line_outcode_with_cost(other, clip);
+    instructions += 7 + initial_current_cost + initial_other_cost;
+    if initial_current_code | initial_other_code == 0 {
+        // The cutting loop's return, followed by the outer accept tail.
+        return accepted_after_loop(workspace, instructions + 1);
+    }
+
+    instructions += 3;
+    let (delta_x, overflow_x) = (other.x as i16).overflowing_sub(current.x as i16);
+    if overflow_x {
+        // Signed overflow jumps through the inner copy of the seven
+        // instruction rejection tail before returning to the outer one.
+        return rejected(workspace, instructions + 7);
+    }
+    workspace.delta_x = Some(delta_x as u16);
+    instructions += 1;
+
+    instructions += 3;
+    let (delta_y, overflow_y) = (other.y as i16).overflowing_sub(current.y as i16);
+    if overflow_y {
+        return rejected(workspace, instructions + 7);
+    }
+    workspace.delta_y = Some(delta_y as u16);
+    instructions += 1;
+
+    loop {
+        let (current_code, current_cost) = line_outcode_with_cost(current, clip);
+        let (other_code, other_cost) = line_outcode_with_cost(other, clip);
+        instructions += 8 + current_cost + other_cost;
+        if current_code | other_code == 0 {
+            workspace.endpoints = Some([current, other]);
+            return accepted_after_loop(workspace, instructions + 1);
+        }
+
+        instructions += 2;
+        if current_code & other_code != 0 {
+            workspace.endpoints = Some([current, other]);
+            // Store state zero and return from the cutting loop.
+            return rejected(workspace, instructions + 2);
+        }
+
+        instructions += 2;
+        let swapped = current_code == 0;
+        if swapped {
+            std::mem::swap(&mut current, &mut other);
+            // The call and the seven instructions in the swap helper.
+            instructions += 8;
+        }
+        workspace.state = LINE_CLIPPED;
+        instructions += 1;
+
+        instructions += 2;
+        if delta_x == 0 {
+            instructions += 3;
+            if (current.y as i16) < clip.top as i16 {
+                current.y = clip.top;
+                instructions += 2;
+            }
+            instructions += 3;
+            if (current.y as i16) > clip.bottom as i16 {
+                current.y = clip.bottom;
+                instructions += 1;
+            }
+            instructions += 1;
+        } else if delta_y == 0 {
+            // The horizontal-delta branch fell through to the second
+            // compare and branch.
+            instructions += 2;
+            instructions += 3;
+            if (current.x as i16) < clip.left as i16 {
+                current.x = clip.left;
+                instructions += 2;
+            }
+            instructions += 3;
+            if (current.x as i16) > clip.right as i16 {
+                current.x = clip.right;
+                instructions += 1;
+            }
+            instructions += 1;
+        } else {
+            // Both delta tests and their branches execute on the general
+            // intersection path.
+            instructions += 2;
+            instructions += 3;
+            if (current.x as i16) < clip.left as i16 {
+                let distance = clip.left.wrapping_sub(current.x) as i16;
+                let intersection = i32::from(distance) * i32::from(delta_y) / i32::from(delta_x);
+                current.y = current.y.wrapping_add(intersection as u16);
+                current.x = clip.left;
+                // Load, push, call, helper body, pop and jump.
+                instructions += 10;
+            } else {
+                instructions += 3;
+                if (current.x as i16) > clip.right as i16 {
+                    let distance = clip.right.wrapping_sub(current.x) as i16;
+                    let intersection =
+                        i32::from(distance) * i32::from(delta_y) / i32::from(delta_x);
+                    current.y = current.y.wrapping_add(intersection as u16);
+                    current.x = clip.right;
+                    // Push, call, helper body, pop and jump.
+                    instructions += 9;
+                } else {
+                    instructions += 3;
+                    if (current.y as i16) < clip.top as i16 {
+                        let distance = clip.top.wrapping_sub(current.y) as i16;
+                        let intersection =
+                            i32::from(distance) * i32::from(delta_x) / i32::from(delta_y);
+                        current.x = current.x.wrapping_add(intersection as u16);
+                        current.y = clip.top;
+                        instructions += 10;
+                    } else {
+                        instructions += 3;
+                        if (current.y as i16) > clip.bottom as i16 {
+                            let distance = clip.bottom.wrapping_sub(current.y) as i16;
+                            let intersection =
+                                i32::from(distance) * i32::from(delta_x) / i32::from(delta_y);
+                            current.x = current.x.wrapping_add(intersection as u16);
+                            current.y = clip.bottom;
+                            instructions += 8;
+                        }
+                    }
+                }
+            }
+        }
+
+        instructions += 2;
+        if swapped {
+            std::mem::swap(&mut current, &mut other);
+            instructions += 8;
+        }
+        // Jump back to the second pair of outcode checks.
+        instructions += 1;
+        workspace.endpoints = Some([current, other]);
+    }
+}
+
+/// Result of the driver's rectangle gate at BGIOVR code offset `0x1310`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ClipRectangleResult {
+    pub accepted: bool,
+    pub endpoints: [ClipPoint; 2],
+    pub workspace: Option<ClipWorkspace>,
+    pub instructions: u64,
+}
+
+fn clamp_coordinate_with_cost(value: u16, lower: u16, upper: u16) -> (u16, u64) {
+    if (value as i16) < lower as i16 {
+        return (lower, 4);
+    }
+    if value > upper {
+        return (upper, 6);
+    }
+    (value, 5)
+}
+
+fn merge_clip_workspaces(earlier: ClipWorkspace, later: ClipWorkspace) -> ClipWorkspace {
+    ClipWorkspace {
+        state: later.state,
+        endpoints: later.endpoints.or(earlier.endpoints),
+        delta_x: later.delta_x.or(earlier.delta_x),
+        delta_y: later.delta_y.or(earlier.delta_y),
+    }
+}
+
+/// Decide whether a rectangle reaches the clip area and clamp its corners.
+///
+/// The original tests the line between the two supplied corners. On failure
+/// it retries after exchanging the two Y registers *without restoring the
+/// endpoints that `clip_line` replaced with `0xFFFF`*. That makes the retry
+/// look accidental, but it is preserved here because it changes the private
+/// scratch state and can matter for unusual bounds. If either test succeeds,
+/// the original corners—not the clipped trial endpoints—are clamped and
+/// returned.
+pub fn clip_rectangle(
+    first: ClipPoint,
+    second: ClipPoint,
+    clip: ClipRectangle,
+    clipping_off: bool,
+) -> ClipRectangleResult {
+    if clipping_off {
+        return ClipRectangleResult {
+            accepted: true,
+            endpoints: [first, second],
+            workspace: None,
+            instructions: 4,
+        };
+    }
+
+    // Clipping-switch test, four register pushes, call, and carry test.
+    let first_trial = clip_line(first, second, clip, clipping_off);
+    let mut instructions = 8 + first_trial.instructions;
+    let (accepted, workspace) = if first_trial.accepted {
+        // Four pops and the branch on the preserved carry.
+        instructions += 5;
+        (true, first_trial.workspace)
+    } else {
+        let mut alternate = first_trial.endpoints;
+        let first_y = alternate[0].y;
+        alternate[0].y = alternate[1].y;
+        alternate[1].y = first_y;
+        let second_trial = clip_line(alternate[0], alternate[1], clip, clipping_off);
+        let combined_workspace =
+            merge_clip_workspaces(first_trial.workspace, second_trial.workspace);
+        // Y exchange, second call, four pops, and the carry test.
+        instructions += 7 + second_trial.instructions;
+        if !second_trial.accepted {
+            return ClipRectangleResult {
+                accepted: false,
+                endpoints: [first, second],
+                workspace: Some(combined_workspace),
+                instructions: instructions + 1,
+            };
+        }
+        (true, combined_workspace)
+    };
+    debug_assert!(accepted);
+
+    let (first_x, first_x_cost) = clamp_coordinate_with_cost(first.x, clip.left, clip.right);
+    let (second_x, second_x_cost) = clamp_coordinate_with_cost(second.x, clip.left, clip.right);
+    let (first_y, first_y_cost) = clamp_coordinate_with_cost(first.y, clip.top, clip.bottom);
+    let (second_y, second_y_cost) = clamp_coordinate_with_cost(second.y, clip.top, clip.bottom);
+    // Four bound/register setup moves, four calls, six exchanges, STC and RET.
+    instructions += 16 + first_x_cost + second_x_cost + first_y_cost + second_y_cost;
+
+    ClipRectangleResult {
+        accepted: true,
+        endpoints: [
+            ClipPoint {
+                x: first_x,
+                y: first_y,
+            },
+            ClipPoint {
+                x: second_x,
+                y: second_y,
+            },
+        ],
+        workspace: Some(workspace),
+        instructions,
+    }
 }
 
 /// Whether a video mode is one of the group the game treats differently.
@@ -57,11 +464,95 @@ mod tests {
     }
 
     #[test]
-    fn negative_coordinates_fail_the_signed_lower_bound() {
-        // Getting this backwards would let points off the left edge draw at the
-        // far right.
+    fn negative_coordinates_fail_the_earlier_unsigned_upper_bound() {
         assert!(!clip_point_visible(0xFFFF, 10, CLIP, false));
         assert!(clip_point_visible(0xFFFF, 0xFFFF, CLIP, true));
+    }
+
+    #[test]
+    fn line_clipping_preserves_fast_paths_and_cuts_crossing_lines() {
+        let inside = clip_line(
+            ClipPoint { x: 10, y: 20 },
+            ClipPoint { x: 30, y: 40 },
+            CLIP,
+            false,
+        );
+        assert!(inside.accepted);
+        assert_eq!(
+            inside.endpoints,
+            [ClipPoint { x: 10, y: 20 }, ClipPoint { x: 30, y: 40 }]
+        );
+        assert_eq!(inside.workspace.endpoints, None);
+
+        let crossing = clip_line(
+            ClipPoint { x: 0xFFF6, y: 200 },
+            ClipPoint { x: 650, y: 200 },
+            CLIP,
+            false,
+        );
+        assert!(crossing.accepted);
+        assert_eq!(
+            crossing.endpoints,
+            [ClipPoint { x: 0, y: 200 }, ClipPoint { x: 639, y: 200 }]
+        );
+        assert_eq!(crossing.workspace.state, 2);
+    }
+
+    #[test]
+    fn line_clipping_rejects_shared_outcodes_and_signed_delta_overflow() {
+        let above = clip_line(
+            ClipPoint { x: 10, y: 0xFFF6 },
+            ClipPoint { x: 30, y: 0xFFEC },
+            CLIP,
+            false,
+        );
+        assert!(!above.accepted);
+        assert_eq!(
+            above.endpoints,
+            [ClipPoint {
+                x: 0xFFFF,
+                y: 0xFFFF
+            }; 2]
+        );
+
+        let overflow = clip_line(
+            ClipPoint { x: 0x8000, y: 10 },
+            ClipPoint { x: 0x7FFF, y: 20 },
+            CLIP,
+            false,
+        );
+        assert!(!overflow.accepted);
+        assert_eq!(overflow.workspace.delta_x, None);
+    }
+
+    #[test]
+    fn rectangle_gate_clamps_intersecting_corners_and_preserves_rejected_ones() {
+        let crossing = clip_rectangle(
+            ClipPoint { x: 0xFFF6, y: 100 },
+            ClipPoint { x: 650, y: 400 },
+            CLIP,
+            false,
+        );
+        assert!(crossing.accepted);
+        assert_eq!(
+            crossing.endpoints,
+            [ClipPoint { x: 0, y: 100 }, ClipPoint { x: 639, y: 400 }]
+        );
+
+        let rejected = clip_rectangle(
+            ClipPoint { x: 0xFFF6, y: 100 },
+            ClipPoint { x: 0xFFEC, y: 400 },
+            CLIP,
+            false,
+        );
+        assert!(!rejected.accepted);
+        assert_eq!(
+            rejected.endpoints,
+            [
+                ClipPoint { x: 0xFFF6, y: 100 },
+                ClipPoint { x: 0xFFEC, y: 400 }
+            ]
+        );
     }
 
     #[test]
@@ -115,54 +606,55 @@ mod colour_tests {
     }
 }
 
-/// The highest line style the driver accepts.
-pub const LAST_STYLE: u16 = 11;
+/// The highest fill pattern the BGI front end accepts.
+pub const LAST_FILL_PATTERN: u16 = 11;
 
-/// Whether a line style is one the driver will take.
+/// Whether a fill pattern is one the BGI front end will take.
 ///
 /// Compared unsigned, so a value that looks negative is far too large rather
 /// than below the range -- there is no "less than nought" to reject here.
-pub fn style_is_valid(requested: u16) -> bool {
-    requested <= LAST_STYLE
+pub fn fill_pattern_is_valid(requested: u16) -> bool {
+    requested <= LAST_FILL_PATTERN
 }
 
 #[cfg(test)]
-mod style_tests {
+mod fill_pattern_tests {
     use super::*;
 
     #[test]
     fn the_range_is_unsigned() {
-        assert!(style_is_valid(0));
-        assert!(style_is_valid(11));
-        assert!(!style_is_valid(12));
-        assert!(!style_is_valid(0xFFFF));
+        assert!(fill_pattern_is_valid(0));
+        assert!(fill_pattern_is_valid(11));
+        assert!(!fill_pattern_is_valid(12));
+        assert!(!fill_pattern_is_valid(0xFFFF));
     }
 }
 
-/// The highest fill pattern and the highest variant within one.
-pub const LAST_FILL: u16 = 4;
-pub const LAST_FILL_VARIANT: u16 = 3;
+/// The highest line style and the highest supported thickness value.
+pub const LAST_LINE_STYLE: u16 = 4;
+pub const LAST_LINE_THICKNESS: u16 = 3;
 
-/// Whether a fill and its variant are both ones the driver will take.
+/// Whether a line style and its thickness are both ones the BGI front end
+/// will take.
 ///
 /// Both unsigned, and the two limits differ -- five patterns and four variants
 /// -- so a value valid as one is not necessarily valid as the other.
-pub fn fill_is_valid(fill: u16, variant: u16) -> bool {
-    fill <= LAST_FILL && variant <= LAST_FILL_VARIANT
+pub fn line_style_is_valid(style: u16, thickness: u16) -> bool {
+    style <= LAST_LINE_STYLE && thickness <= LAST_LINE_THICKNESS
 }
 
 #[cfg(test)]
-mod fill_tests {
+mod line_style_tests {
     use super::*;
 
     #[test]
     fn the_two_limits_are_not_the_same() {
-        assert!(fill_is_valid(4, 3));
-        assert!(!fill_is_valid(5, 3));
-        assert!(!fill_is_valid(4, 4));
-        // Four is a valid fill and an invalid variant.
-        assert!(fill_is_valid(4, 0));
-        assert!(!fill_is_valid(0, 4));
+        assert!(line_style_is_valid(4, 3));
+        assert!(!line_style_is_valid(5, 3));
+        assert!(!line_style_is_valid(4, 4));
+        // Four is a valid style and an invalid thickness.
+        assert!(line_style_is_valid(4, 0));
+        assert!(!line_style_is_valid(0, 4));
     }
 }
 

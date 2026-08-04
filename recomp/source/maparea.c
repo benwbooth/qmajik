@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Two-pass map-area transformation recovered from MAJIK.EXE. */
 
 struct map_cell {
@@ -14,11 +15,12 @@ struct shared_map_state_record {
     int room_value;
 };
 
-extern struct shared_map_state_record shared_map_state;
+#define shared_map_state \
+    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int position_in_bounds(int row, int column);
-extern void mark_map_position(int row, int column, int kind, int value);
-extern void clear_map_position(int row, int column, int value);
-extern void place_room_boundary(int row, int column, int room_value);
+extern int set_cell_kind();
+extern int mark_cell_six();
+extern int populate_terrain_cell();
 
 int transform_map_area(int center_row, int center_column, int side)
 {
@@ -30,7 +32,7 @@ int transform_map_area(int center_row, int center_column, int side)
              column <= center_column + 5; ++column) {
             if (position_in_bounds(row, column) &&
                 shared_map_state.map_cells[row][column].kind != 8)
-                mark_map_position(row, column, 3, 0);
+                set_cell_kind(row, column, 3, 0);
         }
     }
     for (row = center_row - 4; row <= center_row + 4; ++row) {
@@ -38,15 +40,15 @@ int transform_map_area(int center_row, int center_column, int side)
              column <= center_column + 4; ++column) {
             if (position_in_bounds(row, column) &&
                 shared_map_state.map_cells[row][column].kind != 8)
-                clear_map_position(row, column, 0);
+                mark_cell_six(row, column, 0);
         }
     }
     if (shared_map_state.room_value == 1) {
         if (side == 0)
-            place_room_boundary(center_row, center_column + 5,
+            populate_terrain_cell(center_row, center_column + 5,
                                 shared_map_state.room_value);
         else
-            place_room_boundary(center_row, center_column - 5,
+            populate_terrain_cell(center_row, center_column - 5,
                                 shared_map_state.room_value);
     }
     return 0;

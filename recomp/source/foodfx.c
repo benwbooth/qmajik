@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Food-abuse effect cleanup recovered from MAJIK.EXE. */
 
 struct effect_owner {
@@ -15,28 +16,33 @@ struct current_actor_state {
     void far *current_actor;
 };
 
-extern struct current_actor_state current_actor_state;
-extern struct effect_record far *find_record(void far *records, int kind);
-extern void remove_record(struct effect_owner far *owner,
-                          struct effect_record far *record);
-extern void display_message(char far *message);
+#define current_actor_state \
+    (*(struct current_actor_state far *)QMAJIK_GAME_DATA_BASE)
+extern void far *find_record_by_key_8();
+extern int remove_actor_effect_chain(struct effect_owner far *owner,
+                                     struct effect_record far *record);
+extern int write_message_line(char far *message);
 
+#ifdef QMAJIK_NATIVE_DATA_C1BBC
+#define food_effect_message ((char near *)&nd007 + 410)
+#else
 static char food_effect_message[] = "the effects of food abuse wear off";
+#endif
 
 int clear_food_abuse(struct effect_owner far *owner)
 {
     struct effect_record far *food;
     struct effect_record far *effect;
 
-    food = find_record(owner->effects, 0x59);
+    food = find_record_by_key_8(owner->effects, 0x59);
     if (food->amount >= 40 && food->amount <= 450) {
-        effect = find_record(owner->effects, 0x81);
+        effect = find_record_by_key_8(owner->effects, 0x81);
         if (current_actor_state.current_actor == owner && effect != 0 &&
             current_actor_state.current_actor == owner)
-            display_message(food_effect_message);
+            write_message_line(food_effect_message);
         while (effect != 0) {
-            remove_record(owner, effect);
-            effect = find_record(owner->effects, 0x81);
+            remove_actor_effect_chain(owner, effect);
+            effect = find_record_by_key_8(owner->effects, 0x81);
         }
     }
     return 0;

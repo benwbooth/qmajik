@@ -89,7 +89,10 @@ fn main() {
     }
     for at in b.keys() {
         if !a.contains_key(at) {
-            println!("{at:05X}: port wrote {:02X} where the original did not", b[at]);
+            println!(
+                "{at:05X}: port wrote {:02X} where the original did not",
+                b[at]
+            );
             differences += 1;
         }
     }

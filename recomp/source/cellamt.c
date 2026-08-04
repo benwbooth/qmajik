@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Map-cell amount record updates recovered from MAJIK.EXE. */
 
 struct source_record {
@@ -32,27 +33,28 @@ struct shared_map_state_record {
     display_row far *display_cells;
 };
 
-extern struct shared_map_state_record shared_map_state;
-extern void far * far *object_table;
-extern struct amount_record far *find_record(void far *records, int kind);
-extern struct amount_record far *create_word_record(
-    int value_4, int value_8, int value_9, int value_7, int value_5);
-extern void add_record_to_cell(int row, int column,
-                               struct amount_record far *record);
+#define shared_map_state \
+    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char actor_detach_error;
+#define object_table \
+    (*(void far * far * far *)(&actor_detach_error + 8U))
+extern void far *find_record_by_key_8();
+extern void far *create_word_record();
+extern void add_node_chain_to_cell();
 
 int add_cell_amount(struct source_record far *source, int row, int column)
 {
     struct amount_record far *record;
 
     shared_map_state.display_cells[row][column].flags |= 1;
-    if ((record = find_record(
+    if ((record = find_record_by_key_8(
              object_table[
                  shared_map_state.map_cells[row][column].object_index],
              0x25)) != 0) {
         record->amount += source->amount;
     } else {
         record = create_word_record(0x25, 0, source->amount, 0, 0);
-        add_record_to_cell(row, column, record);
+        add_node_chain_to_cell(row, column, record);
     }
     return 1;
 }
@@ -63,7 +65,7 @@ int subtract_cell_amount(struct source_record far *source,
     struct amount_record far *record;
 
     shared_map_state.display_cells[row][column].flags |= 1;
-    if ((record = find_record(
+    if ((record = find_record_by_key_8(
              object_table[
                  shared_map_state.map_cells[row][column].object_index],
              0x25)) != 0) {
@@ -71,7 +73,7 @@ int subtract_cell_amount(struct source_record far *source,
     } else {
         record = create_word_record(0x25, 0,
                                     source->amount * -1, 0, 0);
-        add_record_to_cell(row, column, record);
+        add_node_chain_to_cell(row, column, record);
     }
     return 1;
 }

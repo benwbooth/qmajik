@@ -1,30 +1,121 @@
 {
-  "schema": 1,
-  "source": "viewport.c",
-  "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
   "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
     {
-      "public": "_copy_visible_terrain",
-      "image_offset": 76214,
       "expected_fixups": [
-        {"public_offset": 7, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
-        {"public_offset": 12, "executable_value_le": 20884, "mz_relocation": true, "target_name": "_display_mode", "meaning": "display-mode segment"},
-        {"public_offset": 19, "executable_value_le": 2417, "mz_relocation": false, "target_name": "_display_mode", "meaning": "display-mode offset"},
-        {"public_offset": 38, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_view_row", "meaning": "view-row segment for bounds check"},
-        {"public_offset": 44, "executable_value_le": 276, "mz_relocation": false, "target_name": "_view_row", "meaning": "view-row offset for bounds check"},
-        {"public_offset": 54, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_view_column", "meaning": "view-column segment for bounds check"},
-        {"public_offset": 60, "executable_value_le": 278, "mz_relocation": false, "target_name": "_view_column", "meaning": "view-column offset for bounds check"},
-        {"public_offset": 86, "executable_value_le": 3782, "mz_relocation": false, "meaning": "screen-cell buffer offset for blank cell"},
-        {"public_offset": 93, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_view_row", "meaning": "view-row segment for terrain lookup"},
-        {"public_offset": 99, "executable_value_le": 276, "mz_relocation": false, "target_name": "_view_row", "meaning": "view-row offset for terrain lookup"},
-        {"public_offset": 109, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_terrain_rows", "meaning": "terrain-row pointer segment"},
-        {"public_offset": 116, "executable_value_le": 315, "mz_relocation": false, "target_name": "_terrain_rows", "meaning": "terrain-row pointer offset"},
-        {"public_offset": 121, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_view_column", "meaning": "view-column segment for terrain lookup"},
-        {"public_offset": 129, "executable_value_le": 278, "mz_relocation": false, "target_name": "_view_column", "meaning": "view-column offset for terrain lookup"},
-        {"public_offset": 163, "executable_value_le": 3782, "mz_relocation": false, "meaning": "screen-cell buffer offset for copied cell"}
-      ]
+        {
+          "executable_value_le": 18964,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 7
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _display_mode",
+          "mz_relocation": true,
+          "public_offset": 12,
+          "target_name": "_display_mode"
+        },
+        {
+          "executable_value_le": 2417,
+          "meaning": "linker-selected reference to _display_mode",
+          "mz_relocation": false,
+          "public_offset": 19,
+          "target_name": "_display_mode"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 38,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 44,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 54,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 60,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 3782,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 86
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 93,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 99,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 109,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 116,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 121,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 129,
+          "target_name": "_c041k1_data_prefix"
+        },
+        {
+          "executable_value_le": 3782,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 163
+        }
+      ],
+      "image_offset": 76214,
+      "public": "_copy_visible_terrain"
     }
-  ]
+  ],
+  "schema": 1,
+  "source": "viewport.c"
 }

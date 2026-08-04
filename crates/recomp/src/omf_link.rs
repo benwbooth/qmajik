@@ -4,7 +4,8 @@
 //! Many names refer to the same executable address, and standalone verification
 //! also exports data labels that no other object consumes.  Neither affects code
 //! bytes, but both can overflow Turbo Link 2.0's symbol table.  This module
-//! canonicalizes EXTDEF names and removes unreferenced non-CODE PUBDEF entries.
+//! canonicalizes EXTDEF and PUBDEF names and removes unreferenced non-CODE
+//! PUBDEF entries.
 //! When one recovered aggregate declaration names several original globals,
 //! it can also retarget individual FIXUPP records without changing LEDATA.
 
@@ -231,6 +232,7 @@ fn rewrite_pubdef(
     record_type: u8,
     payload: &[u8],
     keep_publics: &BTreeSet<String>,
+    aliases: &BTreeMap<String, String>,
 ) -> Result<Option<Vec<u8>>, String> {
     let mut reader = Reader::new(payload);
     let group = reader.index()?;
@@ -247,7 +249,11 @@ fn rewrite_pubdef(
         let offset = reader.take(offset_bytes)?.to_vec();
         let type_index = reader.index()?;
         if keep_publics.contains(&name) {
-            entries.push((name, offset, type_index));
+            entries.push((
+                aliases.get(&name).cloned().unwrap_or(name),
+                offset,
+                type_index,
+            ));
         }
     }
     if entries.is_empty() {
@@ -354,7 +360,8 @@ pub fn normalize_link_object(
                 }
             }
             0x90 | 0x91 => {
-                if let Some(payload) = rewrite_pubdef(record_type, payload, keep_publics)? {
+                if let Some(payload) = rewrite_pubdef(record_type, payload, keep_publics, aliases)?
+                {
                     output.extend(record(record_type, &payload)?);
                 }
             }
@@ -931,6 +938,27 @@ mod tests {
         assert_eq!(reader.index().unwrap(), 0);
         assert_eq!(reader.name().unwrap(), "KEEP");
         assert_eq!(reader.index().unwrap(), 2);
+    }
+
+    #[test]
+    fn public_names_are_rewritten_without_changing_locations() {
+        let input = record(0x90, b"\x00\x01\x03OLD\x34\x12\x00").unwrap();
+        let aliases = BTreeMap::from([("OLD".into(), "NEW_NAME".into())]);
+        let rewritten = normalize_link_object(
+            &input,
+            &aliases,
+            &BTreeMap::new(),
+            &BTreeSet::from(["OLD".into()]),
+        )
+        .unwrap();
+        let payload = &rewritten[3..rewritten.len() - 1];
+        let mut reader = Reader::new(payload);
+        assert_eq!(reader.index().unwrap(), 0);
+        assert_eq!(reader.index().unwrap(), 1);
+        assert_eq!(reader.name().unwrap(), "NEW_NAME");
+        assert_eq!(reader.take(2).unwrap(), [0x34, 0x12]);
+        assert_eq!(reader.index().unwrap(), 0);
+        assert_eq!(reader.remaining(), 0);
     }
 
     #[test]

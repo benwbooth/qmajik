@@ -35,24 +35,38 @@ struct itemnote_category_definition {
     struct itemnote_subtype_definition subtypes[1];
 };
 
-extern struct itemnote_category_definition far * far
-    itemnote_category_definitions[];
+extern unsigned char nd003a;
+#define itemnote_category_definitions \
+    ((struct itemnote_category_definition far * far *) \
+         (&nd003a + 16765U))
+#ifndef QMAJIK_MENU_TRANSLATION_UNIT
 extern void clear_item_notification_context(void);
 extern void notify_item(struct itemnote_item far *item, void far *context);
 extern struct itemnote_item far *
     finish_item_notifications(char far *message, int mode);
-extern void emit_item_notification_error(char far *message);
+#endif
+extern int write_message_line(char far *message);
 
+#ifdef QMAJIK_NATIVE_DATA_MENU
+#define primary_item_context \
+    (*(void far * near *)((unsigned char near *)&nd005 + 114))
+#define secondary_item_context \
+    (*(void far * near *)((unsigned char near *)&nd005 + 118))
+#define item_notification_mode (*(int near *)((unsigned char near *)&nd005 + 3780))
+#define no_item_notification_message ((char near *)&nd005 + 5537)
+#define item_notification_message ((char near *)&nd005 + 5559)
+#else
 void far *primary_item_context;
 void far *secondary_item_context;
 int item_notification_mode;
-char no_item_notification_message[1];
-char item_notification_message[1];
+char no_item_notification_message[] = "No applicable objects";
+char item_notification_message[] = "Which one: ";
+#endif
 
-struct itemnote_item far *
-notify_matching_items(struct itemnote_owner far *owner,
-                      register unsigned primary_mask,
-                      register unsigned secondary_mask)
+void far *notify_matching_items(owner, primary_mask, secondary_mask)
+struct itemnote_owner far *owner;
+register unsigned primary_mask;
+register unsigned secondary_mask;
 {
     struct itemnote_variant_definition far *variant_definition;
     struct itemnote_subtype_definition far *subtype_definition;
@@ -129,9 +143,11 @@ notify_matching_items(struct itemnote_owner far *owner,
     }
 
     if (item_notification_mode == 0) {
-        emit_item_notification_error(no_item_notification_message);
+        write_message_line(no_item_notification_message);
         return 0;
     }
     current = finish_item_notifications(item_notification_message, 0);
     return current;
 }
+
+#undef itemnote_category_definitions

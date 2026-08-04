@@ -24,25 +24,41 @@ struct notice_row {
     struct notice_cell cells[50];
 };
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define notice_current_actor (*(struct notice_actor far * near *)QMAJIK_ND000_ADDRESS(323))
+#define notice_map (*(struct notice_row far * near *)QMAJIK_ND000_ADDRESS(264))
+#else
 struct notice_actor far *notice_current_actor;
 struct notice_row far *notice_map;
-extern void far * far * far notice_field_groups;
-extern char far notice_message[];
+#endif
+extern unsigned char actor_detach_error;
+#define notice_field_groups \
+    (*(void far * far * far *)(&actor_detach_error + 8U))
+extern char far shared_message_buffer[];
+#define notice_message shared_message_buffer
 
-extern int notice_random(int upper);
-extern void far *find_notice_record(void far *records, int kind);
-extern void update_notice_state(struct notice_actor far *actor, int state);
-extern struct notice_actor far *select_notice_actor(
+extern int random_below(int upper);
+extern void far *find_record_by_key_8();
+extern void select_record_mode(struct notice_actor far *actor, int state);
+struct sight_actor;
+extern struct sight_actor far *find_visible_actor(
     int first_row, int first_column, int second_row, int second_column);
-extern char far *describe_notice_actor(struct notice_actor far *actor);
-extern int copy_notice_text(char far *destination, char far *source);
-extern int append_notice_text(char far *destination, char far *source);
-extern int display_notice_text(char far *message);
+extern char far *describe_related_owner(struct notice_actor far *actor);
+extern int strcpy(char far *destination, char far *source);
+extern int strcat(char far *destination, char far *source);
+extern int write_message_line(char far *message);
 
-char notice_blocked_message[1] = {0};
-char notice_alert_message[1] = {0};
-char notice_target_prefix[1] = {0};
-char notice_target_suffix[1] = {0};
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define notice_blocked_message ((char near *)QMAJIK_ND000_ADDRESS(383))
+#define notice_alert_message ((char near *)QMAJIK_ND000_ADDRESS(408))
+#define notice_target_prefix ((char near *)QMAJIK_ND000_ADDRESS(441))
+#define notice_target_suffix ((char near *)QMAJIK_ND000_ADDRESS(446))
+#else
+char notice_blocked_message[] = "it cannot hear your feet";
+char notice_alert_message[] = "your footsteps awoke the monster";
+char notice_target_prefix[] = "the ";
+char notice_target_suffix[] = " sees you.";
+#endif
 
 int update_actor_awareness(struct notice_actor far *actor)
 {
@@ -65,47 +81,47 @@ int update_actor_awareness(struct notice_actor far *actor)
     if (radius * radius <= distance)
         return 0;
 
-    if (notice_random(40) < 2 && distance <= 100 &&
+    if (random_below(40) < 2 && distance <= 100 &&
         (actor->flags & 2) != 0) {
-        if (find_notice_record(
+        if (find_record_by_key_8(
                 notice_field_groups[
                     notice_map[notice_current_actor->row]
                         .cells[notice_current_actor->column]
                         .field_group],
                 0x98) == 0 &&
             (notice_current_actor->state & 0x10) == 0)
-            update_notice_state(actor, 1);
+            select_record_mode(actor, 1);
     }
 
     if (actor->target != 0 && (actor->target->flags & 0x80) == 0)
-        update_notice_state(actor, 1);
+        select_record_mode(actor, 1);
 
     if (distance <= 9 && (actor->flags & 2) != 0) {
-        if (find_notice_record(
+        if (find_record_by_key_8(
                 notice_field_groups[
                     notice_map[notice_current_actor->row]
                         .cells[notice_current_actor->column]
                         .field_group],
                 0x98) != 0 ||
-            find_notice_record(
+            find_record_by_key_8(
                 notice_field_groups[
                     notice_map[actor->row]
                         .cells[actor->column]
                         .field_group],
                 0x98) != 0) {
-            if (select_notice_actor(
+            if (find_visible_actor(
                     notice_current_actor->row,
                     notice_current_actor->column,
                     actor->row, actor->column) != 0)
-                display_notice_text(notice_blocked_message);
+                write_message_line(notice_blocked_message);
             return 0;
-        } else if (select_notice_actor(
+        } else if (find_visible_actor(
                        actor->row, actor->column,
                        notice_current_actor->row,
                        notice_current_actor->column) != 0 &&
                    (notice_current_actor->state & 0x10) == 0) {
-            display_notice_text(notice_alert_message);
-            update_notice_state(actor, 1);
+            write_message_line(notice_alert_message);
+            select_record_mode(actor, 1);
         }
     }
 
@@ -119,7 +135,7 @@ int update_actor_awareness(struct notice_actor far *actor)
             (actor->disposition != 6 ||
              notice_current_actor->disposition >= 3)) {
             if (actor->disposition == 2 || actor->disposition == 5) {
-                if (notice_random(20) < 5)
+                if (random_below(20) < 5)
                     return 0;
             } else {
                 return 0;
@@ -129,19 +145,19 @@ int update_actor_awareness(struct notice_actor far *actor)
 
     target_row = notice_current_actor->row;
     target_column = notice_current_actor->column;
-    if ((selected = select_notice_actor(
+    if ((selected = (struct notice_actor far *)find_visible_actor(
              actor->row, actor->column,
              target_row, target_column)) != 0) {
         actor->target = selected;
 
-        if (select_notice_actor(
+        if (find_visible_actor(
                 notice_current_actor->row,
                 notice_current_actor->column,
                 actor->row, actor->column) != 0) {
-            copy_notice_text(notice_message, notice_target_prefix);
-            append_notice_text(notice_message, describe_notice_actor(actor));
-            append_notice_text(notice_message, notice_target_suffix);
-            display_notice_text(notice_message);
+            strcpy(notice_message, notice_target_prefix);
+            strcat(notice_message, describe_related_owner(actor));
+            strcat(notice_message, notice_target_suffix);
+            write_message_line(notice_message);
         }
         return 1;
     }

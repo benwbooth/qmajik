@@ -22,8 +22,7 @@ struct comparable_record {
     struct effect_record far *effects;
 };
 
-extern struct effect_record far *find_record(
-    struct effect_record far *record, int kind);
+extern void far *find_record_by_key_8();
 
 int records_are_different(struct comparable_record far *first,
                           struct comparable_record far *second)
@@ -39,7 +38,7 @@ int records_are_different(struct comparable_record far *first,
         effect = first->effects;
         while (effect != 0) {
             if (effect->kind != 10) {
-                matching = find_record(second->effects, effect->kind);
+                matching = find_record_by_key_8(second->effects, effect->kind);
                 if (matching == 0 ||
                     effect->first_value != matching->first_value ||
                     effect->second_value != matching->second_value ||

@@ -1,41 +1,187 @@
 {
-  "schema": 1,
-  "source": "linkmore.c",
-  "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
   "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
-    {"public": "_insert_node_after", "image_offset": 138491, "expected_fixups": [{"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"}]},
-    {"public": "_prepend_node", "image_offset": 221398, "expected_fixups": [{"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"}]},
-    {"public": "_unlink_node_from", "image_offset": 221492, "expected_fixups": [{"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"}]},
-    {"public": "_unlink_node", "image_offset": 88689, "expected_fixups": [{"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"}]},
     {
-      "public": "_unlink_headed_node",
-      "image_offset": 88378,
       "expected_fixups": [
-        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
-        {"public_offset": 41, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_node_head", "meaning": "node-head variable segment"},
-        {"public_offset": 48, "executable_value_le": 321, "mz_relocation": false, "target_name": "_node_head", "meaning": "node-head segment word"},
-        {"public_offset": 52, "executable_value_le": 319, "mz_relocation": false, "target_name": "_node_head", "meaning": "node-head offset word"},
-        {"public_offset": 75, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_node_head", "meaning": "node-head variable segment for assignment"},
-        {"public_offset": 82, "executable_value_le": 321, "mz_relocation": false, "target_name": "_node_head", "meaning": "updated node-head segment word"},
-        {"public_offset": 86, "executable_value_le": 319, "mz_relocation": false, "target_name": "_node_head", "meaning": "updated node-head offset word"}
-      ]
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 138491,
+      "public": "_insert_node_after"
     },
-    {"public": "_unlink_node_from_tail_order", "image_offset": 214356, "expected_fixups": [{"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"}]},
-    {"public": "_append_flagged_node", "image_offset": 60955, "expected_fixups": [{"public_offset": 8, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"}]},
     {
-      "public": "_recycle_node_chain",
-      "image_offset": 212823,
       "expected_fixups": [
-        {"public_offset": 8, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
-        {"public_offset": 48, "executable_value_le": 458, "mz_relocation": false, "meaning": "recycle-head segment word"},
-        {"public_offset": 51, "executable_value_le": 456, "mz_relocation": false, "meaning": "recycle-head offset word"},
-        {"public_offset": 71, "executable_value_le": 456, "mz_relocation": false, "meaning": "recycle-head offset word for previous-link update"},
-        {"public_offset": 86, "executable_value_le": 458, "mz_relocation": false, "meaning": "recycle-head segment assignment"},
-        {"public_offset": 90, "executable_value_le": 456, "mz_relocation": false, "meaning": "recycle-head offset assignment"},
-        {"public_offset": 106, "executable_value_le": 30, "mz_relocation": false, "meaning": "recycle-count word"}
-      ]
+        {
+          "executable_value_le": 20845,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 221398,
+      "public": "_prepend_node"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20845,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 221492,
+      "public": "_unlink_node_from"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 18964,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 88689,
+      "public": "_unlink_node"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 18964,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _node_head",
+          "mz_relocation": true,
+          "public_offset": 41,
+          "target_name": "_node_head"
+        },
+        {
+          "executable_value_le": 321,
+          "meaning": "linker-selected reference to _node_head",
+          "mz_relocation": false,
+          "public_offset": 48,
+          "target_name": "_node_head"
+        },
+        {
+          "executable_value_le": 319,
+          "meaning": "linker-selected reference to _node_head",
+          "mz_relocation": false,
+          "public_offset": 52,
+          "target_name": "_node_head"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _node_head",
+          "mz_relocation": true,
+          "public_offset": 75,
+          "target_name": "_node_head"
+        },
+        {
+          "executable_value_le": 321,
+          "meaning": "linker-selected reference to _node_head",
+          "mz_relocation": false,
+          "public_offset": 82,
+          "target_name": "_node_head"
+        },
+        {
+          "executable_value_le": 319,
+          "meaning": "linker-selected reference to _node_head",
+          "mz_relocation": false,
+          "public_offset": 86,
+          "target_name": "_node_head"
+        }
+      ],
+      "image_offset": 88378,
+      "public": "_unlink_headed_node"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20795,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 214356,
+      "public": "_unlink_node_from_tail_order"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16558,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        }
+      ],
+      "image_offset": 60955,
+      "public": "_append_flagged_node"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20795,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 458,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 48
+        },
+        {
+          "executable_value_le": 456,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 51
+        },
+        {
+          "executable_value_le": 456,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 71
+        },
+        {
+          "executable_value_le": 458,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 86
+        },
+        {
+          "executable_value_le": 456,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 90
+        },
+        {
+          "executable_value_le": 30,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 106
+        }
+      ],
+      "image_offset": 212823,
+      "public": "_recycle_node_chain"
     }
-  ]
+  ],
+  "schema": 1,
+  "source": "linkmore.c"
 }

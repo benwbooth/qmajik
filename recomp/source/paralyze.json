@@ -17,31 +17,31 @@
         },
         {
           "executable_value_le": 793854457,
-          "meaning": "linker-selected reference to _initialize_paralyzed_actor",
+          "meaning": "linker-selected reference to _select_record_mode",
           "mz_relocation": true,
           "public_offset": 20,
-          "target_name": "_initialize_paralyzed_actor"
+          "target_name": "_select_record_mode"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 28,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 35,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 39,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 337,
@@ -51,52 +51,52 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_paralyzation_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 57,
-          "target_name": "_display_paralyzation_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 83,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 90,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 100,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 107,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69013153,
-          "meaning": "linker-selected reference to _paralyzation_position_difference",
+          "meaning": "linker-selected reference to _find_visible_actor",
           "mz_relocation": true,
           "public_offset": 117,
-          "target_name": "_paralyzation_position_difference"
+          "target_name": "_find_visible_actor"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _random_paralyzation_below",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 133,
-          "target_name": "_random_paralyzation_below"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 361,
@@ -106,45 +106,45 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_paralyzation_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 149,
-          "target_name": "_display_paralyzation_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_paralyzation_record",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 171,
-          "target_name": "_find_paralyzation_record"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _random_paralyzation_below",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 190,
-          "target_name": "_random_paralyzation_below"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 204,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 211,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 215,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 383,
@@ -154,45 +154,45 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_paralyzation_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 233,
-          "target_name": "_display_paralyzation_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 259,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 266,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 276,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 283,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69013153,
-          "meaning": "linker-selected reference to _paralyzation_position_difference",
+          "meaning": "linker-selected reference to _find_visible_actor",
           "mz_relocation": true,
           "public_offset": 293,
-          "target_name": "_paralyzation_position_difference"
+          "target_name": "_find_visible_actor"
         },
         {
           "executable_value_le": 408,
@@ -202,108 +202,108 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _display_paralyzation_message",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 310,
-          "target_name": "_display_paralyzation_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 69020194,
-          "meaning": "linker-selected reference to _apply_paralyzation_source",
+          "meaning": "linker-selected reference to _remove_actor_effect_chain",
           "mz_relocation": true,
           "public_offset": 329,
-          "target_name": "_apply_paralyzation_source"
+          "target_name": "_remove_actor_effect_chain"
         },
         {
           "executable_value_le": 735453751,
-          "meaning": "linker-selected reference to _paralyzed_actor_cost",
+          "meaning": "linker-selected reference to _actor_minimum_value",
           "mz_relocation": true,
           "public_offset": 343,
-          "target_name": "_paralyzed_actor_cost"
+          "target_name": "_actor_minimum_value"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 357,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 364,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 368,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 380,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 387,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 392,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69016033,
-          "meaning": "linker-selected reference to _current_actor_is_busy",
+          "meaning": "linker-selected reference to _record_is_in_view",
           "mz_relocation": true,
           "public_offset": 395,
-          "target_name": "_current_actor_is_busy"
+          "target_name": "_record_is_in_view"
         },
         {
           "executable_value_le": 69014842,
-          "meaning": "linker-selected reference to _apply_paralyzation_cell",
+          "meaning": "linker-selected reference to _adjust_scrolling_view",
           "mz_relocation": true,
           "public_offset": 442,
-          "target_name": "_apply_paralyzation_cell"
+          "target_name": "_adjust_scrolling_view"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 450,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 457,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
-          "meaning": "linker-selected reference to _shared_paralyzation_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 462,
-          "target_name": "_shared_paralyzation_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 501755249,
-          "meaning": "linker-selected reference to _refresh_paralyzed_actor",
+          "meaning": "linker-selected reference to _refresh_actor_view_edges",
           "mz_relocation": true,
           "public_offset": 465,
-          "target_name": "_refresh_paralyzed_actor"
+          "target_name": "_refresh_actor_view_edges"
         }
       ],
       "image_offset": 141228,

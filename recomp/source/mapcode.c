@@ -1,8 +1,10 @@
+#include "gstate.h"
 /* Random map-code selection recovered from MAJIK.EXE. */
 
 extern int random_below(int upper);
-extern unsigned char far map_code_byte;
-extern int far map_code_word;
+extern unsigned char nd003a;
+#define map_code_byte (*(unsigned char far *)(&nd003a + 16600U))
+#define map_code_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
 
 int select_random_map_code(void)
 {

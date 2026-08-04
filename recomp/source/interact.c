@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Targeted actor interaction and follow-up recovered from MAJIK.EXE. */
 
 struct interaction_record {
@@ -21,36 +22,34 @@ struct interaction_shared_state {
     struct interaction_actor far *current_actor;
 };
 
-extern struct interaction_shared_state interaction_shared;
-extern struct interaction_record far *find_interaction_record(
-    void far *records, int kind);
-extern int random_interaction_direction(int limit);
-extern int try_interaction_direction(struct interaction_actor far *actor,
-                                     int direction);
-extern long interaction_position_visible(int first_row, int first_column,
-                                         int second_row, int second_column);
-extern void start_interaction_message(int channel, char near *buffer,
-                                      char far *fragment);
-extern void append_interaction_message(int channel, char near *buffer,
-                                       char far *fragment);
-extern void show_interaction_message(int channel, char near *buffer);
-extern char far *interaction_actor_name(struct interaction_actor far *actor);
-extern void remove_interaction_record(struct interaction_actor far *actor,
-                                      struct interaction_record far *record);
-extern int attempt_target_interaction(struct interaction_actor far *actor,
-                                      struct interaction_actor far *target);
-extern void wait_for_interaction(int ticks);
-extern void apply_target_followup(struct interaction_actor far *actor,
-                                  struct interaction_actor far *target);
-extern int interaction_action_divisor(struct interaction_actor far *actor);
-extern int interaction_action_progress(struct interaction_actor far *actor);
+#define interaction_shared \
+    (*(struct interaction_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern void far * find_record_by_key_8();
+extern int random_below();
+extern int object_attempt_step();
+extern long find_visible_actor();
+extern int strcpy();
+extern int strcat();
+extern int write_message_line();
+extern char far * describe_related_owner();
+extern int remove_actor_effect_chain();
+extern int resolve_actor_attack();
+extern int play_sound_effect();
+extern int melee_apply_hit_damage();
+extern int compute_actor_link_tier();
+extern int actor_minimum_value();
 
-char interaction_message_buffer[157];
+#ifndef interaction_message_buffer
+extern char far shared_message_buffer[];
+#define interaction_message_buffer shared_message_buffer
+#endif
+#ifndef interaction_prefix
 char interaction_prefix[] = "the ";
-char interaction_first_suffix[] = " moves toward ";
-char interaction_current_suffix[] = "you";
-char interaction_other_prefix[] = "the ";
-char interaction_second_suffix[] = " reacts to ";
+#endif
+char interaction_first_suffix[] = " takes a swing at";
+char interaction_current_suffix[] = " you!";
+char interaction_other_prefix[] = " the ";
+char interaction_second_suffix[] = " hits";
 
 int process_target_interaction(struct interaction_actor far *actor,
                                struct interaction_record far *record)
@@ -58,10 +57,10 @@ int process_target_interaction(struct interaction_actor far *actor,
     struct interaction_actor far *target;
     register int direction;
 
-    if (find_interaction_record(actor->records, 0x89) != 0) {
+    if (find_record_by_key_8(actor->records, 0x89) != 0) {
         do {
-        } while ((direction = random_interaction_direction(9)) == 5);
-        direction = try_interaction_direction(actor, direction);
+        } while ((direction = random_below(9)) == 5);
+        direction = object_attempt_step(actor, direction);
         return direction;
     }
 
@@ -69,59 +68,59 @@ int process_target_interaction(struct interaction_actor far *actor,
     if (target == 0)
         return 0;
 
-    if (interaction_position_visible(
+    if (find_visible_actor(
             interaction_shared.current_actor->row,
             interaction_shared.current_actor->column,
             actor->row, actor->column) != 0) {
-        start_interaction_message(6, interaction_message_buffer,
+        strcpy(interaction_message_buffer,
                                   interaction_prefix);
-        append_interaction_message(6, interaction_message_buffer,
-                                   interaction_actor_name(actor));
-        append_interaction_message(6, interaction_message_buffer,
+        strcat(interaction_message_buffer,
+                                   describe_related_owner(actor));
+        strcat(interaction_message_buffer,
                                    interaction_first_suffix);
         if (actor->target == interaction_shared.current_actor) {
-            append_interaction_message(6, interaction_message_buffer,
+            strcat(interaction_message_buffer,
                                        interaction_current_suffix);
         } else {
-            append_interaction_message(6, interaction_message_buffer,
+            strcat(interaction_message_buffer,
                                        interaction_other_prefix);
-            append_interaction_message(6, interaction_message_buffer,
-                                       interaction_actor_name(target));
+            strcat(interaction_message_buffer,
+                                       describe_related_owner(target));
         }
-        show_interaction_message(6, interaction_message_buffer);
+        write_message_line(interaction_message_buffer);
     }
 
-    if ((record = find_interaction_record(target->records, 0x1a)) != 0)
-        remove_interaction_record(target, record);
+    if ((record = find_record_by_key_8(target->records, 0x1a)) != 0)
+        remove_actor_effect_chain(target, record);
 
-    if (attempt_target_interaction(actor, target) != 0) {
-        wait_for_interaction(1);
-        if (interaction_position_visible(
+    if (resolve_actor_attack(actor, target) != 0) {
+        play_sound_effect(1);
+        if (find_visible_actor(
                 interaction_shared.current_actor->row,
                 interaction_shared.current_actor->column,
                 actor->row, actor->column) != 0) {
-            start_interaction_message(6, interaction_message_buffer,
+            strcpy(interaction_message_buffer,
                                       interaction_prefix);
-            append_interaction_message(6, interaction_message_buffer,
-                                       interaction_actor_name(actor));
-            append_interaction_message(6, interaction_message_buffer,
+            strcat(interaction_message_buffer,
+                                       describe_related_owner(actor));
+            strcat(interaction_message_buffer,
                                        interaction_second_suffix);
             if (actor->target == interaction_shared.current_actor) {
-                append_interaction_message(6, interaction_message_buffer,
+                strcat(interaction_message_buffer,
                                            interaction_current_suffix);
             } else {
-                append_interaction_message(6, interaction_message_buffer,
+                strcat(interaction_message_buffer,
                                            interaction_other_prefix);
-                append_interaction_message(6, interaction_message_buffer,
-                                           interaction_actor_name(target));
+                strcat(interaction_message_buffer,
+                                           describe_related_owner(target));
             }
-            show_interaction_message(6, interaction_message_buffer);
+            write_message_line(interaction_message_buffer);
         }
-        apply_target_followup(actor, target);
+        melee_apply_hit_damage(actor, target);
     }
 
-    direction = interaction_action_divisor(actor);
+    direction = compute_actor_link_tier(actor);
     actor->action_progress +=
-        interaction_action_progress(actor) / direction + 1;
+        actor_minimum_value(actor) / direction + 1;
     return 1;
 }

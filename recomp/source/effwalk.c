@@ -20,9 +20,9 @@ struct owner_record {
 typedef int (far *effect_handler)(struct owner_record far *owner,
                                   struct effect_record far *effect);
 
-extern effect_handler effect_handlers[];
-extern struct effect_record far *find_kind_record(
-    struct effect_record far *record, int kind);
+extern unsigned char type_data_tail;
+#define effect_handlers \
+    ((effect_handler far *)(&type_data_tail + 1584U))
 
 int walk_mutating_effects(struct owner_record far *owner, int kind)
 {
@@ -31,7 +31,7 @@ int walk_mutating_effects(struct owner_record far *owner, int kind)
     struct effect_record far *scan;
 
     while (owner != 0) {
-        effect = find_kind_record(owner->effects, kind);
+        effect = find_record_by_key_14(owner->effects, kind);
         while (effect != 0) {
             original_next = effect->next;
             scan = original_next;
@@ -50,7 +50,7 @@ int walk_mutating_effects(struct owner_record far *owner, int kind)
                 effect = original_next;
             else
                 effect = scan;
-            effect = find_kind_record(effect, kind);
+            effect = find_record_by_key_14(effect, kind);
         }
 
         if ((owner->flags & 1) != 0)
@@ -60,3 +60,6 @@ int walk_mutating_effects(struct owner_record far *owner, int kind)
     }
     return 0;
 }
+
+
+#undef effect_handlers

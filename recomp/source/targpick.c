@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Interactive map-target cursor recovered from MAJIK.EXE. */
 
 struct target_actor {
@@ -30,8 +31,10 @@ struct target_timing {
     unsigned int second_glyph_scale;
 };
 
-extern struct map_runtime map_runtime;
-extern struct target_timing target_timing;
+extern unsigned char display_mode;
+extern unsigned int option_flash_rate;
+extern int option_dwell_rate;
+#define map_runtime (*(struct map_runtime far *)QMAJIK_GAME_DATA_BASE)
 
 #define viewport_rows       map_runtime.viewport_rows
 #define viewport_columns    map_runtime.viewport_columns
@@ -41,29 +44,34 @@ extern struct target_timing target_timing;
 #define map_second_origin   map_runtime.map_second_origin
 #define map_glyph_buffer    map_runtime.map_glyph_buffer
 #define cursor_glyph        map_runtime.cursor_glyph
-#define first_cursor_delay  target_timing.first_cursor_delay
-#define second_cursor_delay target_timing.second_cursor_delay
-#define first_glyph_scale   target_timing.first_glyph_scale
-#define second_glyph_scale  target_timing.second_glyph_scale
+#define first_cursor_delay  option_flash_rate
+#define second_cursor_delay option_dwell_rate
+#define first_glyph_scale   (*(unsigned int far *)(&display_mode + 26U))
+#define second_glyph_scale  (*(unsigned int far *)(&display_mode + 50U))
 
-char target_prompt[1];
-char target_cursor_text[1];
+#ifdef QMAJIK_NATIVE_DATA_C1BBC
+#define target_prompt ((char near *)&nd007 + 136)
+#define target_cursor_text ((char near *)&nd007 + 177)
+#else
+char target_prompt[] = "arrows to pick, Enter to select or <esc>";
+char target_cursor_text[] = "+";
+#endif
 
-extern void show_target_prompt(char far *text);
-extern int target_is_visible(int second, int first);
-extern void transfer_target_region(int first_pixel, int second_pixel,
-                                   long viewport_pixels, int mode);
-extern void draw_target_glyph(int mode, int first_pixel, int second_pixel,
+extern int write_message_line(char far *text);
+extern int position_is_in_view(int second, int first);
+extern void putimage(int first_pixel, int second_pixel,
+                     long viewport_pixels, int mode);
+extern void draw_game_text_at(int mode, int first_pixel, int second_pixel,
                               char far *glyph);
-extern void position_target_text(int first_pixel, int second_pixel);
-extern void draw_target_text(int color, char far *glyph);
-extern int target_input_ready(int mode);
-extern int read_target_key(void);
-extern int clamp_first_coordinate(int value);
-extern int clamp_second_coordinate(int value);
-extern int clamp_first_origin(int value);
-extern int clamp_second_origin(int value);
-extern void redraw_target_map(int first_origin, int second_origin, int mode);
+extern void moveto(int first_pixel, int second_pixel);
+extern void draw_game_text(int color, char far *glyph);
+extern int bioskey(int mode);
+extern unsigned int read_key_code(void);
+extern int clamp_map_row(int value);
+extern int clamp_map_column(int value);
+extern int clamp_panel_column(int value);
+extern int clamp_panel_row(int value);
+extern void redraw_map_viewport(int first_origin, int second_origin, int mode);
 
 int pick_map_target(struct target_actor far *actor,
                     int far *first, int far *second)
@@ -75,15 +83,15 @@ int pick_map_target(struct target_actor far *actor,
 
     *first = actor->first_coordinate;
     *second = actor->second_coordinate;
-    show_target_prompt(target_prompt);
+    write_message_line(target_prompt);
 
     for (;;) {
-        if (target_is_visible(*first, *second) != 0) {
-            transfer_target_region(
+        if (position_is_in_view(*first, *second) != 0) {
+            putimage(
                 (*first - map_first_origin + 1) * first_glyph_scale,
                 (*second - map_second_origin + 1) * second_glyph_scale,
                 *((long far *)&viewport_pixel_first), 0);
-            draw_target_glyph(
+            draw_game_text_at(
                 0,
                 (*first - map_first_origin + 1) * first_glyph_scale,
                 (*second - map_second_origin + 1) * second_glyph_scale,
@@ -92,27 +100,27 @@ int pick_map_target(struct target_actor far *actor,
             for (delay = 0; delay < first_cursor_delay; ++delay)
                 ;
 
-            transfer_target_region(
+            putimage(
                 (*first - map_first_origin + 1) * first_glyph_scale,
                 (*second - map_second_origin + 1) * second_glyph_scale,
                 *((long far *)&viewport_pixel_first), 0);
 
             if ((cursor_glyph =
                     map_glyph_buffer[*first][*second * 2]) != ' ') {
-                position_target_text(
+                moveto(
                     (*first - map_first_origin + 1) * first_glyph_scale,
                     (*second - map_second_origin + 1) * second_glyph_scale);
-                draw_target_text(0, &cursor_glyph);
+                draw_game_text(0, &cursor_glyph);
             }
 
             for (delay = 0; delay < second_cursor_delay; ++delay)
                 ;
         }
 
-        if (target_input_ready(1) == 0)
+        if (bioskey(1) == 0)
             continue;
 
-        key = read_target_key();
+        key = read_key_code();
         saved_first_origin = map_first_origin;
         saved_second_origin = map_second_origin;
 
@@ -134,7 +142,7 @@ int pick_map_target(struct target_actor far *actor,
                 --*first;
                 *first = *first < 0 ? 0 : *first;
                 --map_first_origin;
-                map_first_origin = clamp_first_coordinate(map_first_origin);
+                map_first_origin = clamp_map_row(map_first_origin);
             }
             if (*second > map_second_origin) {
                 --*second;
@@ -143,7 +151,7 @@ int pick_map_target(struct target_actor far *actor,
                 *second = *second < 0 ? 0 : *second;
                 --map_second_origin;
                 map_second_origin =
-                    clamp_second_coordinate(map_second_origin);
+                    clamp_map_column(map_second_origin);
             }
             break;
 
@@ -154,57 +162,57 @@ int pick_map_target(struct target_actor far *actor,
                 --*first;
                 *first = *first < 0 ? 0 : *first;
                 --map_first_origin;
-                map_first_origin = clamp_first_coordinate(map_first_origin);
+                map_first_origin = clamp_map_row(map_first_origin);
             }
             if (*second < map_second_origin + viewport_rows - 1) {
                 ++*second;
-                *second = clamp_second_coordinate(*second);
+                *second = clamp_map_column(*second);
             } else {
                 ++*second;
-                *second = clamp_second_coordinate(*second);
+                *second = clamp_map_column(*second);
                 ++map_second_origin;
-                map_second_origin = clamp_second_origin(map_second_origin);
+                map_second_origin = clamp_panel_row(map_second_origin);
             }
             break;
 
         case 0x149:
             if (*first < map_first_origin + viewport_columns - 1) {
                 ++*first;
-                *first = clamp_first_coordinate(*first);
+                *first = clamp_map_row(*first);
             } else {
                 ++*first;
-                *first = clamp_first_coordinate(*first);
+                *first = clamp_map_row(*first);
                 ++map_first_origin;
-                map_first_origin = clamp_first_origin(map_first_origin);
+                map_first_origin = clamp_panel_column(map_first_origin);
             }
             if (*second > map_second_origin) {
                 --*second;
             } else {
                 --*second;
-                *second = clamp_second_coordinate(*second);
+                *second = clamp_map_column(*second);
                 --map_second_origin;
-                map_second_origin = clamp_second_origin(map_second_origin);
+                map_second_origin = clamp_panel_row(map_second_origin);
             }
             break;
 
         case 0x151:
             if (*first < map_first_origin + viewport_columns - 1) {
                 ++*first;
-                *first = clamp_first_coordinate(*first);
+                *first = clamp_map_row(*first);
             } else {
                 ++*first;
-                *first = clamp_first_coordinate(*first);
+                *first = clamp_map_row(*first);
                 ++map_first_origin;
-                map_first_origin = clamp_first_origin(map_first_origin);
+                map_first_origin = clamp_panel_column(map_first_origin);
             }
             if (*second < map_second_origin + viewport_rows - 1) {
                 ++*second;
-                *second = clamp_second_coordinate(*second);
+                *second = clamp_map_column(*second);
             } else {
                 ++*second;
-                *second = clamp_second_coordinate(*second);
+                *second = clamp_map_column(*second);
                 ++map_second_origin;
-                map_second_origin = clamp_second_origin(map_second_origin);
+                map_second_origin = clamp_panel_row(map_second_origin);
             }
             break;
 
@@ -213,21 +221,21 @@ int pick_map_target(struct target_actor far *actor,
                 --*first;
             } else {
                 --*first;
-                *first = clamp_first_coordinate(*first);
+                *first = clamp_map_row(*first);
                 --map_first_origin;
-                map_first_origin = clamp_first_origin(map_first_origin);
+                map_first_origin = clamp_panel_column(map_first_origin);
             }
             break;
 
         case 0x14d:
             if (*first < map_first_origin + viewport_columns - 1) {
                 ++*first;
-                *first = clamp_first_coordinate(*first);
+                *first = clamp_map_row(*first);
             } else {
                 ++*first;
-                *first = clamp_first_coordinate(*first);
+                *first = clamp_map_row(*first);
                 ++map_first_origin;
-                map_first_origin = clamp_first_origin(map_first_origin);
+                map_first_origin = clamp_panel_column(map_first_origin);
             }
             break;
 
@@ -236,28 +244,28 @@ int pick_map_target(struct target_actor far *actor,
                 --*second;
             } else {
                 --*second;
-                *second = clamp_second_coordinate(*second);
+                *second = clamp_map_column(*second);
                 --map_second_origin;
-                map_second_origin = clamp_second_origin(map_second_origin);
+                map_second_origin = clamp_panel_row(map_second_origin);
             }
             break;
 
         case 0x150:
             if (*second < map_second_origin + viewport_rows - 1) {
                 ++*second;
-                *second = clamp_second_coordinate(*second);
+                *second = clamp_map_column(*second);
             } else {
                 ++*second;
-                *second = clamp_second_coordinate(*second);
+                *second = clamp_map_column(*second);
                 ++map_second_origin;
-                map_second_origin = clamp_second_origin(map_second_origin);
+                map_second_origin = clamp_panel_row(map_second_origin);
             }
             break;
         }
 
         if (map_first_origin != saved_first_origin ||
             map_second_origin != saved_second_origin)
-            redraw_target_map(map_first_origin, map_second_origin, 0);
+            redraw_map_viewport(map_first_origin, map_second_origin, 0);
 
         if (key == 0x0d || key == 0x1b || key == 0x2e)
             return 0;

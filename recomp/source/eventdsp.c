@@ -14,15 +14,33 @@ struct deferred_event {
 
 typedef int (far *event_callback)();
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define deferred_events (*(struct deferred_event far * near *)QMAJIK_ND000_ADDRESS(305))
+#else
 struct deferred_event far *deferred_events;
-extern event_callback event_callbacks[];
+#endif
+extern unsigned char type_data_tail;
+#define event_callbacks \
+    ((event_callback far *)(&type_data_tail + 1584U))
+#ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
+#define classify_event_callback(event)                                  \
+    pointer_flag_mask((struct pointer_flags far *)(event))
+#define unlink_deferred_event(head, event)                              \
+    unlink_wide_link((struct wide_link_record far * far *)(head),       \
+                     (struct wide_link_record far *)(event))
+#else
 extern int classify_event_callback(struct deferred_event far *event);
 extern void unlink_deferred_event(
     struct deferred_event far * far *head,
     struct deferred_event far *event);
-extern void show_event_error(char far *message);
+#endif
+extern void report_cell_group_failure(char far *message);
 
+#ifdef QMAJIK_NATIVE_DATA_C041
+#define event_callback_error ((char near *)QMAJIK_ND000_ADDRESS(1147))
+#else
 static char event_callback_error[] = "pe1";
+#endif
 
 int dispatch_deferred_events(int trigger)
 {
@@ -35,7 +53,7 @@ int dispatch_deferred_events(int trigger)
         next = event->next;
         if (event->trigger == trigger) {
             if (event->callback == 0)
-                show_event_error(event_callback_error);
+                report_cell_group_failure(event_callback_error);
             result = classify_event_callback(event);
             switch (result) {
             case 0:
@@ -49,11 +67,11 @@ int dispatch_deferred_events(int trigger)
                 result = event_callbacks[event->callback](
                     event->second_argument);
                 break;
-            case 0x11:
+            case 0x100:
                 result = event_callbacks[event->callback](
                     event->third_argument);
                 break;
-            case 0x100:
+            case 0x11:
                 result = event_callbacks[event->callback](
                     event->first_argument, event->second_argument);
                 break;

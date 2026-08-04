@@ -354,9 +354,9 @@ struct item_variant following_chain_variant;
 
 extern void display_message(char far *message);
 
-char chain_complete_message_one[] = "chain complete";
-char chain_complete_message_two[] = "thirteen links";
-char chain_complete_message_three[] = "assembled";
+char chain_complete_message_one[] = "you have collected all the gems!";
+char chain_complete_message_two[] = "you are a winner!!!";
+char chain_complete_message_three[] = "please retire this character";
 
 int inspect_thirteen_link_chain(int unused_1, int unused_2,
                                 struct chained_record far *record)

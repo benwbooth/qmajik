@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Hazard-record neutralization and cell redraw recovered from MAJIK.EXE. */
 
 struct hazard_record {
@@ -55,16 +56,19 @@ struct hazard_kind55 {
     int second_value;
 };
 
-extern struct hazard_shared_state shared_hazard_state;
-extern struct hazard_record far * far *hazard_cell_heads;
-extern struct hazard_definition far * far hazard_definitions[];
-extern void far *find_hazard_record(void far *records, int kind);
-extern int recalculate_hazard_glyph(int row, int column);
-extern int hazard_position_is_visible(int row, int column);
-extern void move_hazard_cursor(int x, int y);
-extern void draw_hazard_glyph(int mode, unsigned char far *glyph);
-extern unsigned int hazard_row_scale;
-extern unsigned int hazard_column_scale;
+extern unsigned char actor_detach_error;
+extern unsigned char nd003a;
+extern unsigned char display_mode;
+#define shared_hazard_state \
+    (*(struct hazard_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define hazard_cell_heads \
+    (*(struct hazard_record far * far * far *)&actor_detach_error)
+#define hazard_definitions \
+    ((struct hazard_definition far * far * far)(&nd003a + 16765U))
+#define hazard_row_scale \
+    (*(unsigned int far *)(&display_mode + 26U))
+#define hazard_column_scale \
+    (*(unsigned int far *)(&display_mode + 50U))
 
 int clear_map_hazard(int unused_first, int unused_second,
                      register int row, register int column)
@@ -76,27 +80,27 @@ int clear_map_hazard(int unused_first, int unused_second,
         shared_hazard_state.cells[row].cells[column].list_index];
     while (record != 0) {
         if (hazard_definitions[record->category][record->subtype].glyph == '^' ||
-            find_hazard_record(record->records, 0x56) != 0) {
-            if ((found = find_hazard_record(record->records, 0x42)) != 0)
+            find_record_by_key_8(record->records, 0x56) != 0) {
+            if ((found = find_record_by_key_8(record->records, 0x42)) != 0)
                 ((struct hazard_kind42 far *)found)->value = 0x79;
 
-            found = find_hazard_record(record->records, 0x55);
+            found = find_record_by_key_8(record->records, 0x55);
             if (found != 0) {
                 ((struct hazard_kind55 far *)found)->first_value = 0;
                 ((struct hazard_kind55 far *)found)->second_value = 0;
             }
 
             shared_hazard_state.display[row].cells[column].glyph =
-                recalculate_hazard_glyph(row, column) & 0xff;
-            if (hazard_position_is_visible(row, column) != 0) {
-                move_hazard_cursor(
+                map_cell_glyph(row, column) & 0xff;
+            if (position_is_in_view(row, column) != 0) {
+                moveto(
                     (row - shared_hazard_state.view_row + 1) *
                         hazard_row_scale,
                     (column - shared_hazard_state.view_column + 1) *
                         hazard_column_scale);
                 shared_hazard_state.output_glyph =
                     shared_hazard_state.display[row].cells[column].glyph;
-                draw_hazard_glyph(0, &shared_hazard_state.output_glyph);
+                draw_game_text(0, &shared_hazard_state.output_glyph);
             }
             shared_hazard_state.display[row].cells[column].flags |= 1;
             return 0;
@@ -105,3 +109,10 @@ int clear_map_hazard(int unused_first, int unused_second,
     }
     return 1;
 }
+
+
+#undef hazard_column_scale
+#undef hazard_row_scale
+#undef hazard_definitions
+#undef hazard_cell_heads
+#undef shared_hazard_state

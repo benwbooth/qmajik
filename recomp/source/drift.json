@@ -17,17 +17,17 @@
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _drift_random_below",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 33,
-          "target_name": "_drift_random_below"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_drift_position",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 86,
-          "target_name": "_find_drift_position"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 397,
@@ -37,150 +37,150 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _show_drift_error",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 109,
-          "target_name": "_show_drift_error"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 183831416,
-          "meaning": "linker-selected reference to _remove_drift_record",
+          "meaning": "linker-selected reference to _unlink_cell_link",
           "mz_relocation": true,
           "public_offset": 154,
-          "target_name": "_remove_drift_record"
+          "target_name": "_unlink_cell_link"
         },
         {
           "executable_value_le": 863962983,
-          "meaning": "linker-selected reference to _release_drift_record",
+          "meaning": "linker-selected reference to _recycle_node_chain",
           "mz_relocation": true,
           "public_offset": 168,
-          "target_name": "_release_drift_record"
+          "target_name": "_recycle_node_chain"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_drift_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 182,
-          "target_name": "_shared_drift_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 315,
-          "meaning": "linker-selected reference to _shared_drift_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 189,
-          "target_name": "_shared_drift_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _drift_random_below",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 212,
-          "target_name": "_drift_random_below"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 122553715,
-          "meaning": "linker-selected reference to _drift_random_below",
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
           "public_offset": 230,
-          "target_name": "_drift_random_below"
+          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _drift_row_delta",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": true,
           "public_offset": 248,
-          "target_name": "_drift_row_delta"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 36,
-          "meaning": "linker-selected reference to _drift_row_delta",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": false,
           "public_offset": 255,
-          "target_name": "_drift_row_delta"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _drift_column_delta",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": true,
           "public_offset": 268,
-          "target_name": "_drift_column_delta"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 16,
-          "meaning": "linker-selected reference to _drift_column_delta",
+          "meaning": "linker-selected reference to _nd000a",
           "mz_relocation": false,
           "public_offset": 275,
-          "target_name": "_drift_column_delta"
+          "target_name": "_nd000a"
         },
         {
           "executable_value_le": 122561396,
-          "meaning": "linker-selected reference to _drift_position_is_open",
+          "meaning": "linker-selected reference to _position_in_bounds",
           "mz_relocation": true,
           "public_offset": 287,
-          "target_name": "_drift_position_is_open"
+          "target_name": "_position_in_bounds"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_drift_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 309,
-          "target_name": "_shared_drift_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 264,
-          "meaning": "linker-selected reference to _shared_drift_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 316,
-          "target_name": "_shared_drift_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 183831416,
-          "meaning": "linker-selected reference to _remove_drift_record",
+          "meaning": "linker-selected reference to _unlink_cell_link",
           "mz_relocation": true,
           "public_offset": 363,
-          "target_name": "_remove_drift_record"
+          "target_name": "_unlink_cell_link"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_drift_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 378,
-          "target_name": "_shared_drift_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 315,
-          "meaning": "linker-selected reference to _shared_drift_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 385,
-          "target_name": "_shared_drift_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 183828894,
-          "meaning": "linker-selected reference to _place_drift_record",
+          "meaning": "linker-selected reference to _add_node_chain_to_cell",
           "mz_relocation": true,
           "public_offset": 413,
-          "target_name": "_place_drift_record"
+          "target_name": "_add_node_chain_to_cell"
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _shared_drift_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": true,
           "public_offset": 429,
-          "target_name": "_shared_drift_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 315,
-          "meaning": "linker-selected reference to _shared_drift_state",
+          "meaning": "linker-selected reference to _c041k1_data_prefix",
           "mz_relocation": false,
           "public_offset": 436,
-          "target_name": "_shared_drift_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 69019208,
-          "meaning": "linker-selected reference to _find_drift_position",
+          "meaning": "linker-selected reference to _find_record_by_key_8",
           "mz_relocation": true,
           "public_offset": 463,
-          "target_name": "_find_drift_position"
+          "target_name": "_find_record_by_key_8"
         },
         {
           "executable_value_le": 401,
@@ -190,10 +190,10 @@
         },
         {
           "executable_value_le": 122553099,
-          "meaning": "linker-selected reference to _show_drift_error",
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
           "public_offset": 486,
-          "target_name": "_show_drift_error"
+          "target_name": "_write_message_line"
         }
       ],
       "image_offset": 184401,

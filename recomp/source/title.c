@@ -1,16 +1,30 @@
 /* Title/information screen recovered from MAJIK.EXE. */
 
+#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
+extern int near resource_stride;
+extern int near text_colour;
+extern int near panel_rows;
+#define title_origin_x resource_stride
+#define title_text_color text_colour
+#define title_line_height panel_rows
+#else
 int title_origin_x;
 int title_text_color;
 int title_line_height;
+#endif
 
-extern void clear_graphics_screen(void);
+extern void cleardevice(void);
+#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
+#define draw_title_art draw_layered_viewport_border
+#define draw_title_text draw_game_text
+#else
 extern void draw_title_art(void);
-extern void position_graphics_cursor(int x, int y);
 extern void draw_title_text(int color, char far *text);
-extern int title_key_ready(int mode);
-extern void service_title_wait(int event);
-extern void finish_title_screen(void);
+#endif
+extern void moveto(int x, int y);
+extern int bioskey(int mode);
+extern int play_sound_effect(int event);
+extern unsigned int read_key_code(void);
 
 static char video_mode_line[] = "VGA STD 640x480";
 static char alternate_mode_line[] = "CGA AND EGA HI ONLY";
@@ -23,28 +37,28 @@ static char continue_line[] = "HIT ANY KEY TO CONTINUE";
 
 int show_title_information(void)
 {
-    clear_graphics_screen();
+    cleardevice();
     draw_title_art();
 
-    position_graphics_cursor(title_origin_x, title_line_height * 6);
+    moveto(title_origin_x, title_line_height * 6);
     draw_title_text(title_text_color, video_mode_line);
-    position_graphics_cursor(title_origin_x, title_line_height * 7);
+    moveto(title_origin_x, title_line_height * 7);
     draw_title_text(title_text_color, alternate_mode_line);
-    position_graphics_cursor(title_origin_x, title_line_height * 9);
+    moveto(title_origin_x, title_line_height * 9);
     draw_title_text(title_text_color, copyright_line);
-    position_graphics_cursor(title_origin_x, title_line_height * 10);
+    moveto(title_origin_x, title_line_height * 10);
     draw_title_text(title_text_color, rights_line);
-    position_graphics_cursor(title_origin_x, title_line_height * 11);
+    moveto(title_origin_x, title_line_height * 11);
     draw_title_text(title_text_color, company_line);
-    position_graphics_cursor(title_origin_x, title_line_height * 12);
+    moveto(title_origin_x, title_line_height * 12);
     draw_title_text(title_text_color, address_line);
-    position_graphics_cursor(title_origin_x, title_line_height * 13);
+    moveto(title_origin_x, title_line_height * 13);
     draw_title_text(title_text_color, city_line);
-    position_graphics_cursor(title_origin_x, title_line_height * 15);
+    moveto(title_origin_x, title_line_height * 15);
     draw_title_text(title_text_color, continue_line);
 
-    while (title_key_ready(1) == 0)
-        service_title_wait(18);
-    finish_title_screen();
+    while (bioskey(1) == 0)
+        play_sound_effect(18);
+    read_key_code();
     return 0;
 }

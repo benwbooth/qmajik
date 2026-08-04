@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor population and placement recovered from MAJIK.EXE. */
 
 struct spawn_actor {
@@ -30,22 +31,27 @@ struct spawn_shared_state {
     struct spawn_actor far *focus_actor;
 };
 
-extern struct spawn_shared_state spawn_shared;
-extern void far * far *spawn_terrain_definitions;
-extern void choose_spawn_coordinates(struct spawn_actor far *actor,
-                                     int far *column, int far *row);
-extern void show_spawn_message(char far *message);
+extern unsigned char actor_detach_error;
+extern char far shared_message_buffer[];
+#define spawn_shared \
+    (*(struct spawn_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define spawn_terrain_definitions \
+    (*(void far * far * far *)(&actor_detach_error + 4U))
+extern int pick_map_target();
+extern int write_message_line();
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern struct spawn_actor far *create_spawn_actor(
     void far *kind, int variant, int strength);
-extern int spawn_random(int limit);
-extern void far *find_spawn_related(void far *records, unsigned int kind);
-extern void apply_spawn_related(struct spawn_actor far *actor,
-                                void far *record);
-extern void set_spawn_mode(int mode);
-extern void initialize_spawn_actor(struct spawn_actor far *actor, int enabled);
+#endif
+extern int random_below(int limit);
+extern void far *find_record_by_key_8();
+extern int remove_actor_effect_chain();
+extern int play_sound_effect();
+extern int select_record_mode();
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void prepare_spawn_coordinates(int far *column, int far *row);
-extern void place_spawn_actor(int column, int row,
-                              struct spawn_actor far *actor);
+#endif
+extern int place_cell_payload();
 
 struct timed_effect_record {
     struct timed_effect_record far *next;
@@ -67,22 +73,18 @@ struct timed_effect_shared_state {
     struct timed_effect_record far *focus;
 };
 
-extern struct timed_effect_shared_state timed_effect_shared;
-extern char far timed_effect_text_buffer[];
-extern struct timed_effect_record far *allocate_timed_effect(
-    int kind, int row, int column, int lifetime);
-extern void copy_timed_effect_text(char far *destination, char far *source);
-extern int timed_effect_line_of_sight(
-    struct timed_effect_record far *focus, int row, int column);
-extern void clamp_timed_effect_position(int far *row, int far *column);
-extern void set_timed_effect_state(struct timed_effect_record far *record,
-                                   int state);
-extern int timed_effect_attribute(struct timed_effect_record far *record);
-extern void place_timed_effect(int row, int column,
-                               struct timed_effect_record far *record);
+#define timed_effect_shared \
+    (*(struct timed_effect_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define timed_effect_text_buffer shared_message_buffer
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
+extern struct class_object far *create_class_object();
+#endif
+extern int find_open_position();
+extern int place_cell_payload();
 
-static char timed_effect_failed[] = "nothing happens";
-static char timed_effect_appears[] = "an effect appears";
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x254c
+static char timed_effect_failed[] = "nothing arrives, WHEW!";
+static char timed_effect_appears[] = "you feel the air displace";
 
 int spawn_timed_context_effect(void)
 {
@@ -92,33 +94,33 @@ int spawn_timed_context_effect(void)
     int row;
     int column;
 
-    record = allocate_timed_effect(7, -1, -1, spawn_random(10) + 0x14);
+    record = create_class_object(7, -1, -1, random_below(10) + 0x14);
     if (record == 0) {
-        copy_timed_effect_text(timed_effect_text_buffer, timed_effect_failed);
-        show_spawn_message(timed_effect_text_buffer);
+        strcpy(timed_effect_text_buffer, timed_effect_failed);
+        write_message_line(timed_effect_text_buffer);
         goto finished;
     }
 
-    if (timed_effect_line_of_sight(
+    if (path_reaches_coordinate(
             timed_effect_shared.focus,
             timed_effect_shared.context->row,
             timed_effect_shared.context->column) != 0)
-        show_spawn_message(timed_effect_appears);
+        write_message_line(timed_effect_appears);
 
     row_pointer = &row;
     column_pointer = &column;
     *row_pointer = timed_effect_shared.context->row;
     *column_pointer = timed_effect_shared.context->column;
-    clamp_timed_effect_position(row_pointer, column_pointer);
+    find_open_position(row_pointer, column_pointer);
 
-    set_timed_effect_state(record, 1);
+    select_record_mode(record, 1);
     record->turn_counter =
-        timed_effect_attribute(record) + timed_effect_shared.current_turn;
+        actor_minimum_value(record) + timed_effect_shared.current_turn;
     if (timed_effect_shared.context != timed_effect_shared.focus)
         timed_effect_shared.context->turn_counter +=
-            timed_effect_attribute(timed_effect_shared.context);
+            actor_minimum_value(timed_effect_shared.context);
 
-    place_timed_effect(*row_pointer, *column_pointer, record);
+    place_cell_payload(*row_pointer, *column_pointer, record);
     record->next = timed_effect_shared.effect_head;
     if (timed_effect_shared.effect_head != 0)
         record->next->previous = record;
@@ -127,11 +129,21 @@ int spawn_timed_context_effect(void)
 finished:
     return 1;
 }
+#endif
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0f48
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define missing_spawn_terrain_message ((char near *)&nd004 + 17381)
+#else
 static char missing_spawn_terrain_message[] = "missing spawn terrain";
+#endif
 
-int populate_actors(void far *kind, int strength, int requested,
-                    int column_argument, int row_argument)
+int populate_actors(kind, strength, requested, column_argument, row_argument)
+void far *kind;
+int strength;
+int requested;
+int column_argument;
+int row_argument;
 {
     int far *column_address;
     int far *row_address;
@@ -162,7 +174,7 @@ int populate_actors(void far *kind, int strength, int requested,
             return 0;
 
         if (spawn_shared.active_actor == spawn_shared.focus_actor) {
-            choose_spawn_coordinates(spawn_shared.focus_actor,
+            pick_map_target(spawn_shared.focus_actor,
                                      column_address, row_address);
             if (spawn_terrain_definitions
                     [spawn_shared.map[*column_address]
@@ -173,7 +185,7 @@ int populate_actors(void far *kind, int strength, int requested,
                              [*row_address].terrain_index];
             }
             else {
-                show_spawn_message(missing_spawn_terrain_message);
+                write_message_line(missing_spawn_terrain_message);
                 return 0;
             }
         }
@@ -187,13 +199,13 @@ int populate_actors(void far *kind, int strength, int requested,
     while (index < count) {
         created = create_spawn_actor(kind, -1, strength);
         if (created != 0) {
-            if (spawn_random(100) < 51) {
-                if ((related = find_spawn_related(
+            if (random_below(100) < 51) {
+                if ((related = find_record_by_key_8(
                          created->related_records, 0x8095)) != 0)
-                    apply_spawn_related(created, related);
+                    remove_actor_effect_chain(created, related);
             }
-            set_spawn_mode(13);
-            initialize_spawn_actor(created, 1);
+            play_sound_effect(13);
+            select_record_mode(created, 1);
             created->scheduled_turn = spawn_shared.current_turn + 2;
             created->terrain = spawn_shared.active_actor->terrain;
             prepare_spawn_coordinates(column_address, row_address);
@@ -201,9 +213,10 @@ int populate_actors(void far *kind, int strength, int requested,
             if (spawn_shared.actor_head != 0)
                 created->next->previous = created;
             spawn_shared.actor_head = created;
-            place_spawn_actor(*column_address, *row_address, created);
+            place_cell_payload(*column_address, *row_address, created);
         }
         index++;
     }
     return 1;
 }
+#endif

@@ -1,3 +1,4 @@
+#include "gstate.h"
 struct cell_link {
     struct cell_link far *next;
     struct cell_link far *previous;
@@ -15,8 +16,13 @@ struct list_grid_row {
     struct list_grid_cell cells[50];
 };
 
-extern struct list_grid_row far *list_grid;
+#define list_grid \
+    (*(struct list_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#ifdef QMAJIK_NATIVE_DATA_CELL
+#define unlink_cell_lists (*(struct cell_link far * far * near *)((unsigned char near *)&nd002 + 18))
+#else
 struct cell_link far * far *unlink_cell_lists;
+#endif
 
 int unlink_cell_link(struct cell_link far *record, int row, int column)
 {

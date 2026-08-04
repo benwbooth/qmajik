@@ -17,10 +17,10 @@
         },
         {
           "executable_value_le": 69020901,
-          "meaning": "linker-selected reference to _detach_target_record",
+          "meaning": "linker-selected reference to _detach_and_free_object_run",
           "mz_relocation": true,
           "public_offset": 64,
-          "target_name": "_detach_target_record"
+          "target_name": "_detach_and_free_object_run"
         },
         {
           "executable_value_le": 122553715,

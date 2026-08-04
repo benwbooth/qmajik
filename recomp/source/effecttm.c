@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Timed-effect countdown recovered from MAJIK.EXE. */
 
 struct linked_source {
@@ -25,14 +26,12 @@ struct actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct actor_state_record actor_state_record;
+#define actor_state_record \
+    (*(struct actor_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern unsigned char type_table[];
+#ifndef QMAJIK_MESSAGE_BUFFER_DECLARED
 extern char far message_buffer[];
-extern char far *far_string_copy(char far *destination, char far *source);
-extern char far *far_string_append(char far *destination, char far *source);
-extern void display_message(char far *message);
-extern void remove_record(struct actor_record far *actor,
-                          struct timed_effect far *effect);
+#endif
 
 static char no_longer_message[] = "you are no longer as ";
 
@@ -48,19 +47,21 @@ int update_timed_effect(struct actor_record far *actor,
                 actor_state_record.current_actor == actor) {
                 if ((source = effect->source) != 0 &&
                     ((struct linked_source far *)source)->kind == 0x49) {
-                    far_string_copy(message_buffer, no_longer_message);
-                    far_string_append(
+                    strcpy(message_buffer, no_longer_message);
+                    strcat(
                         message_buffer,
                         *(char far * far *)(
                             type_table +
                             ((struct linked_source far *)source)->type * 33 +
                             0x1b));
-                    display_message(message_buffer);
+                    write_message_line(message_buffer);
                 }
             }
             if (effect->remaining == 0)
-                remove_record(actor, effect);
+                remove_actor_effect_chain(actor, effect);
         }
     }
     return 1;
 }
+
+#undef actor_state_record

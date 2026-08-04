@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor navigation-direction selection recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -16,15 +17,18 @@ struct shared_navigation_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_navigation_state_record shared_navigation_state;
-extern long coordinates_differ(int first_row, int first_column,
-                               int second_row, int second_column);
-extern int cell_allows_direction(int row, int column);
-extern int linked_actor_allows_cell(struct actor_record far *actor,
-                                    int row, int column);
+#define shared_navigation_state \
+    (*(struct shared_navigation_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern int cell_accepts_object(int row, int column);
+extern int path_reaches_coordinate(struct actor_record far *actor,
+                                   int row, int column);
 extern int direction_from_delta(int row_delta, int column_delta);
+#ifdef QMAJIK_NAV_TRANSLATION_UNIT
+extern int try_actor_direction_fallbacks();
+#else
 extern int try_actor_direction_fallbacks(struct actor_record far *actor,
                                          int direction);
+#endif
 
 void choose_actor_navigation(struct actor_record far *actor)
 {
@@ -33,18 +37,18 @@ void choose_actor_navigation(struct actor_record far *actor)
 
     if (actor->linked_actor != 0) {
         direction = 0;
-        if (coordinates_differ(actor->linked_actor->row,
+        if (find_visible_actor(actor->linked_actor->row,
                                actor->linked_actor->column,
                                actor->row, actor->column) != 0) {
             for (candidate = 1; candidate < 10; ++candidate) {
                 if (candidate != 5 &&
-                    cell_allows_direction(
+                    cell_accepts_object(
                         actor->row +
                             shared_navigation_state.row_delta[candidate],
                         actor->column +
                             shared_navigation_state.column_delta[candidate]) !=
                         0 &&
-                    linked_actor_allows_cell(
+                    path_reaches_coordinate(
                         actor->linked_actor,
                         actor->row +
                             shared_navigation_state.row_delta[candidate],

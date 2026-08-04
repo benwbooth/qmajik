@@ -118,7 +118,11 @@ fn main() {
             clean = false;
         }
     }
-    let calls = candidate.ported_calls.get(name.as_str()).copied().unwrap_or(0);
+    let calls = candidate
+        .ported_calls
+        .get(name.as_str())
+        .copied()
+        .unwrap_or(0);
     if clean {
         println!("{name}: lockstep holds across the session ({calls} calls, zero drift)");
     } else {

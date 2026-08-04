@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Uppercase-E eat action recovered from MAJIK.EXE. */
 
 struct eat_record {
@@ -42,28 +43,40 @@ struct eat_current_actor_state {
     struct eat_actor far *current_actor;
 };
 
-extern struct eat_current_actor_state current_actor_record;
+extern char far shared_message_buffer[];
+#define current_actor_record \
+    (*(struct eat_current_actor_state far *)QMAJIK_GAME_DATA_BASE)
 extern char far *action_blocked_message;
-extern char far message_buffer[];
+extern unsigned char far nd005;
+#define action_blocked_message (*(char far * far *)(&nd005 + 20))
+#define message_buffer shared_message_buffer
 extern int clear_screen_entries(void);
 extern struct eat_item far *notify_matching_items(
     struct eat_actor far *actor, unsigned int primary_mask,
     unsigned int secondary_mask);
-extern struct eat_record far *find_record_by_key_8(
-    struct eat_record far *records, int kind);
-extern int unlink_actor_node(struct eat_actor far *actor,
-                             struct eat_item far *item);
-extern int visit_action_nodes(void far *actions, int wanted_kind,
-                              void far *context);
-extern void copy_text(char far *buffer, char far *text);
-extern void append_text(char far *buffer, char far *text);
-extern char far *format_item_display_name(struct eat_item far *item);
-extern int write_message_line(char far *text);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern void far *find_record_by_key_8(void far *records, int kind);
+#endif
+extern int unlink_actor_node(void far *actor, void far *item);
+extern int visit_action_nodes(void far *records, int kind, void far *owner);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern int strcpy(char far *destination, char far *source);
+extern int strcat(char far *destination, char far *source);
+extern char far *format_item_display_name(void far *item);
+#endif
+extern int write_message_line(char far *message);
 extern int release_pooled_chain(struct eat_item far *item);
-extern int actor_minimum_value(struct eat_actor far *actor);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern int actor_minimum_value(void far *actor);
+#endif
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define eat_prefix ((char near *)&nd006 + 895)
+#define eat_no_hands ((char near *)&nd006 + 907)
+#else
 static char eat_prefix[] = "you eat the";
 static char eat_no_hands[] = "you have no hands!";
+#endif
 
 int action_e_upper(struct eat_actor far *actor)
 {
@@ -91,8 +104,8 @@ int action_e_upper(struct eat_actor far *actor)
                     actor->hands->secondary = 0;
                 visit_action_nodes(item->records, 0x3ff, item);
                 visit_action_nodes(item->records, 0x41c, item);
-                copy_text(message_buffer, eat_prefix);
-                append_text(message_buffer,
+                strcpy(message_buffer, eat_prefix);
+                strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
                 release_pooled_chain(item);
@@ -100,8 +113,8 @@ int action_e_upper(struct eat_actor far *actor)
                 --record->amount;
                 visit_action_nodes(item->records, 0x3ff, item);
                 visit_action_nodes(item->records, 0x41c, item);
-                copy_text(message_buffer, eat_prefix);
-                append_text(message_buffer,
+                strcpy(message_buffer, eat_prefix);
+                strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
             }
@@ -113,3 +126,7 @@ int action_e_upper(struct eat_actor far *actor)
     }
     return 0;
 }
+
+#undef action_blocked_message
+#undef message_buffer
+#undef current_actor_record

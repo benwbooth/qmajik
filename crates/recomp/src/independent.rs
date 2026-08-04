@@ -8,7 +8,7 @@
 
 use crate::census::{census_manifest, effective_source_compiler_flags, ProgramCensusManifest};
 use crate::compiler::compile_turbo_c;
-use crate::object::{compare_public, parse_omf_object, OmfObject};
+use crate::object::{compare_public, parse_omf_object, OmfObject, PublicComparison};
 use crate::{extract_omf_library_module, mz_load_image, mz_relocation_offsets};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -32,6 +32,10 @@ pub struct RecoveredLayout {
     pub archived_modules: Vec<RecoveredArchivedModule>,
     pub code_padding: Vec<RecoveredByteRange>,
     pub data_chunks: Vec<RecoveredDataChunk>,
+    #[serde(default)]
+    pub native_data_segments: Vec<RecoveredNativeDataSegment>,
+    #[serde(default)]
+    pub native_data_fragments: Vec<RecoveredNativeDataFragment>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -95,6 +99,29 @@ pub struct RecoveredDataChunk {
     pub compiler_flags: Vec<String>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecoveredNativeDataSegment {
+    pub source: PathBuf,
+    pub public: String,
+    pub image_offset: usize,
+    pub bytes: usize,
+    pub relocations: usize,
+    pub sha256: String,
+    pub compiler_flags: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecoveredNativeDataFragment {
+    pub source: PathBuf,
+    pub public: String,
+    pub image_offset: usize,
+    pub bytes: usize,
+    pub relocations: usize,
+    pub compiler_flags: Vec<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct RecoveryReport {
     pub layout: String,
@@ -105,7 +132,10 @@ pub struct RecoveryReport {
     pub archived_code_bytes: usize,
     pub code_padding_bytes: usize,
     pub generated_data_sources: usize,
+    pub generated_native_data_sources: usize,
+    pub generated_native_data_fragments: usize,
     pub recovered_data_bytes: usize,
+    pub native_data_relocations: usize,
     pub relocations: usize,
     pub expected_executable_bytes: usize,
     pub expected_sha256: String,
@@ -242,10 +272,213 @@ fn write_data_source(path: &Path, public: &str, bytes: &[u8]) -> Result<(), Stri
     fs::write(path, source).map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
+enum NativeDataField {
+    Bytes { start: usize, end: usize },
+    Pointer { expression: String },
+}
+
+#[derive(Clone, Debug)]
+struct NativeDataPiece {
+    start: usize,
+    end: usize,
+    public: String,
+}
+
+fn c_identifier(public: &str) -> Result<String, String> {
+    let identifier = public.strip_prefix('_').unwrap_or(public);
+    if identifier.is_empty()
+        || !identifier
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    {
+        return Err(format!("{public:?} cannot be expressed as a C identifier"));
+    }
+    Ok(identifier.to_owned())
+}
+
+fn write_native_data_source(
+    path: &Path,
+    piece: &NativeDataPiece,
+    pieces: &[NativeDataPiece],
+    image: &[u8],
+    relocations: &[RecoveredRelocation],
+    code_publics: &BTreeMap<usize, String>,
+    archived_pointer_targets: &BTreeMap<usize, String>,
+) -> Result<usize, String> {
+    let start = piece.start;
+    let end = piece.end;
+    let public = piece.public.clone();
+    let layout = format!("{public}_layout");
+
+    let mut pointers = Vec::new();
+    for relocation in relocations {
+        let segment_word = relocation.image_offset();
+        let Some(pointer) = segment_word.checked_sub(2) else {
+            continue;
+        };
+        if pointer < start || segment_word + 2 > end {
+            continue;
+        }
+        let target_offset = usize::from(word(image, pointer)?);
+        let target_base = usize::from(word(image, segment_word)?) * 16;
+        let target = target_base
+            .checked_add(target_offset)
+            .ok_or("native data pointer target overflow")?;
+        pointers.push((pointer, target_base, target_offset, target));
+    }
+    pointers.sort_unstable();
+    pointers.dedup();
+
+    let mut function_declarations = BTreeSet::new();
+    let mut data_declarations = BTreeSet::new();
+    let mut fields = Vec::new();
+    let mut cursor = start;
+    for (pointer, target_base, target_offset, target) in pointers {
+        if pointer < cursor {
+            return Err(format!(
+                "overlapping native data relocation at {pointer:#x} in segment {start:#x}"
+            ));
+        }
+        if pointer != cursor {
+            fields.push(NativeDataField::Bytes {
+                start: cursor,
+                end: pointer,
+            });
+        }
+        let expression = if let Some(public) = code_publics.get(&target) {
+            let identifier = c_identifier(public)?;
+            function_declarations.insert(identifier.clone());
+            identifier
+        } else if let Some(identifier) = archived_pointer_targets.get(&target) {
+            function_declarations.insert(identifier.clone());
+            identifier.clone()
+        } else if let Some(target_piece) = pieces
+            .iter()
+            .find(|candidate| candidate.start <= target && target < candidate.end)
+        {
+            let within_piece = target - target_piece.start;
+            if target_piece.public == public {
+                format!("(unsigned char far *)&{public} + 0x{within_piece:x}")
+            } else {
+                data_declarations.insert(target_piece.public.clone());
+                format!(
+                    "(unsigned char far *)&{} + 0x{within_piece:x}",
+                    target_piece.public
+                )
+            }
+        } else {
+            return Err(format!(
+                "native data relocation at {pointer:#x} has unresolved target {target_base:#x}:{target_offset:#x} ({target:#x})"
+            ));
+        };
+        fields.push(NativeDataField::Pointer { expression });
+        cursor = pointer + 4;
+    }
+    if cursor != end {
+        fields.push(NativeDataField::Bytes { start: cursor, end });
+    }
+
+    let mut source = String::from(
+        "/* Relocation-aware initialized data recovered from MAJIK.EXE. */\r\n\
+         /* Ordinary packed Turbo C; every far pointer remains a linker fixup. */\r\n",
+    );
+    source.push_str(&format!("struct {layout};\r\n"));
+    source.push_str(&format!("extern struct {layout} {public};\r\n"));
+    for target_public in data_declarations {
+        source.push_str(&format!(
+            "struct {target_public}_layout;\r\nextern struct {target_public}_layout {target_public};\r\n"
+        ));
+    }
+    for identifier in function_declarations {
+        source.push_str(&format!("extern void {identifier}();\r\n"));
+    }
+    source.push_str(&format!("struct {layout} {{\r\n"));
+    for (index, field) in fields.iter().enumerate() {
+        match field {
+            NativeDataField::Bytes { start, end } => source.push_str(&format!(
+                "    unsigned char b{index:04}[{}];\r\n",
+                end - start
+            )),
+            NativeDataField::Pointer { .. } => {
+                source.push_str(&format!("    void far *p{index:04};\r\n"));
+            }
+        }
+    }
+    source.push_str("};\r\n");
+    source.push_str(&format!("struct {layout} {public} = {{\r\n"));
+    for field in &fields {
+        match field {
+            NativeDataField::Bytes { start, end } => {
+                source.push_str("    {\r\n");
+                for bytes in image[*start..*end].chunks(16) {
+                    source.push_str("        ");
+                    for (index, byte) in bytes.iter().enumerate() {
+                        if index != 0 {
+                            source.push(' ');
+                        }
+                        source.push_str(&format!("0x{byte:02x},"));
+                    }
+                    source.push_str("\r\n");
+                }
+                source.push_str("    },\r\n");
+            }
+            NativeDataField::Pointer { expression } => {
+                source.push_str(&format!("    (void far *)({expression}),\r\n"));
+            }
+        }
+    }
+    source.push_str("};\r\n");
+    fs::write(path, source).map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    Ok(fields
+        .iter()
+        .filter(|field| matches!(field, NativeDataField::Pointer { .. }))
+        .count())
+}
+
 fn load_object(path: &Path) -> Result<OmfObject, String> {
     let bytes = fs::read(path)
         .map_err(|error| format!("cannot read object {}: {error}", path.display()))?;
     parse_omf_object(&bytes).map_err(|error| format!("cannot parse {}: {error}", path.display()))
+}
+
+fn match_source_public(
+    object: &OmfObject,
+    requested_public: &str,
+    image: &[u8],
+    image_offset: usize,
+    relocations: &HashSet<usize>,
+) -> Result<PublicComparison, String> {
+    if let Ok(comparison) =
+        compare_public(object, requested_public, image, image_offset, relocations)
+    {
+        if comparison.relocation_aware_match {
+            return Ok(comparison);
+        }
+    }
+
+    let code_segments = object
+        .segments
+        .iter()
+        .filter(|segment| segment.class_name.eq_ignore_ascii_case("CODE"))
+        .map(|segment| segment.index)
+        .collect::<BTreeSet<_>>();
+    let mut matches = Vec::new();
+    for public in object
+        .publics
+        .iter()
+        .filter(|public| code_segments.contains(&public.segment_index))
+    {
+        let comparison = compare_public(object, &public.name, image, image_offset, relocations)?;
+        if comparison.relocation_aware_match {
+            matches.push(comparison);
+        }
+    }
+    match matches.len() {
+        1 => Ok(matches.pop().unwrap()),
+        count => Err(format!(
+            "requested public {requested_public} at {image_offset:#x} has {count} byte-exact compiler-public candidates"
+        )),
+    }
 }
 
 fn source_public_declarations(
@@ -269,7 +502,11 @@ fn source_public_declarations(
             })?)
             .map_err(|error| format!("cannot parse {}: {error}", verification_path.display()))?;
         let selected = unit.image_offsets.iter().copied().collect::<BTreeSet<_>>();
-        let flags = effective_source_compiler_flags(unit, &manifest.source_compile_flags)?;
+        let flags = effective_source_compiler_flags(
+            unit,
+            &manifest.source_compile_flags,
+            &manifest.source_compile_flag_extensions,
+        )?;
         let mut found = BTreeSet::new();
         for function in verification.functions {
             if !selected.contains(&function.image_offset) {
@@ -380,7 +617,7 @@ pub fn recover_layout(
         if !object_cache.contains_key(&object_path) {
             object_cache.insert(object_path.clone(), load_object(&object_path)?);
         }
-        let comparison = compare_public(
+        let comparison = match_source_public(
             object_cache.get(&object_path).unwrap(),
             &public,
             image,
@@ -400,7 +637,7 @@ pub fn recover_layout(
         source_publics.push(RecoveredSourcePublic {
             source,
             compiler_flags,
-            public,
+            public: comparison.public,
             image_offset,
             expected_bytes_hex: comparison.executable_bytes_hex,
         });
@@ -417,6 +654,212 @@ pub fn recover_layout(
             module: range.module.clone(),
             image_offset: range.image_start,
             expected_bytes_hex: hex(expected),
+        });
+    }
+
+    let first_data_base = manifest
+        .historical_data_segment_bases
+        .first()
+        .copied()
+        .ok_or("program manifest has no historical DATA segment bases")?;
+    let mut native_data_bases = manifest.historical_data_segment_bases.clone();
+    for relocation in &ordered_relocations {
+        let location = relocation.image_offset();
+        if location < first_data_base || location + 2 > image.len() {
+            continue;
+        }
+        let target_base = usize::from(word(image, location)?) * 16;
+        if (first_data_base..image.len()).contains(&target_base) {
+            native_data_bases.push(target_base);
+        }
+    }
+    native_data_bases.sort_unstable();
+    native_data_bases.dedup();
+    if native_data_bases.windows(2).any(|pair| pair[0] >= pair[1])
+        || native_data_bases
+            .last()
+            .is_some_and(|base| *base >= image.len())
+    {
+        return Err("historical DATA segment bases are invalid".into());
+    }
+
+    let native_data_directory = output_directory.join("native-data");
+    fs::create_dir_all(&native_data_directory)
+        .map_err(|error| format!("cannot create {}: {error}", native_data_directory.display()))?;
+    let code_publics = source_publics
+        .iter()
+        .map(|public| (public.image_offset, public.public.clone()))
+        .collect::<BTreeMap<_, _>>();
+    let mut archived_pointer_targets = BTreeMap::new();
+    for module in &archived_modules {
+        match module.module.as_str() {
+            // CVTFAK's public is five bytes into the archive member.
+            "CVTFAK" => {
+                archived_pointer_targets.insert(module.image_offset + 5, "_cvtfak".into());
+            }
+            "EXIT" => {
+                archived_pointer_targets.insert(module.image_offset, "exit".into());
+            }
+            _ => {}
+        }
+    }
+    let native_data_pieces = native_data_bases
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(index, start)| NativeDataPiece {
+            start,
+            end: native_data_bases
+                .get(index + 1)
+                .copied()
+                .unwrap_or(image.len()),
+            public: format!("nd{index:03}"),
+        })
+        .collect::<Vec<_>>();
+    let mut native_data_segments = Vec::with_capacity(native_data_bases.len());
+    for (index, start) in native_data_bases.iter().copied().enumerate() {
+        let end = native_data_bases
+            .get(index + 1)
+            .copied()
+            .unwrap_or(image.len());
+        let source = native_data_directory.join(format!("N{index:03}.C"));
+        let relocation_count = write_native_data_source(
+            &source,
+            &native_data_pieces[index],
+            &native_data_pieces,
+            image,
+            &ordered_relocations,
+            &code_publics,
+            &archived_pointer_targets,
+        )?;
+        let mut compiler_flags = manifest.source_compile_flags.clone();
+        compiler_flags.push("-a-".into());
+        compiler_flags.push(format!("-zSD{start:05X}"));
+        native_data_segments.push(RecoveredNativeDataSegment {
+            source,
+            public: format!("_nd{index:03}"),
+            image_offset: start,
+            bytes: end - start,
+            relocations: relocation_count,
+            sha256: sha256(&image[start..end]),
+            compiler_flags,
+        });
+    }
+
+    let mut compiler_ranges = manifest.native_data_compiler_ranges.clone();
+    compiler_ranges.sort_by_key(|range| range.image_offset);
+    for pair in compiler_ranges.windows(2) {
+        let left_end = pair[0]
+            .image_offset
+            .checked_add(pair[0].bytes)
+            .ok_or("native compiler-owned DATA range overflow")?;
+        if left_end > pair[1].image_offset {
+            return Err("native compiler-owned DATA ranges overlap".into());
+        }
+    }
+    let mut fragment_pieces = Vec::new();
+    let mut split_segment_indices = BTreeSet::new();
+    for (segment_index, segment) in native_data_pieces.iter().enumerate() {
+        let ranges = compiler_ranges
+            .iter()
+            .filter(|range| segment.start <= range.image_offset && range.image_offset < segment.end)
+            .collect::<Vec<_>>();
+        if ranges.is_empty() {
+            fragment_pieces.push(segment.clone());
+            continue;
+        }
+        split_segment_indices.insert(segment_index);
+        let mut cursor = segment.start;
+        let mut fragment_index = 0usize;
+        for range in ranges {
+            let range_end = range
+                .image_offset
+                .checked_add(range.bytes)
+                .ok_or("native compiler-owned DATA range overflow")?;
+            if range.bytes == 0 || range_end > segment.end {
+                return Err(format!(
+                    "compiler-owned DATA range {}..{} is outside native segment {}..{}",
+                    range.image_offset, range_end, segment.start, segment.end
+                ));
+            }
+            if cursor != range.image_offset {
+                let suffix = char::from(
+                    b'a'.checked_add(
+                        u8::try_from(fragment_index)
+                            .map_err(|_| "too many native DATA fragments for one segment")?,
+                    )
+                    .ok_or("too many native DATA fragments for one segment")?,
+                );
+                fragment_pieces.push(NativeDataPiece {
+                    start: cursor,
+                    end: range.image_offset,
+                    public: format!("nd{segment_index:03}{suffix}"),
+                });
+                fragment_index += 1;
+            }
+            cursor = range_end;
+        }
+        if cursor != segment.end {
+            let suffix = char::from(
+                b'a'.checked_add(
+                    u8::try_from(fragment_index)
+                        .map_err(|_| "too many native DATA fragments for one segment")?,
+                )
+                .ok_or("too many native DATA fragments for one segment")?,
+            );
+            fragment_pieces.push(NativeDataPiece {
+                start: cursor,
+                end: segment.end,
+                public: format!("nd{segment_index:03}{suffix}"),
+            });
+        }
+    }
+    for range in &compiler_ranges {
+        if !native_data_pieces
+            .iter()
+            .any(|segment| segment.start <= range.image_offset && range.image_offset < segment.end)
+        {
+            return Err(format!(
+                "compiler-owned DATA range at {} is outside native DATA",
+                range.image_offset
+            ));
+        }
+    }
+    let fragment_directory = native_data_directory.join("fragments");
+    fs::create_dir_all(&fragment_directory)
+        .map_err(|error| format!("cannot create {}: {error}", fragment_directory.display()))?;
+    let mut native_data_fragments = Vec::new();
+    for piece in &fragment_pieces {
+        let segment_index = native_data_pieces
+            .iter()
+            .position(|segment| segment.start <= piece.start && piece.end <= segment.end)
+            .ok_or("native DATA fragment has no containing segment")?;
+        if !split_segment_indices.contains(&segment_index) {
+            continue;
+        }
+        let source = fragment_directory.join(format!("{}.C", piece.public.to_ascii_uppercase()));
+        let relocation_count = write_native_data_source(
+            &source,
+            piece,
+            &fragment_pieces,
+            image,
+            &ordered_relocations,
+            &code_publics,
+            &archived_pointer_targets,
+        )?;
+        let mut compiler_flags = manifest.source_compile_flags.clone();
+        compiler_flags.push("-a-".into());
+        compiler_flags.push(format!(
+            "-zSD{:05X}",
+            native_data_pieces[segment_index].start
+        ));
+        native_data_fragments.push(RecoveredNativeDataFragment {
+            source,
+            public: format!("_{}", piece.public),
+            image_offset: piece.start,
+            bytes: piece.end - piece.start,
+            relocations: relocation_count,
+            compiler_flags,
         });
     }
 
@@ -488,6 +931,8 @@ pub fn recover_layout(
         archived_modules,
         code_padding,
         data_chunks,
+        native_data_segments,
+        native_data_fragments,
     };
     let layout_path = output_directory.join("layout.json");
     fs::write(
@@ -524,7 +969,14 @@ pub fn recover_layout(
             .into_iter()
             .sum(),
         generated_data_sources: layout.data_chunks.len(),
+        generated_native_data_sources: layout.native_data_segments.len(),
+        generated_native_data_fragments: layout.native_data_fragments.len(),
         recovered_data_bytes: image.len() - census.code_image_end,
+        native_data_relocations: layout
+            .native_data_segments
+            .iter()
+            .map(|segment| segment.relocations)
+            .sum(),
         relocations: layout.header.relocations.len(),
         expected_executable_bytes: original.len(),
         expected_sha256: layout.expected_sha256,

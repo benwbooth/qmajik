@@ -21,13 +21,22 @@ struct selectable_actor {
 extern int menu_list_count;
 extern char far *right_hand_name;
 extern char far *left_hand_name;
+extern unsigned char far nd005;
+#define menu_list_count (*(int far *)(&nd005 + 3780))
+#define right_hand_name (*(char far * far *)(&nd005 + 114))
+#define left_hand_name (*(char far * far *)(&nd005 + 118))
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern int write_message_line(char far *text);
 extern void far *pick_menu_object(char far *prompt);
 
+#ifdef QMAJIK_NATIVE_DATA_C1BBC
+#define no_applicable_objects ((char near *)&nd007 + 42)
+#define applicable_object_prompt ((char near *)&nd007 + 64)
+#else
 static char no_applicable_objects[] = "no applicable objects";
 static char applicable_object_prompt[] = "Which one: ";
+#endif
 
 struct selectable_item far *select_applicable_object(
     struct selectable_actor far *actor, int selection_kind)
@@ -71,3 +80,7 @@ struct selectable_item far *select_applicable_object(
     item = pick_menu_object(applicable_object_prompt);
     return item;
 }
+
+#undef menu_list_count
+#undef right_hand_name
+#undef left_hand_name

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Continuing paralyzation update recovered from MAJIK.EXE. */
 
 struct paralyzed_actor {
@@ -22,65 +23,63 @@ struct paralyzation_shared_state {
     struct paralyzed_actor far *current_actor;
 };
 
-extern struct paralyzation_shared_state shared_paralyzation_state;
-extern void initialize_paralyzed_actor(struct paralyzed_actor far *actor,
-                                       int mode);
-extern void display_paralyzation_message(char far *message);
-extern long paralyzation_position_difference(int first_row, int first_column,
-                                             int second_row,
-                                             int second_column);
-extern int random_paralyzation_below(int limit);
-extern void far *find_paralyzation_record(void far *records, int kind);
-extern void apply_paralyzation_source(
-    struct paralyzed_actor far *actor,
-    struct paralyzation_source far *source);
-extern int paralyzed_actor_cost(struct paralyzed_actor far *actor);
-extern int current_actor_is_busy(struct paralyzed_actor far *actor);
-extern void apply_paralyzation_cell(int row, int column, int amount,
-                                    int mode, unsigned char appearance);
-extern void refresh_paralyzed_actor(struct paralyzed_actor far *actor);
+#define shared_paralyzation_state \
+    (*(struct paralyzation_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern int select_record_mode();
+extern int write_message_line();
+extern long find_visible_actor();
+extern int random_below();
+extern void far *find_record_by_key_8();
+extern int remove_actor_effect_chain();
+extern int actor_minimum_value();
+extern int record_is_in_view();
+extern int adjust_scrolling_view(int row, int column, int direction,
+                                 int mode, unsigned char variant);
+extern int refresh_actor_view_edges();
 
+#ifndef QMAJIK_NATIVE_DATA_STAT
 char paralyzation_player_message[] = "you are still paralyzed";
 char paralyzation_actor_message[] = "it is still paralyzed";
 char paralyzation_resist_player[] = "you resist paralyzation!";
 char paralyzation_resist_actor[] = "it resists paralyzation!";
+#endif
 
 int update_paralyzed_actor(struct paralyzed_actor far *actor,
                            struct paralyzation_source far *source)
 {
-    initialize_paralyzed_actor(actor, 1);
+    select_record_mode(actor, 1);
     if (shared_paralyzation_state.current_actor == actor) {
-        display_paralyzation_message(paralyzation_player_message);
-    } else if (paralyzation_position_difference(
+        write_message_line(paralyzation_player_message);
+    } else if (find_visible_actor(
                    shared_paralyzation_state.current_actor->row,
                    shared_paralyzation_state.current_actor->column,
                    actor->row, actor->column) != 0L &&
-               random_paralyzation_below(20) < 6) {
-        display_paralyzation_message(paralyzation_actor_message);
+               random_below(20) < 6) {
+        write_message_line(paralyzation_actor_message);
     }
 
-    if (find_paralyzation_record(actor->records, 0x5e) != 0 &&
-        random_paralyzation_below(10) < 6) {
+    if (find_record_by_key_8(actor->records, 0x5e) != 0 &&
+        random_below(10) < 6) {
         if (shared_paralyzation_state.current_actor == actor) {
-            display_paralyzation_message(paralyzation_resist_player);
-        } else if (paralyzation_position_difference(
+            write_message_line(paralyzation_resist_player);
+        } else if (find_visible_actor(
                        shared_paralyzation_state.current_actor->row,
                        shared_paralyzation_state.current_actor->column,
                        actor->row, actor->column) != 0L) {
-            display_paralyzation_message(paralyzation_resist_actor);
+            write_message_line(paralyzation_resist_actor);
         }
-        apply_paralyzation_source(actor, source);
+        remove_actor_effect_chain(actor, source);
     }
 
-    actor->action_cost += paralyzed_actor_cost(actor);
+    actor->action_cost += actor_minimum_value(actor);
     if (shared_paralyzation_state.current_actor == actor) {
-        if (current_actor_is_busy(shared_paralyzation_state.current_actor) ==
+        if (record_is_in_view(shared_paralyzation_state.current_actor) ==
             0) {
-            apply_paralyzation_cell(actor->row, actor->column,
+            adjust_scrolling_view(actor->row, actor->column,
                                     source->amount, 4,
                                     actor->appearance);
         }
-        refresh_paralyzed_actor(shared_paralyzation_state.current_actor);
+        refresh_actor_view_edges(shared_paralyzation_state.current_actor);
     }
     return 1;
 }

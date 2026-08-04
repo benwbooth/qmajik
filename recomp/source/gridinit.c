@@ -1,9 +1,16 @@
+#include "gstate.h"
 /* Whole-grid clearing and border construction recovered from MAJIK.EXE. */
 
-extern void set_cell(int row, int column, int value);
-extern void set_cell_kind(int row, int column, int kind, int level);
-extern int far current_level;
+#ifndef QMAJIK_GRIDINIT_COMMON
+#define QMAJIK_GRIDINIT_COMMON
 
+extern int set_cell_state();
+extern int set_cell_kind();
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
+
+#endif
+
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int clear_all_cells(void)
 {
     register int row;
@@ -11,10 +18,12 @@ int clear_all_cells(void)
 
     for (row = 0; row < 100; ++row)
         for (column = 0; column < 50; ++column)
-            set_cell(row, column, 0);
+            set_cell_state(row, column, 0);
     return 0;
 }
+#endif
 
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 int build_map_border(void)
 {
     register int index;
@@ -29,3 +38,4 @@ int build_map_border(void)
     }
     return 0;
 }
+#endif

@@ -34,6 +34,44 @@ and constructs the MZ file in Rust. Its 383,563-byte output has SHA-256
 `42a786b1062c55fd49af19ddf747184ec650b629a7db85e26b70e33a930818cb`,
 identical to the original.
 
+**The author-style plain TLINK build is now byte-identical to the original.**
+The `link` command compiles the recovered translation units with Turbo C 2.01
+and links them with Turbo Link 2.0 exactly as the original author would have:
+game objects plus the archived Borland libraries, no object rewriting, no
+symbol normalization, and no reads of the original executable. Its output
+matches `MAJIK.EXE` byte for byte — all 383,563 bytes, including the 10,610
+MZ relocations in the original table order — with SHA-256
+`42a786b1062c55fd49af19ddf747184ec650b629a7db85e26b70e33a930818cb`.
+
+Reaching identity required recovering program structure the census could not
+see: the original translation-unit boundaries. TLINK writes each object's
+fixups as descending per-LEDATA runs, so the original relocation table's run
+rhythm identifies the original object partition. The recovered fragments are
+now consolidated into the original translation units — for example the whole
+`C041D0` segment is one unit (`gameinit.c`), the cell modules share
+`cellrm.c`, the parley/navigation region is one unit (`navall.c`), and the
+list-cleanup routine is `menuall.c`'s first function. Data placement inside
+each unit follows the original declaration order, including Turbo C's
+automatic-array initializer templates, which are emitted at the defining
+function's position in the source (sized tentative definitions ahead of use
+make forward references compile to the original DS-relative forms).
+
+The old `--normalize-symbols` path and its `ARCH/` object extraction are now
+legacy; the raw link needs neither. Reproduce the byte-identical build (the
+output path must use DOS 8.3 components; omit `--reuse-objects` so every
+translation unit is freshly compiled):
+
+```sh
+cargo run -q -p qmajik-recomp -- link \
+  --manifest recomp/program.json \
+  --toolchain recomp/toolchains/tc201 \
+  --output recomp/build/native
+
+cargo run -q -p qmajik-recomp -- exe-diff \
+  --original original/game/qmajik/MAJIK.EXE \
+  --rebuilt recomp/build/native/MAJIK.EXE
+```
+
 The mechanically recovered data chunks preserve exact initialization and are
 ordinary C, but they do not pretend that every historical global has already
 been assigned a semantic name. The old `rebuild` command remains a useful
@@ -67,6 +105,7 @@ the executable. Current reproducible results are:
 | Regenerated MZ relocations | **10,610 / 10,610** |
 | Oracle reads during independent build | **0** |
 | Independently rebuilt executable | **383,563 bytes, exact SHA-256** |
+| Author-style plain TLINK build | **byte-identical, exact SHA-256** |
 | Complete game rebuilt from recovered source/artifacts | **yes** |
 
 The 79 excluded entries are addresses in data beginning at image offset

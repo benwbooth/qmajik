@@ -1,11 +1,19 @@
 /* Even-aligned 4 KiB pool allocator recovered from MAJIK.EXE. */
 
-extern void far *allocate_block(unsigned long bytes);
-extern void fatal_text(char far *text);
+extern void far *farmalloc(unsigned long bytes);
+extern int report_cell_group_failure(char far *text);
 
+#ifdef QMAJIK_NATIVE_DATA_C1BBC
+#define pool_next \
+    (*(char far * near *)((unsigned char near *)&nd007 + 0))
+#define pool_remaining \
+    (*(unsigned near *)((unsigned char near *)&nd007 + 4))
+#define message_0303 ((char near *)&nd007 + 771)
+#else
 char far *pool_next;
 unsigned pool_remaining;
-char message_0303[] = "";
+char message_0303[] = "out of memory";
+#endif
 
 void far *allocate_from_pool(unsigned bytes)
 {
@@ -16,9 +24,9 @@ void far *allocate_from_pool(unsigned bytes)
     if ((size & 1) != 0)
         ++size;
     if (size > pool_remaining) {
-        pool_next = allocate_block(0x1000L);
+        pool_next = farmalloc(0x1000L);
         if (pool_next == 0)
-            fatal_text(message_0303);
+            report_cell_group_failure(message_0303);
         pool_remaining = 0x1000;
     }
     result = pool_next;

@@ -8,8 +8,12 @@ struct actor_record {
 
 extern int clamp_map_row(int row);
 extern int clamp_map_column(int column);
+#ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
+#define refresh_map_edge keep_sight_line_current
+#else
 extern void refresh_map_edge(int center_row, int center_column,
                              int row, int column);
+#endif
 
 int refresh_actor_view_edges(struct actor_record far *actor)
 {

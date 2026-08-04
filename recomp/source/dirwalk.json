@@ -20,21 +20,21 @@
           "meaning": "linker-selected reference to _key_available",
           "mz_relocation": true,
           "public_offset": 15,
-          "target_name": "_key_available"
+          "target_name": "_kbhit"
         },
         {
           "executable_value_le": 1051590659,
           "meaning": "linker-selected reference to _read_key",
           "mz_relocation": true,
           "public_offset": 27,
-          "target_name": "_read_key"
+          "target_name": "_getch"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_actor_effect",
           "mz_relocation": true,
           "public_offset": 52,
-          "target_name": "_remove_actor_effect"
+          "target_name": "_remove_actor_effect_chain"
         },
         {
           "executable_value_le": 69019208,
@@ -55,77 +55,77 @@
           "meaning": "linker-selected reference to _try_actor_move",
           "mz_relocation": true,
           "public_offset": 132,
-          "target_name": "_try_actor_move"
+          "target_name": "_object_attempt_step"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _shared_actor_state",
           "mz_relocation": true,
           "public_offset": 147,
-          "target_name": "_shared_actor_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 325,
           "meaning": "linker-selected reference to _shared_actor_state",
           "mz_relocation": false,
           "public_offset": 154,
-          "target_name": "_shared_actor_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 323,
           "meaning": "linker-selected reference to _shared_actor_state",
           "mz_relocation": false,
           "public_offset": 158,
-          "target_name": "_shared_actor_state"
+          "target_name": "_c041k1_data_prefix"
         },
         {
           "executable_value_le": 501755249,
           "meaning": "linker-selected reference to _redraw_current_actor",
           "mz_relocation": true,
           "public_offset": 177,
-          "target_name": "_redraw_current_actor"
+          "target_name": "_refresh_actor_view_edges"
         },
         {
           "executable_value_le": 69014842,
           "meaning": "linker-selected reference to _mark_adjacent_cell",
           "mz_relocation": true,
           "public_offset": 211,
-          "target_name": "_mark_adjacent_cell"
+          "target_name": "_adjust_scrolling_view"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_actor_effect",
           "mz_relocation": true,
           "public_offset": 237,
-          "target_name": "_remove_actor_effect"
+          "target_name": "_remove_actor_effect_chain"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_actor_effect",
           "mz_relocation": true,
           "public_offset": 266,
-          "target_name": "_remove_actor_effect"
+          "target_name": "_remove_actor_effect_chain"
         },
         {
           "executable_value_le": 69014842,
           "meaning": "linker-selected reference to _mark_adjacent_cell",
           "mz_relocation": true,
           "public_offset": 301,
-          "target_name": "_mark_adjacent_cell"
+          "target_name": "_adjust_scrolling_view"
         },
         {
           "executable_value_le": 501745257,
           "meaning": "linker-selected reference to _adjust_actor_direction",
           "mz_relocation": true,
           "public_offset": 324,
-          "target_name": "_adjust_actor_direction"
+          "target_name": "_select_terrain_direction"
         },
         {
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _remove_actor_effect",
           "mz_relocation": true,
           "public_offset": 352,
-          "target_name": "_remove_actor_effect"
+          "target_name": "_remove_actor_effect_chain"
         }
       ],
       "image_offset": 123108,

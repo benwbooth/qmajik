@@ -9,6 +9,8 @@ struct band_record {
     struct band_detail far *detail;
 };
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0f48
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int value_band(struct band_record far *record)
 {
     int step;
@@ -22,12 +24,16 @@ int value_band(struct band_record far *record)
     }
     return 0;
 }
+#endif
+#endif
 
 struct sequence_record {
     char unused[0x15];
     int far *sequence;
 };
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0d01
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
 int count_sequence_values(struct sequence_record far *record)
 {
     int far *value;
@@ -45,6 +51,7 @@ int count_sequence_values(struct sequence_record far *record)
     }
     return count;
 }
+#endif
 
 struct grouped_sequence_record {
     char unused[0x19];
@@ -57,8 +64,11 @@ struct sequence_kind {
     char rest[2];
 };
 
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 struct sequence_kind sequence_kinds[1];
+#endif
 
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
 int count_sequence_groups(struct grouped_sequence_record far *record,
                           int maximum_level)
 {
@@ -83,7 +93,9 @@ int count_sequence_groups(struct grouped_sequence_record far *record,
     }
     return count;
 }
+#endif
 
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 3
 int sequence_group_offset(struct grouped_sequence_record far *record,
                           int wanted_group)
 {
@@ -111,6 +123,8 @@ int sequence_group_offset(struct grouped_sequence_record far *record,
     }
     return 0;
 }
+#endif
+#endif
 
 struct marked_node {
     struct marked_node far *next;
@@ -124,6 +138,7 @@ struct node_groups {
     struct marked_node far * far *groups;
 };
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x2844
 int clear_node_marks(struct node_groups far *record)
 {
     struct marked_node far *node;
@@ -142,6 +157,7 @@ int clear_node_marks(struct node_groups far *record)
     }
     return 0;
 }
+#endif
 
 struct filter_node {
     struct filter_node far *next;
@@ -161,7 +177,13 @@ struct filter_result {
     int value;
 };
 
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0f48
+#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
+#ifdef QMAJIK_NATIVE_DATA_C0F48
+#define filter_results (*(struct filter_result near (*)[21])((unsigned char near *)&nd004 + 13764))
+#else
 struct filter_result filter_results[21];
+#endif
 
 int collect_filter_nodes(struct filter_record far *record, unsigned mask)
 {
@@ -185,3 +207,5 @@ int collect_filter_nodes(struct filter_record far *record, unsigned mask)
     filter_results[count].value = 0;
     return count;
 }
+#endif
+#endif

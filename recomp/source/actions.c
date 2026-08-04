@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Search keyboard action recovered from MAJIK.EXE. */
 
 struct search_stats {
@@ -54,19 +55,32 @@ struct search_shared_state {
     search_visibility_row far *visibility;
 };
 
-extern struct search_shared_state glyph_shared;
-extern struct search_object far * far *glyph_object_lists;
+extern unsigned char nd000a;
+extern unsigned char actor_detach_error;
+#define search_column_delta ((int far *)(&nd000a - 20))
+#define search_row_delta ((int far *)(&nd000a))
+#define search_map \
+    (*(search_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define search_visibility \
+    (*(search_visibility_row far * far *) \
+         (QMAJIK_GAME_DATA_BASE + 315U))
+#define glyph_object_lists \
+    (*(struct search_object far * far * far *)&actor_detach_error)
 
 extern int position_in_bounds(int row, int column);
-extern int total_actor_effect(struct search_actor far *actor,
-                              int kind, int value);
+extern int total_actor_effect(void far *actor, int kind, int value);
 extern int random_below(int upper);
-extern struct search_effect far *find_record_by_key_8(void far *records,
-                                                      int kind);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+extern void far *find_record_by_key_8(void far *records, int kind);
+#endif
 extern int write_message_line(char far *message);
 extern int update_actor_rest(struct search_actor far *actor);
 
+#ifdef QMAJIK_NATIVE_DATA_C172
+#define search_found_message ((char near *)&nd006 + 669)
+#else
 static char search_found_message[] = "you discover something hidden";
+#endif
 
 int action_s(struct search_actor far *actor)
 {
@@ -79,11 +93,11 @@ int action_s(struct search_actor far *actor)
     for (direction = 1; direction < 10; ++direction) {
         if (direction == 5)
             continue;
-        row = actor->row + glyph_shared.row_delta[direction];
-        column = actor->column + glyph_shared.column_delta[direction];
+        row = actor->row + search_row_delta[direction];
+        column = actor->column + search_column_delta[direction];
         if (position_in_bounds(row, column) != 0 &&
             (object = glyph_object_lists[
-                glyph_shared.map[row][column].objects]) != 0) {
+                search_map[row][column].objects]) != 0) {
             if (random_below(100) <
                 total_actor_effect(actor, 0x41e,
                                    actor->stats->perception) +
@@ -94,7 +108,7 @@ int action_s(struct search_actor far *actor)
                         effect->revealed = 0;
                         effect->state = 0;
                         write_message_line(search_found_message);
-                        glyph_shared.visibility[row][column].flags |= 1;
+                        search_visibility[row][column].flags |= 1;
                     }
                     object = object->next;
                 }
@@ -104,3 +118,9 @@ int action_s(struct search_actor far *actor)
     update_actor_rest(actor);
     return 1;
 }
+
+#undef glyph_object_lists
+#undef search_visibility
+#undef search_map
+#undef search_row_delta
+#undef search_column_delta

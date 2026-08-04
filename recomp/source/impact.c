@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Actor-impact damage and displacement recovered from MAJIK.EXE. */
 
 struct impact_stats {
@@ -31,34 +32,28 @@ struct impact_record {
     unsigned int flags;
 };
 
-extern struct impact_actor far * far current_actor;
+#define current_actor \
+    (*(struct impact_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern int calculate_impact_mitigation(struct impact_actor far *actor,
                                        int kind);
-extern void copy_impact_text(char far *destination, char far *source);
-extern void append_impact_text(char far *destination, char far *source);
-extern void select_impact_mode(int mode);
-extern void display_impact_message(char far *message);
-extern char far *describe_impact_actor(struct impact_actor far *actor);
-extern int random_below(int upper);
-extern long impact_tracking_distance(int first_row, int first_column,
-                                     int second_row, int second_column);
-extern void kill_impact_actor(struct impact_actor far *actor);
-extern struct impact_record far *create_impact_record(
-    struct impact_actor far *actor, int kind, int first, int second,
-    int third, int fourth);
-extern void choose_impact_destination(int row, int column,
-                                      int far *destination_row,
-                                      int far *destination_column,
-                                      int distance, int direction);
-extern struct impact_record far *create_impact_secondary(
-    int kind, int first, int second, int third, int fourth);
-extern void attach_impact_secondary(struct impact_record far *record,
-                                    struct impact_record far *secondary);
-extern void apply_impact_record(struct impact_actor far *actor,
-                                struct impact_record far *record);
-extern void repair_impact_display(struct impact_actor far *actor,
-                                  int enabled);
-extern char far impact_message_buffer[];
+#endif
+extern int strcpy();
+extern int strcat();
+extern int play_sound_effect();
+extern int write_message_line();
+extern char far * describe_related_owner();
+extern int random_below();
+extern long find_visible_actor();
+extern void far * destroy_actor();
+extern void far * create_at_head_8();
+extern int offset_position();
+extern void far * create_word_record();
+extern int insert_node_after();
+extern int move_actor_along_line();
+extern int select_record_mode();
+extern char far shared_message_buffer[];
+#define impact_message_buffer shared_message_buffer
 
 extern char impact_suffix_one[];
 extern char impact_suffix_two[];
@@ -66,6 +61,7 @@ extern char impact_suffix_three[];
 extern char impact_suffix_four[];
 extern char impact_suffix_five[];
 
+#ifndef QMAJIK_IMPACT_TABLE_DEFINED
 char far *impact_suffixes[5] = {
     impact_suffix_one,
     impact_suffix_two,
@@ -73,20 +69,23 @@ char far *impact_suffixes[5] = {
     impact_suffix_four,
     impact_suffix_five
 };
+#endif
 
-char impact_suffix_one[1] = {0};
-char impact_suffix_two[1] = {0};
-char impact_suffix_three[1] = {0};
-char impact_suffix_four[1] = {0};
-char impact_suffix_five[1] = {0};
-char impact_subject_prefix[1] = {0};
-char impact_initial_message[1] = {0};
-char impact_player_message[1] = {0};
-char impact_player_suffix[1] = {0};
-char impact_subject_suffix[1] = {0};
-char impact_unseen_message[1] = {0};
-char impact_moved_message[1] = {0};
-char impact_stationary_message[1] = {0};
+char impact_suffix_one[] = "ears";
+char impact_suffix_two[] = "eyes";
+char impact_suffix_three[] = "nose";
+char impact_suffix_four[] = "mouth";
+char impact_suffix_five[] = "orifices";
+#ifndef impact_subject_prefix
+char impact_subject_prefix[] = "the ";
+#endif
+char impact_initial_message[] = "blood spurts from ";
+char impact_player_message[] = "KA-BLAM!!";
+char impact_player_suffix[] = "your ";
+char impact_subject_suffix[] = "'s ";
+char impact_unseen_message[] = "you are splashed with blood and gore!";
+char impact_moved_message[] = "you are thrown across the room!";
+char impact_stationary_message[] = "you are slammed against the ceiling!";
 
 int apply_actor_impact(struct impact_actor far *actor,
                        struct impact_source far *source)
@@ -117,31 +116,31 @@ int apply_actor_impact(struct impact_actor far *actor,
     damage = damage < 0 ? 0 : damage;
     actor->stats->health -= damage;
 
-    copy_impact_text(impact_message_buffer, impact_initial_message);
+    strcpy(impact_message_buffer, impact_initial_message);
     if (actor == current_actor) {
-        select_impact_mode(14);
-        display_impact_message(impact_player_message);
-        append_impact_text(impact_message_buffer, impact_player_suffix);
+        play_sound_effect(14);
+        write_message_line(impact_player_message);
+        strcat(impact_message_buffer, impact_player_suffix);
     } else {
-        append_impact_text(impact_message_buffer, impact_subject_prefix);
-        append_impact_text(impact_message_buffer,
-                           describe_impact_actor(actor));
-        append_impact_text(impact_message_buffer, impact_subject_suffix);
+        strcat(impact_message_buffer, impact_subject_prefix);
+        strcat(impact_message_buffer,
+                           describe_related_owner(actor));
+        strcat(impact_message_buffer, impact_subject_suffix);
     }
 
     if (random_below(50) < 26 && damage >= 13) {
-        append_impact_text(impact_message_buffer,
+        strcat(impact_message_buffer,
                            impact_suffixes[random_below(5) - 1]);
-        if (impact_tracking_distance(current_actor->row,
+        if (find_visible_actor(current_actor->row,
                                      current_actor->column,
                                      actor->row, actor->column) != 0)
-            display_impact_message(impact_message_buffer);
+            write_message_line(impact_message_buffer);
         else
-            display_impact_message(impact_unseen_message);
+            write_message_line(impact_unseen_message);
     }
 
     if (actor->stats->health < 0) {
-        kill_impact_actor(actor);
+        destroy_actor(actor);
         return 1;
     }
 
@@ -162,7 +161,7 @@ int apply_actor_impact(struct impact_actor far *actor,
     if (displacement <= 0)
         return 0;
 
-    status_record = create_impact_record(actor, 0x0b, 0,
+    status_record = create_at_head_8(actor, 0x0b, 0,
                                          displacement, 0, 0);
     status_record->flags |= 1;
     row_pointer = &destination_row;
@@ -172,25 +171,25 @@ int apply_actor_impact(struct impact_actor far *actor,
         direction = random_below(9);
     } while (direction == 5);
 
-    choose_impact_destination(actor->row, actor->column,
+    offset_position(actor->row, actor->column,
                               row_pointer, column_pointer,
                               displacement / 10, direction);
-    secondary_record = create_impact_secondary(
+    secondary_record = create_word_record(
         0x3f, 0, (destination_row << 8) | destination_column, 0, 0);
-    attach_impact_secondary(status_record, secondary_record);
+    insert_node_after(status_record, secondary_record);
 
     destination_row = actor->row;
     destination_column = actor->column;
-    apply_impact_record(actor, status_record);
+    move_actor_along_line(actor, status_record);
 
     if (actor == current_actor) {
         if ((actor->flags & 4) != 0)
-            repair_impact_display(actor, 1);
+            select_record_mode(actor, 1);
         if (actor->row != destination_row &&
             actor->column != destination_column)
-            display_impact_message(impact_moved_message);
+            write_message_line(impact_moved_message);
         else
-            display_impact_message(impact_stationary_message);
+            write_message_line(impact_stationary_message);
     }
     return 0;
 }

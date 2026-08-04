@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Food consumption and hunger-state update recovered from MAJIK.EXE. */
 
 struct feeding_item {
@@ -47,19 +48,34 @@ struct feeding_shared_state {
     struct feeding_actor far *focus_actor;
 };
 
-extern struct feeding_shared_state feeding_shared;
-extern struct feeding_actor far * far *feeding_actor_groups;
-extern struct feeding_variant far * far feeding_variant_groups[];
-extern struct feeding_record far *find_feeding_record(void far *head,
-                                                       int kind);
-extern void show_feeding_message(char far *message);
-extern void select_feeding_mode(int mode);
-extern int random_feeding_below(int limit);
-extern void handle_feeding_death(struct feeding_actor far *actor);
-extern struct feeding_record far *create_feeding_record(
-    struct feeding_actor far *actor, int kind, int first,
-    int amount, int type, int class_value);
+extern unsigned char actor_detach_error;
+extern unsigned char nd003a;
+#define feeding_shared \
+    (*(struct feeding_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define feeding_actor_groups \
+    (*(struct feeding_actor far * far * far *)(&actor_detach_error + 4U))
+#define feeding_variant_groups \
+    ((struct feeding_variant far * far *)(&nd003a + 16765U))
+extern void far *find_record_by_key_8();
+extern int write_message_line(char far *message);
+extern int play_sound_effect(int mode);
+extern int random_below(int limit);
+extern int destroy_actor();
+extern void far *create_at_head_8();
 
+#ifdef QMAJIK_NATIVE_DATA_C1BBC
+#define player_less_hungry ((char near *)&nd007 + 179)
+#define actor_less_hungry ((char near *)&nd007 + 199)
+#define player_chokes ((char near *)&nd007 + 217)
+#define actor_chokes ((char near *)&nd007 + 242)
+#define heimlich_message ((char near *)&nd007 + 266)
+#define player_coughs ((char near *)&nd007 + 285)
+#define actor_coughs ((char near *)&nd007 + 307)
+#define player_bloated ((char near *)&nd007 + 329)
+#define actor_bloated ((char near *)&nd007 + 366)
+#define player_stuffed ((char near *)&nd007 + 380)
+#define actor_stuffed ((char near *)&nd007 + 396)
+#else
 static char player_less_hungry[] = "you are less hungry";
 static char actor_less_hungry[] = "it is less hungry";
 static char player_chokes[] = "you choke over your food";
@@ -71,6 +87,7 @@ static char player_bloated[] = "you are bloated from self-indulgence";
 static char actor_bloated[] = "it is bloated";
 static char player_stuffed[] = "you are stuffed";
 static char actor_stuffed[] = "it is stuffed";
+#endif
 
 int feed_actor(struct feeding_item far *item)
 {
@@ -80,46 +97,46 @@ int feed_actor(struct feeding_item far *item)
 
     actor = feeding_actor_groups[
         feeding_shared.map[item->row][item->column].actor_group];
-    hunger = find_feeding_record(actor->effects, 0x59);
+    hunger = find_record_by_key_8(actor->effects, 0x59);
     effect = feeding_variant_groups[item->group][item->variant].effects;
     effect = effect + item->effect_index;
     hunger->amount += effect->hunger_change;
 
     if (feeding_shared.focus_actor == actor)
-        show_feeding_message(player_less_hungry);
+        write_message_line(player_less_hungry);
     else
-        show_feeding_message(actor_less_hungry);
+        write_message_line(actor_less_hungry);
 
     if (hunger->amount > 600) {
-        select_feeding_mode(17);
+        play_sound_effect(17);
         if (feeding_shared.focus_actor == actor)
-            show_feeding_message(player_chokes);
+            write_message_line(player_chokes);
         else
-            show_feeding_message(actor_chokes);
+            write_message_line(actor_chokes);
 
-        if (random_feeding_below(10) < 4) {
-            show_feeding_message(heimlich_message);
-            handle_feeding_death(actor);
+        if (random_below(10) < 4) {
+            write_message_line(heimlich_message);
+            destroy_actor(actor);
             return 1;
         }
         if (feeding_shared.focus_actor == actor)
-            show_feeding_message(player_coughs);
+            write_message_line(player_coughs);
         else
-            show_feeding_message(actor_coughs);
+            write_message_line(actor_coughs);
     } else if (hunger->amount > 500) {
         if (feeding_shared.focus_actor == actor)
-            show_feeding_message(player_bloated);
+            write_message_line(player_bloated);
         else
-            show_feeding_message(actor_bloated);
+            write_message_line(actor_bloated);
 
-        if (find_feeding_record(actor->effects, 0x81) == 0)
-            create_feeding_record(actor, 0x81, 0, 1, 0x3fe, 0x86);
-        create_feeding_record(actor, 0x81, 0, 1, 0x418, 0);
+        if (find_record_by_key_8(actor->effects, 0x81) == 0)
+            create_at_head_8(actor, 0x81, 0, 1, 0x3fe, 0x86);
+        create_at_head_8(actor, 0x81, 0, 1, 0x418, 0);
     } else if (hunger->amount > 400) {
         if (feeding_shared.focus_actor == actor)
-            show_feeding_message(player_stuffed);
+            write_message_line(player_stuffed);
         else
-            show_feeding_message(actor_stuffed);
+            write_message_line(actor_stuffed);
     }
     return 0;
 }

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Object selection and movement command recovered from MAJIK.EXE. */
 
 struct move_actor {
@@ -35,24 +36,27 @@ struct move_shared_state {
     struct move_actor far *selected_actor;
 };
 
-extern struct move_shared_state move_shared;
-extern struct movable_record far * far *move_object_lists;
+#define move_shared \
+    (*(struct move_shared_state far *)QMAJIK_GAME_DATA_BASE)
+extern unsigned char actor_detach_error;
+#define move_object_lists \
+    (*(struct movable_record far * far * far *)&actor_detach_error)
 extern struct movable_record far *find_random_nearby_object(
     unsigned far *row, unsigned far *column);
-extern void remove_movable_record(struct movable_record far *record);
-extern void write_move_message(char far *message);
-extern int resolve_move_position(struct move_actor far *actor,
-                                 unsigned far *row,
-                                 unsigned far *column);
+extern int detach_object_chain();
+extern int write_message_line();
+extern int resolve_record_position();
+#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 extern int create_move_effect(struct move_actor far *actor,
                               struct movable_record far *record,
                               int row, int column);
 extern int move_actor_minimum_value(struct move_actor far *actor);
+#endif
 
 static char message_what_object[] = "what object?";
 static char message_aborted[] = "aborted";
 static char message_no_object[] = "no object there";
-static char message_move_where[] = "move where?";
+char message_move_where[] = "move where?";
 
 int move_selected_object(void)
 {
@@ -77,7 +81,7 @@ int move_selected_object(void)
             return 0;
         row = record->row;
         column = record->column;
-        remove_movable_record(record);
+        detach_object_chain(record);
         record->row = row;
         record->column = column;
         create_move_effect(move_shared.current_actor, record,
@@ -88,31 +92,31 @@ int move_selected_object(void)
         goto command_succeeded;
     }
 
-    write_move_message(message_what_object);
+    write_message_line(message_what_object);
     *row_pointer = move_shared.current_actor->row;
     *column_pointer = move_shared.current_actor->column;
-    if (resolve_move_position(move_shared.current_actor,
+    if (resolve_record_position(move_shared.current_actor,
                               row_pointer, column_pointer) == 0)
         goto command_aborted;
 
     record = move_object_lists[move_shared.map[*row_pointer][*column_pointer]
                                    .object_list];
     if (record == 0) {
-        write_move_message(message_no_object);
+        write_message_line(message_no_object);
         goto command_succeeded;
     }
 
     old_row = *row_pointer;
     old_column = *column_pointer;
-    write_move_message(message_move_where);
-    if (resolve_move_position(move_shared.current_actor,
+    write_message_line(message_move_where);
+    if (resolve_record_position(move_shared.current_actor,
                               row_pointer, column_pointer) == 0) {
 command_aborted:
-        write_move_message(message_aborted);
+        write_message_line(message_aborted);
         return 0;
     }
 
-    remove_movable_record(record);
+    detach_object_chain(record);
     record->row = old_row;
     record->column = old_column;
     create_move_effect(move_shared.current_actor, record,

@@ -1,3 +1,4 @@
+#include "gstate.h"
 /* Global sleep transition pass recovered from MAJIK.EXE. */
 
 struct actor_record {
@@ -18,14 +19,16 @@ struct shared_actor_state_record {
     struct actor_record far *current_actor;
 };
 
-extern struct shared_actor_state_record shared_actor_state;
-extern long coordinates_differ(int first_row, int first_column,
+#define shared_actor_state \
+    (*(struct shared_actor_state_record *)QMAJIK_GAME_DATA_BASE)
+extern long find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
-extern char far *actor_name(struct actor_record far *actor);
-extern char far message_buffer[];
-extern void format_message(char far *destination, char far *format, ...);
-extern void display_message(char far *message);
-extern void update_actor_link(struct actor_record far *actor, int mode);
+extern char far *describe_related_owner();
+extern char far shared_message_buffer[];
+#define message_buffer shared_message_buffer
+extern int sprintf();
+extern int write_message_line();
+extern void select_record_mode();
 
 static char opens_eyes_format[] = "the %s opens his eyes!";
 static char falls_asleep_format[] = "the %s falls asleep!";
@@ -39,16 +42,16 @@ int wake_matching_actors(void)
         if (actor->actor_kind == 5) {
             if (shared_actor_state.current_actor != actor) {
                 if ((actor->flags & 2) != 0) {
-                    if (coordinates_differ(
+                    if (find_visible_actor(
                             shared_actor_state.current_actor->row,
                             shared_actor_state.current_actor->column,
                             actor->row, actor->column) != 0) {
-                        format_message(message_buffer, opens_eyes_format,
-                                       actor_name(actor));
-                        display_message(message_buffer);
+                        sprintf(message_buffer, opens_eyes_format,
+                                describe_related_owner(actor));
+                        write_message_line(message_buffer);
                     }
                     actor->sleep_link = shared_actor_state.current_actor;
-                    update_actor_link(actor, 1);
+                    select_record_mode(actor, 1);
                 }
             }
         }
@@ -65,16 +68,16 @@ int put_matching_actors_to_sleep(void)
     while (actor != 0) {
         if (actor->actor_kind == 5) {
             if (shared_actor_state.current_actor != actor) {
-                if (coordinates_differ(
+                if (find_visible_actor(
                         shared_actor_state.current_actor->row,
                         shared_actor_state.current_actor->column,
                         actor->row, actor->column) != 0) {
-                    format_message(message_buffer, falls_asleep_format,
-                                   actor_name(actor));
-                    display_message(message_buffer);
+                    sprintf(message_buffer, falls_asleep_format,
+                            describe_related_owner(actor));
+                    write_message_line(message_buffer);
                 }
                 actor->sleep_link = 0;
-                update_actor_link(actor, 2);
+                select_record_mode(actor, 2);
             }
         }
         actor = actor->next;
