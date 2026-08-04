@@ -1,37 +1,64 @@
 #include "gstate.h"
-/* Actor-impact damage and displacement recovered from MAJIK.EXE. */
+/* Explosive impact damage and shield-scaled throw recovered from MAJIK.EXE. */
 
+/*
+ * Partial view of the 28-byte creature stats block; only the current hit
+ * points at +0x10 are touched here.
+ */
 struct impact_stats {
-    char unused_00[0x10];
-    int health;
+    unsigned char stat_copy[6];         /* +0x00: working copies of the six stats */
+    unsigned char stat_base[6];         /* +0x06: the six base stats */
+    unsigned char to_hit;               /* +0x0c: seventh stat, to-hit in combat */
+    unsigned char damage;               /* +0x0d: eighth stat, damage in combat */
+    int maximum_hit_points;             /* +0x0e */
+    int hit_points;                     /* +0x10: current hit points */
 };
 
+/* Partial creature-record view (49 bytes; recomp/NAMING.md). */
 struct impact_actor {
-    char unused_00[8];
-    void far *records;
-    char unused_0c[8];
-    struct impact_stats far *stats;
-    char unused_18[0x0c];
-    int accumulated;
-    char unused_26[4];
-    unsigned char level;
-    unsigned char row;
-    unsigned char column;
-    unsigned char flags;
+    struct impact_actor far *next;      /* +0x00 */
+    struct impact_actor far *previous;  /* +0x04 */
+    void far *effects;                  /* +0x08: the creature's own effect chain */
+    unsigned int flags;                 /* +0x0c: header flags word */
+    unsigned int tag;                   /* +0x0e: second identifier */
+    void far *quarry;                   /* +0x10: what it has fixed on */
+    struct impact_stats far *stats;     /* +0x14: the stats block above */
+    void far *inventory;                /* +0x18: pack chain */
+    void far *equipment_slots;          /* +0x1c: sixteen slot pointers */
+    int spare_words[2];                 /* +0x20: cleared on reuse; no reader found */
+    int stored_moves;                   /* +0x24: banked turn credit */
+    unsigned char variant;              /* +0x26: variant template index */
+    unsigned char kind_index;           /* +0x27: creature-kind index */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a: the throw bands below shrink as it rises */
+    unsigned char row;                  /* +0x2b: the square it stands on */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d: 0x80 = no longer there, bit 4 = mid-spellcast */
 };
 
+/* Partial pool-record view of the blast effect; +0x12 is its force. */
 struct impact_source {
-    char unused_00[0x0c];
-    int kind;
-    char unused_0e[4];
-    int amount;
+    struct impact_source far *next;     /* +0x00 */
+    struct impact_source far *previous; /* +0x04 */
+    unsigned int kind;                  /* +0x08 */
+    unsigned int handler;               /* +0x0a */
+    int flags;                          /* +0x0c: 0x80 = freed record */
+    unsigned int tag;                   /* +0x0e */
+    int strength;                       /* +0x10 */
+    int magnitude;                      /* +0x12: the blast's force */
 };
 
+/* Partial pool-record view of the flight effect raised below. */
 struct impact_record {
-    char unused_00[0x0c];
-    unsigned int flags;
+    struct impact_record far *next;     /* +0x00 */
+    struct impact_record far *previous; /* +0x04 */
+    unsigned int kind;                  /* +0x08 */
+    unsigned int handler;               /* +0x0a */
+    unsigned int flags;                 /* +0x0c: bit 1 set as it is attached */
 };
 
+/* The hero far pointer at game-state +0x143 (flat 0x406B3). */
 #define current_actor \
     (*(struct impact_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
@@ -87,6 +114,15 @@ char impact_unseen_message[] = "you are splashed with blood and gore!";
 char impact_moved_message[] = "you are thrown across the room!";
 char impact_stationary_message[] = "you are slammed against the ceiling!";
 
+/* A blast ("KA-BLAM!!") strikes a creature: the force, less the victim's
+   kind-0x1d effect total (count_effect_amount in this unit; tripled for
+   anything that is not the hero, capped at 90%), comes off the hit points
+   -- big hits spurt blood from a random orifice.  A survivor may then be
+   thrown in a random direction (numpad die, 5 = stay): the distance falls
+   off in bands of the shield byte, and travel runs as a kind-0x0b flight
+   effect with a kind-0x3f destination child.  A thrown hero has any
+   spellcast dropped back to mode 1 and hears how far he went.  Answers 1
+   when the victim was already gone or dies. */
 int apply_actor_impact(struct impact_actor far *actor,
                        struct impact_source far *source)
 {
@@ -95,26 +131,27 @@ int apply_actor_impact(struct impact_actor far *actor,
     int destination_row;
     int destination_column;
     int scaled_amount;
-    struct impact_record far *status_record;
-    struct impact_record far *secondary_record;
+    struct impact_record far *flight_effect;
+    struct impact_record far *destination;
     int direction;
     int mitigation;
     register int displacement;
     register int damage;
 
-    if ((actor->flags & 0x80) != 0)
+    if ((actor->state_flags & 0x80) != 0)
         return 1;
-    if (source->kind == 0x80)
+    if (source->flags == 0x80)
         return 1;
 
-    damage = source->amount;
+    damage = source->magnitude;
+    /* kind 0x1d: the effect total mitigating grips and blasts */
     mitigation = calculate_impact_mitigation(actor, 0x1d);
     if (actor != current_actor)
         mitigation = mitigation * 3;
     mitigation = mitigation > 90 ? 90 : mitigation;
     damage -= damage * mitigation / 100;
     damage = damage < 0 ? 0 : damage;
-    actor->stats->health -= damage;
+    actor->stats->hit_points -= damage;
 
     strcpy(impact_message_buffer, impact_initial_message);
     if (actor == current_actor) {
@@ -139,21 +176,21 @@ int apply_actor_impact(struct impact_actor far *actor,
             write_message_line(impact_unseen_message);
     }
 
-    if (actor->stats->health < 0) {
+    if (actor->stats->hit_points < 0) {
         destroy_actor(actor);
         return 1;
     }
 
-    scaled_amount = source->amount / 7;
-    if (actor->level < 20)
+    scaled_amount = source->magnitude / 7;
+    if (actor->shield < 20)
         displacement = scaled_amount * 20 + 20;
-    else if (actor->level < 50)
+    else if (actor->shield < 50)
         displacement = scaled_amount * 20;
-    else if (actor->level < 100)
+    else if (actor->shield < 100)
         displacement = scaled_amount * 20 - 20;
-    else if (actor->level < 175)
+    else if (actor->shield < 175)
         displacement = scaled_amount * 20 - 40;
-    else if (actor->level < 250)
+    else if (actor->shield < 250)
         displacement = scaled_amount * 20 - 60;
     else
         displacement = 0;
@@ -161,9 +198,10 @@ int apply_actor_impact(struct impact_actor far *actor,
     if (displacement <= 0)
         return 0;
 
-    status_record = create_at_head_8(actor, 0x0b, 0,
+    /* kind 0x0b: the in-flight effect; its magnitude is the momentum */
+    flight_effect = create_at_head_8(actor, 0x0b, 0,
                                          displacement, 0, 0);
-    status_record->flags |= 1;
+    flight_effect->flags |= 1;
     row_pointer = &destination_row;
     column_pointer = &destination_column;
 
@@ -174,16 +212,17 @@ int apply_actor_impact(struct impact_actor far *actor,
     offset_position(actor->row, actor->column,
                               row_pointer, column_pointer,
                               displacement / 10, direction);
-    secondary_record = create_word_record(
+    /* kind 0x3f: flight destination, row<<8|column packed in the magnitude */
+    destination = create_word_record(
         0x3f, 0, (destination_row << 8) | destination_column, 0, 0);
-    insert_node_after(status_record, secondary_record);
+    insert_node_after(flight_effect, destination);
 
     destination_row = actor->row;
     destination_column = actor->column;
-    move_actor_along_line(actor, status_record);
+    move_actor_along_line(actor, flight_effect);
 
     if (actor == current_actor) {
-        if ((actor->flags & 4) != 0)
+        if ((actor->state_flags & 4) != 0)
             select_record_mode(actor, 1);
         if (actor->row != destination_row &&
             actor->column != destination_column)

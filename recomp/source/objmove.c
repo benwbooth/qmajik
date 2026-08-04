@@ -1,44 +1,100 @@
 #include "gstate.h"
-/* Object selection and movement command recovered from MAJIK.EXE. */
+/* The move-object command recovered from MAJIK.EXE. */
 
+/* Partial creature-record view of the mover (49 bytes; recomp/NAMING.md). */
 struct move_actor {
-    char unused_00[0x10];
-    struct move_actor far *linked_actor;
-    char unused_14[0x10];
-    int accumulated_action;
-    char unused_26[5];
-    unsigned char row;
-    unsigned char column;
+    struct move_actor far *next;        /* +0x00 */
+    struct move_actor far *previous;    /* +0x04 */
+    void far *effects;                  /* +0x08: the creature's own effect chain */
+    unsigned int flags;                 /* +0x0c: header flags word */
+    unsigned int tag;                   /* +0x0e: second identifier */
+    struct move_actor far *quarry;      /* +0x10: what it has fixed on */
+    void far *stats;                    /* +0x14: 28-byte stats block */
+    void far *inventory;                /* +0x18: pack chain */
+    void far *equipment_slots;          /* +0x1c: sixteen slot pointers */
+    int spare_words[2];                 /* +0x20: cleared on reuse; no reader found */
+    int stored_moves;                   /* +0x24: banked turn credit; the command's cost lands here */
+    unsigned char variant;              /* +0x26 */
+    unsigned char kind_index;           /* +0x27 */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b: the square it stands on */
+    unsigned char column;               /* +0x2c */
 };
 
+/*
+ * Partial item-family view of the thing being moved: grade at +0x0c, the
+ * square it lies on at +0x0d/+0x0e.
+ */
 struct movable_record {
-    char unused_00[0x0c];
-    unsigned char divisor;
-    unsigned char row;
-    unsigned char column;
+    struct movable_record far *next;    /* +0x00 */
+    struct movable_record far *previous; /* +0x04 */
+    int level;                          /* +0x08 */
+    unsigned char quality;              /* +0x0a */
+    unsigned char appearance;           /* +0x0b */
+    unsigned char grade;                /* +0x0c: create_effect406 divides by it */
+    unsigned char row;                  /* +0x0d: the square it lies on */
+    unsigned char column;               /* +0x0e */
 };
 
+/* One 8-byte grid entry (recomp/NAMING-catalog.md section 9). */
 struct move_map_cell {
-    unsigned int object_list;
-    unsigned int actor_list;
-    unsigned int field_list;
-    unsigned int terrain_definition;
+    unsigned int floor_list;            /* +0x00: slot in the floor-list table (0x40ACA) */
+    unsigned int creature_slot;         /* +0x02: slot in the creature-list table (0x40ACE) */
+    unsigned int record_list;           /* +0x04: slot in the record-list table (0x40AD2) */
+    unsigned int terrain;               /* +0x06: the square's kind word */
 };
 
 typedef struct move_map_cell move_map_row[50];
 
+/*
+ * View of the game-state block at DS 4057 (flat 0x40570); offsets follow
+ * recomp/NAMING-catalog.md section 11.  The grid, the acting creature at
+ * +0x135 and the hero at +0x143 are read here.
+ */
 struct move_shared_state {
-    char unused_0000[0x108];
-    move_map_row far *map;
-    char unused_010c[0x29];
-    struct move_actor far *current_actor;
-    char unused_0139[0x0a];
-    struct move_actor far *selected_actor;
+    unsigned char dgroup_prefix[10];    /* DGROUP starts ten bytes before its first C object */
+    unsigned int chosen_glyph;          /* +0x0a: chosen rubble-glyph word */
+    int view_width;                     /* +0x0c */
+    int view_height;                    /* +0x0e */
+    int column_steps[10];               /* +0x10: per-direction column deltas (0x40580) */
+    int row_steps[10];                  /* +0x24: per-direction row deltas (0x40594) */
+    unsigned char undecoded_a[0x28];    /* +0x38: not yet decoded */
+    unsigned char output_glyph;         /* +0x60: one-character string glyphs are drawn through */
+    unsigned char undecoded_b[0x0b];    /* +0x61: not yet decoded */
+    int map_showing;                    /* +0x6c: zero until the dungeon view is on screen */
+    unsigned char undecoded_c[0x92];    /* +0x6e: message and glyph strings */
+    void far *run_image;                /* +0x100 */
+    void far *region_buffer;            /* +0x104 */
+    move_map_row far *grid;             /* +0x108: the 100x50 grid of 8-byte squares */
+    unsigned char undecoded_d[4];       /* +0x10c: not yet decoded */
+    void far *wipe_image;               /* +0x110: saved square image */
+    int view_top;                       /* +0x114: map corner the view shows */
+    int view_left;                      /* +0x116 */
+    unsigned char undecoded_e[6];       /* +0x118: not yet decoded */
+    int game_clock;                     /* +0x11e: the turn counter */
+    int dungeon_level;                  /* +0x120 */
+    unsigned char undecoded_f[7];       /* +0x122: not yet decoded */
+    int shown_top;                      /* +0x129: last-drawn corner */
+    int shown_left;                     /* +0x12b */
+    unsigned char undecoded_g[4];       /* +0x12d: not yet decoded */
+    void far *holders;                  /* +0x131: event queue / holder list head */
+    struct move_actor far *current_actor; /* +0x135: the creature whose turn is running
+                                             -- NOT the +0x143 hero below */
+    int message_line;                   /* +0x139: which message line is next */
+    void far *screen;                   /* +0x13b: glyph+flag cell grid, 50 per row */
+    int creatures_alive;                /* +0x13f */
+    unsigned char undecoded_h[2];       /* +0x141: not yet decoded */
+    struct move_actor far *hero;        /* +0x143: the hero */
 };
 
 #define move_shared \
     (*(struct move_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern unsigned char actor_detach_error;
+/* &actor_detach_error anchors the list-table region: +0 is the pointer to
+   the floor-list table (0x40ACA), whose slots head each square's chain of
+   lying records. */
 #define move_object_lists \
     (*(struct movable_record far * far * far *)&actor_detach_error)
 extern struct movable_record far *find_random_nearby_object(
@@ -58,6 +114,12 @@ static char message_aborted[] = "aborted";
 static char message_no_object[] = "no object there";
 char message_move_where[] = "move where?";
 
+/* The move-object command.  A creature that is not the hero grabs a random
+   object near its quarry and flings it at the quarry's square (the fling
+   is create_effect406 in this unit), paying its pace into its stored
+   moves.  The hero is prompted for an object square and a destination;
+   the first lying record there is detached (position preserved across the
+   detach) and flung likewise.  Answers 1 when a command was spent. */
 int move_selected_object(void)
 {
     unsigned far *row_pointer;
@@ -71,23 +133,24 @@ int move_selected_object(void)
     row_pointer = &row;
     column_pointer = &column;
 
-    if (move_shared.current_actor != move_shared.selected_actor) {
-        if (move_shared.current_actor->linked_actor == 0)
+    if (move_shared.current_actor != move_shared.hero) {
+        if (move_shared.current_actor->quarry == 0)
             return 0;
-        *row_pointer = move_shared.current_actor->linked_actor->row;
-        *column_pointer = move_shared.current_actor->linked_actor->column;
+        *row_pointer = move_shared.current_actor->quarry->row;
+        *column_pointer = move_shared.current_actor->quarry->column;
         record = find_random_nearby_object(row_pointer, column_pointer);
         if (record == 0)
             return 0;
+        /* hold the position across the detach, which clears it */
         row = record->row;
         column = record->column;
         detach_object_chain(record);
         record->row = row;
         record->column = column;
         create_move_effect(move_shared.current_actor, record,
-                           move_shared.current_actor->linked_actor->row,
-                           move_shared.current_actor->linked_actor->column);
-        move_shared.current_actor->accumulated_action +=
+                           move_shared.current_actor->quarry->row,
+                           move_shared.current_actor->quarry->column);
+        move_shared.current_actor->stored_moves +=
             move_actor_minimum_value(move_shared.current_actor);
         goto command_succeeded;
     }
@@ -99,8 +162,8 @@ int move_selected_object(void)
                               row_pointer, column_pointer) == 0)
         goto command_aborted;
 
-    record = move_object_lists[move_shared.map[*row_pointer][*column_pointer]
-                                   .object_list];
+    record = move_object_lists[move_shared.grid[*row_pointer][*column_pointer]
+                                   .floor_list];
     if (record == 0) {
         write_message_line(message_no_object);
         goto command_succeeded;

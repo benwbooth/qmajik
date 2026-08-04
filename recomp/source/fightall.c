@@ -1,5 +1,13 @@
 /* Original combat, collision, and map-cell translation unit. */
 
+/*
+ * Umbrella for the fightall fragments: each fragment also builds alone,
+ * so struct tags and helper names that repeat across fragments are
+ * remapped with #define/#undef pairs around every #include to keep this
+ * translation unit collision-free.  Aliases like destroy_impacted_source
+ * or calculate_impact_mitigation bind a fragment's extern helper to the
+ * function that fills that role inside this unit.
+ */
 #define QMAJIK_COMBAT_TRANSLATION_UNIT
 
 extern char impact_suffix_one[];
