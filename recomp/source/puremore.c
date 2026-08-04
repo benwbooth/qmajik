@@ -1,25 +1,41 @@
+/* Health banding, descriptor-table counts, and item-mark sweeps
+   recovered from MAJIK.EXE. */
+
+/* Creature stats block (catalog 4); the hit-point pair. */
 struct band_detail {
-    char unused[0x0e];
-    int maximum;
-    int current;
+    unsigned char stat_copy[6];   /* +0x00 working copies of the six stats */
+    unsigned char stats_base[6];  /* +0x06 the six base stats */
+    unsigned char seventh_stat;   /* +0x0c to-hit in the combat formulas */
+    unsigned char eighth_stat;    /* +0x0d damage in the combat formulas */
+    int maximum_hit_points;       /* +0x0e maximum of the hit-point pair */
+    int hit_points;               /* +0x10 current hit points */
 };
 
+/* Creature-record view (catalog 3); the stats pointer at +0x14. */
 struct band_record {
-    char unused[0x14];
-    struct band_detail far *detail;
+    struct band_record far *next;      /* +0x00 chain link */
+    struct band_record far *previous;  /* +0x04 backward link */
+    void far *effects;                 /* +0x08 the creature's effect chain */
+    void far *leader;                  /* +0x0c band leader, when following one */
+    void far *quarry;                  /* +0x10 what it has fixed on */
+    struct band_detail far *stats;     /* +0x14 28-byte stats/kind block */
 };
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0f48
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+/* Split the creature's maximum hit points into five equal bands and
+   return which band (0 full .. 4 nearly dead) its current hits sit in. */
 int value_band(struct band_record far *record)
 {
     int step;
     int band;
 
-    step = record->detail->maximum / 5;
+    step = record->stats->maximum_hit_points / 5;
     for (band = 0; band < 5; ++band) {
-        if (record->detail->current <= record->detail->maximum - step * band &&
-            record->detail->maximum - (band + 1) * step <= record->detail->current)
+        if (record->stats->hit_points <=
+                record->stats->maximum_hit_points - step * band &&
+            record->stats->maximum_hit_points - (band + 1) * step <=
+                record->stats->hit_points)
             return band;
     }
     return 0;
@@ -27,21 +43,32 @@ int value_band(struct band_record far *record)
 #endif
 #endif
 
+/* 33-byte variant descriptor (catalog 7); the enchantment list. */
 struct sequence_record {
-    char unused[0x15];
-    int far *sequence;
+    char before_armour_dice[4];  /* +0x00 no reader recovered here */
+    int armour_count;            /* +0x04 armour dice count */
+    int armour_faces;            /* +0x06 armour dice faces */
+    int armour_base;             /* +0x08 armour dice base */
+    char before_rank[8];         /* +0x0a no reader recovered here */
+    unsigned char rank;          /* +0x12 rank gate */
+    unsigned char grade;         /* +0x13 copied onto made items */
+    unsigned char appearance;    /* +0x14 copied onto made items */
+    int far *enchantments;       /* +0x15 enchantment-id list, or null */
 };
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x0d01
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+/* Count the descriptor's enchantment ids (image 0xE259; the factory's
+   count_paired_entries): a zero word ends each group, a second zero
+   word is skipped. */
 int count_sequence_values(struct sequence_record far *record)
 {
     int far *value;
     int count;
 
-    if (record->sequence == 0)
+    if (record->enchantments == 0)
         return 0;
-    value = record->sequence;
+    value = record->enchantments;
     count = 0;
     while (*value != 0) {
         ++value;
@@ -53,15 +80,27 @@ int count_sequence_values(struct sequence_record far *record)
 }
 #endif
 
+/* 33-byte variant descriptor (catalog 7); the property list. */
 struct grouped_sequence_record {
-    char unused[0x19];
-    int far *groups;
+    char before_armour_dice[4];  /* +0x00 no reader recovered here */
+    int armour_count;            /* +0x04 armour dice count */
+    int armour_faces;            /* +0x06 armour dice faces */
+    int armour_base;             /* +0x08 armour dice base */
+    char before_rank[8];         /* +0x0a no reader recovered here */
+    unsigned char rank;          /* +0x12 rank gate */
+    unsigned char grade;         /* +0x13 copied onto made items */
+    unsigned char appearance;    /* +0x14 copied onto made items */
+    void far *enchantments;      /* +0x15 enchantment list, or null */
+    int far *properties;         /* +0x19 property-id groups; zero words end them */
 };
 
+/* Ten-byte property entry (catalog 7, table at 0x41156). */
 struct sequence_kind {
-    char unused[6];
-    int level;
-    char rest[2];
+    int kind;          /* +0x00 property kind word */
+    int into_handler;  /* +0x02 handler number the property writes */
+    int into_tag;      /* +0x04 tag the property writes */
+    int rank;          /* +0x06 rank gate; doubles as the property magnitude */
+    int chain;         /* +0x08 follow-on property word */
 };
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
@@ -69,6 +108,9 @@ struct sequence_kind sequence_kinds[1];
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
+/* Count the descriptor's property groups whose first property passes
+   the rank gate (image 0xE2E3; the factory's count_groups_within_rank).
+   Groups are zero-word separated runs of property ids. */
 int count_sequence_groups(struct grouped_sequence_record far *record,
                           int maximum_level)
 {
@@ -76,15 +118,15 @@ int count_sequence_groups(struct grouped_sequence_record far *record,
     struct sequence_kind far *kind;
     int count;
 
-    if (record->groups == 0)
+    if (record->properties == 0)
         return 0;
-    value = record->groups;
+    value = record->properties;
     if (*value == 0)
         return 0;
     count = 0;
     while (*value != 0) {
         kind = (struct sequence_kind far *)sequence_kinds + *value;
-        if (kind->level > maximum_level)
+        if (kind->rank > maximum_level)
             break;
         ++count;
         while (*value != 0)
@@ -96,6 +138,8 @@ int count_sequence_groups(struct grouped_sequence_record far *record,
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 3
+/* Word offset of the wanted property group inside the descriptor's
+   property list (image 0xE35D; the factory's position_of_group). */
 int sequence_group_offset(struct grouped_sequence_record far *record,
                           int wanted_group)
 {
@@ -103,8 +147,8 @@ int sequence_group_offset(struct grouped_sequence_record far *record,
     int offset;
     int group;
 
-    if (record->groups != 0) {
-        value = record->groups;
+    if (record->properties != 0) {
+        value = record->properties;
         if (*value != 0) {
             offset = 0;
             group = 1;
@@ -126,29 +170,45 @@ int sequence_group_offset(struct grouped_sequence_record far *record,
 #endif
 #endif
 
+/* Item-record view (recomp/NAMING.md, item family); the flag word. */
 struct marked_node {
-    struct marked_node far *next;
-    char unused[12];
-    unsigned flags;
+    struct marked_node far *next;     /* +0x00 chain link */
+    struct marked_node far *previous; /* +0x04 backward link */
+    unsigned int level;               /* +0x08 clamped item level */
+    unsigned char quality;            /* +0x0a quality (0 = plain) */
+    unsigned char appearance;         /* +0x0b copied from the descriptor */
+    unsigned char grade;              /* +0x0c copied from the descriptor */
+    unsigned char row;                /* +0x0d the square it lies on */
+    unsigned char column;             /* +0x0e */
+    unsigned char variant;            /* +0x0f variant within the kind's table */
+    unsigned flags;                   /* +0x10 item flag word */
 };
 
+/* Creature-record view (catalog 3); the pack and slot pointers. */
 struct node_groups {
-    char unused[0x18];
-    struct marked_node far *primary;
-    struct marked_node far * far *groups;
+    struct node_groups far *next;      /* +0x00 chain link */
+    struct node_groups far *previous;  /* +0x04 backward link */
+    void far *effects;                 /* +0x08 the creature's effect chain */
+    void far *leader;                  /* +0x0c band leader, when following one */
+    void far *quarry;                  /* +0x10 what it has fixed on */
+    void far *stats;                   /* +0x14 28-byte stats/kind block */
+    struct marked_node far *inventory; /* +0x18 pack chain */
+    struct marked_node far * far *slots; /* +0x1c sixteen equipment-slot pointers */
 };
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x2844
+/* Clear bit 0x4 of the flag word on every item the creature carries:
+   the whole pack chain, then each of the sixteen slot chains. */
 int clear_node_marks(struct node_groups far *record)
 {
     struct marked_node far *node;
     struct marked_node far * far *group;
     int index;
 
-    for (node = record->primary; node != 0; node = node->next)
+    for (node = record->inventory; node != 0; node = node->next)
         node->flags &= 0xfffb;
-    if (record->groups != 0) {
-        group = record->groups;
+    if (record->slots != 0) {
+        group = record->slots;
         for (index = 0; index < 16; ++index) {
             for (node = *group; node != 0; node = node->next)
                 node->flags &= 0xfffb;
@@ -159,19 +219,26 @@ int clear_node_marks(struct node_groups far *record)
 }
 #endif
 
+/* Pool-record header view (catalog 1): the kind word's 0x8000 bit marks
+   the record eligible, the strength word doubles as a quality mask. */
 struct filter_node {
-    struct filter_node far *next;
-    char unused_4[4];
-    unsigned flags;
-    char unused_10[6];
-    unsigned mask;
+    struct filter_node far *next;     /* +0x00 chain link */
+    struct filter_node far *previous; /* +0x04 backward link */
+    unsigned kind;                    /* +0x08 kind word; 0x8000 = eligible */
+    int handler;                      /* +0x0a handler-table index (0x4E121) */
+    int flags;                        /* +0x0c flags word */
+    int tag;                          /* +0x0e second identifier */
+    unsigned qualities;               /* +0x10 strength word, read as quality bits */
 };
 
+/* Record whose +0x08 pointer heads the chain being filtered. */
 struct filter_record {
-    char unused[8];
-    struct filter_node far *nodes;
+    struct filter_record far *next;     /* +0x00 chain link */
+    struct filter_record far *previous; /* +0x04 backward link */
+    struct filter_node far *effects;    /* +0x08 the chain being filtered */
 };
 
+/* One slot of the collected table: the record found and a mark word. */
 struct filter_result {
     struct filter_node far *node;
     int value;
@@ -185,17 +252,20 @@ struct filter_result {
 struct filter_result filter_results[21];
 #endif
 
+/* Collect up to twenty eligible records (kind bit 0x8000 set) whose
+   quality bits cover the requested mask, zero-terminating the table.
+   The visit counter is kept but never read -- a recovered artifact. */
 int collect_filter_nodes(struct filter_record far *record, unsigned mask)
 {
     struct filter_node far *node;
     int visited;
     int count;
 
-    node = record->nodes;
+    node = record->effects;
     visited = 0;
     count = visited;
     while (node != 0 && count < 20) {
-        if ((node->flags & 0x8000) != 0 && (node->mask & mask) == mask) {
+        if ((node->kind & 0x8000) != 0 && (node->qualities & mask) == mask) {
             filter_results[count].node = node;
             filter_results[count].value = 0;
             ++count;

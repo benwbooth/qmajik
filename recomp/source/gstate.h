@@ -1,6 +1,8 @@
 #ifndef QMAJIK_GAMESTATE_H
 #define QMAJIK_GAMESTATE_H
 
+/* Shared DGROUP-base recovery for the source recovered from MAJIK.EXE. */
+
 /*
  * The original DGROUP begins ten bytes before its first C data object.
  * Anchor ordinary C references to that real object, then recover the group
