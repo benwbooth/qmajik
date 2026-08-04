@@ -1,5 +1,9 @@
 #include "gstate.h"
-/* Original actor-navigation translation unit. */
+/* Original actor-navigation translation unit, recovered from
+   MAJIK.EXE: umbrella that #includes the rest/jump/track/retreat
+   fragments, then the parley/wound/steal/follow/wear/flight half, in
+   the executable's exact emission order.  Fragment include order and
+   the data definitions in d2844.c are load-bearing. */
 
 #define QMAJIK_C2844_SHARED_DATA 1
 #define QMAJIK_NAV_TRANSLATION_UNIT

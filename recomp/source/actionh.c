@@ -1,132 +1,191 @@
 #include "gstate.h"
-/* H parley action recovered from MAJIK.EXE. */
+/* 'h' parley command (talk to a monster) recovered from MAJIK.EXE. */
 
+/*
+ * Effect/pool record hanging off a creature's or item's chain
+ * (catalog section 1).  Kinds met here: 0x6d parley temper (magnitude
+ * = disposition 0..10), 0x84 shop credit (magnitude = gold), 0x80 the
+ * factory's inversion mark, 10 quantity; a kind with the top bit
+ * (0x8000) set is an enchantment indexing the master variant table.
+ */
 struct parley_record {
     struct parley_record far *next;
-    char unused_0004[4];
-    unsigned int flags;
-    int link_kind;
-    char unused_000c[2];
-    int code;
-    char unused_0010[2];
-    int amount;
+    struct parley_record far *previous;
+    unsigned int kind;              /* +0x08: record kind */
+    int handler;                    /* +0x0a: handler-table index */
+    int flags;                      /* +0x0c */
+    int tag;                        /* +0x0e */
+    int strength;                   /* +0x10 */
+    int magnitude;                  /* +0x12: disposition / gold / bonus, per kind */
 };
 
+/* Item record (catalog section 6). */
 struct parley_item {
     struct parley_item far *next;
     struct parley_item far *previous;
-    int quantity;
-    char unused_000a[3];
-    unsigned char row;
-    unsigned char column;
-    unsigned char variant;
-    unsigned int flags;
-    unsigned char type;
-    unsigned char group;
-    struct parley_record far *records;
+    int level;                      /* +0x08: the clamped level the factory fills */
+    unsigned char quality;          /* +0x0a */
+    unsigned char appearance;       /* +0x0b */
+    unsigned char grade;            /* +0x0c */
+    unsigned char row;              /* +0x0d: the square it lies on */
+    unsigned char column;           /* +0x0e */
+    unsigned char variant;          /* +0x0f: variant within the kind's descriptors */
+    unsigned int flags;             /* +0x10: bit 1 fastened link, 2 identified,
+                                       4 shop stock */
+    unsigned char kind;             /* +0x12: kind within the class table */
+    unsigned char class;            /* +0x13: which class table */
+    struct parley_record far *effects; /* +0x14: the item's effect chain */
 };
 
+/* The first three of the sixteen equipment-slot pointers at
+   creature+0x1c: the two hand slots and the next slot along. */
 struct parley_hands {
-    struct parley_item far *primary;
-    struct parley_item far *secondary;
-    struct parley_item far *paired;
+    struct parley_item far *primary;    /* slot 0 */
+    struct parley_item far *secondary;  /* slot 1 */
+    struct parley_item far *third_slot; /* slot 2; unread here */
 };
 
+/* Stats-block view (catalog section 4): the base stats parley reads. */
 struct parley_statistics {
-    char unused_0000[7];
-    unsigned char combat_power;
-    unsigned char unused_0008;
-    unsigned char intelligence;
-    unsigned char unused_000a;
-    unsigned char charisma;
+    unsigned char stat_copy[6];     /* +0x00: working copies of the six base stats */
+    unsigned char first_base_stat;  /* +0x06: stats_base[0] */
+    unsigned char combat_power;     /* +0x07: stats_base[1]; sneak-attack and
+                                       ripoff rolls (tag 0x41e) */
+    unsigned char third_base_stat;  /* +0x08: stats_base[2] */
+    unsigned char intelligence;     /* +0x09: stats_base[3]; 10+ lets a monster
+                                       parley (tag 0x41b) */
+    unsigned char fifth_base_stat;  /* +0x0a: stats_base[4] */
+    unsigned char charisma;         /* +0x0b: stats_base[5]; haggling (tag 0x462) */
 };
 
+/* Partial view of a creature record (catalog section 3). */
 struct parley_actor {
-    char unused_0000[8];
-    struct parley_record far *records;
-    struct parley_actor far *owner;
-    struct parley_actor far *target;
-    struct parley_statistics far *statistics;
-    struct parley_item far *inventory;
-    struct parley_hands far *hands;
-    char unused_0020[4];
-    int action_count;
-    unsigned char actor_class;
-    unsigned char actor_subclass;
-    unsigned char power;
-    char unused_0029[2];
-    unsigned char row;
-    unsigned char column;
-    char unused_002d[2];
-    unsigned char deity;
-    unsigned char state_flags;
+    struct parley_actor far *next;      /* +0x00: pool-record chain */
+    struct parley_actor far *previous;  /* +0x04 */
+    struct parley_record far *effects;  /* +0x08: the creature's effect chain */
+    struct parley_actor far *owner;     /* +0x0c: the creature it serves; set on joining */
+    struct parley_actor far *quarry;    /* +0x10: what it has fixed on */
+    struct parley_statistics far *statistics; /* +0x14: the 28-byte stats block */
+    struct parley_item far *inventory;  /* +0x18: carried-item list */
+    struct parley_hands far *hands;     /* +0x1c: the equipment-slot block */
+    void far *slots_spare;              /* +0x20: cleared on reuse; no reader recovered */
+    int stored_moves;                   /* +0x24: banked turn credit */
+    unsigned char variant;              /* +0x26: variant template; for the townsfolk
+                                           kind the profession (0x11 = shopkeeper),
+                                           and the spell lists key on it */
+    unsigned char kind_index;           /* +0x27: creature-kind index (0 = townsfolk) */
+    unsigned char level;                /* +0x28: prices and spell grants compare it */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b: the square it stands on */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d */
+    unsigned char glyph;                /* +0x2e */
+    unsigned char temperament;          /* +0x2f: chase-ladder rank; 8 always hunts
+                                           and refuses parley */
+    unsigned char modes;                /* +0x30: 0x01 = never notices (cleared when
+                                           it turns hostile); 0x02 checked before
+                                           joining (ungrateful when set) */
 };
 
+/* Item variant descriptor, 33 bytes (catalog section 7); parley reads
+   only the base gold value. */
 struct parley_descriptor {
-    char unused_0000[0x10];
-    int value;
-    char unused_0012[0x0f];
+    char descriptor_head[4];        /* leading fields the catalog leaves unnamed */
+    int armour_count;               /* +0x04: armour dice count */
+    int armour_faces;               /* +0x06 */
+    int armour_base;                /* +0x08 */
+    char detail_fields[6];          /* +0x0a: fields between the dice and the value */
+    int value;                      /* +0x10: base gold value */
+    unsigned char rank;             /* +0x12: entry rank */
+    unsigned char grade;            /* +0x13 */
+    unsigned char appearance;       /* +0x14 */
+    void far *enchantments;         /* +0x15: enchantment list, or null */
+    void far *properties;           /* +0x19: property list; a zero word ends it */
+    unsigned int categories;        /* +0x1d: category bits */
+    unsigned int descriptor_flags;  /* +0x1f: descriptor flag bits */
 };
 
+/* Item kind entry, 11 bytes (catalog section 7). */
 struct parley_definition {
-    char unused_0000[5];
-    struct parley_descriptor far *descriptors;
-    char unused_0009[2];
+    char kind_head[5];                          /* leading kind-entry fields */
+    struct parley_descriptor far *descriptors;  /* +0x05: the kind's variant descriptors */
+    unsigned int rank_flags;                    /* +0x09: kind rank flags */
 };
 
+/*
+ * Master variant-table entry, 33 bytes (0x4_CA50, catalog section 7),
+ * viewed as a spell: its level names the spellbook page, and the
+ * strength/handler words are copied into the granted spell record.
+ */
 struct parley_spell_definition {
-    char unused_0000[2];
-    unsigned char level;
-    char unused_0003[2];
-    char far *name;
-    char unused_0009[2];
-    int word_000b;
-    int word_000d;
-    char unused_000f[0x12];
+    char entry_head[2];             /* +0x00: leading word */
+    unsigned char level;            /* +0x02: spell level (1..7 = spellbook page) */
+    char entry_detail;              /* +0x03 */
+    unsigned char glyph;            /* +0x04: the entry's glyph */
+    char far *name;                 /* +0x05: spell name */
+    unsigned int expiry_flags;      /* +0x09: expiry flag word */
+    int strength;                   /* +0x0b: strength word the grant copies */
+    int handler;                    /* +0x0d: handler word the grant copies */
+    char entry_tail[0x12];          /* +0x0f: on-lying/on-creature/expiry fields */
 };
 
+/* Grid entry, 8 bytes per map square (catalog section 9). */
 struct parley_cell {
-    unsigned int objects;
-    unsigned int actors;
-    unsigned int fields;
-    unsigned int terrain;
+    unsigned int objects;           /* +0x00: indexes the floor lists (0x4_0ACA) */
+    unsigned int actors;            /* +0x02: indexes the creature lists (0x4_0ACE) */
+    unsigned int fields;            /* +0x04: indexes the record lists (0x4_0AD2) */
+    unsigned int terrain;           /* +0x06: the position's kind word */
 };
 
 typedef struct parley_cell parley_map_row[50];
 
+/* Game-state view (catalog section 11). */
 struct parley_shared_state {
-    char unused_0000[0x108];
-    parley_map_row far *map;
-    char unused_010c[0x37];
-    struct parley_actor far *current_actor;
+    char game_state_head[0x108];
+    parley_map_row far *map;            /* +0x108: grid pointer (0x4_0678) */
+    char view_and_event_state[0x37];    /* +0x10c: view corner, clock, event queue ... */
+    struct parley_actor far *hero;      /* +0x143: the hero pointer (0x4_06B3) */
 };
 
+/*
+ * View of the display setup block at 0x5_1940 (catalog section 12),
+ * anchored below the video-class byte the code calls display_mode.
+ */
 struct parley_display_constants {
-    char unused_0000[0x98b];
-    int cell_width;
-    char unused_098d[0x10];
-    int text_color;
-    char unused_099f[4];
-    int cell_height;
+    char display_setup_head[0x98b];     /* glyph remap, layer table, view frame ... */
+    int cell_width;                     /* +0x98b: pixel step across per square (0x5_22CB) */
+    char message_metrics[0x10];         /* +0x98d: message x, char width, ring/inner colours */
+    int text_color;                     /* +0x99d: text colour (0x5_22DD) */
+    char more_colour_words[4];          /* +0x99f: second/step colour words */
+    int cell_height;                    /* +0x9a3: pixel step down per square/menu row (0x5_22E3) */
 };
 
 #ifdef QMAJIK_C284_TRANSLATION_UNIT
+/* The spellbook's and the spellbook page's 11-byte kind entries inside
+   the item factory data (nd003a = 0x4_0AE0). */
 #define spellbook_definition \
     (*(struct parley_definition far *)(&nd003a + 16094U))
 #define spellbook_page_definition \
     (*(struct parley_definition far *)(&nd003a + 16083U))
+/* Per-class kind-table pointers (the class-tables region the catalog
+   places at 0x4_4C67, section 7). */
 #define definition_groups \
     ((struct parley_definition far * far *)(&nd003a + 16765U))
+/* The master variant table (0x4_CA50), addressed off type_data_tail. */
 #define spell_definitions \
     ((struct parley_spell_definition far *)(&type_data_tail - 4257U))
 #define special_shared \
     (*(struct parley_shared_state far *)QMAJIK_GAME_DATA_BASE)
 typedef struct parley_actor far * far *parley_actor_table;
 typedef struct parley_record far * far *parley_field_table;
+/* +4 / +8 are the creature and record list tables at 0x4_0ACE and
+   0x4_0AD2 (catalog section 9). */
 #define special_actor_lists \
     (*(parley_actor_table far *)(&actor_detach_error + 4U))
 #define special_field_lists \
     (*(parley_field_table far *)(&actor_detach_error + 8U))
+/* display_mode is the video-class byte at 0x5_22B1 (catalog 12). */
 #define display_constants \
     (*(struct parley_display_constants far *) \
          ((unsigned char far *)&display_mode - 2417U))
@@ -375,6 +434,20 @@ int parley_spell_endowment(struct parley_actor far *teacher,
                            struct parley_actor far *student,
                            int difference);
 
+/* The 'h' (parley) command.  Picks an adjacent monster and checks it
+   will talk: not self, within one square, temperaments compatible (a
+   rank-8 target attacks instead), no kind-0x98 muffling field on the
+   actor's square, and effective intelligence (tag 0x41b) at least 10.
+   The target's kind-0x6d temper record carries its disposition (0..10
+   into the mood table); below 2 the parley breaks off, at 0 the
+   monster attacks.  The menu then loops: (a)ttack, (g)ive, (w)heedle,
+   (r)ipoff, (i)nformation, plus (b)uy / (s)ell / (c)redit when the
+   target is a shopkeeper (townsfolk variant 0x11) trading against its
+   kind-0x84 credit record; disposition drifts with each choice.  A
+   generous enough gift can recruit the monster: the kind-0x58/0x59
+   follower records are attached and a kind-0x93 expiry event is
+   scheduled, running longer the stronger the recruit compared to the
+   giver.  Returns 1 when the attempt consumed the turn. */
 int action_h(struct parley_actor far *actor)
 {
     int row;
@@ -432,9 +505,9 @@ int action_h(struct parley_actor far *actor)
         write_message_line(parley_too_far);
         goto failed;
     }
-    if ((actor->deity == 0 && special_shared.current_actor->deity > 5) ||
-        (actor->deity == 6 && special_shared.current_actor->deity < 3) ||
-        target->deity == 8) {
+    if ((actor->temperament == 0 && special_shared.hero->temperament > 5) ||
+        (actor->temperament == 6 && special_shared.hero->temperament < 3) ||
+        target->temperament == 8) {
         write_message_line(parley_refused);
         goto failed;
     }
@@ -446,26 +519,26 @@ int action_h(struct parley_actor far *actor)
         goto failed;
     }
 
-    if (target->actor_subclass == 0 && target->actor_class == 0x11)
+    if (target->kind_index == 0 && target->variant == 0x11)
         action_count = 8;
     else
         action_count = 5;
 
     if ((temper_record =
-             find_record_by_key_8(target->records, 0x6d)) != 0)
-        disposition = temper_record->amount;
+             find_record_by_key_8(target->effects, 0x6d)) != 0)
+        disposition = temper_record->magnitude;
     else
         disposition = 5;
 
     if (disposition < 2) {
         write_message_line(parley_angry);
         if (disposition == 0)
-            target->target = actor;
-        actor->action_count += actor_minimum_value(actor);
+            target->quarry = actor;
+        actor->stored_moves += actor_minimum_value(actor);
         if (temper_record == 0)
             create_at_head_8(target, 0x6d, 0, disposition, 0, 0);
         else
-            temper_record->amount = disposition;
+            temper_record->magnitude = disposition;
         goto succeeded;
     }
 
@@ -506,9 +579,9 @@ parley_menu:
     if (disposition < 2) {
         strcat(message_buffer, parley_breaks_off);
         if (disposition < 1) {
-            target->state_flags &= 0xfe;
+            target->modes &= 0xfe;
             select_record_mode(target, 1);
-            target->target = actor;
+            target->quarry = actor;
             strcat(message_buffer, parley_attacks);
         }
         if (temper_record == 0)
@@ -521,7 +594,7 @@ parley_menu:
         goto continue_parley;
 
 spend_turn:
-    actor->action_count += actor_minimum_value(actor);
+    actor->stored_moves += actor_minimum_value(actor);
     goto succeeded;
 
 continue_parley:
@@ -532,11 +605,11 @@ continue_parley:
     switch (key) {
     case 0x1b:
         redraw_screen_rows(0x10);
-        actor->action_count += actor_minimum_value(actor);
-        record = find_record_by_key_8(target->records, 0x84);
+        actor->stored_moves += actor_minimum_value(actor);
+        record = find_record_by_key_8(target->effects, 0x84);
         if (record == 0)
             goto succeeded;
-        give_parley_change(actor, record->amount);
+        give_parley_change(actor, record->magnitude);
         write_message_line(parley_change);
         remove_actor_effect_chain(target, record);
         goto succeeded;
@@ -564,12 +637,12 @@ create_hostile_record:
             goto update_hostile_record;
         }
         write_message_line(parley_free_attack);
-        target->action_count += actor_minimum_value(target);
+        target->stored_moves += actor_minimum_value(target);
         disposition = 1;
         if (temper_record == 0)
             create_at_head_8(target, 0x6d, 0, disposition, 0, 0);
         else
-            temper_record->amount = disposition;
+            temper_record->magnitude = disposition;
         redraw_screen_rows(0x10);
         goto failed;
 
@@ -622,10 +695,10 @@ nothing_to_steal:
                 if (temper_record == 0)
                     goto create_hostile_record;
 update_hostile_record:
-                temper_record->amount = disposition;
+                temper_record->magnitude = disposition;
 make_hostile:
-                target->target = actor;
-                actor->action_count += actor_minimum_value(actor);
+                target->quarry = actor;
+                actor->stored_moves += actor_minimum_value(actor);
                 redraw_screen_rows(0x10);
 succeeded:
                 return 1;
@@ -650,11 +723,11 @@ succeeded:
             goto parley_menu;
         }
         if (actor->hands->primary == selected &&
-            visit_action_nodes(actor->hands->primary->records,
+            visit_action_nodes(actor->hands->primary->effects,
                                0x3eb, actor) != 0)
             goto parley_menu;
         if (actor->hands->secondary == selected &&
-            visit_action_nodes(actor->hands->secondary->records,
+            visit_action_nodes(actor->hands->secondary->effects,
                                0x3eb, actor) != 0)
             goto parley_menu;
 
@@ -675,26 +748,26 @@ succeeded:
         add_object_chain_to_cell(target->row, target->column, selected);
         ++disposition;
         disposition = disposition > 10 ? 10 : disposition;
-        definition = definition_groups[selected->group] + selected->type;
+        definition = definition_groups[selected->class] + selected->kind;
         descriptor = definition->descriptors + selected->variant;
         item_value += descriptor->value;
         if ((record = find_record_by_key_8(
-                 selected->records, 0x80)) != 0) {
+                 selected->effects, 0x80)) != 0) {
             remove_actor_record(selected, (void far *)1);
 decrement_disposition_twice:
             --disposition;
             --disposition;
             goto clamp_disposition;
         }
-        record = selected->records;
+        record = selected->effects;
         while (record != 0) {
-            if ((record->flags & 0x8000) != 0)
+            if ((record->kind & 0x8000) != 0)
                 item_value += 500;
             record = record->next;
         }
         remove_actor_record(selected, (void far *)1);
         sufficient = 0;
-        difference = (int)target->power - (int)actor->power;
+        difference = (int)target->level - (int)actor->level;
         if (difference <= -7 ||
             item_value - (difference * 50 + 10) > 0)
             sufficient = 1;
@@ -707,12 +780,12 @@ decrement_disposition_twice:
         }
         if (parley_spell_endowment(target, actor, difference) != 0)
             goto failed;
-        if ((target->state_flags & 2) != 0)
+        if ((target->modes & 2) != 0)
             goto parley_ungrateful_message;
         write_message_line(parley_help);
         write_message_line(parley_join);
         target->owner = actor;
-        target->target = 0;
+        target->quarry = 0;
         position_record = create_at_head_8(
             target, 0x58, 0, 1, 0x414, 0x94);
         record = create_word_record(0x59, 0, 0x190, 0x3fe, 0x76);
@@ -753,16 +826,16 @@ parley_ungrateful_message:
             write_message_line(parley_not_stock);
             goto parley_menu;
         }
-        definition = definition_groups[selected->group] + selected->type;
+        definition = definition_groups[selected->class] + selected->kind;
         descriptor = definition->descriptors + selected->variant;
         item_value = 0;
         if ((selected->flags & 2) != 0) {
             if (descriptor->value != 0) {
-                item_value += descriptor->value * selected->quantity;
-                record = selected->records;
+                item_value += descriptor->value * selected->level;
+                record = selected->effects;
                 while (record != 0) {
-                    if ((record->flags & 0x8000) != 0)
-                        item_value += (record->amount / 3) * item_value;
+                    if ((record->kind & 0x8000) != 0)
+                        item_value += (record->magnitude / 3) * item_value;
                     record = record->next;
                 }
             }
@@ -792,13 +865,13 @@ show_buy_price:
         }
         if (answer != 'y')
             goto parley_menu;
-        record = find_record_by_key_8(target->records, 0x84);
+        record = find_record_by_key_8(target->effects, 0x84);
         if (record != 0) {
-            if (record->amount - item_value < 0) {
+            if (record->magnitude - item_value < 0) {
                 write_message_line(parley_not_enough_credit);
                 goto parley_menu;
             }
-            record->amount -= item_value;
+            record->magnitude -= item_value;
             selected->flags &= 0xfffb;
             goto parley_menu;
         }
@@ -812,20 +885,20 @@ show_buy_price:
         selected = notify_matching_items(actor, 0, 0);
         if (selected == 0)
             goto parley_menu;
-        definition = definition_groups[selected->group] + selected->type;
+        definition = definition_groups[selected->class] + selected->kind;
         descriptor = definition->descriptors + selected->variant;
         item_value = 0;
-        if ((int)actor->power - 5 > selected->quantity ||
+        if ((int)actor->level - 5 > selected->level ||
             (selected->flags & 2) != 0) {
             if (descriptor->value == 0)
                 goto show_sell_price;
-            item_value += descriptor->value + selected->quantity * 50;
-            record = find_record_by_key_8(selected->records, 10);
+            item_value += descriptor->value + selected->level * 50;
+            record = find_record_by_key_8(selected->effects, 10);
             if (record != 0)
-                item_value *= record->amount;
-            record = selected->records;
+                item_value *= record->magnitude;
+            record = selected->effects;
             while (record != 0) {
-                if ((record->flags & 0x8000) != 0) {
+                if ((record->kind & 0x8000) != 0) {
                     item_value *= 2;
                     goto show_sell_price;
                 }
@@ -833,9 +906,9 @@ show_buy_price:
             }
         } else {
             item_value += descriptor->value;
-            record = find_record_by_key_8(selected->records, 10);
+            record = find_record_by_key_8(selected->effects, 10);
             if (record != 0)
-                item_value *= record->amount;
+                item_value *= record->magnitude;
         }
 
 show_sell_price:
@@ -851,10 +924,10 @@ show_sell_price:
             write_message_line(parley_own_stock);
             goto decrement_disposition;
         }
-        record = find_record_by_key_8(target->records, 0x84);
+        record = find_record_by_key_8(target->effects, 0x84);
         if (record == 0)
             record = create_at_head_8(target, 0x84, 0, 0, 0, 0);
-        record->amount += item_value / 2 + 1;
+        record->magnitude += item_value / 2 + 1;
         if (actor->hands->primary == selected)
             actor->hands->primary = 0;
         else if (actor->hands->secondary == selected)
@@ -869,9 +942,9 @@ show_sell_price:
     case 'c':
         if (action_count < 8)
             goto parley_menu;
-        record = find_record_by_key_8(target->records, 0x84);
+        record = find_record_by_key_8(target->effects, 0x84);
         while (record != 0) {
-            if (record->link_kind == 0)
+            if (record->handler == 0)
                 break;
             record = record->next;
             record = find_record_by_key_8(record, 0x84);
@@ -879,7 +952,7 @@ show_sell_price:
         if (record != 0) {
             strcpy(message_buffer, parley_credit_prefix);
             strcat(message_buffer,
-                   itoa(record->amount, number_buffer, 10));
+                   itoa(record->magnitude, number_buffer, 10));
             strcat(message_buffer, parley_credit_suffix);
             write_message_line(message_buffer);
         } else {
@@ -896,6 +969,15 @@ failed:
     return 0;
 }
 
+/* A gift to a townsfolk spell-caster of at least the student's level
+   may teach a spell.  Both professions (the variant byte) must sit in
+   the same list, divine or arcane; the candidates are the listed
+   spells below level/3+1 of the teacher, one picked at random.  The
+   student must carry the spellbook and the page matching the spell's
+   level, and must not already know it (kind = spell | 0x8000 on the
+   page).  On success the spell record is added to the page with the
+   master-table strength and handler words, and the teacher announces
+   the gift and disappears. */
 int parley_spell_endowment(struct parley_actor far *teacher,
                            struct parley_actor far *student,
                            int difference)
@@ -906,29 +988,29 @@ int parley_spell_endowment(struct parley_actor far *teacher,
     register int count;
     register int choice;
 
-    if (difference < 0 || teacher->actor_subclass != 0)
+    if (difference < 0 || teacher->kind_index != 0)
         return 0;
 
     spells = 0;
-    if ((teacher->actor_class == 6 || teacher->actor_class == 12 ||
-         teacher->actor_class == 14 || teacher->actor_class == 15 ||
-         teacher->actor_class == 20 || teacher->actor_class == 22 ||
-         teacher->actor_class == 23) &&
-        (student->actor_class == 6 || student->actor_class == 12 ||
-         student->actor_class == 14 || student->actor_class == 15 ||
-         student->actor_class == 20 || student->actor_class == 22 ||
-         student->actor_class == 23))
+    if ((teacher->variant == 6 || teacher->variant == 12 ||
+         teacher->variant == 14 || teacher->variant == 15 ||
+         teacher->variant == 20 || teacher->variant == 22 ||
+         teacher->variant == 23) &&
+        (student->variant == 6 || student->variant == 12 ||
+         student->variant == 14 || student->variant == 15 ||
+         student->variant == 20 || student->variant == 22 ||
+         student->variant == 23))
         spells = divine_spells;
 
     if (spells == 0 &&
-        (teacher->actor_class == 2 || teacher->actor_class == 3 ||
-         teacher->actor_class == 7 || teacher->actor_class == 8 ||
-         teacher->actor_class == 9 || teacher->actor_class == 20 ||
-         teacher->actor_class == 21) &&
-        (student->actor_class == 2 || student->actor_class == 3 ||
-         student->actor_class == 7 || student->actor_class == 8 ||
-         student->actor_class == 9 || student->actor_class == 20 ||
-         student->actor_class == 21))
+        (teacher->variant == 2 || teacher->variant == 3 ||
+         teacher->variant == 7 || teacher->variant == 8 ||
+         teacher->variant == 9 || teacher->variant == 20 ||
+         teacher->variant == 21) &&
+        (student->variant == 2 || student->variant == 3 ||
+         student->variant == 7 || student->variant == 8 ||
+         student->variant == 9 || student->variant == 20 ||
+         student->variant == 21))
         spells = arcane_spells;
 
     if (spells == 0)
@@ -936,7 +1018,7 @@ int parley_spell_endowment(struct parley_actor far *teacher,
 
     scan = spells;
     count = 0;
-    while (spell_definitions[*scan].level < teacher->power / 3 + 1 &&
+    while (spell_definitions[*scan].level < teacher->level / 3 + 1 &&
            *scan != 255) {
         ++count;
         ++scan;
@@ -956,7 +1038,7 @@ int parley_spell_endowment(struct parley_actor far *teacher,
     goto missing_book;
 find_book:
     while (item != 0 &&
-           definition_groups[item->group] + item->type !=
+           definition_groups[item->class] + item->kind !=
                &spellbook_definition &&
            item->variant != 0)
         item = item->next;
@@ -967,7 +1049,7 @@ missing_book:
     }
 
     while (item != 0 &&
-           definition_groups[item->group] + item->type !=
+           definition_groups[item->class] + item->kind !=
                &spellbook_page_definition &&
            item->variant != 3)
         item = item->next;
@@ -983,7 +1065,7 @@ missing_book:
         return 0;
     }
 
-    if (find_record_by_key_8(item->records, *spells | 0x8000) != 0) {
+    if (find_record_by_key_8(item->effects, *spells | 0x8000) != 0) {
         write_message_line(already_has_spell);
         return 0;
     }
@@ -993,9 +1075,9 @@ missing_book:
     strcat(message_buffer, spell_definitions[*spells].name);
     write_message_line(message_buffer);
     add_actor_record(item, *spells | 0x8000,
-                     spell_definitions[*spells].word_000b,
+                     spell_definitions[*spells].strength,
                      spell_definitions[*spells].level, 0x417,
-                     spell_definitions[*spells].word_000d);
+                     spell_definitions[*spells].handler);
     play_sound_effect(13);
     write_message_line(trainer_disappears);
     remove_parley_actor(teacher);

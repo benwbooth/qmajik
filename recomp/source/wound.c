@@ -1,31 +1,54 @@
 #include "gstate.h"
-/* Escalating actor-wound handling recovered from MAJIK.EXE. */
+/* Escalating pool-immersion wound handling recovered from MAJIK.EXE. */
 
+/* Stats-block view (catalog section 4). */
 struct wound_stats {
-    char unused_00[7];
-    unsigned char resistance;
-    char unused_08[8];
-    int health;
+    unsigned char stat_copy[6];     /* +0x00: working copies of the six base stats */
+    unsigned char first_base_stat;  /* +0x06: stats_base[0], unread here */
+    unsigned char resistance;       /* +0x07: stats_base[1]; the slip roll (tag 0x41e) */
+    unsigned char stats_base_tail[4];/* +0x08: stats_base[2..5], unread here */
+    unsigned char to_hit;           /* +0x0c: seventh stat (to-hit in combat) */
+    unsigned char damage;           /* +0x0d: eighth stat (damage in combat) */
+    int maximum_health;             /* +0x0e: maximum of the hit-point pair */
+    int health;                     /* +0x10: current hit points; drowning drains it */
 };
 
+/* Partial view of a creature record (catalog section 3). */
 struct wound_actor {
-    char unused_00[8];
-    void far *records;
-    char unused_0c[8];
-    struct wound_stats far *stats;
-    char unused_18[0x0c];
-    int accumulated;
-    char unused_26[5];
-    unsigned char row;
-    unsigned char column;
+    struct wound_actor far *next;   /* +0x00: pool-record chain */
+    struct wound_actor far *previous;/* +0x04 */
+    void far *effects;              /* +0x08: effect chain; kind 0x5d = breathes liquids */
+    void far *owner;                /* +0x0c: the creature it serves, when recruited */
+    void far *quarry;               /* +0x10: what it has fixed on */
+    struct wound_stats far *stats;  /* +0x14: the 28-byte stats block */
+    void far *inventory;            /* +0x18: carried-item list */
+    void far *slots;                /* +0x1c: sixteen equipment-slot pointers */
+    void far *slots_spare;          /* +0x20: cleared on reuse; no reader recovered */
+    int stored_moves;               /* +0x24: banked turn credit */
+    unsigned char variant;          /* +0x26: variant template index */
+    unsigned char kind_index;       /* +0x27: creature-kind index */
+    unsigned char level;            /* +0x28 */
+    unsigned char armour;           /* +0x29 */
+    unsigned char shield;           /* +0x2a */
+    unsigned char row;              /* +0x2b: the square it stands on */
+    unsigned char column;           /* +0x2c */
 };
 
+/* Pool-record view of the pool field: only its magnitude - the depth -
+   is read (catalog section 1). */
 struct wound_source {
-    char unused_00[0x12];
-    int amount;
+    struct wound_source far *next;      /* +0x00 */
+    struct wound_source far *previous;  /* +0x04 */
+    int kind;                           /* +0x08 */
+    int handler;                        /* +0x0a */
+    int flags;                          /* +0x0c */
+    int tag;                            /* +0x0e */
+    int strength;                       /* +0x10 */
+    int magnitude;                      /* +0x12: pool depth; thirds pick the message tier */
 };
 
 #ifdef QMAJIK_C284_TRANSLATION_UNIT
+/* +0x143 is the hero pointer (0x4_06B3, catalog section 11). */
 #define current_actor \
     (*(struct wound_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
 #define wound_message_buffer ((char far *)shared_message_buffer)
@@ -57,6 +80,12 @@ char wound_death_player_message[] = "you drown!";
 char wound_death_observer_message[] = " drowns!";
 char wound_blocked_player_message[] = "fortunately you can breathe liquids!";
 
+/* Standing in a pool: the depth in thirds picks the tier - wet feet,
+   wet knees, wading (with a slip roll against stats_base[1], tag
+   0x41e, that costs extra time), or full immersion.  Immersion drains
+   hit points unless a kind-0x5d effect lets the actor breathe liquids,
+   and going below zero drowns it.  Observer messages are shown when
+   the hero has a straight path to the victim. */
 int apply_escalating_wound(struct wound_actor far *actor,
                            struct wound_source far *source)
 {
@@ -65,7 +94,7 @@ int apply_escalating_wound(struct wound_actor far *actor,
         play_sound_effect(11);
     }
 
-    switch (source->amount / 3) {
+    switch (source->magnitude / 3) {
     case 0:
         if (current_actor == actor)
             write_message_line(wound_zero_message);
@@ -80,7 +109,7 @@ int apply_escalating_wound(struct wound_actor far *actor,
         if (current_actor == actor)
             write_message_line(wound_two_message);
 
-        actor->accumulated += actor_minimum_value(actor) / 2 + 1;
+        actor->stored_moves += actor_minimum_value(actor) / 2 + 1;
         if (random_below(100) >
             total_actor_effect(actor, 0x41e,
                                actor->stats->resistance) * 2) {
@@ -111,9 +140,9 @@ int apply_escalating_wound(struct wound_actor far *actor,
             write_message_line(wound_message_buffer);
         }
 
-        actor->accumulated += actor_minimum_value(actor);
-        if (find_record_by_key_8(actor->records, 0x5d) == 0) {
-            actor->stats->health -= source->amount / 3 + 1;
+        actor->stored_moves += actor_minimum_value(actor);
+        if (find_record_by_key_8(actor->effects, 0x5d) == 0) {
+            actor->stats->health -= source->magnitude / 3 + 1;
             if (actor->stats->health < 0) {
                 if (current_actor == actor) {
                     write_message_line(wound_death_player_message);

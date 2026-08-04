@@ -1,41 +1,76 @@
 #include "gstate.h"
-/* Actor tracking/status propagation recovered from MAJIK.EXE. */
+/* Shopkeeper customer tracking recovered from MAJIK.EXE. */
 
-struct tracking_node {
-    struct tracking_node far *next;
-    char unused_04[0x0c];
-    unsigned int flags;
+/* Item-record view (catalog section 6): flags bit 4 marks unpaid shop
+   stock (in-file evidence; actionh.c sets and clears the same bit). */
+struct tracking_item {
+    struct tracking_item far *next;     /* +0x00 */
+    struct tracking_item far *previous; /* +0x04 */
+    int level;                          /* +0x08: the clamped level the factory fills */
+    unsigned char quality;              /* +0x0a */
+    unsigned char appearance;           /* +0x0b */
+    unsigned char grade;                /* +0x0c */
+    unsigned char row;                  /* +0x0d: the square it lies on */
+    unsigned char column;               /* +0x0e */
+    unsigned char variant;              /* +0x0f: variant within the kind's descriptors */
+    unsigned int flags;                 /* +0x10: bit 4 = unpaid shop stock */
 };
 
+/* Partial view of a creature record (catalog section 3). */
 struct tracking_actor {
-    struct tracking_actor far *next;
-    struct tracking_actor far *previous;
-    void far *records;
-    char unused_0c[0x0c];
-    struct tracking_node far *direct_nodes;
-    struct tracking_node far * far *node_groups;
-    char unused_20[4];
-    int accumulated;
-    char unused_26[5];
-    unsigned char row;
-    unsigned char column;
-    char unused_2d[3];
-    unsigned char flags;
+    struct tracking_actor far *next;    /* +0x00: pool-record chain */
+    struct tracking_actor far *previous;/* +0x04 */
+    void far *effects;                  /* +0x08: effect chain; kind 0x88 = customer watch */
+    void far *owner;                    /* +0x0c: the creature it serves, when recruited */
+    void far *quarry;                   /* +0x10: what it has fixed on */
+    void far *stats;                    /* +0x14: the 28-byte stats block */
+    struct tracking_item far *inventory;/* +0x18: carried-item list */
+    struct tracking_item far * far *slots; /* +0x1c: sixteen equipment-slot pointers */
+    void far *slots_spare;              /* +0x20: cleared on reuse; no reader recovered */
+    int stored_moves;                   /* +0x24: banked turn credit */
+    unsigned char variant;              /* +0x26: variant template index */
+    unsigned char kind_index;           /* +0x27: creature-kind index */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b: the square it stands on */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d */
+    unsigned char glyph;                /* +0x2e */
+    unsigned char temperament;          /* +0x2f */
+    unsigned char modes;                /* +0x30: bit 0 = never notices; bit 2 marks
+                                           the watched customer (set on the hero) */
 };
 
+/* Creature record viewed while walking the live-creature chain. */
 struct tracking_active_actor {
-    struct tracking_active_actor far *next;
-    char unused_04[0x0c];
-    struct tracking_actor far *owner;
-    char unused_14[0x12];
-    unsigned char kind;
-    unsigned char category;
-    char unused_28[8];
-    unsigned char flags;
+    struct tracking_active_actor far *next; /* +0x00: chain link */
+    void far *previous;                 /* +0x04 */
+    void far *effects;                  /* +0x08 */
+    void far *owner;                    /* +0x0c */
+    struct tracking_actor far *quarry;  /* +0x10: guards fix on the fleeing customer */
+    void far *stats;                    /* +0x14 */
+    void far *inventory;                /* +0x18 */
+    void far *slots;                    /* +0x1c */
+    void far *slots_spare;              /* +0x20 */
+    int stored_moves;                   /* +0x24 */
+    unsigned char variant;              /* +0x26: 0x10 = the town-guard template */
+    unsigned char kind_index;           /* +0x27: 0 = the townsfolk kind */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d */
+    unsigned char glyph;                /* +0x2e */
+    unsigned char temperament;          /* +0x2f */
+    unsigned char modes;                /* +0x30: bit 0 = never notices, cleared to rouse */
 };
 
+/* +0x143 is the hero pointer (0x4_06B3, catalog section 11). */
 #define current_actor \
     (*(struct tracking_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+/* +0x13f is the live-creature chain head (0x4_06AF). */
 #define active_actor_head \
     (*(struct tracking_active_actor far * far *)(QMAJIK_GAME_DATA_BASE + 319U))
 #ifdef QMAJIK_NAV_TRANSLATION_UNIT
@@ -62,23 +97,31 @@ char tracking_visible_message[] = "one more step and I call the guards!!";
 char tracking_lost_message[] = "You thief!! Guards! Guards!!";
 #endif
 
+/* Shopkeeper turn: while the hero is in sight and within four squares,
+   greet him once (attaching the kind-0x88 watch record) and mark him
+   (mode bit 2).  Once watched, search the hero's inventory and sixteen
+   equipment slots for unpaid stock (item flag bit 4): holding some
+   within six squares draws a warning; holding some farther away calls
+   the guards - every never-noticing townsfolk of variant 0x10 on the
+   live chain is roused and fixed on the hero, and the shop marks are
+   cleared.  A customer who left empty-handed just loses the watch. */
 int update_actor_tracking(struct tracking_actor far *actor)
 {
-    struct tracking_node far *node;
-    struct tracking_node far * far *group;
+    struct tracking_item far *item;
+    struct tracking_item far * far *slot;
     void far *record;
     struct tracking_active_actor far *cursor;
     register int found;
     register int index;
 
-    actor->accumulated += actor_minimum_value(actor);
+    actor->stored_moves += actor_minimum_value(actor);
 
     if (find_visible_actor(actor->row, actor->column,
                            current_actor->row, current_actor->column) != 0 &&
         __abs__(actor->row - current_actor->row) < 5 &&
         __abs__(actor->column - current_actor->column) < 5) {
-        current_actor->flags |= 4;
-        record = find_record_by_key_8(actor->records, 0x88);
+        current_actor->modes |= 4;
+        record = find_record_by_key_8(actor->effects, 0x88);
         if (record != 0)
             return 1;
         create_at_head_8(actor, 0x88, 0, 0, 0, 0);
@@ -86,32 +129,32 @@ int update_actor_tracking(struct tracking_actor far *actor)
         return 1;
     }
 
-    record = find_record_by_key_8(actor->records, 0x88);
+    record = find_record_by_key_8(actor->effects, 0x88);
     if (record != 0) {
         found = 0;
-        node = current_actor->direct_nodes;
-        while (node != 0) {
-            if ((node->flags & 4) != 0) {
+        item = current_actor->inventory;
+        while (item != 0) {
+            if ((item->flags & 4) != 0) {
                 found = 1;
                 break;
             }
-            node = node->next;
+            item = item->next;
         }
 
-        if (found == 0 && current_actor->node_groups != 0) {
-            group = current_actor->node_groups;
+        if (found == 0 && current_actor->slots != 0) {
+            slot = current_actor->slots;
             for (index = 0; index < 16; ++index) {
-                node = *group;
-                while (node != 0) {
-                    if ((node->flags & 4) != 0) {
+                item = *slot;
+                while (item != 0) {
+                    if ((item->flags & 4) != 0) {
                         found = 1;
                         break;
                     }
-                    node = node->next;
+                    item = item->next;
                 }
                 if (found != 0)
                     break;
-                ++group;
+                ++slot;
             }
         }
 
@@ -127,24 +170,24 @@ int update_actor_tracking(struct tracking_actor far *actor)
                 return 1;
             }
 
-            current_actor->flags &= 0xfb;
+            current_actor->modes &= 0xfb;
             write_message_line(tracking_lost_message);
-            actor->flags &= 0xfe;
+            actor->modes &= 0xfe;
             remove_actor_effect_chain(actor, record);
 
             cursor = active_actor_head;
             while (cursor != 0) {
-                if (cursor->category == 0 && cursor->kind == 0x10) {
+                if (cursor->kind_index == 0 && cursor->variant == 0x10) {
                     select_record_mode(cursor, 1);
-                    cursor->owner = current_actor;
-                    cursor->flags &= 0xfe;
+                    cursor->quarry = current_actor;
+                    cursor->modes &= 0xfe;
                 }
                 cursor = cursor->next;
             }
             repair_tracking_actor(current_actor);
         } else if (__abs__(actor->row - current_actor->row) > 6 ||
                    __abs__(actor->column - current_actor->column) > 6) {
-            current_actor->flags &= 0xfb;
+            current_actor->modes &= 0xfb;
             if (record != 0)
                 remove_actor_effect_chain(actor, record);
         }

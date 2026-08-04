@@ -1,27 +1,42 @@
 #include "gstate.h"
 /* Actor theft resolution recovered from MAJIK.EXE. */
 
+/* Stats-block view (catalog section 4). */
 struct theft_statistics {
-    char unused_00[7];
-    unsigned char perception;
+    unsigned char stat_copy[6];     /* +0x00: working copies of the six base stats */
+    unsigned char first_base_stat;  /* +0x06: stats_base[0], unread here */
+    unsigned char perception;       /* +0x07: stats_base[1]; feels the tug (tag 0x41e) */
 };
 
+/* Partial view of a creature record (catalog section 3). */
 struct theft_actor {
-    char unused_00[0x14];
-    struct theft_statistics far *statistics;
-    void far *stealable_item;
-    char unused_1c[8];
-    int progress;
-    char unused_26[5];
-    unsigned char row;
-    unsigned char column;
+    struct theft_actor far *next;   /* +0x00: pool-record chain */
+    struct theft_actor far *previous;/* +0x04 */
+    void far *effects;              /* +0x08: the creature's effect chain */
+    void far *owner;                /* +0x0c: the creature it serves, when recruited */
+    void far *quarry;               /* +0x10: what it has fixed on */
+    struct theft_statistics far *statistics; /* +0x14: the 28-byte stats block */
+    void far *inventory;            /* +0x18: carried items; the head is what gets stolen */
+    void far *slots;                /* +0x1c: sixteen equipment-slot pointers */
+    void far *slots_spare;          /* +0x20: cleared on reuse; no reader recovered */
+    int stored_moves;               /* +0x24: banked turn credit */
+    unsigned char variant;          /* +0x26: variant template index */
+    unsigned char kind_index;       /* +0x27: creature-kind index */
+    unsigned char level;            /* +0x28 */
+    unsigned char armour;           /* +0x29 */
+    unsigned char shield;           /* +0x2a */
+    unsigned char row;              /* +0x2b: the square it stands on */
+    unsigned char column;           /* +0x2c */
 };
 
+/* Game-state view (catalog section 11). */
 struct theft_shared_state {
-    char unused_0000[0x135];
-    struct theft_actor far *thief;
-    char unused_0139[0x0a];
-    struct theft_actor far *focus_actor;
+    char game_state_head[0x135];
+    struct theft_actor far *thief;  /* +0x135: the acting creature - here, the thief */
+    int message_line;               /* +0x139: which message line is next (0x4_06A9) */
+    void far *screen_grid;          /* +0x13b: glyph/attribute grid pointer (0x4_06AB) */
+    void far *creature_list;        /* +0x13f: live-creature chain head (0x4_06AF) */
+    struct theft_actor far *hero;   /* +0x143: the hero pointer (0x4_06B3) */
 };
 
 #ifdef QMAJIK_C284_TRANSLATION_UNIT
@@ -53,6 +68,13 @@ char theft_actor_prefix[] = "the ";
 #endif
 char theft_disappears_suffix[] = " disappears!!!";
 
+/* Resolve the acting thief's pickpocket attempt on the victim.  A roll
+   against the victim's perception (tag 0x41e) lets the victim feel the
+   tug (or announces the hero's own attempt).  A successful attack roll
+   moves the head of the victim's inventory into the thief's pack; a
+   monster thief then vanishes - detached from its square and replaced
+   elsewhere - with a message when the robbed hero can still reach it.
+   The thief pays a full action either way. */
 int resolve_actor_theft(struct theft_actor far *victim)
 {
     void far *item;
@@ -60,18 +82,18 @@ int resolve_actor_theft(struct theft_actor far *victim)
     if (random_below(100) <
         total_actor_effect(victim, 0x41e,
                            victim->statistics->perception)) {
-        if (theft_shared.focus_actor == victim)
+        if (theft_shared.hero == victim)
             write_message_line(theft_tug_message);
-        else if (theft_shared.thief == theft_shared.focus_actor)
+        else if (theft_shared.thief == theft_shared.hero)
             write_message_line(theft_attempt_message);
     }
 
     if (resolve_actor_attack(theft_shared.thief, victim) != 0) {
-        if ((item = victim->stealable_item) != 0) {
+        if ((item = victim->inventory) != 0) {
             unlink_actor_node(victim, item);
             insert_inventory_chain(theft_shared.thief, item);
 
-            if (theft_shared.thief == theft_shared.focus_actor) {
+            if (theft_shared.thief == theft_shared.hero) {
                 strcpy(theft_message_buffer, theft_success_prefix);
                 strcat(theft_message_buffer,
                        format_item_display_name(item));
@@ -81,7 +103,7 @@ int resolve_actor_theft(struct theft_actor far *victim)
             if (path_reaches_coordinate(victim,
                                         theft_shared.thief->row,
                                         theft_shared.thief->column) != 0 &&
-                theft_shared.focus_actor == victim) {
+                theft_shared.hero == victim) {
                 play_sound_effect(13);
                 strcpy(theft_message_buffer,
                        (char far *)theft_actor_prefix);
@@ -92,14 +114,14 @@ int resolve_actor_theft(struct theft_actor far *victim)
                 write_message_line(theft_message_buffer);
             }
 
-            if (theft_shared.thief != theft_shared.focus_actor) {
+            if (theft_shared.thief != theft_shared.hero) {
                 detach_actor_from_cell(theft_shared.thief);
                 place_cell_payload(0, 0, theft_shared.thief);
             }
         }
     }
 
-    theft_shared.thief->progress +=
+    theft_shared.thief->stored_moves +=
         actor_minimum_value(theft_shared.thief);
     return 1;
 }
