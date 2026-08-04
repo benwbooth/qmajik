@@ -39,147 +39,138 @@ Hard rules for every edit
 Canonical record layouts
 ------------------------
 
-All game objects (creatures, items, effects, events, map features) are
-records from the pool allocator at 0x337FB (free list head in the
-D513B0 group) and share an intrusive doubly-linked header. Different
-families reuse the same offsets for different meanings — name fields by
-the family the surrounding code actually handles.
+The full verified catalog lives in `recomp/NAMING-catalog.md` (extracted
+from the lockstep shims — read the sections for your files before
+naming anything). The load-bearing core:
 
-### Generic pool record header [shims records.rs, src listnew.c]
+All game objects (creatures, items, effects, events, map features) are
+records from the pool allocator at image 0x337FB and share an intrusive
+doubly-linked header. Families reuse the same offsets for different
+meanings — name fields by the family the surrounding code handles.
+
+### Generic pool record header [shims; src listnew.c]
 
 | offset | name        | type      | meaning |
 |--------|-------------|-----------|---------|
 | +0x00  | next        | far ptr   | next record in chain (walking is a plain deref) |
 | +0x04  | previous    | far ptr   | previous record in chain |
-| +0x08  | kind        | word      | primary key: effect kind / record type (find_first_by_primary_word walks on this) |
-| +0x0a  | handler     | word      | callback selector (descriptor +0x0d) |
-| +0x0c  | selector    | word      | event dispatch selector (event pump reads +0xc) |
-| +0x0e  | code        | word      | effect-score code (0x464, 0x3f0 light aura, 0x414 command, ...) |
-| +0x10  | flags       | word      | family flags (item: 0x2 = identified); one constructor fills it as strength [shims RECORD_STRENGTH] |
-| +0x12  | magnitude   | word      | magnitude / level / amount [shims RECORD_MAGNITUDE] |
-| +0x14  | contents    | far ptr   | chain of records hanging beneath this one [shims RECORD_CONTENTS] |
+| +0x08  | kind        | word      | primary key: record/effect kind (find-by-kind walks on it) |
+| +0x0a  | handler     | word      | handler number, index into the handler table at 0x4E121 |
+| +0x0c  | flags       | word      | flags callers set as they attach; the event pump dispatches on it |
+| +0x0e  | tag         | word      | second identifier, searched by its own function |
+| +0x10  | strength    | word      | the field prepare_record fills (item family: flags) |
+| +0x12  | magnitude   | word      | magnitude / level / glyph, per family |
+| +0x14  | contents    | far ptr   | chain of records hanging beneath this one |
 
-A bare "spare" record is 20 bytes, all ten words cleared on allocation
-[shims]. An "owner" record (lies on a grid position, owns the chain
-beneath the position) is 24 bytes [shims].
+A bare "spare" record is 20 bytes (ten words, all cleared on
+allocation); an "owner" record (owns a grid position's chain) is 24
+bytes; a creature record is 49 bytes.
 
-### Creature (actor) record — 49 bytes (0x31) [shims records.rs, RE]
-
-Header as above, then:
+### Creature (actor) record — 49 bytes [shims]
 
 | offset | name          | type    | meaning |
 |--------|---------------|---------|---------|
-| +0x08  | effects       | far ptr | child-effect chain head (status/spell children prepend here) |
-| +0x12  | magnitude     | word    | descriptor index / clamped level in status children |
-| +0x14  | stats         | far ptr | 28-byte (0x1C) stats block, see below |
-| +0x24  | accumulated_value | word | running counter used by several passes [src x8] |
-| +0x28  | power         | byte    | encounter power level (spawn grant writes it) [RE] |
-| +0x2b  | row           | byte    | tile row [src x22] |
-| +0x2c  | column        | byte    | tile column [src x22] |
-| +0x2d  | state_flags   | byte    | 0x4 = spellcasting, 0x80 = guard/dead gate; status masks OR in here [RE] |
-| +0x2e  | display_code  | byte    | ASCII display code, mapped via the 256-byte table at flat 0x51964 to a sprite [RE] |
-| +0x30  | status_mask   | word    | status bit mask (blinded 0x80, ...); high nibble = alignment in definitions [RE] |
+| +0x08  | effects       | far ptr | the creature's own effect chain (children prepend here) |
+| +0x10  | quarry        | far ptr | what it has fixed on; null until it notices something |
+| +0x14  | stats         | far ptr | 28-byte stats/kind block (below) |
+| +0x1c  | slots         | far ptr | sixteen equipment-slot pointers, null where empty |
+| +0x24  | stored_moves  | word    | turn credit a banked creature accumulates instead of acting |
+| +0x26  | variant       | byte    | which variant template it was made from |
+| +0x27  | kind_index    | byte    | creature-kind index (never touched by the pool clear) |
+| +0x28  | level         | byte    | level; half-plus-ten is its hearing radius |
+| +0x29  | armour        | byte    | armour byte |
+| +0x2a  | shield        | byte    | shield byte (never cleared on reuse) |
+| +0x2b  | row           | byte    | the square it stands on |
+| +0x2c  | column        | byte    | the square it stands on |
+| +0x2d  | state_flags   | byte    | 0x1 hunting, 0x2 asleep/banked, 0x8 sees through walls, 0x10 confused, 0x20 hidden, 0x40 sees hidden, 0x80 no longer there |
+| +0x2e  | glyph         | byte    | display code, remapped via the 256-byte table at 0x51964 |
+| +0x2f  | temperament   | byte    | rank the chase ladder switches on (0 timid ... 6 wary) |
+| +0x30  | modes         | byte    | 0x1 never notices, 0x10 treads softly, 0x80 cannot see |
 
-### Creature stats block — 28 bytes (0x1C) at creature+0x14 [shims, RE]
+### Creature stats block — 28 bytes at creature+0x14 [shims]
 
 | offset | name              | meaning |
 |--------|-------------------|---------|
-| +0x06  | physique          | strength; melee bonus = max(0,(physique-18)/2) [RE 0x34693] |
-| +0x07  | combat_power      | attacker CP − defender CP enters the to-hit threshold [RE 0x3506D] |
-| +0x0c  | to_hit            | base to-hit |
-| +0x0d  | damage            | base damage |
-| +0x0e  | maximum_hit_points| max HP |
-| +0x10  | hit_points        | current HP |
-| +0x13  | mana              | current magic energy (cast cost byte subtracts here) [RE] |
-| +0x14  | energy_points     | [src] |
-| +0x19  | pace              | movement pace [shims] |
-| +0x1a  | stealth           | stealth / line-of-sight trait [shims; RE calls it LOS] |
-| +0x1b  | armor_base        | absorption / protection base [RE damage formula] |
+| +0x00  | stat_copy[6]      | working copies of the six base stats |
+| +0x06  | stats_base[6]     | the six base stats |
+| +0x0c  | seventh_stat      | (to-hit in the combat formulas) |
+| +0x0d  | eighth_stat       | (damage in the combat formulas) |
+| +0x0e  | maximum_hit_points| max of the hit-point pair |
+| +0x10  | hit_points        | current hit points (the panel's hits line) |
+| +0x12  | morale            | morale pair, low word |
+| +0x13  | mana              | the panel's "Mana" line |
+| +0x14  | experience        | experience (dword) |
+| +0x18  | pace_now          | working pace |
+| +0x19  | pace              | pace trait byte |
+| +0x1a  | stealth           | stealth trait byte |
+| +0x1b  | armour_base       | the panel's armour line |
 
-### Item record [shims records.rs]
+### Item record [shims]
 
-Header as above, then:
+| offset | name       | type    | meaning |
+|--------|------------|---------|---------|
+| +0x08  | level      | word    | the clamped level the factory fills |
+| +0x0a  | quality    | byte    | quality (0 = plain default) |
+| +0x0b  | appearance | byte    | copied from the descriptor |
+| +0x0c  | grade      | byte    | copied from the descriptor |
+| +0x0d  | row        | byte    | the square it lies on |
+| +0x0e  | column     | byte    | the square it lies on |
+| +0x0f  | variant    | byte    | variant within the kind's 33-byte table |
+| +0x10  | flags      | word    | 0x8 flag-eight, 0x10 in-pile, 0x100 blessed, 0x200 cursed, 0x2 identified [RE] |
+| +0x12  | kind       | byte    | kind within the class table (11-byte entries) |
+| +0x13  | class      | byte    | which class table |
+| +0x14  | effects    | far ptr | the item's effect chain |
 
-| offset | name     | type    | meaning |
-|--------|----------|---------|---------|
-| +0x0f  | variant  | byte    | variant within the kind's own 33-byte table [shims ITEM_VARIANT] |
-| +0x10  | flags    | word    | 0x2 = identified, 0x20 = woven [RE] |
-| +0x12  | kind     | byte    | kind within the class table (11-byte entries) [shims ITEM_KIND] |
-| +0x13  | class    | byte    | which class table [shims ITEM_CLASS] |
-| +0x14  | effects  | far ptr | item child-effect chain (charges, poison, enchants) [shims ITEM_EFFECTS] |
-| +0x1c  | slots    | far ptr | holder slots: 16 four-byte slot pointers [shims HOLDER_SLOTS] |
+### Grid entry — 8 bytes per map square [shims]
 
-### Map cell / grids [src, shims]
+| offset | name       | meaning |
+|--------|------------|---------|
+| +0x00  | floor_list | indexes the owner/floor list table at 0x40ACA |
+| +0x02  | creature   | indexes the creature list table at 0x40ACE; reserves the position |
+| +0x04  | record_list| indexes the record list table at 0x40AD2; mapgen reads it as the room slot |
+| +0x06  | terrain    | the position's kind word (2 solid, 3 doorway/uncarved, 6 plain, 8 wall/carved) |
 
-- `cell_lists` — array of far pointers to cell record chains, four bytes
-  per element, at flat 0x40AD2 (DS:0x12 of the D40AC0 group)
-  [shims RECORD_LISTS].
-- list_grid rows: per-cell `{ ..., list_index (word), kind (word) }`;
-  grid far ptr lives at gameinit_data_prefix+0xfe [src cellrm.c].
-- dirty_grid: per-cell `{ glyph (byte), flags (byte) }`, far ptr at
-  gameinit_data_prefix+0x131 [src cellrm.c].
-- map_cell views in fragments: +0x00/+0x02/+0x04 are record indices
-  (object/actor/floor), +0x06 kind/state word [src].
+### Game-state block (DGROUP, segment 4057, flat 0x40570)
 
-### Game-state block (DGROUP base, segment 4057, flat 0x40570) [RE]
+Offsets from `QMAJIK_GAME_DATA_BASE` (gstate.h); see catalog section 11:
++0x0c view width, +0x0e view height, +0x10 column steps, +0x24 row
+steps, +0x6c map showing, +0x100 run image, +0x104 region buffer,
++0x108 grid pointer, +0x110 wipe image, +0x114 view top, +0x116 view
+left, +0x11e game clock (turn counter), +0x120 dungeon level (fixed 75),
++0x129 shown top, +0x12b shown left, +0x131 event queue / holders,
++0x139 message line, +0x13b screen/terrain grid pointer, +0x13f
+creatures alive, +0x143 hero far pointer (low word; high at +0x145).
 
-Offsets relative to `QMAJIK_GAME_DATA_BASE` (gstate.h):
+(The RE notes' "[4057:0x143/145] = player position" was a misreading:
+those words are the two halves of the hero pointer.)
 
-| offset  | meaning |
-|---------|---------|
-| +0x11e  | turn counter (new game writes 0) |
-| +0x120  | depth — fixed 0x4b (75), never incremented; single-level game |
-| +0x13b  | far ptr to the main tile grid (byte+1 bit 0x1 = lit/FOV, bit 0x2 = LOS mark) |
-| +0x143  | player column (word) |
-| +0x145  | player row (word) |
+### Definition tables (inside the nd blobs) [shims, RE]
 
-(Extend from the shims catalog as entries are confirmed.)
-
-### Definition tables (in the nd blobs) [RE]
-
-- Item class table: far-ptr table at flat 0x44C67 (= nd003a+0x4187),
-  indexed by class 1..8 → arrays of 11-byte kind entries
-  `{glyph +0, name far ptr +1, value word +9}`, terminated by glyph 0.
-- Variant entries are 33 bytes, reached through the pointer five bytes
-  into the kind entry [shims].
-- Monster table: flat 0x48E94 (= nd004+0x3144): 22 group records of 12
-  bytes → arrays of 50-byte variant defs (238 total). Variant def:
-  name far ptr +0, HP dice +8 / die +0xA / base +0xC, glyph +0x12,
-  potency +0x14, min depth +0x15, move delay +0x16, physique +0x17,
-  combat power +0x19, to-hit +0x1D, damage +0x1E, absorb +0x1F,
-  LOS +0x20, flags +0x21, scaled profile +0x2E bit 0, alignment high
-  nibble of +0x30.
-- Spell/status descriptors: stride 33 starting flat 0x4CA50 (N008):
-  +0x00 cast time, +0x01 mana cost, +0x02 level, +0x03 area-radius
-  divisor, +0x04 projectile sprite, +0x05/+0x07 name far ptrs,
-  +0x09 flags word (0x1000 = no duplicate), +0x0d effect callback,
-  +0x0f touch-item callback, +0x11 touch-actor callback, +0x13
-  touch-tile callback, +0x15 child kind / resist code, +0x19 removal
-  timer scale / bolt die.
-- Effect callback table: flat 0x4E121 (selector → far fn) [RE].
-- Actor sprite map: 256-byte table at flat 0x51964, direct index by
-  display code [RE].
+See catalog sections 5, 7, 8: item class tables at 0x44C67 (11-byte
+kind entries, 33-byte variant descriptors via +0x05), bestiary kind
+pointers at nd004+0x3144 (12-byte entries, 50-byte templates), master
+variant/descriptor table at 0x4CA50 (stride 33), handler table at
+0x4E121, glyph remap at 0x51964.
 
 ### nd blob anchors (generated data files — do not hand-rename fields)
 
 | public | flat base | contents |
 |--------|-----------|----------|
-| nd000  | 0x40570   | DGROUP head: game-state block |
-| nd002  | 0x40AC0   | cell_lists region (D40AC0 group) |
-| nd003a | 0x40AE0   | item name strings + item class/kind tables (0x44C67) |
-| nd004  | 0x45D50   | message strings + monster tables (0x48E94) + ability banks (0x48FA2) |
-| nd005  | 0x4A140   | menu strings (menuall group, DS 4A14) |
+| nd000  | 0x40570   | DGROUP head: game-state block, direction tables |
+| nd002  | 0x40AC0   | list-table region (floor 0x40ACA / creature 0x40ACE / record 0x40AD2) |
+| nd003a | 0x40AE0   | item factory data: enchantments, properties (0x41156), class tables (0x44C67), ground glyphs, name slots |
+| nd004  | 0x45D50   | bestiary block: message strings, kind pointers (0x48E94), grant tables |
+| nd005  | 0x4A140   | caption/names block (menuall group, DS 4A14) |
 | nd006  | 0x4BA10   | cast-command strings (c172all group, DS 4BA1) |
-| nd007  | 0x4C590   | misc message strings |
-| nd008  | 0x4CA50   | spell templates (stride 33) + callback table (0x4E121) |
-| nd009  | 0x4F0F0   | statall group data (shared_message_buffer at +0x6) |
+| nd007  | 0x4C590   | block arena + misc message strings |
+| nd008  | 0x4CA50   | master variant table (stride 33) + handler table (0x4E121) |
+| nd009  | 0x4F0F0   | scratch text block (shared buffer at +0x6) |
 | nd011  | 0x4FF00   | navall group data (divine/arcane spell lists) |
-| nd014  | 0x513B0   | allocator/free-list group (c337all) |
-| nd016  | 0x51940   | actor sprite map (0x51964) |
+| nd014  | 0x513B0   | record pool segment (free lists, counts, exhaustion messages) |
+| nd016  | 0x51940   | display setup block (glyph remap 0x51964, layer table, view frame) |
 
 The `b####`/`p####` fields inside N0*.C/ND0*.C are generated from the
 binary; annotate regions with comments instead of renaming fields.
-
 
 Placeholder policy
 ------------------

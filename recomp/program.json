@@ -223,7 +223,7 @@
     {
       "entry": "0C2D:260D",
       "image_offset": 26589,
-      "name": "_find_unnamed_kind",
+      "name": "_find_item_by_variant",
       "evidence": "recovered standalone linked-list kind lookup in an opaque code gap"
     },
     {

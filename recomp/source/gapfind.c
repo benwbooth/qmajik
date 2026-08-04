@@ -19,7 +19,7 @@ struct item_record {
 /* Return the first record in the chain whose variant byte matches, or
    null when the chain runs out. No caller survives in the recovered
    source; the walk is kept because the original binary carries it. */
-void far *find_unnamed_kind(struct item_record far *item, int variant)
+void far *find_item_by_variant(struct item_record far *item, int variant)
 {
     while (item != 0) {
         if (item->variant == variant)

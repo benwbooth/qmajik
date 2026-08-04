@@ -6,7 +6,7 @@
   "assembly_rewrites": [],
   "functions": [
     {
-      "public": "_find_unnamed_kind",
+      "public": "_find_item_by_variant",
       "image_offset": 26589,
       "expected_fixups": [
         {
