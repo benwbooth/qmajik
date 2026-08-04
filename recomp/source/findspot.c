@@ -4,12 +4,20 @@ extern int cell_accepts_object(int row, int column);
 extern int random_below(int upper);
 extern int write_message_line(char far *message);
 
+/* "fnc1" - the placement search's leftover debug marker (catalog
+   section 10, GIVING_UP_TEXT). */
 #ifdef QMAJIK_NATIVE_DATA_C0F48
 #define findspot_failure_message ((char near *)&nd004 + 16866)
 #else
 #define findspot_failure_message "fnc1"
 #endif
 
+/* Finds an open square near *row/*column, or answers 1 immediately when
+   the given square accepts.  Throws darts inside a square reach that
+   starts at 2 and widens by 2 after every 32 misses (catalog section
+   10: FIRST_REACH, WIDER_BY, TRIES_PER_REACH, REACH_CAP 0x41).  On
+   success writes the square back and answers 1; past the reach cap it
+   prints "fnc1", zeroes the position, and answers 0. */
 int find_open_position(int far *row, int far *column)
 {
     register int radius;
