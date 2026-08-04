@@ -1,4 +1,4 @@
-/* Pointer-bundle allocation object split from the recovered catch-all. */
+/* Equipment-slot pointer-bundle allocator recovered from MAJIK.EXE. */
 
 #ifndef QMAJIK_C337_STATE_DEFINED
 void far *saved_bundles[100];
@@ -7,6 +7,10 @@ int saved_bundle_count;
 static char pointer_bundle_allocation_message[] = "get_equip1";
 char saved_bundle_overflow_message[] = "fe1";
 
+/* Hand out a cleared sixteen-slot equipment bundle (sixteen far
+   pointers, 64 bytes): reuse the newest entry of the saved-bundle
+   stack when one is parked there, otherwise take fresh pool bytes
+   ("get_equip1" on exhaustion). */
 void far * far *allocate_pointer_bundle(void)
 {
     void far * far *result;

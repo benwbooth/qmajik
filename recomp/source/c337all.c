@@ -1,4 +1,6 @@
-/* Historical C337F code and data translation unit. */
+/* Historical C337F record-pool code and data translation unit,
+   recovered from MAJIK.EXE.  This block owns the pool allocators, the
+   release paths, and the reclaim sweeps (nd014 segment, catalog 2). */
 
 struct common_node;
 struct large_record;
@@ -38,25 +40,26 @@ char far *melee_health_messages[] = {
     health_tier_message_5
 };
 
-/* Shared allocator and recycler state in its original data-group order. */
-int recycle_count = 0;
-int common_allocated_count = 0;
-void far *saved_bundles[100] = {0};
-int pooled_node_count = 0;
-int record_24_allocated_count = 0;
-int released_large_count = 0;
-int large_record_allocated_count = 0;
-static long allocator_state_reserved = 0L;
-struct common_node far *common_free_head = 0;
-struct record_24 far *record_24_free_head = 0;
-int saved_bundle_count = 0;
-struct recycle_node far *recycle_head = 0;
-struct pooled_node far *pooled_node_head = 0;
-struct large_record far *large_record_free_head = 0;
-struct released_large_record far *released_large_head = 0;
-int common_free_count = 0;
-int record_24_free_count = 0;
-int large_record_free_count = 0;
+/* Shared allocator and recycler state in its original data-group order
+   (flat addresses per NAMING-catalog.md section 2). */
+int recycle_count = 0;                  /* 0x5_13CE records on the free list */
+int common_allocated_count = 0;         /* 0x5_13D0 plain records ever made */
+void far *saved_bundles[100] = {0};     /* 0x5_13D2 parked equipment-slot bundles */
+int pooled_node_count = 0;              /* 0x5_1562 released item/owner records */
+int record_24_allocated_count = 0;      /* 0x5_1564 item/owner records ever made */
+int released_large_count = 0;           /* 0x5_1566 released creature records */
+int large_record_allocated_count = 0;   /* 0x5_1568 creature records ever made */
+static long allocator_state_reserved = 0L; /* 0x5_156A no reader found */
+struct common_node far *common_free_head = 0;    /* 0x5_156E spare plain records */
+struct record_24 far *record_24_free_head = 0;   /* 0x5_1572 spare item/owner records */
+int saved_bundle_count = 0;             /* 0x5_1576 top of the saved-bundle stack */
+struct recycle_node far *recycle_head = 0;       /* 0x5_1578 the freed-record list */
+struct pooled_node far *pooled_node_head = 0;    /* 0x5_157C released item/owner records */
+struct large_record far *large_record_free_head = 0; /* 0x5_1580 spare creatures */
+struct released_large_record far *released_large_head = 0; /* 0x5_1584 released creatures */
+int common_free_count = 0;              /* 0x5_1588 spare plain records */
+int record_24_free_count = 0;           /* 0x5_158A spare item/owner records */
+int large_record_free_count = 0;        /* 0x5_158C spare creatures */
 
 #define QMAJIK_C337_STATE_DEFINED
 #define QMAJIK_C337_HEALTH_TABLE_DEFINED
@@ -67,6 +70,9 @@ int large_record_free_count = 0;
 #include "relmod.c"
 #include "linkrecy.c"
 
+/* Wire the three reclaim sweeps to the shared state: each moves
+   unreferenced records from a released list (sweep_*) onto the spare
+   list its allocator refills from (recycle_*).  See sweeps.c. */
 #define sweep_head_22 recycle_head
 #define sweep_count_22 recycle_count
 #define recycle_head_22 common_free_head

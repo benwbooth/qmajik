@@ -1,69 +1,97 @@
 #include "gstate.h"
-/* Unreferenced intrusive-list reclamation recovered from MAJIK.EXE. */
+/* Unreferenced released-record reclamation recovered from MAJIK.EXE. */
 
-struct sweep_node {
-    struct sweep_node far *next;
-    struct sweep_node far *previous;
+/*
+ * The three sweeps below are the same code with five numbers changed
+ * (catalog 2): each walks one of the released-record lists, checks the
+ * holder (event-queue) list for a record that still points at the
+ * candidate, and moves unreferenced candidates onto the matching spare
+ * list, ready for reallocation.  Only the links of the candidate are
+ * touched.
+ */
+struct released_record {
+    struct released_record far *next;
+    struct released_record far *previous;
 };
 
-struct owner_reference_14 {
-    struct owner_reference_14 far *next;
-    char unused[10];
-    struct sweep_node far *reference;
+/* Holder-record views: an event-queue record keeps a far pointer to
+   what it holds after the shared header — a plain record at +0x0e, a
+   24-byte item/owner record at +0x12, a creature record at +0x16. */
+struct holder_of_record {
+    struct holder_of_record far *next;      /* +0x00 chain link */
+    struct holder_of_record far *previous;  /* +0x04 backward link */
+    unsigned int kind;                      /* +0x08 record kind */
+    unsigned int handler;                   /* +0x0a handler-table index */
+    unsigned int event_kind;                /* +0x0c what the event pump dispatches on */
+    struct released_record far *held;       /* +0x0e the plain record it holds */
 };
 
-struct owner_reference_18 {
-    struct owner_reference_18 far *next;
-    char unused[14];
-    struct sweep_node far *reference;
+struct holder_of_item {
+    struct holder_of_item far *next;        /* +0x00 chain link */
+    struct holder_of_item far *previous;    /* +0x04 backward link */
+    unsigned int kind;                      /* +0x08 record kind */
+    unsigned int handler;                   /* +0x0a handler-table index */
+    unsigned int event_kind;                /* +0x0c what the event pump dispatches on */
+    void far *held_record;                  /* +0x0e slot used when a plain record is held */
+    struct released_record far *held;       /* +0x12 the item/owner record it holds */
 };
 
-struct owner_reference_22 {
-    struct owner_reference_22 far *next;
-    char unused[18];
-    struct sweep_node far *reference;
+struct holder_of_creature {
+    struct holder_of_creature far *next;    /* +0x00 chain link */
+    struct holder_of_creature far *previous;/* +0x04 backward link */
+    unsigned int kind;                      /* +0x08 record kind */
+    unsigned int handler;                   /* +0x0a handler-table index */
+    unsigned int event_kind;                /* +0x0c what the event pump dispatches on */
+    void far *held_record;                  /* +0x0e slot used when a plain record is held */
+    void far *held_item;                    /* +0x12 slot used when an item is held */
+    struct released_record far *held;       /* +0x16 the creature record it holds */
 };
 
-#define related_head \
-    (*(struct owner_reference_14 far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
-#define related_head_18 \
-    (*(struct owner_reference_18 far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
-#define related_head_22 \
-    (*(struct owner_reference_22 far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
+/* The event-queue / holder list head at DGROUP+0x131 (flat 0x4_06A1),
+   typed per sweep for the held-record slot it inspects. */
+#define record_holders \
+    (*(struct holder_of_record far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
+#define item_holders \
+    (*(struct holder_of_item far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
+#define creature_holders \
+    (*(struct holder_of_creature far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
 
 #ifndef QMAJIK_C337_STATE_DEFINED
-struct sweep_node far *sweep_head_22;
+struct released_record far *sweep_head_22;
 int sweep_count_22;
-struct sweep_node far *recycle_head_22;
+struct released_record far *recycle_head_22;
 int recycle_count_22;
-struct sweep_node far *sweep_head_18;
+struct released_record far *sweep_head_18;
 int sweep_count_18;
-struct sweep_node far *recycle_head_18;
+struct released_record far *recycle_head_18;
 int recycle_count_18;
-struct sweep_node far *sweep_head_26;
+struct released_record far *sweep_head_26;
 int sweep_count_26;
-struct sweep_node far *recycle_head_26;
+struct released_record far *recycle_head_26;
 int recycle_count_26;
 #endif
 
+/* Reclaim released creature records (0x5_1584): move each one no
+   holder still points at (+0x16) onto the spare-creature list at
+   0x5_1580. */
 int sweep_unreferenced_ref22(void)
 {
     register int referenced;
-    struct sweep_node far *node;
-    struct sweep_node far *next;
-    struct owner_reference_22 far *owner;
+    struct released_record far *node;
+    struct released_record far *next;
+    struct holder_of_creature far *holder;
 
     node = sweep_head_26;
     while (node != 0) {
         next = node->next;
-        owner = related_head_22;
+        holder = creature_holders;
         referenced = 0;
-        while (owner != 0) {
-            if (owner->reference == node) {
+        while (holder != 0) {
+            if (holder->held == node) {
                 referenced = 1;
                 break;
             }
-            owner = owner->next;
+            holder = holder->next;
         }
         if (!referenced) {
             if (node == sweep_head_26) {
@@ -87,24 +115,27 @@ int sweep_unreferenced_ref22(void)
     return 0;
 }
 
+/* Reclaim released item/owner records (0x5_157C): move each one no
+   holder still points at (+0x12) onto the spare-owner list at
+   0x5_1572. */
 int sweep_unreferenced_ref18(void)
 {
     register int referenced;
-    struct sweep_node far *node;
-    struct sweep_node far *next;
-    struct owner_reference_18 far *owner;
+    struct released_record far *node;
+    struct released_record far *next;
+    struct holder_of_item far *holder;
 
     node = sweep_head_18;
     while (node != 0) {
         next = node->next;
-        owner = related_head_18;
+        holder = item_holders;
         referenced = 0;
-        while (owner != 0) {
-            if (owner->reference == node) {
+        while (holder != 0) {
+            if (holder->held == node) {
                 referenced = 1;
                 break;
             }
-            owner = owner->next;
+            holder = holder->next;
         }
         if (!referenced) {
             if (node == sweep_head_18) {
@@ -128,24 +159,27 @@ int sweep_unreferenced_ref18(void)
     return 0;
 }
 
+/* Reclaim freed plain records (the free list at 0x5_1578): move each
+   one no holder still points at (+0x0e) onto the spare-record list at
+   0x5_156E. */
 int sweep_unreferenced_ref14(void)
 {
     register int referenced;
-    struct sweep_node far *node;
-    struct sweep_node far *next;
-    struct owner_reference_14 far *owner;
+    struct released_record far *node;
+    struct released_record far *next;
+    struct holder_of_record far *holder;
 
     node = sweep_head_22;
     while (node != 0) {
         next = node->next;
-        owner = related_head;
+        holder = record_holders;
         referenced = 0;
-        while (owner != 0) {
-            if (owner->reference == node) {
+        while (holder != 0) {
+            if (holder->held == node) {
                 referenced = 1;
                 break;
             }
-            owner = owner->next;
+            holder = holder->next;
         }
         if (!referenced) {
             if (node == sweep_head_22) {
@@ -179,32 +213,36 @@ extern unsigned char m34_source_slots;
 #define reference_source_table \
     ((struct reference_source_slot far *)&m34_source_slots)
 
+/* Rebuild the holder list from the source-slot table: collect a fresh
+   reference list from every non-null source, unlink and discard the
+   old holder links, install the collected list as the new holder
+   list, then run all three reclaim sweeps against it. */
 int rebuild_related_references(void)
 {
     register int index;
     struct reference_source far *source;
-    struct owner_reference_14 far *cursor;
-    struct owner_reference_14 far *next;
-    struct owner_reference_14 far *collected;
+    struct holder_of_record far *cursor;
+    struct holder_of_record far *next;
+    struct holder_of_record far *collected;
 
     index = 0;
     collected = 0;
     goto source_condition;
 source_body:
-    link_source_record(&related_head, &collected, source);
+    link_source_record(&record_holders, &collected, source);
 source_condition:
     source = reference_source_table[index].source;
     ++index;
     if (source != 0)
         goto source_body;
 
-    cursor = related_head;
+    cursor = record_holders;
     while (cursor != 0) {
         next = cursor->next;
-        unlink_wide_link(&related_head, cursor);
+        unlink_wide_link(&record_holders, cursor);
         cursor = next;
     }
-    related_head = collected;
+    record_holders = collected;
 
     sweep_unreferenced_ref22();
     sweep_unreferenced_ref18();

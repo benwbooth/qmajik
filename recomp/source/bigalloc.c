@@ -1,59 +1,57 @@
-/* Paired 49-byte/28-byte record allocator recovered from MAJIK.EXE. */
+/* Paired creature/stats record allocator recovered from MAJIK.EXE. */
 
-struct detail_28 {
-    unsigned char byte_0;
-    unsigned char byte_1;
-    unsigned char byte_2;
-    unsigned char byte_3;
-    unsigned char byte_4;
-    unsigned char byte_5;
-    unsigned char byte_6;
-    unsigned char byte_7;
-    unsigned char byte_8;
-    unsigned char byte_9;
-    unsigned char byte_10;
-    unsigned char byte_11;
-    unsigned char byte_12;
-    unsigned char byte_13;
-    int word_14;
-    int word_16;
-    unsigned char byte_18;
-    unsigned char byte_19;
-    long long_20;
-    unsigned char byte_24;
-    unsigned char byte_25;
-    unsigned char byte_26;
-    unsigned char byte_27;
+/*
+ * The 28-byte creature stats block hung at creature+0x14
+ * (recomp/NAMING.md).  Every byte is cleared on allocation.
+ */
+struct creature_stats {
+    unsigned char stat_copy[6];         /* +0x00 working copies of the six stats */
+    unsigned char stat_base[6];         /* +0x06 the six base stats */
+    unsigned char to_hit;               /* +0x0c seventh stat, to-hit in combat */
+    unsigned char damage;               /* +0x0d eighth stat, damage in combat */
+    int maximum_hit_points;             /* +0x0e */
+    int hit_points;                     /* +0x10 current hit points */
+    unsigned char morale;               /* +0x12 */
+    unsigned char mana;                 /* +0x13 */
+    long experience;                    /* +0x14 */
+    unsigned char pace_now;             /* +0x18 working pace */
+    unsigned char pace;                 /* +0x19 pace trait */
+    unsigned char stealth;              /* +0x1a */
+    unsigned char armour_base;          /* +0x1b */
 };
 
+/*
+ * The 49-byte creature record (recomp/NAMING.md).  The Turbo C clear
+ * keeps far pointers as word pairs; kind_index (+0x27) and shield
+ * (+0x2a) are deliberately left alone so they survive record reuse.
+ */
 struct large_record {
-    struct large_record far *next;
-    struct large_record far *previous;
-    int word_8;
-    int word_10;
-    int word_12;
-    int word_14;
-    int word_16;
-    int word_18;
-    struct detail_28 far *detail;
-    int word_24;
-    int word_26;
-    int word_28;
-    int word_30;
-    int word_32;
-    int word_34;
-    int word_36;
-    unsigned char byte_38;
-    unsigned char byte_39;
-    unsigned char byte_40;
-    unsigned char byte_41;
-    unsigned char byte_42;
-    unsigned char byte_43;
-    unsigned char byte_44;
-    unsigned char byte_45;
-    unsigned char byte_46;
-    unsigned char byte_47;
-    unsigned char byte_48;
+    struct large_record far *next;      /* +0x00 chain link */
+    struct large_record far *previous;  /* +0x04 backward link */
+    int effects_offset;                 /* +0x08 effect-chain far pointer, low word */
+    int effects_segment;                /* +0x0a */
+    int flags;                          /* +0x0c header flags word */
+    int tag;                            /* +0x0e second identifier */
+    int quarry_offset;                  /* +0x10 what-it-fixed-on far pointer, low word */
+    int quarry_segment;                 /* +0x12 */
+    struct creature_stats far *stats;   /* +0x14 the stats block above */
+    int inventory_offset;               /* +0x18 carried-item chain far pointer, low word */
+    int inventory_segment;              /* +0x1a */
+    int slots_offset;                   /* +0x1c equipment-slot bundle far pointer, low word */
+    int slots_segment;                  /* +0x1e */
+    int spare_words[2];                 /* +0x20 cleared on reuse; no reader found */
+    int stored_moves;                   /* +0x24 banked turn credit */
+    unsigned char variant;              /* +0x26 variant template index */
+    unsigned char kind_index;           /* +0x27 creature-kind index; never cleared */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a never cleared on reuse */
+    unsigned char row;                  /* +0x2b the square it stands on */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d 0x80 = no longer there */
+    unsigned char glyph;                /* +0x2e display code */
+    unsigned char temperament;          /* +0x2f chase-ladder rank */
+    unsigned char modes;                /* +0x30 second flags byte */
 };
 
 #ifndef QMAJIK_C337_STATE_DEFINED
@@ -64,10 +62,16 @@ int large_record_allocated_count;
 char large_record_allocation_message[] = "get_mon1";
 char detail_allocation_message[] = "get_mon2";
 
+/* Hand out a cleared creature record with its stats block attached: pop
+   the spare-creature list (0x5_1580, catalog 2), running the
+   unreferenced-creature sweep when it is empty, and only then allocate
+   the record/stats pair from the pool heap ("get_mon1"/"get_mon2" on
+   exhaustion).  A reused record keeps its old stats pointer, kind index
+   and shield byte. */
 struct large_record far *allocate_large_record(void)
 {
     struct large_record far *result;
-    struct detail_28 far *detail;
+    struct creature_stats far *detail;
     struct large_record far *record;
 
     if (large_record_free_head == 0) {
@@ -89,59 +93,59 @@ allocate:
         report_cell_group_failure(large_record_allocation_message);
         goto initialize;
     }
-    detail = (struct detail_28 far *)allocate_from_pool(sizeof(struct detail_28));
+    detail = (struct creature_stats far *)allocate_from_pool(sizeof(struct creature_stats));
     if (detail == 0)
         report_cell_group_failure(detail_allocation_message);
     record = result;
-    record->detail = detail;
+    record->stats = detail;
     ++large_record_allocated_count;
 initialize:
     record->next = 0;
     record->previous = 0;
-    record->word_10 = 0;
-    record->word_8 = 0;
-    record->word_36 = 0;
-    record->byte_38 = 0;
-    record->byte_40 = 0;
-    record->byte_41 = 0;
-    record->byte_46 = 0;
-    record->byte_43 = 0;
-    record->byte_44 = 0;
-    record->word_14 = 0;
-    record->word_12 = 0;
-    record->word_18 = 0;
-    record->word_16 = 0;
-    record->word_26 = 0;
-    record->word_24 = 0;
-    record->word_30 = 0;
-    record->word_28 = 0;
-    record->word_34 = 0;
-    record->word_32 = 0;
-    record->byte_45 = 0;
-    record->byte_47 = 0;
-    record->byte_48 = 0;
-    record->detail->byte_0 = 0;
-    record->detail->byte_1 = 0;
-    record->detail->byte_2 = 0;
-    record->detail->byte_3 = 0;
-    record->detail->byte_4 = 0;
-    record->detail->byte_5 = 0;
-    record->detail->byte_6 = 0;
-    record->detail->byte_7 = 0;
-    record->detail->byte_8 = 0;
-    record->detail->byte_9 = 0;
-    record->detail->byte_10 = 0;
-    record->detail->byte_11 = 0;
-    record->detail->byte_12 = 0;
-    record->detail->byte_13 = 0;
-    record->detail->word_14 = 0;
-    record->detail->word_16 = 0;
-    record->detail->byte_18 = 0;
-    record->detail->byte_19 = 0;
-    record->detail->long_20 = 0L;
-    record->detail->byte_25 = 0;
-    record->detail->byte_24 = 0;
-    record->detail->byte_26 = 0;
-    record->detail->byte_27 = 0;
+    record->effects_segment = 0;
+    record->effects_offset = 0;
+    record->stored_moves = 0;
+    record->variant = 0;
+    record->level = 0;
+    record->armour = 0;
+    record->glyph = 0;
+    record->row = 0;
+    record->column = 0;
+    record->tag = 0;
+    record->flags = 0;
+    record->quarry_segment = 0;
+    record->quarry_offset = 0;
+    record->inventory_segment = 0;
+    record->inventory_offset = 0;
+    record->slots_segment = 0;
+    record->slots_offset = 0;
+    record->spare_words[1] = 0;
+    record->spare_words[0] = 0;
+    record->state_flags = 0;
+    record->temperament = 0;
+    record->modes = 0;
+    record->stats->stat_copy[0] = 0;
+    record->stats->stat_copy[1] = 0;
+    record->stats->stat_copy[2] = 0;
+    record->stats->stat_copy[3] = 0;
+    record->stats->stat_copy[4] = 0;
+    record->stats->stat_copy[5] = 0;
+    record->stats->stat_base[0] = 0;
+    record->stats->stat_base[1] = 0;
+    record->stats->stat_base[2] = 0;
+    record->stats->stat_base[3] = 0;
+    record->stats->stat_base[4] = 0;
+    record->stats->stat_base[5] = 0;
+    record->stats->to_hit = 0;
+    record->stats->damage = 0;
+    record->stats->maximum_hit_points = 0;
+    record->stats->hit_points = 0;
+    record->stats->morale = 0;
+    record->stats->mana = 0;
+    record->stats->experience = 0L;
+    record->stats->pace = 0;
+    record->stats->pace_now = 0;
+    record->stats->stealth = 0;
+    record->stats->armour_base = 0;
     return result;
 }

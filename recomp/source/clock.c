@@ -4,13 +4,17 @@
 #ifndef QMAJIK_CLOCK_DECLARATIONS
 #define QMAJIK_CLOCK_DECLARATIONS
 
+/*
+ * Calendar words at DGROUP+0x62: twenty ticks make a minute, 1200 a
+ * one-hour carry, 24 hours a day, 30 days a month, 12 months a year.
+ */
 struct shared_calendar_state_record {
-    char unused_0000[0x62];
-    int ticks;
-    int hour;
-    int lunar_day;
-    int season_step;
-    int year;
+    char before_ticks[0x62];            /* the game-state block head — unread here */
+    int ticks;                          /* +0x62 ticks within the hour */
+    int hour;                           /* +0x64 */
+    int day;                            /* +0x66 day of the month; moon phase too */
+    int month;                          /* +0x68 seasons turn at months 0/3/6/9 */
+    int year;                           /* +0x6a */
 };
 
 #define shared_calendar_state \
@@ -20,17 +24,18 @@ extern int transform_random_actors(void);
 extern int wake_matching_actors(void);
 extern int put_matching_actors_to_sleep(void);
 
+/* The same calendar words plus the acting creature and the hero. */
 struct tell_time_state_record {
-    char unused_0000[0x62];
-    int minute_ticks;
-    int hour;
-    int day;
-    int month;
-    int year;
-    char unused_006c[0xc9];
-    void far *context_actor;
-    char unused_0139[10];
-    void far *focus_actor;
+    char before_ticks[0x62];            /* the game-state block head — unread here */
+    int ticks;                          /* +0x62 ticks within the hour (20 per minute) */
+    int hour;                           /* +0x64 */
+    int day;                            /* +0x66 */
+    int month;                          /* +0x68 */
+    int year;                           /* +0x6a */
+    char before_focus[0xc9];            /* +0x6c through the event queue — unread here */
+    void far *focus;                    /* +0x135 the creature currently acting */
+    char before_hero[10];               /* +0x139 message line, screen grid, creatures */
+    void far *hero;                     /* +0x143 the hero pointer */
 };
 
 #define tell_time_state \
@@ -57,12 +62,14 @@ static char autumn_message[] = "it is Autumn";
 static char tell_time_intro[] = "at the tone, the time and date is:";
 static char tell_time_format[] = "%d:%d %d-%d-%d";
 
+/* The tell-time effect: when the acting creature is the hero, speak
+   the time as hour:minute month-day-year with a tone (sound 6). */
 int object_tell_time_effect(void)
 {
-    if (tell_time_state.context_actor == tell_time_state.focus_actor) {
+    if (tell_time_state.focus == tell_time_state.hero) {
         write_message_line(tell_time_intro);
         sprintf(tell_time_buffer, tell_time_format,
-                tell_time_state.hour, tell_time_state.minute_ticks / 20,
+                tell_time_state.hour, tell_time_state.ticks / 20,
                 tell_time_state.month + 1, tell_time_state.day + 1,
                 tell_time_state.year);
         write_message_line(tell_time_buffer);
@@ -73,6 +80,10 @@ int object_tell_time_effect(void)
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+/* One calendar tick.  Nightfall at 19:00 wakes the nocturnal kind,
+   morning at 7:00 puts it to sleep; day 15 is the full moon (with its
+   transformation pass), day 31 the new moon; the seasons turn with
+   the months and winter starts the new year. */
 int advance_calendar_clock(void)
 {
     ++shared_calendar_state.ticks;
@@ -89,27 +100,27 @@ int advance_calendar_clock(void)
         }
         if (shared_calendar_state.hour > 24) {
             shared_calendar_state.hour = 0;
-            ++shared_calendar_state.lunar_day;
-            if (shared_calendar_state.lunar_day == 31)
+            ++shared_calendar_state.day;
+            if (shared_calendar_state.day == 31)
                 write_message_line(new_moon_message);
-            else if (shared_calendar_state.lunar_day == 15) {
+            else if (shared_calendar_state.day == 15) {
                 write_message_line(full_moon_message);
                 transform_random_actors();
             }
-            if (shared_calendar_state.lunar_day > 30) {
-                shared_calendar_state.lunar_day = 0;
-                ++shared_calendar_state.season_step;
-                if (shared_calendar_state.season_step > 12) {
-                    shared_calendar_state.season_step = 0;
+            if (shared_calendar_state.day > 30) {
+                shared_calendar_state.day = 0;
+                ++shared_calendar_state.month;
+                if (shared_calendar_state.month > 12) {
+                    shared_calendar_state.month = 0;
                     ++shared_calendar_state.year;
                 }
-                if (shared_calendar_state.season_step == 0)
+                if (shared_calendar_state.month == 0)
                     write_message_line(winter_message);
-                else if (shared_calendar_state.season_step == 3)
+                else if (shared_calendar_state.month == 3)
                     write_message_line(spring_message);
-                else if (shared_calendar_state.season_step == 6)
+                else if (shared_calendar_state.month == 6)
                     write_message_line(summer_message);
-                else if (shared_calendar_state.season_step == 9)
+                else if (shared_calendar_state.month == 9)
                     write_message_line(autumn_message);
             }
         }

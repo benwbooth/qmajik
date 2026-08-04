@@ -1,29 +1,40 @@
-/* Unnamed wide-link filtering pass recovered from MAJIK.EXE. */
+/* Stale-holder filtering pass recovered from MAJIK.EXE. */
 
+/* Held plain record: the header flags word 0x80 marks it freed. */
 struct unnamed_first_record {
-    char unused_00[12];
-    unsigned int kind;
+    char before_flags[12];              /* +0x00 links and header words */
+    unsigned int flags;                 /* +0x0c 0x80 = freed record */
 };
 
+/* Held 24-byte item/owner record: item flags 0x80 marks it released. */
 struct unnamed_second_record {
-    char unused_00[16];
-    unsigned int kind;
+    char before_flags[16];              /* +0x00 links and item fields */
+    unsigned int flags;                 /* +0x10 0x80 = released record */
 };
 
+/* Held creature record: state byte 0x80 marks it no longer there. */
 struct unnamed_third_record {
-    char unused_00[45];
-    unsigned char flags;
+    char before_state_flags[45];        /* +0x00 the rest of the creature record */
+    unsigned char state_flags;          /* +0x2d 0x80 = no longer there */
 };
 
+/*
+ * Holder-record view carrying all three held-record slots (see
+ * sweeps.c): a plain record at +0x0e, an item/owner record at +0x12,
+ * a creature record at +0x16.
+ */
 struct unnamed_wide_link {
-    struct unnamed_wide_link far *next;
-    struct unnamed_wide_link far *previous;
-    char unused_08[6];
-    struct unnamed_first_record far *first;
-    struct unnamed_second_record far *second;
-    struct unnamed_third_record far *third;
+    struct unnamed_wide_link far *next;             /* +0x00 chain link */
+    struct unnamed_wide_link far *previous;         /* +0x04 backward link */
+    char header_rest[6];                            /* +0x08 kind, handler, event kind */
+    struct unnamed_first_record far *held_record;   /* +0x0e */
+    struct unnamed_second_record far *held_item;    /* +0x12 */
+    struct unnamed_third_record far *held_creature; /* +0x16 */
 };
 
+/* Walk a holder list and unlink every holder whose held creature is
+   gone (state 0x80) or whose held item or plain record has been
+   released back to its pool (flags word 0x80). */
 int remove_special_unnamed_wide_link(
     struct unnamed_wide_link far * far *head)
 {
@@ -35,12 +46,12 @@ int remove_special_unnamed_wide_link(
     while (current != 0) {
         next = current->next;
         remove = 0;
-        if (current->third != 0 &&
-            (current->third->flags & 0x80) != 0)
+        if (current->held_creature != 0 &&
+            (current->held_creature->state_flags & 0x80) != 0)
             remove = 1;
-        if (current->second != 0 && current->second->kind == 0x80)
+        if (current->held_item != 0 && current->held_item->flags == 0x80)
             remove = 1;
-        if (current->first != 0 && current->first->kind == 0x80)
+        if (current->held_record != 0 && current->held_record->flags == 0x80)
             remove = 1;
         if (remove)
             unlink_wide_link(head, current);

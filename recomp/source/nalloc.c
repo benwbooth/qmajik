@@ -1,9 +1,20 @@
-/* Common 20-byte node allocator recovered from MAJIK.EXE. */
+/* Plain 20-byte pool-record allocator recovered from MAJIK.EXE. */
 
+/*
+ * A bare pool record: the shared intrusive header and six payload words
+ * (recomp/NAMING.md), twenty bytes in all, every word cleared on
+ * allocation.  The free list is the spare-record list at 0x5_156E
+ * (catalog 2), refilled by the reclaim sweep before touching the heap.
+ */
 struct common_node {
-    struct common_node far *next;
-    struct common_node far *previous;
-    int words[6];
+    struct common_node far *next;       /* +0x00 chain link */
+    struct common_node far *previous;   /* +0x04 backward link */
+    int kind;                           /* +0x08 record kind */
+    int handler;                        /* +0x0a handler-table index */
+    int flags;                          /* +0x0c attach flags; 0x80 marks a freed record */
+    int tag;                            /* +0x0e second identifier */
+    int strength;                       /* +0x10 */
+    int magnitude;                      /* +0x12 */
 };
 
 #ifndef QMAJIK_C337_STATE_DEFINED
@@ -13,6 +24,9 @@ int common_allocated_count;
 #endif
 char common_allocation_message[] = "get_attrib";
 
+/* Hand out a cleared 20-byte pool record: pop the spare list, running
+   the unreferenced-record sweep when it is empty, and only then ask the
+   pool heap for fresh bytes ("get_attrib" on exhaustion). */
 struct common_node far *allocate_common_node(void)
 {
     struct common_node far *result;
@@ -40,11 +54,11 @@ initialize:
     record = result;
     record->next = 0;
     record->previous = 0;
-    record->words[0] = 0;
-    record->words[1] = 0;
-    record->words[2] = 0;
-    record->words[3] = 0;
-    record->words[4] = 0;
-    record->words[5] = 0;
+    record->kind = 0;
+    record->handler = 0;
+    record->flags = 0;
+    record->tag = 0;
+    record->strength = 0;
+    record->magnitude = 0;
     return result;
 }

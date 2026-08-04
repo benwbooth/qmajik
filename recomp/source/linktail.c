@@ -1,10 +1,12 @@
-/* Tail-order unlink object split from the recovered list-helper catch-all. */
+/* Doubly-linked list unlink recovered from MAJIK.EXE. */
 
 struct node {
     struct node far *next;
     struct node far *previous;
 };
 
+/* Unlink a record from a doubly-linked list, fixing the head when the
+   record led it, and clear both of the record's links. */
 int unlink_node_from_tail_order(struct node far * far *head,
                                 struct node far *record)
 {

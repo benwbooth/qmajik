@@ -1,10 +1,15 @@
-/* Historical C3AC8 code and data translation unit. */
+/* Historical C3AC8 code and data translation unit, recovered from
+   MAJIK.EXE: the deity/prayer system, the deity-favor world tick, the
+   calendar clock, and its day-night and full-moon passes. */
 
 #define QMAJIK_C3AC8_DATA_OWNER 1
 
+/* One deity: its name and the standing favor with it (the fragments
+   view this same table as deity records, prayer deities and timed
+   events). */
 struct shared_deity_event {
     char far *name;
-    int value;
+    int favor;
 };
 
 extern char prayer_odin_name[];
@@ -17,6 +22,7 @@ extern char prayer_apollo_name[];
 extern char prayer_mars_name[];
 extern char prayer_loki_name[];
 
+/* The nine deities, each starting at fifty favor. */
 static struct shared_deity_event shared_deity_events[9] = {
     {prayer_odin_name, 50},   {prayer_zeus_name, 50},
     {prayer_freya_name, 50}, {prayer_crom_name, 50},
@@ -25,6 +31,7 @@ static struct shared_deity_event shared_deity_events[9] = {
     {prayer_loki_name, 50}
 };
 
+/* Which deity is in control of the world (Gaia to begin with). */
 static int shared_deity_selection = 4;
 
 extern char mood_angry[];
@@ -34,6 +41,7 @@ extern char mood_noncommittal[];
 extern char mood_pleased[];
 extern char mood_exalted[];
 
+/* Mood text per twenty favor points, angriest first. */
 static char far *shared_deity_moods[6] = {
     mood_angry, mood_irate, mood_concerned,
     mood_noncommittal, mood_pleased, mood_exalted
@@ -90,11 +98,11 @@ extern void far *find_record_by_key_8();
 
 #include "spawn.c"
 #include "evtick.c"
-#undef actor_head
-#undef map_cell_flags
-#undef current_actor
-#undef current_level
-#undef effect_head
+#undef creatures
+#undef screen_cells
+#undef hero
+#undef dungeon_level
+#undef event_queue
 #undef event_output_buffer
 #include "actioncu.c"
 

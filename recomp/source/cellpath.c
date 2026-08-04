@@ -1,27 +1,32 @@
 #include "gstate.h"
-/* Map-cell occupancy, sight, and random placement recovered from MAJIK.EXE. */
+/* Square occupancy, sight, and random creature placement recovered
+   from MAJIK.EXE. */
 
 #ifndef QMAJIK_CELLPATH_COMMON
 #define QMAJIK_CELLPATH_COMMON
 
+/* Item/record view of a floor or field record; only the link and the
+   effect chain matter here. */
 struct object_node {
-    struct object_node far *next;
-    char unused_04[16];
-    void far *effects;
+    struct object_node far *next;       /* +0x00 chain link */
+    char before_effects[16];            /* +0x04 backward link and item fields */
+    void far *effects;                  /* +0x14 the record's effect chain */
 };
 
+/* Grid entry (8 bytes per map square, recomp/NAMING.md). */
 struct map_cell {
-    int object_index;
-    int actor_index;
-    int floor_index;
-    int kind;
+    int floor_list;                     /* +0x00 floor-list table index */
+    int creature;                       /* +0x02 creature-list table index */
+    int record_list;                    /* +0x04 record-list table index */
+    int terrain;                        /* +0x06 the position's kind word */
 };
 
 typedef struct map_cell map_row[50];
 
+/* Game-state block view; only the grid pointer at +0x108 is read. */
 struct shared_map_state_record {
-    char unused_0000[0x108];
-    map_row far *map_cells;
+    char before_cells[0x108];           /* the game-state block head — unread here */
+    map_row far *map_cells;             /* +0x108 the grid pointer */
 };
 
 #ifdef QMAJIK_CELL_TRANSLATION_UNIT
@@ -35,6 +40,7 @@ extern struct shared_map_state_record shared_map_state;
 #define CELLPATH_SHARED_MAP_STATE shared_map_state
 #endif
 #ifdef QMAJIK_NATIVE_DATA_CELL
+/* Record 0x4_0AD2, creature 0x4_0ACE and floor 0x4_0ACA list tables. */
 #define floor_object_table (*(struct object_node far * far * near *)((unsigned char near *)&nd002 + 18))
 #define unused_object_table (*(void far * near *)((unsigned char near *)&nd002 + 14))
 #define object_table (*(struct object_node far * far * near *)((unsigned char near *)&nd002 + 10))
@@ -53,6 +59,10 @@ extern int add_cell_payload(int row, int column, void far *payload);
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+/* Answer whether a square can take a placed thing: rows 1..99 and
+   columns 1..49 only; terrain 3 and 8 block, an occupying creature
+   blocks, and so does any floor item bearing a kind-0x45c
+   (blocks-placement) effect. */
 int cell_accepts_object(int row, int column)
 {
     struct object_node far *cursor;
@@ -66,17 +76,17 @@ int cell_accepts_object(int row, int column)
         goto blocked;
     if (column > 49)
         goto blocked;
-    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].kind == 3)
+    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].terrain == 3)
         goto blocked;
-    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].kind == 8)
+    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].terrain == 8)
         goto blocked;
-    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].actor_index != 0)
+    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].creature != 0)
         goto blocked;
-    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].object_index == 0)
+    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].floor_list == 0)
         goto accepted;
 
     cursor = object_table[
-        CELLPATH_SHARED_MAP_STATE.map_cells[row][column].object_index];
+        CELLPATH_SHARED_MAP_STATE.map_cells[row][column].floor_list];
     goto test_object;
 
 scan_object:
@@ -102,6 +112,10 @@ accepted:
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
+/* Answer whether sight passes a square: bounds and terrain as above;
+   any floor item whose effects carry kind 0x45c blocks.  Of the
+   square's record list only the first record's kind is tested — the
+   advance below it never loops, kept as recovered. */
 int cell_transmits_sight(int row, int column)
 {
     struct object_node far *cursor;
@@ -115,15 +129,15 @@ int cell_transmits_sight(int row, int column)
         goto blocked;
     if (column > 49)
         goto blocked;
-    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].kind == 3)
+    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].terrain == 3)
         goto blocked;
-    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].kind == 8)
+    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].terrain == 8)
         goto blocked;
-    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].object_index == 0)
+    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].floor_list == 0)
         goto check_floor;
 
     cursor = object_table[
-        CELLPATH_SHARED_MAP_STATE.map_cells[row][column].object_index];
+        CELLPATH_SHARED_MAP_STATE.map_cells[row][column].floor_list];
     goto test_object;
 
 scan_object:
@@ -136,10 +150,10 @@ test_object:
         goto scan_object;
 
 check_floor:
-    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].floor_index == 0)
+    if (CELLPATH_SHARED_MAP_STATE.map_cells[row][column].record_list == 0)
         goto accepted;
     floor_object = floor_object_table[
-        CELLPATH_SHARED_MAP_STATE.map_cells[row][column].floor_index];
+        CELLPATH_SHARED_MAP_STATE.map_cells[row][column].record_list];
     if (floor_object == 0)
         goto accepted;
     if (find_record_by_key_8(floor_object, 0x45c) == 0)
@@ -157,6 +171,10 @@ accepted:
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 3
+/* Stand a creature on the given square when it names one and no
+   creature holds it; otherwise roll random in-bounds squares until
+   one is open floor (terrain 2), free of creatures, and free of
+   kind-0x45c floor items, and stand it there. */
 int place_cell_payload(int row, int column, void far *payload)
 {
     int occupied;
@@ -165,7 +183,7 @@ int place_cell_payload(int row, int column, void far *payload)
     register int selected_column;
 
     if (row != 0 && column != 0 &&
-        CELLPATH_SHARED_MAP_STATE.map_cells[row][column].actor_index == 0) {
+        CELLPATH_SHARED_MAP_STATE.map_cells[row][column].creature == 0) {
         add_cell_payload(row, column, payload);
     } else {
         do {
@@ -176,14 +194,14 @@ int place_cell_payload(int row, int column, void far *payload)
                 } while (position_in_bounds(selected_row, selected_column) == 0);
                 occupied = 0;
             } while (CELLPATH_SHARED_MAP_STATE
-                         .map_cells[selected_row][selected_column].kind != 2 ||
+                         .map_cells[selected_row][selected_column].terrain != 2 ||
                      CELLPATH_SHARED_MAP_STATE
-                         .map_cells[selected_row][selected_column].actor_index != 0);
+                         .map_cells[selected_row][selected_column].creature != 0);
 
             if ((cursor = object_table[
                      CELLPATH_SHARED_MAP_STATE
                          .map_cells[selected_row][selected_column]
-                         .object_index]) != 0) {
+                         .floor_list]) != 0) {
                 while (cursor != 0) {
                     if (find_record_by_key_8(cursor->effects, 0x45c) != 0)
                         occupied = 1;

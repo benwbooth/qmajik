@@ -1,26 +1,32 @@
 #include "gstate.h"
-/* Actor prayer and deity-favor update recovered from MAJIK.EXE. */
+/* Creature prayer and deity-favor update recovered from MAJIK.EXE. */
 
+/* Creature-record view of the praying creature (recomp/NAMING.md). */
 struct deity_actor {
-    char unused_00[0x24];
-    int action_cost;
-    unsigned char actor_class;
-    char unused_27;
-    unsigned char devotion;
-    char unused_29[2];
-    unsigned char row;
-    unsigned char column;
-    char unused_2d[2];
-    unsigned char deity;
+    char before_stored_moves[0x24];     /* record header, effect/stat pointers — unread here */
+    int stored_moves;                   /* +0x24 turn counter; praying costs one move */
+    unsigned char variant;              /* +0x26 variant template; priestly variants pray harder */
+    unsigned char kind_index;           /* +0x27 creature-kind index */
+    unsigned char level;                /* +0x28 scales the favor earned */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b the square it stands on */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d */
+    unsigned char glyph;                /* +0x2e */
+    unsigned char deity;                /* +0x2f the chase-ladder rank slot, read here as
+                                           the worshipped deity (0..8) */
 };
 
+/* Game-state block view: the acting creature and the hero. */
 struct deity_shared_state {
-    char unused_0000[0x135];
-    struct deity_actor far *focus_actor;
-    char unused_0139[0x0a];
-    struct deity_actor far *current_actor;
+    char before_focus[0x135];           /* the game-state block head — unread here */
+    struct deity_actor far *focus;      /* +0x135 the creature currently acting */
+    char before_hero[0x0a];             /* +0x139 message line, screen grid, creatures */
+    struct deity_actor far *hero;       /* +0x143 the hero pointer */
 };
 
+/* One deity: its name and the standing favor with it. */
 struct deity_record {
     char far *name;
     int favor;
@@ -61,20 +67,25 @@ extern char far shared_message_buffer[];
 #define deity_message_buffer shared_message_buffer
 #endif
 
+/* A non-hero creature's prayer: only creatures worshipping a deity
+   other than the hero's pray, seven times in twenty.  When the hero
+   can see it, the prayer may be announced; priestly variants earn
+   level-scaled favor for their deity (others one point), capped at
+   one hundred, and the prayer costs the creature one move. */
 int update_deity_prayer(struct deity_actor far *actor)
 {
     register int increment;
     char far *deity_name;
 
-    selected_deity = shared_deity_state.focus_actor->deity;
-    if (shared_deity_state.current_actor->deity == selected_deity ||
+    selected_deity = shared_deity_state.focus->deity;
+    if (shared_deity_state.hero->deity == selected_deity ||
         random_below(20) < 13)
         return 0;
 
-    if (find_visible_actor(shared_deity_state.current_actor->row,
-                           shared_deity_state.current_actor->column,
-                           shared_deity_state.focus_actor->row,
-                           shared_deity_state.focus_actor->column) != 0L &&
+    if (find_visible_actor(shared_deity_state.hero->row,
+                           shared_deity_state.hero->column,
+                           shared_deity_state.focus->row,
+                           shared_deity_state.focus->column) != 0L &&
         random_below(20) < 8) {
         strcpy(deity_message_buffer, deity_message_prefix);
         strcat(deity_message_buffer,
@@ -85,11 +96,11 @@ int update_deity_prayer(struct deity_actor far *actor)
         write_message_line(deity_message_buffer);
     }
 
-    if (actor->actor_class == 6 || actor->actor_class == 12 ||
-        actor->actor_class == 14 || actor->actor_class == 15 ||
-        actor->actor_class == 20 || actor->actor_class == 22 ||
-        actor->actor_class == 23) {
-        increment = actor->devotion / 10 + 1;
+    if (actor->variant == 6 || actor->variant == 12 ||
+        actor->variant == 14 || actor->variant == 15 ||
+        actor->variant == 20 || actor->variant == 22 ||
+        actor->variant == 23) {
+        increment = actor->level / 10 + 1;
     } else {
         increment = 1;
     }
@@ -98,6 +109,6 @@ int update_deity_prayer(struct deity_actor far *actor)
     deity_records[selected_deity].favor =
         deity_records[selected_deity].favor > 100
             ? 100 : deity_records[selected_deity].favor;
-    actor->action_cost += actor_minimum_value(actor);
+    actor->stored_moves += actor_minimum_value(actor);
     return 1;
 }

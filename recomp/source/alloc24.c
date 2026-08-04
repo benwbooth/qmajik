@@ -1,20 +1,27 @@
-/* Common 24-byte record allocator recovered from MAJIK.EXE. */
+/* 24-byte item/owner record allocator recovered from MAJIK.EXE. */
 
+/*
+ * The 24-byte pool record the item family lives in ("get_item1"); the
+ * same shape anchors a square's chains, which is why the lockstep shims
+ * call it the owner record (catalog 2 and 9).  The Turbo C clear keeps
+ * the effects far pointer as a word pair.  Every byte is cleared on
+ * allocation.
+ */
 struct record_24 {
-    struct record_24 far *next;
-    struct record_24 far *previous;
-    int value_8;
-    unsigned char byte_10;
-    unsigned char byte_11;
-    unsigned char byte_12;
-    unsigned char byte_13;
-    unsigned char byte_14;
-    unsigned char byte_15;
-    int value_16;
-    unsigned char byte_18;
-    unsigned char byte_19;
-    int value_20;
-    int value_22;
+    struct record_24 far *next;         /* +0x00 chain link */
+    struct record_24 far *previous;     /* +0x04 backward link */
+    int level;                          /* +0x08 the clamped level the factory fills */
+    unsigned char quality;              /* +0x0a */
+    unsigned char appearance;           /* +0x0b copied from the descriptor */
+    unsigned char grade;                /* +0x0c copied from the descriptor */
+    unsigned char row;                  /* +0x0d the square it lies on */
+    unsigned char column;               /* +0x0e */
+    unsigned char variant;              /* +0x0f variant within the kind table */
+    int flags;                          /* +0x10 item flags; 0x80 marks a released record */
+    unsigned char kind;                 /* +0x12 kind within the class table */
+    unsigned char object_class;         /* +0x13 which class table */
+    int effects_offset;                 /* +0x14 effect-chain far pointer, low word */
+    int effects_segment;                /* +0x16 */
 };
 
 #ifndef QMAJIK_C337_STATE_DEFINED
@@ -24,6 +31,10 @@ int record_24_allocated_count;
 #endif
 char record_24_allocation_message[] = "get_item1";
 
+/* Hand out a cleared 24-byte item/owner record: pop the spare list
+   (0x5_1572, catalog 2), running the unreferenced-record sweep when it
+   is empty, and only then ask the pool heap for fresh bytes
+   ("get_item1" on exhaustion). */
 struct record_24 far *allocate_record_24(void)
 {
     struct record_24 far *result;
@@ -50,17 +61,17 @@ initialize:
     record = result;
     record->next = 0;
     record->previous = 0;
-    record->value_8 = 0;
-    record->byte_10 = 0;
-    record->byte_11 = 0;
-    record->byte_12 = 0;
-    record->byte_13 = 0;
-    record->byte_14 = 0;
-    record->byte_15 = 0;
-    record->value_16 = 0;
-    record->byte_18 = 0;
-    record->byte_19 = 0;
-    record->value_22 = 0;
-    record->value_20 = 0;
+    record->level = 0;
+    record->quality = 0;
+    record->appearance = 0;
+    record->grade = 0;
+    record->row = 0;
+    record->column = 0;
+    record->variant = 0;
+    record->flags = 0;
+    record->kind = 0;
+    record->object_class = 0;
+    record->effects_segment = 0;
+    record->effects_offset = 0;
     return result;
 }
