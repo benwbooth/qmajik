@@ -1,7 +1,9 @@
-/* Blocking key reader recovered from MAJIK+0x072E4. */
+/* Blocking key reader recovered from MAJIK.EXE (READ_KEY, MAJIK+0x072E4). */
 
 extern unsigned bioskey(int command);
 
+/* Blocks on bioskey(0) and answers the ASCII code, or the scan code
+   raised by 0x100 for extended keys (arrows and friends). */
 unsigned read_key_code(void)
 {
     unsigned key;

@@ -1,6 +1,9 @@
+/* Direction index from a row/column delta, recovered from MAJIK.EXE (MAJIK+0x4B4D). */
+
 int __abs__(int value);
 
 #ifdef QMAJIK_NATIVE_DATA_C041
+/* The per-direction step tables at image 0x40580 / 0x40594. */
 #define direction_columns (*(int near (*)[10])QMAJIK_ND000_ADDRESS(16))
 #define direction_rows (*(int near (*)[10])QMAJIK_ND000_ADDRESS(36))
 #else
@@ -8,10 +11,13 @@ int direction_columns[10];
 int direction_rows[10];
 #endif
 
+/* Returns the keypad-style direction (1..9, never 5) whose row and
+   column steps match the delta's signs, or 0 when none does. The scan
+   only ever accepts matching row and column indexes. */
 int direction_from_delta(int row_delta, int column_delta)
 {
-    register int row;
-    register int column;
+    register int row_direction;
+    register int column_direction;
     int row_sign;
     int column_sign;
 
@@ -25,12 +31,12 @@ int direction_from_delta(int row_delta, int column_delta)
     } else {
         column_sign = column_delta / __abs__(column_delta);
     }
-    for (row = 1; row < 10; ++row) {
-        for (column = 1; column < 10; ++column) {
-            if (direction_rows[row] == row_sign &&
-                direction_columns[column] == column_sign &&
-                row == column && row != 5)
-                return row;
+    for (row_direction = 1; row_direction < 10; ++row_direction) {
+        for (column_direction = 1; column_direction < 10; ++column_direction) {
+            if (direction_rows[row_direction] == row_sign &&
+                direction_columns[column_direction] == column_sign &&
+                row_direction == column_direction && row_direction != 5)
+                return row_direction;
         }
     }
     return 0;

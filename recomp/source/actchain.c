@@ -1,22 +1,36 @@
-/* Conditional action-chain dispatch recovered from MAJIK.EXE. */
+/* Leaving-record effect dispatch recovered from MAJIK.EXE (MAJIK+0x6FBA). */
 
-struct action_owner {
-    char unused_00[0x10];
+/*
+ * Partial view of the shared pool-record header (recomp/NAMING.md): the
+ * record a departing effect chain hangs from. Only the qualities word is
+ * read here: 0x80 marks a record that has already been freed.
+ */
+struct chain_owner {
+    struct chain_owner far *next;
+    struct chain_owner far *previous;
     unsigned int kind;
-};
-
-struct action_record {
-    struct action_record far *next;
-    char unused_04[6];
-    unsigned int callback;
+    unsigned int handler;
     unsigned int flags;
-    unsigned int action;
+    unsigned int tag;
+    unsigned int qualities;        /* +0x10: 0x80 = freed record */
 };
 
-typedef void (far *action_callback)(struct action_owner far *owner,
-                                    struct action_record far *record);
+/* Effect record view: handler number at +0x0a indexes the handler table,
+   flags at +0x0c (bit 1 chains a run on, 0x80 = freed), tag at +0x0e. */
+struct leaving_effect {
+    struct leaving_effect far *next;
+    struct leaving_effect far *previous;
+    unsigned int kind;
+    unsigned int handler;
+    unsigned int flags;
+    unsigned int tag;              /* 0x3ee is the leaving tag */
+};
+
+typedef void (far *action_callback)(struct chain_owner far *owner,
+                                    struct leaving_effect far *record);
 
 extern unsigned char type_data_tail;
+/* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define action_callbacks \
     ((action_callback far *)(&type_data_tail + 1584U))
 #ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
@@ -24,17 +38,21 @@ extern unsigned char type_data_tail;
     detach_and_free_object_run((struct object_run_owner far *)(owner),  \
                                (struct object_run_node far *)(first))
 #else
-extern void finish_action_chain(struct action_owner far *owner,
-                                struct action_record far *first);
+extern void finish_action_chain(struct chain_owner far *owner,
+                                struct leaving_effect far *first);
 #endif
 
-int dispatch_action_chain(struct action_owner far *owner,
-                          struct action_record far *record)
+/* Runs the tag-0x3ee (leaving) handler of every record in a departing
+   chain -- the counterpart of the tag 0x3f0 an arrival runs -- then
+   detaches and frees the run. Returns 1 when the owner or the chain is
+   already freed, 0 otherwise. */
+int dispatch_action_chain(struct chain_owner far *owner,
+                          struct leaving_effect far *record)
 {
-    struct action_record far *first;
+    struct leaving_effect far *first;
     register int stop;
 
-    if (owner == 0 || owner->kind == 0x80)
+    if (owner == 0 || owner->qualities == 0x80)
         goto return_one;
     if (record != 0)
         goto check_record;
@@ -53,8 +71,8 @@ process_records:
     while (record != 0) {
         if ((record->flags & 1) == 0)
             stop = 1;
-        if (record->action == 0x3ee)
-            action_callbacks[record->callback](owner, record);
+        if (record->tag == 0x3ee)
+            action_callbacks[record->handler](owner, record);
         if (stop)
             break;
         record = record->next;

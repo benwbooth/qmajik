@@ -1,55 +1,79 @@
-/* Phase-based actor turn and effect dispatch recovered from MAJIK.EXE. */
+/* Phase turn loop recovered from MAJIK.EXE (MAJIK+0x4747). */
 
+/* Creature stats/kind block, 28 bytes at creature+0x14 (recomp/NAMING.md). */
 struct phase_stats {
-    char unused_00[8];
-    unsigned char hit_regeneration;
-    unsigned char mana_regeneration;
-    char unused_0a[4];
-    int maximum_hit_points;
-    int hit_points;
-    unsigned char maximum_mana;
-    unsigned char mana;
+    unsigned char stat_copy[6];        /* +0x00: working copies of the six base stats */
+    unsigned char first_base_stats[2]; /* +0x06: base stats one and two */
+    unsigned char hit_regeneration;    /* +0x08: base stat three; /6+1 hit points a proc */
+    unsigned char mana_regeneration;   /* +0x09: base stat four; /6+1 mana a proc */
+    unsigned char last_base_stats[2];  /* +0x0a: base stats five and six */
+    unsigned char to_hit;              /* +0x0c: seventh stat */
+    unsigned char damage;              /* +0x0d: eighth stat */
+    int maximum_hit_points;            /* +0x0e */
+    int hit_points;                    /* +0x10: the panel's hits line */
+    unsigned char maximum_mana;        /* +0x12 (the shims' morale pair, low byte) */
+    unsigned char mana;                /* +0x13: the panel's Mana line */
 };
 
+/* Effect record view: handler at +0x0a, run flags at +0x0c (bit 1 chains
+   a run on, 0x80 = freed), tag at +0x0e. */
 struct phase_record {
     struct phase_record far *next;
-    char unused_04[4];
-    int key_08;
+    struct phase_record far *previous;
+    int kind;
     int handler;
     unsigned int flags;
-    int key_0e;
+    int tag;
 };
 
+/* The record a creature runs in place of a turn; the event-kind word at
+   +0x0c indexes the handler table at 0x4E121, as the event pump does. */
 struct phase_action {
-    char unused_00[0x0c];
+    struct phase_action far *next;
+    struct phase_action far *previous;
+    int kind;
     int handler;
+    int event_kind;
 };
 
+/* Creature record, 49 bytes (recomp/NAMING.md). The loop reads its
+   effect chain, stats, pending action, turn clock, and state flags
+   (bit 4 selects the pending-action path, 0x80 = gone). */
 struct phase_actor {
     struct phase_actor far *next;
-    char unused_04[4];
-    struct phase_record far *records;
-    char unused_0c[8];
-    struct phase_stats far *stats;
-    char unused_18[8];
-    struct phase_action far *action;
-    int phase;
-    char unused_26[7];
-    unsigned char flags;
+    struct phase_actor far *previous;
+    struct phase_record far *effects;      /* +0x08 */
+    unsigned int flags_word;               /* +0x0c: generic record flags */
+    unsigned int tag;                      /* +0x0e */
+    void far *quarry;                      /* +0x10 */
+    struct phase_stats far *stats;         /* +0x14 */
+    int cleared_on_reuse[2];               /* +0x18: cleared by the pool; no reader recovered */
+    void far *slots;                       /* +0x1c */
+    struct phase_action far *pending_action;  /* +0x20 */
+    int stored_moves;                      /* +0x24: the tick this creature acts on */
+    unsigned char variant;                 /* +0x26 */
+    unsigned char kind_index;              /* +0x27 */
+    unsigned char level;                   /* +0x28 */
+    unsigned char armour;                  /* +0x29 */
+    unsigned char shield;                  /* +0x2a */
+    unsigned char row;                     /* +0x2b */
+    unsigned char column;                  /* +0x2c */
+    unsigned char state_flags;             /* +0x2d */
 };
 
 typedef int (far *phase_handler)();
 
 #ifdef QMAJIK_NATIVE_DATA_C041
 #define phase_active_actor (*(struct phase_actor far * near *)QMAJIK_ND000_ADDRESS(309))
-#define phase_actor_list (*(struct phase_actor far * near *)QMAJIK_ND000_ADDRESS(319))
-#define phase_focus_actor (*(struct phase_actor far * near *)QMAJIK_ND000_ADDRESS(323))
+#define phase_creature_list (*(struct phase_actor far * near *)QMAJIK_ND000_ADDRESS(319))
+#define phase_hero (*(struct phase_actor far * near *)QMAJIK_ND000_ADDRESS(323))
 #else
-struct phase_actor far *phase_active_actor;
-struct phase_actor far *phase_actor_list;
-struct phase_actor far *phase_focus_actor;
+struct phase_actor far *phase_active_actor;   /* 0x406A5: the record being run */
+struct phase_actor far *phase_creature_list;  /* 0x406AF: head of the live-creature list */
+struct phase_actor far *phase_hero;           /* 0x406B3: the hero */
 #endif
 extern unsigned char type_data_tail;
+/* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define phase_handlers \
     ((phase_handler far *)(&type_data_tail + 1584U))
 
@@ -61,27 +85,36 @@ extern int remove_actor_effect_chain();
 extern int player_input_loop();
 extern int prepare_actor_state();
 extern int write_message_line(char far *message);
-extern int actor_minimum_value();
+extern int actor_minimum_value();     /* the creature's pace/speed */
 
 #ifdef QMAJIK_NATIVE_DATA_C041
-#define phase_progress_message ((char near *)QMAJIK_ND000_ADDRESS(365))
+#define phase_monclock_message ((char near *)QMAJIK_ND000_ADDRESS(365))
 #else
-char phase_progress_message[] = "monclock not incd";
+char phase_monclock_message[] = "monclock not incd";
 #endif
 
-int run_phase_turns(int phase)
+/* The phase turn loop (MAJIK+0x4747): for every creature whose turn
+   clock equals the argument, rolls two d10s for hit-point and mana
+   regeneration (redrawing the panel when it is the hero's), runs its
+   tag-0x3fe and then tag-0x414 effects through the handler table, lets
+   it act -- the input pump for the hero, the creature turn otherwise,
+   or its pending action when state bit 4 is set -- and, if its clock
+   still has not moved, complains ("monclock not incd") and banks its
+   pace in. The walk restarts from the list head after every processed
+   creature, because processing can unlink records. */
+int run_phase_turns(int clock)
 {
     struct phase_actor far *actor;
     struct phase_record far *record;
     struct phase_record far *next;
     int player_result;
     register int handler_result;
-    register int focus_hit_points;
+    register int hero_hit_points;
 
     player_result = 0;
-    actor = phase_actor_list;
+    actor = phase_creature_list;
     while (actor != 0) {
-        if (actor->phase == phase) {
+        if (actor->stored_moves == clock) {
             handler_result = 0;
             phase_active_actor = actor;
 
@@ -92,7 +125,7 @@ int run_phase_turns(int phase)
                 actor->stats->hit_points > actor->stats->maximum_hit_points
                     ? actor->stats->maximum_hit_points
                     : actor->stats->hit_points;
-            if (actor == phase_focus_actor)
+            if (actor == phase_hero)
                 draw_hit_points(actor);
         }
 
@@ -103,13 +136,13 @@ int run_phase_turns(int phase)
                 actor->stats->mana > actor->stats->maximum_mana
                     ? actor->stats->maximum_mana
                     : actor->stats->mana;
-            if (actor == phase_focus_actor)
+            if (actor == phase_hero)
                 draw_mana(actor);
         }
 
-        focus_hit_points = phase_focus_actor->stats->hit_points;
+        hero_hit_points = phase_hero->stats->hit_points;
         if ((record = (struct phase_record far *)find_record_by_key_14(
-                 actor->records, 0x3fe)) != 0) {
+                 actor->effects, 0x3fe)) != 0) {
             do {
                 next = record;
                 while ((next->flags & 1) != 0)
@@ -128,22 +161,22 @@ int run_phase_turns(int phase)
 
         if (handler_result == 0) {
             if ((record = (struct phase_record far *)find_record_by_key_14(
-                     actor->records, 0x414)) == 0) {
-                if ((actor->flags & 4) != 0) {
-                    if (actor->action != 0)
+                     actor->effects, 0x414)) == 0) {
+                if ((actor->state_flags & 4) != 0) {
+                    if (actor->pending_action != 0)
                         handler_result =
-                            phase_handlers[actor->action->handler](actor);
+                            phase_handlers[actor->pending_action->event_kind](actor);
                     goto action_complete;
                 } else {
-                    if (actor != phase_focus_actor)
+                    if (actor != phase_hero)
                         goto creature_turn;
                     player_result = player_input_loop(actor);
 actor_turn_complete:
-                    if (phase_focus_actor->stats->hit_points !=
-                        focus_hit_points) {
-                        draw_hit_points(phase_focus_actor);
-                        focus_hit_points =
-                            phase_focus_actor->stats->hit_points;
+                    if (phase_hero->stats->hit_points !=
+                        hero_hit_points) {
+                        draw_hit_points(phase_hero);
+                        hero_hit_points =
+                            phase_hero->stats->hit_points;
                     }
                     goto action_complete;
 creature_turn:
@@ -151,12 +184,12 @@ creature_turn:
                     goto actor_turn_complete;
                 }
             } else {
-                if ((actor->flags & 4) == 0)
+                if ((actor->state_flags & 4) == 0)
                     goto record_condition;
-                if (actor->action == 0)
+                if (actor->pending_action == 0)
                     goto record_condition;
                 handler_result =
-                    phase_handlers[actor->action->handler](actor);
+                    phase_handlers[actor->pending_action->event_kind](actor);
                 goto record_condition;
 record_loop:
                     next = record->next;
@@ -173,18 +206,18 @@ record_condition:
             }
 
 action_complete:
-            if (phase_focus_actor->stats->hit_points != focus_hit_points) {
-                draw_hit_points(phase_focus_actor);
-                focus_hit_points = phase_focus_actor->stats->hit_points;
+            if (phase_hero->stats->hit_points != hero_hit_points) {
+                draw_hit_points(phase_hero);
+                hero_hit_points = phase_hero->stats->hit_points;
             }
         }
 
             if (actor != 0 && player_result == 0 &&
-                (actor->flags & 0x80) == 0 && actor->phase == phase) {
-                write_message_line(phase_progress_message);
-                actor->phase += actor_minimum_value(actor);
+                (actor->state_flags & 0x80) == 0 && actor->stored_moves == clock) {
+                write_message_line(phase_monclock_message);
+                actor->stored_moves += actor_minimum_value(actor);
             }
-            actor = phase_actor_list;
+            actor = phase_creature_list;
         } else {
             actor = actor->next;
         }

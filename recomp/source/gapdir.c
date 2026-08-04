@@ -1,9 +1,25 @@
-/* Unnamed randomized direction selector recovered from MAJIK.EXE. */
+/* Direction pick away from a target, recovered from MAJIK.EXE (MAJIK+0x4BE1). */
 
+/* Creature record view; only its square matters here. */
 struct gapdir_actor {
-    char unused_00[43];
-    unsigned char row;
-    unsigned char column;
+    struct gapdir_actor far *next;
+    struct gapdir_actor far *previous;
+    void far *effects;               /* +0x08 */
+    unsigned int flags_word;         /* +0x0c */
+    unsigned int tag;                /* +0x0e */
+    void far *quarry;                /* +0x10 */
+    void far *stats;                 /* +0x14 */
+    int cleared_on_reuse[2];         /* +0x18: cleared by the pool; no reader recovered */
+    void far *slots;                 /* +0x1c */
+    void far *pending_action;        /* +0x20 */
+    int stored_moves;                /* +0x24 */
+    unsigned char variant;           /* +0x26 */
+    unsigned char kind_index;        /* +0x27 */
+    unsigned char level;             /* +0x28 */
+    unsigned char armour;            /* +0x29 */
+    unsigned char shield;            /* +0x2a */
+    unsigned char row;               /* +0x2b: the square it stands on */
+    unsigned char column;            /* +0x2c */
 };
 
 #ifndef QMAJIK_DIRECTION_TRANSLATION_UNIT
@@ -14,6 +30,12 @@ extern int far direction_from_delta(int row_delta, int column_delta);
 extern int far cell_accepts_object();
 extern int far rand(void);
 
+/* Picks the direction pointing from the target toward the actor (that
+   is, directly away from the target). While the square one step that
+   way refuses the record, rerolls up to sixteen times -- the reroll
+   spins until its odd d9-doubled draw lands on five, so every retry
+   yields direction 5. Answers the direction, or 0 after sixteen
+   failures. */
 int choose_unnamed_direction(struct gapdir_actor far *actor,
                              struct gapdir_actor far *target)
 {

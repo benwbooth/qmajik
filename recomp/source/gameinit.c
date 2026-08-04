@@ -5,13 +5,14 @@
 /*
  * Initialized globals at offsets 10..35 of the original D40570 data group.
  * Keeping these fields together preserves Turbo C's original declaration
- * order: the view dimensions are followed by the column-direction table.
+ * order: the chosen rubble glyph and the view dimensions are followed by
+ * the column-direction table (the row table opens nd000a).
  */
 struct gameinit_data_prefix {
-    int maximum_map_extent;
-    int view_width;
-    int view_height;
-    int direction_columns[10];
+    int chosen_rubble_glyph;     /* 0x4057A: 250 = 0xFA, the default rubble glyph */
+    int view_width;              /* 0x4057C: columns the view shows */
+    int view_height;             /* 0x4057E: rows the view shows */
+    int direction_columns[10];   /* 0x40580: per-direction column steps */
 };
 
 struct gameinit_data_prefix gameinit_data_prefix = {
@@ -28,7 +29,8 @@ struct gameinit_data_prefix gameinit_data_prefix = {
 #include "ND000A.C"
 #define QMAJIK_ND000_ADDRESS(offset) ((unsigned char near *)&nd000a + (offset) - 36)
 
-/* Historical external names recovered from the linked call/data targets. */
+/* Historical external names recovered from the linked call/data targets;
+   the fragment manifests still reference them, so the aliases stay. */
 #define allocate_game_storage farmalloc
 #define gameinit_out_of_memory reset_and_select_mode_one
 #define initialize_game_buffer clear_bytes
@@ -49,15 +51,17 @@ struct gameinit_data_prefix gameinit_data_prefix = {
 #define update_world_level run_phase_turns
 #define finish_world_level advance_calendar_clock
 
+/* One 8-byte grid entry: three list-table indexes and the terrain word. */
 struct gameinit_cell {
-    unsigned object_group;
-    unsigned actor_group;
-    unsigned field_group;
-    int kind;
+    unsigned floor_list;
+    unsigned creature_list;
+    unsigned record_list;
+    int terrain;
 };
 
 typedef struct gameinit_cell gameinit_map_row[50];
 
+/* One terrain cell: the drawn glyph and its change/seen flags. */
 struct gameinit_display_cell {
     unsigned char glyph;
     unsigned char flags;
@@ -65,21 +69,26 @@ struct gameinit_display_cell {
 
 typedef struct gameinit_display_cell gameinit_display_row[50];
 
+/* View of the nd002 list-table region at image 0x40AC0: the three
+   tables the grid entries index (recomp/NAMING-catalog.md section 9). */
 struct gameinit_pool_state {
-    char unused_0000[0xa];
-    void far * far *object_groups;
-    void far * far *actor_groups;
-    void far * far *record_groups;
+    unsigned char nd002_head[10];    /* 0x40AC0: bytes ahead of the tables */
+    void far * far *floor_lists;     /* 0x40ACA: 300 slots */
+    void far * far *creature_lists;  /* 0x40ACE: 65 slots */
+    void far * far *record_lists;    /* 0x40AD2: 1000 slots */
 };
 
+/* View of nd003a reaching the kind name slots at image 0x44D1A:
+   forty-byte name blocks for kinds 9..0x28. */
 struct gameinit_buffer_state {
-    char unused_0000[0x423a];
-    void far *buffers[40];
+    unsigned char factory_tables[0x423a];  /* item-factory data below the slots */
+    void far *name_slots[40];
 };
 
+/* View reaching the presentation context's video class at 0x522B1. */
 struct gameinit_option_state {
-    char unused_0000[0x971];
-    int enabled;
+    unsigned char display_setup[0x971];    /* the display setup block */
+    int video_class;                       /* 0 CGA mono, 1 EGA/VGA, 2 CGA colour */
 };
 
 extern unsigned char actor_detach_error;
@@ -133,106 +142,115 @@ extern int update_world_level();
 extern int finish_world_level();
 
 #ifdef QMAJIK_NATIVE_DATA_C041
-#define gameinit_width (*(int near *)QMAJIK_ND000_ADDRESS(12))
-#define gameinit_height (*(int near *)QMAJIK_ND000_ADDRESS(14))
-#define gameinit_active (*(int near *)QMAJIK_ND000_ADDRESS(108))
-#define gameinit_value_00fe (*(int near *)QMAJIK_ND000_ADDRESS(254))
-#define gameinit_map (*(gameinit_map_row far * near *)QMAJIK_ND000_ADDRESS(264))
-#define gameinit_display_mode (*(int near *)QMAJIK_ND000_ADDRESS(284))
-#define gameinit_level (*(int near *)QMAJIK_ND000_ADDRESS(286))
-#define gameinit_start_level (*(int near *)QMAJIK_ND000_ADDRESS(288))
-#define gameinit_value_0123 (*(int near *)QMAJIK_ND000_ADDRESS(291))
-#define gameinit_value_0125 (*(int near *)QMAJIK_ND000_ADDRESS(293))
-#define gameinit_value_0127 (*(int near *)QMAJIK_ND000_ADDRESS(295))
-#define gameinit_value_0131 (*(long near *)QMAJIK_ND000_ADDRESS(305))
-#define gameinit_value_0135 (*(long near *)QMAJIK_ND000_ADDRESS(309))
-#define gameinit_value_0139 (*(int near *)QMAJIK_ND000_ADDRESS(313))
-#define gameinit_display (*(gameinit_display_row far * near *)QMAJIK_ND000_ADDRESS(315))
-#define gameinit_value_013f (*(long near *)QMAJIK_ND000_ADDRESS(319))
-#define gameinit_current_actor (*(long near *)QMAJIK_ND000_ADDRESS(323))
+#define gameinit_view_columns (*(int near *)QMAJIK_ND000_ADDRESS(12))
+#define gameinit_view_rows (*(int near *)QMAJIK_ND000_ADDRESS(14))
+#define gameinit_map_showing (*(int near *)QMAJIK_ND000_ADDRESS(108))
+#define gameinit_spare_event_count (*(int near *)QMAJIK_ND000_ADDRESS(254))
+#define gameinit_grid (*(gameinit_map_row far * near *)QMAJIK_ND000_ADDRESS(264))
+#define gameinit_scroll_margin (*(int near *)QMAJIK_ND000_ADDRESS(284))
+#define gameinit_game_clock (*(int near *)QMAJIK_ND000_ADDRESS(286))
+#define gameinit_dungeon_level (*(int near *)QMAJIK_ND000_ADDRESS(288))
+#define gameinit_spare_event_offset (*(int near *)QMAJIK_ND000_ADDRESS(291))
+#define gameinit_spare_event_segment (*(int near *)QMAJIK_ND000_ADDRESS(293))
+#define gameinit_untraced_word (*(int near *)QMAJIK_ND000_ADDRESS(295))
+#define gameinit_event_queue (*(long near *)QMAJIK_ND000_ADDRESS(305))
+#define gameinit_active_actor (*(long near *)QMAJIK_ND000_ADDRESS(309))
+#define gameinit_message_line (*(int near *)QMAJIK_ND000_ADDRESS(313))
+#define gameinit_terrain (*(gameinit_display_row far * near *)QMAJIK_ND000_ADDRESS(315))
+#define gameinit_creature_list (*(long near *)QMAJIK_ND000_ADDRESS(319))
+#define gameinit_hero (*(long near *)QMAJIK_ND000_ADDRESS(323))
 #else
-int gameinit_width;
-int gameinit_height;
-int gameinit_active;
-int gameinit_value_00fe;
-gameinit_map_row far *gameinit_map;
-int gameinit_display_mode;
-int gameinit_level;
-int gameinit_start_level;
-int gameinit_value_0123;
-int gameinit_value_0125;
-int gameinit_value_0127;
-long gameinit_value_0131;
-long gameinit_value_0135;
-int gameinit_value_0139;
-gameinit_display_row far *gameinit_display;
-long gameinit_value_013f;
-long gameinit_current_actor;
+int gameinit_view_columns;        /* 0x4057C */
+int gameinit_view_rows;           /* 0x4057E */
+int gameinit_map_showing;         /* 0x405DC: zero while the view is off screen */
+int gameinit_spare_event_count;   /* 0x4066E */
+gameinit_map_row far *gameinit_grid;      /* 0x40678: the 100x50 grid */
+int gameinit_scroll_margin;       /* 0x4068C: view edge margin */
+int gameinit_game_clock;          /* 0x4068E: the turn counter */
+int gameinit_dungeon_level;       /* 0x40690: fixed 75 */
+int gameinit_spare_event_offset;  /* 0x40693: spare-event list head, low word */
+int gameinit_spare_event_segment; /* 0x40695: spare-event list head, high word */
+int gameinit_untraced_word;       /* 0x40697: cleared once here; no reader recovered */
+long gameinit_event_queue;        /* 0x406A1 */
+long gameinit_active_actor;       /* 0x406A5 */
+int gameinit_message_line;        /* 0x406A9 */
+gameinit_display_row far *gameinit_terrain;  /* 0x406AB */
+long gameinit_creature_list;      /* 0x406AF: live-creature list head */
+long gameinit_hero;               /* 0x406B3 */
 #endif
 
+/* Program entry: allocates the grid, the terrain grid, the three list
+   tables, and the kind name slots; clears every pool counter and list
+   head; brings up graphics and the title; then builds level 75 and
+   spins the game loop -- events due this tick, the phase turns, the
+   calendar. */
 void main(void)
 {
     int update_result;
     register int row;
     register int column;
 
-    gameinit_map = (gameinit_map_row far *)allocate_game_storage(40000L);
-    if (gameinit_map == 0)
+    /* 100 x 50 grid of 8-byte entries. */
+    gameinit_grid = (gameinit_map_row far *)allocate_game_storage(40000L);
+    if (gameinit_grid == 0)
         gameinit_out_of_memory();
 
     for (row = 0; row < 100; row++) {
         for (column = 0; column < 50; column++) {
-            gameinit_map[row][column].actor_group = 0;
-            gameinit_map[row][column].object_group = 0;
-            gameinit_map[row][column].field_group = 0;
-            gameinit_map[row][column].kind = 0;
+            gameinit_grid[row][column].creature_list = 0;
+            gameinit_grid[row][column].floor_list = 0;
+            gameinit_grid[row][column].record_list = 0;
+            gameinit_grid[row][column].terrain = 0;
         }
     }
 
-    gameinit_display =
+    /* 100 x 50 terrain cells of glyph + flags. */
+    gameinit_terrain =
         (gameinit_display_row far *)allocate_game_storage(10000L);
-    if (gameinit_display == 0)
+    if (gameinit_terrain == 0)
         gameinit_out_of_memory();
 
     for (row = 0; row < 100; row++) {
         for (column = 0; column < 50; column++) {
-            gameinit_display[row][column].glyph = 0x20;
-            gameinit_display[row][column].flags = 0;
+            gameinit_terrain[row][column].glyph = 0x20;
+            gameinit_terrain[row][column].flags = 0;
         }
     }
 
-    gameinit_pools.object_groups =
+    /* The three list tables: 300 floor, 65 creature, 1000 record slots. */
+    gameinit_pools.floor_lists =
         (void far * far *)allocate_game_storage(1200L);
-    if (gameinit_pools.object_groups == 0)
+    if (gameinit_pools.floor_lists == 0)
         gameinit_out_of_memory();
     for (row = 0; row < 300; row++)
-        gameinit_pools.object_groups[row] = 0;
+        gameinit_pools.floor_lists[row] = 0;
 
-    gameinit_pools.actor_groups =
+    gameinit_pools.creature_lists =
         (void far * far *)allocate_game_storage(260L);
-    if (gameinit_pools.actor_groups == 0)
+    if (gameinit_pools.creature_lists == 0)
         gameinit_out_of_memory();
     for (row = 0; row < 65; row++)
-        gameinit_pools.actor_groups[row] = 0;
+        gameinit_pools.creature_lists[row] = 0;
 
-    gameinit_pools.record_groups =
+    gameinit_pools.record_lists =
         (void far * far *)allocate_game_storage(4000L);
-    if (gameinit_pools.record_groups == 0)
+    if (gameinit_pools.record_lists == 0)
         gameinit_out_of_memory();
     for (row = 0; row < 1000; row++)
-        gameinit_pools.record_groups[row] = 0;
+        gameinit_pools.record_lists[row] = 0;
 
+    /* Forty-byte name blocks for item kinds 9..0x28. */
     for (row = 9; row < 40; row++) {
-        gameinit_buffers.buffers[row] = allocate_game_storage(40L);
-        initialize_game_buffer(gameinit_buffers.buffers[row], 40);
+        gameinit_buffers.name_slots[row] = allocate_game_storage(40L);
+        initialize_game_buffer(gameinit_buffers.name_slots[row], 40);
     }
 
     initialize_graphics_runtime(1);
-    gameinit_value_0127 = 0;
+    gameinit_untraced_word = 0;
     common_free_count = 0;
     record_24_free_count = 0;
     large_record_free_count = 0;
-    gameinit_value_00fe = 0;
+    gameinit_spare_event_count = 0;
     recycle_count = 0;
     pooled_node_count = 0;
     released_large_count = 0;
@@ -246,41 +264,47 @@ void main(void)
     pooled_node_head = 0L;
     released_large_head = 0L;
     saved_bundle_count = 0;
-    gameinit_value_0125 = 0;
-    gameinit_value_0123 = 0;
-    gameinit_value_0131 = 0L;
-    gameinit_value_013f = 0L;
-    gameinit_current_actor = 0L;
-    gameinit_width = 0x10;
-    gameinit_height = 0x18;
-    gameinit_display_mode = 4;
+    gameinit_spare_event_segment = 0;
+    gameinit_spare_event_offset = 0;
+    gameinit_event_queue = 0L;
+    gameinit_creature_list = 0L;
+    gameinit_hero = 0L;
+    gameinit_view_columns = 0x10;
+    gameinit_view_rows = 0x18;
+    gameinit_scroll_margin = 4;
 
     initialize_terminal_state();
     initialize_world_tables();
-    apply_runtime_mode(query_runtime_mode(0, 0));
+    apply_runtime_mode(query_runtime_mode(0, 0));   /* srand(time(NULL)) */
     initialize_local_runtime();
     initialize_terminal_resources();
     initialize_terminal_devices();
 
-    gameinit_level = 0;
-    gameinit_value_0139 = 0;
-    gameinit_start_level = 0x4b;
-    gameinit_active = 0;
-    if (gameinit_options.enabled == 1) {
+    gameinit_game_clock = 0;
+    gameinit_message_line = 0;
+    gameinit_dungeon_level = 0x4b;
+    gameinit_map_showing = 0;
+    /* On EGA/VGA (video class 1) in graphics modes 1 or 2, pick a blue
+       background before the title. */
+    if (gameinit_options.video_class == 1) {
         if (query_option_state() == 1 || query_option_state() == 2)
             apply_option_state(9);
     }
     initialize_external_world();
     apply_option_state(0);
-    configure_initial_level(gameinit_start_level, 0);
+    /* initialize_level ignores the pushed arguments. */
+    configure_initial_level(gameinit_dungeon_level, 0);
+    /* Schedule handler 0xb1 five thousand ticks out (the argument list
+       reproduces the original push sequence; create_event_record reads
+       seven parameters). */
     create_initial_world(0, 0, 0, 0, 0, 0, 0, 5000, 0xb1, 0);
-    gameinit_active = 1;
+    gameinit_map_showing = 1;
 
     for (;;) {
-        process_world_level(gameinit_level);
-        update_result = update_world_level(gameinit_level);
-        gameinit_level++;
-        finish_world_level(gameinit_level);
+        process_world_level(gameinit_game_clock);
+        update_result = update_world_level(gameinit_game_clock);
+        gameinit_game_clock++;
+        finish_world_level(gameinit_game_clock);
     }
 }
 
@@ -339,11 +363,11 @@ unsigned char c041b_data_anchor[2] = {0x65, 0x31};
 #define QMAJIK_ND000_ADDRESS(offset) ((unsigned char near *)c041b_data_anchor + (offset) - 1148)
 
 struct list_record;
-struct record_words;
+struct prepared_record;
 struct view_record;
 struct event_record;
 extern void far *find_record_by_key_8();
-extern struct record_words far *create_at_head_8();
+extern struct prepared_record far *create_at_head_8();
 extern struct event_record far *allocate_event_record();
 extern int prepend_link();
 extern int record_is_in_view(struct view_record far *record);
@@ -410,6 +434,6 @@ unsigned char chainall_data_anchor[2] = {0x00, 0x00};
 /* Final contiguous default-frame C041D module run. */
 
 #include "input.c"
-#define action_owner walk_action_owner
+#define effect_holder walk_effect_holder
 #include "actwalk.c"
-#undef action_owner
+#undef effect_holder

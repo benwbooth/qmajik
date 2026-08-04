@@ -1,17 +1,35 @@
-/* Direction-sensitive scrolling-view adjustment recovered from MAJIK.EXE. */
+/* Direction-sensitive scrolling-view adjustment recovered from MAJIK.EXE (MAJIK+0x570A). */
 
+/* One 8-byte grid entry; only the creature-list slot is read here. */
 struct viewport_cell {
-    char unused_00[2];
-    unsigned int definition_group;
-    char unused_04[4];
+    unsigned int floor_list;
+    unsigned int creature_list;
+    unsigned int record_list;
+    unsigned int terrain;
 };
 
 typedef struct viewport_cell viewport_row_cells[50];
 
-struct viewport_definition {
-    char unused_00[0x2b];
-    unsigned char row;
-    unsigned char column;
+/* Creature record view; only its square matters here. */
+struct viewport_actor {
+    struct viewport_actor far *next;
+    struct viewport_actor far *previous;
+    void far *effects;               /* +0x08 */
+    unsigned int flags_word;         /* +0x0c */
+    unsigned int tag;                /* +0x0e */
+    void far *quarry;                /* +0x10 */
+    void far *stats;                 /* +0x14 */
+    int cleared_on_reuse[2];         /* +0x18: cleared by the pool; no reader recovered */
+    void far *slots;                 /* +0x1c */
+    void far *pending_action;        /* +0x20 */
+    int stored_moves;                /* +0x24 */
+    unsigned char variant;           /* +0x26 */
+    unsigned char kind_index;        /* +0x27 */
+    unsigned char level;             /* +0x28 */
+    unsigned char armour;            /* +0x29 */
+    unsigned char shield;            /* +0x2a */
+    unsigned char row;               /* +0x2b: the square it stands on */
+    unsigned char column;            /* +0x2c */
 };
 
 #ifdef QMAJIK_NATIVE_DATA_C041
@@ -23,23 +41,32 @@ struct viewport_definition {
 #define previous_viewport_row (*(int near *)QMAJIK_ND000_ADDRESS(297))
 #define previous_viewport_column (*(int near *)QMAJIK_ND000_ADDRESS(299))
 #else
-int viewport_column_span;
-int viewport_row_span;
-viewport_row_cells far *viewport_cells;
-int viewport_row;
-int viewport_column;
-int previous_viewport_row;
-int previous_viewport_column;
+int viewport_column_span;        /* 0x4057C: columns the view shows (16) */
+int viewport_row_span;           /* 0x4057E: rows the view shows (24) */
+viewport_row_cells far *viewport_cells;  /* 0x40678: the 100x50 grid */
+int viewport_row;                /* 0x40684: first map row the view shows */
+int viewport_column;             /* 0x40686: first map column the view shows */
+int previous_viewport_row;       /* 0x40699: last-drawn view corner */
+int previous_viewport_column;    /* 0x4069B */
 #endif
 
-extern struct viewport_definition far * far *actor_groups_anchor;
+/* The creature-list table at image 0x40ACE (a public in ND002A.C). */
+extern struct viewport_actor far * far *actor_groups_anchor;
 #ifdef QMAJIK_VIEW_TRANSLATION_UNIT
+/* leaves.c's clamp_panel_row caps at 34 (50 - 16 columns) and
+   clamp_panel_column at 76 (100 - 24 rows): the names are swapped
+   there, so the aliases straighten them. */
 #define clamp_viewport_column clamp_panel_row
 #define clamp_viewport_row clamp_panel_column
 #else
 extern int clamp_viewport_column(int column);
 extern int clamp_viewport_row(int row);
 #endif
+/* MAJIK+0x570A: after the creature at (row, column) moves with the given
+   arrow-key code, scrolls the view when it stands within `margin`
+   squares of the edge it is moving toward, or recentres outright when
+   it left the view. Answers 1 when the view was redrawn. The style
+   argument is never read. */
 int adjust_scrolling_view(int row, int column, register int direction,
                           register int margin, unsigned char style)
 {
@@ -47,13 +74,13 @@ int adjust_scrolling_view(int row, int column, register int direction,
     int column_far_edge;
     int row_far_edge;
     int row_near_edge;
-    struct viewport_definition far *definition;
+    struct viewport_actor far *creature;
 
-    definition = actor_groups_anchor[
-        viewport_cells[row][column].definition_group];
-    if (record_is_in_view(definition) == 0) {
-        viewport_row = definition->row - 12;
-        viewport_column = definition->column - 8;
+    creature = actor_groups_anchor[
+        viewport_cells[row][column].creature_list];
+    if (record_is_in_view(creature) == 0) {
+        viewport_row = creature->row - 12;
+        viewport_column = creature->column - 8;
         viewport_column = clamp_viewport_column(viewport_column);
         viewport_row = clamp_viewport_row(viewport_row);
         goto redraw;

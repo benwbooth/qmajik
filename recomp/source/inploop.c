@@ -11,23 +11,26 @@ typedef unsigned char byte;
     (*(byte far *)((char far *)(pointer) + (offset)))
 #define WORD_AT(pointer, offset) \
     (*(int far *)((char far *)(pointer) + (offset)))
-#define input_cell_width \
+/* Square pixel steps from the presentation context (0x522CB/0x522E3). */
+#define input_step_across \
     (*(int far *)((unsigned char far *)&display_mode + 26U))
-#define input_cell_height \
+#define input_step_down \
     (*(int far *)((unsigned char far *)&display_mode + 50U))
+/* Cursor-blink spin counts in the display setup block (0x51950/0x51952). */
 #define first_cursor_delay \
     (*(int far *)((unsigned char far *)&display_mode - 2401U))
 #define second_cursor_delay \
     (*(int far *)((unsigned char far *)&display_mode - 2399U))
 
 extern int random_below(int limit);
-extern int actor_minimum_value();
+extern int actor_minimum_value();     /* the creature's pace/speed */
 extern int write_message_line(char far *message);
 extern unsigned read_key_code(void);
 extern void clear_message_area(void);
 extern void draw_six_line_panel(void);
 extern void draw_time(void);
 #ifdef QMAJIK_VIEW_TRANSLATION_UNIT
+/* actor_is_animating really asks whether the hero is on screen. */
 #define actor_is_animating(actor)                                      \
     record_is_in_view((struct view_record far *)(actor))
 #define animate_targeting adjust_scrolling_view
@@ -37,8 +40,10 @@ extern void animate_targeting(int row, int column, int key, int mode, byte style
 #endif
 extern void refresh_actor_view_edges();
 extern unsigned bioskey(int mode);
-extern int prepare_direction(char far *actor, int record_present);
+extern int prepare_direction(char far *actor, int scrambled);
 #ifdef QMAJIK_VIEW_TRANSLATION_UNIT
+/* leaves.c's clamp_panel_column caps a view row at 76 and
+   clamp_panel_row a view column at 34 (the names there are swapped). */
 #define clamp_view_x clamp_panel_column
 #define clamp_view_y clamp_panel_row
 #define redraw_view redraw_map_viewport
@@ -87,54 +92,61 @@ extern void help_screen(void);
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_C041
-#define cursor_width (*(int near *)QMAJIK_ND000_ADDRESS(272))
-#define cursor_height (*(int near *)QMAJIK_ND000_ADDRESS(274))
-#define current_view_x (*(int near *)QMAJIK_ND000_ADDRESS(276))
-#define current_view_y (*(int near *)QMAJIK_ND000_ADDRESS(278))
-#define cursor_style (*(int near *)QMAJIK_ND000_ADDRESS(284))
+#define input_wipe_offset (*(int near *)QMAJIK_ND000_ADDRESS(272))
+#define input_wipe_segment (*(int near *)QMAJIK_ND000_ADDRESS(274))
+#define input_view_top (*(int near *)QMAJIK_ND000_ADDRESS(276))
+#define input_view_left (*(int near *)QMAJIK_ND000_ADDRESS(278))
+#define input_scroll_margin (*(int near *)QMAJIK_ND000_ADDRESS(284))
 #define map_cells (*(char far * near *)QMAJIK_ND000_ADDRESS(315))
-#define current_cell_text (*(char near *)QMAJIK_ND000_ADDRESS(96))
+#define input_glyph_char (*(char near *)QMAJIK_ND000_ADDRESS(96))
 #define quit_question ((char near *)QMAJIK_ND000_ADDRESS(1063))
-#define invalid_command ((char near *)QMAJIK_ND000_ADDRESS(1085))
-#define item_prompt ((char near *)QMAJIK_ND000_ADDRESS(1081))
-#define confirm_message_a ((char near *)QMAJIK_ND000_ADDRESS(1000))
-#define confirm_message_b ((char near *)QMAJIK_ND000_ADDRESS(1024))
-#define unknown_command ((char near *)QMAJIK_ND000_ADDRESS(1110))
+#define broken_stairs_message ((char near *)QMAJIK_ND000_ADDRESS(1085))
+#define run_prompt ((char near *)QMAJIK_ND000_ADDRESS(1081))
+#define overspeed_message ((char near *)QMAJIK_ND000_ADDRESS(1000))
+#define die_or_wait_question ((char near *)QMAJIK_ND000_ADDRESS(1024))
+#define help_hint_message ((char near *)QMAJIK_ND000_ADDRESS(1110))
 #else
-int cursor_width;
-int cursor_height;
-int current_view_x;
-int current_view_y;
-int cursor_style;
-char far *map_cells;
-char current_cell_text;
+int input_wipe_offset;      /* 0x40680: the wipe-image far pointer, */
+int input_wipe_segment;     /*   pushed word-wise as putimage's image */
+int input_view_top;         /* 0x40684: first map row the view shows */
+int input_view_left;        /* 0x40686: first map column shown */
+int input_scroll_margin;    /* 0x4068C: view edge margin */
+char far *map_cells;        /* 0x406AB: the glyph/flags terrain grid */
+char input_glyph_char;      /* 0x405D0: one-character glyph draw string */
 
 char quit_question[] = "Really Quit?(y/n)";
-char invalid_command[] = "these stairs are broken!";
-char item_prompt[] = "run";
-char confirm_message_a[] = "your speed is over 27!!";
-char confirm_message_b[] = "die or wait out infinity?...die? (y/n)";
-char unknown_command[] = "? for help";
+char broken_stairs_message[] = "these stairs are broken!";
+char run_prompt[] = "run";
+char overspeed_message[] = "your speed is over 27!!";
+char die_or_wait_question[] = "die or wait out infinity?...die? (y/n)";
+char help_hint_message[] = "? for help";
 #endif
 
+/* The player's turn (MAJIK+0x5E06): warns and offers death past speed
+   27, blinks the hero's cursor between keys, then dispatches one
+   command. Arrow keys step (keypad directions; scrambled to a random
+   step by a kind-0x89 effect on the hero's chain); digits pan the view;
+   Ins recentres on the hero; Del and '.' rest; 'r' starts a directed
+   run (a kind-0x1a, tag-0x414 effect). Loops until a command spends the
+   turn. */
 int player_input_loop(char far *actor)
 {
-    long action;
+    long run_effect;
     int key;
-    int selected;
-    int record_present;
+    int run_direction;
+    int movement_scrambled;
     int scratch;
-    register int completed;
+    register int turn_spent;
     register int acted;
 
-    record_present = 0;
+    movement_scrambled = 0;
     acted = 0;
     if (random_below(0x14) < 8 &&
         (scratch = actor_minimum_value(actor)) > 0x1b) {
         scratch = 0;
         while (scratch != 'y' && scratch != 'n') {
-            write_message_line(confirm_message_a);
-            write_message_line(confirm_message_b);
+            write_message_line(overspeed_message);
+            write_message_line(die_or_wait_question);
             scratch = read_key_code();
         }
         if (scratch == 'y')
@@ -142,36 +154,40 @@ int player_input_loop(char far *actor)
     }
 
     draw_time();
+    /* A kind-0x89 effect on the hero's own chain (+0x08) scrambles
+       every directed step. */
     if (find_record_by_key_8(*(long far *)((char far *)actor + 8), 0x89) != 0)
-        record_present = 1;
+        movement_scrambled = 1;
     if (actor_is_animating(actor) == 0)
         animate_targeting(BYTE_AT(actor, 0x2b), BYTE_AT(actor, 0x2c),
-                          0, cursor_style, BYTE_AT(actor, 0x2e));
+                          0, input_scroll_margin, BYTE_AT(actor, 0x2e));
     refresh_actor_view_edges(actor);
     moveto(
-        (BYTE_AT(actor, 0x2b) - current_view_x + 1) * input_cell_width,
-        (BYTE_AT(actor, 0x2c) - current_view_y + 1) * input_cell_height);
+        (BYTE_AT(actor, 0x2b) - input_view_top + 1) * input_step_across,
+        (BYTE_AT(actor, 0x2c) - input_view_left + 1) * input_step_down);
 
     do {
-        completed = 0;
+        turn_spent = 0;
         if (actor_is_animating(actor) != 0) {
+            /* Blink the hero while no key is waiting: wipe the square,
+               spin, redraw its glyph, spin again. */
             while (bioskey(1) == 0) {
                 moveto(
-                    (BYTE_AT(actor, 0x2b) - current_view_x + 1) * input_cell_width,
-                    (BYTE_AT(actor, 0x2c) - current_view_y + 1) * input_cell_height);
+                    (BYTE_AT(actor, 0x2b) - input_view_top + 1) * input_step_across,
+                    (BYTE_AT(actor, 0x2c) - input_view_left + 1) * input_step_down);
                 putimage(
-                    (BYTE_AT(actor, 0x2b) - current_view_x + 1) * input_cell_width,
-                    (BYTE_AT(actor, 0x2c) - current_view_y + 1) * input_cell_height,
-                    cursor_width, cursor_height, 0);
+                    (BYTE_AT(actor, 0x2b) - input_view_top + 1) * input_step_across,
+                    (BYTE_AT(actor, 0x2c) - input_view_left + 1) * input_step_down,
+                    input_wipe_offset, input_wipe_segment, 0);
                 for (scratch = 0; scratch < first_cursor_delay; ++scratch)
                     ;
                 moveto(
-                    (BYTE_AT(actor, 0x2b) - current_view_x + 1) * input_cell_width,
-                    (BYTE_AT(actor, 0x2c) - current_view_y + 1) * input_cell_height);
-                if ((current_cell_text = *(char far *)(
+                    (BYTE_AT(actor, 0x2b) - input_view_top + 1) * input_step_across,
+                    (BYTE_AT(actor, 0x2c) - input_view_left + 1) * input_step_down);
+                if ((input_glyph_char = *(char far *)(
                          map_cells + (unsigned)BYTE_AT(actor, 0x2b) * 100U +
                          (unsigned)BYTE_AT(actor, 0x2c) * 2U)) != ' ')
-                    draw_game_text(0, &current_cell_text);
+                    draw_game_text(0, &input_glyph_char);
                 for (scratch = 0; scratch < second_cursor_delay; ++scratch)
                     ;
             }
@@ -187,117 +203,121 @@ int player_input_loop(char far *actor)
             }
             if (key == 'y')
                 draw_six_line_panel();
-            completed = 0;
+            turn_spent = 0;
             goto command_done;
-        case 'n': completed = action_n(actor); goto command_done;
-        case 'p': completed = action_p(actor); goto interacted;
-        case 't': completed = action_t(actor); goto interacted;
-        case 'R': completed = action_r_upper(actor); goto interacted;
-        case 'E': completed = action_e_upper(actor); goto interacted;
-        case 'B': completed = action_b(actor); goto interacted;
-        case 'k': completed = action_k(actor); goto interacted;
-        case 'j': completed = action_j(actor); goto interacted;
-        case 'I': completed = action_i_upper(actor); goto interacted;
-        case 'w': completed = action_w(actor); goto interacted;
-        case 'W': completed = action_w_upper(actor); goto command_done;
-        case 'T': completed = action_t_upper(actor); goto interacted;
-        case 'Y': completed = action_y_upper(actor); goto command_done;
-        case 'z': completed = action_z(actor); goto interacted;
-        case 'o': completed = action_o(actor); goto interacted;
-        case 'q': completed = action_q(actor); goto interacted;
+        case 'n': turn_spent = action_n(actor); goto command_done;
+        case 'p': turn_spent = action_p(actor); goto interacted;
+        case 't': turn_spent = action_t(actor); goto interacted;
+        case 'R': turn_spent = action_r_upper(actor); goto interacted;
+        case 'E': turn_spent = action_e_upper(actor); goto interacted;
+        case 'B': turn_spent = action_b(actor); goto interacted;
+        case 'k': turn_spent = action_k(actor); goto interacted;
+        case 'j': turn_spent = action_j(actor); goto interacted;
+        case 'I': turn_spent = action_i_upper(actor); goto interacted;
+        case 'w': turn_spent = action_w(actor); goto interacted;
+        case 'W': turn_spent = action_w_upper(actor); goto command_done;
+        case 'T': turn_spent = action_t_upper(actor); goto interacted;
+        case 'Y': turn_spent = action_y_upper(actor); goto command_done;
+        case 'z': turn_spent = action_z(actor); goto interacted;
+        case 'o': turn_spent = action_o(actor); goto interacted;
+        case 'q': turn_spent = action_q(actor); goto interacted;
         case 'i': action_i(actor); goto command_done;
-        case 'P': completed = action_p_upper(actor); goto command_done;
+        case 'P': turn_spent = action_p_upper(actor); goto command_done;
         case 'r':
-            write_message_line(item_prompt);
-            selected = choose_actor_direction(actor);
-            if (selected == 0)
+            write_message_line(run_prompt);
+            run_direction = choose_actor_direction(actor);
+            if (run_direction == 0)
                 goto command_done;
-            action = create_at_head_8(actor, 0x1a, 0, selected, 0x414, 0x69);
-            update_actor_directed_walk(actor, action);
+            run_effect = create_at_head_8(actor, 0x1a, 0, run_direction, 0x414, 0x69);
+            update_actor_directed_walk(actor, run_effect);
             goto action_completed;
-        case 'c': completed = action_c(actor); goto interacted;
-        case 'C': completed = action_c_upper(actor); goto interacted;
-        case 's': completed = action_s(actor); goto interacted;
-        case 'x': completed = action_x(actor); goto command_done;
+        case 'c': turn_spent = action_c(actor); goto interacted;
+        case 'C': turn_spent = action_c_upper(actor); goto interacted;
+        case 's': turn_spent = action_s(actor); goto interacted;
+        case 'x': turn_spent = action_x(actor); goto command_done;
         case 'S': action_s_upper(actor); goto command_done;
         case 'O': action_o_upper(); goto command_done;
-        case 'g': completed = action_g(actor); goto interacted;
+        case 'g': turn_spent = action_g(actor); goto interacted;
         case 'e': action_e(actor); goto command_done;
-        case 'd': completed = action_d(actor); goto interacted;
-        case 'D': completed = action_d_upper(actor); goto interacted;
+        case 'd': turn_spent = action_d(actor); goto interacted;
+        case 'D': turn_spent = action_d_upper(actor); goto interacted;
 interacted:
             acted = 1;
             goto command_done;
-        case 'H': completed = action_h(actor); goto command_done;
-        case 0x147: if (prepare_direction(actor, record_present)) goto action_completed;
+        case 'H': turn_spent = action_h(actor); goto command_done;
+        /* Arrow/keypad steps: Home, End, PgUp, PgDn, Left, Right, Up,
+           Down onto keypad directions 7/1/9/3/4/6/8/2. */
+        case 0x147: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
                     object_attempt_step(actor, 7); goto action_completed;
-        case 0x14f: if (prepare_direction(actor, record_present)) goto action_completed;
+        case 0x14f: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
                     object_attempt_step(actor, 1); goto action_completed;
-        case 0x149: if (prepare_direction(actor, record_present)) goto action_completed;
+        case 0x149: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
                     object_attempt_step(actor, 9); goto action_completed;
-        case 0x151: if (prepare_direction(actor, record_present)) goto action_completed;
+        case 0x151: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
                     object_attempt_step(actor, 3); goto action_completed;
-        case 0x14b: if (prepare_direction(actor, record_present)) goto action_completed;
+        case 0x14b: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
                     object_attempt_step(actor, 4); goto action_completed;
-        case 0x14d: if (prepare_direction(actor, record_present)) goto action_completed;
+        case 0x14d: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
                     object_attempt_step(actor, 6); goto action_completed;
-        case 0x148: if (prepare_direction(actor, record_present)) goto action_completed;
+        case 0x148: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
                     object_attempt_step(actor, 8); goto action_completed;
-        case 0x150: if (prepare_direction(actor, record_present)) goto action_completed;
+        case 0x150: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
                     object_attempt_step(actor, 2); goto action_completed;
+        /* Digits pan the view (rows by ten, columns by five) without
+           spending the turn. */
         case '7':
-            current_view_x = current_view_x + -10;
+            input_view_top = input_view_top + -10;
             goto pan_up;
         case '1':
-            current_view_x = current_view_x + -10;
+            input_view_top = input_view_top + -10;
             goto pan_down;
         case '9':
-            current_view_x = current_view_x + 10;
+            input_view_top = input_view_top + 10;
 pan_up:
-            current_view_x = clamp_view_x(current_view_x);
+            input_view_top = clamp_view_x(input_view_top);
         case '8':
-            current_view_y = current_view_y + -5;
+            input_view_left = input_view_left + -5;
             goto clamp_y;
         case '3':
-            current_view_x = current_view_x + 10;
+            input_view_top = input_view_top + 10;
 pan_down:
-            current_view_x = clamp_view_x(current_view_x);
+            input_view_top = clamp_view_x(input_view_top);
         case '2':
-            current_view_y = current_view_y + 5;
+            input_view_left = input_view_left + 5;
             goto clamp_y;
         case '4':
-            current_view_x = current_view_x + -10;
+            input_view_top = input_view_top + -10;
             goto clamp_x;
         case '6':
-            current_view_x = current_view_x + 10;
+            input_view_top = input_view_top + 10;
 clamp_x:
-            current_view_x = clamp_view_x(current_view_x);
+            input_view_top = clamp_view_x(input_view_top);
             goto redraw;
-        case 0x2e:
+        case 0x2e:   /* '.' rest */
             update_actor_rest(actor);
             acted = 1;
             goto action_completed;
         case '<':
-            completed = 0;
-            write_message_line(invalid_command);
+            turn_spent = 0;
+            write_message_line(broken_stairs_message);
             goto command_done;
         case '>':
-            write_message_line(invalid_command);
-            completed = 0;
+            write_message_line(broken_stairs_message);
+            turn_spent = 0;
             goto command_done;
-        case 0x153:
+        case 0x153:  /* Del: rest */
             update_actor_rest(actor);
 action_completed:
-            completed = 1;
+            turn_spent = 1;
             goto command_done;
-        case 0x152:
-            current_view_x = BYTE_AT(actor, 0x2b) - 12;
-            current_view_x = clamp_view_x(current_view_x);
-            current_view_y = BYTE_AT(actor, 0x2c) - 8;
+        case 0x152:  /* Ins: recentre the view on the hero */
+            input_view_top = BYTE_AT(actor, 0x2b) - 12;
+            input_view_top = clamp_view_x(input_view_top);
+            input_view_left = BYTE_AT(actor, 0x2c) - 8;
 clamp_y:
-            current_view_y = clamp_view_y(current_view_y);
+            input_view_left = clamp_view_y(input_view_left);
 redraw:
-            redraw_view(current_view_x, current_view_y, 0);
+            redraw_view(input_view_top, input_view_left, 0);
             goto command_done;
         case '?':
             help_screen();
@@ -305,7 +325,7 @@ redraw:
         case 0x1b:
             break;
         default:
-            write_message_line(unknown_command);
+            write_message_line(help_hint_message);
             break;
         }
         goto command_done;
@@ -317,7 +337,7 @@ command_done:
             key == 0x14b || key == 0x14d || key == 0x148 || key == 0x150 ||
             key == 0x14 || key == 0x2e)
             animate_targeting(BYTE_AT(actor, 0x2b), BYTE_AT(actor, 0x2c),
-                              key, cursor_style, BYTE_AT(actor, 0x2e));
-    } while (completed != 1);
+                              key, input_scroll_margin, BYTE_AT(actor, 0x2e));
+    } while (turn_spent != 1);
     return 0;
 }
