@@ -1,47 +1,73 @@
 #include "gstate.h"
-/* Escalating combat effect and reinforcement recovered from MAJIK.EXE. */
+/* Escalating pit-trap damage and reinforcement recovered from MAJIK.EXE. */
 
+/* Creature stats block (28 bytes at creature+0x14, see recomp/NAMING.md). */
 struct combat_stats {
-    char unused_00[7];
-    unsigned char resistance;
-    char unused_08[8];
-    int health;
+    unsigned char stat_copy[6];           /* +0x00 working copies of the six stats */
+    unsigned char first_base_stat;        /* +0x06 first of the six base stats */
+    unsigned char resistance;             /* +0x07 second base stat — the avoidance roll's base */
+    unsigned char later_base_stats[4];    /* +0x08 remaining base stats */
+    unsigned char to_hit_stat;            /* +0x0c the seventh stat (to-hit) */
+    unsigned char damage_stat;            /* +0x0d the eighth stat (damage) */
+    int maximum_health;                   /* +0x0e maximum hit points */
+    int health;                           /* +0x10 current hit points */
 };
 
+/* Creature record (49 bytes, see recomp/NAMING.md). */
 struct combat_actor {
-    struct combat_actor far *next;
-    struct combat_actor far *previous;
-    void far *records;
-    char unused_0c[4];
-    struct combat_actor far *target;
-    struct combat_stats far *stats;
-    char unused_18[0x0c];
-    int turn;
-    char unused_26[5];
-    unsigned char row;
-    unsigned char column;
-    unsigned char flags;
-    char unused_2e[2];
-    unsigned char state_flags;
+    struct combat_actor far *next;        /* +0x00 chain link */
+    struct combat_actor far *previous;    /* +0x04 backward link */
+    void far *records;                    /* +0x08 the creature's effect chain */
+    struct combat_actor far *owner;       /* +0x0c */
+    struct combat_actor far *target;      /* +0x10 what it has fixed on */
+    struct combat_stats far *stats;       /* +0x14 stats block */
+    void far *inventory;                  /* +0x18 carried-item list */
+    void far *slots;                      /* +0x1c equipment-slot pointers */
+    char before_turn[4];                  /* +0x20 cleared on reuse; no reader found */
+    int turn;                             /* +0x24 next-turn credit the scheduler compares */
+    unsigned char variant;                /* +0x26 variant template index */
+    unsigned char kind_index;             /* +0x27 creature-kind index */
+    unsigned char level;                  /* +0x28 */
+    unsigned char armour;                 /* +0x29 */
+    unsigned char shield;                 /* +0x2a */
+    unsigned char row;                    /* +0x2b the square it stands on */
+    unsigned char column;                 /* +0x2c */
+    unsigned char state_flags;            /* +0x2d */
+    unsigned char glyph;                  /* +0x2e display code */
+    unsigned char temperament;            /* +0x2f chase-ladder rank */
+    unsigned char modes;                  /* +0x30 second flags byte; 0x40 = held (event 0x96 clears it) */
 };
 
+/* The triggering effect record; only its magnitude is read. */
 struct combat_source {
-    char unused_00[0x12];
-    int amount;
+    void far *next;                       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    unsigned int kind;                    /* +0x08 effect kind */
+    unsigned int handler;                 /* +0x0a handler table index */
+    unsigned int flags;                   /* +0x0c attach flags */
+    unsigned int tag;                     /* +0x0e second identifier */
+    unsigned int strength;                /* +0x10 */
+    int amount;                           /* +0x12 magnitude */
 };
 
+/* Grid entry (8 bytes per map square); only the floor list is used. */
 struct combat_cell {
-    unsigned int definition;
-    char unused_02[6];
+    unsigned int floor_list;              /* +0x00 floor-list table index */
+    int creature;                         /* +0x02 creature-list table index */
+    int record_list;                      /* +0x04 record-list table index */
+    int terrain;                          /* +0x06 the position's kind word */
 };
 
-struct combat_definition {
-    char unused_00[8];
-    int damage;
+/* The trap record lying on the square; its level word sets the damage. */
+struct combat_floor_record {
+    void far *next;                       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    int damage;                           /* +0x08 the record's level word — the trap's strength */
 };
 
+/* Record handed to apply_combat_record, opaque here. */
 struct combat_record {
-    char unused_00[4];
+    char opaque[4];
 };
 
 typedef struct combat_cell combat_row[50];
@@ -49,13 +75,13 @@ typedef struct combat_cell combat_row[50];
 extern unsigned char actor_detach_error;
 #define combat_map \
     (*(combat_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
-#define combat_turn (*(int far *)(QMAJIK_GAME_DATA_BASE + 286U))
+#define combat_clock (*(int far *)(QMAJIK_GAME_DATA_BASE + 286U))
 #define combat_actor_head \
     (*(struct combat_actor far * far *)(QMAJIK_GAME_DATA_BASE + 319U))
-#define current_actor \
+#define hero \
     (*(struct combat_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
-#define combat_definitions \
-    (*(struct combat_definition far * far * far *)&actor_detach_error)
+#define combat_floor_heads \
+    (*(struct combat_floor_record far * far * far *)&actor_detach_error)
 
 #ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
 extern void apply_combat_record(struct combat_actor far *actor,
@@ -71,12 +97,18 @@ char combat_followup_message[] = "the spikes were poisoned!";
 char combat_heavy_message[] = "a boulder falls on your head!";
 char combat_reinforcement_message[] = "the trapkeeper arrives!";
 
+/* Resolve a pit trap: an avoidance roll (percentile plus the source's
+   amount against the 0x41e-boosted second base stat) may skip it all;
+   otherwise the trap record's level word deals escalating harm — the
+   fall, spikes past 5, a stun (kind 0x801f) past 10, poison past 15, a
+   boulder past 20 — and past 25 a trapkeeper spawns beside the victim,
+   fixed on the hero and linked into the creature list. */
 int apply_escalating_combat_effect(struct combat_actor far *actor,
                                    struct combat_source far *source)
 {
     struct combat_actor far *cursor;
     struct combat_actor far *new_actor;
-    struct combat_definition far *definition;
+    struct combat_floor_record far *trap;
     struct combat_record far *record;
     int far *row_pointer;
     int far *column_pointer;
@@ -90,9 +122,9 @@ int apply_escalating_combat_effect(struct combat_actor far *actor,
         return 0;
     }
 
-    definition = combat_definitions[
-        combat_map[actor->row][actor->column].definition];
-    damage = definition->damage;
+    trap = combat_floor_heads[
+        combat_map[actor->row][actor->column].floor_list];
+    damage = trap->damage;
     play_sound_effect(6);
     write_message_line(combat_initial_message);
     actor->stats->health -= damage;
@@ -102,7 +134,7 @@ int apply_escalating_combat_effect(struct combat_actor far *actor,
         return 0;
     }
 
-    actor->state_flags |= 0x40;
+    actor->modes |= 0x40;
     create_event_record(0, actor, 0, 0, 0, 0,
                         damage * 30, 0x96, 0x40);
 
@@ -153,9 +185,9 @@ int apply_escalating_combat_effect(struct combat_actor far *actor,
                                         -1, -1, damage);
     }
 
-    new_actor->target = current_actor;
+    new_actor->target = hero;
     select_record_mode(new_actor, 1);
-    new_actor->turn = combat_turn + 1;
+    new_actor->turn = combat_clock + 1;
     find_open_position(row_pointer, column_pointer);
     place_cell_payload(*row_pointer, *column_pointer, new_actor);
 
@@ -169,8 +201,8 @@ int apply_escalating_combat_effect(struct combat_actor far *actor,
     return 0;
 }
 
-#undef combat_definitions
-#undef current_actor
+#undef combat_floor_heads
+#undef hero
 #undef combat_actor_head
-#undef combat_turn
+#undef combat_clock
 #undef combat_map

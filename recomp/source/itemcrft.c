@@ -1,47 +1,78 @@
-/* Menu-driven item crafting/attachment action recovered from MAJIK.EXE. */
+/* Menu-driven spell weaving onto a gem recovered from MAJIK.EXE. */
 
+/* Record used both as an item (gem/book) and as a spell record. */
 struct craft_item {
-    struct craft_item far *next;
-    struct craft_item far *previous;
-    int kind;
-    char unused_0a[2];
-    unsigned int link_flags;
-    char unused_0e[2];
-    unsigned int flags;
-    unsigned char subtype;
-    unsigned char group;
-    struct craft_item far *contents;
+    struct craft_item far *next;          /* +0x00 chain link */
+    struct craft_item far *previous;      /* +0x04 backward link */
+    int kind;                             /* +0x08 kind word; 0x8000 marks a master-variant spell */
+    unsigned int handler;                 /* +0x0a handler table index */
+    unsigned int link_flags;              /* +0x0c attach flags; bit 0 chains grouped records */
+    unsigned int tag;                     /* +0x0e second identifier */
+    unsigned int flags;                   /* +0x10 item flags; 0x20 = gem already woven */
+    unsigned char subtype;                /* +0x12 kind within the class table */
+    unsigned char group;                  /* +0x13 which class table */
+    struct craft_item far *contents;      /* +0x14 the chain hanging beneath it */
 };
 
+/* The two hand slots out of the sixteen equipment-slot pointers. */
 struct craft_equipment {
     struct craft_item far *first;
     struct craft_item far *second;
 };
 
+/* Creature record head; slots and level are used. */
 struct craft_source_actor {
-    char unused_00[0x1c];
-    struct craft_equipment far *equipment;
-    char unused_20[8];
-    unsigned char crafting_value;
+    void far *next;                       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    void far *effects;                    /* +0x08 the creature's effect chain */
+    void far *owner;                      /* +0x0c */
+    void far *quarry;                     /* +0x10 what it has fixed on */
+    void far *stats;                      /* +0x14 the 28-byte stats block */
+    void far *inventory;                  /* +0x18 carried-item list */
+    struct craft_equipment far *equipment;/* +0x1c equipment-slot pointers */
+    char before_stored_moves[4];          /* +0x20 cleared on reuse; no reader found */
+    int stored_moves;                     /* +0x24 banked turn credit */
+    unsigned char variant;                /* +0x26 variant template index */
+    unsigned char kind_index;             /* +0x27 creature-kind index */
+    unsigned char level;                  /* +0x28 creature level — the weave strength's base */
 };
 
+/* The triggering effect record; its magnitude sets the attempt count. */
 struct craft_action {
-    char unused_00[0x12];
-    int attempts;
+    void far *next;                       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    unsigned int record_kind;             /* +0x08 effect kind */
+    unsigned int handler;                 /* +0x0a handler table index */
+    unsigned int link_flags;              /* +0x0c attach flags */
+    unsigned int tag;                     /* +0x0e second identifier */
+    unsigned int strength;                /* +0x10 */
+    int attempts;                         /* +0x12 magnitude */
 };
 
+/* Kind entry (11 bytes) inside a class table. */
 struct craft_definition {
-    char unused_00[5];
-    char far *marker;
-    char unused_09[2];
+    unsigned char glyph;                  /* +0x00 the kind's ground glyph */
+    char far *name;                       /* +0x01 the kind's name */
+    char far *variants;                   /* +0x05 the kind's variant table — the gem identity test */
+    unsigned int rank_flags;              /* +0x09 */
 };
 
+/* Master variant table entry (33 bytes, table at image 0x4CA50). */
 struct craft_item_definition {
-    char unused_00[5];
-    char far *name;
-    char unused_09[4];
-    int attachment_value;
-    char unused_0f[18];
+    char before_glyph[4];                 /* +0x00 leading bytes, unread here */
+    unsigned char glyph;                  /* +0x04 display glyph */
+    char far *name;                       /* +0x05 the spell's name */
+    unsigned int flags;                   /* +0x09 behaviour flags */
+    unsigned int strength;                /* +0x0b */
+    int attachment_value;                 /* +0x0d handler number stored into woven records */
+    unsigned int map_object_handler;      /* +0x0f run while lying on the map */
+    unsigned int actor_handler;           /* +0x11 run while on a creature */
+    unsigned int direct_handler;          /* +0x13 always run */
+    unsigned int record_kind;             /* +0x15 effect kind it creates */
+    unsigned int clear_mask;              /* +0x17 state bits its expiry clears */
+    unsigned int duration_scale;          /* +0x19 */
+    char far *description;                /* +0x1b condition text */
+    unsigned int record_handler;          /* +0x1f handler stored into created records */
 };
 
 extern unsigned char type_data_tail;
@@ -49,7 +80,7 @@ extern unsigned char nd003a;
 extern unsigned char far nd005;
 #define craft_definition_groups \
     ((struct craft_definition far * far * far)(&nd003a + 16765U))
-#define craft_tool_marker ((char far *)(&nd003a + 12816U))
+#define craft_gem_variants ((char far *)(&nd003a + 12816U))
 #define craft_item_definitions \
     ((struct craft_item_definition far *)(&type_data_tail - 4257U))
 #define craft_menu_count (*(int far *)(&nd005 + 3780))
@@ -83,6 +114,15 @@ extern struct craft_item far *select_menu_list_record(char far *prompt,
 extern struct craft_item far *select_actor_from_menu(char far *prompt,
                                                      int silent);
 
+/* Weave spells onto a gem held in hand: pick the gem (its kind's
+   variant table must be the gem table, and it must not be woven
+   already, flag 0x20), then for attempts/5+1 rounds pick a spellbook,
+   a page, and a master-variant spell whose craft_kind_types class is
+   nonzero.  Class 1 spells attach a tag-0x3ec/handler-0x6e record plus
+   a tag-0x3eb/handler-0x7b one; class 2 a tag-0x417 record with the
+   definition's own handler — magnitude is half the actor's level.
+   Each round risks shattering the gem; the gem's 0x3ec effects run on
+   the way out. */
 int craft_item_attachment(struct craft_source_actor far *actor,
                           struct craft_action far *action)
 {
@@ -104,7 +144,7 @@ int craft_item_attachment(struct craft_source_actor far *actor,
     owner = actor->equipment->first;
     if (owner != 0) {
         if ((craft_definition_groups[owner->group] +
-             owner->subtype)->marker == craft_tool_marker) {
+             owner->subtype)->variants == craft_gem_variants) {
             add_text_list_entry(owner, 0, 0);
             tool = owner;
         }
@@ -113,7 +153,7 @@ int craft_item_attachment(struct craft_source_actor far *actor,
     owner = actor->equipment->second;
     if (owner != 0) {
         if ((craft_definition_groups[owner->group] +
-             owner->subtype)->marker == craft_tool_marker) {
+             owner->subtype)->variants == craft_gem_variants) {
             add_text_list_entry(owner, 0, 0);
             tool = owner;
         }
@@ -194,7 +234,7 @@ int craft_item_attachment(struct craft_source_actor far *actor,
             return 1;
         }
 
-        scale = actor->crafting_value / 2;
+        scale = actor->level / 2;
         switch (craft_kind_types[record->kind & 0x7fff]) {
         case 1:
             attachment = (void far *)create_word_record(
@@ -233,5 +273,5 @@ craft_attempt_done:
 
 #undef craft_menu_count
 #undef craft_item_definitions
-#undef craft_tool_marker
+#undef craft_gem_variants
 #undef craft_definition_groups

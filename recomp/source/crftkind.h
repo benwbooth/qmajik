@@ -1,3 +1,5 @@
+/* Weaving class per master-variant spell (0 = not weavable, 1 = paired
+   0x3ec/0x3eb records, 2 = single 0x417 record), recovered from MAJIK.EXE. */
 #ifndef QMAJIK_CRAFT_KIND_DATA
 #define QMAJIK_CRAFT_KIND_DATA
 

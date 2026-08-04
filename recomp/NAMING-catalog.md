@@ -143,7 +143,8 @@ Address conventions: 0x4_0AD2-style values are flat load-image offsets
 - 0x4_06A1 EVENT_QUEUE / HOLDERS.
 - 0x4_06A9 MESSAGE_LINE — which message line is next.
 - 0x4_06AB SCREEN_POINTER / TERRAIN_TABLE.
-- 0x4_06AF CREATURES_ALIVE.
+- 0x4_06A5 ACTING_CREATURE — far pointer to the creature whose turn is being taken (DGROUP+0x135; distinct from the hero pointer) [src itemall].
+- 0x4_06AF CREATURES_ALIVE — walked as the head of the creature chain in applydef/effapply/combatfx [src], so it is a list head, not a count.
 - 0x4_06B3 HERO / PLAYER — the hero, "a pointer the game keeps in one place" (far pointer; low word 0x4_06B3, high 0x4_06B5).
 - 0x4_09F0 MORE_PROMPT_BLOCK (+0x97 MORE_PROMPT; same address as CORRIDOR_DIRECTIONS).
 - 0x4_0A04 LAST_WIDTH — how wide the last printed line came out.

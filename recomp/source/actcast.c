@@ -1,50 +1,81 @@
 #include "gstate.h"
 /* Actor-to-actor effect casting and damage resolution recovered from MAJIK.EXE. */
 
+/* Effect record, chain link only. */
 struct cast_record {
     struct cast_record far *next;
 };
 
+/* Creature stats block (28 bytes at creature+0x14, see recomp/NAMING.md). */
 struct cast_statistics {
-    char unused_00[0x0d];
-    unsigned char power;
-    int maximum_health;
-    int health;
-    char unused_12[9];
-    unsigned char resistance;
+    unsigned char stat_copy[6];           /* +0x00 working copies of the six stats */
+    unsigned char stats_base[6];          /* +0x06 the six base stats */
+    unsigned char to_hit_stat;            /* +0x0c the seventh stat (to-hit) */
+    unsigned char power;                  /* +0x0d the eighth stat — base the 0x409 damage boosts add to */
+    int maximum_health;                   /* +0x0e maximum hit points */
+    int health;                           /* +0x10 current hit points */
+    unsigned char morale;                 /* +0x12 */
+    unsigned char mana;                   /* +0x13 the panel's Mana line */
+    long experience;                      /* +0x14 */
+    unsigned char pace_now;               /* +0x18 working pace */
+    unsigned char pace;                   /* +0x19 pace trait */
+    unsigned char stealth;                /* +0x1a stealth trait */
+    unsigned char resistance;             /* +0x1b armour base — what the 0x40a boosts add to */
 };
 
+/* Creature record (49 bytes minus the trailing display bytes). */
 struct cast_actor {
-    struct cast_actor far *next;
-    struct cast_actor far *previous;
-    struct cast_record far *records;
-    struct cast_actor far *owner;
-    struct cast_actor far *target;
-    struct cast_statistics far *statistics;
-    char unused_18[0x0c];
-    int turn;
-    char unused_26[5];
-    unsigned char row;
-    unsigned char column;
-    unsigned char flags;
+    struct cast_actor far *next;          /* +0x00 chain link */
+    struct cast_actor far *previous;      /* +0x04 backward link */
+    struct cast_record far *records;      /* +0x08 the creature's effect chain */
+    struct cast_actor far *owner;         /* +0x0c */
+    struct cast_actor far *target;        /* +0x10 what it has fixed on */
+    struct cast_statistics far *statistics; /* +0x14 stats block */
+    void far *inventory;                  /* +0x18 carried-item list */
+    void far *slots;                      /* +0x1c equipment-slot pointers */
+    char before_turn[4];                  /* +0x20 cleared on reuse; no reader found */
+    int turn;                             /* +0x24 next-turn credit the scheduler compares */
+    unsigned char variant;                /* +0x26 variant template index */
+    unsigned char kind_index;             /* +0x27 creature-kind index */
+    unsigned char level;                  /* +0x28 */
+    unsigned char armour;                 /* +0x29 */
+    unsigned char shield;                 /* +0x2a */
+    unsigned char row;                    /* +0x2b */
+    unsigned char column;                 /* +0x2c */
+    unsigned char state_flags;            /* +0x2d 0x02 asleep, 0x20 hidden, 0x40 sees hidden, 0x80 gone */
 };
 
+/* The effect record being cast; its kind word indexes the definitions. */
 struct cast_source {
-    char unused_00[8];
-    unsigned int definition;
+    void far *next;                       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    unsigned int definition;              /* +0x08 kind word; low 15 bits index the master variant table */
 };
 
+/* Master variant table entry (33 bytes, table at image 0x4CA50). */
 struct cast_definition {
-    char unused_00[5];
-    char far *name;
-    char unused_09[0x18];
+    char before_glyph[4];                 /* +0x00 leading bytes, unread here */
+    unsigned char glyph;                  /* +0x04 display glyph */
+    char far *name;                       /* +0x05 the spell's name */
+    unsigned int flags;                   /* +0x09 behaviour flags */
+    unsigned int strength;                /* +0x0b */
+    unsigned int handler;                 /* +0x0d handler number */
+    unsigned int map_object_handler;      /* +0x0f run while lying on the map */
+    unsigned int actor_handler;           /* +0x11 run while on a creature */
+    unsigned int direct_handler;          /* +0x13 always run */
+    unsigned int record_kind;             /* +0x15 effect kind it creates */
+    unsigned int clear_mask;              /* +0x17 state bits its expiry clears */
+    unsigned int duration_scale;          /* +0x19 */
+    char far *description;                /* +0x1b condition text */
+    unsigned int record_handler;          /* +0x1f handler stored into created records */
 };
 
+/* Game-state block view (DGROUP, flat 0x40570). */
 struct cast_shared_state {
-    char unused_0000[0x11e];
-    int turn;
-    char unused_0120[0x23];
-    struct cast_actor far *player_actor;
+    char before_clock[0x11e];             /* view metrics, direction tables, pointers — unread here */
+    int game_clock;                       /* +0x11e the turn counter */
+    char before_hero[0x23];               /* dungeon level, view corners, queues — unread here */
+    struct cast_actor far *player_actor;  /* +0x143 the hero pointer */
 };
 
 #ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
@@ -82,6 +113,13 @@ static char cast_other_target[] = " the ";
 static char cast_interrupted_text[] = "the spellcast is interrupted";
 static char cast_no_hits_text[] = "no hits!";
 
+/* Resolve one creature casting a spell at its target: confused casters
+   (kind-0x89 record) step randomly instead; on a hit the target wakes,
+   damage rolls off the caster's power plus 0x409 boosts, then shield,
+   kind-0x1d resistance (tripled for non-heroes, capped at 90%) and
+   armour-based 0x40a resistance whittle it down.  Messages are shown
+   only when the hero can see the caster.  The caster pays turn credit
+   scaled by its attack tier; a target below zero hits is destroyed. */
 int resolve_actor_cast(struct cast_actor far *actor,
                        struct cast_source far *source)
 {
@@ -110,8 +148,8 @@ int resolve_actor_cast(struct cast_actor far *actor,
     if ((record = find_record_by_key_8(target->records, 0x1a)) != 0)
         remove_actor_effect_chain(target, record);
 
-    if ((result = actor->flags & 0x20) == 0 ||
-        (result != 0 && (target->flags & 0x40) != 0)) {
+    if ((result = actor->state_flags & 0x20) == 0 ||
+        (result != 0 && (target->state_flags & 0x40) != 0)) {
         strcpy(cast_message_buffer, cast_actor_prefix);
         strcat(cast_message_buffer, describe_related_owner(actor));
         strcat(cast_message_buffer, cast_actor_suffix);
@@ -120,14 +158,14 @@ int resolve_actor_cast(struct cast_actor far *actor,
     }
 
     damage = 0;
-    if ((target->flags & 0x80) != 0)
+    if ((target->state_flags & 0x80) != 0)
         return 1;
 
     if (resolve_actor_attack(actor, target) != 0) {
         play_sound_effect(1);
-        if ((target->flags & 4) != 0 || (target->flags & 2) != 0) {
+        if ((target->state_flags & 4) != 0 || (target->state_flags & 2) != 0) {
             select_record_mode(target, 1);
-            target->turn = cast_shared.turn + 1;
+            target->turn = cast_shared.game_clock + 1;
             interrupted = 1;
         }
         strcat(

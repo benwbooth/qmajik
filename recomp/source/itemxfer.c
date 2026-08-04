@@ -1,39 +1,64 @@
-/* Menu-driven intrusive item transfer recovered from MAJIK.EXE. */
+/* Menu-driven spell transcription between spellbooks recovered from MAJIK.EXE. */
 
+/* Spell record inside a page's contents chain. */
 struct transfer_item {
-    struct transfer_item far *next;
-    struct transfer_item far *previous;
-    int kind;
-    char unused_0a[0x0a];
-    struct transfer_item far *contents;
+    struct transfer_item far *next;       /* +0x00 chain link */
+    struct transfer_item far *previous;   /* +0x04 backward link */
+    int kind;                             /* +0x08 kind word; 0x8000 marks a master-variant spell */
+    unsigned int handler;                 /* +0x0a handler table index */
+    unsigned int flags;                   /* +0x0c attach flags */
+    unsigned int tag;                     /* +0x0e second identifier */
+    unsigned int strength;                /* +0x10 */
+    unsigned int magnitude;               /* +0x12 */
+    struct transfer_item far *contents;   /* +0x14 the chain hanging beneath it */
 };
 
+/* Mixed view: the acting creature (variant/kind index), the chosen
+   books (item flags), and the pages (contents chain) all pass through
+   this shape. */
 struct transfer_actor {
-    struct transfer_actor far *next;
-    char unused_04[0x0c];
-    unsigned int flags;
-    char unused_12[2];
-    struct transfer_item far *items;
-    char unused_18[0x0e];
-    unsigned char subtype;
-    unsigned char category;
+    struct transfer_actor far *next;      /* +0x00 chain link */
+    char before_flags[0x0c];              /* backward link and item head fields — unread here */
+    unsigned int flags;                   /* +0x10 item flags; 0x40/0x80 mark the readable book classes */
+    char before_items[2];                 /* +0x12 kind/class bytes — unread here */
+    struct transfer_item far *items;      /* +0x14 the contents chain (a book's pages, a page's spells) */
+    char before_variant[0x0e];            /* +0x18 creature middle — unread here */
+    unsigned char variant;                /* +0x26 creature variant */
+    unsigned char kind_index;             /* +0x27 creature-kind index */
 };
 
+/* Creature template (50 bytes); only the traits word is read. */
 struct transfer_definition {
-    char unused_00[0x2e];
-    unsigned int flags;
-    char unused_30[2];
+    char before_traits[0x2e];             /* numbers, dice, stats, grants — unread here */
+    unsigned int traits;                  /* +0x2e trait bits; bit 8 selects which book class reads */
+    unsigned int template_flags;          /* +0x30 */
 };
 
+/* Bestiary kind-pointer entry (12 bytes, table at nd004+0x3144). */
 struct transfer_definition_group {
-    struct transfer_definition far *definitions;
-    char unused_04[8];
+    struct transfer_definition far *definitions; /* +0x00 the kind's variant templates */
+    int variant_count;                    /* +0x04 how many templates */
+    char after_count[6];                  /* +0x06 unread here */
 };
 
+/* Master variant table entry (33 bytes); only the depth byte is read. */
 struct transfer_item_definition {
-    char unused_00[2];
-    unsigned char depth;
-    char unused_03[0x1e];
+    char before_depth[2];                 /* +0x00 unread here */
+    unsigned char depth;                  /* +0x02 books stepped past before inserting */
+    unsigned char divisor;                /* +0x03 spread divisor used elsewhere */
+    unsigned char glyph;                  /* +0x04 display glyph */
+    char far *name;                       /* +0x05 the spell's name */
+    unsigned int flags;                   /* +0x09 behaviour flags */
+    unsigned int strength;                /* +0x0b */
+    unsigned int handler;                 /* +0x0d handler number */
+    unsigned int map_object_handler;      /* +0x0f run while lying on the map */
+    unsigned int actor_handler;           /* +0x11 run while on a creature */
+    unsigned int direct_handler;          /* +0x13 always run */
+    unsigned int record_kind;             /* +0x15 effect kind it creates */
+    unsigned int clear_mask;              /* +0x17 state bits its expiry clears */
+    unsigned int duration_scale;          /* +0x19 */
+    char far *description;                /* +0x1b condition text */
+    unsigned int record_handler;          /* +0x1f handler stored into created records */
 };
 
 extern unsigned char nd004;
@@ -72,6 +97,12 @@ char transfer_same_target[] = "cannot copy a spell onto itself";
 char transfer_complete[] = "spell transcribed";
 char transfer_duplicate_kind[] = "cannot copy spell onto itself";
 
+/* Transcribe a spell between spellbooks: the actor's kind template
+   (trait bit 8) decides which book class it can read (item flag 0x40
+   or 0x80); pick a source book, a page, and a master-variant spell,
+   then a distinct target book — stepping past the spell's depth worth
+   of books — and splice the spell into the target's pages in ascending
+   kind order, refusing duplicates. */
 int transfer_selected_item(struct transfer_actor far *actor,
                            struct transfer_item far *item)
 {
@@ -83,8 +114,8 @@ int transfer_selected_item(struct transfer_actor far *actor,
     register int index;
     register int count;
 
-    definition = transfer_definition_groups[actor->category].definitions;
-    definition += actor->subtype;
+    definition = transfer_definition_groups[actor->kind_index].definitions;
+    definition += actor->variant;
     clear_screen_entries();
     chosen = select_special_item(actor);
     if (transfer_menu_count == 0) {
@@ -97,7 +128,7 @@ int transfer_selected_item(struct transfer_actor far *actor,
         write_message_line(transfer_no_owner);
         return 0;
     }
-    if ((definition->flags & 8) != 0) {
+    if ((definition->traits & 8) != 0) {
         if ((chosen->flags & 0x40) == 0) {
             write_message_line(transfer_bad_target);
             return 0;
@@ -148,7 +179,7 @@ int transfer_selected_item(struct transfer_actor far *actor,
         write_message_line(transfer_no_owner);
         return 0;
     }
-    if ((definition->flags & 8) != 0) {
+    if ((definition->traits & 8) != 0) {
         if ((target->flags & 0x40) == 0) {
             write_message_line(transfer_bad_target);
             return 0;

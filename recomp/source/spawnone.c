@@ -1,31 +1,51 @@
 #include "gstate.h"
 /* Random single-record map spawning recovered from MAJIK.EXE. */
 
+/* Pool record, opaque here. */
 struct generated_record {
-    char unused;
+    char opaque;
 };
 
+/* Master variant table entry (33 bytes); only the divisor is read. */
 struct effect_variant {
-    char unused_00[3];
-    unsigned char divisor;
-    char unused_04[29];
+    char before_divisor[3];               /* +0x00 leading bytes, unread here */
+    unsigned char divisor;                /* +0x03 spread divisor for the bounded area */
+    unsigned char glyph;                  /* +0x04 display glyph */
+    char far *name;                       /* +0x05 the definition's name */
+    unsigned int flags;                   /* +0x09 behaviour flags */
+    unsigned int strength;                /* +0x0b */
+    unsigned int handler;                 /* +0x0d handler number */
+    unsigned int map_object_handler;      /* +0x0f run while lying on the map */
+    unsigned int actor_handler;           /* +0x11 run while on a creature */
+    unsigned int direct_handler;          /* +0x13 always run */
+    unsigned int record_kind;             /* +0x15 effect kind it creates */
+    unsigned int clear_mask;              /* +0x17 state bits its expiry clears */
+    unsigned int duration_scale;          /* +0x19 */
+    char far *description;                /* +0x1b condition text */
+    unsigned int record_handler;          /* +0x1f handler stored into created records */
 };
 
+/* Grid entry (8 bytes per map square); only the terrain word is used. */
 struct map_cell {
-    char unused_00[6];
-    int kind;
+    int floor_list;                       /* +0x00 floor-list table index */
+    int creature;                         /* +0x02 creature-list table index */
+    int record_list;                      /* +0x04 record-list table index */
+    int kind;                             /* +0x06 the position's terrain word; 2 = open floor */
 };
 
 typedef struct map_cell map_row[50];
 
+/* Game-state block view (DGROUP, flat 0x40570). */
 struct shared_map_state_record {
-    char unused_0000[0x108];
-    map_row far *map_cells;
-    char unused_010c[8];
-    int view_row;
-    int view_column;
-    char unused_0118[8];
-    int room_value;
+    char before_cells[0x108];             /* view metrics, tables, pointers — unread here */
+    map_row far *map_cells;               /* +0x108 the grid pointer */
+    char before_wipe[4];                  /* +0x10c unread here */
+    void far *wipe_image;                 /* +0x110 the blank-square image */
+    int view_row;                         /* +0x114 top map row the view shows */
+    int view_column;                      /* +0x116 left map column the view shows */
+    char before_clock[6];                 /* +0x118 unread here */
+    int game_clock;                       /* +0x11e the turn counter */
+    int room_value;                       /* +0x120 the dungeon level word ("DunLev") */
 };
 
 extern unsigned char type_data_tail;
@@ -34,6 +54,10 @@ extern unsigned char type_data_tail;
 #define effect_variants ((struct effect_variant far *)(&type_data_tail - 4257U))
 extern int random_below(int limit);
 
+/* Spawn one area record on a random open square of the visible screen:
+   pick kind 0x803e (4 in 10), else 0x803d (6 in 10 of the rest), else
+   0x803f, with magnitude level/4+1, spread it over an area scaled down
+   by the variant's divisor, then free the template record. */
 int spawn_random_single_record(void)
 {
     int scaled_value;

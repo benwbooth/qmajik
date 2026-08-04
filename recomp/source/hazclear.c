@@ -1,28 +1,44 @@
 #include "gstate.h"
 /* Hazard-record neutralization and cell redraw recovered from MAJIK.EXE. */
 
+/* Item record on the square's floor list. */
 struct hazard_record {
-    struct hazard_record far *next;
-    char unused_04[0x0e];
-    unsigned char subtype;
-    unsigned char category;
-    void far *records;
+    struct hazard_record far *next;       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    int level;                            /* +0x08 clamped item level */
+    unsigned char quality;                /* +0x0a */
+    unsigned char appearance;             /* +0x0b */
+    unsigned char grade;                  /* +0x0c */
+    unsigned char row;                    /* +0x0d */
+    unsigned char column;                 /* +0x0e */
+    unsigned char variant;                /* +0x0f */
+    unsigned int flags;                   /* +0x10 item flags */
+    unsigned char subtype;                /* +0x12 kind within the class table */
+    unsigned char category;               /* +0x13 which class table */
+    void far *records;                    /* +0x14 the item's effect chain */
 };
 
+/* Kind entry (11 bytes) inside a class table; only the glyph is read. */
 struct hazard_definition {
-    unsigned char glyph;
-    char unused_01[10];
+    unsigned char glyph;                  /* +0x00 the kind's ground glyph */
+    char far *name;                       /* +0x01 the kind's name */
+    void far *variants;                   /* +0x05 the kind's variant table */
+    unsigned int rank_flags;              /* +0x09 */
 };
 
+/* Grid entry (8 bytes per map square); only the floor list is used. */
 struct hazard_cell {
-    int list_index;
-    char unused_02[6];
+    int list_index;                       /* +0x00 floor-list table index */
+    int creature;                         /* +0x02 creature-list table index */
+    int record_list;                      /* +0x04 record-list table index */
+    int terrain;                          /* +0x06 the position's kind word */
 };
 
 struct hazard_row {
     struct hazard_cell cells[50];
 };
 
+/* Screen/terrain grid cell: glyph plus change/seen bits. */
 struct hazard_display_cell {
     unsigned char glyph;
     unsigned char flags;
@@ -32,28 +48,36 @@ struct hazard_display_row {
     struct hazard_display_cell cells[50];
 };
 
+/* Game-state block view (DGROUP, flat 0x40570). */
 struct hazard_shared_state {
-    char unused_0000[0x60];
-    unsigned char output_glyph;
-    char unused_0061[0xa7];
-    struct hazard_row far *cells;
-    char unused_010c[8];
-    int view_row;
-    int view_column;
-    char unused_0118[0x23];
-    struct hazard_display_row far *display;
+    char before_output_glyph[0x60];       /* leading state words — unread here */
+    unsigned char output_glyph;           /* +0x60 the one-character string glyphs are drawn through */
+    char before_cells[0xa7];              /* messages, view metrics, tables — unread here */
+    struct hazard_row far *cells;         /* +0x108 the grid pointer */
+    char before_wipe[4];                  /* +0x10c unread here */
+    void far *wipe_image;                 /* +0x110 the blank-square image */
+    int view_row;                         /* +0x114 top map row the view shows */
+    int view_column;                      /* +0x116 left map column the view shows */
+    char before_display[0x23];            /* clock, level, view corners, queues — unread here */
+    struct hazard_display_row far *display; /* +0x13b screen/terrain grid pointer */
 };
 
+/* Kind-0x42 record; its handler word is retargeted. */
 struct hazard_kind42 {
-    char unused_00[0x0a];
-    int value;
+    void far *next;                       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    unsigned int kind;                    /* +0x08 record kind */
+    int handler;                          /* +0x0a handler table index */
 };
 
+/* Kind-0x55 (concealment) record; kind and tag are wiped. */
 struct hazard_kind55 {
-    char unused_00[8];
-    int first_value;
-    char unused_0a[4];
-    int second_value;
+    void far *next;                       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    int kind;                             /* +0x08 record kind */
+    unsigned int handler;                 /* +0x0a handler table index */
+    unsigned int flags;                   /* +0x0c attach flags */
+    int tag;                              /* +0x0e second identifier */
 };
 
 extern unsigned char actor_detach_error;
@@ -70,7 +94,13 @@ extern unsigned char display_mode;
 #define hazard_column_scale \
     (*(unsigned int far *)(&display_mode + 50U))
 
-int clear_map_hazard(int unused_first, int unused_second,
+/* Disarm the hazard on the square: find the floor record whose kind
+   glyph is '^' or that carries a kind-0x56 effect, retarget its
+   kind-0x42 record's handler to 0x79, wipe its kind-0x55 concealment
+   record, then redraw the square (immediately when in view, otherwise
+   just marked changed).  The record far pointer in the first two words
+   is unused. */
+int clear_map_hazard(int record_offset, int record_segment,
                      register int row, register int column)
 {
     struct hazard_record far *record;
@@ -82,12 +112,12 @@ int clear_map_hazard(int unused_first, int unused_second,
         if (hazard_definitions[record->category][record->subtype].glyph == '^' ||
             find_record_by_key_8(record->records, 0x56) != 0) {
             if ((found = find_record_by_key_8(record->records, 0x42)) != 0)
-                ((struct hazard_kind42 far *)found)->value = 0x79;
+                ((struct hazard_kind42 far *)found)->handler = 0x79;
 
             found = find_record_by_key_8(record->records, 0x55);
             if (found != 0) {
-                ((struct hazard_kind55 far *)found)->first_value = 0;
-                ((struct hazard_kind55 far *)found)->second_value = 0;
+                ((struct hazard_kind55 far *)found)->kind = 0;
+                ((struct hazard_kind55 far *)found)->tag = 0;
             }
 
             shared_hazard_state.display[row].cells[column].glyph =

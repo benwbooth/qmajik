@@ -1,28 +1,44 @@
 #include "gstate.h"
 /* Hidden-hazard glyph reveal recovered from MAJIK.EXE. */
 
+/* Item record on the square's floor list. */
 struct reveal_record {
-    struct reveal_record far *next;
-    char unused_04[0x0e];
-    unsigned char subtype;
-    unsigned char category;
-    void far *records;
+    struct reveal_record far *next;       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    int level;                            /* +0x08 clamped item level */
+    unsigned char quality;                /* +0x0a */
+    unsigned char appearance;             /* +0x0b */
+    unsigned char grade;                  /* +0x0c */
+    unsigned char row;                    /* +0x0d */
+    unsigned char column;                 /* +0x0e */
+    unsigned char variant;                /* +0x0f */
+    unsigned int flags;                   /* +0x10 item flags */
+    unsigned char subtype;                /* +0x12 kind within the class table */
+    unsigned char category;               /* +0x13 which class table */
+    void far *records;                    /* +0x14 the item's effect chain */
 };
 
+/* Kind entry (11 bytes) inside a class table; only the glyph is read. */
 struct reveal_definition {
-    unsigned char glyph;
-    char unused_01[10];
+    unsigned char glyph;                  /* +0x00 the kind's ground glyph */
+    char far *name;                       /* +0x01 the kind's name */
+    void far *variants;                   /* +0x05 the kind's variant table */
+    unsigned int rank_flags;              /* +0x09 */
 };
 
+/* Grid entry (8 bytes per map square); only the floor list is used. */
 struct reveal_cell {
-    int list_index;
-    char unused_02[6];
+    int list_index;                       /* +0x00 floor-list table index */
+    int creature;                         /* +0x02 creature-list table index */
+    int record_list;                      /* +0x04 record-list table index */
+    int terrain;                          /* +0x06 the position's kind word */
 };
 
 struct reveal_row {
     struct reveal_cell cells[50];
 };
 
+/* Screen/terrain grid cell: glyph plus change/seen bits. */
 struct reveal_display_cell {
     unsigned char glyph;
     unsigned char flags;
@@ -32,16 +48,18 @@ struct reveal_display_row {
     struct reveal_display_cell cells[50];
 };
 
+/* Game-state block view (DGROUP, flat 0x40570). */
 struct reveal_shared_state {
-    char unused_0000[0x60];
-    unsigned char output_glyph;
-    char unused_0061[0xa7];
-    struct reveal_row far *cells;
-    char unused_010c[8];
-    int view_row;
-    int view_column;
-    char unused_0118[0x23];
-    struct reveal_display_row far *display;
+    char before_output_glyph[0x60];       /* leading state words — unread here */
+    unsigned char output_glyph;           /* +0x60 the one-character string glyphs are drawn through */
+    char before_cells[0xa7];              /* messages, view metrics, tables — unread here */
+    struct reveal_row far *cells;         /* +0x108 the grid pointer */
+    char before_wipe[4];                  /* +0x10c unread here */
+    void far *wipe_image;                 /* +0x110 the blank-square image */
+    int view_row;                         /* +0x114 top map row the view shows */
+    int view_column;                      /* +0x116 left map column the view shows */
+    char before_display[0x23];            /* clock, level, view corners, queues — unread here */
+    struct reveal_display_row far *display; /* +0x13b screen/terrain grid pointer */
 };
 
 extern unsigned char actor_detach_error;
@@ -58,7 +76,12 @@ extern unsigned char display_mode;
 #define reveal_column_scale \
     (*(unsigned int far *)(&display_mode + 50U))
 
-int reveal_hidden_hazard(int unused_first, int unused_second,
+/* Reveal a hidden hazard on the square: find the floor record with a
+   kind-0x8085 effect but no kind-0x55 concealment, put its kind's
+   ground glyph on the screen grid, and draw it when the square is in
+   view (otherwise mark the cell changed).  The record far pointer in
+   the first two words is unused. */
+int reveal_hidden_hazard(int record_offset, int record_segment,
                          register int row, register int column)
 {
     struct reveal_record far *record;

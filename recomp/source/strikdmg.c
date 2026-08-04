@@ -1,58 +1,96 @@
 #include "gstate.h"
 /* Definition-driven strike damage and actor cleanup recovered from MAJIK.EXE. */
 
+/* Effect record, chain link only. */
 struct strike_record {
     struct strike_record far *next;
 };
 
+/* Creature stats block (28 bytes at creature+0x14, see recomp/NAMING.md). */
 struct strike_statistics {
-    char unused_00[0x10];
-    int health;
+    unsigned char stat_copy[6];           /* +0x00 working copies of the six stats */
+    unsigned char stats_base[6];          /* +0x06 the six base stats */
+    unsigned char to_hit_stat;            /* +0x0c the seventh stat (to-hit) */
+    unsigned char damage_stat;            /* +0x0d the eighth stat (damage) */
+    int maximum_health;                   /* +0x0e maximum hit points */
+    int health;                           /* +0x10 current hit points */
 };
 
+/* Item record carried in the pack. */
 struct strike_item {
-    struct strike_item far *next;
-    struct strike_item far *previous;
-    char unused_08[0x0a];
-    unsigned char type;
-    unsigned char group;
+    struct strike_item far *next;         /* +0x00 chain link */
+    struct strike_item far *previous;     /* +0x04 backward link */
+    int level;                            /* +0x08 clamped item level */
+    unsigned char quality;                /* +0x0a */
+    unsigned char appearance;             /* +0x0b */
+    unsigned char grade;                  /* +0x0c */
+    unsigned char row;                    /* +0x0d */
+    unsigned char column;                 /* +0x0e */
+    unsigned char variant;                /* +0x0f */
+    unsigned int flags;                   /* +0x10 item flags */
+    unsigned char type;                   /* +0x12 kind within the class table */
+    unsigned char group;                  /* +0x13 which class table */
 };
 
+/* Creature record (partial view, see recomp/NAMING.md). */
 struct strike_actor {
-    struct strike_actor far *next;
-    struct strike_actor far *previous;
-    struct strike_record far *records;
-    struct strike_actor far *owner;
-    struct strike_actor far *target;
-    struct strike_statistics far *statistics;
-    struct strike_item far *inventory;
-    char unused_1c[0x0f];
-    unsigned char row;
-    unsigned char column;
-    unsigned char flags;
+    struct strike_actor far *next;        /* +0x00 chain link */
+    struct strike_actor far *previous;    /* +0x04 backward link */
+    struct strike_record far *records;    /* +0x08 the creature's effect chain */
+    struct strike_actor far *owner;       /* +0x0c */
+    struct strike_actor far *target;      /* +0x10 what it has fixed on */
+    struct strike_statistics far *statistics; /* +0x14 stats block */
+    struct strike_item far *inventory;    /* +0x18 carried-item list */
+    void far *slots;                      /* +0x1c equipment-slot pointers */
+    char before_stored_moves[4];          /* +0x20 cleared on reuse; no reader found */
+    int stored_moves;                     /* +0x24 banked turn credit */
+    unsigned char variant;                /* +0x26 variant template index */
+    unsigned char kind_index;             /* +0x27 creature-kind index */
+    unsigned char level;                  /* +0x28 */
+    unsigned char armour;                 /* +0x29 */
+    unsigned char shield;                 /* +0x2a */
+    unsigned char row;                    /* +0x2b the square it stands on */
+    unsigned char column;                 /* +0x2c */
+    unsigned char state_flags;            /* +0x2d 0x02 = asleep */
 };
 
+/* The striking effect record; its kind word indexes the definitions. */
 struct strike_source {
-    char unused_00[8];
-    unsigned int definition;
-    char unused_0a[8];
-    int amount;
+    void far *next;                       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    unsigned int definition;              /* +0x08 kind word; low 15 bits index the definitions */
+    unsigned int handler;                 /* +0x0a handler table index */
+    unsigned int flags;                   /* +0x0c attach flags */
+    unsigned int tag;                     /* +0x0e second identifier */
+    unsigned int strength;                /* +0x10 */
+    int amount;                           /* +0x12 magnitude */
 };
 
+/* Master variant table entry (33 bytes, table at image 0x4CA50). */
 struct strike_definition {
-    char unused_00[5];
-    char far *name;
-    char unused_09[0x0c];
-    int resistance_kind;
-    char unused_17[2];
-    int roll_bonus;
-    char unused_1b[6];
+    char before_glyph[4];                 /* +0x00 leading bytes, unread here */
+    unsigned char glyph;                  /* +0x04 display glyph */
+    char far *name;                       /* +0x05 the strike's name */
+    unsigned int flags;                   /* +0x09 behaviour flags */
+    unsigned int strength;                /* +0x0b */
+    unsigned int handler;                 /* +0x0d handler number */
+    unsigned int map_object_handler;      /* +0x0f run while lying on the map */
+    unsigned int actor_handler;           /* +0x11 run while on a creature */
+    unsigned int direct_handler;          /* +0x13 always run */
+    int resistance_kind;                  /* +0x15 effect kind the victim resists with */
+    unsigned int clear_mask;              /* +0x17 state bits its expiry clears */
+    int roll_bonus;                       /* +0x19 flat bonus on the damage roll */
+    char far *description;                /* +0x1b condition text */
+    unsigned int record_handler;          /* +0x1f handler stored into created records */
 };
 
+/* Kind entry (11 bytes) inside a class table; the variants pointer is
+   compared by address to spot burnable and burstable kinds. */
 struct strike_item_definition {
-    char unused_00[5];
-    char far *name;
-    char unused_09[2];
+    unsigned char glyph;                  /* +0x00 the kind's ground glyph */
+    char far *kind_name;                  /* +0x01 the kind's name */
+    char far *variants;                   /* +0x05 the kind's variant table */
+    unsigned int rank_flags;              /* +0x09 */
 };
 
 struct strike_display_cell {
@@ -62,13 +100,14 @@ struct strike_display_cell {
 
 typedef struct strike_display_cell strike_display_row[50];
 
+/* Game-state block view (DGROUP, flat 0x40570). */
 struct strike_shared_state {
-    char unused_0000[0x135];
-    struct strike_actor far *current_actor;
-    char unused_0139[2];
-    strike_display_row far *display_map;
-    char unused_013f[4];
-    struct strike_actor far *player_actor;
+    char before_current[0x135];           /* view metrics, tables, pointers — unread here */
+    struct strike_actor far *current_actor; /* +0x135 the creature currently acting */
+    int message_line;                     /* +0x139 which message line is next */
+    strike_display_row far *display_map;  /* +0x13b screen/terrain grid pointer */
+    void far *creatures;                  /* +0x13f head of the creature list */
+    struct strike_actor far *player_actor;/* +0x143 the hero pointer */
 };
 
 #ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
@@ -119,6 +158,15 @@ static char burned_item_status[] = "burned";
 static char burst_item_status[] = "burst";
 static char strike_wake_message[] = "it wakes up....";
 
+/* Resolve an elemental strike on a creature: report the hit (sound 15)
+   when the hero is the victim or can see it, turn a struck bystander
+   against an acting hero, then roll damage — d(amount/7+1) plus the
+   definition's bonus plus two — cut by the victim's resistance_kind
+   effects (tripled for non-heroes, capped at 90%).  A struck hero may
+   have a burnable pack item burned (definitions 0x26/0x4f/0x12/0x38/
+   0x3e) or a burstable one burst (0x51/0x14/0x37/0x3d), each 34% per
+   candidate.  Victims below zero hits die; sleepers wake; any kind-0x1a
+   record is cleared. */
 int resolve_strike_damage(struct strike_actor far *actor,
                           struct strike_source far *source)
 {
@@ -197,7 +245,7 @@ strike_message_done:
             random_below(100) < source->amount) {
             item = actor->inventory;
             while (item != 0) {
-                if (strike_item_groups[item->group][item->type].name ==
+                if (strike_item_groups[item->group][item->type].variants ==
                         burned_item_marker &&
                     random_below(100) < 34) {
                     unlink_strike_item(actor, item, burned_item_status);
@@ -212,7 +260,7 @@ strike_message_done:
             random_below(100) < source->amount) {
             item = actor->inventory;
             while (item != 0) {
-                if (strike_item_groups[item->group][item->type].name ==
+                if (strike_item_groups[item->group][item->type].variants ==
                         burst_item_marker &&
                     random_below(100) < 34) {
                     unlink_strike_item(actor, item, burst_item_status);
@@ -228,7 +276,7 @@ strike_message_done:
         return 1;
     }
 
-    if ((actor->flags & 2) != 0) {
+    if ((actor->state_flags & 2) != 0) {
         select_record_mode(actor, 1);
         if (find_visible_actor(
                 strike_shared.player_actor->row,

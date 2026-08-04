@@ -100,7 +100,7 @@ int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT] =
 #include "applydef.c"
 #undef apply_observer_prefix
 #undef apply_message_buffer
-#undef current_actor
+#undef hero
 
 #define actor_record timed_actor_record
 #include "effecttm.c"
@@ -157,7 +157,7 @@ int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT] =
 #define apply_combat_record apply_definition_effect
 #include "combatfx.c"
 #undef apply_combat_record
-#undef current_actor
+#undef hero
 
 #include "mo2f51.c"
 

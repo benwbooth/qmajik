@@ -1,29 +1,53 @@
 #include "gstate.h"
 /* Definition-scaled record splitting recovered from MAJIK.EXE. */
 
+/* The triggering effect record; kind picks the split recipe. */
 struct split_source {
-    char unused_00[8];
-    unsigned int kind;
-    char unused_0a[8];
-    int amount;
+    void far *next;                       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    unsigned int kind;                    /* +0x08 kind word; low 15 bits index the definitions */
+    unsigned int handler;                 /* +0x0a handler table index */
+    unsigned int flags;                   /* +0x0c attach flags */
+    unsigned int tag;                     /* +0x0e second identifier */
+    unsigned int strength;                /* +0x10 */
+    int amount;                           /* +0x12 magnitude */
 };
 
+/* Master variant table entry (33 bytes); only the divisor is read. */
 struct split_definition {
-    char unused_00[3];
-    unsigned char divisor;
-    char unused_04[0x1d];
+    char before_divisor[3];               /* +0x00 leading bytes, unread here */
+    unsigned char divisor;                /* +0x03 spread divisor for the bounded area */
+    unsigned char glyph;                  /* +0x04 display glyph */
+    char far *name;                       /* +0x05 the definition's name */
+    unsigned int flags;                   /* +0x09 behaviour flags */
+    unsigned int strength;                /* +0x0b */
+    unsigned int handler;                 /* +0x0d handler number */
+    unsigned int map_object_handler;      /* +0x0f run while lying on the map */
+    unsigned int actor_handler;           /* +0x11 run while on a creature */
+    unsigned int direct_handler;          /* +0x13 always run */
+    unsigned int record_kind;             /* +0x15 effect kind it creates */
+    unsigned int clear_mask;              /* +0x17 state bits its expiry clears */
+    unsigned int duration_scale;          /* +0x19 */
+    char far *description;                /* +0x1b condition text */
+    unsigned int record_handler;          /* +0x1f handler stored into created records */
 };
 
+/* The scratch record reused for every burst. */
 struct split_record {
-    char unused_00[8];
-    int kind;
-    char unused_0a[8];
-    int amount;
+    void far *next;                       /* +0x00 chain link */
+    void far *previous;                   /* +0x04 backward link */
+    int kind;                             /* +0x08 kind word, rewritten between bursts */
+    unsigned int handler;                 /* +0x0a handler table index */
+    unsigned int flags;                   /* +0x0c attach flags */
+    unsigned int tag;                     /* +0x0e second identifier */
+    unsigned int strength;                /* +0x10 */
+    int amount;                           /* +0x12 magnitude */
 };
 
+/* Game-state block view; only the hero pointer is used. */
 struct split_shared_state {
-    char unused_0000[0x143];
-    void far *current_actor;
+    char before_hero[0x143];              /* the game-state block head — unread here */
+    void far *hero;                       /* +0x143 the hero pointer */
 };
 
 extern unsigned char type_data_tail;
@@ -32,6 +56,12 @@ extern unsigned char type_data_tail;
 #define shared_split_state \
     (*(struct split_shared_state far *)QMAJIK_GAME_DATA_BASE)
 
+/* Burst a source record into several bounded areas at the square: the
+   main burst (kind 0x803e for source 0x804f, 0x803d for 0x8051, else
+   0x803f) covers amount/divisor squares, then half-sized 0x802a and
+   0x801f bursts follow, plus a kind-specific extra (0x8020 for 0x804f,
+   0x8014 for 0x8051).  The scratch record is freed and the view around
+   the hero refreshed. */
 int split_source_records(struct split_source far *source,
                          int row, int column)
 {
@@ -67,7 +97,7 @@ int split_source_records(struct split_source far *source,
     }
 
     recycle_node_chain(record);
-    refresh_actor_view_edges(shared_split_state.current_actor);
+    refresh_actor_view_edges(shared_split_state.hero);
     return 1;
 }
 
