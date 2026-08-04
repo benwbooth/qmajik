@@ -1,34 +1,67 @@
 #include "gstate.h"
-/* Search keyboard action recovered from MAJIK.EXE. */
+/* S search-for-hidden-objects keyboard action recovered from MAJIK.EXE. */
 
+/* Stats block at creature+0x14 (catalog 4); the base-stat order is
+   fixed by the status panel (status.c). */
 struct search_stats {
-    char unused_0000[7];
-    unsigned char perception;
-    char unused_0008[1];
-    unsigned char luck;
+    unsigned char stat_copy[6];         /* +0x00: working copies of the six stats */
+    unsigned char strength;             /* +0x06 */
+    unsigned char dexterity;            /* +0x07: rolled with tag 0x41e */
+    unsigned char constitution;         /* +0x08 */
+    unsigned char intelligence;         /* +0x09: rolled with tag 0x41b */
 };
 
+/* Partial creature record (catalog 3). */
 struct search_actor {
-    char unused_0000[0x14];
-    struct search_stats far *stats;
-    char unused_0018[0x13];
-    unsigned char row;
-    unsigned char column;
+    struct search_actor far *next;      /* +0x00 */
+    struct search_actor far *previous;  /* +0x04 */
+    void far *effects;                  /* +0x08: its effect chain */
+    unsigned int flags;                 /* +0x0c */
+    unsigned int tag;                   /* +0x0e */
+    void far *quarry;                   /* +0x10 */
+    struct search_stats far *stats;     /* +0x14 */
+    void far *pack;                     /* +0x18: pack chain */
+    void far *hands;                    /* +0x1c: equipment-slot pointers */
+    void far *pending_cast;             /* +0x20: spell event being cast (actionc.c) */
+    int stored_moves;                   /* +0x24: banked turn credit */
+    unsigned char variant;              /* +0x26 */
+    unsigned char kind_index;           /* +0x27 */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b */
+    unsigned char column;               /* +0x2c */
 };
 
+/* Record header view of the hidden marker (kind 0x55): revealing wipes
+   both of its identifier words. */
 struct search_effect {
-    char unused_0000[8];
-    int revealed;
-    char unused_000a[4];
-    int state;
+    struct search_effect far *next;     /* +0x00 */
+    struct search_effect far *previous; /* +0x04 */
+    int kind;                           /* +0x08: 0x55 while hidden; cleared to reveal */
+    int handler;                        /* +0x0a */
+    int flags;                          /* +0x0c */
+    int tag;                            /* +0x0e: cleared with the kind */
 };
 
+/* Item record: only the chain link and effect chain matter here. */
 struct search_object {
-    struct search_object far *next;
-    char unused_0004[0x10];
-    struct search_effect far *effects;
+    struct search_object far *next;     /* +0x00 */
+    struct search_object far *previous; /* +0x04 */
+    int level;                          /* +0x08 */
+    unsigned char quality;              /* +0x0a */
+    unsigned char appearance;           /* +0x0b */
+    unsigned char grade;                /* +0x0c */
+    unsigned char row;                  /* +0x0d */
+    unsigned char column;               /* +0x0e */
+    unsigned char variant;              /* +0x0f */
+    unsigned int flags;                 /* +0x10 */
+    unsigned char kind;                 /* +0x12 */
+    unsigned char item_class;           /* +0x13 */
+    struct search_effect far *effects;  /* +0x14: the item's effect chain */
 };
 
+/* One 8-byte grid entry (catalog 9). */
 struct search_cell {
     unsigned int objects;
     unsigned int actors;
@@ -38,21 +71,23 @@ struct search_cell {
 
 typedef struct search_cell search_map_row[50];
 
+/* One screen cell: glyph plus change/seen flag bits. */
 struct search_visibility_cell {
-    unsigned char value;
-    unsigned char flags;
+    unsigned char glyph;
+    unsigned char flags;                /* bit 1: changed, redraw picks it up */
 };
 
 typedef struct search_visibility_cell search_visibility_row[50];
 
+/* Game-state block at DS 4057 (catalog 11). */
 struct search_shared_state {
-    char unused_0000[0x10];
+    char glyph_and_view_size[0x10];     /* DGROUP prefix, chosen glyph, view size */
     int column_delta[10];
     int row_delta[10];
-    char unused_0038[0xd0];
-    search_map_row far *map;
-    char unused_010c[0x2f];
-    search_visibility_row far *visibility;
+    char glyph_and_image_state[0xd0];   /* +0x38 output glyph, map flag, images */
+    search_map_row far *map;            /* +0x108: the 100x50 grid */
+    char view_and_event_state[0x2f];    /* +0x10c view corner, clock, events */
+    search_visibility_row far *visibility; /* +0x13b: the screen cell grid */
 };
 
 extern unsigned char nd000a;
@@ -82,6 +117,10 @@ extern int update_actor_rest(struct search_actor far *actor);
 static char search_found_message[] = "you discover something hidden";
 #endif
 
+/* The 's' command: roll dexterity plus intelligence (with their 0x41e
+   and 0x41b effect totals) against d100 for each of the eight adjacent
+   squares; success strips the hidden marker (kind 0x55) from every
+   object there and flags the square for redraw. Always costs a turn. */
 int action_s(struct search_actor far *actor)
 {
     struct search_object far *object;
@@ -100,13 +139,13 @@ int action_s(struct search_actor far *actor)
                 search_map[row][column].objects]) != 0) {
             if (random_below(100) <
                 total_actor_effect(actor, 0x41e,
-                                   actor->stats->perception) +
-                total_actor_effect(actor, 0x41b, actor->stats->luck)) {
+                                   actor->stats->dexterity) +
+                total_actor_effect(actor, 0x41b, actor->stats->intelligence)) {
                 while (object != 0) {
                     effect = find_record_by_key_8(object->effects, 0x55);
                     if (effect != 0) {
-                        effect->revealed = 0;
-                        effect->state = 0;
+                        effect->kind = 0;
+                        effect->tag = 0;
                         write_message_line(search_found_message);
                         search_visibility[row][column].flags |= 1;
                     }

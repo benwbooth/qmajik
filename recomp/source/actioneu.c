@@ -1,46 +1,75 @@
 #include "gstate.h"
 /* Uppercase-E eat action recovered from MAJIK.EXE. */
 
+/* Record header view of the quantity record (kind 10, catalog 8). */
 struct eat_record {
     struct eat_record far *next;
-    char unused_0004[0x0e];
-    int amount;
+    struct eat_record far *previous;
+    unsigned int kind;          /* +0x08: 10 on a quantity record */
+    unsigned int handler;       /* +0x0a */
+    unsigned int flags;         /* +0x0c */
+    unsigned int tag;           /* +0x0e */
+    unsigned int strength;      /* +0x10 */
+    int quantity;               /* +0x12: magnitude - how many are stacked */
 };
 
+/* Item record (recomp/NAMING.md item family). */
 struct eat_item {
     struct eat_item far *next;
     struct eat_item far *previous;
-    char unused_0008[5];
-    unsigned char row;
-    unsigned char column;
-    char unused_000f[1];
-    unsigned int flags;
-    char unused_0012[2];
-    struct eat_record far *records;
+    int level;                  /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10 */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    struct eat_record far *effects; /* +0x14: the item's effect chain */
 };
 
+/* The first three of the sixteen equipment slots; the captions at
+   nd005+0x12da name the hands, and actionb.c reads +0x08 as the
+   shield. */
 struct eat_hands {
-    struct eat_item far *primary;
-    struct eat_item far *secondary;
-    struct eat_item far *paired;
+    struct eat_item far *right_hand;    /* +0x00 */
+    struct eat_item far *left_hand;     /* +0x04 */
+    struct eat_item far *shield;        /* +0x08 */
 };
 
+/* Creature record (catalog 3). */
 struct eat_actor {
-    char unused_0000[0x18];
-    struct eat_item far *items;
-    struct eat_hands far *hands;
-    char unused_0020[4];
-    int action_count;
-    char unused_0026[5];
-    unsigned char row;
-    unsigned char column;
-    char unused_002d[3];
-    unsigned char state_flags;
+    struct eat_actor far *next;         /* +0x00 */
+    struct eat_actor far *previous;     /* +0x04 */
+    void far *effects;                  /* +0x08: its effect chain */
+    unsigned int flags;                 /* +0x0c */
+    unsigned int tag;                   /* +0x0e */
+    void far *quarry;                   /* +0x10 */
+    void far *stats;                    /* +0x14 */
+    struct eat_item far *pack;          /* +0x18: pack chain */
+    struct eat_hands far *hands;        /* +0x1c: equipment-slot pointers */
+    void far *pending_cast;             /* +0x20: spell event being cast (actionc.c) */
+    int stored_moves;                   /* +0x24: banked turn credit */
+    unsigned char variant;              /* +0x26 */
+    unsigned char kind_index;           /* +0x27 */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d */
+    unsigned char glyph;                /* +0x2e */
+    unsigned char temperament;          /* +0x2f */
+    unsigned char modes;                /* +0x30: bit 4 blocks deliberate actions */
 };
 
+/* Game-state block at DS 4057 (catalog 11). */
 struct eat_current_actor_state {
-    char unused_0000[0x143];
-    struct eat_actor far *current_actor;
+    char state_before_hero[0x143];      /* game-state head, grid and screen
+                                           pointers, clock, events */
+    struct eat_actor far *hero;         /* +0x143: the hero pointer (0x4_06B3) */
 };
 
 extern char far shared_message_buffer[];
@@ -78,47 +107,52 @@ static char eat_prefix[] = "you eat the";
 static char eat_no_hands[] = "you have no hands!";
 #endif
 
+/* The 'E' command: eat something edible (descriptor-category mask
+   0x4000) from the hands or pack. A stack decrements its quantity
+   record (kind 10); a single item leaves the hand or pack and its
+   whole chain is released. Either way the item's 0x3ff and 0x41c
+   handlers run and one move is charged. */
 int action_e_upper(struct eat_actor far *actor)
 {
     struct eat_item far *item;
     struct eat_record far *record;
 
-    if (current_actor_record.current_actor == actor &&
-        (actor->state_flags & 4) != 0) {
+    if (current_actor_record.hero == actor &&
+        (actor->modes & 4) != 0) {
         write_message_line(action_blocked_message);
     } else if (actor->hands != 0) {
         clear_screen_entries();
         item = notify_matching_items(actor, 0x4000, 0);
         if (item != 0) {
-            record = find_record_by_key_8(item->records, 10);
-            if (record == 0 || record->amount == 1) {
-                if (actor->hands->primary != item &&
-                    actor->hands->secondary != item) {
+            record = find_record_by_key_8(item->effects, 10);
+            if (record == 0 || record->quantity == 1) {
+                if (actor->hands->right_hand != item &&
+                    actor->hands->left_hand != item) {
                     unlink_actor_node(actor, item);
                     item->row = actor->row;
                     item->column = actor->column;
                 }
-                if (actor->hands->primary == item)
-                    actor->hands->primary = 0;
-                if (actor->hands->secondary == item)
-                    actor->hands->secondary = 0;
-                visit_action_nodes(item->records, 0x3ff, item);
-                visit_action_nodes(item->records, 0x41c, item);
+                if (actor->hands->right_hand == item)
+                    actor->hands->right_hand = 0;
+                if (actor->hands->left_hand == item)
+                    actor->hands->left_hand = 0;
+                visit_action_nodes(item->effects, 0x3ff, item);
+                visit_action_nodes(item->effects, 0x41c, item);
                 strcpy(message_buffer, eat_prefix);
                 strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
                 release_pooled_chain(item);
             } else {
-                --record->amount;
-                visit_action_nodes(item->records, 0x3ff, item);
-                visit_action_nodes(item->records, 0x41c, item);
+                --record->quantity;
+                visit_action_nodes(item->effects, 0x3ff, item);
+                visit_action_nodes(item->effects, 0x41c, item);
                 strcpy(message_buffer, eat_prefix);
                 strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
             }
-            actor->action_count += actor_minimum_value(actor);
+            actor->stored_moves += actor_minimum_value(actor);
             return 1;
         }
     } else {

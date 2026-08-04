@@ -1,35 +1,59 @@
 #include "gstate.h"
 /* Monster and item naming keyboard helpers recovered from MAJIK.EXE. */
 
+/* Record header view of the given-name record (kind 0x95): the
+   magnitude indexes the forty 40-byte name slots. */
 struct naming_record {
     struct naming_record far *next;
     struct naming_record far *previous;
-    int kind;
-    char unused_000a[8];
-    int amount;
+    int kind;                   /* +0x08: 0x95 on a given-name record */
+    unsigned int handler;       /* +0x0a */
+    unsigned int flags;         /* +0x0c */
+    unsigned int tag;           /* +0x0e */
+    unsigned int strength;      /* +0x10 */
+    int name_index;             /* +0x12: magnitude - which name slot holds the name */
 };
 
+/* Item record (recomp/NAMING.md item family). */
 struct naming_item {
     struct naming_item far *next;
     struct naming_item far *previous;
-    int kind;
-    char unused_000a[6];
-    unsigned int flags;
-    unsigned char type;
-    unsigned char category;
-    struct naming_record far *records;
+    int level;                  /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10: bit 0 groups followers */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    struct naming_record far *effects;  /* +0x14: the item's effect chain */
 };
 
+/* Creature record (catalog 3). */
 struct naming_actor {
-    char unused_0000[8];
-    struct naming_record far *records;
-    char unused_000c[0x0f];
-    struct naming_item far *items;
-    char unused_001f[0x0c];
-    unsigned char row;
-    unsigned char column;
+    struct naming_actor far *next;      /* +0x00 */
+    struct naming_actor far *previous;  /* +0x04 */
+    struct naming_record far *effects;  /* +0x08: its effect chain */
+    unsigned int flags;                 /* +0x0c */
+    unsigned int tag;                   /* +0x0e */
+    void far *quarry;                   /* +0x10 */
+    void far *stats;                    /* +0x14 */
+    void far *pack;                     /* +0x18: pack chain */
+    void far *hands;                    /* +0x1c: equipment-slot pointers */
+    void far *pending_cast;             /* +0x20: spell event being cast (actionc.c) */
+    int stored_moves;                   /* +0x24: banked turn credit */
+    unsigned char variant;              /* +0x26 */
+    unsigned char kind_index;           /* +0x27 */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b */
+    unsigned char column;               /* +0x2c */
 };
 
+/* One 8-byte grid entry (catalog 9). */
 struct naming_map_cell {
     unsigned int object_list;
     unsigned int actor_list;
@@ -39,9 +63,10 @@ struct naming_map_cell {
 
 typedef struct naming_map_cell naming_map_row[50];
 
+/* Game-state block at DS 4057 (catalog 11). */
 struct naming_shared_state {
-    char unused_0000[0x108];
-    naming_map_row far *map;
+    char game_state_head[0x108];        /* DGROUP prefix, steps, glyphs, images */
+    naming_map_row far *map;            /* +0x108: the 100x50 grid */
 };
 
 #define glyph_shared \
@@ -105,6 +130,10 @@ static char naming_no_equipment[] = "not wearing anything";
 static char naming_changing_item[] = "changing item's name";
 #endif
 
+/* Name (or rename, or forget) the monster on a picked square. Names
+   live in forty 40-byte slots (nd003a+16944); a kind-0x95 record on
+   the monster carries its slot index. An already-named monster offers
+   (c)hange or (d)elete first. */
 int action_n_name_monster(struct naming_actor far *actor)
 {
     char far *chosen_name;
@@ -112,7 +141,7 @@ int action_n_name_monster(struct naming_actor far *actor)
     struct naming_record far *record;
     int far *row_pointer;
     int far *column_pointer;
-    int coordinates[3];
+    int coordinates[3];             /* row, column, then the typed length */
     register int free_index;
     register int key;
 
@@ -144,7 +173,7 @@ int action_n_name_monster(struct naming_actor far *actor)
     }
 
     record = (struct naming_record far *)find_record_by_key_8(
-        monster->records, 0x95);
+        monster->effects, 0x95);
     if (record != 0) {
         key = 'f';
         while (key != 'c' && key != 'd' && key != 27) {
@@ -154,7 +183,7 @@ int action_n_name_monster(struct naming_actor far *actor)
         if (key == 27)
             goto failed;
         if (key == 'd') {
-            clear_bytes(name_slots[record->amount], 40);
+            clear_bytes(name_slots[record->name_index], 40);
             remove_actor_effect_chain(monster, record);
             goto succeeded;
         }
@@ -173,13 +202,13 @@ have_monster_name:
 
     if (record != 0) {
         write_message_line(naming_changing_monster);
-        clear_bytes(name_slots[record->amount], 40);
-        chosen_name = name_slots[record->amount];
+        clear_bytes(name_slots[record->name_index], 40);
+        chosen_name = name_slots[record->name_index];
     } else {
         chosen_name = name_slots[free_index];
         record = (struct naming_record far *)create_word_record(
             0x95, 0, free_index, 0, 0);
-        attach_generation_record(&monster->records, record, 0);
+        attach_generation_record(&monster->effects, record, 0);
     }
     strcpy(chosen_name, message_buffer);
 
@@ -187,6 +216,9 @@ succeeded:
     return 1;
 }
 
+/* Name (or rename, or forget) an item chosen from the floor pile
+   underfoot or from the worn equipment; the same forty name slots
+   and kind-0x95 record scheme as monster naming. */
 int action_n_name_item(struct naming_actor far *actor)
 {
     char far *chosen_name;
@@ -249,7 +281,7 @@ int action_n_name_item(struct naming_actor far *actor)
     }
 
     record = (struct naming_record far *)find_record_by_key_8(
-        item->records, 0x95);
+        item->effects, 0x95);
     if (record != 0) {
         key = 'f';
         while (key != 'c' && key != 'd' && key != 27) {
@@ -259,7 +291,7 @@ int action_n_name_item(struct naming_actor far *actor)
         if (key == 27)
             goto failed;
         if (key == 'd') {
-            clear_bytes(name_slots[record->amount], 40);
+            clear_bytes(name_slots[record->name_index], 40);
             detach_and_free_object_run(item, record);
             goto succeeded;
         }
@@ -278,13 +310,13 @@ have_item_name:
 
     if (record != 0) {
         write_message_line(naming_changing_item);
-        clear_bytes(name_slots[record->amount], 40);
-        chosen_name = name_slots[record->amount];
+        clear_bytes(name_slots[record->name_index], 40);
+        chosen_name = name_slots[record->name_index];
     } else {
         chosen_name = name_slots[free_index];
         record = (struct naming_record far *)create_word_record(
             0x95, 0, free_index, 0, 0);
-        attach_generation_record(&item->records, record, 0);
+        attach_generation_record(&item->effects, record, 0);
     }
     strcpy(chosen_name, message_buffer);
 

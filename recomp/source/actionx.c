@@ -1,45 +1,71 @@
 #include "gstate.h"
 /* X examine-map-cell action recovered from MAJIK.EXE. */
 
+/* Record header view of the hunger record (kind 0x59). */
 struct examine_status_record {
-    char unused_0000[0x12];
-    int amount;
+    struct examine_status_record far *next;     /* +0x00 */
+    struct examine_status_record far *previous; /* +0x04 */
+    unsigned int kind;          /* +0x08: 0x59 on the hunger record */
+    unsigned int handler;       /* +0x0a */
+    unsigned int flags;         /* +0x0c */
+    unsigned int tag;           /* +0x0e */
+    unsigned int strength;      /* +0x10 */
+    int satiation;              /* +0x12: magnitude - hungry when under 100 */
 };
 
+/* Item record (recomp/NAMING.md item family). */
 struct examine_object {
     struct examine_object far *next;
     struct examine_object far *previous;
-    char unused_0008[7];
-    unsigned char variant;
-    unsigned int chain_flags;
-    unsigned char type;
-    unsigned char group;
-    void far *records;
+    int level;                  /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10: bit 0 groups followers, 0x10 inside a container */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    void far *effects;          /* +0x14: the item's effect chain */
 };
 
+/* The first two of the sixteen equipment slots; the report strings fix
+   the order as right hand then left hand. */
 struct examine_equipment {
-    struct examine_object far *right_hand;
-    struct examine_object far *left_hand;
+    struct examine_object far *right_hand;  /* +0x00 */
+    struct examine_object far *left_hand;   /* +0x04 */
 };
 
+/* Creature record (catalog 3). A tame creature keeps its master's far
+   pointer where the flags and tag words normally live. */
 struct examine_actor {
-    char unused_0000[8];
-    void far *records;
-    struct examine_actor far *owner;
-    struct examine_actor far *target;
-    char unused_0014[8];
-    struct examine_equipment far *equipment;
-    char unused_0020[4];
-    int action_count;
-    char unused_0026[5];
-    unsigned char row;
-    unsigned char column;
-    unsigned char condition_flags;
-    unsigned char type;
-    char unused_002f[1];
-    unsigned char state_flags;
+    struct examine_actor far *next;         /* +0x00 */
+    struct examine_actor far *previous;     /* +0x04 */
+    void far *effects;                      /* +0x08: its effect chain */
+    struct examine_actor far *owner;        /* +0x0c: master when tame, else null */
+    struct examine_actor far *target;       /* +0x10: quarry - what it has fixed on */
+    void far *stats;                        /* +0x14 */
+    void far *pack;                         /* +0x18: pack chain */
+    struct examine_equipment far *equipment; /* +0x1c: equipment-slot pointers */
+    void far *pending_cast;                 /* +0x20: spell event being cast (actionc.c) */
+    int stored_moves;                       /* +0x24: banked turn credit */
+    unsigned char variant;                  /* +0x26 */
+    unsigned char kind_index;               /* +0x27 */
+    unsigned char level;                    /* +0x28 */
+    unsigned char armour;                   /* +0x29 */
+    unsigned char shield;                   /* +0x2a */
+    unsigned char row;                      /* +0x2b */
+    unsigned char column;                   /* +0x2c */
+    unsigned char state_flags;              /* +0x2d: 1 hunting, 4 casting, 0x10
+                                               confused, 0x20 hidden, 0x40 sees hidden */
+    unsigned char glyph;                    /* +0x2e */
+    unsigned char temperament;              /* +0x2f */
+    unsigned char modes;                    /* +0x30: 0x10 flying, 0x20 levitated,
+                                               0x80 blind */
 };
 
+/* One 8-byte grid entry (catalog 9). */
 struct examine_cell {
     unsigned int objects;
     unsigned int actors;
@@ -49,33 +75,43 @@ struct examine_cell {
 
 typedef struct examine_cell examine_map_row[50];
 
+/* Game-state block at DS 4057 (catalog 11). */
 struct examine_shared_state {
-    char unused_0000[0x108];
-    examine_map_row far *map;
-    char unused_010c[0x37];
-    struct examine_actor far *current_actor;
+    char game_state_head[0x108];        /* DGROUP prefix, steps, glyphs, images */
+    examine_map_row far *map;           /* +0x108: the 100x50 grid */
+    char view_and_event_state[0x37];    /* +0x10c view corner, clock, events,
+                                           screen and creature pointers */
+    struct examine_actor far *hero;     /* +0x143: the hero pointer (0x4_06B3) */
 };
 
+/* 33-byte variant descriptor (catalog 7): only the flag word at +0x1f
+   is read here (0x8000: a closed container ends its listing). */
 struct examine_descriptor {
-    char unused_0000[0x1f];
-    unsigned int flags;
+    unsigned char dice_and_pointer_fields[0x1d]; /* armour dice, rank/grade,
+                                                    enchantment and property pointers */
+    unsigned int categories;    /* +0x1d */
+    unsigned int flags;         /* +0x1f */
 };
 
+/* Eleven-byte kind entry from a class table (catalog 7). */
 struct examine_definition {
-    char unused_0000[5];
-    struct examine_descriptor far *descriptors;
-    char unused_0009[2];
+    unsigned char undecoded[5];
+    struct examine_descriptor far *descriptors; /* +0x05 */
+    unsigned int rank_flags;    /* +0x09 */
 };
 
+/* One 64-byte menu-list entry (nd005+178). */
 struct examine_menu_entry {
-    unsigned char key;
-    char unused_0001[59];
-    struct examine_object far *record;
+    unsigned char key;          /* the selection letter */
+    char caption[59];           /* the listed text */
+    struct examine_object far *record;  /* the listed object */
 };
 
+/* Display setup block at 0x51940 (catalog 12); only the video class
+   at +0x971 (0x522B1) is read. */
 struct examine_menu_screen {
-    char unused_0000[0x971];
-    int display_mode;
+    char setup_head[0x971];     /* line limits, pacing, glyph remap, layers */
+    int video_class;            /* 0 CGA mono, 1 EGA/VGA, 2 CGA colour */
 };
 
 extern unsigned char actor_detach_error;
@@ -84,7 +120,7 @@ extern unsigned char display_mode;
 extern char far shared_message_buffer[];
 #define examine_map \
     (*(examine_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
-#define examine_current_actor \
+#define examine_hero \
     (*(struct examine_actor far * far *) \
          (QMAJIK_GAME_DATA_BASE + 323U))
 #define special_object_lists \
@@ -208,20 +244,29 @@ static char examine_floor[] = "you see the floor";
 static char examine_wall[] = "you see a forbidding stone wall";
 #endif
 
+/* The 'x' command: examine a picked square. Needs light, a clear line
+   of sight and eyesight; a confused examiner just gazes at the pretty
+   colors. A creature there (if not hidden, or the examiner sees the
+   hidden) is described: tameness, conditions (stunned 0x4a, paralyzed
+   0x4b, confused 0x89 records; blind/levitated/flying mode bits),
+   what it hunts, what its hands hold, hunger (kind 0x59 under 100).
+   The square's visible items are then listed (a closed container's
+   contents stay unlisted), and failing all else a cloud (0x46), pool
+   (0x429), rubble-floor glyph or wall glyph is reported. */
 int action_x(struct examine_actor far *actor)
 {
     int row;
     int column;
     int far *row_pointer;
     int far *column_pointer;
-    int target_type;
+    int target_glyph;               /* assigned, never read - recovered as-is */
     struct examine_actor far *target;
     struct examine_status_record far *status;
     struct examine_object far *head;
     struct examine_object far *cursor;
     struct examine_descriptor far *descriptor;
     struct examine_definition far *definition;
-    register int object_count;
+    register int object_count;      /* the hidden bit, the item count, then the glyph */
     register int found_condition;
 
     row_pointer = &row;
@@ -238,68 +283,68 @@ int action_x(struct examine_actor far *actor)
         write_message_line(examine_cannot_see);
         goto failed;
     }
-    if ((actor->state_flags & 0x80) != 0) {
+    if ((actor->modes & 0x80) != 0) {
         write_message_line(examine_blind);
 failed:
         return 0;
     }
-    if ((actor->condition_flags & 0x10) != 0) {
+    if ((actor->state_flags & 0x10) != 0) {
         write_message_line(examine_colors);
-        actor->action_count += random_below(15);
+        actor->stored_moves += random_below(15);
         goto succeeded;
     }
 
-    ++actor->action_count;
+    ++actor->stored_moves;
     target = special_actor_lists[
         examine_map[*row_pointer][*column_pointer].actors];
     if (target != 0) {
-        if ((object_count = target->condition_flags & 0x20) == 0 ||
+        if ((object_count = target->state_flags & 0x20) == 0 ||
             (object_count &&
-             (actor->condition_flags & 0x40) != 0)) {
+             (actor->state_flags & 0x40) != 0)) {
         strcpy(message_buffer, examine_actor_prefix);
         if (target->owner != 0)
             strcat(message_buffer, examine_tame);
         strcat(message_buffer, describe_related_owner(target));
         write_message_line(message_buffer);
-        target_type = target->type;
+        target_glyph = target->glyph;
 
-        if ((target->condition_flags & 1) != 0) {
+        if ((target->state_flags & 1) != 0) {
             found_condition = 0;
             strcpy(message_buffer, examine_looks);
-            if (find_record_by_key_8(target->records, 0x4a) != 0) {
+            if (find_record_by_key_8(target->effects, 0x4a) != 0) {
                 strcat(message_buffer, examine_stunned);
                 found_condition = 1;
             }
-            if ((target->state_flags & 0x80) != 0) {
+            if ((target->modes & 0x80) != 0) {
                 strcat(message_buffer, examine_blinded);
                 found_condition = 1;
             }
-            if (find_record_by_key_8(target->records, 0x4b) != 0) {
+            if (find_record_by_key_8(target->effects, 0x4b) != 0) {
                 strcat(message_buffer, examine_paralyzed);
                 found_condition = 1;
             }
-            if (find_record_by_key_8(target->records, 0x89) != 0) {
+            if (find_record_by_key_8(target->effects, 0x89) != 0) {
                 strcat(message_buffer, examine_confused);
                 found_condition = 1;
             }
-            if ((target->state_flags & 0x20) != 0) {
+            if ((target->modes & 0x20) != 0) {
                 strcat(message_buffer, examine_levitated);
                 found_condition = 1;
             }
             if (found_condition == 0)
                 strcat(message_buffer, examine_alert);
-            if ((target->state_flags & 0x10) != 0)
+            if ((target->modes & 0x10) != 0)
                 strcat(message_buffer, examine_flying);
             write_message_line(message_buffer);
 
-            if (target->target == examine_current_actor) {
+            if (target->target == examine_hero) {
                 write_message_line(examine_after_you);
             } else if (target->target != 0) {
                 strcpy(message_buffer, examine_attacking);
                 strcat(message_buffer, describe_related_owner(target->target));
                 write_message_line(message_buffer);
                 blink_visible_target(target);
-            } else if (target != examine_current_actor) {
+            } else if (target != examine_hero) {
                 write_message_line(examine_wandering);
             }
             if (target->target != 0) {
@@ -310,7 +355,7 @@ failed:
                 else
                     write_message_line(examine_target_hidden);
             }
-        } else if ((target->condition_flags & 4) != 0) {
+        } else if ((target->state_flags & 4) != 0) {
             write_message_line(examine_casting);
         } else {
             write_message_line(examine_sleepy);
@@ -337,8 +382,8 @@ failed:
             }
         }
         if ((status = find_record_by_key_8(
-                 target->records, 0x59)) != 0 &&
-            status->amount < 100)
+                 target->effects, 0x59)) != 0 &&
+            status->satiation < 100)
             write_message_line(examine_hungry);
         }
     }
@@ -351,42 +396,42 @@ failed:
     goto scan_condition;
 
 scan_body:
-    definition = &definition_groups[cursor->group][cursor->type];
+    definition = &definition_groups[cursor->item_class][cursor->kind];
     descriptor = &definition->descriptors[cursor->variant];
-    if (find_record_by_key_8(cursor->records, 0x55) != 0) {
+    if (find_record_by_key_8(cursor->effects, 0x55) != 0) {
         if ((descriptor->flags & 0x8000) != 0) {
             while (cursor != 0) {
                 if (cursor->next != 0 &&
-                    (cursor->next->chain_flags & 0x10) == 0)
+                    (cursor->next->flags & 0x10) == 0)
                     break;
                 while (cursor != 0 &&
-                       (cursor->chain_flags & 1) != 0)
+                       (cursor->flags & 1) != 0)
                     cursor = cursor->next;
                 if (cursor != 0)
                     cursor = cursor->next;
             }
         }
-        while (cursor != 0 && (cursor->chain_flags & 1) != 0)
+        while (cursor != 0 && (cursor->flags & 1) != 0)
             cursor = cursor->next;
     } else {
         add_text_list_entry(cursor, 0);
         ++object_count;
-        definition = &definition_groups[cursor->group][cursor->type];
+        definition = &definition_groups[cursor->item_class][cursor->kind];
         descriptor = &definition->descriptors[cursor->variant];
         if ((descriptor->flags & 0x8000) != 0 &&
-            find_record_by_key_8(cursor->records, 0x54) != 0) {
+            find_record_by_key_8(cursor->effects, 0x54) != 0) {
             while (cursor != 0) {
                 if (cursor->next != 0 &&
-                    (cursor->next->chain_flags & 0x10) == 0)
+                    (cursor->next->flags & 0x10) == 0)
                     break;
                 while (cursor != 0 &&
-                       (cursor->chain_flags & 1) != 0)
+                       (cursor->flags & 1) != 0)
                     cursor = cursor->next;
                 if (cursor != 0)
                     cursor = cursor->next;
             }
         }
-        while (cursor != 0 && (cursor->chain_flags & 1) != 0)
+        while (cursor != 0 && (cursor->flags & 1) != 0)
             cursor = cursor->next;
     }
     if (cursor != 0)
@@ -397,7 +442,7 @@ scan_condition:
         goto scan_body;
 
     if (target != 0 && menu_list_count != 0 &&
-        menu_list_screen.display_mode == 2) {
+        menu_list_screen.video_class == 2) {
         write_message_line(examine_items_key);
         read_and_echo_key();
     }
@@ -446,5 +491,5 @@ succeeded:
 #undef special_field_lists
 #undef special_actor_lists
 #undef special_object_lists
-#undef examine_current_actor
+#undef examine_hero
 #undef examine_map

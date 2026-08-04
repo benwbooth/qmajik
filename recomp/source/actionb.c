@@ -1,47 +1,74 @@
 #include "gstate.h"
 /* B bash action recovered from MAJIK.EXE. */
 
+/* Item record (recomp/NAMING.md item family); bashing spends the
+   quality byte as the object's durability. */
 struct bash_record {
     struct bash_record far *next;
     struct bash_record far *previous;
-    unsigned int definition;
-    unsigned char durability;
-    char unused_000b[2];
-    unsigned char row;
-    unsigned char column;
-    unsigned char variant;
-    unsigned int chain_flags;
-    unsigned char kind;
-    unsigned char group;
-    struct bash_record far *records;
+    unsigned int level;         /* +0x08 */
+    unsigned char quality;      /* +0x0a: bash damage lands here; below zero destroys it */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10: bit 0 groups followers, 0x10 inside a container */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    struct bash_record far *effects;    /* +0x14: the item's effect chain */
 };
 
+/* Stats block at creature+0x14 (catalog 4). */
 struct bash_stats {
-    char unused_0000[0x10];
-    int hit_points;
+    unsigned char stat_copy[6];         /* +0x00: working copies of the six stats */
+    unsigned char strength;             /* +0x06 */
+    unsigned char dexterity;            /* +0x07 */
+    unsigned char constitution;         /* +0x08 */
+    unsigned char intelligence;         /* +0x09 */
+    unsigned char wisdom;               /* +0x0a */
+    unsigned char charisma;             /* +0x0b */
+    unsigned char to_hit;               /* +0x0c */
+    unsigned char to_damage;            /* +0x0d */
+    int maximum_hit_points;             /* +0x0e */
+    int hit_points;                     /* +0x10: current hit points */
 };
 
-struct bash_slot {
-    char unused_0000[8];
-    struct bash_record far *item;
+/* The first three of the sixteen equipment slots (catalog 3): right
+   hand, left hand, then the readied shield. */
+struct bash_equipment {
+    struct bash_record far *right_hand; /* +0x00 */
+    struct bash_record far *left_hand;  /* +0x04 */
+    struct bash_record far *shield;     /* +0x08 */
 };
 
+/* Creature record (catalog 3). */
 struct bash_actor {
-    char unused_0000[0x14];
-    struct bash_stats far *stats;
-    char unused_0018[4];
-    struct bash_slot far *shield_slot;
-    char unused_0020[4];
-    int action_count;
-    char unused_0026[2];
-    unsigned char level;
-    char unused_0029[2];
-    unsigned char row;
-    unsigned char column;
-    char unused_002d[3];
-    unsigned char state_flags;
+    struct bash_actor far *next;        /* +0x00 */
+    struct bash_actor far *previous;    /* +0x04 */
+    void far *effects;                  /* +0x08: its effect chain */
+    unsigned int flags;                 /* +0x0c */
+    unsigned int tag;                   /* +0x0e */
+    void far *quarry;                   /* +0x10 */
+    struct bash_stats far *stats;       /* +0x14 */
+    void far *pack;                     /* +0x18: pack chain */
+    struct bash_equipment far *hands;   /* +0x1c: equipment-slot pointers */
+    void far *pending_cast;             /* +0x20: spell event being cast (actionc.c) */
+    int stored_moves;                   /* +0x24: banked turn credit */
+    unsigned char variant;              /* +0x26 */
+    unsigned char kind_index;           /* +0x27 */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d */
+    unsigned char glyph;                /* +0x2e */
+    unsigned char temperament;          /* +0x2f */
+    unsigned char modes;                /* +0x30: 0x10 flying, 0x20 levitated */
 };
 
+/* One 8-byte grid entry (catalog 9). */
 struct bash_cell {
     unsigned int objects;
     unsigned int actors;
@@ -51,21 +78,23 @@ struct bash_cell {
 
 typedef struct bash_cell bash_map_row[50];
 
+/* One screen cell: glyph plus change/seen flag bits. */
 struct bash_display_cell {
     unsigned char glyph;
-    unsigned char flags;
+    unsigned char flags;                /* bit 1: changed, redraw picks it up */
 };
 
 typedef struct bash_display_cell bash_display_row[50];
 
+/* Game-state block at DS 4057 (catalog 11). */
 struct bash_shared_state {
-    char unused_0000[0x10];
+    char glyph_and_view_size[0x10];     /* DGROUP prefix, chosen glyph, view size */
     int direction_columns[10];
     int direction_rows[10];
-    char unused_0038[0xd0];
-    bash_map_row far *map;
-    char unused_010c[0x2f];
-    bash_display_row far *display_map;
+    char glyph_and_image_state[0xd0];   /* +0x38 output glyph, map flag, images */
+    bash_map_row far *map;              /* +0x108: the 100x50 grid */
+    char view_and_event_state[0x2f];    /* +0x10c view corner, clock, events */
+    bash_display_row far *display_map;  /* +0x13b: the screen cell grid */
 };
 
 extern unsigned char nd000a;
@@ -95,7 +124,7 @@ extern void far *find_record_by_key_8(void far *records, int kind);
 #endif
 extern int random_below(int upper);
 extern int intercept_damage_with_shield();
-extern void far *create_word_record(int first, int second, int third, int fourth, int fifth);
+extern void far *create_word_record(int kind, int strength, int magnitude, int tag, int handler);
 extern int apply_definition_effect(struct bash_actor far *actor,
                                    struct bash_record far *effect);
 extern int recycle_node_chain(void far *record);
@@ -137,6 +166,14 @@ static char bash_explodes[] = "it explodes in your face!";
 static char bash_break_lock[] = "you break the lock!";
 #endif
 
+/* The 'B' command: bash the chosen direction. A creature there is
+   attacked (d8 with an unbroken shield -- kind 0x8e marks a broken one
+   -- else d4, with a 3-in-20 chance of a level-scaled master-variant
+   0x1f effect on either side). Otherwise a visible (no kind-0x55
+   marker), uncontained object is chosen and battered: its quality
+   drops by d8/d4, the basher may hurt himself, a lock (kind 0x57) may
+   break, and a wrecked object explodes off the map. Tag 0x3ed handlers
+   run afterwards. */
 int action_b(struct bash_actor far *actor)
 {
     int target_column;
@@ -145,14 +182,14 @@ int action_b(struct bash_actor far *actor)
     struct bash_record far *found;
     struct bash_record far *effect;
     struct bash_actor far *target;
-    register int direction;
+    register int direction;         /* the direction, then the candidate count */
     register int target_row;
 
-    if ((actor->state_flags & 0x10) != 0) {
+    if ((actor->modes & 0x10) != 0) {
         write_message_line(bash_flying);
         goto failed;
     }
-    if ((actor->state_flags & 0x20) != 0) {
+    if ((actor->modes & 0x20) != 0) {
         write_message_line(bash_levitated);
         goto failed;
     }
@@ -169,9 +206,9 @@ int action_b(struct bash_actor far *actor)
         if (resolve_actor_attack(actor, target) == 0)
             goto succeeded;
         play_sound_effect(5);
-        if (actor->shield_slot != 0 &&
-            (selected = actor->shield_slot->item) != 0 &&
-            find_record_by_key_8(selected->records, 0x8e) == 0) {
+        if (actor->hands != 0 &&
+            (selected = actor->hands->shield) != 0 &&
+            find_record_by_key_8(selected->effects, 0x8e) == 0) {
             write_message_line(bash_target_with_shield);
             intercept_damage_with_shield(actor, random_below(8));
             target->stats->hit_points -= random_below(8);
@@ -207,12 +244,12 @@ int action_b(struct bash_actor far *actor)
     goto scan_condition;
 
 scan_body:
-    if ((effect = find_record_by_key_8(cursor->records, 0x55)) == 0 &&
-        (cursor->chain_flags & 0x10) == 0) {
+    if ((effect = find_record_by_key_8(cursor->effects, 0x55)) == 0 &&
+        (cursor->flags & 0x10) == 0) {
         ++direction;
         add_text_list_entry(cursor, 0);
     }
-    while (cursor != 0 && (cursor->chain_flags & 1) != 0)
+    while (cursor != 0 && (cursor->flags & 1) != 0)
         cursor = cursor->next;
     if (cursor != 0)
         cursor = cursor->next;
@@ -239,15 +276,15 @@ selected_object:
 
 object_selected:
     play_sound_effect(5);
-    if (actor->shield_slot != 0 &&
-        (cursor = actor->shield_slot->item) != 0 &&
-        find_record_by_key_8(cursor->records, 0x8e) == 0) {
+    if (actor->hands != 0 &&
+        (cursor = actor->hands->shield) != 0 &&
+        find_record_by_key_8(cursor->effects, 0x8e) == 0) {
         write_message_line(bash_with_shield);
         intercept_damage_with_shield(actor, random_below(8));
-        selected->durability -= random_below(8);
+        selected->quality -= random_below(8);
     } else {
         write_message_line(bash_target);
-        selected->durability -= random_below(4);
+        selected->quality -= random_below(4);
         if (random_below(20) < 2) {
             effect = create_word_record(
                 0x801f, 0, actor->level / 3 + 1, 0, 0);
@@ -265,7 +302,7 @@ object_selected:
         }
     }
 
-    if (selected->durability < 0) {
+    if (selected->quality < 0) {
         play_sound_effect(14);
         write_message_line(bash_explodes);
         bash_display_map[selected->row][selected->column]
@@ -273,7 +310,7 @@ object_selected:
         remove_actor_record(selected, (void far *)1L);
     }
 
-    if ((found = find_record_by_key_8(selected->records, 0x57)) != 0 &&
+    if ((found = find_record_by_key_8(selected->effects, 0x57)) != 0 &&
         random_below(20) < 5) {
         play_sound_effect(9);
         write_message_line(bash_break_lock);
@@ -282,7 +319,7 @@ object_selected:
     visit_chained_owner_actions(selected, 0x3ed);
 
 succeeded:
-    actor->action_count += actor_minimum_value(actor) / 3 + 1;
+    actor->stored_moves += actor_minimum_value(actor) / 3 + 1;
 
 action_done:
     return 1;

@@ -1,8 +1,10 @@
-/* Name-target keyboard action recovered from MAJIK.EXE. */
+/* N name-monster-or-item keyboard action recovered from MAJIK.EXE. */
 
+/* Partial creature view: only the banked-move word at +0x24 is used. */
 struct action_n_actor {
-    char unused_0000[0x24];
-    int named_actions;
+    char header_and_pointers[0x24];     /* chain links, effects, quarry,
+                                           stats, pack, hands (catalog 3) */
+    int stored_moves;                   /* +0x24: banked turn credit */
 };
 
 extern int clear_message_area(void);
@@ -17,6 +19,9 @@ extern int action_n_name_item();
 char action_n_prompt[] = "name (m)onster, (i)tem, <esc> ";
 #endif
 
+/* The 'n' command: ask whether to name a (m)onster or an (i)tem, run
+   the chosen helper (nameacts.c), and charge one banked move when the
+   naming succeeded. Escape backs out for free. */
 int action_n(struct action_n_actor far *actor)
 {
     register int key;
@@ -36,6 +41,6 @@ int action_n(struct action_n_actor far *actor)
     else if (key == 'i')
         result = action_n_name_item(actor);
     if (result != 0)
-        ++actor->named_actions;
+        ++actor->stored_moves;
     return result;
 }

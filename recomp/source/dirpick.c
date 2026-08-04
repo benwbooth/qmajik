@@ -1,17 +1,33 @@
 #include "gstate.h"
 /* Actor direction selection recovered from MAJIK.EXE. */
 
+/* Partial creature-record view down to the position bytes (catalog 3). */
 struct direction_actor {
-    char unused_00[0x10];
-    struct direction_actor far *target;
-    char unused_14[0x17];
-    unsigned char row;
-    unsigned char column;
+    struct direction_actor far *next;       /* +0x00 */
+    struct direction_actor far *previous;   /* +0x04 */
+    void far *effects;                      /* +0x08: its effect chain */
+    unsigned int flags;                     /* +0x0c */
+    unsigned int tag;                       /* +0x0e */
+    struct direction_actor far *target;     /* +0x10: quarry - what it has fixed on */
+    void far *stats;                        /* +0x14: 28-byte stats block */
+    void far *pack;                         /* +0x18: pack chain */
+    void far *hands;                        /* +0x1c: equipment-slot pointers */
+    void far *pending_cast;                 /* +0x20: spell event being cast (actionc.c) */
+    int stored_moves;                       /* +0x24: banked turn credit */
+    unsigned char variant;                  /* +0x26 */
+    unsigned char kind_index;               /* +0x27 */
+    unsigned char level;                    /* +0x28 */
+    unsigned char armour;                   /* +0x29 */
+    unsigned char shield;                   /* +0x2a */
+    unsigned char row;                      /* +0x2b: the square it stands on */
+    unsigned char column;                   /* +0x2c */
 };
 
+/* +0x143: the hero far pointer (0x4_06B3). */
 #define current_actor \
     (*(struct direction_actor far * far *) \
          (QMAJIK_GAME_DATA_BASE + 323U))
+/* +0x114/+0x116: the map corner the view shows (0x4_0684/0x4_0686). */
 #define viewport_row (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
 #define viewport_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
 
@@ -31,6 +47,11 @@ char direction_prompt_message[] = "which direction?";
 char direction_invalid_message[1] = {0};
 #endif
 
+/* Pick a numpad-style direction (1..9, 5 excluded) for an action: a
+   monster aims at its quarry (the original passes the row delta for
+   both arguments, so the column delta never weighs in) or wanders at
+   random; the hero is prompted and answers with an arrow/corner key.
+   Returns 0 when the hero presses escape. */
 int choose_actor_direction(struct direction_actor far *actor)
 {
     register int direction;
@@ -58,21 +79,21 @@ int choose_actor_direction(struct direction_actor far *actor)
         case 0x1b:
             write_message_line(direction_cancel_message);
             goto cancelled;
-        case 0x147:
+        case 0x147:             /* home */
             return 7;
-        case 0x14f:
+        case 0x14f:             /* end */
             return 1;
-        case 0x149:
+        case 0x149:             /* page up */
             return 9;
-        case 0x151:
+        case 0x151:             /* page down */
             return 3;
-        case 0x14b:
+        case 0x14b:             /* left arrow */
             return 4;
-        case 0x14d:
+        case 0x14d:             /* right arrow */
             return 6;
-        case 0x148:
+        case 0x148:             /* up arrow */
             return 8;
-        case 0x150:
+        case 0x150:             /* down arrow */
             return 2;
         default:
             write_message_line(direction_invalid_message);

@@ -59,7 +59,7 @@ Address conventions: 0x4_0AD2-style values are flat load-image offsets
 ## 4. Creature stats / kind block — twenty-eight bytes at creature+0x14 (STATS_BYTES 0x1C)
 
 - +0x00..+0x05 KIND_STAT_COPY — the six working stats copied down from +0x06..+0x0B.
-- +0x06 KIND_STAT_BASE / KIND_STATS — the six base stats.
+- +0x06 KIND_STAT_BASE / KIND_STATS — the six base stats, in order: strength(+0x06, code 0x406), dexterity(+0x07, 0x41e), constitution(+0x08, 0x461), intelligence(+0x09, 0x41b), wisdom(+0x0a, 0x460), charisma(+0x0b, 0x462) — proven by status.c's stat-name table [src].
 - +0x0C KIND_STAT_SEVENTH; +0x0D KIND_STAT_EIGHTH; +0x1B KIND_STAT_NINTH.
 - +0x0E KIND_HITS / MEASURED_MAXIMUM — hit points (maximum of the pair).
 - +0x10 KIND_HITS_MOST / MEASURED_CURRENT — the second of the hit-point pair (the panel's hits line).
@@ -80,7 +80,7 @@ Address conventions: 0x4_0AD2-style values are flat load-image offsets
 ## 6. Item record fields
 
 - +0x08 ITEM_LEVEL — the clamped level the factory fills.
-- +0x0A ITEM_QUALITY (0 = plain default); +0x0B ITEM_APPEARANCE; +0x0C ITEM_GRADE — copied from the descriptor.
+- +0x0A ITEM_QUALITY (0 = plain default); +0x0B ITEM_APPEARANCE — read by actionp.c/itemhit.c as bulk/size (pickup limit, damage scale, breakage) [src]; +0x0C ITEM_GRADE — copied from the descriptor.
 - +0x0D ITEM_ROW / THING_ROW; +0x0E ITEM_COLUMN / THING_COLUMN — the square it lies on.
 - +0x0F ITEM_VARIANT — variant within the kind's thirty-three-byte table.
 - +0x10 ITEM_FLAGS — bits: 0x10 ITEM_IN_PILE, 8 ITEM_FLAG_EIGHT, 0x100 ITEM_BLESSED, 0x200 ITEM_CURSED.

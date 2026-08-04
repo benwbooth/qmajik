@@ -1,38 +1,57 @@
 #include "gstate.h"
 /* P pick-up action recovered from MAJIK.EXE. */
 
+/* Item record (recomp/NAMING.md item family). */
 struct pickup_object {
     struct pickup_object far *next;
     struct pickup_object far *previous;
-    char unused_0008[3];
-    unsigned char size;
-    char unused_000c[1];
-    unsigned char row;
-    unsigned char column;
-    unsigned char variant;
-    unsigned int chain_flags;
-    unsigned char type;
-    unsigned char group;
-    void far *records;
+    int level;                  /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char size;         /* +0x0b: the catalog's appearance byte, read
+                                   as bulk here - 50 or more will not lift */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10: bit 0 groups followers, 0x10 inside a container */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    void far *effects;          /* +0x14: the item's effect chain */
 };
 
+/* The first two of the sixteen equipment slots: right hand, left hand. */
 struct pickup_hands {
-    struct pickup_object far *primary;
-    struct pickup_object far *secondary;
+    struct pickup_object far *right_hand;   /* +0x00 */
+    struct pickup_object far *left_hand;    /* +0x04 */
 };
 
+/* Creature record (catalog 3). */
 struct pickup_actor {
-    char unused_0000[0x1c];
-    struct pickup_hands far *hands;
-    char unused_0020[4];
-    int action_count;
-    char unused_0026[5];
-    unsigned char row;
-    unsigned char column;
-    char unused_002d[3];
-    unsigned char state_flags;
+    struct pickup_actor far *next;      /* +0x00 */
+    struct pickup_actor far *previous;  /* +0x04 */
+    void far *effects;                  /* +0x08: its effect chain */
+    unsigned int flags;                 /* +0x0c */
+    unsigned int tag;                   /* +0x0e */
+    void far *quarry;                   /* +0x10 */
+    void far *stats;                    /* +0x14 */
+    void far *pack;                     /* +0x18: pack chain */
+    struct pickup_hands far *hands;     /* +0x1c: equipment-slot pointers */
+    void far *pending_cast;             /* +0x20: spell event being cast (actionc.c) */
+    int stored_moves;                   /* +0x24: banked turn credit */
+    unsigned char variant;              /* +0x26 */
+    unsigned char kind_index;           /* +0x27 */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d */
+    unsigned char glyph;                /* +0x2e */
+    unsigned char temperament;          /* +0x2f */
+    unsigned char modes;                /* +0x30: 0x10 flying, 0x20 levitated */
 };
 
+/* One 8-byte grid entry (catalog 9). */
 struct pickup_cell {
     unsigned int objects;
     unsigned int actors;
@@ -42,21 +61,27 @@ struct pickup_cell {
 
 typedef struct pickup_cell pickup_map_row[50];
 
+/* Game-state block at DS 4057 (catalog 11). */
 struct pickup_shared_state {
-    char unused_0000[0x108];
-    pickup_map_row far *map;
+    char game_state_head[0x108];        /* DGROUP prefix, steps, glyphs, images */
+    pickup_map_row far *map;            /* +0x108: the 100x50 grid */
 };
 
+/* 33-byte variant descriptor (catalog 7): the category word at +0x1d
+   (0x800: needs both hands) and the flag word at +0x1f (0x8000: a
+   closed container ends its listing) are read here. */
 struct pickup_descriptor {
-    char unused_0000[0x1d];
-    unsigned int hand_flags;
-    unsigned int chain_flags;
+    unsigned char dice_and_pointer_fields[0x1d]; /* armour dice, rank/grade,
+                                                    enchantment and property pointers */
+    unsigned int categories;    /* +0x1d */
+    unsigned int flags;         /* +0x1f */
 };
 
+/* Eleven-byte kind entry from a class table (catalog 7). */
 struct pickup_definition {
-    char unused_0000[5];
-    struct pickup_descriptor far *descriptors;
-    char unused_0009[2];
+    unsigned char undecoded[5];
+    struct pickup_descriptor far *descriptors;  /* +0x05 */
+    unsigned int rank_flags;    /* +0x09 */
 };
 
 extern unsigned char actor_detach_error;
@@ -127,6 +152,14 @@ static char pickup_pack_suffix[] = " in your pack";
 static char pickup_prefix[] = "you pick up a";
 #endif
 
+/* The 'p' command: pick something up off the actor's own square.
+   Wants hands, ground contact, and a 4-in-20 fumble roll when the
+   square cannot be seen. Hidden items (kind 0x55) and the contents of
+   closed containers stay unlisted; bulk 50 or more will not lift. The
+   item's 0x3fd handlers run, it leaves its square, and it lands in a
+   free hand (a both-hands item -- category 0x800 -- wants both free)
+   or otherwise in the pack. Arrival runs the 0x3f0 handlers, plus
+   0x3ec when it settled in a hand. Costs one move. */
 int action_p(struct pickup_actor far *actor)
 {
     int row;
@@ -144,11 +177,11 @@ int action_p(struct pickup_actor far *actor)
         write_message_line(pickup_no_hands);
         goto failed;
     }
-    if ((actor->state_flags & 0x10) != 0) {
+    if ((actor->modes & 0x10) != 0) {
         write_message_line(pickup_flying);
         goto failed;
     }
-    if ((actor->state_flags & 0x20) != 0) {
+    if ((actor->modes & 0x20) != 0) {
         write_message_line(pickup_levitated);
         goto failed;
     }
@@ -168,34 +201,34 @@ int action_p(struct pickup_actor far *actor)
         goto failed;
     }
     if (selected->next != 0 ||
-        find_record_by_key_8(selected->records, 0x55) != 0) {
+        find_record_by_key_8(selected->effects, 0x55) != 0) {
         count = 0;
         cursor = selected;
         goto scan_condition;
 
 scan_body:
-        if (find_record_by_key_8(cursor->records, 0x55) != 0) {
-            while ((cursor->chain_flags & 1) != 0)
+        if (find_record_by_key_8(cursor->effects, 0x55) != 0) {
+            while ((cursor->flags & 1) != 0)
                 cursor = cursor->next;
         } else {
             add_text_list_entry(cursor, 0);
             selected = cursor;
             ++count;
-            definition = &definition_groups[cursor->group][cursor->type];
+            definition = &definition_groups[cursor->item_class][cursor->kind];
             descriptor = &definition->descriptors[cursor->variant];
-            if ((descriptor->chain_flags & 0x8000) != 0 &&
-                find_record_by_key_8(cursor->records, 0x54) != 0) {
+            if ((descriptor->flags & 0x8000) != 0 &&
+                find_record_by_key_8(cursor->effects, 0x54) != 0) {
                 cursor = cursor->next;
                 while (cursor != 0) {
-                    if ((cursor->chain_flags & 0x10) == 0)
+                    if ((cursor->flags & 0x10) == 0)
                         break;
-                    while ((cursor->chain_flags & 1) != 0)
+                    while ((cursor->flags & 1) != 0)
                         cursor = cursor->next;
                     if (cursor != 0)
                         cursor = cursor->next;
                 }
             }
-            while ((cursor->chain_flags & 1) != 0)
+            while ((cursor->flags & 1) != 0)
                 cursor = cursor->next;
         }
         if (cursor != 0)
@@ -220,14 +253,14 @@ failed:
         return 0;
     }
 
-    visit_action_nodes(selected->records, 0x3fd, selected);
+    visit_action_nodes(selected->effects, 0x3fd, selected);
     play_sound_effect(0);
     detach_object_chain(selected);
     put_in_inventory = 0;
     message_buffer[0] = 0;
-    if ((selected->chain_flags & 0x10) != 0) {
+    if ((selected->flags & 0x10) != 0) {
         write_message_line(pickup_out_of_container);
-        selected->chain_flags &= 0xffef;
+        selected->flags &= 0xffef;
     }
 
     if (object_selection_state != 0)
@@ -235,12 +268,12 @@ failed:
 
     hands = actor->hands;
     descriptor_base =
-        definition_groups[selected->group][selected->type].descriptors;
+        definition_groups[selected->item_class][selected->kind].descriptors;
     descriptor_base = &descriptor_base[selected->variant];
-    if ((descriptor_base->hand_flags & 0x800) != 0) {
-        if (hands->primary == 0 && hands->secondary == 0) {
-            hands->secondary = selected;
-            goto put_in_primary;
+    if ((descriptor_base->categories & 0x800) != 0) {
+        if (hands->right_hand == 0 && hands->left_hand == 0) {
+            hands->left_hand = selected;
+            goto put_in_right_hand;
         }
         put_in_inventory = 1;
         strcpy(message_buffer, pickup_article);
@@ -250,18 +283,18 @@ failed:
         write_message_line(message_buffer);
         goto hands_done;
     }
-    if (hands->primary == 0)
-        goto put_in_primary;
-    if (hands->secondary == 0)
-        goto put_in_secondary;
+    if (hands->right_hand == 0)
+        goto put_in_right_hand;
+    if (hands->left_hand == 0)
+        goto put_in_left_hand;
 use_inventory:
     put_in_inventory = 1;
     goto hands_done;
-put_in_secondary:
-    hands->secondary = selected;
+put_in_left_hand:
+    hands->left_hand = selected;
     goto hands_done;
-put_in_primary:
-    hands->primary = selected;
+put_in_right_hand:
+    hands->right_hand = selected;
 hands_done:
 
     if (put_in_inventory != 0) {
@@ -285,7 +318,7 @@ hands_done:
     }
 
 succeeded:
-    actor->action_count += actor_minimum_value(actor);
+    actor->stored_moves += actor_minimum_value(actor);
     return 1;
 }
 

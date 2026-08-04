@@ -1,66 +1,121 @@
 #include "gstate.h"
-/* Thrown-item impact, damage, messaging, and breakage handling. */
+/* Thrown-item impact, damage, messaging, and breakage handling,
+   recovered from MAJIK.EXE. */
 
+/* Pool record header (recomp/NAMING.md); walked by kind here. */
 struct impact_record {
     struct impact_record far *next;
-    char unused_04[0x0e];
-    int amount;
+    struct impact_record far *previous; /* +0x04 */
+    unsigned int kind;          /* +0x08: 0x1a on the effect stripped by a hit */
+    unsigned int handler;       /* +0x0a */
+    unsigned int flags;         /* +0x0c */
+    unsigned int tag;           /* +0x0e */
+    unsigned int strength;      /* +0x10 */
+    int magnitude;              /* +0x12 */
 };
 
+/* Stats block at creature+0x14 (catalog 4). */
 struct impact_statistics {
-    char unused_00[0x10];
-    int health;
-    char unused_12[9];
-    unsigned char resistance;
+    unsigned char stat_copy[6]; /* +0x00: working copies of the six stats */
+    unsigned char strength;     /* +0x06 */
+    unsigned char dexterity;    /* +0x07 */
+    unsigned char constitution; /* +0x08 */
+    unsigned char intelligence; /* +0x09 */
+    unsigned char wisdom;       /* +0x0a */
+    unsigned char charisma;     /* +0x0b */
+    unsigned char to_hit;       /* +0x0c */
+    unsigned char to_damage;    /* +0x0d */
+    int maximum_hit_points;     /* +0x0e */
+    int hit_points;             /* +0x10: the impact damage lands here */
+    unsigned char morale;       /* +0x12 */
+    unsigned char mana;         /* +0x13 */
+    long experience;            /* +0x14 */
+    unsigned char pace_now;     /* +0x18 */
+    unsigned char pace;         /* +0x19 */
+    unsigned char stealth;      /* +0x1a */
+    unsigned char armour_base;  /* +0x1b: soaks damage via the 0x40a armour total */
 };
 
+/* Creature record (catalog 3). */
 struct impact_actor {
-    char unused_00[8];
-    struct impact_record far *records;
-    struct impact_actor far *owner;
-    struct impact_actor far *target;
-    struct impact_statistics far *statistics;
-    char unused_18[0x0c];
-    int accumulated_action;
-    char unused_26[5];
-    unsigned char row;
-    unsigned char column;
-    unsigned char flags;
-    char unused_2e[2];
-    unsigned char state_flags;
+    struct impact_actor far *next;      /* +0x00 */
+    struct impact_actor far *previous;  /* +0x04 */
+    struct impact_record far *effects;  /* +0x08: its effect chain */
+    struct impact_actor far *owner;     /* +0x0c: master when tame, else null */
+    struct impact_actor far *target;    /* +0x10: quarry - what it has fixed on */
+    struct impact_statistics far *stats; /* +0x14 */
+    void far *pack;                     /* +0x18: pack chain */
+    void far *hands;                    /* +0x1c: equipment-slot pointers */
+    void far *pending_cast;             /* +0x20: spell event being cast (actionc.c) */
+    int stored_moves;                   /* +0x24: banked turn credit */
+    unsigned char variant;              /* +0x26 */
+    unsigned char kind_index;           /* +0x27 */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d: 1 hunting, 2 asleep, 4 casting,
+                                           0x80 no longer there */
+    unsigned char glyph;                /* +0x2e */
+    unsigned char temperament;          /* +0x2f */
+    unsigned char modes;                /* +0x30: bit 0 (never notices) cleared on a hit */
 };
 
+/* Item record (recomp/NAMING.md item family). */
 struct impact_item {
-    char unused_00[0x0b];
-    unsigned char force;
-    char unused_0c[3];
-    unsigned char variant;
-    unsigned int behavior;
-    unsigned char type;
-    unsigned char group;
-    struct impact_record far *records;
+    struct impact_item far *next;       /* +0x00 */
+    struct impact_item far *previous;   /* +0x04 */
+    int level;                          /* +0x08 */
+    unsigned char quality;              /* +0x0a */
+    unsigned char size;                 /* +0x0b: the catalog's appearance byte;
+                                           dice-less damage is size/7+1 and only
+                                           sizes under 20 break on landing */
+    unsigned char grade;                /* +0x0c */
+    unsigned char row;                  /* +0x0d */
+    unsigned char column;               /* +0x0e */
+    unsigned char variant;              /* +0x0f */
+    unsigned int flags;                 /* +0x10: exactly 0x80 spares it from shattering */
+    unsigned char kind;                 /* +0x12 */
+    unsigned char item_class;           /* +0x13 */
+    struct impact_record far *effects;  /* +0x14: the item's effect chain */
 };
 
+/* 33-byte variant descriptor (catalog 7) with the throw-damage dice
+   at +0x0a and the flag word at +0x1f (0x100: roll the dice). */
 struct impact_variant_definition {
-    char unused_00[0x0a];
-    int dice_count;
-    int dice_sides;
-    int dice_base;
-    char unused_10[0x0f];
-    unsigned int flags;
+    char undecoded_head[4];     /* +0x00 */
+    int armour_count;           /* +0x04: armour dice (catalog 7) */
+    int armour_faces;           /* +0x06 */
+    int armour_base;            /* +0x08 */
+    int dice_count;             /* +0x0a: throw-damage dice */
+    int dice_sides;             /* +0x0c */
+    int dice_base;              /* +0x0e */
+    char undecoded[2];          /* +0x10 */
+    unsigned char rank;         /* +0x12 */
+    unsigned char grade;        /* +0x13 */
+    unsigned char appearance;   /* +0x14 */
+    void far *enchantments;     /* +0x15 */
+    void far *properties;       /* +0x19 */
+    unsigned int categories;    /* +0x1d */
+    unsigned int flags;         /* +0x1f */
 };
 
+/* Eleven-byte kind entry from a class table (catalog 7). */
 struct impact_item_definition {
-    char unused_00[5];
-    struct impact_variant_definition far *variants;
-    char unused_09[2];
+    char undecoded[5];
+    struct impact_variant_definition far *variants; /* +0x05 */
+    unsigned int rank_flags;    /* +0x09 */
 };
 
+/* Game-state block at DS 4057 (catalog 11). */
 struct impact_shared_state {
-    char unused_0000[0x135];
-    struct impact_actor far *current_actor;
-    char unused_0139[0x0a];
-    struct impact_actor far *player_actor;
+    char state_before_acting[0x135];    /* game-state head, grid pointer,
+                                           view corner, clock, events */
+    struct impact_actor far *acting_creature; /* +0x135: whose turn is running (0x4_06A5) */
+    char message_and_display[0x0a];     /* +0x139 message line, screen and
+                                           creature pointers */
+    struct impact_actor far *hero;      /* +0x143: the hero pointer (0x4_06B3) */
 };
 
 extern unsigned char nd003a;
@@ -112,6 +167,15 @@ static char waking_impact_format[] = "the %s";
 static char waking_impact_suffix[] = " wakes up";
 #endif
 
+/* Land a flying item on the actor's square. The victim rounds on the
+   thrower (and stops never-noticing); a visible hit is announced. The
+   item settles on the map and, unless flag-word 0x80 protects it, may
+   shatter (11-in-20 with a 0x41c handler present) instead of hurting.
+   Damage is the descriptor's dice under flag 0x100, else size/7+1,
+   then runs the shield, the 0x40a armour percentage and the material
+   reaction before landing on hit points. A hit interrupts the hero's
+   casting, wakes a sleeper, can kill, and a small (size under 20)
+   item breaks 3-in-10. */
 int resolve_item_impact(struct impact_actor far *actor,
                         struct impact_item far *item)
 {
@@ -119,21 +183,21 @@ int resolve_item_impact(struct impact_actor far *actor,
     struct impact_variant_definition far *variants;
     struct impact_record far *record;
     register int amount;
-    register int resistance;
+    register int armour;     /* percent of the damage soaked */
 
-    if ((impact_shared.player_actor != actor &&
-         (impact_shared.current_actor == impact_shared.player_actor ||
-          impact_shared.current_actor->owner != 0)) ||
-        (impact_shared.current_actor->owner != 0 && actor->owner == 0)) {
-        actor->target = impact_shared.current_actor;
-        actor->state_flags &= 0xfe;
+    if ((impact_shared.hero != actor &&
+         (impact_shared.acting_creature == impact_shared.hero ||
+          impact_shared.acting_creature->owner != 0)) ||
+        (impact_shared.acting_creature->owner != 0 && actor->owner == 0)) {
+        actor->target = impact_shared.acting_creature;
+        actor->modes &= 0xfe;
     }
 
     play_sound_effect(3);
-    if (find_visible_actor(impact_shared.player_actor->row,
-                                impact_shared.player_actor->column,
+    if (find_visible_actor(impact_shared.hero->row,
+                                impact_shared.hero->column,
                                 actor->row, actor->column) != 0) {
-        if (impact_shared.player_actor != actor) {
+        if (impact_shared.hero != actor) {
             sprintf(impact_message_buffer,
                                   other_actor_impact_format,
                                   format_item_display_name(item));
@@ -148,48 +212,48 @@ int resolve_item_impact(struct impact_actor far *actor,
     }
 
     place_map_object(actor->row, actor->column, item);
-    if ((actor->flags & 0x80) != 0)
+    if ((actor->state_flags & 0x80) != 0)
         return 1;
 
-    if ((record = find_record_by_key_8(actor->records, 0x1a)) != 0)
+    if ((record = find_record_by_key_8(actor->effects, 0x1a)) != 0)
         remove_actor_effect_chain(actor, record);
 
     amount = 0;
-    variants = impact_definition_groups[item->group][item->type].variants;
+    variants = impact_definition_groups[item->item_class][item->kind].variants;
     definition = &variants[item->variant];
     if ((definition->flags & 0x100) != 0) {
         amount += add_random_rolls(definition->dice_base,
                                     definition->dice_count,
                                     definition->dice_sides);
     } else {
-        amount = item->force / 7 + 1;
+        amount = item->size / 7 + 1;
     }
 
-    visit_action_nodes(item->records, 0x402, actor);
-    if (item->behavior != 0x80 && random_below(20) < 11 &&
-        find_record_by_key_14(item->records, 0x41c) != 0) {
-        if (path_reaches_coordinate(impact_shared.player_actor,
+    visit_action_nodes(item->effects, 0x402, actor);
+    if (item->flags != 0x80 && random_below(20) < 11 &&
+        find_record_by_key_14(item->effects, 0x41c) != 0) {
+        if (path_reaches_coordinate(impact_shared.hero,
                                        actor->row, actor->column) != 0)
             write_message_line(shattered_impact_message);
         play_sound_effect(4);
-        visit_action_nodes(item->records, 0x41c, item);
+        visit_action_nodes(item->effects, 0x41c, item);
         goto damage_item;
     }
 
     amount = intercept_damage_with_shield(actor, amount);
-    resistance = total_actor_effect(actor, 0x40a,
-                                   actor->statistics->resistance);
-    amount = amount - (amount * resistance) / 100;
+    armour = total_actor_effect(actor, 0x40a,
+                                   actor->stats->armour_base);
+    amount = amount - (amount * armour) / 100;
     amount = apply_material_reaction(actor, item, amount);
-    actor->statistics->health -= amount;
+    actor->stats->hit_points -= amount;
 
-    if ((actor->flags & 0x80) == 0 && (actor->flags & 1) == 0) {
-        if (impact_shared.player_actor == actor) {
-            if ((actor->flags & 4) != 0) {
+    if ((actor->state_flags & 0x80) == 0 && (actor->state_flags & 1) == 0) {
+        if (impact_shared.hero == actor) {
+            if ((actor->state_flags & 4) != 0) {
                 write_message_line(interrupted_impact_message);
                 select_record_mode(actor, 1);
             }
-        } else if ((actor->flags & 2) != 0) {
+        } else if ((actor->state_flags & 2) != 0) {
             sprintf(impact_message_buffer,
                                   waking_impact_format,
                                   describe_related_owner(actor));
@@ -200,11 +264,11 @@ int resolve_item_impact(struct impact_actor far *actor,
         }
     }
 
-    if ((actor->flags & 0x80) == 0 && actor->statistics->health < 0)
+    if ((actor->state_flags & 0x80) == 0 && actor->stats->hit_points < 0)
         destroy_actor(actor);
 
-    if (random_below(10) < 3 && item->force < 20 &&
-        item->behavior != 0x80) {
+    if (random_below(10) < 3 && item->size < 20 &&
+        item->flags != 0x80) {
 damage_item:
         remove_actor_record(item, 1L);
     }

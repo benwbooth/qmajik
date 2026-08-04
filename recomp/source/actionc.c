@@ -1,76 +1,122 @@
 #include "gstate.h"
 /* C cast-spell action recovered from MAJIK.EXE. */
 
+/* Record header view of a spellbook page's effects: a kind word with
+   the top bit set indexes the spell table with its low fifteen bits. */
 struct cast_record {
     struct cast_record far *next;
-    char unused_0004[4];
-    unsigned int kind;
-    char unused_000a[2];
-    unsigned int flags;
+    struct cast_record far *previous;   /* +0x04 */
+    unsigned int kind;          /* +0x08: 0x8000 | spell number on a spell record */
+    unsigned int handler;       /* +0x0a */
+    unsigned int flags;         /* +0x0c: bit 0 groups followers */
 };
 
+/* Item record for the spellbook (recomp/NAMING.md item family). */
 struct cast_item {
-    char unused_0000[0x10];
-    unsigned int flags;
-    char unused_0012[2];
-    struct cast_record far *records;
+    struct cast_item far *next;
+    struct cast_item far *previous;
+    int level;                  /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10: bits 0x40/0x80 mark which casting
+                                   tradition can read the book */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    struct cast_record far *effects;    /* +0x14: the book's page/spell records */
 };
 
+/* Stats block at creature+0x14 (catalog 4). */
 struct cast_stats {
-    char unused_0000[0x13];
-    unsigned char mana;
+    unsigned char stat_copy[6]; /* +0x00: working copies of the six stats */
+    unsigned char strength;     /* +0x06 */
+    unsigned char dexterity;    /* +0x07 */
+    unsigned char constitution; /* +0x08 */
+    unsigned char intelligence; /* +0x09 */
+    unsigned char wisdom;       /* +0x0a */
+    unsigned char charisma;     /* +0x0b */
+    unsigned char to_hit;       /* +0x0c */
+    unsigned char to_damage;    /* +0x0d */
+    int maximum_hit_points;     /* +0x0e */
+    int hit_points;             /* +0x10 */
+    unsigned char morale;       /* +0x12 */
+    unsigned char mana;         /* +0x13: casting pays from here */
 };
 
+/* Pool record reused as the pending-cast event: the kind slot holds
+   the completion time and the tag/strength slots the spell pointer. */
 struct cast_event {
     struct cast_event far *next;
     struct cast_event far *previous;
-    int scheduled_at;
-    int unused_000a;
-    int event_code;
-    struct cast_record far *spell;
-    char unused_0012[8];
-    int level;
+    int scheduled_at;           /* +0x08: banked-move total the cast completes at */
+    int handler;                /* +0x0a */
+    int event_code;             /* +0x0c: 0x85 - spell completion */
+    struct cast_record far *spell;  /* +0x0e: the chosen spell record */
+    int magnitude;              /* +0x12 */
+    void far *contents;         /* +0x14 */
+    int spare_word;             /* +0x18: no reader found */
+    int level;                  /* +0x1a: the level it will be cast at */
 };
 
+/* Creature record (catalog 3). */
 struct cast_actor {
-    char unused_0000[8];
-    struct cast_record far *records;
-    char unused_000c[8];
-    struct cast_stats far *stats;
-    char unused_0018[8];
-    struct cast_event far *cast_event;
-    int action_count;
-    unsigned char class_index;
-    unsigned char class_group;
-    unsigned char level;
-    char unused_0029[2];
-    unsigned char row;
-    unsigned char column;
-    unsigned char condition_flags;
-    char unused_002e[2];
-    unsigned char state_flags;
+    struct cast_actor far *next;        /* +0x00 */
+    struct cast_actor far *previous;    /* +0x04 */
+    struct cast_record far *effects;    /* +0x08: its effect chain */
+    unsigned int flags;                 /* +0x0c */
+    unsigned int tag;                   /* +0x0e */
+    void far *quarry;                   /* +0x10 */
+    struct cast_stats far *stats;       /* +0x14 */
+    void far *pack;                     /* +0x18: pack chain */
+    void far *hands;                    /* +0x1c: equipment-slot pointers */
+    struct cast_event far *pending_cast; /* +0x20: the spell event being cast */
+    int stored_moves;                   /* +0x24: banked turn credit */
+    unsigned char variant;              /* +0x26: which variant template (the class) */
+    unsigned char kind_index;           /* +0x27: creature kind */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d: 0x10 confused */
+    unsigned char glyph;                /* +0x2e */
+    unsigned char temperament;          /* +0x2f */
+    unsigned char modes;                /* +0x30: bit 4 blocks actions, 0x10
+                                           flying, 0x80 blind */
 };
 
+/* Fifty-byte creature template (catalog 5): the traits word at +0x2e
+   gates spellcasting. */
 struct cast_class_definition {
-    char unused_0000[0x2e];
-    unsigned int spell_flags;
-    char unused_0030[2];
+    char template_head[0x2e];   /* numbers, dice, glyph, stats, grants */
+    unsigned int traits;        /* +0x2e: bits 8 and 0x10 name the two casting
+                                   traditions the class can use */
+    unsigned int template_flags; /* +0x30 */
 };
 
+/* Twelve-byte creature-kind entry (catalog 5): opens with the far
+   pointer to the kind's variant templates. */
 struct cast_class_group {
-    struct cast_class_definition far *definitions;
-    char unused_0004[8];
+    struct cast_class_definition far *definitions;  /* +0x00 */
+    int count;                  /* +0x04: how many templates */
+    char undecoded[6];          /* +0x06 */
 };
 
+/* 33-byte master-variant entry (catalog 7) read as a spell: costs,
+   the level it asks for, and the name shown when casting begins. */
 struct cast_spell_definition {
-    unsigned char action_cost;
-    unsigned char mana_cost;
-    unsigned char required_level;
-    char unused_0003[2];
-    char far *name;
-    char unused_0009[0x18];
+    unsigned char action_cost;  /* +0x00: moves the cast takes */
+    unsigned char mana_cost;    /* +0x01 */
+    unsigned char required_level; /* +0x02: in spell levels (3 hero levels each) */
+    char undecoded[2];          /* +0x03 */
+    char far *name;             /* +0x05: the spell's name */
+    char effect_fields[0x18];   /* +0x09: the entry's expiry/handler words */
 };
 
+/* One 8-byte grid entry (catalog 9). */
 struct cast_cell {
     unsigned int objects;
     unsigned int actors;
@@ -80,11 +126,13 @@ struct cast_cell {
 
 typedef struct cast_cell cast_map_row[50];
 
+/* Game-state block at DS 4057 (catalog 11). */
 struct cast_shared_state {
-    char unused_0000[0x108];
-    cast_map_row far *map;
-    char unused_010c[0x37];
-    struct cast_actor far *current_actor;
+    char game_state_head[0x108];        /* DGROUP prefix, steps, glyphs, images */
+    cast_map_row far *map;              /* +0x108: the 100x50 grid */
+    char view_and_event_state[0x37];    /* +0x10c view corner, clock, events,
+                                           screen and creature pointers */
+    struct cast_actor far *hero;        /* +0x143: the hero pointer (0x4_06B3) */
 };
 
 extern unsigned char nd004;
@@ -99,7 +147,7 @@ extern char far shared_message_buffer[];
          (&type_data_tail - 4257U))
 #define cast_map \
     (*(cast_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
-#define cast_current_actor \
+#define cast_hero \
     (*(struct cast_actor far * far *) \
          (QMAJIK_GAME_DATA_BASE + 323U))
 #define special_field_lists \
@@ -198,6 +246,16 @@ static char cast_silence[] =
 static char cast_begin[] = "begin casting";
 #endif
 
+/* The 'c' command: cast from a spellbook. The class template's traits
+   word must allow casting; light, sight, calm (no kind-0x89 confusion)
+   and freedom from mode bits 4/0x10/0x80 are all required. The caster
+   picks a book from the pack (its flags 0x40/0x80 must suit the class
+   tradition), then a page, then a spell record (kind 0x8000|n indexes
+   the 33-byte spell table). A page above the caster's spell level (one
+   per three hero levels) only causes a headache (master-variant 0x73).
+   Casting pays the spell's move and mana costs -- a kind-0x98 muffling
+   field on the square silences it -- and queues a kind-0x85 completion
+   event holding the spell and the chosen level. */
 int action_c(struct cast_actor far *actor)
 {
     struct cast_item far *selected;
@@ -209,9 +267,9 @@ int action_c(struct cast_actor far *actor)
     register int actor_level;
 
     class_definition =
-        cast_class_groups[actor->class_group].definitions;
-    class_definition += actor->class_index;
-    if ((class_definition->spell_flags & 0x18) == 0) {
+        cast_class_groups[actor->kind_index].definitions;
+    class_definition += actor->variant;
+    if ((class_definition->traits & 0x18) == 0) {
         write_message_line(cast_unavailable);
         goto failed;
     }
@@ -220,24 +278,24 @@ int action_c(struct cast_actor far *actor)
         write_message_line(cast_too_dark);
         goto failed;
     }
-    if ((actor->condition_flags & 0x10) != 0) {
+    if ((actor->state_flags & 0x10) != 0) {
         write_message_line(cast_words_swim);
         goto failed;
     }
-    if (actor == cast_current_actor &&
-        (actor->state_flags & 4) != 0) {
+    if (actor == cast_hero &&
+        (actor->modes & 4) != 0) {
         write_message_line(action_blocked_message);
         goto failed;
     }
-    if ((actor->state_flags & 0x80) != 0) {
+    if ((actor->modes & 0x80) != 0) {
         write_message_line(cast_blind);
         goto failed;
     }
-    if ((actor->state_flags & 0x10) != 0) {
+    if ((actor->modes & 0x10) != 0) {
         write_message_line(cast_flying);
         goto failed;
     }
-    if (find_record_by_key_8(actor->records, 0x89) != 0) {
+    if (find_record_by_key_8(actor->effects, 0x89) != 0) {
         write_message_line(cast_confused);
         goto failed;
     }
@@ -253,10 +311,10 @@ int action_c(struct cast_actor far *actor)
     if (selected == 0)
         goto none_selected;
 
-    if ((class_definition->spell_flags & 0x18) != 0x18 &&
-        (((class_definition->spell_flags & 8) != 0 &&
+    if ((class_definition->traits & 0x18) != 0x18 &&
+        (((class_definition->traits & 8) != 0 &&
           (selected->flags & 0x40) == 0) ||
-         ((class_definition->spell_flags & 0x10) != 0 &&
+         ((class_definition->traits & 0x10) != 0 &&
           (selected->flags & 0x80) == 0))) {
         write_message_line(cast_cannot_read);
         goto failed;
@@ -273,7 +331,7 @@ int action_c(struct cast_actor far *actor)
     if (selected == 0)
         goto none_selected;
 
-    if ((record = selected->records) != 0) {
+    if ((record = selected->effects) != 0) {
         while (record != 0) {
             if ((record->kind & 0x8000) != 0) {
                 if (cast_spell_definitions[record->kind & 0x7fff]
@@ -281,7 +339,7 @@ int action_c(struct cast_actor far *actor)
                     actor->level / 3 + 1) {
                     write_message_line(cast_headache);
                     create_actor_attachment(actor, 0x8073);
-                    actor->action_count += minimum_action_value;
+                    actor->stored_moves += minimum_action_value;
                     goto succeeded;
                 }
                 break;
@@ -292,7 +350,7 @@ int action_c(struct cast_actor far *actor)
 
 requirement_done:
     clear_screen_entries();
-    record = selected->records;
+    record = selected->effects;
     goto list_condition;
 
 list_body:
@@ -351,7 +409,7 @@ default_level:
 
 level_ready:
 
-    actor->action_count +=
+    actor->stored_moves +=
         cast_spell_definitions[record->kind & 0x7fff].action_cost;
     if (actor->stats->mana <
         cast_spell_definitions[record->kind & 0x7fff].mana_cost) {
@@ -376,13 +434,13 @@ level_ready:
     write_message_line(message_buffer);
     play_sound_effect(7);
     event = allocate_event_record();
-    event->scheduled_at = actor->action_count;
+    event->scheduled_at = actor->stored_moves;
     event->event_code = 0x85;
     event->spell = record;
     event->level = cast_level;
-    if (actor->cast_event != 0)
-        prepend_wide_link(actor->cast_event);
-    actor->cast_event = event;
+    if (actor->pending_cast != 0)
+        prepend_wide_link(actor->pending_cast);
+    actor->pending_cast = event;
 
 succeeded:
     return 1;
@@ -393,7 +451,7 @@ succeeded:
 #undef minimum_action_value
 #undef message_buffer
 #undef special_field_lists
-#undef cast_current_actor
+#undef cast_hero
 #undef cast_map
 #undef cast_spell_definitions
 #undef cast_class_groups
