@@ -1,8 +1,11 @@
 #include "gstate.h"
+/* Straight-line map-square marking recovered from MAJIK.EXE. */
 int cdecl __abs__(int value);
 
+/* Screen/terrain grid cell: glyph plus attribute bits; bit 2 is used as
+   the scratch mark the area passes test and clear. */
 struct mark_cell {
-    unsigned char value;
+    unsigned char glyph;
     unsigned char flags;
 };
 
@@ -10,20 +13,29 @@ struct mark_row {
     struct mark_cell cells[50];
 };
 
+/* Eight-byte grid entry (catalog 9); only the kind word is read. */
 struct terrain_cell {
-    char unused[6];
-    int kind;
+    unsigned int object_group;            /* +0x00 indexes the floor/owner list table at 0x40ACA */
+    unsigned int actor_group;             /* +0x02 indexes the creature list table at 0x40ACE */
+    unsigned int record_group;            /* +0x04 indexes the record list table at 0x40AD2 */
+    int terrain;                          /* +0x06 the position's kind word */
 };
 
 struct terrain_row {
     struct terrain_cell cells[50];
 };
 
+/* +0x13b screen/terrain grid pointer and +0x108 grid pointer in the
+   game-state block (catalog 11). */
 #define map_marks \
     (*(struct mark_row far * near *)(QMAJIK_GAME_DATA_BASE + 315U))
 #define grid_cells \
     (*(struct terrain_row far * near *)(QMAJIK_GAME_DATA_BASE + 264U))
 
+/* Mark bit 2 of every screen-grid square along the line from the start
+   toward the target, stopping at blocking terrain: kinds 3 and 8, or
+   kind 8 only when pass_kind_three is set.  The area and spread passes
+   later process and clear the marked squares. */
 int mark_line_path(int start_row, int start_column,
                    int target_row, int target_column,
                    int pass_kind_three)
@@ -53,6 +65,8 @@ int mark_line_path(int start_row, int start_column,
     intercept = column_difference * row * -1 +
                 row_difference * column;
 
+    /* Line shapes: 1 diagonal, 2 vertical, 4 horizontal,
+       8 mostly-vertical, 16 mostly-horizontal. */
     if (row_magnitude == column_magnitude)
         direction = 1;
     if (column_magnitude > row_magnitude)
@@ -91,7 +105,7 @@ int mark_line_path(int start_row, int start_column,
         row_difference = target_row - row;
         column_difference = target_column - column;
         map_marks[row].cells[column].flags |= 2;
-        cell_kind = grid_cells[row].cells[column].kind;
+        cell_kind = grid_cells[row].cells[column].terrain;
 
         if (pass_kind_three == 0) {
             if (cell_kind == 3 || cell_kind == 8)

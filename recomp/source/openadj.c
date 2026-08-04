@@ -4,6 +4,8 @@
 extern int far direction_columns[];
 extern int far direction_rows[];
 
+/* Per-direction step tables in the game-state block: +0x10 column steps,
+   +0x24 row steps (catalog 11). */
 #define direction_columns ((int far *)(QMAJIK_GAME_DATA_BASE + 16U))
 #define direction_rows ((int far *)(QMAJIK_GAME_DATA_BASE + 36U))
 #ifdef QMAJIK_PATH_TRANSLATION_UNIT
@@ -14,11 +16,14 @@ extern int cell_is_open(int row, int column);
 
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
+/* Numpad-direction opposites (10 - direction), at type bytes +6605. */
 #define opposite_directions ((int near *)(QMAJIK_TYPE_BYTES + 6605))
 #else
 int opposite_directions[10] = {0, 9, 8, 7, 6, 5, 4, 3, 2, 1};
 #endif
 
+/* Return 1 when at least two of three cells pass the open test: the
+   cell itself and its neighbours toward `direction` and its opposite. */
 int has_two_open_directions(row, column, direction)
 int row;
 int column;

@@ -10,6 +10,9 @@
 
 #include "majik.h"
 
+/* Game-state slots (catalog 11): hero +0x143, screen grid +0x13b, view
+   corner +0x114/+0x116, wipe image +0x110, parked glyph +0x60; the two
+   pixel steps live in the display setup block (catalog 12). */
 extern unsigned char display_mode;
 #define hero \
     (*(struct creature far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
@@ -58,10 +61,10 @@ extern int __abs__(int value);
 #define KEEP_SQUARE_CURRENT()                                               \
     do {                                                                    \
         known = SQUARE[0];                                                  \
-        if (hidden && known == BLANK_CHAR)                                  \
+        if (noticed && known == BLANK_CHAR)                                  \
             SQUARE[1] |= CHANGED_BIT;                                       \
         if (SQUARE[1] & CHANGED_BIT) {                                      \
-            if (hidden) {                                                   \
+            if (noticed) {                                                   \
                 glyph = map_cell_glyph(row, column);                        \
                 if (position_is_in_view(row, column)) {                     \
                     if (glyph != BLANK_CHAR) {                              \
@@ -90,10 +93,10 @@ extern int __abs__(int value);
                 }                                                           \
                 if (known != WALL_CHAR)                                     \
                     SQUARE[0] = BLANK_CHAR;                                 \
-                hidden = 1;                                                 \
+                noticed = 1;                                                 \
             }                                                               \
         }                                                                   \
-        if (!hidden) {                                                      \
+        if (!noticed) {                                                      \
             known = SQUARE[0];                                              \
             if (known != BLANK_CHAR && known != WALL_CHAR &&                \
                 position_is_in_view(row, column)) {                         \
@@ -103,6 +106,13 @@ extern int __abs__(int value);
         }                                                                   \
     } while (0)
 
+/* Keep the screen grid current along one sight ray from the given
+   square out to the ring square: each square is redrawn, wiped, or
+   remembered as its visibility changes (noticed squares show their map
+   glyph; squares back in the open are blanked).  A square is noticed
+   when its noticing roll beats 100 minus the hero's stealth score; a
+   blind hero (flag 0x80) notices nothing.  The ray stops at a square
+   that blocks sight unless the hero sees through walls. */
 int keep_sight_line_current(int row, int column,
                             int ring_row, int ring_column)
 {
@@ -115,7 +125,7 @@ int keep_sight_line_current(int row, int column,
     int known;
     int cross;
     int shape;
-    int hidden;
+    int noticed;
     int glyph;
     int blind;
     int through_walls;
@@ -129,9 +139,9 @@ int keep_sight_line_current(int row, int column,
     notice_threshold = evaluate_record_target(hero);
     notice_threshold = 100 - notice_threshold;
 
-    hidden = 0;
+    noticed = 0;
     if (calculate_cell_value(row, column) > notice_threshold && !blind)
-        hidden = 1;
+        noticed = 1;
     KEEP_SQUARE_CURRENT();
 
     across = ring_row - row;
@@ -176,9 +186,9 @@ int keep_sight_line_current(int row, int column,
             break;
         }
 
-        hidden = 0;
+        noticed = 0;
         if (calculate_cell_value(row, column) > notice_threshold && !blind)
-            hidden = 1;
+            noticed = 1;
         KEEP_SQUARE_CURRENT();
         if (!through_walls && !cell_transmits_sight(row, column))
             break;

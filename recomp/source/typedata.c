@@ -1,4 +1,14 @@
-/* Type-definition data recovered from MAJIK.EXE segment 4CA5. */
+/*
+ * Type-definition data recovered from MAJIK.EXE segment 4CA5 (image
+ * 0x4CA50).  type_table is the master variant table: 129 entries of 33
+ * bytes, indexed by a record's kind word (low fifteen bits); see
+ * recomp/NAMING-catalog.md section 7 for the entry layout (divisor
+ * +0x03, glyph +0x04, name +0x05, handlers +0x0d..+0x13).  The
+ * type_data_tail blob that follows carries the handler table (at
+ * +1584, image 0x4E121), message strings, and shared scratch words.
+ * The initializers and the b####/p#### tail fields are GENERATED from
+ * the binary by tools — do not hand-edit or rename them.
+ */
 
 #define TYPE_TABLE_ENTRIES 129
 #define TYPE_TABLE_BYTES (TYPE_TABLE_ENTRIES * 33)
