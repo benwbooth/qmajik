@@ -35,13 +35,21 @@ char reaction_other[] = "cgb";
 int reaction_message_variant;
 #endif
 
-int load_reaction_resource(void far *actor, void far *context)
+/*
+ * Load the full-screen picture "<name>.<ext>" for the current video
+ * class ("hrc" or "ega" on class 1 by driver, "cga" on class 2,
+ * "cgb" on class 0) and put it on screen.  Callers pass name, x, y,
+ * colour, mode against this two-pointer prototype: the x and y words
+ * arrive as the second "pointer" and travel unchanged into putimage,
+ * which is declared without a prototype.
+ */
+int load_reaction_resource(void far *name, void far *position)
 {
     void far *data;
     register int handle;
     register unsigned int size;
 
-    sprintf(shared_message_buffer, reaction_format, actor);
+    sprintf(shared_message_buffer, reaction_format, name);
     if (reaction_message_variant == 1) {
         if (!text_different(getdrivername(), reaction_description))
             strcat(shared_message_buffer, reaction_first);
@@ -57,7 +65,7 @@ int load_reaction_resource(void far *actor, void far *context)
         size = filelength(handle);
         if ((data = farmalloc((unsigned long)size)) != 0) {
             read(handle, data, size);
-            putimage(context, data, 0);
+            putimage(position, data, 0);
             close(handle);
             farfree(data);
         }

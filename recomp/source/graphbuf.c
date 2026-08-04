@@ -14,44 +14,53 @@ extern int near resource_stride;
 extern int near panel_rows;
 extern char near first_driver_name[];
 
-/* The original reuses characters already present in the title/driver text. */
+/* The original reuses characters already present in the title/driver
+   text: continue_line+22 is the final 'E' of the HIT-ANY-KEY line and
+   first_driver_name+2 the 'A' of "CGA". */
 #define graph_height_sample (continue_line + 22)
 #define graph_width_sample (first_driver_name + 2)
 #else
+/*
+ * Standalone stand-in for the c362 display-setup data segment (base
+ * flat 0x51940); the umbrella TU uses the real gfxinit.c variables
+ * instead.  Fields are named for what the aliased code stores in
+ * them; note the stand-in keeps the two cell metrics and their
+ * copies at each other's offsets relative to the TU layout.
+ */
 struct graph_buffer_state {
-    char unused_0000[0x124];
-    void far *secondary_bitmap;
-    int first_numerator;
-    int second_numerator;
-    int first_denominator;
-    int second_denominator;
-    char unused_0130[0x83d];
-    void far *large_bitmap;
-    char unused_0971[0x1a];
-    int row_scale;
-    char unused_098d[2];
-    void far *primary_bitmap;
-    int display_rows;
-    char unused_0995[0x0e];
-    int column_scale;
-    char unused_09a5[4];
-    int display_columns;
+    char options_and_glyph_remap[0x124];
+    void far *wipe_tile;
+    int view_left;
+    int view_top;
+    int view_right;
+    int view_bottom;
+    char picture_and_layer_table[0x83d];
+    void far *region_buffer;
+    char video_class_and_tiles[0x1a];
+    int step_down;
+    char region_squares[2];
+    void far *wipe_image;
+    int message_x;
+    char char_width_and_colours[0x0e];
+    int step_across;
+    char spare_colour_bytes[4];
+    int char_height;
 };
 
 struct graph_buffer_state graph_buffer_state = {0};
 static char graph_height_sample[] = "E";
 static char graph_width_sample[] = "A";
-#define first_local_pointer graph_buffer_state.secondary_bitmap
-#define second_local_pointer graph_buffer_state.large_bitmap
-#define third_local_pointer graph_buffer_state.primary_bitmap
-#define viewport_left graph_buffer_state.first_numerator
-#define viewport_top graph_buffer_state.second_numerator
-#define viewport_right graph_buffer_state.first_denominator
-#define viewport_bottom graph_buffer_state.second_denominator
-#define cell_width graph_buffer_state.column_scale
-#define cell_height graph_buffer_state.row_scale
-#define resource_stride graph_buffer_state.display_rows
-#define panel_rows graph_buffer_state.display_columns
+#define first_local_pointer graph_buffer_state.wipe_tile
+#define second_local_pointer graph_buffer_state.region_buffer
+#define third_local_pointer graph_buffer_state.wipe_image
+#define viewport_left graph_buffer_state.view_left
+#define viewport_top graph_buffer_state.view_top
+#define viewport_right graph_buffer_state.view_right
+#define viewport_bottom graph_buffer_state.view_bottom
+#define cell_width graph_buffer_state.step_across
+#define cell_height graph_buffer_state.step_down
+#define resource_stride graph_buffer_state.message_x
+#define panel_rows graph_buffer_state.char_height
 #endif
 
 extern void setgraphmode(int mode);
@@ -70,6 +79,12 @@ extern void far *farmalloc(long size);
 extern void getimage(int left, int top, int right, int bottom,
                      void far *bitmap);
 
+/*
+ * CGA-colour companion to initialize_graphics_resources: switch to
+ * graph mode 4 (the 640x200 layout), measure the character cell from
+ * the sample letters, allocate the wipe-tile, 9x9 cell, and region
+ * images for that layout, then return to mode 0 with the 9x9 cell.
+ */
 int initialize_graph_backing_buffers(void)
 {
     int bitmap_size;

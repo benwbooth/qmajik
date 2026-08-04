@@ -8,26 +8,36 @@ struct glyph_plane {
 };
 
 #ifdef QMAJIK_C362_TRANSLATION_UNIT
+/*
+ * TU view of the glyph layer table (LAYER_TABLE, 0x51A79): three
+ * ten-byte layers per glyph kind, anchored five bytes into the
+ * tile-set name buffer in gfxinit.c.  Each slot struct picks one
+ * word (or far pointer) out of a layer; rest_of_layer spans the
+ * remainder of the ten-byte stride.  Layer fields: size at +0,
+ * width at +2, height at +4, packed bits at +6.
+ */
 struct glyph_scalar_slot {
     int value;
-    char next_slot[8];
+    char rest_of_layer[8];
 };
 
 struct glyph_pointer_slot {
     unsigned char far *value;
-    char next_slot[6];
+    char rest_of_layer[6];
 };
 
+/* The per-character glyph remap (KIND_REMAP, 0x51964). */
 #define glyph_styles (graphics_character_map)
-#define glyph_plane_colors ((int near *)(char near *)&panel_width)
+#define glyph_plane_colors ((int near *)(char near *)&first_plane_colour)
 #define glyph_enabled_slots \
-    ((struct glyph_scalar_slot near (*)[3])(graphics_resource_path + 5))
+    ((struct glyph_scalar_slot near (*)[3])(tile_set_name + 5))
 #define glyph_width_slots \
-    ((struct glyph_scalar_slot near (*)[3])(graphics_resource_path + 7))
+    ((struct glyph_scalar_slot near (*)[3])(tile_set_name + 7))
 #define glyph_height_slots \
-    ((struct glyph_scalar_slot near (*)[3])(graphics_resource_path + 9))
+    ((struct glyph_scalar_slot near (*)[3])(tile_set_name + 9))
 #define glyph_bits_slots \
-    ((struct glyph_pointer_slot near (*)[3])(graphics_resource_path + 11))
+    ((struct glyph_pointer_slot near (*)[3])(tile_set_name + 11))
+/* Video class zero (CGA mono) draws only the first glyph plane. */
 #define glyph_display_mode display_mode
 #define GLYPH_ENABLED(glyph, plane) \
     (glyph_enabled_slots[(glyph)][(plane)].value)
@@ -53,6 +63,12 @@ int glyph_display_mode;
 #endif
 extern void putpixel(int x, int y, int color);
 
+/*
+ * Draw one glyph at (current_x, y).  The character is first remapped
+ * through glyph_styles; each enabled plane is a 1-bit-per-pixel image
+ * whose rows are padded to a word boundary, drawn pixel by pixel in
+ * the plane's colour.  On video class 0 the first drawn plane ends it.
+ */
 int draw_packed_glyph(current_x, y, glyph)
 register int current_x;
 int y;

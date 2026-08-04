@@ -1,0 +1,70 @@
+# Manifest-synced public renames, applied via tools/rename_public.py
+# after all rename waves land. One "old new" pair per line.
+# Sources: per-TU agent reports (evidence in each TU's commit).
+
+# Record-chain primitives (multiple agents agree)
+find_record_by_key_8 find_record_by_kind
+find_record_by_key_14 find_record_by_tag
+initialize_words prepare_record
+create_at_head_8 prepend_effect_record
+create_at_head_20 prepend_contents_record
+allocate_value_node allocate_owner_record
+create_value_node prepend_owner_record
+allocate_record_24 allocate_item_record
+select_record_mode set_record_state
+
+# Data anchors (ND002A.C publics are the list tables at 0x40ACA/0x40ACE)
+actor_detach_error floor_list_table
+actor_groups_anchor creature_list_table
+type_table master_variant_table
+type_data_tail master_variant_table_end
+burned_item_marker burnable_kind_variants
+burst_item_marker burstable_kind_variants
+
+# Events (gameinit TU; catalog 0x6923/0x6979)
+prepend_link enqueue_event
+unlink_wide_link recycle_event
+prepend_wide_link free_event
+
+# Shims-matched function identities
+visit_action_nodes any_effect_handles
+visit_chained_owner_actions run_tag_items
+visit_owner_actions run_tag_holder
+prepare_actor_state creature_turn
+find_visible_actor creature_in_view
+path_reaches_coordinate can_see_coordinate
+dispatch_action_chain run_leaving_handlers
+calculate_cell_value noticing_roll
+evaluate_record_target actor_concealment
+actor_minimum_value actor_speed
+
+# Behavior-evidenced renames
+apply_effect408 apply_blessing
+add_cell_amount add_cell_light
+subtract_cell_amount subtract_cell_light
+drop_inventory_item apply_potion_to_held_item
+apply_escalating_combat_effect apply_pit_trap
+activate_level_item identify_item_by_level
+action_y_upper yell_at_tamed_monster
+choose_chase_action tamed_follower_turn
+perform_distant_chase release_strayed_follower
+execute_map_target teleport_group_action
+select_named_entry summon_monster_by_name
+apply_item_vitality_drain drain_aura_bearer
+select_actor_hand_slot select_pin_anchor_slot
+find_available_hand_slot find_free_equipment_slot
+total_actor_inventory_value total_carried_load
+records_are_different items_do_not_stack
+select_actor_item_by_mask select_held_item_by_category
+wait_for_unnamed_continue wait_for_continue_key
+choose_unnamed_direction choose_direction_away
+inspect_thirteen_link_chain check_gem_win_condition
+
+# Message strings
+message_0432 energies_swell_message
+message_048f aura_fades_message
+message_04d7 feel_protected_message
+message_13d9 empty_text
+
+# Held back pending review (name swaps need sequencing):
+#   clamp_panel_row / clamp_panel_column (leaves.c names are swapped)

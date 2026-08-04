@@ -33,6 +33,14 @@ char splash_cga_background[] = "mbackcga";
 char splash_illustration_zero[] = "ill0";
 char splash_cga_illustration_zero[] = "ill0cga";
 
+/*
+ * Draw one of the five full-screen pictures when pictures are on:
+ * 0 the title (the two dragon halves, sound effect 7, and the logo),
+ * 1 illustration "ill4", 2 the death picture "deth", 3 the background
+ * "mbackc", 4 illustration "ill0".  Each case picks the resource
+ * variant and placement for the current video class; the Hercules
+ * driver gets its own title placement.
+ */
 int show_splash_art(int picture)
 {
     register int adapter;

@@ -7,6 +7,8 @@ extern unsigned int near delay_scale;
 #define sound_speed_divisor delay_scale
 #else
 int sound_enabled;
+/* Stands in for the pictures-option word that separates the sound
+   switch from the speed divisor in the umbrella TU's data layout. */
 char unused_sound_state[2];
 unsigned int sound_speed_divisor;
 #endif
@@ -20,6 +22,12 @@ extern void nosound(void);
 extern void delay(int ticks);
 extern int bioskey(int mode);
 
+/*
+ * Play PC-speaker effect 0..20, each built from random-noise bursts
+ * (play_random_noise), tone sweeps, and alternating tones.  Effects
+ * 11, 12, and 14 divide their length by the machine-speed class;
+ * 18 and 20 poll the keyboard so a keypress cuts them short.
+ */
 int play_sound_effect(int effect)
 {
     register unsigned int count;

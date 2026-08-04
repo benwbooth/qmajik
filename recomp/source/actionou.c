@@ -2,6 +2,8 @@
 
 extern char far shared_message_buffer[];
 extern unsigned char nd006;
+/* The option word at the head of the cast-command block (nd006,
+   flat 0x4BA10). */
 #define default_spellcast_option (*(int far *)&nd006)
 extern int write_message_line(char far *text);
 extern unsigned int read_key_code(void);
@@ -45,6 +47,12 @@ static char option_pictures_off[] = "Pictures are OFF. ";
 static char option_pictures_prompt[] = "Toggle Pictures? (y/n)";
 static char option_done[] = "option set done";
 
+/*
+ * The uppercase-O options command: walk the message-screen, flash-
+ * rate, dwell-rate, spellcast, sound, and pictures settings, each
+ * behind a y/n prompt; escape leaves early.  Up/down arrows (0x148
+ * and 0x150) step the two rates by a thousand.
+ */
 int action_o_upper(void far *unused_actor)
 {
     register int key;
@@ -119,6 +127,8 @@ show_dwell_rate:
     else if (key == 27)
         return 0;
 
+    /* The original overwrites the ON/OFF text with the prompt before
+       anything is shown; the same happens for pictures below. */
     if (option_sound_enabled != 0)
         strcpy(shared_message_buffer, option_sound_on);
     else

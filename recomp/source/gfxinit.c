@@ -45,24 +45,37 @@ extern void getimage(int left, int top, int right, int bottom,
 extern int textwidth(char far *text);
 
 /*
- * Driver defaults and the character-to-image translation table precede the
- * live display state in the original data segment.  The table maps the
- * game's sparse character codes to its packed graphics-resource indices.
+ * Display-setup block (DS 59A4:0000, flat 0x51940; NAMING-catalog.md
+ * section 12).  Option words and the glyph remap table come first, then
+ * the live display state the mode-specific setup paths below fill in.
  */
+/* Characters that fit on one message line (LINE_LIMIT, 0x5194C):
+   60 in the 640-pixel-wide modes, 35 in CGA colour. */
 int text_layout_marker = 60;
-#define alternate_adapter_value text_layout_marker
-static int graphics_error_state = 2;
+#define message_line_limit text_layout_marker
+/* PANEL_GAP (0x5194E): two by default; the CGA colour path sets one. */
+static int panel_gap = 2;
 unsigned int option_flash_rate = 2000U;
 int option_dwell_rate = 2000;
-static int graphics_reserved_option = 0;
+/* Only ever holds its initial zero (0x51954). */
+static int spare_option_word = 0;
+/* Toggled by the O command; sits in the slot the message code reads
+   as the scroll-early switch (SCROLL_EARLY, 0x51956). */
 int option_message_screen_type = 0;
 int option_sound_enabled = 1;
 int option_pictures_enabled = 1;
+/* Machine-speed class from the boot spin calibration below
+   (MACHINE_PACE, 0x5195C); the sound effects divide by it. */
 unsigned int delay_scale = 1U;
-static int panel_width = 15;
-static int map_width = 4;
-/* The word before the style map is a flag the CGA path re-arms. */
-static int graphics_flag_0022 = 1;
+/* Colours for the three glyph planes (LAYER_COLOURS, 0x5195E):
+   15/4/1 on EGA/VGA, 3/2/1 in CGA colour, 1/1/1 in CGA mono.
+   draw_packed_glyph reaches them through glyph_plane_colors. */
+static int first_plane_colour = 15;
+static int second_plane_colour = 4;
+static int third_plane_colour = 1;
+/* Per-character remap into the packed glyph table (KIND_REMAP, 0x51964):
+   256 bytes taking the game's sparse character codes to glyph indices;
+   glyph.c reads it as glyph_styles. */
 static unsigned char graphics_character_map[256] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -83,62 +96,85 @@ static unsigned char graphics_character_map[256] = {
     0, 0
 };
 
+/* Mode-local wipe tile; the textinit.c layout switchers swap it with
+   the game's copy at GAME_DATA+0x100 when CGA colour changes modes. */
 void far *first_local_pointer = 0;
 
+/* The box the map view is drawn in (VIEW_LEFT/TOP/RIGHT/BOTTOM,
+   0x51A68..0x51A6E); also fed to setusercharsize as the scale ratio. */
 int viewport_left = 0;
 int viewport_top = 0;
 int viewport_right = 0;
 int viewport_bottom = 0;
-static void far *temporary_image = 0;
+/* Tile image being read from the tile file (LOADED_PICTURE, 0x51A70). */
+static void far *loaded_picture = 0;
 
-/* Both names denote the same work buffer in the recovered code. */
-static char graphics_resource_path[2105] = {0};
-#define graphics_resource_name graphics_resource_path
+/* Tile-set base name ("cga"/"cgah"/"ega"/"vga"; NAME_PREFIX, 0x51A74).
+   From byte five on, the same buffer holds the glyph layer table
+   (LAYER_TABLE, 0x51A79): seventy kinds times three ten-byte layers,
+   filled by picload.c and read through the anchor macros in glyph.c.
+   Both names denote the same buffer in the recovered code. */
+static char tile_set_name[2105] = {0};
+#define tile_set_base tile_set_name
 
+/* Mode-local region buffer, swapped with GAME_DATA+0x104. */
 void far *second_local_pointer = 0;
+/* Video class (VIDEO_CLASS, 0x522B1): 0 CGA mono, 1 EGA/VGA,
+   2 CGA colour.  Zero also means "draw only the first glyph plane". */
 int display_mode = 0;
-#define display_kind display_mode
+#define video_class display_mode
+/* Six tile images from the "...terr" file (TILE_IMAGES, 0x522B3);
+   the sixth is the wall tile drawtext.c puts for character 0xdb. */
 void far *startup_images[6] = {0};
-int cell_width = 0;
-int map_rows = 0;
+int cell_width = 0;  /* pixel step across a square (STEP_ACROSS, 0x522CB) */
+int map_rows = 0;    /* squares across the region (REGION_SQUARES, 0x522CD) */
+/* Mode-local cell wipe image, swapped with GAME_DATA+0x110. */
 void far *third_local_pointer = 0;
-int resource_stride = 0;
+int resource_stride = 0; /* x where message text starts (MESSAGE_X, 0x522D3) */
+/* Width of the sample "A" plus one (CHAR_WIDTH, 0x522D5). */
 static int character_pixel_width = 0;
-static int display_value_0997 = 0;
-static int display_value_0999 = 0;
-int display_value_099b = 0;
-int text_colour = 0;
-static char graphics_tail_reserved_2[2] = {0};
-int display_value_09a1 = 0;
-int cell_height = 0;
-static char graphics_tail_reserved_3[2] = {0};
-static int display_value_09a7 = 0;
-int panel_rows = 0;
-int text_row_height = 0;
-int display_value_09ad = 0;
+static int first_spare_colour = 0;  /* only ever cleared (0x522D7) */
+static int ring_colour = 0;         /* RING_COLOUR, 0x522D9 */
+int display_value_099b = 0;         /* INNER_COLOUR, 0x522DB */
+int text_colour = 0;                /* TEXT/OUTER_COLOUR, 0x522DD */
+static char spare_after_text_colour[2] = {0};  /* gap word, 0x522DF */
+int display_value_09a1 = 0;         /* SECOND_COLOUR, 0x522E1 */
+int cell_height = 0; /* pixel step down a square (STEP_DOWN, 0x522E3) */
+static char spare_after_step_down[2] = {0};    /* gap word, 0x522E5 */
+static int second_spare_colour = 0; /* only ever cleared (0x522E7) */
+int panel_rows = 0;      /* character cell height (CHAR_HEIGHT, 0x522E9) */
+int text_row_height = 0; /* RUN_LIMIT, 0x522EB */
+int display_value_09ad = 0;         /* THIRD_COLOUR, 0x522ED */
 
 static char graphics_driver_path[] = "..";
 static char graphics_error_format[] = "graphics error: %s\n";
 static char graphics_error_suffix[] =
     "You must use CGA or VGA 640x480 or EGA HIRES\n";
 char first_driver_name[] = "CGA";
-static char second_driver_name[] = "turn on CGA color?(y/n)\n";
-static char resource_name_format[] = "%s";
+static char cga_colour_prompt[] = "turn on CGA color?(y/n)\n";
+static char name_format[] = "%s";
 char first_resource_name[] = "cga";
-static char second_resource_name[] = "cgah";
-static char third_driver_name[] = "EGAVGA";
+static char cga_hires_tile_set[] = "cgah";
+static char egavga_driver_name[] = "EGAVGA";
 char third_resource_name[] = "ega";
-static char fourth_resource_name[] = "vga";
-static char graphics_resource_extension[] = "terr";
-static char first_resource_error[] = " graphics mode is unavailable!";
-static char second_resource_error[] =
+static char vga_tile_set[] = "vga";
+static char tile_file_extension[] = "terr";
+static char mode_unavailable_error[] = " graphics mode is unavailable!";
+static char supported_modes_error[] =
     " VGA STD (640x480), EGA HIRES and CGA only";
 extern char far shared_message_buffer[];
-#define external_resource_prefix shared_message_buffer
+#define scratch_file_name shared_message_buffer
 #define wipe_image (*(void far * far *)(QMAJIK_GAME_DATA_BASE + 272U))
-#define secondary_image (*(void far * far *)(QMAJIK_GAME_DATA_BASE + 256U))
-#define cursor_image (*(void far * far *)(QMAJIK_GAME_DATA_BASE + 260U))
+#define wipe_tile (*(void far * far *)(QMAJIK_GAME_DATA_BASE + 256U))
+#define region_buffer (*(void far * far *)(QMAJIK_GAME_DATA_BASE + 260U))
 
+/*
+ * One-time display setup: time five fixed spin loops against clock()
+ * to class the machine's speed, start the BGI driver, pick geometry
+ * and colours for the detected adapter (CGA mono/colour or EGA/VGA),
+ * load the packed pictures and the six map tiles from "<set>terr",
+ * and allocate the wipe-tile, wipe-image, and region buffers.
+ */
 int initialize_graphics_resources(void)
 {
     int resource_handle;
@@ -149,12 +185,14 @@ int initialize_graphics_resources(void)
     int graphics_mode;
     char far *comparison_name[1];
     int image_bytes;
-    int final_image_bytes;
+    int region_bytes;
     long start_time;
     long end_time;
     register unsigned spin;
     register int detected_mode;
 
+    /* Machine-speed calibration: five identical 50000-spin loops,
+       classed by elapsed clock ticks into delay_scale (MACHINE_PACE). */
     start_time = clock();
     for (spin = 0; spin < 50000U; ++spin)
         ;
@@ -195,25 +233,25 @@ int initialize_graphics_resources(void)
     driver_name = getdrivername();
     comparison_name[0] = first_driver_name;
     if (text_different(driver_name, comparison_name[0]) == 0) {
-        graphics_error_state = 1;
-        printf(second_driver_name);
-        if (read_key_code() == 0x79) {
-            alternate_adapter_value = 0x23;
+        panel_gap = 1;
+        printf(cga_colour_prompt);
+        if (read_key_code() == 0x79) {  /* 'y': CGA colour, mode 0 */
+            message_line_limit = 0x23;
             setgraphmode(0);
             viewport_left = 0x11;
             viewport_right = 0x72;
             viewport_top = 10;
             viewport_bottom = 0x2c;
-            display_kind = 2;
+            video_class = 2;
             text_row_height = 0x4e;
             map_rows = 0x23;
             cell_height = 9;
             cell_width = 9;
             initialize_graph_backing_buffers();
-            sprintf(graphics_resource_path, resource_name_format,
+            sprintf(tile_set_name, name_format,
                     first_resource_name);
-            panel_width = 3;
-            map_width = 2;
+            first_plane_colour = 3;
+            second_plane_colour = 2;
         } else {
             viewport_left = 0x12;
             viewport_right = 0x30;
@@ -223,29 +261,30 @@ int initialize_graphics_resources(void)
             map_rows = 0x1e;
             cell_height = 9;
             cell_width = 0x15;
-            display_kind = 0;
-            sprintf(graphics_resource_path, resource_name_format,
-                    second_resource_name);
-            panel_width = 1;
-            map_width = 1;
+            video_class = 0;
+            sprintf(tile_set_name, name_format,
+                    cga_hires_tile_set);
+            first_plane_colour = 1;
+            second_plane_colour = 1;
         }
-        graphics_flag_0022 = 1;
+        third_plane_colour = 1;
         load_packed_pictures();
         display_value_099b = 0;
         display_value_09a1 = 0;
-        display_value_0999 = 0;
+        ring_colour = 0;
         display_value_09ad = 0;
         text_colour = 3;
-        display_value_09a7 = 0;
-        display_value_0997 = 0;
+        second_spare_colour = 0;
+        first_spare_colour = 0;
     }
 
-    comparison_name[0] = third_driver_name;
+    comparison_name[0] = egavga_driver_name;
     if (text_different(driver_name, comparison_name[0]) == 0) {
-        display_kind = 1;
+        video_class = 1;
         viewport_left = 0x11;
         viewport_right = 0x30;
         viewport_top = 6;
+        /* The repeated mode-1 tests are the original's. */
         if ((detected_mode = getgraphmode()) == 1 ||
             detected_mode == 0 ||
             detected_mode == 1 || detected_mode == 1)
@@ -256,36 +295,36 @@ int initialize_graphics_resources(void)
         if (detected_mode == 0) {
             display_value_099b = 0;
             display_value_09a1 = 0;
-            display_value_0999 = 0;
+            ring_colour = 0;
             display_value_09ad = 0;
             text_colour = 1;
-            display_value_09a7 = 0;
-            display_value_0997 = 0;
+            second_spare_colour = 0;
+            first_spare_colour = 0;
         } else if (detected_mode == 1) {
             display_value_099b = 0;
             display_value_09a1 = 0;
-            display_value_0999 = 0;
+            ring_colour = 0;
             display_value_09ad = 0;
             text_colour = 0x0f;
-            display_value_09a7 = 0;
-            display_value_0997 = 0;
+            second_spare_colour = 0;
+            first_spare_colour = 0;
             cell_height = 0x10;
             cell_width = 0x14;
-            sprintf(graphics_resource_path, resource_name_format,
+            sprintf(tile_set_name, name_format,
                     third_resource_name);
             load_packed_pictures();
         } else {
             display_value_099b = 0;
             display_value_09a1 = 0;
-            display_value_0999 = 0;
+            ring_colour = 0;
             display_value_09ad = 0;
             text_colour = 0x0f;
-            display_value_09a7 = 0;
-            display_value_0997 = 0;
+            second_spare_colour = 0;
+            first_spare_colour = 0;
             cell_height = 0x17;
             cell_width = 0x14;
-            sprintf(graphics_resource_path, resource_name_format,
-                    fourth_resource_name);
+            sprintf(tile_set_name, name_format,
+                    vga_tile_set);
             load_packed_pictures();
         }
         text_row_height = 0x35;
@@ -298,7 +337,7 @@ int initialize_graphics_resources(void)
     setusercharsize(viewport_left, viewport_right,
                     viewport_top, viewport_bottom);
     panel_rows = cell_height;
-    if (display_kind != 2)
+    if (video_class != 2)
         resource_stride = cell_width / 2;
     else
         resource_stride = cell_width;
@@ -307,44 +346,45 @@ int initialize_graphics_resources(void)
     cleardevice();
     setcolor(text_colour);
     image_bytes = imagesize(0, 0, cell_width, cell_height);
-    sprintf(external_resource_prefix, resource_name_format,
-            graphics_resource_name);
-    strcat(external_resource_prefix, graphics_resource_extension);
-    resource_handle = open(external_resource_prefix, 0x8004, 0x180);
+    sprintf(scratch_file_name, name_format,
+            tile_set_base);
+    strcat(scratch_file_name, tile_file_extension);
+    /* Turbo C open flags: O_RDWR|O_BINARY, S_IREAD|S_IWRITE. */
+    resource_handle = open(scratch_file_name, 0x8004, 0x180);
     if (resource_handle == -1) {
         settextstyle(0, 0, 0);
-        strcpy(external_resource_prefix, first_resource_error);
-        outtextxy(1, 1, external_resource_prefix);
-        strcpy(external_resource_prefix, second_resource_error);
-        outtextxy(1, 2, external_resource_prefix);
+        strcpy(scratch_file_name, mode_unavailable_error);
+        outtextxy(1, 1, scratch_file_name);
+        strcpy(scratch_file_name, supported_modes_error);
+        outtextxy(1, 2, scratch_file_name);
         getch();
         exit(1);
     }
 
     for (index = 0; index < 6; ++index) {
-        temporary_image = farmalloc((long)image_bytes);
-        read(resource_handle, temporary_image, image_bytes);
-        startup_images[index] = temporary_image;
+        loaded_picture = farmalloc((long)image_bytes);
+        read(resource_handle, loaded_picture, image_bytes);
+        startup_images[index] = loaded_picture;
     }
     close(resource_handle);
     wipe_image = malloc(image_bytes);
 
     image_bytes = imagesize(0, 0, resource_stride,
                             panel_rows / 2 + 5);
-    secondary_image = malloc(image_bytes);
+    wipe_tile = malloc(image_bytes);
     getimage(1, 1, cell_width, cell_height, wipe_image);
     getimage(1, 1, resource_stride,
-             panel_rows / 2 + 5, secondary_image);
+             panel_rows / 2 + 5, wipe_tile);
     character_pixel_width = textwidth(first_driver_name + 2) + 1;
-    if (display_kind == 0)
+    if (video_class == 0)
         map_rows = 0x1e;
-    else if (display_kind == 2)
+    else if (video_class == 2)
         map_rows = 0x23;
     else
         map_rows = 0x1f;
 
-    final_image_bytes = imagesize(
+    region_bytes = imagesize(
         0, 0, cell_width * map_rows, (panel_rows / 2 + 5) * 5 - 1);
-    cursor_image = farmalloc((long)final_image_bytes);
+    region_buffer = farmalloc((long)region_bytes);
     return 0;
 }

@@ -9,6 +9,8 @@ extern void outtext(char far *text);
 extern void outtextxy(int x, int y, char far *text);
 /* Keep the historical non-prototype call so the character is int-promoted. */
 extern int draw_packed_glyph();
+/* The chosen rubble glyph as a word (CHOSEN_RUBBLE, GAME_DATA+0x0a,
+   flat 0x4057A); it picks which rubble tile stands in for 0xfa. */
 #define map_code_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
@@ -23,10 +25,17 @@ void far *special_map_image;
 int graphics_text_color;
 #endif
 
+/*
+ * Draw a string at the current pen position.  A colour equal to the
+ * text colour means ordinary BGI text; any other colour marks a map
+ * symbol: the rubble characters (0xfa, 0xf2..0xf5) become the tile
+ * the chosen-rubble word selects, 0xdb the wall tile, and anything
+ * else a packed glyph.
+ */
 int draw_game_text(int color, char far *text)
 {
     char code;
-    unsigned char image;
+    unsigned char tile_index;
 
     if (color == graphics_text_color)
         goto render_text;
@@ -37,22 +46,22 @@ int draw_game_text(int color, char far *text)
         code == (char)0xf5) {
         switch (map_code_word) {
         case 0xf2:
-            image = 0;
+            tile_index = 0;
             break;
         case 0xf3:
-            image = 1;
+            tile_index = 1;
             break;
         case 0xf4:
-            image = 2;
+            tile_index = 2;
             break;
         case 0xf5:
-            image = 3;
+            tile_index = 3;
             break;
         default:
-            image = 4;
+            tile_index = 4;
             break;
         }
-        putimage(getx(), gety(), map_code_images[image], 0);
+        putimage(getx(), gety(), map_code_images[tile_index], 0);
     } else if (code == (char)0xdb) {
         putimage(getx(), gety(), special_map_image, 0);
     } else {
@@ -68,10 +77,11 @@ finished:
     return 0;
 }
 
+/* The same dispatch as draw_game_text, at an explicit position. */
 int draw_game_text_at(int color, int x, int y, char far *text)
 {
     char code;
-    unsigned char image;
+    unsigned char tile_index;
 
     if (color == graphics_text_color)
         goto render_text;
@@ -82,22 +92,22 @@ int draw_game_text_at(int color, int x, int y, char far *text)
         code == (char)0xf5) {
         switch (map_code_word) {
         case 0xf2:
-            image = 0;
+            tile_index = 0;
             break;
         case 0xf3:
-            image = 1;
+            tile_index = 1;
             break;
         case 0xf4:
-            image = 2;
+            tile_index = 2;
             break;
         case 0xf5:
-            image = 3;
+            tile_index = 3;
             break;
         default:
-            image = 4;
+            tile_index = 4;
             break;
         }
-        putimage(x, y, map_code_images[image], 0);
+        putimage(x, y, map_code_images[tile_index], 0);
     } else if (code == (char)0xdb) {
         putimage(x, y, special_map_image, 0);
     } else {

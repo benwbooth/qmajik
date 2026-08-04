@@ -33,8 +33,15 @@ static char rights_line[] = "  all rights reserved";
 static char company_line[] = "  NEUROSPORT (tm)";
 static char address_line[] = "  4206 Scott Dr.";
 static char city_line[] = "  Rowlett, TX";
+/* The trailing 'E' doubles as the text-height sample in graphbuf.c
+   and textinit.c. */
 static char continue_line[] = "HIT ANY KEY TO CONTINUE";
 
+/*
+ * The mode/copyright screen: border art, the supported-modes lines,
+ * the NEUROSPORT copyright block, then wait for a key while replaying
+ * sound effect 18.
+ */
 int show_title_information(void)
 {
     cleardevice();

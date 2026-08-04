@@ -14,6 +14,9 @@ extern int near display_value_09a1;
 extern int near display_value_09ad;
 extern int near display_value_099b;
 extern int near display_mode;
+/* The four border colours live in the presentation context:
+   TEXT/OUTER_COLOUR 0x522DD, SECOND_COLOUR 0x522E1, THIRD_COLOUR
+   0x522ED, INNER_COLOUR 0x522DB. */
 #define outer_border_color text_colour
 #define inner_border_color display_value_09a1
 #define accent_border_color display_value_09ad
@@ -32,6 +35,11 @@ extern void setfillstyle(int pattern, int color);
 extern void setlinestyle(int style, unsigned pattern, int thickness);
 extern void rectangle(int left, int top, int right, int bottom);
 
+/*
+ * Frame the current viewport: rectangles in the outer and inner
+ * colours on every adapter; on EGA/VGA (video class 1) four more
+ * rings in the accent and deep colours.
+ */
 int draw_layered_viewport_border(void)
 {
     struct viewport_type viewport;

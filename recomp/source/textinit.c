@@ -4,12 +4,18 @@
 #ifndef QMAJIK_TEXTINIT_COMMON
 #define QMAJIK_TEXTINIT_COMMON
 
+/*
+ * The game-state image pointers this file swaps (offsets from
+ * QMAJIK_GAME_DATA_BASE, flat 0x40570): the run image / wipe tile at
+ * +0x100, the region buffer at +0x104, and the cell wipe image at
+ * +0x110; +0x108 holds the grid pointer, which is left alone.
+ */
 struct shared_display_state_record {
-    char unused_0000[0x100];
-    void far *first_pointer;
-    void far *second_pointer;
-    char unused_0108[8];
-    void far *third_pointer;
+    char head_of_game_state[0x100];
+    void far *run_image;
+    void far *region_image;
+    char grid_pointer_area[8];
+    void far *cell_wipe_image;
 };
 
 #define shared_display_state \
@@ -28,6 +34,12 @@ extern void finish_graphics_text_layout(void);
 #endif
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
+/* Aliases the recovered bodies use for the gfxinit.c publics:
+   graphics_mode is the video class; text_layout_marker the message
+   line limit; the numerator/denominator pairs are the view frame fed
+   to setusercharsize; text_metric_one/two the character height and
+   message x; text_marker_one..four the cell step down, step across,
+   region squares, and run limit. */
 extern int near display_mode;
 extern int near text_layout_marker;
 extern void far * near first_local_pointer;
@@ -80,6 +92,12 @@ char text_width_sample[] = "A";
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+/*
+ * When the video class is CGA colour, switch the text layout to graph
+ * mode 0 (320x200 colour): 35-character lines, fixed 9x9 cell,
+ * measured text metrics, and swap the game's run/region/wipe images
+ * for the mode-local set kept in gfxinit.c.
+ */
 int initialize_graphics_text_layout(void)
 {
     void far *temporary;
@@ -99,16 +117,16 @@ int initialize_graphics_text_layout(void)
         text_metric_one = textheight(text_height_sample) + 1;
         text_metric_two = textwidth(text_width_sample) + 1;
 
-        temporary = shared_display_state.third_pointer;
-        shared_display_state.third_pointer = third_local_pointer;
+        temporary = shared_display_state.cell_wipe_image;
+        shared_display_state.cell_wipe_image = third_local_pointer;
         third_local_pointer = temporary;
 
-        temporary = shared_display_state.first_pointer;
-        shared_display_state.first_pointer = first_local_pointer;
+        temporary = shared_display_state.run_image;
+        shared_display_state.run_image = first_local_pointer;
         first_local_pointer = temporary;
 
-        temporary = shared_display_state.second_pointer;
-        shared_display_state.second_pointer = second_local_pointer;
+        temporary = shared_display_state.region_image;
+        shared_display_state.region_image = second_local_pointer;
         second_local_pointer = temporary;
 
         text_marker_three = 0x23;
@@ -119,6 +137,12 @@ int initialize_graphics_text_layout(void)
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 2
+/*
+ * The reverse switch: back to graph mode 4 (640x200), 60-character
+ * lines, cell measured from the sample letters, the image sets
+ * swapped back, and the layered border redrawn
+ * (finish_graphics_text_layout is draw_layered_viewport_border).
+ */
 int initialize_alternate_text_layout(void)
 {
     void far *temporary;
@@ -138,16 +162,16 @@ int initialize_alternate_text_layout(void)
         text_metric_one = text_marker_one;
         text_metric_two = text_marker_two;
 
-        temporary = shared_display_state.third_pointer;
-        shared_display_state.third_pointer = third_local_pointer;
+        temporary = shared_display_state.cell_wipe_image;
+        shared_display_state.cell_wipe_image = third_local_pointer;
         third_local_pointer = temporary;
 
-        temporary = shared_display_state.first_pointer;
-        shared_display_state.first_pointer = first_local_pointer;
+        temporary = shared_display_state.run_image;
+        shared_display_state.run_image = first_local_pointer;
         first_local_pointer = temporary;
 
-        temporary = shared_display_state.second_pointer;
-        shared_display_state.second_pointer = second_local_pointer;
+        temporary = shared_display_state.region_image;
+        shared_display_state.region_image = second_local_pointer;
         second_local_pointer = temporary;
 
         text_marker_three = 0x1e;

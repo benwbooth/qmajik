@@ -16,6 +16,11 @@ extern unsigned int near delay_scale;
 unsigned tick_divisor;
 #endif
 
+/*
+ * Random speaker noise: duration/divisor samples drawn uniformly from
+ * [base - width/2, base - width/2 + width), then silence.  The divisor
+ * is the machine-speed class from the boot calibration.
+ */
 int play_random_noise(int base, unsigned width, unsigned duration)
 {
     register unsigned count;
