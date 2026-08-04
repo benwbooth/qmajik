@@ -1,61 +1,86 @@
 #include "gstate.h"
 /* Food consumption and hunger-state update recovered from MAJIK.EXE. */
 
+/* Item record (catalog 6). */
 struct feeding_item {
-    char unused_00[0x0d];
-    unsigned char row;
-    unsigned char column;
-    unsigned char effect_index;
-    char unused_10[2];
-    unsigned char variant;
-    unsigned char group;
+    struct feeding_item far *next;
+    struct feeding_item far *previous;
+    int level;                      /* +0x08 the clamped level the factory fills */
+    unsigned char quality;          /* +0x0a */
+    unsigned char appearance;       /* +0x0b */
+    unsigned char grade;            /* +0x0c */
+    unsigned char row;              /* +0x0d the square it lies on */
+    unsigned char column;           /* +0x0e */
+    unsigned char variant;          /* +0x0f indexes the kind's descriptors */
+    unsigned int flags;             /* +0x10 */
+    unsigned char kind;             /* +0x12 kind within the class table */
+    unsigned char class;            /* +0x13 which class table */
 };
 
-struct feeding_effect_definition {
-    char unused_00[4];
-    int hunger_change;
-    char unused_06[27];
+/* 33-byte variant descriptor (catalog 7): for food, the word at +0x04
+   is the nutrition added to the eater's hunger record. */
+struct feeding_descriptor {
+    char descriptor_head[4];        /* +0x00 purpose not recovered */
+    int nutrition;                  /* +0x04 */
+    char descriptor_tail[27];       /* +0x06 dice, rank, pointers, flags (catalog 7) */
 };
 
-struct feeding_variant {
-    char unused_00[5];
-    struct feeding_effect_definition far *effects;
-    char unused_09[2];
+/* 11-byte kind entry within a class table (catalog 7): the far pointer
+   at +0x05 opens the kind's variant descriptors. */
+struct feeding_kind_entry {
+    char kind_head[5];
+    struct feeding_descriptor far *descriptors;    /* +0x05 */
+    char rank_flags[2];             /* +0x09 rank flags word */
 };
 
+/* Creature record head (catalog 3). */
 struct feeding_actor {
-    char unused_00[8];
-    void far *effects;
+    struct feeding_actor far *next;
+    struct feeding_actor far *previous;
+    void far *effects;              /* +0x08 the creature's effect chain */
 };
 
+/* Effect record: the kind-0x59 hunger record keeps the eater's
+   fullness in its magnitude word. */
 struct feeding_record {
-    char unused_00[0x12];
-    int amount;
+    struct feeding_record far *next;
+    struct feeding_record far *previous;
+    unsigned int kind;              /* +0x08 searched by find_record_by_key_8 */
+    unsigned int handler;           /* +0x0a */
+    unsigned int flags;             /* +0x0c */
+    unsigned int tag;               /* +0x0e */
+    unsigned int strength;          /* +0x10 */
+    int fullness;                   /* +0x12 magnitude */
 };
 
+/* Grid entry (catalog 9): word indexes into the list tables. */
 struct feeding_map_cell {
-    unsigned int object_group;
-    unsigned int actor_group;
-    char unused_04[4];
+    unsigned int floor_list;        /* +0x00 indexes the floor lists (0x4_0ACA) */
+    unsigned int creature;          /* +0x02 indexes the creature lists (0x4_0ACE) */
+    unsigned int record_list;       /* +0x04 indexes the record lists (0x4_0AD2) */
+    unsigned int terrain;           /* +0x06 the position's kind word */
 };
 
 typedef struct feeding_map_cell feeding_map_row[50];
 
+/* Game-state view (catalog 11). */
 struct feeding_shared_state {
-    char unused_0000[0x108];
-    feeding_map_row far *map;
-    char unused_010c[0x37];
-    struct feeding_actor far *focus_actor;
+    char game_state_head[0x108];
+    feeding_map_row far *map;               /* +0x108 grid pointer */
+    char view_and_event_state[0x37];        /* +0x10c view corner, clock, events ... */
+    struct feeding_actor far *hero;         /* +0x143 the hero pointer */
 };
 
 extern unsigned char actor_detach_error;
 extern unsigned char nd003a;
 #define feeding_shared \
     (*(struct feeding_shared_state far *)QMAJIK_GAME_DATA_BASE)
-#define feeding_actor_groups \
+/* The creature lists at 0x4_0ACE. */
+#define feeding_creature_lists \
     (*(struct feeding_actor far * far * far *)(&actor_detach_error + 4U))
-#define feeding_variant_groups \
-    ((struct feeding_variant far * far *)(&nd003a + 16765U))
+/* Per-class kind-table pointers (the class-table region at 0x4_4C67). */
+#define feeding_class_tables \
+    ((struct feeding_kind_entry far * far *)(&nd003a + 16765U))
 extern void far *find_record_by_key_8();
 extern int write_message_line(char far *message);
 extern int play_sound_effect(int mode);
@@ -89,27 +114,33 @@ static char player_stuffed[] = "you are stuffed";
 static char actor_stuffed[] = "it is stuffed";
 #endif
 
+/* Handler: digest a bite. The food descriptor's nutrition raises the
+   fullness of the eater's kind-0x59 hunger record. Past 600 the eater
+   chokes -- fatal on four rolls in ten (returning 1), coughed up
+   otherwise; past 500 it is bloated, gaining the kind-0x81 abuse
+   marker (tag 0x3fe, handler 0x86) if absent and a magnitude-1
+   tag-0x418 pace effect; past 400 it is merely stuffed. */
 int feed_actor(struct feeding_item far *item)
 {
     struct feeding_actor far *actor;
     struct feeding_record far *hunger;
-    struct feeding_effect_definition far *effect;
+    struct feeding_descriptor far *food;
 
-    actor = feeding_actor_groups[
-        feeding_shared.map[item->row][item->column].actor_group];
+    actor = feeding_creature_lists[
+        feeding_shared.map[item->row][item->column].creature];
     hunger = find_record_by_key_8(actor->effects, 0x59);
-    effect = feeding_variant_groups[item->group][item->variant].effects;
-    effect = effect + item->effect_index;
-    hunger->amount += effect->hunger_change;
+    food = feeding_class_tables[item->class][item->kind].descriptors;
+    food = food + item->variant;
+    hunger->fullness += food->nutrition;
 
-    if (feeding_shared.focus_actor == actor)
+    if (feeding_shared.hero == actor)
         write_message_line(player_less_hungry);
     else
         write_message_line(actor_less_hungry);
 
-    if (hunger->amount > 600) {
+    if (hunger->fullness > 600) {
         play_sound_effect(17);
-        if (feeding_shared.focus_actor == actor)
+        if (feeding_shared.hero == actor)
             write_message_line(player_chokes);
         else
             write_message_line(actor_chokes);
@@ -119,12 +150,12 @@ int feed_actor(struct feeding_item far *item)
             destroy_actor(actor);
             return 1;
         }
-        if (feeding_shared.focus_actor == actor)
+        if (feeding_shared.hero == actor)
             write_message_line(player_coughs);
         else
             write_message_line(actor_coughs);
-    } else if (hunger->amount > 500) {
-        if (feeding_shared.focus_actor == actor)
+    } else if (hunger->fullness > 500) {
+        if (feeding_shared.hero == actor)
             write_message_line(player_bloated);
         else
             write_message_line(actor_bloated);
@@ -132,8 +163,8 @@ int feed_actor(struct feeding_item far *item)
         if (find_record_by_key_8(actor->effects, 0x81) == 0)
             create_at_head_8(actor, 0x81, 0, 1, 0x3fe, 0x86);
         create_at_head_8(actor, 0x81, 0, 1, 0x418, 0);
-    } else if (hunger->amount > 400) {
-        if (feeding_shared.focus_actor == actor)
+    } else if (hunger->fullness > 400) {
+        if (feeding_shared.hero == actor)
             write_message_line(player_stuffed);
         else
             write_message_line(actor_stuffed);

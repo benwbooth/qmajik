@@ -4,6 +4,7 @@
 
 #include "targpick.c"
 
+/* actlink.c's shared tags, renamed for this unit. */
 #define linked_target placed_linked_target
 #define target_links placed_target_links
 #define actor_record placed_actor_record
@@ -21,6 +22,7 @@
 #include "fungus.c"
 #include "pool.c"
 
+/* leaves.c's shared tags, renamed for this unit. */
 #define value_record movement_leaf_value_record
 #define map_cell wandering_map_cell
 #define map_row wandering_map_row
@@ -35,6 +37,8 @@
 
 #include "actionwu.c"
 
+/* wander.c's shared tags, renamed for this unit; its cell kind reads
+   go through leaves.c's `state` field. */
 #define actor_record wandering_actor_record
 #define action_record wandering_action_record
 #define map_cell wandering_map_cell
@@ -52,6 +56,7 @@
 #include "linkmove.c"
 #include "gapcount.c"
 
+/* actionq.c's text helpers are the unit's own strcpy/strcat. */
 #define copy_text strcpy
 #define append_text strcat
 #include "actionq.c"

@@ -1,20 +1,26 @@
 /* Paginated keyed-object menu recovered from MAJIK.EXE. */
 
+/* One 64-byte menu slot at nd005+0xb2: the selection letter opens a
+   nul-terminated label, and the listed record's pointer closes the
+   slot. */
 struct menu_entry {
-    unsigned char key;
-    char unused_01[59];
-    void far *value;
+    unsigned char key;              /* selection letter, first character of the label */
+    char label_tail[59];            /* the rest of the label text */
+    void far *value;                /* +0x3c the record the entry stands for */
 };
 
-struct menu_metrics {
-    char unused_000[0x98b];
-    int row;
-    char unused_98d[0x10];
-    int column;
-    char unused_99f[4];
-    int line_origin;
-    char unused_9a5[4];
-    int line_height;
+/* Partial view of the display setup block; display_mode sits at
+   0x5_22B1 and 0x971 back from it is the block base 0x5_1940
+   (catalog 12). */
+struct menu_display_setup {
+    char setup_head[0x98b];
+    int step_across;                /* +0x98b square's pixel step across (0x5_22CB) */
+    char region_and_colours[0x10];  /* +0x98d region squares, message x, character width, ring/inner colours */
+    int text_colour;                /* +0x99d the text colour word (0x5_22DD) */
+    char second_colour_words[4];    /* +0x99f; the second text colour sits at +0x9a1 (0x5_22E1) */
+    int step_down;                  /* +0x9a3 square's pixel step down (0x5_22E3) */
+    char spare_words[4];            /* +0x9a5 purpose not recovered */
+    int char_height;                /* +0x9a9 measured character height (0x5_22E9) */
 };
 
 extern struct menu_entry menu_entries[];
@@ -22,8 +28,8 @@ extern int menu_entry_count;
 extern char far *menu_boundary_names[];
 extern unsigned char display_mode;
 extern char far shared_message_buffer[];
-#define menu_metrics                                          \
-    (*(struct menu_metrics far *)                             \
+#define menu_display                                          \
+    (*(struct menu_display_setup far *)                       \
           ((unsigned char far *)&display_mode - 2417U))
 #define menu_text_buffer shared_message_buffer
 extern unsigned char far nd005;
@@ -35,12 +41,14 @@ extern void cleardevice(void);
 extern void draw_layered_viewport_border(void);
 extern char far *format_item_display_name();
 extern int sprintf(char far *destination, char far *format, ...);
-extern void draw_game_text_at(int column, int row, int line, char far *text);
+extern void draw_game_text_at(int colour, int across, int down, char far *text);
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern int write_message_line(char far *text);
 extern int read_and_echo_key(void);
 
+/* The linked prompt pieces read, in the original data: "%s%s", " [",
+   " - ", ", <SPACE> next page, - previous page,", and " <ESC> ] ". */
 #ifdef QMAJIK_NATIVE_DATA_C1BBC
 #define menu_line_format ((char near *)&nd007 + 76)
 #define menu_prompt_separator ((char near *)&nd007 + 81)
@@ -55,6 +63,10 @@ static char menu_more_marker[] = "more";
 static char menu_prompt_suffix[] = "suffix";
 #endif
 
+/* Draw the collected menu entries a page at a time (entries first
+   through last, paged by fourteen with SPACE and '-'), prompt with the
+   page's first and last selection letters, and return the record whose
+   letter was pressed -- null when none matches or ESC backed out. */
 void far *pick_menu_object(char far *prompt)
 {
     int search_index;
@@ -79,13 +91,17 @@ void far *pick_menu_object(char far *prompt)
         entry_index = first_entry;
         while (entry_index < last_entry + 1) {
             if (menu_entries[entry_index].value != 0) {
+                /* The label (starting at its selection letter), then
+                   the record's display name. */
                 sprintf(menu_text_buffer, menu_line_format,
                         (char far *)&menu_entries[entry_index],
                         format_item_display_name(
                             menu_entries[entry_index].value));
-                draw_game_text_at(menu_metrics.column, menu_metrics.row,
-                                  (menu_metrics.line_height / 2 + 5) *
-                                      row_number++ + menu_metrics.line_origin,
+                /* Successive lines sit half a character height plus
+                   five pixels apart, one square step down the page. */
+                draw_game_text_at(menu_display.text_colour, menu_display.step_across,
+                                  (menu_display.char_height / 2 + 5) *
+                                      row_number++ + menu_display.step_down,
                                   menu_text_buffer);
             }
             entry_index++;

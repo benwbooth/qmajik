@@ -3,6 +3,8 @@
 extern void far *farmalloc(unsigned long bytes);
 extern int report_cell_group_failure(char far *text);
 
+/* The arena head opens this unit's data block (image 0x4_C590,
+   catalog 15): the bump pointer at +0, the bytes left at +4. */
 #ifdef QMAJIK_NATIVE_DATA_C1BBC
 #define pool_next \
     (*(char far * near *)((unsigned char near *)&nd007 + 0))
@@ -15,6 +17,9 @@ unsigned pool_remaining;
 char message_0303[] = "out of memory";
 #endif
 
+/* Hand out the bytes (rounded up to even) from the current block,
+   fetching a fresh 4 KiB block from farmalloc when the remainder runs
+   short; a failed fetch reports "out of memory" as fatal text. */
 void far *allocate_from_pool(unsigned bytes)
 {
     register unsigned size;

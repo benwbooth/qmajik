@@ -1,27 +1,42 @@
 #include "gstate.h"
-/* Linked-actor movement fallback recovered from MAJIK.EXE. */
+/* Chase step toward the quarry recovered from MAJIK.EXE. */
 
+/* Creature record (catalog 3). */
 struct linked_move_actor {
-    char unused_00[0x10];
-    struct linked_move_actor far *linked_actor;
-    char unused_14[0x10];
-    int accumulated_action;
-    char unused_26[5];
-    unsigned char row;
-    unsigned char column;
+    struct linked_move_actor far *next;
+    struct linked_move_actor far *previous;
+    void far *effects;                      /* +0x08 the creature's effect chain */
+    void far *owner;                        /* +0x0c the creature it is tamed to */
+    struct linked_move_actor far *quarry;   /* +0x10 what it has fixed on */
+    void far *stats;                        /* +0x14 */
+    void far *pack;                         /* +0x18 carried-inventory chain */
+    void far *slots;                        /* +0x1c equipment-slot pointers */
+    void far *spare_pointer;                /* +0x20 cleared on reuse; no reader recovered */
+    int stored_moves;                       /* +0x24 action cost accumulator */
+    unsigned char variant;                  /* +0x26 */
+    unsigned char kind_index;               /* +0x27 */
+    unsigned char level;                    /* +0x28 */
+    unsigned char armour;                   /* +0x29 */
+    unsigned char shield;                   /* +0x2a */
+    unsigned char row;                      /* +0x2b */
+    unsigned char column;                   /* +0x2c */
 };
 
+/* Opaque view of the chase action record being run; only its address
+   reaches the removal and rerun helpers. */
 struct linked_move_record {
-    char unused;
+    char detail;
 };
 
+/* The neighbour directions either side of each numpad direction, from
+   the table at DGROUP+0x38. */
 struct linked_direction_neighbors {
     int left;
     int right;
 };
 
 struct linked_move_shared_state {
-    char unused_0000[0x38];
+    char state_head_and_steps[0x38];    /* game-state head, then the column (+0x10) and row (+0x24) step tables */
     struct linked_direction_neighbors neighbors[10];
 };
 
@@ -34,18 +49,25 @@ extern int object_attempt_step();
 extern int remove_actor_effect_chain();
 extern void far *create_at_head_8();
 #ifdef QMAJIK_MOVE_TRANSLATION_UNIT
-#define update_linked_actor_wandering(actor, record)                    \
+#define update_linked_actor_wandering(actor, action)                    \
     update_actor_wandering(                                             \
         (struct wandering_actor_record far *)(actor),                   \
-        (struct wandering_action_record far *)(record))
+        (struct wandering_action_record far *)(action))
 #else
 extern void update_linked_actor_wandering(
     struct linked_move_actor far *actor,
-    struct linked_move_record far *record);
+    struct linked_move_record far *action);
 #endif
 
+/* Handler: one chase step toward the quarry. Already adjacent: the
+   record is spent and a turn credit banked. Otherwise (the record is
+   dropped on 34 rolls in 100 so a chase can lapse) try the direct
+   direction, then the neighbour directions in a random order, then the
+   second-order neighbours the same way; if every step is refused,
+   attach a kind-0x1a wander record (random direction, tag 0x414,
+   handler 0xa5) and run it once. Always reports a turn taken. */
 int move_toward_linked_actor(struct linked_move_actor far *actor,
-                             struct linked_move_record far *record)
+                             struct linked_move_record far *action)
 {
     int choose_right;
     int delta_row;
@@ -54,22 +76,23 @@ int move_toward_linked_actor(struct linked_move_actor far *actor,
     register int direction;
     register int result;
 
-    delta_row = actor->linked_actor->row - actor->row;
-    delta_column = actor->linked_actor->column - actor->column;
+    delta_row = actor->quarry->row - actor->row;
+    delta_column = actor->quarry->column - actor->column;
     if (__abs__(delta_row) <= 1 && __abs__(delta_column) <= 1) {
-        remove_actor_effect_chain(actor, record);
-        actor->accumulated_action++;
+        remove_actor_effect_chain(actor, action);
+        actor->stored_moves++;
         goto movement_finished;
     }
 
     if (random_below(100) < 34)
-        remove_actor_effect_chain(actor, record);
+        remove_actor_effect_chain(actor, action);
 
     direction = direction_from_delta(delta_row, delta_column);
     result = object_attempt_step(actor, direction);
     if (result != 0)
         goto movement_finished;
 
+    /* A 51:49 coin picks which side to sidestep toward first. */
     if (random_below(100) < 51)
         choose_right = 1;
     else
@@ -116,9 +139,9 @@ int move_toward_linked_actor(struct linked_move_actor far *actor,
     }
 
     if (result == 0) {
-        record = create_at_head_8(
+        action = create_at_head_8(
             actor, 0x1a, 0, random_below(9), 0x414, 0xa5);
-        update_linked_actor_wandering(actor, record);
+        update_linked_actor_wandering(actor, action);
     }
 
 movement_finished:
