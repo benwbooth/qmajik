@@ -82,7 +82,7 @@
 #define visible_effect_suffix stat_data.visible_effect_suffix
 #define silenced_message stat_data.silenced_message
 #define muffled_spell_message stat_data.muffled_spell_message
-#define message_04d7 stat_data.message_04d7
+#define message_04d7 stat_data.feel_protected_message
 #define protection_message_buffer shared_message_buffer
 #define protection_prefix stat_data.shared_actor_prefix
 #define protection_player_message stat_data.protection_player_message
@@ -438,7 +438,7 @@
 #include "fear.c"
 #undef start_actor_fleeing
 #undef message_buffer
-#undef shared_map_state
+#undef shared_fear_state
 
 /* ---- next historical module of the C21B30 translation unit ---- */
 #undef QMAJIK_SEGMENT

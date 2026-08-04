@@ -5,6 +5,7 @@ struct node {
     struct node far *previous;
 };
 
+/* Splice the record into the chain immediately after `position`. */
 int insert_node_after(struct node far *position, struct node far *record)
 {
     record->previous = position;

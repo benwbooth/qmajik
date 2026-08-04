@@ -59,7 +59,7 @@ struct stat_data_layout {
     char visible_effect_suffix[11];
     char silenced_message[18];
     char muffled_spell_message[26];
-    char message_04d7[19];
+    char feel_protected_message[19];   /* moreact.c knows it by its old public name message_04d7 */
     char protection_player_message[18];
     char protection_suffix[14];
     char first_linked_effect_message[20];
@@ -89,6 +89,8 @@ struct stat_data_layout {
     char courageous_message[20];
 };
 
+/* Unreferenced "ing!" tail the original data segment carries just ahead
+   of the message buffer; kept to preserve the data layout. */
 static char preceding_text_tail[6] = "ing!";
 char shared_message_buffer[80] = {0};
 

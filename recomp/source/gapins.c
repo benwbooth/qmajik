@@ -5,11 +5,16 @@ struct gapinsert_node {
     struct gapinsert_node far *previous;
 };
 
+/* Record head of the owner; the chain hangs at +0x08 (the effect-list
+   slot every pool record shares). */
 struct gapinsert_owner {
-    char unused_00[8];
-    struct gapinsert_node far *head;
+    struct gapinsert_owner far *next;     /* +0x00: pool-record chain */
+    struct gapinsert_owner far *previous; /* +0x04 */
+    struct gapinsert_node far *head;      /* +0x08: head of the owned chain */
 };
 
+/* Prepend the node onto the owner's chain at +0x08, fixing the old
+   head's back link. */
 int insert_unnamed_node(struct gapinsert_owner far *owner,
                         struct gapinsert_node far *node)
 {

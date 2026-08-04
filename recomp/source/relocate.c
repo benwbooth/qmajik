@@ -4,25 +4,45 @@
 #ifndef QMAJIK_RELOCATE_DECLARATIONS
 #define QMAJIK_RELOCATE_DECLARATIONS
 
+/* Opaque view of the 28-byte stats block at creature+0x14 (catalog
+   section 4); nothing in it is read here. */
 struct relocate_stats {
-    char unused_00[0x14];
+    unsigned char stat_copy[6];        /* +0x00: working copies of the six base stats */
+    unsigned char stats_base[6];       /* +0x06: the six base stats */
+    unsigned char to_hit;              /* +0x0c: seventh stat (to-hit in combat) */
+    unsigned char damage;              /* +0x0d: eighth stat (damage in combat) */
+    int maximum_hit_points;            /* +0x0e */
+    int hit_points;                    /* +0x10: current hit points */
+    unsigned char morale;              /* +0x12 */
+    unsigned char mana;                /* +0x13 */
 };
 
+/* Partial view of a creature record (catalog section 3). */
 struct relocate_actor {
-    struct relocate_actor far *next;
-    struct relocate_actor far *previous;
-    void far *records;
-    char unused_0c[8];
-    struct relocate_stats far *stats;
-    char unused_18[0x13];
-    unsigned char row;
-    unsigned char column;
-    char unused_2d;
-    unsigned char glyph;
-    char unused_2f;
-    unsigned char flags;
+    struct relocate_actor far *next;     /* +0x00: pool-record chain */
+    struct relocate_actor far *previous; /* +0x04 */
+    void far *effects;                   /* +0x08: the creature's effect chain */
+    void far *target;                    /* +0x0c: actor link (chase target) */
+    void far *quarry;                    /* +0x10: what it has fixed on */
+    struct relocate_stats far *stats;    /* +0x14: 28-byte stats/kind block */
+    void far *stats_spare;               /* +0x18: role unrecorded */
+    void far *slots;                     /* +0x1c: sixteen equipment-slot pointers */
+    void far *slots_spare;               /* +0x20: role unrecorded */
+    int stored_moves;                    /* +0x24: banked turn credit */
+    unsigned char variant;               /* +0x26: variant template index */
+    unsigned char kind_index;            /* +0x27: creature-kind index */
+    unsigned char level;                 /* +0x28 */
+    unsigned char armour;                /* +0x29 */
+    unsigned char shield;                /* +0x2a */
+    unsigned char row;                   /* +0x2b: the square it stands on */
+    unsigned char column;                /* +0x2c */
+    unsigned char state_flags;           /* +0x2d: hunting/asleep/confused/... bits */
+    unsigned char glyph;                 /* +0x2e: display code */
+    unsigned char temperament;           /* +0x2f: chase-ladder rank */
+    unsigned char modes;                 /* +0x30: second flags byte; bit 4 cleared on arrival */
 };
 
+/* One drawn character cell: glyph plus its seen/changed flag byte. */
 struct relocate_cell {
     unsigned char glyph;
     unsigned char flags;
@@ -30,20 +50,27 @@ struct relocate_cell {
 
 typedef struct relocate_cell relocate_row[50];
 
-#define secondary_actor \
+/* Game-state block fields (catalog section 11), taken as macros because
+   the two halves of this file want different record types over the same
+   words: +0x135 the focus actor, +0x143 the hero, +0x13b the drawn
+   character grid, +0x60 the one-character glyph string, +0x114/+0x116
+   the view corner, +0x110 the saved square image. */
+#define relocate_focus \
     (*(struct relocate_actor far * far *)(QMAJIK_GAME_DATA_BASE + 309U))
-#define current_actor \
+#define relocate_hero \
     (*(struct relocate_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
-#define relocate_map \
+#define relocate_screen \
     (*(relocate_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
-#define display_glyph \
+#define relocate_glyph_echo \
     (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + 96U))
-#define viewport_row (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
-#define viewport_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
-#define viewport_dimensions (*(long far *)(QMAJIK_GAME_DATA_BASE + 272U))
-#define cell_width \
+#define relocate_view_top (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
+#define relocate_view_left (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
+#define relocate_wipe_image (*(long far *)(QMAJIK_GAME_DATA_BASE + 272U))
+/* Display-constants words around the public display_mode: square pixel
+   width at +26 and height at +50. */
+#define relocate_cell_width \
     (*(int far *)((unsigned char far *)&display_mode + 26U))
-#define cell_height \
+#define relocate_cell_height \
     (*(int far *)((unsigned char far *)&display_mode + 50U))
 
 extern void far *find_record_by_key_8(void far *records, int kind);
@@ -52,19 +79,28 @@ extern void pick_map_target(struct relocate_actor far *actor,
                             int far *row, int far *column);
 extern int random_below(int upper);
 
+/* Partial view of the relocated feature record (item family); only the
+   square it lies on is read. */
 struct relocated_feature {
-    char unused_00[0x0d];
-    unsigned char row;
-    unsigned char column;
+    struct relocated_feature far *next;     /* +0x00: pool-record chain */
+    struct relocated_feature far *previous; /* +0x04 */
+    int level;                              /* +0x08: the clamped level the factory fills */
+    unsigned char quality;                  /* +0x0a */
+    unsigned char appearance;               /* +0x0b: copied from the descriptor */
+    unsigned char grade;                    /* +0x0c: copied from the descriptor */
+    unsigned char row;                      /* +0x0d: the square it lies on */
+    unsigned char column;                   /* +0x0e */
 };
 
+/* Second view of the drawn character grid, kept separate because the
+   original translation unit declared it twice. */
 struct relocate_dirty_cell {
     unsigned char glyph;
     unsigned char flags;
 };
 typedef struct relocate_dirty_cell relocate_dirty_row[50];
 
-#define relocate_grid2 \
+#define relocate_feature_screen \
     (*(relocate_dirty_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
 extern void detach_object_chain(struct relocated_feature far *feature);
 extern int place_map_object();
@@ -72,6 +108,8 @@ extern int place_map_object();
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+/* Teleport a map feature to a random accepting square at least ten rows
+   and columns away, marking its old square for redraw. */
 int relocate_feature_distant(struct relocated_feature far *feature)
 {
     int old_row;
@@ -83,7 +121,7 @@ int relocate_feature_distant(struct relocated_feature far *feature)
     old_column = feature->column;
     play_sound_effect(0x0d);
     detach_object_chain(feature);
-    relocate_grid2[old_row][old_column].flags |= 1;
+    relocate_feature_screen[old_row][old_column].flags |= 1;
 
     row = column = -1;
     while (abs(row - old_row) < 10 ||
@@ -103,6 +141,11 @@ static char relocate_target_prompt[] = "teleport to where? (hit any key)";
 char relocate_missing_text[] = "sorry...";
 char relocate_depart_text[] = "you teleport away";
 
+/* Teleport the actor.  A hero who both acts and carries a kind-0x8a
+   effect (controlled teleport) may pick the square; otherwise - or when
+   the pick is refused with "sorry..." - a random accepting square at
+   least ten rows and columns away is used.  A teleporting hero's old
+   square is repainted from the saved image and the view re-centered. */
 int relocate_actor(struct relocate_actor far *actor)
 {
     int new_row;
@@ -113,8 +156,8 @@ int relocate_actor(struct relocate_actor far *actor)
     register int old_row;
     register int old_column;
 
-    if (secondary_actor == actor && current_actor == actor &&
-        find_record_by_key_8(actor->records, 0x8a) != 0) {
+    if (relocate_focus == actor && relocate_hero == actor &&
+        find_record_by_key_8(actor->effects, 0x8a) != 0) {
         write_message_line(relocate_target_prompt);
         read_key_code();
         row_pointer = &new_row;
@@ -142,23 +185,23 @@ choose_random_position:
     play_sound_effect(13);
     detach_actor_from_cell(actor);
 
-    if (current_actor == actor) {
-        moveto((old_row - viewport_row + 1) * cell_width,
-                             (old_column - viewport_column + 1) *
-                                 cell_height);
+    if (relocate_hero == actor) {
+        moveto((old_row - relocate_view_top + 1) * relocate_cell_width,
+                             (old_column - relocate_view_left + 1) *
+                                 relocate_cell_height);
         old_glyph = map_cell_glyph(old_row, old_column);
         if (position_is_in_view(old_row, old_column) != 0) {
             putimage(
-                (old_row - viewport_row + 1) * cell_width,
-                (old_column - viewport_column + 1) * cell_height,
-                viewport_dimensions, 0);
-            display_glyph = old_glyph;
-            draw_game_text(0, (char far *)&display_glyph);
+                (old_row - relocate_view_top + 1) * relocate_cell_width,
+                (old_column - relocate_view_left + 1) * relocate_cell_height,
+                relocate_wipe_image, 0);
+            relocate_glyph_echo = old_glyph;
+            draw_game_text(0, (char far *)&relocate_glyph_echo);
         }
         write_message_line(relocate_depart_text);
-        relocate_map[old_row][old_column].glyph = old_glyph;
+        relocate_screen[old_row][old_column].glyph = old_glyph;
     }
-    relocate_map[old_row][old_column].flags |= 1;
+    relocate_screen[old_row][old_column].flags |= 1;
 
     do {
         new_row = random_below(0x61) + 1;
@@ -169,13 +212,13 @@ choose_random_position:
              cell_accepts_object(new_row, new_column) == 0);
 
 place_actor:
-    actor->flags &= 0xfb;
+    actor->modes &= 0xfb;
     place_cell_payload(new_row, new_column, actor);
 
-    if (current_actor == actor) {
-        if (record_is_in_view(current_actor) == 0)
-            adjust_scrolling_view(current_actor->row, current_actor->column,
-                                 0, 4, current_actor->glyph);
+    if (relocate_hero == actor) {
+        if (record_is_in_view(relocate_hero) == 0)
+            adjust_scrolling_view(relocate_hero->row, relocate_hero->column,
+                                 0, 4, relocate_hero->glyph);
         refresh_actor_view_edges(actor);
     }
     return 1;
