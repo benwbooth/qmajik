@@ -9,7 +9,10 @@ extern int draw_dungeon_level_heading(void);
 extern int process_all_stages(void far *context);
 extern int redraw_map_viewport(int row, int column, int force);
 
-void redraw_current_game_screen(int unused)
+/* Redraw the whole play screen: the dungeon heading, every panel stage
+   for the hero (+0x143), and a forced map redraw at the view corner
+   (+0x114/+0x116). The argument is never read. */
+void redraw_current_game_screen(int ignored)
 {
     draw_dungeon_level_heading();
     process_all_stages(current_actor);
