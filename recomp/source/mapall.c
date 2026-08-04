@@ -1,5 +1,13 @@
 #include "gstate.h"
-/* Original map-generation translation unit. */
+/*
+ * Original map-generation translation unit, recovered from MAJIK.EXE.
+ *
+ * The fragments below share struct tags (map_cell, map_row,
+ * shared_map_state_record), so each include renames them with a
+ * fragment prefix first; the function-name defines bind each fragment's
+ * link-time helper names to the publics this TU provides. Alias names
+ * on the left of the defines are fixed by the fragments' manifests.
+ */
 
 #define QMAJIK_NATIVE_DATA_MAP 1
 #include "ND001A.C"
@@ -131,6 +139,15 @@
 #include "trapgen.c"
 #undef trap_position_is_valid
 
+/*
+ * mapgen.c's room-shape and pass names, bound to the fragments above.
+ * The lockstep shims verified several under their own names: the
+ * "circular room" shapes are the blast family (blast_wide_circle,
+ * blast_circle, blast_close_circle, blast_around at 0x8063/0x83A2/
+ * 0x87E9/0x8DE5), carve_rect_room_with_block is carve_room (0x869B),
+ * carve_directional_wedge is dig_corridor (0x8BCA), and
+ * scatter_random_kind25_deductions is the room darkener (0x9C9F).
+ */
 #define random_one_to random_below
 #define set_map_border_walls build_map_border
 #define carve_random_walk_corridors generate_expanding_map_paths

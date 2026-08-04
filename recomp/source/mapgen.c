@@ -2,15 +2,26 @@
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x09E77 (174E:2997).
  *
- * Builds the large dungeon layout, places and connects its macro-grid
- * features, normalizes terrain, and optionally enables floor scatter.
+ * Builds the varied dungeon layout: a corridor pass, a five-by-eight
+ * lattice of rolled room shapes, corridors joining what did not land on
+ * anything, and the closing terrain passes.
+ *
+ * This function is laid out in screen terms: its lattice rows span the
+ * grid's 50-wide axis and its lattice columns the 100-long axis, while
+ * the grid helpers call the 100-long axis "row" - so row_positions feed
+ * the callees' column arguments and column_positions their row
+ * arguments at every call.
  */
 
 #include <stdlib.h>
 
+/* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
+   is read here. */
 struct mapgen_cell {
-    char unused[6];
-    int terrain;
+    int floor_slot;    /* +0x00: indexes the floor list table at 0x40ACA */
+    int creature_slot; /* +0x02: indexes the creature list table at 0x40ACE */
+    int room_slot;     /* +0x04: indexes the record list table at 0x40AD2 */
+    int terrain;       /* +0x06: square kind (2 marked, 3 walled, 6 plain, 8 carved) */
 };
 
 struct mapgen_row {
@@ -46,18 +57,36 @@ extern void set_inner_cells_state_8_to_3(void);
 extern void scatter_random_object_groups(void);
 #endif
 
+/* Cleared for every map and set only when the object groups are
+   scattered over the floor. */
 #ifdef QMAJIK_NATIVE_DATA_MAP
 #define floor_scatter_enabled (*(int near *)((unsigned char near *)&nd001 + 70))
 #else
 int floor_scatter_enabled;
 #endif
 
+/* Build the varied dungeon (the mapall TU's build_varied_map). After
+   the border, a d4 picks the corridor pass: the bouncing maze, or a
+   vein walk in one of its three styles (rook-wise, bishop-wise, any of
+   nine). A centred roll of twenty around twenty plans that many rooms
+   on the five-by-eight lattice (duplicates collapse); each planned room
+   clamps its position into the map and rolls a d9 shape - rectangle,
+   wide circle blast, two-pass circle, bent corridor, carve-and-shrink
+   room, star blast, four corridor arms with a hoard, close circle
+   blast, or (past level seven) the stocked enclosure. Every shape
+   answers whether it touched something already dug; if none did, the
+   first planned room is tied by corridor to a random marked square,
+   and every untouched room is then tied to its nearest connected
+   neighbour. The closing passes darken rooms past level twenty
+   (scatter_random_kind25_deductions binds to the darkening pass), fold
+   plain squares to open floor, open the inner carved walls, and - past
+   level ten, three times in forty - scatter the floor object groups. */
 int generate_large_map(void)
 {
-    int room_present[20][20];
-    int room_kind[20][20];
+    int room_planned[20][20];
+    int room_connected[20][20];
     int room_index;
-    int feature;
+    int room_shape;
     int column_position;
     int row_position;
     int candidate_row;
@@ -65,8 +94,8 @@ int generate_large_map(void)
     int candidate_index;
     int nearest_index;
     int any_connected;
-    int rows;
-    int columns;
+    int lattice_rows;
+    int lattice_columns;
     int row_positions[400];
     int column_positions[400];
     register int row;
@@ -74,6 +103,7 @@ int generate_large_map(void)
 
     set_map_border_walls();
     floor_scatter_enabled = 0;
+    /* The style roll lands in the row register, as the original has it. */
     row = random_one_to(4);
     switch (row) {
     case 1:
@@ -90,23 +120,23 @@ int generate_large_map(void)
         break;
     }
 
-    rows = 5;
-    columns = 8;
-    for (row = 0; row < rows; ++row) {
-        for (column = 0; column < columns; ++column) {
-            room_kind[row][column] = 0;
-            room_present[row][column] = 0;
+    lattice_rows = 5;
+    lattice_columns = 8;
+    for (row = 0; row < lattice_rows; ++row) {
+        for (column = 0; column < lattice_columns; ++column) {
+            room_connected[row][column] = 0;
+            room_planned[row][column] = 0;
         }
     }
 
     room_index = random_centered(20, 20);
     for (row = 0; row < room_index; ++row)
-        room_present[rand() % rows][rand() % columns] = 1;
+        room_planned[rand() % lattice_rows][rand() % lattice_columns] = 1;
 
     room_index = 0;
-    for (row = 0; row < rows; ++row) {
-        for (column = 0; column < columns; ++column) {
-            if (room_present[row][column] == 1) {
+    for (row = 0; row < lattice_rows; ++row) {
+        for (column = 0; column < lattice_columns; ++column) {
+            if (room_planned[row][column] == 1) {
                 row_positions[room_index] = row * 9;
                 row_positions[room_index] =
                     row_positions[room_index] > 44 ?
@@ -123,47 +153,47 @@ int generate_large_map(void)
                     column_positions[room_index] <= 6 ?
                         6 : column_positions[room_index];
 
-                feature = random_one_to(9);
-                switch (feature) {
+                room_shape = random_one_to(9);
+                switch (room_shape) {
                 case 1:
-                    room_kind[row][column] =
+                    room_connected[row][column] =
                         carve_random_room(column_position, row_position);
                     break;
                 case 2:
 circular_room:
-                    room_kind[row][column] =
+                    room_connected[row][column] =
                         carve_circular_room(column_position, row_position);
                     break;
                 case 3:
-                    room_kind[row][column] =
+                    room_connected[row][column] =
                         carve_disk_with_pillars(column_position, row_position);
                     break;
                 case 4:
-                    room_kind[row][column] = carve_directional_wedge(
+                    room_connected[row][column] = carve_directional_wedge(
                         column_position, row_position, 0, 0);
                     break;
                 case 5:
-                    room_kind[row][column] = carve_rect_room_with_block(
+                    room_connected[row][column] = carve_rect_room_with_block(
                         column_position, row_position);
                     break;
                 case 6:
-                    room_kind[row][column] =
+                    room_connected[row][column] =
                         carve_spoke_room(column_position, row_position);
                     break;
                 case 7:
-                    room_kind[row][column] =
+                    room_connected[row][column] =
                         carve_radial_wedges_and_scatter(column_position,
                                                         row_position);
                     break;
                 case 8:
-                    room_kind[row][column] =
+                    room_connected[row][column] =
                         carve_small_circular_room(column_position,
                                                   row_position);
                     break;
                 case 9:
                     if (current_level <= 7)
                         goto circular_room;
-                    room_kind[row][column] =
+                    room_connected[row][column] =
                         carve_room_and_populate(column_position, row_position);
                     break;
                 }
@@ -173,19 +203,19 @@ circular_room:
     }
 
     any_connected = 0;
-    for (row = 0; row < rows; ++row) {
-        for (column = 0; column < columns; ++column) {
-            if (room_present[row][column] == 1 &&
-                room_kind[row][column] == 1)
+    for (row = 0; row < lattice_rows; ++row) {
+        for (column = 0; column < lattice_columns; ++column) {
+            if (room_planned[row][column] == 1 &&
+                room_connected[row][column] == 1)
                 any_connected = 1;
         }
     }
 
     if (any_connected == 0) {
         room_index = 0;
-        for (row = 0; row < rows; ++row) {
-            for (column = 0; column < columns; ++column) {
-                if (room_present[row][column] == 1) {
+        for (row = 0; row < lattice_rows; ++row) {
+            for (column = 0; column < lattice_columns; ++column) {
+                if (room_planned[row][column] == 1) {
                     do {
                         candidate_row = rand() % 96 + 2;
                         candidate_column = rand() % 46 + 2;
@@ -195,7 +225,7 @@ circular_room:
                         column_positions[room_index],
                         row_positions[room_index], candidate_row,
                         candidate_column, 2);
-                    room_kind[row][column] = 1;
+                    room_connected[row][column] = 1;
                     goto connect_isolated;
                 }
                 ++room_index;
@@ -205,19 +235,19 @@ circular_room:
 
 connect_isolated:
     room_index = 0;
-    for (row = 0; row < rows; ++row) {
-        for (column = 0; column < columns; ++column) {
-            if (room_present[row][column] == 1 &&
-                room_kind[row][column] == 0) {
+    for (row = 0; row < lattice_rows; ++row) {
+        for (column = 0; column < lattice_columns; ++column) {
+            if (room_planned[row][column] == 1 &&
+                room_connected[row][column] == 0) {
                 nearest_index = -1;
                 candidate_index = 0;
-                for (candidate_row = 0; candidate_row < rows;
+                for (candidate_row = 0; candidate_row < lattice_rows;
                      ++candidate_row) {
                     for (candidate_column = 0;
-                         candidate_column < columns;
+                         candidate_column < lattice_columns;
                          ++candidate_column) {
-                        if (room_present[candidate_row][candidate_column] == 1 &&
-                            room_kind[candidate_row][candidate_column] == 1 &&
+                        if (room_planned[candidate_row][candidate_column] == 1 &&
+                            room_connected[candidate_row][candidate_column] == 1 &&
                             (nearest_index == -1 ||
                              abs(column_positions[candidate_index] -
                                  column_positions[room_index]) +

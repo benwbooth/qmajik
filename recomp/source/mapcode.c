@@ -1,11 +1,17 @@
 #include "gstate.h"
-/* Random map-code selection recovered from MAJIK.EXE. */
+/* Rubble-glyph choice for the level, recovered from MAJIK.EXE. */
 
 extern int random_below(int upper);
 extern unsigned char nd003a;
+/* The chosen glyph lands twice: as a byte inside the ground-glyph table
+   region (0x44BB8, nd003a + 16600) and as the word at 0x4057A the
+   drawing code reads. */
 #define map_code_byte (*(unsigned char far *)(&nd003a + 16600U))
 #define map_code_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
 
+/* Choose the level's rubble glyph (MAJIK+0x0AEA5; the shims'
+   choose_rubble_glyph): a d5 picks one of 0xFA, 0xF2, 0xF3, 0xF4, 0xF5
+   and writes it to both homes. */
 int select_random_map_code(void)
 {
     register int choice;

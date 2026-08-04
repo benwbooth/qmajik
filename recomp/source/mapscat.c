@@ -1,4 +1,4 @@
-/* Random small-feature map scatter pass recovered from MAJIK.EXE. */
+/* Structured layout: a lattice of walled buildings, recovered from MAJIK.EXE. */
 
 extern int build_map_border(void);
 extern int normalize_map_state_six(void);
@@ -7,6 +7,14 @@ extern int build_square_map_feature(int row, int column);
 extern int build_large_map_feature(int row, int column);
 extern int build_small_map_feature(int row, int column);
 
+/* Build the structured map (the mapall TU's build_structured_map): wall
+   the border, then walk a four-by-nine lattice of ten-square blocks.
+   Six in ten blocks (while the column allows the double width) take a
+   large twenty-by-ten building - sometimes with a small one inside and
+   another in the next block, which is skipped. The rest roll for a
+   square building (sixteen in twenty) and a small one (eight in
+   twenty). Plain squares (kind 6) are folded back to open floor at the
+   end. */
 int scatter_small_map_features(void)
 {
     register int row;

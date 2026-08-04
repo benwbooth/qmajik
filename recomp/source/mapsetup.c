@@ -12,10 +12,20 @@ extern int populate_generated_actors(int level);
 extern int populate_level_actors(int level, int mode);
 extern int spawn_four_origin_records(int level);
 extern unsigned char nd003a;
+/* The two homes of the level's rubble glyph (see mapcode.c). */
 #define map_code_byte (*(unsigned char far *)(&nd003a + 16600U))
 #define map_code_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
+/* Roll which of the three layouts this level gets, and build it. Two in
+   twenty: the structured town - rubble forced to 0xFA, the map razed
+   (initialize_map_grid binds to the razing pass), every square flooded
+   open, and the walled buildings laid out. Otherwise two in twenty of
+   the rest: the corridor web over a razed map. Everything else: the
+   varied dungeon (build_varied_map binds to generate_large_map). Each
+   path stocks the level's actors - the structured town skips
+   populate_generated_actors and passes mode 1 to the stocker - and
+   every path ends by placing the four origin things. */
 int generate_level_map(void)
 {
     if (random_below(20) < 3) {

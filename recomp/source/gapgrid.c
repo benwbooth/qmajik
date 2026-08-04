@@ -1,7 +1,10 @@
-/* Unnamed rectangular cell initialization pass recovered from MAJIK.EXE. */
+/* Fixed walled block writer recovered from MAJIK.EXE. */
 
 extern int set_cell_kind();
 
+/* Write the walled kind (3) over the fixed sixteen-by-fifteen block at
+   rows 46..61, columns 6..20. No caller survives in the recovered
+   source; the pass is kept because the original binary carries it. */
 int initialize_unnamed_rectangle(void)
 {
     int row;

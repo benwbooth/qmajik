@@ -1,18 +1,41 @@
 #include "gstate.h"
-/* Variable-radius terrain clearing and sparse marking recovered from MAJIK.EXE. */
+/* Wide circular blast (usually four to nine squares) recovered from MAJIK.EXE. */
 
+/* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
+   is read here. */
 struct circle_cell {
-    char unused_00[6];
-    int kind;
+    int floor_slot;    /* +0x00: indexes the floor list table at 0x40ACA */
+    int creature_slot; /* +0x02: indexes the creature list table at 0x40ACE */
+    int room_slot;     /* +0x04: indexes the record list table at 0x40AD2 */
+    int terrain;       /* +0x06: square kind (2 marked, 3 walled, 6 plain, 8 carved) */
 };
 
 typedef struct circle_cell circle_row[50];
 
+/* Partial view of the game-state block at DGROUP 0x40570 (see
+   recomp/NAMING.md): only the grid pointer and the dungeon level are
+   read here. */
 struct circle_shared_state {
-    char unused_0000[0x108];
-    circle_row far *map;
-    char unused_010c[0x14];
-    int sparse_mark_threshold;
+    char dgroup_prefix[10];    /* the ten runtime bytes before the first C data object (gstate.h) */
+    int chosen_rubble_glyph;   /* +0x0a: the level's rubble glyph word (0x4057A) */
+    int view_width;            /* +0x0c: (0x4057C) */
+    int view_height;           /* +0x0e: (0x4057E) */
+    int column_steps[10];      /* +0x10: per-direction column deltas (0x40580) */
+    int row_steps[10];         /* +0x24: per-direction row deltas (0x40594) */
+    char direction_ring[40];   /* +0x38: the direction ring pairs mapfeat walks (0x405A8) */
+    char glyph_echo[12];       /* +0x60: one-character glyph/echo string; extent undetermined */
+    int map_showing;           /* +0x6c: zero until the dungeon view is on screen (0x405DC) */
+    char spare_state[0x92];    /* +0x6e: undetermined game-state bytes */
+    void far *wipe_tile;       /* +0x100: (0x40670) */
+    void far *region_buffer;   /* +0x104: (0x40674) */
+    circle_row far *grid;      /* +0x108: the 100x50 map grid (0x40678) */
+    char spare_pointer[4];     /* +0x10c: undetermined (0x4067C) */
+    void far *wipe_image;      /* +0x110: (0x40680) */
+    int view_top;              /* +0x114: (0x40684) */
+    int view_left;             /* +0x116: (0x40686) */
+    char spare_words[6];       /* +0x118: undetermined */
+    int game_clock;            /* +0x11e: the turn counter (0x4068E) */
+    int dungeon_level;         /* +0x120: "DunLev" (0x40690) */
 };
 
 #define circle_shared \
@@ -22,11 +45,21 @@ extern int position_in_bounds(int row, int column);
 extern int mark_cell_six();
 extern int set_cell_kind();
 
+/* Blast a circle around a point (MAJIK+0x08063; the shims'
+   blast_wide_circle, the mapall TU's carve_circular_room). The reach is
+   four to nine squares, or ten to nineteen one time in twenty. One
+   quadrant is walked and mirrored into four - the same squared distance
+   decides all four sides - resetting every square inside to plain;
+   already-marked squares (kind 2) set the answer without stopping the
+   pass. The scatter block at the end is dead in the original: the loop
+   indices have already passed the radius when its guard is read, so it
+   can never run - but the density roll before the loops still moves the
+   shared generator on, which is why it is kept. */
 int update_variable_circle(int center_row, int center_column)
 {
     int radius;
-    int sparse_marking;
-    int found_kind_two;
+    int would_scatter;
+    int hit_something;
     register int row_delta;
     register int column_delta;
 
@@ -34,11 +67,11 @@ int update_variable_circle(int center_row, int center_column)
         radius = rand() % 6 + 4;
     else
         radius = rand() % 10 + 10;
-    found_kind_two = 0;
-    if (rand() % 30 < circle_shared.sparse_mark_threshold)
-        sparse_marking = 1;
+    hit_something = 0;
+    if (rand() % 30 < circle_shared.dungeon_level)
+        would_scatter = 1;
     else
-        sparse_marking = 0;
+        would_scatter = 0;
 
     for (row_delta = 0; row_delta <= radius; ++row_delta) {
         for (column_delta = 0; column_delta <= radius; ++column_delta) {
@@ -46,37 +79,37 @@ int update_variable_circle(int center_row, int center_column)
                 radius * radius) {
                 if (position_in_bounds(center_row + row_delta,
                                           center_column + column_delta)) {
-                    if (circle_shared.map[center_row + row_delta]
-                                         [center_column + column_delta].kind ==
+                    if (circle_shared.grid[center_row + row_delta]
+                                          [center_column + column_delta].terrain ==
                         2)
-                        found_kind_two = 1;
+                        hit_something = 1;
                     mark_cell_six(center_row + row_delta,
                                           center_column + column_delta, 0);
                 }
                 if (position_in_bounds(center_row - row_delta,
                                           center_column + column_delta)) {
-                    if (circle_shared.map[center_row - row_delta]
-                                         [center_column + column_delta].kind ==
+                    if (circle_shared.grid[center_row - row_delta]
+                                          [center_column + column_delta].terrain ==
                         2)
-                        found_kind_two = 1;
+                        hit_something = 1;
                     mark_cell_six(center_row - row_delta,
                                           center_column + column_delta, 0);
                 }
                 if (position_in_bounds(center_row + row_delta,
                                           center_column - column_delta)) {
-                    if (circle_shared.map[center_row + row_delta]
-                                         [center_column - column_delta].kind ==
+                    if (circle_shared.grid[center_row + row_delta]
+                                          [center_column - column_delta].terrain ==
                         2)
-                        found_kind_two = 1;
+                        hit_something = 1;
                     mark_cell_six(center_row + row_delta,
                                           center_column - column_delta, 0);
                 }
                 if (position_in_bounds(center_row - row_delta,
                                           center_column - column_delta)) {
-                    if (circle_shared.map[center_row - row_delta]
-                                         [center_column - column_delta].kind ==
+                    if (circle_shared.grid[center_row - row_delta]
+                                          [center_column - column_delta].terrain ==
                         2)
-                        found_kind_two = 1;
+                        hit_something = 1;
                     mark_cell_six(center_row - row_delta,
                                           center_column - column_delta, 0);
                 }
@@ -84,7 +117,9 @@ int update_variable_circle(int center_row, int center_column)
         }
     }
 
-    if (sparse_marking == 1 && row_delta < radius &&
+    /* Dead in the original: row_delta and column_delta have passed the
+       radius by the time this guard is read. */
+    if (would_scatter == 1 && row_delta < radius &&
         column_delta < radius) {
         if (position_in_bounds(center_row + row_delta,
                                   center_column + column_delta) &&
@@ -107,5 +142,5 @@ int update_variable_circle(int center_row, int center_column)
             set_cell_kind(center_row - row_delta,
                                  center_column - column_delta, 8, 0);
     }
-    return found_kind_two;
+    return hit_something;
 }

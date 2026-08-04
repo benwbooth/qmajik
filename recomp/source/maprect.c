@@ -1,11 +1,17 @@
 #include "gstate.h"
-/* Random map-path driver recovered from MAJIK.EXE. */
+/* Random corridor web for the corridor-only layout, recovered from MAJIK.EXE. */
 
 extern int random_below(int upper);
+/* carve_map_line is the Bresenham corridor digger (the mapall TU binds
+   it to generate_terrain_path); the x names follow the grid's long
+   axis, its row index. */
 extern int carve_map_line(int x1, int y1, int x2, int y2, int kind);
 extern int normalize_map_state_six(void);
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
 
+/* Dig level+10 corridors between random in-bounds points (no stop
+   kind), then fold the plain squares (kind 6) back to open floor. The
+   corridor-only layout is built from this alone. */
 int create_random_map_paths(void)
 {
     register int path;
