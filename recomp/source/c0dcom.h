@@ -1,4 +1,7 @@
 #include "gstate.h"
+/* Shared externs and data anchors for the C0D item-factory units,
+   recovered from MAJIK.EXE.  nd003 rebases the factory data block so
+   historical offsets (which start ten bytes before nd003a) still fit. */
 #ifndef QMAJIK_C0D_COMMON_H
 #define QMAJIK_C0D_COMMON_H
 

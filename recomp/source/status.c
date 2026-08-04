@@ -1,81 +1,99 @@
 #include "gstate.h"
 /* Full-screen monster status display and condition listing. */
 
+/* Effect record view; kind at +0x08, magnitude at +0x12. */
 struct status_record {
     struct status_record far *next;
-    char unused_04[4];
-    int kind;
-    char unused_0a[8];
-    int amount;
+    char previous_link[4];      /* +0x04 */
+    int kind;                   /* +0x08 */
+    char handler_to_strength[8];        /* +0x0a..+0x11 */
+    int magnitude;              /* +0x12 */
 };
 
+/* 28-byte stats block (catalog 4).  The panel prints the +0x00 copies
+   in its MAX column and totals effects over the +0x06 bases for CUR. */
 struct status_statistics {
-    unsigned char maximum_attributes[6];
-    unsigned char current_attributes[6];
-    unsigned char hit_seed;
-    unsigned char damage_seed;
-    int maximum_health;
-    int health;
-    unsigned char maximum_mana;
-    unsigned char mana;
-    char unused_14[4];
-    unsigned char speed;
-    char unused_19;
-    unsigned char seeing;
+    unsigned char stat_copy[6];         /* +0x00: working copies */
+    unsigned char stat_base[6];         /* +0x06: the six base stats */
+    unsigned char to_hit;               /* +0x0c */
+    unsigned char damage;               /* +0x0d */
+    int maximum_health;                 /* +0x0e */
+    int health;                         /* +0x10 */
+    unsigned char maximum_mana;         /* +0x12: the shims read this byte as morale */
+    unsigned char mana;                 /* +0x13 */
+    unsigned long experience;           /* +0x14 */
+    unsigned char speed;                /* +0x18: working pace */
+    unsigned char pace;                 /* +0x19: pace trait */
+    unsigned char seeing;               /* +0x1a: the "seeing" row (the shims call it stealth) */
 };
 
+/* Creature record (recomp/NAMING.md). */
 struct status_actor {
-    char unused_00[8];
-    struct status_record far *records;
-    char unused_0c[8];
-    struct status_statistics far *statistics;
-    char unused_18[0x0e];
-    unsigned char subtype;
-    unsigned char class_number;
-    unsigned char level;
-    char unused_29[2];
-    unsigned char row;
-    unsigned char column;
-    unsigned char flags;
-    unsigned char glyph;
-    char unused_2f;
-    unsigned char state_flags;
+    struct status_actor far *next;      /* +0x00 */
+    struct status_actor far *previous;  /* +0x04 */
+    struct status_record far *effects;  /* +0x08: the creature's effect chain */
+    void far *owner;                    /* +0x0c */
+    void far *quarry;                   /* +0x10 */
+    struct status_statistics far *statistics;   /* +0x14 */
+    void far *pack;                     /* +0x18 */
+    void far *slots;                    /* +0x1c */
+    char spare_bytes[4];                /* +0x20 */
+    int stored_moves;                   /* +0x24 */
+    unsigned char variant;              /* +0x26 */
+    unsigned char kind_index;           /* +0x27: indexes the species table */
+    unsigned char level;                /* +0x28 */
+    unsigned char armour;               /* +0x29 */
+    unsigned char shield;               /* +0x2a */
+    unsigned char row;                  /* +0x2b */
+    unsigned char column;               /* +0x2c */
+    unsigned char state_flags;          /* +0x2d: the first four condition masks */
+    unsigned char glyph;                /* +0x2e */
+    unsigned char temperament;          /* +0x2f */
+    unsigned char modes;                /* +0x30: the last three condition masks */
 };
 
+/* Display setup block view (display_mode - 0x971 = 0x5_1940, catalog 12). */
 struct status_layout {
-    char unused_000[0x971];
-    int row_mode;
-    char unused_973[0x20];
-    int column_scale;
-    char unused_995[8];
-    int view_plane;
-    char unused_99f[4];
-    int title_scale;
-    char unused_9a5[4];
-    int row_scale;
+    char setup_head[0x971];
+    int video_class;            /* +0x971 (0x5_22B1): 0 CGA mono, 1 EGA/VGA, 2 CGA colour */
+    char line_and_colour_words[0x20];
+    int column_step;            /* +0x993 (0x5_22D3): pixel step per text column
+                                   (the shims read this word as MESSAGE_X) */
+    char char_metrics[8];
+    int text_color;             /* +0x99d (0x5_22DD) */
+    char colour_words[4];
+    int step_down;              /* +0x9a3 (0x5_22E3): square's pixel step down */
+    char run_words[4];
+    int char_height;            /* +0x9a9 (0x5_22E9) */
 };
 
+/* Game-state view; only the hero pointer at +0x143 is read. */
 struct status_shared_state {
-    char unused_000[0x143];
-    struct status_actor far *focus;
+    char before_hero[0x143];
+    struct status_actor far *hero;
 };
 
+/* Fifty-byte variant template (catalog 5); the name opens it. */
 struct status_class {
     char far *name;
-    char unused_04[0x2e];
+    char template_body[0x2e];
 };
 
+/* Twelve-byte species entry (nd004+0x313e): name, then the far pointer
+   to the kind's variant templates. */
 struct status_species_group {
     char far *species_name;
-    char unused_04[2];
-    struct status_class far *classes;
-    char unused_0a[2];
+    char undecoded[2];
+    struct status_class far *templates; /* +0x06 */
+    char undecoded_tail[2];
 };
 
+/* Master variant table entry (stride 33); the name at +0x1b is the
+   state's display text ("you are no longer as %s" uses the same slot). */
 struct status_descriptor {
-    char unused_00[0x1b];
-    char far *name;
-    char unused_1f[2];
+    char before_name[0x1b];
+    char far *name;             /* +0x1b */
+    char undecoded_tail[2];
 };
 
 #ifndef QMAJIK_STATUS_FLAG_CONDITION_DEFINED
@@ -194,65 +212,75 @@ extern void remove_actor_effect_chain(struct status_actor far *actor,
 extern char far *choose_related_record(struct status_actor far *actor);
 extern int read_and_echo_key(void);
 
+/* Draw the full-screen MONSTER STATUS sheet: the twelve stat rows as
+   "cur/max" pairs, the species/type names (masked as Human townsperson
+   while a kind-0x43d disguise holds and the hero lacks the kind-0x39
+   counter, which instead strips the disguise and restores the glyph),
+   level, alignment, and the CONDITION line assembled from the flag
+   masks and effect kinds, wrapping every 35 characters; a kind-0x59
+   food effect under 100 appends "hungry".  Waits for a key and clears
+   the screen again.  shown_value and current_value are reused scratch:
+   the stat pair while listing stats, then a wrote-a-condition flag and
+   the wrap row while listing conditions. */
 int draw_monster_status_screen(struct status_actor far *subject)
 {
-    unsigned char far *statp;
-    int first_value;
-    int second_value;
+    unsigned char far *stat_bytes;
+    int shown_value;
+    int current_value;
     unsigned int padding;
     int species_known;
     int flag_value;
-    struct status_class far *classp;
+    struct status_class far *template;
     struct status_record far *found;
     char scratch[36];
     register unsigned int stat_index;
-    register int row_indent;
+    register int line_pad;
 
     cleardevice();
     draw_layered_viewport_border();
-    setcolor(status_layout.view_plane);
-    setfillstyle(1, status_layout.view_plane);
+    setcolor(status_layout.text_color);
+    setfillstyle(1, status_layout.text_color);
 
-    if (status_layout.row_mode == 1)
-        row_indent = 3;
+    if (status_layout.video_class == 1)
+        line_pad = 3;
     else
-        row_indent = 5;
+        line_pad = 5;
 
     rectangle(
-        status_layout.column_scale * 0x17,
-        status_layout.title_scale / 2,
-        status_layout.column_scale * 0x24,
-        (status_layout.row_scale / 2 + row_indent) * 2);
+        status_layout.column_step * 0x17,
+        status_layout.step_down / 2,
+        status_layout.column_step * 0x24,
+        (status_layout.char_height / 2 + line_pad) * 2);
     rectangle(
-        status_layout.column_scale * 4,
-        (status_layout.row_scale / 2 + row_indent) * 2,
-        status_layout.column_scale * 0x18,
-        (status_layout.row_scale / 2 + row_indent) * 0x13);
+        status_layout.column_step * 4,
+        (status_layout.char_height / 2 + line_pad) * 2,
+        status_layout.column_step * 0x18,
+        (status_layout.char_height / 2 + line_pad) * 0x13);
     rectangle(
-        status_layout.column_scale * 0x1d,
-        (status_layout.row_scale / 2 + row_indent) * 4,
-        status_layout.column_scale * 0x3e,
-        (status_layout.row_scale / 2 + row_indent) * 0x14);
+        status_layout.column_step * 0x1d,
+        (status_layout.char_height / 2 + line_pad) * 4,
+        status_layout.column_step * 0x3e,
+        (status_layout.char_height / 2 + line_pad) * 0x14);
     rectangle(
-        status_layout.column_scale * 0x13,
-        (status_layout.row_scale / 2 + row_indent) * 0x14,
-        status_layout.column_scale * 0x27,
-        (status_layout.row_scale / 2 + row_indent) * 0x16);
+        status_layout.column_step * 0x13,
+        (status_layout.char_height / 2 + line_pad) * 0x14,
+        status_layout.column_step * 0x27,
+        (status_layout.char_height / 2 + line_pad) * 0x16);
 
-    moveto(status_layout.column_scale * 0x18,
-           status_layout.title_scale / 2 + row_indent);
-    draw_game_text(status_layout.view_plane, status_title);
-    moveto(status_layout.column_scale * 0x10,
-           (status_layout.row_scale / 2 + row_indent) * 3);
-    draw_game_text(status_layout.view_plane, status_current_maximum);
-    moveto(status_layout.column_scale * 0x14,
-           (status_layout.row_scale / 2 + row_indent) * 0x15);
-    draw_game_text(status_layout.view_plane, status_continue);
+    moveto(status_layout.column_step * 0x18,
+           status_layout.step_down / 2 + line_pad);
+    draw_game_text(status_layout.text_color, status_title);
+    moveto(status_layout.column_step * 0x10,
+           (status_layout.char_height / 2 + line_pad) * 3);
+    draw_game_text(status_layout.text_color, status_current_maximum);
+    moveto(status_layout.column_step * 0x14,
+           (status_layout.char_height / 2 + line_pad) * 0x15);
+    draw_game_text(status_layout.text_color, status_continue);
 
-    statp = (unsigned char far *)subject->statistics;
+    stat_bytes = (unsigned char far *)subject->statistics;
     for (stat_index = 0; stat_index < 6; ++stat_index) {
-        first_value = total_actor_effect(
-            subject, status_attribute_keys[stat_index], statp[6]);
+        shown_value = total_actor_effect(
+            subject, status_attribute_keys[stat_index], stat_bytes[6]);
         for (padding = 0;
              padding < 12 - strlen(
                                 status_stat_names[stat_index]);
@@ -262,41 +290,41 @@ int draw_monster_status_screen(struct status_actor far *subject)
         sprintf(
             status_message_buffer, status_row_format,
             status_stat_names[stat_index], scratch,
-            first_value, *statp);
+            shown_value, *stat_bytes);
         moveto(
-            status_layout.column_scale * 5,
-            (status_layout.row_scale / 2 + row_indent) * stat_index +
-                (status_layout.row_scale / 2 + row_indent) * 5);
-        draw_game_text(status_layout.view_plane, status_message_buffer);
-        ++statp;
+            status_layout.column_step * 5,
+            (status_layout.char_height / 2 + line_pad) * stat_index +
+                (status_layout.char_height / 2 + line_pad) * 5);
+        draw_game_text(status_layout.text_color, status_message_buffer);
+        ++stat_bytes;
     }
 
     while (stat_index < 12) {
         switch (stat_index) {
         case 6:
-            first_value = subject->statistics->hit_seed;
+            shown_value = subject->statistics->to_hit;
             goto summed_secondary_stat;
         case 7:
-            first_value = subject->statistics->damage_seed;
+            shown_value = subject->statistics->damage;
 summed_secondary_stat:
-            second_value = total_actor_effect(
-                subject, status_attribute_keys[stat_index], first_value);
+            current_value = total_actor_effect(
+                subject, status_attribute_keys[stat_index], shown_value);
             break;
         case 8:
-            first_value = subject->statistics->maximum_health;
-            second_value = subject->statistics->health;
+            shown_value = subject->statistics->maximum_health;
+            current_value = subject->statistics->health;
             break;
         case 9:
-            first_value = subject->statistics->maximum_mana;
-            second_value = subject->statistics->mana;
+            shown_value = subject->statistics->maximum_mana;
+            current_value = subject->statistics->mana;
             break;
         case 10:
-            first_value = subject->statistics->speed;
-            second_value = actor_minimum_value(subject);
+            shown_value = subject->statistics->speed;
+            current_value = actor_minimum_value(subject);
             break;
         case 11:
-            first_value = subject->statistics->seeing;
-            second_value = total_actor_effect(subject, 0x410, first_value);
+            shown_value = subject->statistics->seeing;
+            current_value = total_actor_effect(subject, 0x410, shown_value);
             break;
         }
 
@@ -309,28 +337,28 @@ summed_secondary_stat:
         sprintf(
             status_message_buffer, status_row_format,
             status_stat_names[stat_index], scratch,
-            second_value, first_value);
+            current_value, shown_value);
         moveto(
-            status_layout.column_scale * 5,
-            (status_layout.row_scale / 2 + row_indent) * stat_index +
-                (status_layout.row_scale / 2 + row_indent) * 5);
-        draw_game_text(status_layout.view_plane, status_message_buffer);
+            status_layout.column_step * 5,
+            (status_layout.char_height / 2 + line_pad) * stat_index +
+                (status_layout.char_height / 2 + line_pad) * 5);
+        draw_game_text(status_layout.text_color, status_message_buffer);
         ++stat_index;
     }
 
-    moveto(status_layout.column_scale * 0x1e,
-           (status_layout.row_scale / 2 + row_indent) * 5);
-    classp = status_species_groups[subject->class_number].classes;
-    classp += subject->subtype;
+    moveto(status_layout.column_step * 0x1e,
+           (status_layout.char_height / 2 + line_pad) * 5);
+    template = status_species_groups[subject->kind_index].templates;
+    template += subject->variant;
 
 species_retry:
     species_known = 1;
-    if ((found = find_record_by_key_8(subject->records, 0x43d)) != 0) {
-        if (find_record_by_key_8(status_shared.focus->records, 0x39) != 0) {
+    if ((found = find_record_by_key_8(subject->effects, 0x43d)) != 0) {
+        if (find_record_by_key_8(status_shared.hero->effects, 0x39) != 0) {
             remove_actor_effect_chain(subject, found);
-            if (subject->class_number == 7)
+            if (subject->kind_index == 7)
                 subject->glyph = 0xa8;
-            else if (subject->class_number == 8)
+            else if (subject->kind_index == 8)
                 subject->glyph = 0xeb;
             goto species_retry;
         }
@@ -338,52 +366,52 @@ species_retry:
         sprintf(status_message_buffer,
                 status_species_format,
                 status_disguise_species);
-        draw_game_text(status_layout.view_plane, status_message_buffer);
+        draw_game_text(status_layout.text_color, status_message_buffer);
         moveto(
-            status_layout.column_scale * 0x1e,
-            (status_layout.row_scale / 2 + row_indent) * 6);
+            status_layout.column_step * 0x1e,
+            (status_layout.char_height / 2 + line_pad) * 6);
         sprintf(status_message_buffer,
                 status_type_format,
                 status_disguise_type);
     } else {
         sprintf(
             status_message_buffer, status_species_format,
-            status_species_groups[subject->class_number].species_name);
-        draw_game_text(status_layout.view_plane, status_message_buffer);
+            status_species_groups[subject->kind_index].species_name);
+        draw_game_text(status_layout.text_color, status_message_buffer);
         moveto(
-            status_layout.column_scale * 0x1e,
-            (status_layout.row_scale / 2 + row_indent) * 6);
+            status_layout.column_step * 0x1e,
+            (status_layout.char_height / 2 + line_pad) * 6);
         sprintf(status_message_buffer,
-                status_type_format, classp->name);
+                status_type_format, template->name);
     }
-    draw_game_text(status_layout.view_plane, status_message_buffer);
+    draw_game_text(status_layout.text_color, status_message_buffer);
 
-    moveto(status_layout.column_scale * 0x1e,
-           (status_layout.row_scale / 2 + row_indent) * 7);
+    moveto(status_layout.column_step * 0x1e,
+           (status_layout.char_height / 2 + line_pad) * 7);
     sprintf(status_message_buffer,
             status_level_format, subject->level);
-    draw_game_text(status_layout.view_plane, status_message_buffer);
+    draw_game_text(status_layout.text_color, status_message_buffer);
 
-    moveto(status_layout.column_scale * 0x1e,
-           (status_layout.row_scale / 2 + row_indent) * 8);
+    moveto(status_layout.column_step * 0x1e,
+           (status_layout.char_height / 2 + line_pad) * 8);
     sprintf(status_message_buffer, status_alignment_format,
             choose_related_record(subject));
-    draw_game_text(status_layout.view_plane, status_message_buffer);
+    draw_game_text(status_layout.text_color, status_message_buffer);
 
-    moveto(status_layout.column_scale * 0x1e,
-           (status_layout.row_scale / 2 + row_indent) * 9);
+    moveto(status_layout.column_step * 0x1e,
+           (status_layout.char_height / 2 + line_pad) * 9);
     sprintf(status_message_buffer, status_condition_label);
     if (species_known == 0)
         goto render_conditions;
 
-    first_value = 0;
-    second_value = 10;
+    shown_value = 0;
+    current_value = 10;
     for (stat_index = 0; stat_index < 7; ++stat_index) {
         if (stat_index < 4)
-            flag_value = subject->flags &
+            flag_value = subject->state_flags &
                          status_flag_conditions[stat_index].mask;
         else
-            flag_value = subject->state_flags &
+            flag_value = subject->modes &
                          status_flag_conditions[stat_index].mask;
         if (flag_value == 0)
             continue;
@@ -393,28 +421,28 @@ species_retry:
                 status_flag_conditions[stat_index].descriptor & 0x7fff].name);
         if (strlen(status_message_buffer) +
                 strlen(scratch) > 0x23) {
-            draw_game_text(status_layout.view_plane,
+            draw_game_text(status_layout.text_color,
                            status_message_buffer);
             moveto(
-                status_layout.column_scale * 0x20,
-                (status_layout.row_scale / 2 + row_indent) * second_value);
-            ++second_value;
+                status_layout.column_step * 0x20,
+                (status_layout.char_height / 2 + line_pad) * current_value);
+            ++current_value;
             sprintf(status_message_buffer,
                     status_wrapped_format, scratch);
         } else {
             strcat(status_message_buffer, scratch);
             strcat(status_message_buffer, status_comma);
         }
-        first_value = 1;
+        shown_value = 1;
     }
 
     for (stat_index = 0; stat_index < 30; ++stat_index) {
         if (status_effect_keys[stat_index] == 0)
             continue;
         if ((found = find_record_by_key_8(
-                 subject->records, status_effect_keys[stat_index])) == 0)
+                 subject->effects, status_effect_keys[stat_index])) == 0)
             continue;
-        if (found->amount == 0)
+        if (found->magnitude == 0)
             continue;
         strcpy(
             scratch,
@@ -422,48 +450,48 @@ species_retry:
                 status_effect_descriptors[stat_index]].name);
         if (strlen(status_message_buffer) +
                 strlen(scratch) > 0x23) {
-            draw_game_text(status_layout.view_plane,
+            draw_game_text(status_layout.text_color,
                            status_message_buffer);
             moveto(
-                status_layout.column_scale * 0x20,
-                (status_layout.row_scale / 2 + row_indent) * second_value);
-            ++second_value;
+                status_layout.column_step * 0x20,
+                (status_layout.char_height / 2 + line_pad) * current_value);
+            ++current_value;
             sprintf(status_message_buffer,
                     status_wrapped_format, scratch);
         } else {
             strcat(status_message_buffer, scratch);
             strcat(status_message_buffer, status_comma);
         }
-        first_value = 1;
+        shown_value = 1;
     }
 
-    if ((found = find_record_by_key_8(subject->records, 0x59)) != 0 &&
-        found->amount < 100) {
+    if ((found = find_record_by_key_8(subject->effects, 0x59)) != 0 &&
+        found->magnitude < 100) {
         if (strlen(status_message_buffer) +
                 strlen(status_hungry) > 0x23) {
-            draw_game_text(status_layout.view_plane,
+            draw_game_text(status_layout.text_color,
                            status_message_buffer);
             moveto(
-                status_layout.column_scale * 0x20,
-                (status_layout.row_scale / 2 + row_indent) * second_value);
-            ++second_value;
-            draw_game_text(status_layout.view_plane, status_hungry);
+                status_layout.column_step * 0x20,
+                (status_layout.char_height / 2 + line_pad) * current_value);
+            ++current_value;
+            draw_game_text(status_layout.text_color, status_hungry);
         } else {
             strcat(status_message_buffer, status_hungry);
-            draw_game_text(status_layout.view_plane,
+            draw_game_text(status_layout.text_color,
                            status_message_buffer);
         }
-        first_value = 0;
+        shown_value = 0;
         goto wait_for_key;
     }
 
-    if (first_value == 0)
+    if (shown_value == 0)
         goto wait_for_key;
     status_message_buffer[
         strlen(status_message_buffer) - 1] = 0;
 
 render_conditions:
-    draw_game_text(status_layout.view_plane, status_message_buffer);
+    draw_game_text(status_layout.text_color, status_message_buffer);
 
 wait_for_key:
     read_and_echo_key();

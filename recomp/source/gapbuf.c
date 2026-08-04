@@ -1,4 +1,4 @@
-/* Unnamed text padding and graphics-buffer allocation recovered from MAJIK.EXE. */
+/* Line padding and far-buffer allocation recovered from MAJIK.EXE. */
 
 #ifndef QMAJIK_M34_STATE_DEFINED
 void far *unnamed_buffer;
@@ -10,6 +10,8 @@ int unnamed_buffer_ready;
 extern void far * far farmalloc(unsigned long bytes);
 extern int far report_cell_group_failure(char far *name);
 
+/* Pad the string with spaces out to forty characters (one 40-column
+   text line). */
 int pad_unnamed_text(char far *text)
 {
     register int length;
@@ -28,6 +30,9 @@ int pad_unnamed_text(char far *text)
     return 0;
 }
 
+/* Claim the shared far buffer: try 32000 bytes and halve on failure;
+   under a thousand bytes the "gb1" failure is reported.  The cursor
+   starts at the base and the ready flag is cleared. */
 int allocate_unnamed_buffer(void)
 {
     void far *allocated;

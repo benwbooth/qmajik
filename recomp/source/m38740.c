@@ -7,6 +7,8 @@ extern int draw_level(struct actor_record far *context);
 extern int draw_armor_class(struct actor_record far *context);
 extern int draw_mana(struct actor_record far *context);
 
+/* Refresh the five creature panel lines in their fixed order - hits,
+   experience ("EPS"), level, armour, mana (catalog 12 CREATURE_LINES). */
 int process_all_stages(void far *context)
 {
     draw_hit_points(context);
@@ -44,6 +46,9 @@ extern char status_name_mana[];
 extern char status_name_speed[];
 extern char status_name_seeing[];
 
+/* Row labels of the monster status screen: the six stats, then the
+   to-hit/damage seeds, the hit-point, mana and pace pairs, and the
+   stats+0x1a byte the game calls "seeing". */
 char far *status_stat_names[12] = {
     status_name_strength,
     status_name_dexterity,
@@ -59,10 +64,15 @@ char far *status_stat_names[12] = {
     status_name_seeing
 };
 
+/* Effect kinds totalled over the first eight rows: strength 0x406,
+   dexterity 0x41e, constitution 0x461, intelligence 0x41b, wisdom
+   0x460, charisma 0x462, to hit 0x408, to damage 0x409. */
 unsigned int status_attribute_keys[8] = {
     0x406, 0x41e, 0x461, 0x41b, 0x460, 0x462, 0x408, 0x409
 };
 
+/* Condition effect kinds listed on the CONDITION line (zero = unused
+   slot); each pairs with the descriptor index below. */
 unsigned int status_effect_keys[30] = {
     0x000, 0x030, 0x038, 0x04a, 0x04b, 0x04c, 0x000, 0x000,
     0x089, 0x07f, 0x080, 0x000, 0x086, 0x000, 0x087, 0x08f,
@@ -71,6 +81,10 @@ unsigned int status_effect_keys[30] = {
 };
 
 #define QMAJIK_STATUS_FLAG_CONDITION_DEFINED 1
+/* A creature-flag test for the CONDITION line: the first four masks
+   check the state byte at +0x2d, the last three the modes byte at
+   +0x30; the descriptor word (low 15 bits) indexes the master variant
+   table for the condition's name. */
 struct status_flag_condition {
     unsigned int mask;
     unsigned int descriptor;
@@ -86,23 +100,28 @@ struct status_flag_condition status_flag_conditions[7] = {
     {0x0080, 0x808a}
 };
 
+/* Master-variant-table indices naming each condition effect above. */
 unsigned int status_effect_descriptors[30] = {
     138, 11, 71, 31, 70, 29, 65, 66, 139, 6,
     7, 130, 131, 85, 132, 24, 87, 156, 113, 20,
     99, 23, 102, 30, 100, 101, 127, 128, 162, 170
 };
 
+/* The sixteen creature kinds the new-game roll picks the hero from. */
 int newgame_actor_kinds[16] = {
     1, 11, 12, 2, 21, 3, 15, 4,
     13, 5, 20, 14, 6, 7, 8, 9
 };
 
+/* Class-1 item kinds rolled for the last five starting-pack items. */
 int newgame_item_kinds[10] = {
     7, 8, 9, 10, 14, 16, 22, 24, 29, 30
 };
 
 char rumor_buffer[90] = {0};
 
+/* Panel captions and formats (the FORMATS_BLOCK copies at 0x5_26A0,
+   catalog 12); "EPS" prints the experience dword. */
 static char royal_city_text[] = "Royal City";
 static char city_sewers_text[] = "City Sewers";
 static char dungeon_level_format[] = "DunLev %d";

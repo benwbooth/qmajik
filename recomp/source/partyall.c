@@ -1,60 +1,74 @@
 #include "gstate.h"
-/* Actor-generation module helpers recovered from MAJIK.EXE. */
+/* Item-factory helpers recovered from MAJIK.EXE (factory block 0x0_D010).
+   The "actor" records this module builds are item records; their effect
+   chains carry the enchantments, properties and bonuses. */
 
+/* Pool record view in prepare_record field order (recomp/NAMING.md):
+   kind +0x08, handler +0x0a, flags +0x0c, tag +0x0e, strength +0x10,
+   magnitude +0x12. */
 struct actor_value_node {
     struct actor_value_node far *next;
     struct actor_value_node far *previous;
-    int value_8;
-    int value_10;
-    int value_12;
-    int value_14;
-    int value_16;
-    int value_18;
+    int kind;
+    int handler;
+    int flags;
+    int tag;
+    int strength;
+    int magnitude;
 };
 
+/* Item record under construction (recomp/NAMING.md item family). */
 struct actor_record {
     struct actor_record far *next;
     struct actor_record far *previous;
-    unsigned int level;
-    unsigned char strength;
-    unsigned char definition_type;
-    unsigned char definition_class;
-    char unused_0d[2];
-    unsigned char definition_index;
-    unsigned int flags;
-    unsigned char variant;
-    unsigned char category;
-    struct actor_value_node far *records;
+    unsigned int level;         /* +0x08: the clamped level the factory fills */
+    unsigned char quality;      /* +0x0a: grade/10 + 2 plus a level roll */
+    unsigned char appearance;   /* +0x0b: copied from the descriptor */
+    unsigned char grade;        /* +0x0c: copied from the descriptor */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f: variant within the kind's descriptor table */
+    unsigned int flags;         /* +0x10: 1 next fastened on, 8 flag-eight,
+                                   0x10 in-pile, 0x100/0x200 bonus families */
+    unsigned char kind;         /* +0x12: kind within the class table */
+    unsigned char item_class;   /* +0x13: which class table */
+    struct actor_value_node far *effects;       /* +0x14: the item's effect chain */
 };
 
+/* 33-byte variant descriptor (catalog 7). */
 struct actor_definition {
-    char unused_00[4];
-    int scale_first;
-    int scale_second;
-    int scale_third;
-    char unused_0a[8];
-    unsigned char selection_level;
-    unsigned char definition_class;
-    unsigned char definition_type;
-    unsigned int far *equipment_choices;
-    unsigned int far *record_lists;
-    unsigned int secondary_flags;
-    unsigned int primary_flags;
+    char far *name;             /* +0x00: display name */
+    int dice_count;             /* +0x04 */
+    int dice_faces;             /* +0x06 */
+    int dice_base;              /* +0x08: armour/bonus dice */
+    char undecoded[8];          /* +0x0a */
+    unsigned char rank;         /* +0x12: lowest level the variant appears at */
+    unsigned char grade;        /* +0x13 */
+    unsigned char appearance;   /* +0x14 */
+    unsigned int far *enchantments;     /* +0x15: paired enchantment indices, zero-ended */
+    unsigned int far *properties;       /* +0x19: property-index groups, zero-ended */
+    unsigned int categories;    /* +0x1d: 0x400 may be blessed */
+    unsigned int flags;         /* +0x1f: 0x200 armour dice, 0x400 withholds
+                                   flag-eight, 0x800 quantity dice */
 };
 
+/* Eleven-byte kind entry from a class table (catalog 7). */
 struct actor_variant_group {
-    unsigned char marker;
-    char unused_01[4];
-    struct actor_definition far *definitions;
-    int definition_count;
+    unsigned char glyph;        /* +0x00: a zero glyph byte ends the kind table */
+    char name[4];               /* +0x01: far pointer to the kind's name */
+    struct actor_definition far *descriptors;   /* +0x05 */
+    int rank_flags;             /* +0x09: passed as the descriptor-count bound */
 };
 
+/* Ten-byte property entry (catalog 7, table at 0x4_1156): a template for
+   the effect record a property attaches. */
 struct generation_template {
-    unsigned int kind;
-    unsigned int next_value;
-    int fourth_value;
-    int third_value;
-    unsigned int continuation;
+    unsigned int kind;          /* +0x00: top bit 0x8000 = magnitude is the item's
+                                   level and the low bits index the master table */
+    unsigned int into_handler;  /* +0x02 */
+    int into_tag;               /* +0x04 */
+    int magnitude;              /* +0x06 */
+    unsigned int chain;         /* +0x08: next property in the chain, or zero */
 };
 
 #ifdef QMAJIK_NATIVE_DATA_C0D
@@ -67,52 +81,58 @@ struct generation_template generation_templates[1];
 
 #ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
-void add_actor_record(struct actor_record far *actor, int value_8,
-                      int value_16, int value_18, int value_14,
-                      int value_10)
+/* Attach one effect record to the item's chain, filling the header in
+   prepare_record order (kind/strength/magnitude/tag/handler). */
+void add_actor_record(struct actor_record far *item, int kind,
+                      int strength, int magnitude, int tag,
+                      int handler)
 {
     struct actor_value_node far *record;
 
     record = allocate_common_node();
-    record->value_8 = value_8;
-    record->value_18 = value_18;
-    record->value_14 = value_14;
-    record->value_10 = value_10;
-    record->value_16 = value_16;
-    record->value_12 = 0;
-    record->next = actor->records;
+    record->kind = kind;
+    record->magnitude = magnitude;
+    record->tag = tag;
+    record->handler = handler;
+    record->strength = strength;
+    record->flags = 0;
+    record->next = item->effects;
     record->previous = 0;
     if (record->next != 0)
         record->next->previous = record;
-    actor->records = record;
+    item->effects = record;
 }
 
+/* Kept because the original binary carries it; always returns zero. */
 int unused_actor_generation_helper(int unused)
 {
     return 0;
 }
 
-int count_actor_definitions(struct actor_definition far *definitions,
+/* Count the leading descriptors whose rank is within the level, bounded
+   by the kind entry's own limit. */
+int count_actor_definitions(struct actor_definition far *descriptors,
                             int level, int maximum)
 {
     int count;
 
     for (count = 0;
-         definitions->selection_level <= level && count < maximum;
+         descriptors->rank <= level && count < maximum;
          ++count)
-        ++definitions;
+        ++descriptors;
     return count;
 }
 
-int count_equipment_choices(struct actor_definition far *definition,
+/* Count the index pairs in the descriptor's zero-ended enchantment list. */
+int count_equipment_choices(struct actor_definition far *descriptor,
                             int unused_level)
 {
     int far *value;
     int count;
 
-    if (definition->equipment_choices == 0)
+    if (descriptor->enchantments == 0)
         return 0;
-    value = definition->equipment_choices;
+    value = descriptor->enchantments;
     count = 0;
     while (*value != 0) {
         ++value;
@@ -123,6 +143,7 @@ int count_equipment_choices(struct actor_definition far *definition,
     return count;
 }
 
+/* Count the kind entries in a class table (a zero glyph byte ends it). */
 int actor_variant_count(int category)
 {
     int count;
@@ -130,29 +151,31 @@ int actor_variant_count(int category)
 
     entry = actor_category_groups[category];
     count = 0;
-    while (entry->marker != 0) {
+    while (entry->glyph != 0) {
         ++entry;
         ++count;
     }
     return count;
 }
 
-int count_record_lists(struct actor_definition far *definition,
+/* Count the property groups whose first property's magnitude is within
+   the level; each group is a zero-ended run of property indices. */
+int count_record_lists(struct actor_definition far *descriptor,
                        int maximum_level)
 {
     int far *value;
-    struct generation_template far *entry;
+    struct generation_template far *property;
     int count;
 
-    if (definition->record_lists == 0)
+    if (descriptor->properties == 0)
         return 0;
-    value = definition->record_lists;
+    value = descriptor->properties;
     if (*value == 0)
         return 0;
     count = 0;
     while (*value != 0) {
-        entry = generation_templates + *value;
-        if (entry->third_value > maximum_level)
+        property = generation_templates + *value;
+        if (property->magnitude > maximum_level)
             break;
         ++count;
         while (*value != 0)
@@ -162,15 +185,17 @@ int count_record_lists(struct actor_definition far *definition,
     return count;
 }
 
-int choose_record_list(struct actor_definition far *definition,
+/* Return the word offset of the wanted property group within the
+   descriptor's property list. */
+int choose_record_list(struct actor_definition far *descriptor,
                        int wanted_group)
 {
     int far *value;
     int offset;
     int group;
 
-    if (definition->record_lists != 0) {
-        value = definition->record_lists;
+    if (descriptor->properties != 0) {
+        value = descriptor->properties;
         if (*value != 0) {
             offset = 0;
             group = 1;
@@ -192,37 +217,40 @@ int choose_record_list(struct actor_definition far *definition,
 
 #endif
 
-/* Randomized actor population and leader-chain construction from MAJIK.EXE. */
+/* Randomized item stocking and pile construction from MAJIK.EXE. */
 
 struct population_record;
 struct actor_record;
 
+/* Item record view (same layout as actor_record above). */
 struct population_actor {
     struct population_actor far *next;
     struct population_actor far *previous;
-    unsigned int level;
-    unsigned char strength;
-    unsigned char definition_type;
-    unsigned char definition_class;
-    unsigned char row;
-    unsigned char column;
-    unsigned char definition_index;
-    unsigned int flags;
-    unsigned char variant;
-    unsigned char category;
-    struct population_record far *records;
+    unsigned int level;         /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10: 0x10 marks a pile member */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    struct population_record far *effects;      /* +0x14 */
 };
 
+/* 33-byte variant descriptor; only the flag word is read. */
 struct population_definition {
-    char unused_00[0x1f];
-    unsigned int flags;
+    char name_dice_and_pointers[0x1f];
+    unsigned int flags;         /* +0x1f: 0x8000 lets the item anchor a pile */
 };
 
+/* Eleven-byte kind entry from a class table. */
 struct population_group {
-    unsigned char marker;
-    char unused_01[4];
-    struct population_definition far *definitions;
-    int definition_count;
+    unsigned char glyph;
+    char name[4];
+    struct population_definition far *descriptors;      /* +0x05 */
+    int rank_flags;             /* +0x09 */
 };
 
 struct population_record {
@@ -239,27 +267,34 @@ struct population_group far *population_groups[1];
 
 extern int actor_variant_count(int category);
 extern struct actor_record far *create_generated_actor(
-    int category, int variant, int definition_index, int level,
-    int equipment_index, int list_index);
+    int item_class, int kind, int variant_index, int level,
+    int enchantment_index, int property_group);
 
 #ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
+/* Stock the level with items: up to level*8+10 spawns (never more than
+   forty; catalog 18) of classes weighted by dungeon depth (band odds
+   75/51 within 15/30/50/75 rising at depths 5/15/30), item level
+   d8 + level*3/5 - 4.  Common items may carry a conceal effect
+   (kind 0x55, tag 0x413, glyph 0xfa or rarely 0xdb); pile-anchoring
+   descriptors (flag 0x8000) start a pile of d4 + level/5 - 1 buried
+   (flag 0x10) followers fastened behind the anchor. */
 int populate_generated_actors(int level)
 {
     int attempts;
-    int variant;
-    int followers_remaining;
+    int kind;
+    int pile_remaining;
     int threshold;
     struct population_actor far *current;
-    struct population_actor far *leader;
-    struct population_definition far *definition;
-    struct population_group far *group;
+    struct population_actor far *anchor;
+    struct population_definition far *descriptor;
+    struct population_group far *kind_entry;
     unsigned long record;
-    register int category;
+    register int item_class;
     register int value;
 
-    leader = 0;
-    followers_remaining = 0;
+    anchor = 0;
+    pile_remaining = 0;
 
     if (current_generation_level < 5)
         threshold = 15;
@@ -276,32 +311,32 @@ int populate_generated_actors(int level)
 
         if (random_below(100) < threshold) {
             if (random_below(100) < 75)
-                category = 1;
+                item_class = 1;
             else if (random_below(100) < 51)
-                category = 2;
+                item_class = 2;
             else
-                category = 3;
+                item_class = 3;
         } else {
             value = random_below(6) + 2;
             if (value == 3)
-                category = 1;
+                item_class = 1;
             else
-                category = value;
+                item_class = value;
         }
 
-        variant = random_below(actor_variant_count(category)) - 1;
+        kind = random_below(actor_variant_count(item_class)) - 1;
         if (current_generation_level < 6 &&
             random_below(50) < 3) {
-            category = 4;
-            variant = 13;
+            item_class = 4;
+            kind = 13;
         } else if (current_generation_level < 6 &&
                    random_below(50) < 3) {
-            category = 1;
-            variant = 18;
+            item_class = 1;
+            kind = 18;
         }
 
         current = create_generated_actor(
-            category, variant, -1,
+            item_class, kind, -1,
             random_below(8) + (level * 3) / 5 - 4,
             -1, -1);
 
@@ -310,30 +345,31 @@ int populate_generated_actors(int level)
             goto next_attempt;
         }
 
-        if (leader == 0)
+        if (anchor == 0)
             goto first_actor;
 
-        group = population_groups[current->category] + current->variant;
-        definition = group->definitions + current->definition_index;
-        if (current->definition_type >= leader->definition_type)
+        kind_entry = population_groups[current->item_class] + current->kind;
+        descriptor = kind_entry->descriptors + current->variant;
+        if (current->appearance >= anchor->appearance)
             goto place_actor;
-        if ((definition->flags & 0x8000) != 0)
+        if ((descriptor->flags & 0x8000) != 0)
             goto place_actor;
-        if (category == 8)
+        if (item_class == 8)
             goto place_actor;
 
-        --followers_remaining;
-        current->row = leader->row;
-        current->column = leader->column;
-        current->previous = leader;
-        current->next = leader->next;
+        /* bury the item in the anchor's pile */
+        --pile_remaining;
+        current->row = anchor->row;
+        current->column = anchor->column;
+        current->previous = anchor;
+        current->next = anchor->next;
         current->flags |= 0x10;
         if (current->next != 0)
             current->next->previous = current;
-        leader->next = current;
-        if (followers_remaining != 0)
+        anchor->next = current;
+        if (pile_remaining != 0)
             goto check_leader;
-        leader = 0;
+        anchor = 0;
         goto next_attempt;
 
 first_actor:
@@ -343,20 +379,20 @@ first_actor:
             else
                 value = 0xdb;
             record = create_word_record(0x55, 0, value, 0x413, 0);
-            insert_node_after(current->records, record);
+            insert_node_after(current->effects, record);
         }
 
 place_actor:
         place_map_object(0, 0, current);
 
 check_leader:
-        if (leader == 0) {
-            group = population_groups[current->category] + current->variant;
-            definition = group->definitions + current->definition_index;
-            if ((definition->flags & 0x8000) != 0) {
-                followers_remaining = random_below(4) + level / 5 - 1;
-                if (followers_remaining != 0)
-                    leader = current;
+        if (anchor == 0) {
+            kind_entry = population_groups[current->item_class] + current->kind;
+            descriptor = kind_entry->descriptors + current->variant;
+            if ((descriptor->flags & 0x8000) != 0) {
+                pile_remaining = random_below(4) + level / 5 - 1;
+                if (pile_remaining != 0)
+                    anchor = current;
             }
         }
 
@@ -365,15 +401,17 @@ next_attempt:
     }
     return 0;
 }
-/* Random record placement loop recovered from MAJIK.EXE. */
+/* Random hoard drop recovered from MAJIK.EXE. */
 
 extern int random_below(int limit);
 extern int actor_variant_count(int kind);
-int create_random_records(int class_value, int count, int row, int column)
+/* Drop `count` random items (a count above eight collapses to one) of
+   classes 0..4 or 7 at the square, all at the given item level. */
+int create_random_records(int level, int count, int row, int column)
 {
-    int value;
-    void far *record;
-    register int kind;
+    int kind;
+    void far *item;
+    register int item_class;
     register int index;
 
     if (count > 8)
@@ -381,55 +419,59 @@ int create_random_records(int class_value, int count, int row, int column)
 
     for (index = 0; index < count; index++) {
         do {
-            kind = random_below(8) - 1;
-        } while (kind > 4 && kind != 7);
+            item_class = random_below(8) - 1;
+        } while (item_class > 4 && item_class != 7);
 
-        value = random_below(actor_variant_count(kind)) - 1;
-        record = create_generated_actor(kind, value, -1, class_value, -1, -1);
-        if (record == 0)
+        kind = random_below(actor_variant_count(item_class)) - 1;
+        item = create_generated_actor(item_class, kind, -1, level, -1, -1);
+        if (item == 0)
             index--;
         else
-            place_map_object(row, column, record);
+            place_map_object(row, column, item);
     }
     return 0;
 }
 
 #endif
 
-/* Generated-actor construction recovered from MAJIK.EXE. */
+/* Item manufacture recovered from MAJIK.EXE. */
 
 
 
+/* Master variant table entry (stride 33, table at 0x4_CA50). */
 struct generation_definition {
-    char unused_00[2];
-    unsigned char generation_level;
-    char unused_03[8];
-    int generated_first_value;
-    int generated_second_value;
-    char unused_0f[18];
+    char undecoded_a[2];
+    unsigned char generation_level;     /* +0x02: level band the entry belongs to */
+    char undecoded_b[8];
+    int strength;               /* +0x0b: copied into the record's strength word */
+    int handler;                /* +0x0d: the variant's handler number */
+    char undecoded_c[18];
 };
 
 
+/* Sixteen-byte enchantment entry (catalog 7, factory data +0x0a). */
 struct item_definition {
-    int kind;
-    char unused_02[6];
-    int scale_second;
-    int scale_first;
-    int scale_third;
-    char unused_0e[2];
+    int magnitude;              /* +0x00: stored as the effect's magnitude */
+    char undecoded[6];
+    int dice_count;             /* +0x08 */
+    int dice_faces;             /* +0x0a */
+    int dice_base;              /* +0x0c: the quality bonus dice */
+    char undecoded_tail[2];
 };
 
 
+/* Effect record view; only the magnitude is touched (curse inversion). */
 struct actor_effect {
-    char unused_00[0x12];
-    unsigned int value;
+    char record_head[0x12];
+    unsigned int magnitude;     /* +0x12 */
 };
 
+/* Effect record view; bit 1 of the flag word chains properties onward. */
 struct generation_record {
     struct generation_record far *next;
     struct generation_record far *previous;
-    char unused_08[4];
-    unsigned int flags;
+    char kind_and_handler[4];   /* +0x08 kind, +0x0a handler */
+    unsigned int flags;         /* +0x0c */
 };
 
 extern unsigned char type_data_tail;
@@ -441,36 +483,47 @@ extern unsigned char type_data_tail;
 struct item_definition generation_item_definitions[1];
 #endif
 
-extern int actor_variant_count(int category);
-extern int count_actor_definitions(struct actor_definition far *definitions,
+extern int actor_variant_count(int item_class);
+extern int count_actor_definitions(struct actor_definition far *descriptors,
                                    int level, int count);
-extern int count_equipment_choices(struct actor_definition far *definition,
+extern int count_equipment_choices(struct actor_definition far *descriptor,
                                    int level);
-extern int count_record_lists(struct actor_definition far *definition,
+extern int count_record_lists(struct actor_definition far *descriptor,
                               int level);
-extern int choose_record_list(struct actor_definition far *definition,
+extern int choose_record_list(struct actor_definition far *descriptor,
                               int choice);
-extern void add_actor_record(struct actor_record far *actor, int kind,
-                             int second, int value, int fourth,
-                             int fifth);
+extern void add_actor_record(struct actor_record far *item, int kind,
+                             int strength, int magnitude, int tag,
+                             int handler);
 extern int attach_generation_record(struct generation_record far * far *records,
                                     struct generation_record far *record,
                                     unsigned int mode);
 
 #ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
+/* Manufacture one item: clamp the level to 1..30, pick the kind and a
+   descriptor within rank, then fill the record from the descriptor -
+   quality (grade/10 + 2 plus a level roll), armour dice (flag 0x200)
+   as a kind/tag-0x40a effect, an enchantment pair (kind-4 effect plus
+   quality dice), quantity dice (flag 0x800) as a kind-10 effect, and
+   flag-eight unless withheld (flag 0x400).  Weapon-like classes may
+   then gain a power bonus (flag 0x200 again, kind 0x9b, tag 0x40a) or,
+   when the categories word allows blessing (0x400), to-hit and damage
+   bonuses (kinds 0x99/0x9a, tags 0x408/0x409), and finally a property
+   group whose templates attach chained effect records; a kind-0x80
+   inversion mark turns the bonuses negative (cursed). */
 struct actor_record far *create_generated_actor(
-    int category, int variant, int definition_index, int level,
-    int equipment_index, int list_index)
+    int item_class, int kind, int variant_index, int level,
+    int enchantment_index, int property_group)
 {
-    struct actor_definition far *definition;
-    struct actor_definition far *definitions;
+    struct actor_definition far *descriptor;
+    struct actor_definition far *descriptors;
     struct actor_record far *current;
     struct actor_record far *root;
-    struct item_definition far *item;
-    struct generation_template far *entry;
+    struct item_definition far *enchantment;
+    struct generation_template far *property;
     struct actor_effect far *effect;
-    struct actor_variant_group far *group;
+    struct actor_variant_group far *kind_table;
     unsigned int far *choice;
     unsigned int far *list;
     int flagged;
@@ -482,24 +535,24 @@ struct actor_record far *create_generated_actor(
     actor_level = actor_level > 30 ? 30 : actor_level;
     actor_level = actor_level < 1 ? 1 : actor_level;
 
-    group = actor_category_groups[category];
-    if (variant == -1)
-        variant = random_below(actor_variant_count(category)) - 1;
+    kind_table = actor_category_groups[item_class];
+    if (kind == -1)
+        kind = random_below(actor_variant_count(item_class)) - 1;
 
-    definitions = group[variant].definitions;
-    if (definition_index < 0) {
-        parameter = group[variant].definition_count;
-        value = count_actor_definitions(definitions, actor_level,
+    descriptors = kind_table[kind].descriptors;
+    if (variant_index < 0) {
+        parameter = kind_table[kind].rank_flags;
+        value = count_actor_definitions(descriptors, actor_level,
                                         parameter);
         if (value < 1)
             return 0;
-        definition_index = random_below(value) - 1;
+        variant_index = random_below(value) - 1;
     }
 
-    definition = definitions + definition_index;
+    descriptor = descriptors + variant_index;
     root = 0;
 
-    while (definition != 0) {
+    while (descriptor != 0) {
         current = allocate_record_24();
         if (root == 0) {
             root = current;
@@ -515,54 +568,54 @@ struct actor_record far *create_generated_actor(
         }
 
         current->level = actor_level;
-        current->definition_type = definition->definition_type;
-        current->definition_class = definition->definition_class;
-        current->definition_index = (unsigned char)definition_index;
-        current->category = (unsigned char)category;
-        current->variant = (unsigned char)variant;
+        current->appearance = descriptor->appearance;
+        current->grade = descriptor->grade;
+        current->variant = (unsigned char)variant_index;
+        current->item_class = (unsigned char)item_class;
+        current->kind = (unsigned char)kind;
 
-        if ((definition->primary_flags & 0x200) != 0) {
-            flagged = add_random_rolls(definition->scale_third,
-                                       definition->scale_first,
-                                       definition->scale_second);
+        if ((descriptor->flags & 0x200) != 0) {
+            flagged = add_random_rolls(descriptor->dice_base,
+                                       descriptor->dice_count,
+                                       descriptor->dice_faces);
             add_actor_record(current, 0x40a, 0, flagged, 0x40a, 0);
         }
 
-        if (equipment_index < 0) {
-            value = count_equipment_choices(definition, actor_level);
-            equipment_index = value != 0
+        if (enchantment_index < 0) {
+            value = count_equipment_choices(descriptor, actor_level);
+            enchantment_index = value != 0
                 ? (random_below(value) - 1) * 2
                 : 0;
         }
 
-        if (definition->definition_class != 0)
-            current->strength = definition->definition_class / 10 + 2;
+        if (descriptor->grade != 0)
+            current->quality = descriptor->grade / 10 + 2;
         else
-            current->strength = 10;
-        current->strength += random_below(current->level);
+            current->quality = 10;
+        current->quality += random_below(current->level);
 
-        if (definition->equipment_choices != 0) {
-            choice = definition->equipment_choices;
-            choice = choice + equipment_index;
-            item = generation_item_definitions + *choice;
-            current->strength += add_random_rolls(item->scale_third,
-                                                  item->scale_second,
-                                                  item->scale_first);
-            add_actor_record(current, 4, 0, item->kind, 0, 0);
+        if (descriptor->enchantments != 0) {
+            choice = descriptor->enchantments;
+            choice = choice + enchantment_index;
+            enchantment = generation_item_definitions + *choice;
+            current->quality += add_random_rolls(enchantment->dice_base,
+                                                 enchantment->dice_count,
+                                                 enchantment->dice_faces);
+            add_actor_record(current, 4, 0, enchantment->magnitude, 0, 0);
         }
 
-        if ((definition->primary_flags & 0x800) != 0) {
+        if ((descriptor->flags & 0x800) != 0) {
             flagged = add_random_rolls(0,
-                                       definition->primary_flags & 0xff,
+                                       descriptor->flags & 0xff,
                                        4);
             add_actor_record(current, 10, 0, flagged, 0, 0);
         }
 
-        if ((definition->primary_flags & 0x400) == 0)
+        if ((descriptor->flags & 0x400) == 0)
             current->flags |= 8;
 
-        if (category < 4 || category > 6) {
-            if ((definition->primary_flags & 0x200) != 0 &&
+        if (item_class < 4 || item_class > 6) {
+            if ((descriptor->flags & 0x200) != 0 &&
                 random_below(20) < 14) {
                 current->flags |= 0x200;
                 if (actor_level < 3)
@@ -574,7 +627,7 @@ struct actor_record far *create_generated_actor(
                     break;
             }
 
-            if ((definition->secondary_flags & 0x400) != 0 &&
+            if ((descriptor->categories & 0x400) != 0 &&
                 random_below(20) < 14) {
                 current->flags |= 0x100;
                 if (actor_level < 3)
@@ -592,62 +645,63 @@ struct actor_record far *create_generated_actor(
                     break;
             }
 
-            if (list_index < 0) {
-                value = count_record_lists(definition, actor_level);
+            if (property_group < 0) {
+                value = count_record_lists(descriptor, actor_level);
                 if (value == 0)
                     break;
                 value = random_below(value);
-                list_index = choose_record_list(definition, value);
+                property_group = choose_record_list(descriptor, value);
             }
 
-            list = definition->record_lists;
-            list = list + list_index;
+            list = descriptor->properties;
+            list = list + property_group;
             while (*list != 0) {
-                entry = generation_templates + *list;
-                while (entry != 0) {
-                    flagged = entry->kind & 0x8000;
+                property = generation_templates + *list;
+                while (property != 0) {
+                    flagged = property->kind & 0x8000;
                     effect = (struct actor_effect far *)create_word_record(
-                        entry->kind,
+                        property->kind,
                         flagged ? generation_definitions[
-                            entry->kind & 0x7fff].generated_first_value : 0,
-                        flagged ? actor_level : entry->third_value,
-                        entry->fourth_value,
-                        entry->next_value);
-                    if (entry->continuation != 0) {
+                            property->kind & 0x7fff].strength : 0,
+                        flagged ? actor_level : property->magnitude,
+                        property->into_tag,
+                        property->into_handler);
+                    if (property->chain != 0) {
                         attach_generation_record(
-                            (struct generation_record far * far *)&current->records,
+                            (struct generation_record far * far *)&current->effects,
                             (struct generation_record far *)effect, 1);
-                        entry = generation_templates + entry->continuation;
+                        property = generation_templates + property->chain;
                     } else {
                         attach_generation_record(
-                            (struct generation_record far * far *)&current->records,
+                            (struct generation_record far * far *)&current->effects,
                             (struct generation_record far *)effect, 0);
-                        entry = 0;
+                        property = 0;
                     }
                 }
                 ++list;
             }
         }
 
-        definition = 0;
+        descriptor = 0;
     }
 
+    /* a kind-0x80 inversion mark makes the attached bonuses negative */
     if ((current->flags & 0x200) != 0) {
-        if (find_record_by_key_8(current->records, 0x80) == 0)
+        if (find_record_by_key_8(current->effects, 0x80) == 0)
             goto finished;
-        effect = find_record_by_key_8(current->records, 0x9b);
+        effect = find_record_by_key_8(current->effects, 0x9b);
     } else {
         if ((current->flags & 0x100) == 0)
             goto finished;
-        if (find_record_by_key_8(current->records, 0x80) == 0)
+        if (find_record_by_key_8(current->effects, 0x80) == 0)
             goto finished;
-        effect = find_record_by_key_8(current->records, 0x99);
+        effect = find_record_by_key_8(current->effects, 0x99);
         if (effect != 0)
-            effect->value *= -1;
-        effect = find_record_by_key_8(current->records, 0x9a);
+            effect->magnitude *= -1;
+        effect = find_record_by_key_8(current->effects, 0x9a);
     }
     if (effect != 0)
-        effect->value *= -1;
+        effect->magnitude *= -1;
 
 finished:
     return root;
@@ -655,19 +709,21 @@ finished:
 
 #endif
 
+/* Item record view for the spellbook builder. */
 struct generated_actor {
     struct generated_actor far *next;
     struct generated_actor far *previous;
-    char unused_08[3];
-    unsigned char level;
-    char unused_0c;
-    unsigned char row;
-    unsigned char column;
-    unsigned char class_index;
-    unsigned int flags;
-    unsigned char subtype;
-    unsigned char category;
-    void far *records;
+    unsigned int level;         /* +0x08 */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10 */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
+    void far *effects;          /* +0x14 */
 };
 
 extern int divine_spells[];
@@ -677,6 +733,8 @@ extern int arcane_spells[];
 
 #ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
+/* Append a record to the tail of the item's effect chain; mode bit 1
+   marks the record as chained to the one that follows. */
 int attach_generation_record(struct generation_record far * far *head,
                              struct generation_record far *record,
                              unsigned int flags)
@@ -698,17 +756,24 @@ int attach_generation_record(struct generation_record far * far *head,
 
 #endif
 
+/* Eleven-byte kind entry; the win check compares entries by address only. */
 struct item_variant {
     char bytes[11];
 };
 
+/* Item record view: descriptor coordinates plus the fastening flag. */
 struct chained_record {
     struct chained_record far *next;
-    char unused_04[11];
-    unsigned char category;
-    unsigned int flags;
-    unsigned char variant;
-    unsigned char group;
+    char previous_and_level[6]; /* +0x04 previous link, +0x08 level */
+    unsigned char quality;      /* +0x0a */
+    unsigned char appearance;   /* +0x0b */
+    unsigned char grade;        /* +0x0c */
+    unsigned char row;          /* +0x0d */
+    unsigned char column;       /* +0x0e */
+    unsigned char variant;      /* +0x0f */
+    unsigned int flags;         /* +0x10: bit 1 fastens the next item on */
+    unsigned char kind;         /* +0x12 */
+    unsigned char item_class;   /* +0x13 */
 };
 
 #ifdef QMAJIK_NATIVE_DATA_C0D
@@ -733,16 +798,21 @@ char chain_complete_message_three[] = "please retire this character";
 
 #ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
-int inspect_thirteen_link_chain(int unused_1, int unused_2,
+/* The win condition: the item must be the first special kind at variant
+   seven, with exactly thirteen items of the second special kind (again
+   variant seven) fastened behind it; success prints the three victory
+   messages.  The caller's actor far pointer arrives as two unused words. */
+int inspect_thirteen_link_chain(int unused_actor_offset,
+                                int unused_actor_segment,
                                 struct chained_record far *record)
 {
     struct chained_record far *cursor;
-    register int count;
+    register int gems;
 
-    count = 0;
-    if (variant_groups[record->group] + record->variant !=
+    gems = 0;
+    if (variant_groups[record->item_class] + record->kind !=
             &first_chain_variant ||
-        record->category != 7)
+        record->variant != 7)
         goto invalid_chain;
 
     if ((record->flags & 1) != 0)
@@ -752,13 +822,13 @@ int inspect_thirteen_link_chain(int unused_1, int unused_2,
     goto test_cursor;
 
 scan_cursor:
-    if (variant_groups[cursor->group] + cursor->variant !=
+    if (variant_groups[cursor->item_class] + cursor->kind !=
             &following_chain_variant ||
-        cursor->category != 7)
+        cursor->variant != 7)
         goto invalid_chain;
 
-    count++;
-    if (count != 13)
+    gems++;
+    if (gems != 13)
         goto advance_cursor;
     write_message_line(chain_complete_message_one);
     write_message_line(chain_complete_message_two);
@@ -786,6 +856,13 @@ test_cursor:
 
 #ifndef QMAJIK_PARTYALL_HEAD_ONLY
 
+/* Build the starting spell library: a stack of nine class-1 kind-11
+   items chained together, each named through a kind-0x94 override
+   (7 or 8 titles the anchor by the flag bits - 1 divine, 2 arcane -
+   and 0..7 title the rest), then for each requested level fill the
+   books with spells from the divine/arcane lists at even odds, each as
+   a master-table property record (kind | 0x8000, strength and handler
+   from the master entry, tag 0x464, magnitude = the level count). */
 struct generated_actor far *generate_layered_party(unsigned int flags,
                                                     int levels)
 {
@@ -801,12 +878,12 @@ struct generated_actor far *generate_layered_party(unsigned int flags,
     record = create_word_record(0x94, 0,
                                 (flags & 1) != 0 ? 7 : 8,
                                 0, 0);
-    attach_generation_record(&root->records, record, 0);
+    attach_generation_record(&root->effects, record, 0);
 
     for (level = 8; level > 0; --level) {
         current = create_generated_actor(1, 11, 3, 1, -1, -1);
         record = create_word_record(0x94, 0, level - 1, 0, 0);
-        attach_generation_record(&current->records, record, 0);
+        attach_generation_record(&current->effects, record, 0);
 
         current->next = root->next;
         root->next = current;
@@ -834,12 +911,12 @@ one_definition:
                     record = create_word_record(
                         generation_list_one[index] | 0x8000,
                         generation_definitions[
-                            generation_list_one[index]].generated_first_value,
+                            generation_list_one[index]].strength,
                         levels, 0x464,
                         generation_definitions[
-                            generation_list_one[index]].generated_second_value);
+                            generation_list_one[index]].handler);
                     attach_generation_record(
-                        (struct generation_record far * far *)&current->records,
+                        (struct generation_record far * far *)&current->effects,
                         (struct generation_record far *)record, 0);
                 }
                 ++index;
@@ -867,12 +944,12 @@ two_definition:
                     record = create_word_record(
                         generation_list_two[index] | 0x8000,
                         generation_definitions[
-                            generation_list_two[index]].generated_first_value,
+                            generation_list_two[index]].strength,
                         levels, 0x464,
                         generation_definitions[
-                            generation_list_two[index]].generated_second_value);
+                            generation_list_two[index]].handler);
                     attach_generation_record(
-                        (struct generation_record far * far *)&current->records,
+                        (struct generation_record far * far *)&current->effects,
                         (struct generation_record far *)record, 0);
                 }
                 ++index;

@@ -19,9 +19,10 @@ typedef unsigned char byte;
 #define FAR_AT(pointer, offset) \
     (*(char far * far *)((char far *)(pointer) + (offset)))
 
-#define current_actor \
+/* Hero pointer (game state +0x143) and the acting creature (+0x135). */
+#define hero \
     (*(char far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
-#define view_actor (*(char far * far *)(QMAJIK_GAME_DATA_BASE + 309U))
+#define acting_creature (*(char far * far *)(QMAJIK_GAME_DATA_BASE + 309U))
 
 #ifdef QMAJIK_NATIVE_DATA_C0D
 #define item_display_name ((char far *)((char near *)&nd003 + 17130))
@@ -35,6 +36,8 @@ char far *item_override_names_b[1];
 char far *item_class_groups[1];
 #endif
 extern unsigned char type_data_tail;
+/* Master variant table at 0x4_CA50 (stride 33); +0x05 of an entry is the
+   far pointer to the property's display name. */
 #define item_definitions ((char far *)(&type_data_tail - 4257U))
 
 #ifdef QMAJIK_NATIVE_DATA_C0D
@@ -79,12 +82,22 @@ char unpaid_text[] = "";
 #define decimal_format "%d"
 #endif
 
+/* Compose the item's display name into the shared name buffer: burning
+   state (kind 0x8012), full name overrides (0x95/0x94), quantity
+   prefix (kind 10), broken state (0x8e), material (enchantment kind 4,
+   magnitude 0x36 silver / 0x2e iron / 0x24 wooden / 0 tin / 2 steel),
+   then - once identified (flag 2, granted by the hero's kind-0xa8
+   knowledge effect or by the acting creature's level) and appraised
+   (flag 8) - adjectives (kind 0x1c), corpse names (0x8d), power and
+   to-hit/damage bonuses, "of X" suffixes (kind 0x2d) and charges
+   (kind 12).  A confused hero (state bit 0x10 or a kind-0x89 effect)
+   sees the name scrambled. */
 char far *format_item_display_name(char far *item)
 {
     char far *number_text;
     char number[10];
-    char far *definition;
-    char far *group;
+    char far *descriptor;
+    char far *kind_entry;
     char far *record;
     int value;
     char of_text[] = " of";
@@ -104,6 +117,7 @@ char far *format_item_display_name(char far *item)
         goto return_name;
     }
 
+    /* a quantity effect above one prefixes "bunch/group/pile of N" */
     record = find_record_by_key_8(FAR_AT(item, 0x14), 10);
     if (record != 0 && WORD_AT(record, 0x12) != 1) {
         if (random_below(60) < 21)
@@ -137,14 +151,17 @@ char far *format_item_display_name(char far *item)
         }
     }
 
-    if ((record = find_record_by_key_8(FAR_AT(current_actor, 8), 0xa8)) != 0 &&
+    /* knowledge (kind 0xa8) at or above the item's level identifies it,
+       as does an acting creature seven or more levels above it */
+    if ((record = find_record_by_key_8(FAR_AT(hero, 8), 0xa8)) != 0 &&
         WORD_AT(record, 0x12) >= WORD_AT(item, 8))
         WORD_AT(item, 0x10) |= 2;
-    if ((int)BYTE_AT(view_actor, 0x28) - 7 > WORD_AT(item, 8))
+    if ((int)BYTE_AT(acting_creature, 0x28) - 7 > WORD_AT(item, 8))
         WORD_AT(item, 0x10) |= 2;
 
     if ((WORD_AT(item, 0x10) & 2) != 0 &&
         (WORD_AT(item, 0x10) & 8) != 0) {
+        /* adjective effects (kind 0x1c) name through the master table */
         record = find_record_by_key_8(FAR_AT(item, 0x14), 0x1c);
         while (record != 0) {
             number_text = FAR_AT(item_definitions +
@@ -161,16 +178,19 @@ char far *format_item_display_name(char far *item)
             strcat(item_display_name, space_text);
             strcat(item_display_name, number_text);
         } else {
-            group = item_class_groups[BYTE_AT(item, 0x13)] +
+            /* base name from the variant descriptor: class table entry
+               (11 bytes a kind) -> descriptor (33 bytes a variant) */
+            kind_entry = item_class_groups[BYTE_AT(item, 0x13)] +
                     (unsigned)BYTE_AT(item, 0x12) * 11U;
-            definition = FAR_AT(group, 5) +
+            descriptor = FAR_AT(kind_entry, 5) +
                          (unsigned)BYTE_AT(item, 0x0f) * 33U;
             strcat(item_display_name, space_text);
-            strcat(item_display_name, FAR_AT(definition, 0));
+            strcat(item_display_name, FAR_AT(descriptor, 0));
         }
         if (plural)
             strcat(item_display_name, plural_text);
 
+        /* flag 0x200: sum the power effects (kind 0x9b) into one bonus */
         if ((WORD_AT(item, 0x10) & 0x200) != 0) {
             total = 0;
             record = find_record_by_key_8(FAR_AT(item, 0x14), 0x9b);
@@ -186,6 +206,8 @@ char far *format_item_display_name(char far *item)
             strcat(item_display_name, number_text);
         }
 
+        /* flag 0x100: sum the to-hit (tag 0x408) and damage (tag 0x409)
+           bonuses separately */
         if ((WORD_AT(item, 0x10) & 0x100) != 0) {
             total = 0;
             record = find_record_by_key_14(FAR_AT(item, 0x14), 0x408);
@@ -214,6 +236,8 @@ char far *format_item_display_name(char far *item)
             strcat(item_display_name, number_text);
         }
 
+        /* "of X, Y" suffixes from kind-0x2d effects; the first one also
+           prints the item's level as " L%d" */
         record = find_record_by_key_8(FAR_AT(item, 0x14), 0x2d);
         total = 1;
         while (record != 0) {
@@ -238,6 +262,7 @@ char far *format_item_display_name(char far *item)
                 record = find_record_by_key_8(record, 0x2d);
         }
 
+        /* charges (kind 12) print as " (N)" */
         if ((record = find_record_by_key_8(FAR_AT(item, 0x14), 12)) != 0) {
             strcat(item_display_name, open_text);
             number_text = itoa(WORD_AT(record, 0x12), number, 10);
@@ -245,11 +270,11 @@ char far *format_item_display_name(char far *item)
             strcat(item_display_name, close_text);
         }
     } else {
-        group = item_class_groups[BYTE_AT(item, 0x13)] +
+        kind_entry = item_class_groups[BYTE_AT(item, 0x13)] +
                 (unsigned)BYTE_AT(item, 0x12) * 11U;
-        definition = FAR_AT(group, 5) +
+        descriptor = FAR_AT(kind_entry, 5) +
                      (unsigned)BYTE_AT(item, 0x0f) * 33U;
-        number_text = FAR_AT(definition, 0);
+        number_text = FAR_AT(descriptor, 0);
         strcat(item_display_name, space_text);
         strcat(item_display_name, number_text);
         if (plural)
@@ -259,8 +284,8 @@ char far *format_item_display_name(char far *item)
     if ((WORD_AT(item, 0x10) & 4) != 0)
         strcat(item_display_name, unpaid_text);
 
-    if ((BYTE_AT(current_actor, 0x2d) & 0x10) != 0 ||
-        find_record_by_key_8(FAR_AT(current_actor, 8), 0x89) != 0)
+    if ((BYTE_AT(hero, 0x2d) & 0x10) != 0 ||
+        find_record_by_key_8(FAR_AT(hero, 8), 0x89) != 0)
         randomize_text(item_display_name);
 
 return_name:
@@ -269,5 +294,5 @@ return_name:
 
 
 #undef item_definitions
-#undef view_actor
-#undef current_actor
+#undef acting_creature
+#undef hero

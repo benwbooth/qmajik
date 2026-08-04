@@ -9,16 +9,20 @@
 struct source_node;
 struct related_node;
 
+/* The party slot array: twenty-five far pointers shared by the level
+   transition (source_records, srclists.c) and the party collector
+   (related_results, collect.c).  Slot 0 holds the player (newgame.c). */
 union m34_source_slots {
     struct source_node far *source_records[25];
     struct related_node far *related_results[25];
 };
 
 /* Runtime state in the original data-group order. */
-void far *unnamed_buffer = 0;
+void far *unnamed_buffer = 0;           /* the 32000-byte far buffer (gapbuf.c) */
 unsigned int unnamed_buffer_size = 32000U;
 void far *unnamed_buffer_cursor = 0;
-static unsigned char m34_reserved_state[400] = {0};
+static unsigned char m34_reserved_state[400] = {0};    /* unreferenced spacer
+                                           keeping the original data layout */
 int unnamed_buffer_ready = 0;
 struct source_node far *first_source_head = 0;
 union m34_source_slots m34_source_slots = {{0}};
@@ -28,48 +32,59 @@ struct source_node far *second_source_head = 0;
 #define source_records m34_source_slots.source_records
 #define related_results m34_source_slots.related_results
 
-struct target_detail_34f90 {
-    char unused[0x1a];
-    unsigned char kind;
+/* 28-byte stats block view; +0x1a is the byte the status panel shows
+   as "seeing" (the lockstep shims call it stealth). */
+struct seeing_stats_34f90 {
+    char stats_before_seeing[0x1a];
+    unsigned char seeing;
 };
 
+/* Creature record view; only the stats pointer at +0x14 is read. */
 struct targeted_record_34f90 {
-    char unused[0x14];
-    struct target_detail_34f90 far *target;
+    char record_head[0x14];
+    struct seeing_stats_34f90 far *stats;
 };
 
 extern int total_actor_effect();
 extern void far *find_record_by_key_8();
 
+/* Effective "seeing" score: effect 0x410 totalled over the stats byte
+   at +0x1a; sight.c turns 100 minus this into its notice threshold. */
 int evaluate_record_target(struct targeted_record_34f90 far *record)
 {
     register int answer;
 
-    answer = record->target->kind;
+    answer = record->stats->seeing;
     answer = total_actor_effect(record, 0x410, answer);
     return answer;
 }
 
+/* Effect record view: chain link, kind, and handler number. */
 struct effect_record_34f90 {
-    struct effect_record_34f90 far *next;
-    char unused_04[6];
-    int handler;
+    struct effect_record_34f90 far *next;       /* +0x00 */
+    char previous_link[4];              /* +0x04 */
+    int kind;                           /* +0x08 */
+    int handler;                        /* +0x0a: indexes the handler table */
 };
 
+/* Record view; only the contents chain at +0x14 is walked. */
 struct effect_owner_34f90 {
-    char unused_00[0x14];
-    struct effect_record_34f90 far *effects;
+    char record_head[0x14];
+    struct effect_record_34f90 far *effects;    /* +0x14 */
 };
 
 typedef int (far *effect_handler_34f90)(
     int first, int second, struct effect_record_34f90 far *effect, int value);
 
 extern unsigned char type_data_tail;
+/* The handler table at 0x4_E121 (type_data_tail + 1584). */
 #define effect_handlers \
     ((effect_handler_34f90 *)(&type_data_tail + 1584U))
 extern void play_sound_effect(int mode);
 extern int random_below(int limit);
 
+/* Let every kind-0x408 record on the owner's effect chain run its
+   handler over the running value, then add a 1..2 roll (3 minus a d2). */
 int dispatch_linked_effects(int first, int second,
                             struct effect_owner_34f90 far *owner, int value)
 {
@@ -94,7 +109,7 @@ int dispatch_linked_effects(int first, int second,
 }
 
 #include "attack.c"
-#undef current_actor
+#undef hero
 
 #define actor_record actor_record_linktier_34f90
 #include "linktier.c"
@@ -109,7 +124,7 @@ int dispatch_linked_effects(int first, int second,
 #include "gapvalue.c"
 
 struct change_actor {
-    char unused;
+    char undecoded;
 };
 #include "givechng.c"
 #include "collect.c"
@@ -122,6 +137,7 @@ struct node_34f90 {
     struct node_34f90 far *previous;
 };
 
+/* Push a record onto the front of a doubly-linked list. */
 int prepend_node(struct node_34f90 far * far *head,
                  struct node_34f90 far *record)
 {
@@ -133,6 +149,7 @@ int prepend_node(struct node_34f90 far * far *head,
     return 0;
 }
 
+/* Unlink a record from a doubly-linked list and clear its links. */
 int unlink_node_from(struct node_34f90 far * far *head,
                      struct node_34f90 far *record)
 {

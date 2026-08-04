@@ -1,5 +1,5 @@
 #include "gstate.h"
-/* Global source-list rebuild recovered from MAJIK.EXE. */
+/* Party carry-over between levels recovered from MAJIK.EXE. */
 
 struct source_node {
     struct source_node far *next;
@@ -12,15 +12,22 @@ struct source_node far *source_records[25];
 struct source_node far *second_source_head;
 #endif
 
-#define shared_source_head \
+/* Head of the holders/event list (0x4_06A1, catalog 11). */
+#define holders_head \
     (*(struct source_node far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
-#define shared_source_013f \
+/* Head of the live-creature chain (0x4_06AF, catalog 11). */
+#define creature_chain_head \
     (*(char far *)(QMAJIK_GAME_DATA_BASE + 319U))
 extern void detach_actor_from_cell(void far *record);
 extern int link_source_record();
 extern void place_cell_payload();
 extern int link_source_pair();
 
+/* Empty the collected party slots into the transit lists: each record
+   is unlinked from the live-creature chain, detached from its square,
+   pushed onto second_source_head, and its holder records are drained
+   into first_source_head (the holders-list address travels through the
+   row/column words of link_source_record's K&R interface). */
 int rebuild_source_lists(void)
 {
     void far *record;
@@ -32,15 +39,19 @@ int rebuild_source_lists(void)
     first_source_head = 0;
 
     while (record != 0) {
-        unlink_node_from(&shared_source_013f, record);
+        unlink_node_from(&creature_chain_head, record);
         detach_actor_from_cell(record);
         prepend_node(&second_source_head, record);
-        link_source_record(&shared_source_head, &first_source_head, record);
+        link_source_record(&holders_head, &first_source_head, record);
         record = source_records[index++];
     }
     return 0;
 }
 
+/* Replant the carried party: the first slot record lands on the given
+   square, the rest ring outward around it via link_source_pair, all
+   rejoin the live-creature chain, and the drained holder records are
+   spliced back onto the front of the holders list. */
 int merge_source_lists(int row, int column)
 {
     struct source_node far *record;
@@ -56,7 +67,7 @@ link_record:
     link_source_pair(source_records[0], record);
 
 append_record:
-    prepend_node(&shared_source_013f, record);
+    prepend_node(&creature_chain_head, record);
     record = source_records[index++];
     if (record != 0)
         goto link_record;
@@ -65,10 +76,10 @@ append_record:
         cursor = first_source_head;
         while (cursor->next != 0)
             cursor = cursor->next;
-        cursor->next = shared_source_head;
-        if (shared_source_head != 0)
+        cursor->next = holders_head;
+        if (holders_head != 0)
             cursor->next->previous = cursor;
-        shared_source_head = first_source_head;
+        holders_head = first_source_head;
         first_source_head = 0;
     }
     return 0;

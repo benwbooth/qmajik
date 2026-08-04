@@ -1,8 +1,9 @@
-/* Six-line panel drawing sequence recovered from MAJIK.EXE. */
+/* Six-line game-over/exit panel recovered from MAJIK.EXE. */
 
 extern unsigned char display_mode;
-#define panel_origin_x (*(int far *)(&display_mode + 34U))
-#define panel_line_height (*(int far *)(&display_mode + 56U))
+/* Display setup words (base 0x5_1940): message x, char height, text colour. */
+#define panel_message_x (*(int far *)(&display_mode + 34U))
+#define panel_char_height (*(int far *)(&display_mode + 56U))
 #define panel_text_color (*(int far *)(&display_mode + 44U))
 
 extern int initialize_alternate_text_layout(void);
@@ -24,23 +25,25 @@ char panel_line_five[] = "order the advanced player version";
 char panel_line_six[] = "line six";
 #endif
 
+/* Draw the six farewell lines, wait for a key, shut the graphics mode
+   down and leave the program with exit code 1. */
 void draw_six_line_panel(void)
 {
     initialize_alternate_text_layout();
     cleardevice();
     draw_layered_viewport_border();
 
-    moveto(panel_origin_x, panel_line_height);
+    moveto(panel_message_x, panel_char_height);
     draw_game_text(panel_text_color, panel_line_one);
-    moveto(panel_origin_x, panel_line_height * 3);
+    moveto(panel_message_x, panel_char_height * 3);
     draw_game_text(panel_text_color, panel_line_two);
-    moveto(panel_origin_x, panel_line_height << 2);
+    moveto(panel_message_x, panel_char_height << 2);
     draw_game_text(panel_text_color, panel_line_three);
-    moveto(panel_origin_x, panel_line_height * 6);
+    moveto(panel_message_x, panel_char_height * 6);
     draw_game_text(panel_text_color, panel_line_four);
-    moveto(panel_origin_x, panel_line_height * 7);
+    moveto(panel_message_x, panel_char_height * 7);
     draw_game_text(panel_text_color, panel_line_five);
-    moveto(panel_origin_x, panel_line_height * 9);
+    moveto(panel_message_x, panel_char_height * 9);
     draw_game_text(panel_text_color, panel_line_six);
 
     read_key_code();

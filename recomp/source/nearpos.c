@@ -1,14 +1,18 @@
 /* Expanding-perimeter placement search recovered from MAJIK.EXE. */
 
+/* Creature record view; only the square it stands on is read. */
 struct actor_record {
-    char unused_00[0x2b];
-    unsigned char row;
-    unsigned char column;
+    char record_head[0x2b];     /* header, pointers and kind bytes */
+    unsigned char row;          /* +0x2b */
+    unsigned char column;       /* +0x2c */
 };
 
 extern int cell_accepts_object(int row, int column);
 extern void place_cell_payload();
 
+/* Walk rings of growing radius (1..7) around the actor's square -
+   right/left columns first, then bottom/top rows - and drop the
+   payload on the first accepting cell; with no taker it lands at 0,0. */
 int link_source_pair(actor, kind, value)
 struct actor_record far *actor;
 int kind;

@@ -1,38 +1,44 @@
 #include "gstate.h"
 /* Uppercase-S monster status action recovered from MAJIK.EXE. */
 
+/* Creature record view (recomp/NAMING.md). */
 struct status_action_actor {
-    char unused_0000[8];
-    void far *effects;
-    struct status_action_actor far *owner;
-    char unused_0010[0x1b];
-    unsigned char row;
-    unsigned char column;
+    struct status_action_actor far *next;       /* +0x00 */
+    struct status_action_actor far *previous;   /* +0x04 */
+    void far *effects;          /* +0x08: the creature's effect chain */
+    struct status_action_actor far *owner;      /* +0x0c */
+    char quarry_to_shield[0x1b];        /* +0x10..+0x2a: quarry, stats, pack,
+                                           slots, moves and kind bytes */
+    unsigned char row;          /* +0x2b */
+    unsigned char column;       /* +0x2c */
 };
 
+/* Eight-byte grid entry (recomp/NAMING.md). */
 struct status_action_cell {
-    unsigned int objects;
-    unsigned int actors;
-    unsigned int fields;
-    unsigned int terrain;
+    unsigned int floor_list;    /* +0x00 */
+    unsigned int creature_list; /* +0x02: indexes the creature list table */
+    unsigned int record_list;   /* +0x04 */
+    unsigned int terrain;       /* +0x06 */
 };
 
 typedef struct status_action_cell status_action_map_row[50];
 
+/* Game-state view (catalog 11): grid, view corner, hero. */
 struct status_action_shared {
-    char unused_0000[0x108];
-    status_action_map_row far *map;
-    char unused_010c[8];
-    int view_row;
-    int view_column;
-    char unused_0118[0x2b];
-    struct status_action_actor far *current_actor;
+    char before_grid[0x108];
+    status_action_map_row far *map;     /* +0x108 */
+    char region_words[4];               /* +0x10c */
+    void far *wipe_image;               /* +0x110 */
+    int view_top;                       /* +0x114: map corner the view shows */
+    int view_left;                      /* +0x116 */
+    char clock_events_messages[0x2b];   /* +0x118 */
+    struct status_action_actor far *hero;       /* +0x143 */
 };
 
 extern unsigned char actor_detach_error;
-#define glyph_shared \
+#define status_action_state \
     (*(struct status_action_shared far *)QMAJIK_GAME_DATA_BASE)
-#define glyph_actor_lists \
+#define status_action_creature_lists \
     (*(struct status_action_actor far * far * far *) \
           (&actor_detach_error + 4U))
 
@@ -60,6 +66,11 @@ static char status_action_no_knowledge[] =
     "you don't have the Knowledge yet!";
 #endif
 
+/* The S (monster status) action: pick a target square and require a
+   visible creature there; its status screen shows when it is the hero,
+   one of the hero's own (owner == hero), or the hero holds the
+   Knowledge (a kind-0xa8 effect).  Afterwards the map view, panel
+   lines and level heading are redrawn. */
 int action_s_upper(struct status_action_actor far *actor)
 {
     unsigned int far *row_pointer;
@@ -70,24 +81,24 @@ int action_s_upper(struct status_action_actor far *actor)
     row_pointer = &row;
     column_pointer = &column;
     if (pick_map_target(actor, row_pointer, column_pointer) != 0) {
-        actor = glyph_actor_lists[
-            glyph_shared.map[*row_pointer][*column_pointer].actors];
+        actor = status_action_creature_lists[
+            status_action_state.map[*row_pointer][*column_pointer].creature_list];
         if (actor == 0 ||
-            find_visible_actor(glyph_shared.current_actor->row,
-                               glyph_shared.current_actor->column,
+            find_visible_actor(status_action_state.hero->row,
+                               status_action_state.hero->column,
                                actor->row, actor->column) == 0) {
             write_message_line(status_action_no_monster);
         } else {
-            if (actor == glyph_shared.current_actor ||
-                actor->owner == glyph_shared.current_actor ||
+            if (actor == status_action_state.hero ||
+                actor->owner == status_action_state.hero ||
                 find_record_by_key_8(
-                    glyph_shared.current_actor->effects, 0xa8) != 0) {
+                    status_action_state.hero->effects, 0xa8) != 0) {
                 initialize_alternate_text_layout();
                 draw_monster_status_screen(actor);
                 initialize_graphics_text_layout();
-                redraw_map_viewport(glyph_shared.view_row,
-                                    glyph_shared.view_column, 1);
-                process_all_stages(glyph_shared.current_actor);
+                redraw_map_viewport(status_action_state.view_top,
+                                    status_action_state.view_left, 1);
+                process_all_stages(status_action_state.hero);
                 draw_dungeon_level_heading();
             } else {
                 write_message_line(status_action_no_knowledge);

@@ -9,10 +9,12 @@ struct gathered_item {
     struct gathered_item far *next;
 };
 
+/* Creature record view: the carried pack at +0x18 and the sixteen
+   equipment-slot pointers at +0x1c. */
 struct gathered_owner {
-    char unused_0000[0x18];
-    struct gathered_item far *loose_items;
-    struct gathered_item far * far *item_slots;
+    char record_head[0x18];
+    struct gathered_item far *pack;             /* +0x18 */
+    struct gathered_item far * far *slots;      /* +0x1c */
 };
 
 extern struct gathered_result far *take_node_by_key_22(
@@ -20,6 +22,9 @@ extern struct gathered_result far *take_node_by_key_22(
 extern struct gathered_result far *take_node_by_key_18(
     int row, int column, struct gathered_item far *item);
 
+/* Drain every matching node for the square from the owner itself, from
+   each of its sixteen equipment slots, and from its pack, appending
+   each taken result to the output chain. */
 int link_source_record(row, column, output, owner)
 volatile int row;
 volatile int column;
@@ -44,8 +49,8 @@ owner_result_check:
         if (result != 0)
             goto owner_result_body;
 
-        if (owner->item_slots != 0) {
-            slot = owner->item_slots;
+        if (owner->slots != 0) {
+            slot = owner->slots;
             for (index = 0; index < 16; ++index) {
                 item = *slot;
                 while (item != 0) {
@@ -66,7 +71,7 @@ slot_result_check:
             }
         }
 
-        item = owner->loose_items;
+        item = owner->pack;
         while (item != 0) {
             goto loose_result_check;
 loose_result_body:
