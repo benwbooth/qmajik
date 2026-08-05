@@ -12,8 +12,11 @@ failed=0
 while IFS= read -r -d '' source_file; do
     checked=$((checked + 1))
     log_file="$log_root/$(basename "$source_file").log"
+    # Recovered printf-family formats live in static game-data objects rather
+    # than literals; keep the exact call forms while checking their C syntax.
     if ! clang -Qunused-arguments -x c -fsyntax-only -ferror-limit=0 \
         -std=c89 -Wno-unknown-pragmas \
+        -Wno-format-security \
         -Wno-int-conversion -Wno-incompatible-library-redeclaration \
         -Dfar= -Dnear= -Dhuge= -Dinterrupt= -Dpascal= -Dcdecl= \
         -D__HUGE__=1 -D__TURBOC__=0x0201 \

@@ -100,41 +100,6 @@ static char graph_width_sample[] = "A";
 #define char_height graph_buffer_state.char_height
 #endif
 
-#ifndef __clang__
-extern void setgraphmode(int mode);
-#endif
-#ifndef __clang__
-extern void settextjustify(int horizontal, int vertical);
-#endif
-#ifndef __clang__
-extern void setusercharsize(int first_numerator,
-                            int first_denominator,
-                            int second_numerator,
-                            int second_denominator);
-#endif
-#ifndef __clang__
-extern void settextstyle(int font, int direction, int size);
-#endif
-#ifndef __clang__
-extern int textheight(char far *text);
-#endif
-#ifndef __clang__
-extern int textwidth(char far *text);
-#endif
-#ifndef __clang__
-extern unsigned int imagesize(int left, int top, int right,
-                              int bottom);
-#endif
-#ifndef __clang__
-extern void far *malloc(unsigned int size);
-#endif
-#ifndef __clang__
-extern void far *farmalloc(long size);
-#endif
-#ifndef __clang__
-extern void getimage(int left, int top, int right, int bottom,
-                     void far *bitmap);
-#endif
 
 /*
  * CGA-colour companion to initialize_graphics_resources: switch to

@@ -47,40 +47,8 @@ extern unsigned char floor_list_table;
 #define jump_actor_groups \
     (*(jump_actor_table *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 #ifndef QMAJIK_NAV_TRANSLATION_UNIT
-#ifndef __clang__
-extern void update_actor_rest(qmajik_actor far *actor);
-#endif
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int direction_from_delta(int row_delta, int column_delta);
-#endif
-#ifndef __clang__
-extern int total_actor_effect(qmajik_actor far *actor, int kind,
-                              int statistic);
-#endif
-#ifndef __clang__
-extern void offset_position(int row, int column,
-                            int far *destination_row,
-                            int far *destination_column,
-                            int distance, int direction);
-#endif
-#ifndef __clang__
-extern void far *make_record();
-#endif
-#ifndef __clang__
-extern int insert_node_after();
-#endif
-#ifndef __clang__
-extern void move_actor_along_line(qmajik_actor far *actor,
-                                  jump_record far *record);
 #endif
 #ifndef QMAJIK_NAV_TRANSLATION_UNIT
-#ifndef __clang__
-extern int pace_after_effects(qmajik_actor far *actor);
-#endif
 #endif
 extern char far shared_message_buffer[];
 #define jump_message_buffer shared_message_buffer

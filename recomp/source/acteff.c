@@ -15,12 +15,6 @@ extern qmajik_action_definition master_variant_table[];
 #define QMAJIK_TYPE_BYTES master_variant_table
 #endif
 #endif
-#ifndef __clang__
-extern int apply_bounded_area();
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
 
 /* The shared "where the chain landed" words at type bytes +6625/+6627. */
 #ifdef QMAJIK_TYPEDATA_INTERNAL

@@ -1,10 +1,10 @@
 # Function API ownership
 
-Every recovered game function has one analysis-visible declaration in a
-subsystem API header.  `qapi.h` includes those headers for Clang and VS Code,
-and every recovered C fragment includes `qapi.h`.  As a result, editor symbol
-navigation sees one declaration and can associate it with the implementation
-in another fragment.
+Every recovered game function has one semantic declaration in a subsystem API
+header.  `qapi.h` includes those headers for Clang and VS Code, and every
+recovered C fragment includes `qapi.h`.  As a result, editor symbol navigation
+sees one declaration and can associate it with the implementation in another
+fragment.
 
 The headers follow the nineteen exact Turbo C translation units:
 
@@ -33,7 +33,7 @@ The headers follow the nineteen exact Turbo C translation units:
 All physical header names fit DOS 8.3 because Turbo C 2.01 opens includes
 through DOS.
 
-## Why Turbo declarations still appear in C fragments
+## Turbo C call headers
 
 The original translation units did not share modern prototypes.  Some calls
 intentionally pass a far pointer as two 16-bit words, pass ignored arguments,
@@ -41,11 +41,20 @@ or rely on default argument promotion.  Making those calls see an ANSI
 prototype changes Turbo C's generated instructions and breaks executable
 identity.
 
-Those historical declarations are therefore retained behind
-`#ifndef __clang__`.  Turbo C sees the recovered ABI exactly as before; Clang
-and VS Code do not see those declarations and instead use the canonical API
-headers.  `function-api-abi.json` records which canonical declarations must
-remain C89-unprototyped for the same reason.
+Turbo C therefore receives one compact generated call header for each of the
+nineteen linked translation units (`gicall.h`, `mapcall.h`, and so on).  Each
+umbrella source selects its header with `QMAJIK_TURBO_CALL_HEADER`; Clang and
+VS Code continue to receive the semantic subsystem headers.  No function
+prototype remains in a C fragment.
+
+Most Turbo declarations use `QMAJIK_CALL_PARAMS`, which expands to the full
+parameter list for Clang and to an unspecified C89 parameter list for Turbo C.
+The small set of proven caller-specific return and promotion rules lives in
+`TURBO_UNIT_PROTOTYPE_OVERRIDES` in `tools/generate_function_api.py`.
+`function-api-abi.json` records the recovered declarations used to generate
+the interface.  The four historical `itemall` calls that supplied a third,
+ignored word use `QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT`; Clang sees the actual
+two-argument interface.
 
 `attach_item_effect` and `apply_record_delta` have analysis-only return types
 that reflect how callers consume their results.  Their Turbo C definitions
@@ -66,7 +75,8 @@ Audit ownership and visibility with:
 tools/audit_function_api.py
 ```
 
-The audit requires one API owner for every game function, rejects any
-Clang-visible C-local function declaration, verifies every participating
-fragment includes `qapi.h`, and enforces DOS 8.3 header names.  Turbo C/TLINK
-exactness remains the authoritative behavior gate.
+The audit requires one API owner for every game function, rejects every
+C-local function declaration, verifies all nineteen Turbo call-header
+selectors, checks that every participating fragment includes `qapi.h`, and
+enforces DOS 8.3 header names.  Turbo C/TLINK exactness remains the
+authoritative behavior gate.

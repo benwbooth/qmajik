@@ -31,33 +31,6 @@ extern unsigned char far menu_display_data;
     ((char far * far *) \
          (&menu_display_data + QMAJIK_MENU_LABEL_DATA_OFFSET))
 
-#ifndef __clang__
-extern void cleardevice(void);
-#endif
-#ifndef __clang__
-extern void draw_layered_viewport_border(void);
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name();
-#endif
-#ifndef __clang__
-extern int sprintf(char far *destination, char far *format, ...);
-#endif
-#ifndef __clang__
-extern void draw_game_text_at(int colour, int across, int down, char far *text);
-#endif
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *text);
-#endif
-#ifndef __clang__
-extern int read_and_echo_key(void);
-#endif
 
 /* The linked prompt pieces read, in the original data: "%s%s", " [",
    " - ", ", <SPACE> next page, - previous page,", and " <ESC> ] ". */

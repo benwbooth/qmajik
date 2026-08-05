@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "typcall.h"
 #include "qconst.h"
 /* Historical C1DE8 path, action, and effect translation unit. */
 

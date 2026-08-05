@@ -2,16 +2,7 @@
 #include "gstate.h"
 /* Current-actor linked-target placement recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int run_tag_items();
-#endif
-#ifndef __clang__
-extern int add_object_chain_to_cell();
-#endif
 
-#ifndef __clang__
-extern int move_toward_linked_actor();
-#endif
 
 #ifndef QMAJIK_OMIT_CONFUSED_WANDER
 /* Turn tick for a creature carrying a confusion effect: while confused it

@@ -2,18 +2,6 @@
 #include "qconst.h"
 /* Key acquisition and routed-input helper recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int read_cursor_row(void);
-#endif
-#ifndef __clang__
-extern int read_cursor_column(void);
-#endif
-#ifndef __clang__
-extern int read_routed_key(void);
-#endif
-#ifndef __clang__
-extern void route_key(int context, int column, int row, char far *key);
-#endif
 extern int far input_context;
 extern char far last_key;
 

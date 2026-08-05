@@ -62,45 +62,6 @@ extern unsigned char far menu_display_data;
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
-#ifndef __clang__
-extern int write_message_line(char far *text);
-#endif
-#ifndef __clang__
-extern int pick_map_target();
-#endif
-#ifndef __clang__
-extern int read_and_echo_key(void);
-#endif
-#ifndef __clang__
-extern int getch(void);
-#endif
-#ifndef __clang__
-extern int clear_bytes(char far *where, int count);
-#endif
-#ifndef __clang__
-extern void detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern int detach_and_free_object_run();
-#endif
-#ifndef __clang__
-extern char far *read_text_input(char far *text);
-#endif
-#ifndef __clang__
-extern int strlen(char far *text);
-#endif
-#ifndef __clang__
-extern int clear_screen_entries(void);
-#endif
-#ifndef __clang__
-extern int add_text_list_entry(void far *object, char far *suffix);
-#endif
-#ifndef __clang__
-extern void far *select_menu_list_record(char far *prompt, int silent);
-#endif
-#ifndef __clang__
-extern void draw_actor_inventory();
-#endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER
 #define naming_aborted ((char near *)NAMING_ABORTED_TEXT_OFFSET)

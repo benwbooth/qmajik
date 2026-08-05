@@ -4,7 +4,7 @@
 #include "apitypes.h"
 
 /* Canonical C89 declarations for effect actions. */
-int activate_special_object(qmajik_actor far *actor);
+int activate_special_object QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int apply_conditional_damage();
 int apply_current_action_pair();
 int change_focus_glyph_a();
@@ -28,7 +28,7 @@ int tame_monster();
 int tamed_follower_turn();
 int teleport_actor();
 int teleport_group_action();
-int yell_at_tamed_monster(qmajik_actor far *actor);
+int yell_at_tamed_monster QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 void redraw_current_game_screen();
 
 #endif

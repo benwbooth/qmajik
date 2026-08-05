@@ -5,25 +5,8 @@
 enum retreat_direction_rule {
     RETREAT_DIRECTION_UNSET = 0
 };
-#ifndef __clang__
-extern int cell_accepts_object(int row, int column);
-#endif
-#ifndef __clang__
-extern int can_see_coordinate(qmajik_actor far *actor,
-                                   int row, int column);
-#endif
-#ifndef __clang__
-extern int direction_from_delta(int row_delta, int column_delta);
-#endif
 #ifdef QMAJIK_NAV_TRANSLATION_UNIT
-#ifndef __clang__
-extern int try_actor_direction_fallbacks();
-#endif
 #else
-#ifndef __clang__
-extern int try_actor_direction_fallbacks(qmajik_actor far *actor,
-                                         int direction);
-#endif
 #endif
 
 /* Pick a retreat direction.  With a quarry that can currently see the

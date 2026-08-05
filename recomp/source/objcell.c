@@ -36,24 +36,6 @@ extern unsigned char item_definition_data;
 #define undrawn_cell_entry_six \
     (*(qmajik_item_kind far *) \
          (&item_definition_data + QMAJIK_DOOR_KIND_SIX_DATA_OFFSET))
-#ifndef __clang__
-extern void far * find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int detach_and_free_object_run();
-#endif
-#ifndef __clang__
-extern int position_is_in_view();
-#endif
-#ifndef __clang__
-extern int blink_map_position();
-#endif
-#ifndef __clang__
-extern int draw_game_text_at();
-#endif
 extern unsigned char video_class;
 #define object_cell_screen \
     (*(qmajik_display_runtime far *) \

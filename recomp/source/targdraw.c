@@ -4,9 +4,6 @@
 
 typedef qmajik_actor target_blink_context;
 
-#ifndef __clang__
-extern int blink_map_position(unsigned char glyph, int row, int column);
-#endif
 
 /* Blink the square of the creature's quarry on the map, unless the
    quarry is gone (state 0x80) or nothing has been fixed on. */

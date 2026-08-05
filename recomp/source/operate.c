@@ -18,51 +18,10 @@ extern char far shared_message_buffer[];
          (&floor_list_table + 4U))
 #define message_buffer shared_message_buffer
 
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#ifndef __clang__
-extern int choose_actor_direction(qmajik_actor far *actor);
-#endif
-#endif
-#ifndef __clang__
-extern int pace_after_effects(void far *actor);
-#endif
-#ifndef __clang__
-extern int position_in_bounds(int row, int column);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind(void far *records, int kind);
-#endif
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name(void far *item);
-#endif
-#ifndef __clang__
-extern int getch(void);
 #endif
 #ifdef QMAJIK_ACTION2_TRANSLATION_UNIT
-#ifndef __clang__
-extern int close_special_object();
-#endif
-#ifndef __clang__
-extern int open_locked_object();
-#endif
 #else
-#ifndef __clang__
-extern int close_special_object(qmajik_actor far *actor,
-                                qmajik_item far *item);
-#endif
-#ifndef __clang__
-extern int open_locked_object(qmajik_actor far *actor,
-                              qmajik_item far *item);
-#endif
 #endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER

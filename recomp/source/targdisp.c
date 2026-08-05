@@ -23,14 +23,6 @@ extern unsigned char floor_list_table;
 #define target_object_table \
     (*(target_floor_item far * far * far *) \
          &floor_list_table)
-#ifndef __clang__
-extern int far resolve_item_impact(target_creature far *actor,
-                                   void far *item);
-#endif
-#ifndef __clang__
-extern int far apply_mode_four_action(
-    void far *owner, target_floor_item far *position);
-#endif
 
 /* Deliver a record's effect at the square its magnitude word names:
    a creature standing there takes the impact; failing that, whatever

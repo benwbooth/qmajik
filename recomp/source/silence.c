@@ -17,21 +17,6 @@ struct shared_record_tables {
 extern unsigned char floor_list_table;
 #define shared_record_tables \
     (*(struct shared_record_tables far *)(&floor_list_table - 10U))
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern void far *make_record();
-#endif
-#ifndef __clang__
-extern void add_node_chain_to_cell();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int set_record_state();
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char silenced_message[] = "you are silenced!";

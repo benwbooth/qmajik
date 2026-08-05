@@ -11,18 +11,6 @@ typedef qmajik_effect_record light_amount_record;
  */
 #define shared_actor_state \
     (*(qmajik_game_state_record far *)QMAJIK_GAME_DATA_BASE)
-#ifndef __clang__
-extern void far *manufacture_item(int item_class, int kind,
-                                  int variant_index, int level,
-                                  int enchantment_index,
-                                  int property_group);
-#endif
-#ifndef __clang__
-extern int place_on_map();
-#endif
-#ifndef __clang__
-extern int apply_light();
-#endif
 
 /* Drop a factory-made light-bearing object (class 9, kind 2) on the
    square and run the light applier over it; when the acting record is

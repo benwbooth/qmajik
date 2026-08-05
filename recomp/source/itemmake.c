@@ -5,53 +5,6 @@
 extern qmajik_generation_definition far generation_definitions[];
 qmajik_enchantment_definition enchantment_definitions[1];
 
-#ifndef __clang__
-extern int count_table_entries(int item_class);
-#endif
-#ifndef __clang__
-extern int count_entries_within_rank(qmajik_item_variant far *descriptors,
-                                   int level, int count);
-#endif
-#ifndef __clang__
-extern int count_paired_entries(qmajik_item_variant far *descriptor,
-                                   int level);
-#endif
-#ifndef __clang__
-extern int count_groups_within_rank(qmajik_item_variant far *descriptor,
-                              int level);
-#endif
-#ifndef __clang__
-extern int position_of_group(qmajik_item_variant far *descriptor,
-                              int choice);
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern int roll_dice_total(int dice_base, int dice_count, int dice_faces);
-#endif
-#ifndef __clang__
-extern qmajik_item far *allocate_item_record(void);
-#endif
-#ifndef __clang__
-extern void attach_item_effect(qmajik_item far *item, int kind,
-                             int strength, int magnitude, int tag,
-                             int handler);
-#endif
-#ifndef __clang__
-extern qmajik_effect_magnitude_view far *find_record_by_kind(
-    void far *effects, int kind);
-#endif
-#ifndef __clang__
-extern unsigned long create_generation_record(
-    int kind, int first_value, int second_value,
-    int third_value, int fourth_value);
-#endif
-#ifndef __clang__
-extern int attach_generation_record(qmajik_generation_record far * far *records,
-                                    qmajik_generation_record far *record,
-                                    unsigned int mode);
-#endif
 
 qmajik_item far *manufacture_item(
     int item_class, int kind, int variant_index, int level,

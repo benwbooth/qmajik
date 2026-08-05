@@ -67,67 +67,11 @@ extern unsigned char floor_list_table;
     (*(qmajik_actor far * far * far *) \
          (&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 
-#ifndef __clang__
-extern int write_message_line(char far *message);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 #endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#ifndef __clang__
-extern int choose_actor_direction(qmajik_actor far *actor);
-#endif
-#endif
-#ifndef __clang__
-extern int resolve_actor_attack(qmajik_actor far *actor,
-                                qmajik_actor far *target);
-#endif
-#ifndef __clang__
-extern int play_sound_effect(qmajik_sound_effect effect);
 #endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#ifndef __clang__
-extern void far *find_record_by_kind(void far *records, int kind);
-#endif
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int intercept_damage_with_shield();
-#endif
-#ifndef __clang__
-extern void far *make_record(int kind, int strength, int magnitude, int tag, int handler);
-#endif
-#ifndef __clang__
-extern int apply_definition_effect(qmajik_actor far *actor,
-                                   qmajik_pool_record far *effect);
-#endif
-#ifndef __clang__
-extern int free_record_chain(void far *record);
-#endif
-#ifndef __clang__
-extern void far *destroy_actor(void far *actor);
-#endif
-#ifndef __clang__
-extern int clear_screen_entries(void);
-#endif
-#ifndef __clang__
-extern int add_text_list_entry(void far *object, char far *suffix);
-#endif
-#ifndef __clang__
-extern void far *select_menu_list_record(char far *prompt, int silent);
-#endif
-#ifndef __clang__
-extern void far *remove_actor_record(void far *actor, void far *source);
-#endif
-#ifndef __clang__
-extern int detach_and_free_object_run(void far *owner, void far *record);
-#endif
-#ifndef __clang__
-extern int run_tag_items(void far *owner, int kind);
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#ifndef __clang__
-extern int pace_after_effects(void far *actor);
-#endif
 #endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER

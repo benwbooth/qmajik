@@ -18,28 +18,6 @@ enum transformation_rule {
 
 extern char far shared_message_buffer[];
 #define transformation_message_buffer shared_message_buffer
-#ifndef __clang__
-extern void far *find_record_by_kind(void far *effects, int kind);
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern long find_visible_actor(int first_row, int first_column,
-                               int second_row, int second_column);
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern void prepend_effect_record();
-#endif
-#ifndef __clang__
-extern void set_record_state();
-#endif
 
 char transformation_format[] =
     "the %s gets hairier, faster and stronger!";

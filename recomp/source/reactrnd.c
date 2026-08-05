@@ -73,31 +73,6 @@ char reaction_near_message[] = "The ";
 char reaction_message_buffer[157];
 #endif
 
-#ifndef __clang__
-extern int can_see_coordinate();
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int find_visible_actor(int first_row, int first_column,
-                              int second_row, int second_column);
-#endif
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern int create_actor_position_record();
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
 
 /* Report a random reaction of a creature the hero's sight path reaches
    (never the hero itself).  The subject reads "The Human" when the

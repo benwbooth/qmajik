@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "cmbcall.h"
 #include "qconst.h"
 /* Original combat, collision, and map-cell translation unit. */
 

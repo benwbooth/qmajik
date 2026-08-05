@@ -6,9 +6,6 @@
 #define update_actor_state(actor)                                     \
     update_actor_rest((struct rest_actor_record far *)(actor))
 #else
-#ifndef __clang__
-extern int update_actor_state(qmajik_actor far *actor);
-#endif
 #endif
 
 /* Step ladder: try the wanted direction, then veer 45, 90 and 135

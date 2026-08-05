@@ -2,9 +2,6 @@
 #include "qconst.h"
 /* Blocking key reader recovered from MAJIK.EXE (READ_KEY, MAJIK+0x072E4). */
 
-#ifndef __clang__
-extern unsigned bioskey(int command);
-#endif
 
 /* Blocks on bioskey(0) and answers the ASCII code, or the scan code
    raised by the extended-key base for arrows and friends. */

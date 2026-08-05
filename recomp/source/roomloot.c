@@ -9,27 +9,6 @@ typedef qmajik_item room_loot_item;
    recomp/NAMING.md): only the dungeon level is read here. The
    spawn_shared_state tag is shared with another recovered unit. */
 
-#ifndef __clang__
-extern int position_is_open(int row, int column);
-#endif
-#ifndef __clang__
-extern int fatal_error();
-#endif
-#ifndef __clang__
-extern int wall_enclosure(int row, int column, int entrance_side);
-#endif
-#ifndef __clang__
-extern void create_level_cell_entity(int row, int column);
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern void far *manufacture_item();
-#endif
-#ifndef __clang__
-extern int place_on_map();
-#endif
 
 /* "bds1": a leftover debug marker the give-up path prints. */
 #ifdef QMAJIK_NATIVE_DATA_MAP

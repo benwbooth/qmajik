@@ -25,34 +25,6 @@ extern unsigned long far experience_thresholds[];
 extern char far shared_message_buffer[];
 #define drain_message_buffer shared_message_buffer
 
-#ifndef __clang__
-extern int play_sound_effect();
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int resolve_actor_attack(qmajik_actor far *actor,
-                                qmajik_actor far *target);
-#endif
-#ifndef __clang__
-extern void destroy_actor();
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern void draw_level(qmajik_actor far *actor);
-#endif
-#ifndef __clang__
-extern int refresh_creature_panel();
-#endif
-#ifndef __clang__
-extern void draw_experience(qmajik_actor far *actor);
-#endif
 
 static char drain_attack_format[] = "the %s leans closer!";
 static char drain_player_message[] = "your life force fades!";

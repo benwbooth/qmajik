@@ -49,31 +49,7 @@ extern unsigned char map_runtime_data;
     (*(qmajik_actor far * far *) \
          (QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
 
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int count_templates_within_level(int kind, int level);
-#endif
-#ifndef __clang__
-extern qmajik_actor far *create_creature();
-#endif
-#ifndef __clang__
-extern int set_record_state();
-#endif
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#ifndef __clang__
-extern void add_population_default(qmajik_actor far *actor);
-#endif
-#endif
-#ifndef __clang__
-extern int find_open_position(int far *row, int far *column);
-#endif
-#ifndef __clang__
-extern int drop_hoard();
-#endif
-#ifndef __clang__
-extern int place_cell_payload();
 #endif
 
 /* Stocks a level with creatures: level*2+8 of them, capped at thirty

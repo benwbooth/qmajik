@@ -2,12 +2,6 @@
 #include "actors.h"
 /* Expanding-perimeter placement search recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int cell_accepts_object(int row, int column);
-#endif
-#ifndef __clang__
-extern void place_cell_payload();
-#endif
 
 /* Walk rings of growing radius (1..7) around the actor's square -
    right/left columns first, then bottom/top rows - and drop the

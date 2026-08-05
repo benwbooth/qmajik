@@ -8,38 +8,8 @@ extern unsigned char item_definition_data;
 #define effect_action_table \
     ((void far * far *) \
         (&item_definition_data + QMAJIK_ITEM_NAME_SLOT_TABLE_OFFSET))
-#ifndef __clang__
-extern int detach_object_chain();
-#endif
-#ifndef __clang__
-extern int can_see_coordinate();
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name();
-#endif
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-#ifndef __clang__
-extern void far * find_record_by_kind();
-#endif
 #else
-#ifndef __clang__
-extern void far * find_record_by_kind();
-#endif
-#endif
-#ifndef __clang__
-extern int clear_bytes();
-#endif
-#ifndef __clang__
-extern int release_item_chain();
 #endif
 
 char actor_removal_prefix[] = "The";

@@ -2,15 +2,6 @@
 #include "gstate.h"
 /* Random rectangular map carve recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int rand(void);
-#endif
-#ifndef __clang__
-extern int reset_square();
-#endif
-#ifndef __clang__
-extern int set_square_kind();
-#endif
 
 /* Carve a rectangular room around a point (MAJIK+0x07F04; the mapall
    TU's carve_random_room): each edge spreads by its own d7+2, clamped

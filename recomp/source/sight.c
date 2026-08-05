@@ -28,27 +28,6 @@ extern unsigned char video_class;
     (*(void far * near *)(QMAJIK_GAME_DATA_BASE + 272U))
 #define parked_glyph (*(char far *)(QMAJIK_GAME_DATA_BASE + 96U))
 
-#ifndef __clang__
-extern int effective_seeing();
-#endif
-#ifndef __clang__
-extern int noticing_roll(int row, int column);
-#endif
-#ifndef __clang__
-extern unsigned int map_cell_glyph(int row, int column);
-#endif
-#ifndef __clang__
-extern int position_is_in_view(int row, int column);
-#endif
-#ifndef __clang__
-extern void putimage(int x, int y, void far *image, int operation);
-#endif
-#ifndef __clang__
-extern int draw_game_text_at(int color, int x, int y, char far *text);
-#endif
-#ifndef __clang__
-extern int cell_transmits_sight(int row, int column);
-#endif
 
 enum sight_ray_shape {
     SIGHT_RAY_DIAGONAL = 1,
@@ -61,9 +40,6 @@ enum sight_ray_shape {
 #define SQUARE (terrain_table + row * QMAJIK_TERRAIN_ROW_BYTES + \
                 column * QMAJIK_TERRAIN_CELL_BYTES)
 
-#ifndef __clang__
-extern int __abs__(int operand);
-#endif
 
 #define WIPE_SQUARE()                                                       \
     putimage((row - view_top + 1) * step_across,                           \

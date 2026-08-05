@@ -15,13 +15,6 @@ typedef qmajik_effect_record collision_source;
 typedef qmajik_effect_record collision_effect;
 
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#ifndef __clang__
-extern int collision_underflow(collision_item far *actor,
-                               collision_source far *source);
-#endif
-#endif
-#ifndef __clang__
-extern void far * attach_item_effect();
 #endif
 extern unsigned char master_variant_table_end;
 /* Where the current area effect was centred (master_variant_table_end+2368/2370,
@@ -30,24 +23,6 @@ extern unsigned char master_variant_table_end;
     (*(int far *)(&master_variant_table_end + 2368U))
 #define blast_origin_column \
     (*(int far *)(&master_variant_table_end + 2370U))
-#ifndef __clang__
-extern int direction_from_delta();
-#endif
-#ifndef __clang__
-extern int offset_position();
-#endif
-#ifndef __clang__
-extern void far * make_record();
-#endif
-#ifndef __clang__
-extern int insert_node_after();
-#endif
-#ifndef __clang__
-extern int detach_object_chain();
-#endif
-#ifndef __clang__
-extern int projectile_fly_to_target();
-#endif
 
 /* A blast reaches a lying item: its quality takes the force as durability
    damage (collision_underflow -- record destruction in this unit -- would

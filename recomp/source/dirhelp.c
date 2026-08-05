@@ -7,12 +7,6 @@
 #include "majik.h"
 #endif
 
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int object_attempt_step(char far *actor, int direction);
-#endif
 
 /* When the hero's movement is scrambled (inploop.c finds a kind-0x89
    effect on its chain), a directed step becomes a step in a random

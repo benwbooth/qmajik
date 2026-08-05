@@ -2,36 +2,6 @@
 #include "gstate.h"
 /* Top-level map-generation selector recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int choose_rubble_glyph(void);
-#endif
-#ifndef __clang__
-extern int initialize_map_grid(void);
-#endif
-#ifndef __clang__
-extern int clear_all_cells(void);
-#endif
-#ifndef __clang__
-extern int build_structured_map(void);
-#endif
-#ifndef __clang__
-extern int create_random_map_paths(void);
-#endif
-#ifndef __clang__
-extern int build_varied_map(void);
-#endif
-#ifndef __clang__
-extern int populate_generated_items(int level);
-#endif
-#ifndef __clang__
-extern int populate_level_actors(int level, int mode);
-#endif
-#ifndef __clang__
-extern int spawn_level_supplies(int level);
-#endif
 extern unsigned char item_definition_data;
 /* The two homes of the level's rubble glyph (see mapcode.c). */
 #define map_code_byte (*(unsigned char far *)(&item_definition_data + 16600U))

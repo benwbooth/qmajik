@@ -83,47 +83,6 @@ char target_prompt[] = "arrows to pick, Enter to select or <esc>";
 char target_cursor_text[] = "+";
 #endif
 
-#ifndef __clang__
-extern int write_message_line(char far *text);
-#endif
-#ifndef __clang__
-extern int position_is_in_view(int row, int column);
-#endif
-#ifndef __clang__
-extern void putimage(int across, int down,
-                     long image, int operation);
-#endif
-#ifndef __clang__
-extern void draw_game_text_at(int colour, int across, int down,
-                              char far *text);
-#endif
-#ifndef __clang__
-extern void moveto(int across, int down);
-#endif
-#ifndef __clang__
-extern void draw_game_text(int colour, char far *text);
-#endif
-#ifndef __clang__
-extern int bioskey(int query);
-#endif
-#ifndef __clang__
-extern unsigned int read_key_code(void);
-#endif
-#ifndef __clang__
-extern int clamp_map_row(int map_row);
-#endif
-#ifndef __clang__
-extern int clamp_map_column(int map_column);
-#endif
-#ifndef __clang__
-extern int clamp_panel_column(int panel_column);
-#endif
-#ifndef __clang__
-extern int clamp_panel_row(int panel_row);
-#endif
-#ifndef __clang__
-extern void redraw_map_viewport(int row_origin, int column_origin, int mode);
-#endif
 
 /* Flash a '+' cursor over the map and let the player steer it with the
    arrow and diagonal keys, scrolling the view when the cursor pushes

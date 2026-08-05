@@ -6,15 +6,6 @@
 #define view_row (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
 #define view_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
 
-#ifndef __clang__
-extern int draw_dungeon_level_heading(void);
-#endif
-#ifndef __clang__
-extern int refresh_creature_panel(void far *context);
-#endif
-#ifndef __clang__
-extern int redraw_map_viewport(int row, int column, int force);
-#endif
 
 /* Redraw the whole play screen: the dungeon heading, every panel stage
    for the hero (+0x143), and a forced map redraw at the view corner

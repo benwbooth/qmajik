@@ -13,28 +13,6 @@ typedef qmajik_item flung_item;
 typedef qmajik_effect_record flight_effect;
 
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#ifndef __clang__
-extern int fling_actor_effect_total(fling_actor far *actor,
-                                    int kind, int base_value);
-#endif
-#endif
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int place_on_map();
-#endif
-#ifndef __clang__
-extern void far * attach_item_effect();
-#endif
-#ifndef __clang__
-extern void far * make_record();
-#endif
-#ifndef __clang__
-extern int insert_node_after();
-#endif
-#ifndef __clang__
-extern int projectile_fly_to_target();
 #endif
 
 /* Fling an item at a square (the move-object command's effect): momentum

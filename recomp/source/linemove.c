@@ -20,12 +20,6 @@ extern unsigned char floor_list_table;
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
 
 #ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
-#ifndef __clang__
-extern void finish_special_line_actor(qmajik_actor far *actor);
-#endif
-#endif
-#ifndef __clang__
-extern int __abs__(int operand);
 #endif
 
 /* Walk a creature along the Bresenham-style line to the destination

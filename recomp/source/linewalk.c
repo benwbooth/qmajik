@@ -8,27 +8,9 @@ extern unsigned char video_class;
 #define line_screen                                                \
     (*(qmajik_display_runtime far *)                                \
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-#ifndef __clang__
-extern int __abs__(int operand);
-#endif
-#ifndef __clang__
-extern int position_is_in_view(int row, int column);
-#endif
-#ifndef __clang__
-extern int can_see_coordinate();
-#endif
-#ifndef __clang__
-extern void moveto(int x, int y);
-#endif
-#ifndef __clang__
-extern void draw_game_text();
-#endif
 #ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
 #define refresh_line_actor_edges refresh_actor_view_edges
 #else
-#ifndef __clang__
-extern void refresh_line_actor_edges(qmajik_actor far *actor);
-#endif
 #endif
 
 enum visible_line_rule {

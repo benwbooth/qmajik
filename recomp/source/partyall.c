@@ -165,14 +165,6 @@ qmajik_item_kind far *population_class_tables[1];
 #define current_generation_level \
     (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
-#ifndef __clang__
-extern int count_table_entries(int category);
-#endif
-#ifndef __clang__
-extern qmajik_item far *manufacture_item(
-    int item_class, int kind, int variant_index, int level,
-    int enchantment_index, int property_group);
-#endif
 
 #ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
@@ -323,12 +315,6 @@ next_attempt:
 }
 /* Random hoard drop recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern int count_table_entries(int kind);
-#endif
 /* Drop `count` random items (a count above eight collapses to one) of
    classes 0..4 or 7 at the square, all at the given item level. */
 int drop_hoard(int level, int count, int row, int column)
@@ -374,37 +360,6 @@ extern unsigned char master_variant_table_end;
 qmajik_enchantment_definition generation_item_definitions[1];
 #endif
 
-#ifndef __clang__
-extern int count_table_entries(int item_class);
-#endif
-#ifndef __clang__
-extern int count_entries_within_rank(qmajik_item_variant far *descriptors,
-                                   int level, int count);
-#endif
-#ifndef __clang__
-extern int count_paired_entries(qmajik_item_variant far *descriptor,
-                                   int level);
-#endif
-#ifndef __clang__
-extern int count_groups_within_rank(qmajik_item_variant far *descriptor,
-                              int level);
-#endif
-#ifndef __clang__
-extern int position_of_group(qmajik_item_variant far *descriptor,
-                              int choice);
-#endif
-#ifndef __clang__
-extern void attach_item_effect(qmajik_item far *item,
-                             qmajik_effect_kind kind,
-                             int strength, int magnitude,
-                             qmajik_effect_tag tag,
-                             int handler);
-#endif
-#ifndef __clang__
-extern int attach_generation_record(qmajik_generation_record far * far *records,
-                                    qmajik_generation_record far *record,
-                                    unsigned int mode);
-#endif
 
 #ifndef QMAJIK_PARTYALL_TAIL_ONLY
 

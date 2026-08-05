@@ -3,9 +3,6 @@
 
 #include "items.h"
 
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
 
 /* Decide whether two items may NOT stack: 1 when they differ, 0 when
    they match. They must agree on appearance, class, variant, flag word,

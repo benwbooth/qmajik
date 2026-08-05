@@ -39,42 +39,9 @@ extern char spellcast_interrupted[];
     (*(int far *)(&master_variant_table_end + 2368U))
 #define blast_origin_column \
     (*(int far *)(&master_variant_table_end + 2370U))
-#ifndef __clang__
-extern int write_message_line();
+#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
 #endif
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#ifndef __clang__
-extern int age_resistance(qmajik_actor far *actor, int kind);
-#endif
-#endif
-#ifndef __clang__
-extern int set_record_state();
-#endif
-#ifndef __clang__
-extern void far * destroy_actor();
-#endif
-#ifndef __clang__
-extern void far * prepend_effect_record();
-#endif
-#ifndef __clang__
-extern int direction_from_delta();
-#endif
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#ifndef __clang__
-extern void choose_age_displacement(unsigned int row, unsigned int column,
-                                    unsigned int far *new_row,
-                                    unsigned int far *new_column,
-                                    int distance, int direction);
-#endif
-#endif
-#ifndef __clang__
-extern void far * make_record();
-#endif
-#ifndef __clang__
-extern int insert_node_after();
-#endif
-#ifndef __clang__
-extern int move_actor_along_line();
 #endif
 
 static char focus_age_damage_message[] = "you are seized tightly!";

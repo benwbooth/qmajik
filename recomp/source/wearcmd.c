@@ -22,62 +22,6 @@ extern unsigned char menu_display_data;
     QMAJIK_MENU_ACTION_BLOCKED_NEAR(menu_display_data)
 #define action_nothing_selected_message \
     QMAJIK_MENU_NOTHING_SELECTED_NEAR(menu_display_data)
-#ifndef __clang__
-extern int clear_screen_entries(void);
-#endif
-#ifndef __clang__
-extern void far *notify_matching_items();
-#endif
-#ifndef __clang__
-extern int select_pin_anchor_slot();
-#endif
-#ifndef __clang__
-extern int find_free_equipment_slot();
-#endif
-#ifndef __clang__
-extern int run_tag_items();
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int total_actor_effect();
-#endif
-#ifndef __clang__
-extern int place_current_linked_target();
-#endif
-#ifndef __clang__
-extern int unlink_actor_node();
-#endif
-#ifndef __clang__
-extern int insert_inventory_chain();
-#endif
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name();
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int play_sound_effect();
-#endif
-#ifndef __clang__
-extern int walk_mutating_effects(qmajik_item far *item,
-                              int wanted_kind);
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
-#ifndef __clang__
-extern int check_gem_win_condition(qmajik_actor far *actor,
-                              qmajik_item far *item);
-#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define wear_no_pack ((char near *)&menu_display_data + 5795)

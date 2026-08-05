@@ -10,21 +10,6 @@ enum regeneration_rule {
     REGENERATION_REPORT_ROLL_UNDER = 6
 };
 
-#ifndef __clang__
-extern long find_visible_actor();
-#endif
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char regeneration_message_buffer[157];

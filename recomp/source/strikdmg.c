@@ -32,27 +32,10 @@ extern qmajik_item_variant far burstable_kind_variants[];
 #ifndef strike_message_buffer
 extern char far strike_message_buffer[];
 #endif
-#ifndef __clang__
-extern int count_effect_amount();
-#endif
-#ifndef __clang__
-extern int roll_dice_total();
-#endif
-#ifndef __clang__
-extern int draw_hit_points();
-#endif
 #ifdef QMAJIK_STRIKE_ITEM_TRANSLATION_UNIT
 #define unlink_strike_item(actor, item, status)                         \
     unlink_inventory_node((actor), (item), (status))
 #else
-#ifndef __clang__
-extern int unlink_strike_item(qmajik_actor far *actor,
-                              qmajik_item far *item,
-                              char far *status_text);
-#endif
-#endif
-#ifndef __clang__
-extern int visible_actor_reaction();
 #endif
 
 static char strike_message_prefix[] = "a";

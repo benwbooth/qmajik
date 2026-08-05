@@ -9,9 +9,6 @@ typedef qmajik_item unlink_item;
 extern unsigned char item_definition_data;
 #define unlink_definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
-#ifndef __clang__
-extern int run_tag_items();
-#endif
 
 /* Pool-record view: the record a run of chained records hangs under.
    OWNER_RELEASE writes 0x80 into the strength word when it is freed. */
@@ -22,14 +19,8 @@ typedef qmajik_pool_record object_run_owner;
 typedef qmajik_effect_record object_run_node;
 
 #ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
-#ifndef __clang__
-extern void free_record_chain();
-#endif
 #define free_object_run free_record_chain
 #else
-#ifndef __clang__
-extern void free_object_run(object_run_node far *node);
-#endif
 #endif
 
 #ifndef QMAJIK_OMIT_OBJECT_RUN

@@ -10,41 +10,6 @@ enum flee_update_rule {
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char flee_message_buffer[160];
 #endif
-#ifndef __clang__
-extern int try_actor_direction_fallbacks(qmajik_actor far *actor,
-                                         int direction);
-#endif
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern long find_visible_actor();
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern int record_is_in_view();
-#endif
-#ifndef __clang__
-extern int adjust_scrolling_view(int row, int column, int direction,
-                                 int mode, unsigned char glyph);
-#endif
-#ifndef __clang__
-extern int refresh_actor_view_edges();
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 static char regained_control_message[] =

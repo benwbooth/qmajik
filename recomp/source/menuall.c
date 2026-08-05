@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "mnucall.h"
 #include "qapi.h"
 #include "qconst.h"
 #include "records.h"
@@ -8,12 +9,6 @@
 
 /* Linked-record cleanup recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int free_record_chain();
-#endif
-#ifndef __clang__
-extern int release_item_chain();
-#endif
 
 /* Unlink a record from its list, recycle everything hanging beneath it,
    then release the record itself to the pool. */

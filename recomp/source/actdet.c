@@ -39,34 +39,6 @@ qmajik_actor far * far *actor_groups;
 #define actor_hands(actor) \
     ((qmajik_equipped_hands far *)(actor)->equipment_slots)
 
-#ifndef __clang__
-extern int run_tag_holder(void far *actor, int flags);
-#endif
-#ifndef __clang__
-extern int run_tag_items(void far *node, int flags);
-#endif
-#ifndef __clang__
-extern int can_see_coordinate(qmajik_actor far *actor,
-                                   int row, int column);
-#endif
-#ifndef __clang__
-extern int position_is_in_view(int row, int column);
-#endif
-#ifndef __clang__
-extern int map_cell_glyph(int row, int column);
-#endif
-#ifndef __clang__
-extern void putimage();
-#endif
-#ifndef __clang__
-extern void moveto();
-#endif
-#ifndef __clang__
-extern void draw_game_text();
-#endif
-#ifndef __clang__
-extern int report_cell_group_failure(char far *message);
-#endif
 
 /* "lmmx": the square's creature slot does not hold this creature. */
 static char actor_detach_error_text[] = "lmmx";

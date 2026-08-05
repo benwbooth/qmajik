@@ -7,28 +7,6 @@ typedef unsigned long stock_effect_address;
 qmajik_item_kind far *stock_class_tables[1];
 extern int far current_generation_level;
 
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern int count_table_entries(int item_class);
-#endif
-#ifndef __clang__
-extern qmajik_item far *manufacture_item(
-    int item_class, int kind, int variant_index, int level,
-    int enchantment_index, int property_group);
-#endif
-#ifndef __clang__
-extern unsigned long make_record(
-    int kind, int strength, int magnitude, int tag, int handler);
-#endif
-#ifndef __clang__
-extern void insert_node_after(qmajik_pool_record far *head,
-                              unsigned long record);
-#endif
-#ifndef __clang__
-extern void place_on_map(int row, int column, qmajik_item far *item);
-#endif
 
 /* Stock a dungeon level with depth-weighted random items.  A descriptor's
    pile flag may make an item the anchor for less-prominent followers, while

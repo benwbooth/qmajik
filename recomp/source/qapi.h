@@ -2,10 +2,10 @@
 #define QMAJIK_QAPI_H
 
 /* One declaration owner per recovered function.  The subsystem
-   split follows the nineteen exact Turbo C link units.  These
-   prototypes are an analysis interface: Turbo C retains the exact
-   caller-local ABI declarations recovered from the executable. */
-#ifdef __clang__
+   split follows the nineteen exact Turbo C link units.  Old-style
+   declarations are retained here only where the recovered ABI needs
+   default promotions or word-level far-pointer calls. */
+#if defined(__clang__) || !defined(QMAJIK_TURBO_CALL_HEADER)
 #include "runapi.h"
 #include "initapi.h"
 #include "mapapi.h"
@@ -26,14 +26,8 @@
 #include "dspapi.h"
 #include "statapi.h"
 #include "godapi.h"
-#endif
-
-/* Some recovered definitions intentionally retain their Turbo C return ABI
-   while exposing a more useful result to the analysis-only interface. */
-#ifdef __clang__
-#define QMAJIK_ATTACH_EFFECT_RETURN qmajik_factory_effect_record far *
 #else
-#define QMAJIK_ATTACH_EFFECT_RETURN void
+#include QMAJIK_TURBO_CALL_HEADER
 #endif
 
 #endif

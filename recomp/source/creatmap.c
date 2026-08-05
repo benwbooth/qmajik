@@ -18,16 +18,6 @@ extern unsigned char floor_list_table;
 #define middle_slots \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#ifndef __clang__
-extern qmajik_actor far *allocate_entity(int kind_index, int variant,
-                                        int form, int level);
-#endif
-#endif
-#ifndef __clang__
-extern int set_record_state();
-#endif
-#ifndef __clang__
-extern int place_cell_payload();
 #endif
 
 /* If the square holds no creature, makes the chained-cell creature kind

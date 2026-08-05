@@ -2,36 +2,6 @@
 #include "gstate.h"
 /* Stun-recovery tick recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int total_actor_effect();
-#endif
-#ifndef __clang__
-extern int place_current_linked_target();
-#endif
-#ifndef __clang__
-extern void far * find_record_by_kind();
-#endif
-#ifndef __clang__
-extern long find_visible_actor();
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern int set_record_state();
-#endif
-#ifndef __clang__
-extern int refresh_actor_view_edges();
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
 
 static char still_stunned_message[] = "you are still stunned!";
 static char player_revives_message[] = "you revive!";

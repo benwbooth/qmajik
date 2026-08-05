@@ -17,21 +17,6 @@ extern unsigned char master_variant_table_end;
 #define field_definitions \
     ((qmajik_action_definition far *) \
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
-#ifndef __clang__
-extern int position_in_bounds();
-#endif
-#ifndef __clang__
-extern void far * make_record();
-#endif
-#ifndef __clang__
-extern int insert_node_after();
-#endif
-#ifndef __clang__
-extern int add_node_chain_to_cell();
-#endif
-#ifndef __clang__
-extern int create_event_record();
-#endif
 
 /* Raise a field_record on an in-bounds square whose terrain is not kind 3 or 8:
    the field_record record takes its kind and strength from the master-variant

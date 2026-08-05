@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "wldcall.h"
 #include "qconst.h"
 /* World, item-description, party, and reaction systems (segment C0D01). */
 

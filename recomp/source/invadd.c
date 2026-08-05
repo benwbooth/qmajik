@@ -14,34 +14,6 @@ extern unsigned char item_definition_data;
 #define inv_variant_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #ifndef QMAJIK_MENU_TRANSLATION_UNIT
-#ifndef __clang__
-extern int inventory_items_match(qmajik_item far *incoming,
-                                 qmajik_item far *existing);
-#endif
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern qmajik_pool_record far *attach_item_effect(
-    qmajik_item far *owner, int kind, int strength, int magnitude,
-    int tag, int handler);
-#endif
-#ifndef __clang__
-extern int release_item_chain();
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int run_tag_items();
-#endif
-#ifndef __clang__
-extern void add_object_chain_to_cell(int actor_row, int actor_column,
-                                     qmajik_item far *item);
-#endif
-#ifndef __clang__
-extern int detach_and_free_object_run();
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU

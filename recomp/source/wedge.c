@@ -15,15 +15,6 @@
 int corridor_sweep_directions[10] = {0, 2, 3, 6, 1, 5, 9, 4, 7, 8};
 #endif
 
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern int position_in_bounds(int row, int column);
-#endif
-#ifndef __clang__
-extern int reset_square();
-#endif
 
 /* Dig a corridor (MAJIK+0x08BCA; the shims' dig_corridor, the mapall
    TU's carve_directional_wedge). Direction and size are optional: a

@@ -2,9 +2,6 @@
 #include "qconst.h"
 /* Write the fixed walled rectangle used by map generation. */
 
-#ifndef __clang__
-extern int set_square_kind();
-#endif
 
 /* Write the walled kind (3) over the fixed sixteen-by-fifteen block at
    rows 46..61, columns 6..20. No caller survives in the recovered

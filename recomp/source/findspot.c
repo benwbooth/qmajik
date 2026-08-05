@@ -1,15 +1,6 @@
 #include "qapi.h"
 /* Random open-position search recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int cell_accepts_object(int row, int column);
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
 
 /* "fnc1" - the placement search's leftover debug marker (catalog
    section 10, GIVING_UP_TEXT). */

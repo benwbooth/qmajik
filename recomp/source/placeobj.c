@@ -7,25 +7,12 @@
     add_object_chain_to_cell(                                   \
         (row), (column), (struct cell_node far *)(object))
 #else
-#ifndef __clang__
-extern void add_object_to_cell(int row, int column,
-                               qmajik_item far *object);
-#endif
 #endif
 #ifdef QMAJIK_NATIVE_DATA_CELL
 /* The floor-list table at 0x4_0ACA (catalog 9). */
 #define place_object_table (*(qmajik_item far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
 #else
 qmajik_item far * far *place_object_table;
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern int position_in_bounds(int row, int column);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
 #endif
 
 /* Put an item down at the given square, or — when none is named —

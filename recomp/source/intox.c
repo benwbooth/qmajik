@@ -4,27 +4,6 @@
 
 typedef qmajik_actor intoxication_actor;
 
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int can_see_coordinate();
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern void refresh_creature_panel(intoxication_actor far *actor);
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char intoxication_message_buffer[160];

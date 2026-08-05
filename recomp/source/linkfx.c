@@ -4,18 +4,6 @@
 
 typedef qmajik_effect_record purification_effect;
 
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int detach_and_free_object_run();
-#endif
-#ifndef __clang__
-extern int finish_item_poisoning();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char first_linked_effect_message[] = "it is less poisoned";

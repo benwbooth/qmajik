@@ -143,46 +143,8 @@ extern int video_class;
     (*(int far *)((unsigned char far *)&video_class - \
                   MESSAGE_PANEL_LIMIT_BACK_OFFSET))
 
-#ifndef __clang__
-extern void putimage(int left, int top, void far *pattern, int border);
-#endif
-#ifndef __clang__
-extern void getimage(int left, int top, int right, int bottom,
-                         void far *pattern);
-#endif
-#ifndef __clang__
-extern void moveto(int x, int y);
-#endif
-#ifndef __clang__
-extern void draw_game_text(int color, char far *text);
-#endif
-#ifndef __clang__
-extern int read_key_code(void);
-#endif
-#ifndef __clang__
-extern int strlen(char far *text);
-#endif
-#ifndef __clang__
-extern char far *strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern void play_sound_effect(qmajik_sound_effect mode);
-#endif
-#ifndef __clang__
-extern int rand(void);
-#endif
 extern char far shared_message_buffer[];
 #define group_error_buffer shared_message_buffer
-#ifndef __clang__
-extern void sprintf(char far *destination, char far *format,
-                               char far *name);
-#endif
-#ifndef __clang__
-extern void getch(void);
-#endif
-#ifndef __clang__
-extern void exit(int status);
-#endif
 
 /*
  * The mapall module's data block, landed by the linker at 0x409F0: the

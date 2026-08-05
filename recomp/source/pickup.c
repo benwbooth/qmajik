@@ -32,59 +32,6 @@ extern int object_selection_state;
 extern unsigned char far menu_display_data;
 #define object_selection_state (*(int far *)(&menu_display_data + 24))
 
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int can_see_coordinate(void far *actor, int row, int column);
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int clear_screen_entries(void);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind(void far *records, int kind);
-#endif
-#ifndef __clang__
-extern int add_text_list_entry(void far *object, char far *suffix);
-#endif
-#ifndef __clang__
-extern void far *select_menu_list_record(char far *prompt, int silent);
-#endif
-#ifndef __clang__
-extern int any_effect_handles(void far *records, int kind, void far *owner);
-#endif
-#ifndef __clang__
-extern int play_sound_effect(qmajik_sound_effect effect);
-#endif
-#ifndef __clang__
-extern int detach_object_chain(void far *record);
-#endif
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name(void far *item);
-#endif
-#ifndef __clang__
-extern int run_tag_items(void far *owner, int kind);
-#endif
-#ifndef __clang__
-extern int insert_inventory_chain(qmajik_actor far *actor,
-                                  qmajik_item far *object);
-#endif
-#ifndef __clang__
-extern int walk_mutating_effects(qmajik_item far *object,
-                                 int wanted_kind);
-#endif
-#ifndef __clang__
-extern int pace_after_effects(void far *actor);
-#endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER
 #define pickup_no_hands ((char near *)&command_message_data + 2191)

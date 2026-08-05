@@ -8,7 +8,6 @@ enum qmajik_level_view_rule {
     QMAJIK_LEVEL_REDRAW_MODE = 1
 };
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define current_actor \
     (*(qmajik_actor far * near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_HERO_POINTER_OFFSET))
 #define display_updates_enabled \
@@ -19,50 +18,7 @@ enum qmajik_level_view_rule {
     (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_VIEW_TOP_OFFSET))
 #define level_view_left \
     (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_VIEW_LEFT_OFFSET))
-#else
-qmajik_actor far *current_actor;  /* 0x406B3: the hero */
-int display_updates_enabled;   /* 0x405DC: zero while the dungeon view is off screen */
-int level_scroll_margin;       /* 0x4068C: view edge margin */
-int level_view_top;            /* 0x40684: first map row the view shows */
-int level_view_left;           /* 0x40686: first map column shown */
-#endif
 
-#ifndef __clang__
-extern int cleardevice();
-#endif
-#ifndef __clang__
-extern int draw_dungeon_level_heading();
-#endif
-#ifndef __clang__
-extern int refresh_creature_panel();
-#endif
-#ifndef __clang__
-extern int clear_terrain_grid();
-#endif
-#ifndef __clang__
-extern void generate_level_map(void);
-#endif
-#ifndef __clang__
-extern int replant_party(int row, int column);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int clamp_panel_column(int row);      /* caps a view row at 76 */
-#endif
-#ifndef __clang__
-extern int clamp_panel_row(int column);      /* caps a view column at 34 */
-#endif
-#ifndef __clang__
-extern int redraw_map_viewport();
-#endif
-#ifndef __clang__
-extern void ensure_level_events(void);
-#endif
-#ifndef __clang__
-extern void refresh_actor_view_edges();
-#endif
 
 static char deep_dungeon_message[] = "you are deep in the dungeon";
 

@@ -5,11 +5,7 @@
 #define QMAJIK_MAPLEAF_COMMON
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define terrain_grid (*(qmajik_display_grid_row far * near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_TERRAIN_POINTER_OFFSET))
-#else
-qmajik_display_grid_row far *terrain_grid;
-#endif
 
 #endif
 

@@ -6,15 +6,6 @@ extern unsigned char item_definition_data;
 #define pack_definition_groups \
     ((qmajik_item_kind far * far *) \
          (&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
-#ifndef __clang__
-extern int clear_screen_entries();
-#endif
-#ifndef __clang__
-extern int add_text_list_entry(void far *object, char far *suffix);
-#endif
-#ifndef __clang__
-extern void far *select_menu_list_record();
-#endif
 
 /* List the pack under an "In pack" prompt and let the player pick one.
    With a non-zero filter only items whose descriptor categories overlap

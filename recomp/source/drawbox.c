@@ -30,21 +30,6 @@ int deep_border_color;
 int video_class;
 #endif
 
-#ifndef __clang__
-extern void getviewsettings(struct viewport_type far *settings);
-#endif
-#ifndef __clang__
-extern void setcolor(int color);
-#endif
-#ifndef __clang__
-extern void setfillstyle(int pattern, int color);
-#endif
-#ifndef __clang__
-extern void setlinestyle(int style, unsigned pattern, int thickness);
-#endif
-#ifndef __clang__
-extern void rectangle(int left, int top, int right, int bottom);
-#endif
 
 /*
  * Frame the current viewport: rectangles in the outer and inner

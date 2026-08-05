@@ -4,31 +4,15 @@
 #include "gstate.h"
 /* Creature-to-creature line-of-sight check recovered from MAJIK.EXE (CREATURE_IN_VIEW, MAJIK+0x5071). */
 
-#ifndef __clang__
-extern int __abs__(int operand);
-#endif
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define sight_grid \
     (*(qmajik_index_row far * near *) \
         QMAJIK_GAME_DATA_ADDRESS(QMAJIK_GRID_POINTER_OFFSET))
-#else
-#define sight_grid ((qmajik_index_row far *)shared_game_state.grid)
-#endif
 typedef qmajik_actor far * far *sight_actor_table;
 extern unsigned char floor_list_table;
 /* The creature-list table at image 0x40ACE, one far pointer a slot. */
 #define sight_actor_lists \
     (*(sight_actor_table *)(&floor_list_table + 4U))
-#ifndef __clang__
-extern int effective_seeing();          /* concealment/stealth score */
-#endif
-#ifndef __clang__
-extern int cell_transmits_sight(int row, int column);
-#endif
-#ifndef __clang__
-extern int noticing_roll(int row, int column);  /* noticing roll */
-#endif
 
 /* CREATURE_IN_VIEW (MAJIK+0x5071): can the creature standing at
    (start_row, start_column) see the one at (target_row, target_column)?

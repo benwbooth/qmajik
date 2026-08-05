@@ -4,25 +4,7 @@
 
 typedef qmajik_actor resistance_actor;
 
-#ifndef __clang__
-extern int total_actor_effect();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#ifndef __clang__
-extern int actor_resists_effect(resistance_actor far *actor);
-#endif
 #endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT

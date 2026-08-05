@@ -1,19 +1,13 @@
 #include "qapi.h"
 #include "actors.h"
+#include "gstate.h"
 /* Shared view predicates, table counts, and state selection recovered
    from MAJIK.EXE. */
 #ifndef QMAJIK_OMIT_VIEW_PREDICATES
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define view_row (*(int near *)QMAJIK_GAME_DATA_ADDRESS(276))
 #define view_height (*(int near *)QMAJIK_GAME_DATA_ADDRESS(14))
 #define view_column (*(int near *)QMAJIK_GAME_DATA_ADDRESS(278))
 #define view_width (*(int near *)QMAJIK_GAME_DATA_ADDRESS(12))
-#else
-int view_row;      /* 0x40684: first map row the view shows */
-int view_height;   /* 0x4057E: rows the view shows */
-int view_column;   /* 0x40686: first map column shown */
-int view_width;    /* 0x4057C: columns the view shows */
-#endif
 
 /* True when the record's square lies inside the shown view rectangle
    (image 0x5BB1; catalog WITHIN_VIEW). */

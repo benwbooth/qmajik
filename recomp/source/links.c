@@ -1,14 +1,11 @@
 #include "qapi.h"
 #include "qconst.h"
 #include "events.h"
+#include "gstate.h"
 /* Event-queue prepend and the spare-event recycler, recovered from MAJIK.EXE. */
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define link_head (*(qmajik_event_record far * near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
-#else
-qmajik_event_record far *link_head;    /* 0x406A1: the event-queue head */
-#endif
 
 /* ENQUEUE_EVENT (MAJIK+0x6923): prepends a record to the event queue. */
 int enqueue_event(qmajik_event_record far *record)
@@ -25,13 +22,8 @@ int enqueue_event(qmajik_event_record far *record)
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define freed_event_head (*(qmajik_event_record far * near *)QMAJIK_GAME_DATA_ADDRESS(291))
 #define freed_event_count (*(int near *)QMAJIK_GAME_DATA_ADDRESS(254))
-#else
-qmajik_event_record far *freed_event_head;   /* 0x40693: the spare-event list */
-int freed_event_count;                       /* 0x4066E: spare events on hand */
-#endif
 
 int free_event(qmajik_event_record far *record);
 

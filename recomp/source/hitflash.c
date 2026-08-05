@@ -17,35 +17,7 @@ typedef qmajik_effect_record impact_effect;
  * wipe image, the view corner and the hero pointer are read here.
  */
 
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int position_is_in_view();
-#endif
-#ifndef __clang__
-extern int play_sound_effect();
-#endif
-#ifndef __clang__
-extern int can_see_coordinate();
-#endif
-#ifndef __clang__
-extern int putimage();
-#endif
-#ifndef __clang__
-extern int moveto();
-#endif
-#ifndef __clang__
-extern int map_cell_glyph();
-#endif
-#ifndef __clang__
-extern int draw_game_text();
-#endif
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#ifndef __clang__
-extern void destroy_impacted_source(impact_source far *source,
-                                    impact_effect far *effect);
-#endif
 #endif
 
 extern unsigned char video_class;

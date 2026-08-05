@@ -16,9 +16,6 @@ extern unsigned char floor_list_table;
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
 #define glyph_field_lists \
     (*(qmajik_pool_record far * far * far *)(&floor_list_table + 8U))
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
 
 #ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
 #define glyph_definition_groups \

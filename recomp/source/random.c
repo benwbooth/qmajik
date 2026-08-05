@@ -1,9 +1,6 @@
 #include "qapi.h"
 /* Random helpers recovered from the adjacent routines at 0x07A53/0x07A8D. */
 
-#ifndef __clang__
-extern int random_word(void);
-#endif
 
 int random_below(int upper)
 {

@@ -7,10 +7,6 @@ extern unsigned char item_definition_data;
 #define item_type_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #ifndef QMAJIK_MENU_TRANSLATION_UNIT
-#ifndef __clang__
-extern void draw_inventory_item(qmajik_item far *item,
-                                void far *position);
-#endif
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU

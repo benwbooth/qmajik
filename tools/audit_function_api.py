@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit canonical function ownership and the hidden Turbo C ABI surface."""
+"""Audit canonical function ownership and generated Turbo C call APIs."""
 
 from __future__ import annotations
 
@@ -17,6 +17,18 @@ API_HEADERS = [
     "efxapi.h", "navapi.h", "cmbtapi.h", "itemapi.h", "poolapi.h",
     "parlapi.h", "dspapi.h", "statapi.h", "godapi.h",
 ]
+UNIT_CALL_HEADERS = {
+    "gameinit": "gicall.h", "mapall": "mapcall.h",
+    "cellrm": "cellcall.h", "worldsys": "wldcall.h",
+    "actorsys": "actcall.h", "menuall": "mnucall.h",
+    "commands": "cmdcall.h", "itemcmd": "itccall.h",
+    "typeall": "typcall.h", "statall": "stacall.h",
+    "effacts": "efxcall.h", "navall": "navcall.h",
+    "fightall": "cmbcall.h", "itemall": "itmcall.h",
+    "poolmem": "polcall.h", "parley": "prlcall.h",
+    "display": "dspcall.h", "statview": "stvcall.h",
+    "deitysys": "godcall.h",
+}
 
 COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 DEFINITION_RE = re.compile(
@@ -30,7 +42,11 @@ EXTERN_FUNCTION_RE = re.compile(
     r"[ \t]*;[ \t]*(?:/\*[^\r\n]*\*/[ \t]*)?\r?$"
 )
 DIRECT_FUNCTION_RE = re.compile(r"^[^()]*?\b([A-Za-z_]\w*)\s*\(")
-PROTOTYPE_RE = re.compile(
+MACRO_PROTOTYPE_RE = re.compile(
+    r"(?m)^[A-Za-z_][^;{}#\r\n]*?\b([A-Za-z_]\w*)"
+    r"[ \t]+QMAJIK_CALL_PARAMS\s*\([^;{}]*\)\s*;[ \t]*\r?$"
+)
+DIRECT_PROTOTYPE_RE = re.compile(
     r"(?m)^[A-Za-z_][^;{}#\r\n]*?\b([A-Za-z_]\w*)\s*\([^;{}]*\)"
     r"\s*;[ \t]*\r?$"
 )
@@ -65,26 +81,14 @@ def prototype_sites() -> dict[str, list[pathlib.Path]]:
     for header_name in API_HEADERS:
         header = SOURCE_ROOT / header_name
         text = mask_comments(header.read_text(errors="surrogateescape"))
-        for match in PROTOTYPE_RE.finditer(text):
-            sites[match.group(1)].append(header)
+        names = {
+            match.group(1)
+            for expression in (MACRO_PROTOTYPE_RE, DIRECT_PROTOTYPE_RE)
+            for match in expression.finditer(text)
+        }
+        for name in names:
+            sites[name].append(header)
     return sites
-
-
-def immediately_hidden_from_clang(text: str, offset: int) -> bool:
-    prefix = text[:offset]
-    directive = re.search(r"(?m)^#[ \t]*(ifn?def|if|else|endif)[^\r\n]*"
-                          r"[\r\n]*\Z", prefix)
-    if directive is None:
-        directives = list(re.finditer(
-            r"(?m)^#[ \t]*(?:ifn?def|if|else|endif)[^\r\n]*", prefix
-        ))
-        if not directives:
-            return False
-        line = directives[-1].group(0)
-    else:
-        line = directive.group(0)
-    return re.match(r"^#[ \t]*ifndef[ \t]+__clang__[ \t]*$",
-                    line.strip()) is not None
 
 
 def main() -> int:
@@ -104,7 +108,7 @@ def main() -> int:
                         ", ".join(duplicate))
 
     local_count = 0
-    visible_local: list[str] = []
+    local_declarations: list[str] = []
     missing_include: list[str] = []
     for source in sorted(SOURCE_ROOT.glob("*.[cC]")):
         text = source.read_text(errors="surrogateescape")
@@ -116,21 +120,31 @@ def main() -> int:
                 continue
             local_count += 1
             has_interface = True
-            if not immediately_hidden_from_clang(text, match.start()):
-                line = text.count("\n", 0, match.start()) + 1
-                visible_local.append(f"{source.name}:{line}")
+            line = text.count("\n", 0, match.start()) + 1
+            local_declarations.append(f"{source.name}:{line}")
         if has_interface and '#include "qapi.h"' not in text:
             missing_include.append(source.name)
 
-    if visible_local:
-        failures.append("Clang-visible C-local function declarations: " +
-                        ", ".join(visible_local))
+    if local_declarations:
+        failures.append("C-local function declarations: " +
+                        ", ".join(local_declarations))
     if missing_include:
         failures.append("function sources missing qapi.h: " +
                         ", ".join(sorted(missing_include)))
 
+    missing_call_selectors = []
+    for unit, header in UNIT_CALL_HEADERS.items():
+        source = SOURCE_ROOT / f"{unit}.c"
+        selector = f'#define QMAJIK_TURBO_CALL_HEADER "{header}"'
+        if selector not in source.read_text(errors="surrogateescape"):
+            missing_call_selectors.append(f"{source.name} -> {header}")
+    if missing_call_selectors:
+        failures.append("missing Turbo call-header selectors: " +
+                        ", ".join(missing_call_selectors))
+
     long_headers = sorted(
         path.name for path in [SOURCE_ROOT / name for name in API_HEADERS] +
+        [SOURCE_ROOT / name for name in UNIT_CALL_HEADERS.values()] +
         [SOURCE_ROOT / "apitypes.h", SOURCE_ROOT / "qapi.h",
          SOURCE_ROOT / "runapi.h", SOURCE_ROOT / "fileapi.h"]
         if len(path.stem) > 8 or len(path.suffix.lstrip(".")) > 3
@@ -142,15 +156,16 @@ def main() -> int:
     print("function API audit")
     print(f"  game function names: {len(definitions)}")
     print(f"  canonical API owners: {len(set(definitions) & set(prototypes))}")
-    print(f"  Turbo ABI declaration sites hidden from Clang: {local_count}")
-    print(f"  Clang-visible C-local function declarations: {len(visible_local)}")
+    print(f"  C-local function declaration sites: {local_count}")
+    print(f"  generated Turbo call headers: {len(UNIT_CALL_HEADERS)}")
+    print(f"  missing Turbo call-header selectors: {len(missing_call_selectors)}")
     print(f"  API headers outside DOS 8.3: {len(long_headers)}")
 
     if failures:
         for failure in failures:
             print("FAIL: " + failure, file=sys.stderr)
         return 1
-    print("PASS: every game function has one analysis-visible API owner")
+    print("PASS: every game function has one API owner and no local prototypes")
     return 0
 
 

@@ -37,15 +37,6 @@ static struct handslot_route handslot_routes[HANDSLOT_ROUTE_COUNT];
 extern unsigned char item_definition_data;
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
-#ifndef __clang__
-extern int clear_screen_entries(void);
-#endif
-#ifndef __clang__
-extern int add_text_list_entry(void far *object, char far *suffix);
-#endif
-#ifndef __clang__
-extern void far *select_menu_list_record();
-#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define handslot_prompt ((char near *)&menu_display_data + 5775)

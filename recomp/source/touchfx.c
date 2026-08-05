@@ -15,21 +15,6 @@ typedef qmajik_actor touch_creature;
 /* The effect that carries the touch: its magnitude is read as a level. */
 typedef qmajik_effect_record touch_source_effect;
 
-#ifndef __clang__
-extern void far *prepend_effect_record();
-#endif
-#ifndef __clang__
-extern void far *make_record();
-#endif
-#ifndef __clang__
-extern int insert_node_after();
-#endif
-#ifndef __clang__
-extern int create_event_record();
-#endif
-#ifndef __clang__
-extern int blink_map_position(unsigned char glyph, int row, int column);
-#endif
 
 /* Attach the kind-0xa5 touch-effect chain to a creature: a lead record
    (tag 0x405, magnitude = level), companions for tags 0x40b, 0x40e,

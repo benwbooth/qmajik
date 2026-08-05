@@ -55,60 +55,6 @@ extern unsigned char item_definition_data;
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
-#ifndef __clang__
-extern int create_actor_position_record(yell_actor far *actor);
-#endif
-#ifndef __clang__
-extern unsigned int read_key_code(void);
-#endif
-#ifndef __clang__
-extern qmajik_item far *exchange_object(
-    yell_actor far *source, yell_actor far *destination);
-#endif
-#ifndef __clang__
-extern int unlink_actor_node(yell_actor far *actor,
-                             qmajik_item far *item);
-#endif
-#ifndef __clang__
-extern int any_effect_handles(yell_order far *records,
-                              int wanted_kind,
-                              qmajik_item far *context);
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name(qmajik_item far *item);
-#endif
-#ifndef __clang__
-extern int place_on_map(int row, int column,
-                            qmajik_item far *item);
-#endif
-#ifndef __clang__
-extern void far *remove_actor_record(qmajik_item far *item,
-                                     void far *announce_source);
-#endif
-#ifndef __clang__
-extern int pace_after_effects(yell_actor far *actor);
-#endif
-#ifndef __clang__
-extern int getch(void);
-#endif
-#ifndef __clang__
-extern int read_and_echo_key(void);
-#endif
-#ifndef __clang__
-extern int cast_spell(yell_actor far *actor);
-#endif
-#ifndef __clang__
-extern int get_item_from_pack(yell_actor far *actor);
-#endif
-#ifndef __clang__
-extern int action_w_for_actor(yell_actor far *actor);
-#endif
-#ifndef __clang__
-extern int action_t_for_actor(yell_actor far *actor);
-#endif
-#ifndef __clang__
-extern int __abs__(int operand);
-#endif
 
 static char yell_confused[] = "you are too confused!";
 static char yell_who[] = "yell at who?";

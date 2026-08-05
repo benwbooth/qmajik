@@ -27,12 +27,6 @@ qmajik_actor_kind corpse_name_groups[1];
 #define corpse_suffix " corpse"
 #endif
 
-#ifndef __clang__
-extern char far *strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern char far *strcat(char far *destination, char far *source);
-#endif
 
 extern unsigned char master_variant_table_end;
 /* The master variant table (0x4CA50), reached through the tail anchor. */
@@ -45,12 +39,6 @@ extern unsigned char master_variant_table_end;
     (*(int far *)(&master_variant_table_end + 572U))
 #define default_entry_value_0a \
     (*(int far *)(&master_variant_table_end + 574U))
-#ifndef __clang__
-extern qmajik_pool_record far *allocate_pool_record(void);
-#endif
-#ifndef __clang__
-extern int set_record_state();
-#endif
 
 /* Formats "<template name> corpse" from the kind-0x8d record's stored
    creature coordinates.  The name is built in a stack buffer whose

@@ -47,19 +47,6 @@ typedef struct qmajik_display_cell relocate_row[QMAJIK_MAP_COLUMNS];
 
 /* Linker anchor for the byte-addressed display-runtime block. */
 extern unsigned char video_class;
-#ifndef __clang__
-extern void far *find_record_by_kind(void far *records, int kind);
-#endif
-#ifndef __clang__
-extern int read_key_code(void);
-#endif
-#ifndef __clang__
-extern void pick_map_target(qmajik_actor far *actor,
-                            int far *row, int far *column);
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
 
 /* Partial view of the relocated feature record (item family); only the
    square it lies on is read. */
@@ -71,12 +58,6 @@ typedef struct qmajik_display_cell relocate_dirty_row[QMAJIK_MAP_COLUMNS];
 
 #define relocate_feature_screen \
     (*(relocate_dirty_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
-#ifndef __clang__
-extern void detach_object_chain(relocated_feature far *feature);
-#endif
-#ifndef __clang__
-extern int place_on_map();
-#endif
 
 #endif
 

@@ -1,0 +1,203 @@
+#ifndef QMAJIK_STACALL_H
+#define QMAJIK_STACALL_H
+
+#include "apitypes.h"
+
+/* Canonical C89 declarations for the status-effect records Turbo C translation unit. */
+int accumulate_record_value();
+int add_cell_light();
+int add_high_level_value();
+int add_low_level_value();
+int add_node_chain_to_cell();
+int adjust_scrolling_view(int row, int column, register int direction, register int margin, unsigned char display_style);
+qmajik_effect_record far * allocate_pool_record();
+int apply_action_at_position();
+int apply_actor_curse();
+int apply_actor_linked_effects();
+int apply_blessing();
+int apply_cell_silence();
+int apply_current_action_pair();
+int apply_definition_spell();
+int apply_effect_at_compact_position();
+int apply_fear();
+int apply_fleeing_if_vulnerable();
+int apply_guarded_effect();
+int apply_healing_or_pain();
+int apply_light();
+int apply_mode_four_action QMAJIK_CALL_PARAMS((void far *owner, qmajik_item far *position));
+int apply_poison();
+int apply_poison_damage();
+int apply_pool_immersion();
+int apply_protection();
+int apply_random_intoxication();
+int apply_rank_gated_focus_link();
+int apply_record_delta(qmajik_actor far *from, qmajik_actor far *to);
+int apply_scaled_effect_one();
+int apply_scaled_effect_two();
+int apply_two_operations();
+QMAJIK_ATTACH_EFFECT_RETURN attach_item_effect();
+int blink_map_position(unsigned char character, register int row, register int column);
+int can_see_coordinate();
+int cell_accepts_object();
+int choose_random_action();
+int clamp_map_column QMAJIK_CALL_PARAMS((int map_column));
+int clamp_map_row QMAJIK_CALL_PARAMS((int map_row));
+int clamp_panel_column QMAJIK_CALL_PARAMS((int panel_column));
+int clamp_panel_row QMAJIK_CALL_PARAMS((int panel_row));
+int clear_bytes();
+int clear_other_flags(qmajik_actor far *record, unsigned char mask);
+int count_adjacent_kind_two QMAJIK_CALL_PARAMS((int row, int column));
+int count_effect_amount();
+int create_directional_fear_action QMAJIK_CALL_PARAMS((qmajik_actor far *actor, qmajik_effect_record far *source));
+int create_event_record();
+int create_map_field();
+int create_poison_effects();
+int create_record_effect();
+int create_sensitivity();
+int cure_poison();
+int decay_record();
+char far * describe_related_owner();
+void far * destroy_actor();
+int detach_actor_from_cell();
+int detach_and_free_effect();
+int detach_and_free_object_run();
+int detach_object_chain();
+int direction_from_delta();
+int dispatch_acting_item_failure();
+int dispatch_acting_item_success();
+int dispatch_acting_item_success_alt();
+int dispatch_item_action();
+int drain_positioned_actor();
+int draw_game_text(int color, char far *text);
+int draw_hit_points();
+int effect_resistance_succeeds QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
+int effective_seeing();
+void far * find_record_by_kind();
+void far * find_record_by_tag();
+qmajik_actor far * find_visible_actor();
+int finish_item_poisoning();
+char far * format_item_display_name();
+int handle_resistance_message QMAJIK_CALL_PARAMS((qmajik_actor far *actor, char far *effect_message));
+int has_four_kind_transitions QMAJIK_CALL_PARAMS((int row, int column));
+int insert_node_after();
+void far * make_record();
+qmajik_item far * manufacture_item();
+unsigned int map_cell_glyph();
+int mark_square();
+int noticing_roll QMAJIK_CALL_PARAMS((int row, int column));
+int object_attempt_step();
+int object_confusion_effect_tick();
+void out_of_memory_exit QMAJIK_CALL_PARAMS((void));
+int pace_after_effects();
+int phase_actor_away();
+int pick_map_target();
+int place_cell_payload();
+int place_on_map();
+int play_alternating_tones();
+int play_sound_effect();
+int play_tone_sweep();
+unsigned pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+int poison_item();
+int position_in_bounds();
+int position_is_in_view();
+int possibly_escape_charm();
+int prepend_effect_node QMAJIK_CALL_PARAMS((qmajik_effect_owner far *owner, qmajik_link_node far *effect));
+qmajik_effect_record far * prepend_effect_record();
+int process_flinch();
+int random_below();
+int randomize_text QMAJIK_CALL_PARAMS((char far *text));
+unsigned read_key_code();
+int record_is_in_view();
+int record_value_plus();
+int reduce_fear();
+int refresh_actor_view_edges();
+int refresh_creature_panel();
+int regenerate_focus_actor();
+int relocate_actor();
+int relocate_feature_distant();
+int remove_spirit();
+int report_lingering_status();
+int report_visible_effect();
+int resist_fear QMAJIK_CALL_PARAMS((qmajik_actor far *actor, int modifier));
+int restore_actor_resources();
+int roll_dice_total();
+int run_leaving_handlers QMAJIK_CALL_PARAMS((qmajik_effect_record far *owner, qmajik_effect_record far *record));
+int run_tag_items();
+int select_mode_six_and_show_text();
+int set_record_state();
+int show_if_selected_record();
+int spawn_timed_context_effect();
+#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
+int strcat(char far *destination, char far *source);
+#else
+#ifdef __clang__
+#include <string.h>
+#else
+char far *strcat(char far *destination, const char far *source);
+#endif
+#endif
+#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
+int strcpy(char far *destination, char far *source);
+#else
+#ifdef __clang__
+#include <string.h>
+#else
+char far *strcpy(char far *destination, const char far *source);
+#endif
+#endif
+#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
+int strlen QMAJIK_CALL_PARAMS((char far *text));
+#else
+#ifdef __clang__
+#include <string.h>
+#else
+unsigned int strlen(const char far *text);
+#endif
+#endif
+int subtract_cell_light();
+int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
+int total_actor_effect();
+int try_actor_direction_fallbacks();
+int unlink_and_recycle_record();
+int update_active_record_value();
+int update_actor_awareness QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
+int update_actor_fleeing();
+int update_actor_rest();
+int update_actor_wandering();
+int update_paralyzed_actor();
+int write_message_line(char far *text);
+int abs();
+int actor_resists_effect();
+void far * allocate_generated_field();
+void blink_blessing_position();
+int cleardevice();
+void closegraph();
+void far * create_blessing_effect();
+void far * create_curseapp_record();
+void far * create_effect_record();
+void far * create_light_record();
+void far * create_protection_record();
+void delay();
+void exit();
+int handle_spoken_command();
+void link_blessing_effects();
+void link_curseapp_records();
+void link_effect_records();
+void link_generated_fields();
+void link_light_records();
+void link_protection_records();
+void mark_curseapp_position();
+void mark_protection_position();
+int moveto();
+void nosound();
+int open();
+int place_map_glyph();
+int printf();
+int putimage();
+int read();
+void restorecrtmode();
+void sound();
+int sprintf(char far *destination, const char far *format, ...);
+void start_actor_fleeing();
+
+#endif

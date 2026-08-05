@@ -2,15 +2,6 @@
 #include "gstate.h"
 /* Curse-removal resource update recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int detach_and_free_object_run();
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
 
 static char uncursed_message[] = "item is uncursed";
 static char still_cursed_message[] = "item is still cursed";

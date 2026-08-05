@@ -2,25 +2,7 @@
 #include "items.h"
 /* Item-poisoning action recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int create_poison_effects();
-#endif
-#ifndef __clang__
-extern int create_record_effect();
-#endif
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#ifndef __clang__
-extern int finish_item_poisoning();
-#endif
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int detach_and_free_object_run();
-#endif
-#ifndef __clang__
-extern int write_message_line();
 #endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT

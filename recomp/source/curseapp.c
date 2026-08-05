@@ -7,37 +7,7 @@
 typedef qmajik_actor curseapp_actor;
 
 /* Effect record whose magnitude carries the curse strength. */
-#ifndef __clang__
-extern void far *prepend_effect_record();
-#endif
-#ifndef __clang__
-extern int create_event_record();
-#endif
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#ifndef __clang__
-extern qmajik_effect_record far *create_curseapp_record(
-    qmajik_effect_kind kind, int strength, int magnitude,
-    qmajik_effect_tag tag, qmajik_effect_handler handler);
-#endif
-#ifndef __clang__
-extern void link_curseapp_records(qmajik_effect_record far *record,
-                                  qmajik_effect_record far *following);
-#endif
-#ifndef __clang__
-extern void mark_curseapp_position(unsigned char glyph, int row, int column);
-#endif
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
-#ifndef __clang__
-extern int write_message_line();
 #endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT

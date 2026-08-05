@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "mapcall.h"
 #include "qconst.h"
 #include "gstate.h"
 /*

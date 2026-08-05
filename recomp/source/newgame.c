@@ -22,55 +22,6 @@ extern char far shared_message_buffer[];
     (*(unsigned long far *)(&parley_party_slots + 4U))
 #define newgame_message_buffer shared_message_buffer
 
-#ifndef __clang__
-extern int initialize_alternate_text_layout(void);
-#endif
-#ifndef __clang__
-extern void cleardevice(void);
-#endif
-#ifndef __clang__
-extern void draw_layered_viewport_border(void);
-#endif
-#ifndef __clang__
-extern void moveto(int column, int row);
-#endif
-#ifndef __clang__
-extern void draw_game_text(int output, char far *text);
-#endif
-#ifndef __clang__
-extern void strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int read_and_echo_key(void);
-#endif
-#ifndef __clang__
-extern void draw_six_line_panel(void);
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern qmajik_actor far *create_creature(
-    int kind_index, int variant, int form, int level);
-#endif
-#ifndef __clang__
-extern void apply_all_related_records(qmajik_actor far *actor);
-#endif
-#ifndef __clang__
-extern newgame_item far *manufacture_item(int item_class, int kind,
-                                         int variant_index, int level,
-                                         int enchantment_index,
-                                         int property_group);
-#endif
-#ifndef __clang__
-extern int insert_inventory_chain();
-#endif
-#ifndef __clang__
-extern int initialize_graphics_text_layout(void);
-#endif
 
 #ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
 int newgame_actor_variants[QMAJIK_HERO_VARIANT_COUNT] = {

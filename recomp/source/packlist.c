@@ -25,18 +25,6 @@ extern unsigned char menu_display_data;
 #endif
 #define menu_list_count QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 
-#ifndef __clang__
-extern int clear_screen_entries(void);
-#endif
-#ifndef __clang__
-extern int add_text_list_entry(void far *object, char far *suffix);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *text);
-#endif
-#ifndef __clang__
-extern void far *select_menu_list_record(char far *prompt, int silent);
-#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define action_i_empty_pack ((char near *)&menu_display_data + 6021)

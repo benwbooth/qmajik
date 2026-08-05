@@ -5,24 +5,6 @@
 #define zap_hero \
     shared_game_state.hero
 
-#ifndef __clang__
-extern int write_message_line(char far *text);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int clear_screen_entries(void);
-#endif
-#ifndef __clang__
-extern void far *select_held_item_by_category();
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
-#ifndef __clang__
-extern int run_tag_items();
-#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define zap_nothing \

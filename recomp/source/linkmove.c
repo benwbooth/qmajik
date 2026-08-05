@@ -8,35 +8,12 @@ enum linked_chase_rule {
     LINKED_CHASE_RIGHT_FIRST_COUNT = 51,
     LINKED_CHASE_DIRECTION_FACES = 9
 };
-#ifndef __clang__
-extern int __abs__(int operand);
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern int direction_from_delta(int row_delta, int column_delta);
-#endif
-#ifndef __clang__
-extern int object_attempt_step();
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern void far *prepend_effect_record();
-#endif
 #ifdef QMAJIK_MOVE_TRANSLATION_UNIT
 #define update_linked_actor_wandering(actor, action)                    \
     update_actor_wandering(                                             \
         (struct wandering_actor_record far *)(actor),                   \
         (struct wandering_action_record far *)(action))
 #else
-#ifndef __clang__
-extern void update_linked_actor_wandering(
-    qmajik_actor far *actor,
-    qmajik_pool_record far *action);
-#endif
 #endif
 
 /* Handler: one chase step toward the quarry. Already adjacent: the

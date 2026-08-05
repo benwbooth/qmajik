@@ -115,45 +115,13 @@ qmajik_actor_grant eighth_attribute_table[1];
 #define current_generation_level \
     (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#ifndef __clang__
-extern int count_class_definitions(int kind_index, int level);
-#endif
-#ifndef __clang__
-extern int count_class_forms(qmajik_actor_template far *definition,
-                             int level);
-#endif
-#endif
-#ifndef __clang__
-extern qmajik_actor far *allocate_creature_record(void);
 #endif
 /* Fills the prepare_record slots: kind to +0x08, strength to +0x10,
    magnitude to +0x12, tag to +0x0e, handler to +0x0a. */
-#ifndef __clang__
-extern void prepend_effect_record(qmajik_actor far *object, int kind,
-                             int strength, int magnitude, int tag,
-                             int handler);
-#endif
 /* Argument order follows the template's hit-dice fields (catalog
    section 5): base, then dice count, then faces. */
-#ifndef __clang__
-extern int roll_dice_total(int base, int count, int faces);
-#endif
-#ifndef __clang__
-extern void far *allocate_equipment_slots(void);
-#endif
-#ifndef __clang__
-extern int initialize_creature_extras();
-#endif
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#ifndef __clang__
-extern void add_class_attribute(qmajik_actor far *object,
-                                qmajik_actor_grant far *definition,
-                                int level);
-#endif
 #endif
 
 /* The creature factory.  Negative arguments are rolled: kind d22-1,

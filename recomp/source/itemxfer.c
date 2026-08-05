@@ -15,12 +15,6 @@ extern int far transfer_menu_count;
 extern unsigned char far menu_display_data;
 #define transfer_menu_count (*(int far *)(&menu_display_data + 3780))
 
-#ifndef __clang__
-extern void far *list_pack_spellbooks();
-#endif
-#ifndef __clang__
-extern void far *list_spellbook_pages();
-#endif
 
 char transfer_first_source_missing[] = "no spellbook in pack";
 char transfer_source_prompt[] = "copy from which book?";
@@ -102,7 +96,8 @@ int transfer_selected_item(qmajik_actor far *actor,
     item = QMAJIK_ITEM_CONTENTS(source);
     while (item != 0) {
         if ((item->kind & QMAJIK_MASTER_VARIANT_MARK) != 0)
-            add_text_list_entry(item, 0, 0);
+            add_text_list_entry(
+                item, 0 QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT);
         item = item->next;
     }
     item = select_ability_from_menu(transfer_item_prompt, 0);

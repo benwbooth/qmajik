@@ -11,18 +11,6 @@ enum focus_action_rule {
     SOURCE_FOCUS_CREATURE_KIND = 3,
     SOURCE_FOCUS_SINGLE_COUNT = 1
 };
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int populate_actors();
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
 
 /* Breeder-effect handler: after a one-in-five skip, the acting creature
    spawns one more of its own kind, variant, and level beside itself. A

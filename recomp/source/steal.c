@@ -9,21 +9,6 @@ extern char far shared_message_buffer[];
 #else
 extern char far theft_message_buffer[];
 #endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int resolve_actor_attack();
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name();
-#endif
-#ifndef __clang__
-extern void detach_actor_from_cell();
-#endif
-#ifndef __clang__
-extern void place_cell_payload();
-#endif
 
 #ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #define theft_actor_prefix ((char near *)293)

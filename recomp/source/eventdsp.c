@@ -1,15 +1,12 @@
 #include "qapi.h"
 #include "qconst.h"
 #include "events.h"
+#include "gstate.h"
 /* Deferred-event dispatch recovered from MAJIK.EXE (MAJIK+0x706E). */
 
 typedef int (far *event_callback)();
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define deferred_events (*(qmajik_event_record far * near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
-#else
-qmajik_event_record far *deferred_events;   /* 0x406A1: the event-queue head */
-#endif
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define event_callbacks \
@@ -22,24 +19,9 @@ extern unsigned char master_variant_table_end;
     recycle_event((qmajik_event_record far * far *)(head),              \
                   (qmajik_event_record far *)(event))
 #else
-#ifndef __clang__
-extern int classify_event_callback(qmajik_event_record far *event);
-#endif
-#ifndef __clang__
-extern void unlink_deferred_event(
-    qmajik_event_record far * far *head,
-    qmajik_event_record far *event);
-#endif
-#endif
-#ifndef __clang__
-extern void report_cell_group_failure(char far *message);
 #endif
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define event_missing_callback_error ((char near *)QMAJIK_GAME_DATA_ADDRESS(1147))
-#else
-static char event_missing_callback_error[] = "pe1";
-#endif
 
 /* Runs every queued event whose due tick equals the clock argument
    (MAJIK+0x706E). The named argument-presence bits pick which stored

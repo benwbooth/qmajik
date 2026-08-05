@@ -7,18 +7,6 @@ extern unsigned char item_definition_data;
 #define item_name_slots \
     ((unsigned char far * far *) \
         (&item_definition_data + QMAJIK_ITEM_NAME_SLOT_TABLE_OFFSET))
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int clear_bytes(void far *target, unsigned int count);
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern int detach_and_free_object_run();
-#endif
 
 /* Release every name slot the actor holds: its own name-override effect,
    then one per item in every equipment slot and in its pack. Each fixed-size

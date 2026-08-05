@@ -5,21 +5,6 @@
 /* Partial creature view: only the banked-move word at +0x24 is used. */
 typedef qmajik_actor action_n_actor;
 
-#ifndef __clang__
-extern int clear_message_area(void);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *text);
-#endif
-#ifndef __clang__
-extern int read_and_echo_key(void);
-#endif
-#ifndef __clang__
-extern int action_n_name_monster();
-#endif
-#ifndef __clang__
-extern int action_n_name_item();
-#endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER
 #define action_n_prompt ((char near *)2672)

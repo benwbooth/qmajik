@@ -84,21 +84,6 @@ extern unsigned char far menu_display_data;
     (*(unsigned char far *)(&master_variant_table_end - \
                             SPELL_CAST_MINIMUM_ACTION_BACK_OFFSET))
 
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int noticing_roll(int row, int column);
-#endif
-#ifndef __clang__
-extern int effective_seeing(void far *record);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind(void far *records, int kind);
-#endif
-#ifndef __clang__
-extern int clear_screen_entries(void);
-#endif
 #ifdef QMAJIK_CAST_SELECTION_TRANSLATION_UNIT
 #define list_pack_spellbooks(actor)                                      \
     ((qmajik_item far *)list_pack_spellbooks(                            \
@@ -107,55 +92,8 @@ extern int clear_screen_entries(void);
     ((qmajik_item far *)list_spellbook_pages(                            \
         (struct flagged_node far *)(item)))
 #else
-#ifndef __clang__
-extern qmajik_item far *list_pack_spellbooks(qmajik_actor far *actor);
-#endif
-#endif
-#ifndef __clang__
-extern void far *select_menu_list_record(char far *prompt, int silent);
 #endif
 #ifndef QMAJIK_CAST_SELECTION_TRANSLATION_UNIT
-#ifndef __clang__
-extern qmajik_item far *list_spellbook_pages(qmajik_item far *item);
-#endif
-#endif
-#ifndef __clang__
-extern int create_actor_attachment(qmajik_actor far *actor,
-                                   int selector);
-#endif
-#ifndef __clang__
-extern int add_text_list_entry(void far *object, char far *suffix);
-#endif
-#ifndef __clang__
-extern qmajik_pool_record far *select_ability_from_menu(
-    char far *prompt, int show_details);
-#endif
-#ifndef __clang__
-extern int sprintf(char far *destination, char far *format, ...);
-#endif
-#ifndef __clang__
-extern char far *read_text_input(char far *text);
-#endif
-#ifndef __clang__
-extern int atol(char far *text);
-#endif
-#ifndef __clang__
-extern int set_record_state(void far *record, int mode);
-#endif
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int play_sound_effect(qmajik_sound_effect effect);
-#endif
-#ifndef __clang__
-extern qmajik_event_record far *allocate_event_record(void);
-#endif
-#ifndef __clang__
-extern int free_event(void far *record);
 #endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER

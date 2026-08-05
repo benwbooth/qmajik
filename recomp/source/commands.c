@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "cmdcall.h"
 #include "qconst.h"
 /* Player command dispatch and action implementations (segment C1721). */
 

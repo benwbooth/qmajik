@@ -2,15 +2,6 @@
 #include "poolmem.h"
 /* Equipment-bundle and item-chain release paths recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int release_item_chain(qmajik_item far *item);
-#endif
-#ifndef __clang__
-extern int report_cell_group_failure(char far *message);
-#endif
-#ifndef __clang__
-extern void far *allocate_from_pool(unsigned bytes);
-#endif
 
 char pointer_bundle_allocation_message[] = "pointer bundle allocation failed";
 
@@ -73,9 +64,6 @@ int release_pointer_bundle(void far * far *bundle)
     return 0;
 }
 
-#ifndef __clang__
-extern int free_record_chain(void far *record);
-#endif
 
 /* Recycle each item's effect chain, mark the item freed, and push it onto
    the reusable item-record list. */

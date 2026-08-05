@@ -4,54 +4,6 @@
 
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
-#ifndef __clang__
-extern int clear_screen_entries(void);
-#endif
-#ifndef __clang__
-extern int noticing_roll(int row, int column);
-#endif
-#ifndef __clang__
-extern int effective_seeing(qmajik_actor far *actor);
-#endif
-#ifndef __clang__
-extern void far *notify_matching_items();
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int total_actor_effect();
-#endif
-#ifndef __clang__
-extern int place_current_linked_target();
-#endif
-#ifndef __clang__
-extern int unlink_actor_node();
-#endif
-#ifndef __clang__
-extern int run_tag_items();
-#endif
-#ifndef __clang__
-extern int release_item_chain();
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name();
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *text);
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define read_menu_list_count (*(int near *)((unsigned char near *)&menu_display_data + 3780))

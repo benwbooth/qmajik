@@ -3,7 +3,6 @@
 #include "gstate.h"
 /* Scrolling map viewport redraw recovered from MAJIK.EXE (REDRAW_VIEW, MAJIK+0x59E6). */
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define viewdraw_view_columns \
     (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_VIEW_COLUMNS_OFFSET))
 #define viewdraw_view_rows \
@@ -24,19 +23,6 @@
 #define viewdraw_terrain \
     (*(qmajik_display_grid_row far * near *) \
         QMAJIK_GAME_DATA_ADDRESS(QMAJIK_TERRAIN_POINTER_OFFSET))
-#else
-#define viewdraw_view_columns shared_game_state.view_columns
-#define viewdraw_view_rows shared_game_state.view_rows
-#define viewdraw_view_top shared_game_state.view_top
-#define viewdraw_view_left shared_game_state.view_left
-#define viewdraw_shown_top shared_game_state.shown_top
-#define viewdraw_shown_left shared_game_state.shown_left
-#define viewdraw_glyph_text shared_game_state.glyph_echo.bytes[0]
-#define viewdraw_wipe_words \
-    QMAJIK_FAR_POINTER_WORDS(shared_game_state.view_wipe_image)
-#define viewdraw_terrain \
-    ((qmajik_display_grid_row far *)shared_game_state.screen_cells)
-#endif
 /* Square pixel steps from the presentation context (0x522CB/0x522E3). */
 #define viewdraw_step_across \
     (*(int far *)((unsigned char far *)&video_class + 26U))

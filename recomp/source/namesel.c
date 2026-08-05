@@ -10,19 +10,6 @@ extern unsigned char bestiary_data;
           QMAJIK_BESTIARY_KIND_TABLE_OFFSET))
 extern char far shared_message_buffer[];
 #define shared_input_buffer shared_message_buffer
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern void read_text_input(char far *buffer);
-#endif
-#ifndef __clang__
-extern int text_different(char far *left, char far *right);
-#endif
-#ifndef __clang__
-extern void populate_actors(int group, int entry, int amount,
-                            int enabled, int row, int column);
-#endif
 
 char named_selection_prompt[] = "summon monster: which one? ";
 char named_selection_missing[] = "no such monster";

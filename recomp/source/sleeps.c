@@ -6,21 +6,8 @@
 enum sleep_transition_rule {
     SLEEP_TRANSITION_ACTOR_KIND = 5
 };
-#ifndef __clang__
-extern long find_visible_actor(int first_row, int first_column,
-                               int second_row, int second_column);
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern void set_record_state();
-#endif
 
 static char opens_eyes_format[] = "the %s opens his eyes!";
 static char falls_asleep_format[] = "the %s falls asleep!";

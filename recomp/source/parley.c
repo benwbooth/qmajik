@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "prlcall.h"
 #include "qapi.h"
 #include "actors.h"
 /*
@@ -36,12 +37,6 @@ qmajik_link_node far *second_source_head = 0;
 #define source_records parley_party_slots.source_records
 #define related_results parley_party_slots.related_results
 
-#ifndef __clang__
-extern int total_actor_effect();
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
 
 /* Effective "seeing" score: effect 0x410 totalled over the stats byte
    at +0x1a; sight.c turns 100 minus this into its notice threshold. */
@@ -64,12 +59,6 @@ extern unsigned char master_variant_table_end;
 #define effect_handlers \
     ((parley_effect_handler *)(&master_variant_table_end + \
                                QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
-#ifndef __clang__
-extern void play_sound_effect(qmajik_sound_effect mode);
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
 
 /* Let every kind-0x408 record on the owner's effect chain run its
    handler over the running value, then add a 1..2 roll (3 minus a d2). */

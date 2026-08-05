@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "godcall.h"
 #include "qapi.h"
 #include "qconst.h"
 #include "deities.h"
@@ -89,21 +90,6 @@ static char sacrifice_low_value[] = "(a very low value...)";
 char deity_message_prefix[] = "the ";
 char deity_message_suffix[] = " is praying to ";
 
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
 
 #include "spawn.c"
 #include "evtick.c"

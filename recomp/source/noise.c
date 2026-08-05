@@ -3,21 +3,9 @@
 /* Random PC-speaker noise effect recovered from MAJIK.EXE. */
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
-#ifndef __clang__
-extern int rand(void);
-#endif
 #define NOISE_RANDOM() ((unsigned)rand())
 #else
-#ifndef __clang__
-extern unsigned rand(void);
-#endif
 #define NOISE_RANDOM() rand()
-#endif
-#ifndef __clang__
-extern void sound(qmajik_speaker_frequency frequency);
-#endif
-#ifndef __clang__
-extern void nosound(void);
 #endif
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern unsigned int near machine_pace;

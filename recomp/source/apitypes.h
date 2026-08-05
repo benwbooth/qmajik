@@ -9,6 +9,20 @@
 #include "deities.h"
 #include "poolmem.h"
 
+/* Clang receives full parameter checking.  Turbo C retains an
+   unspecified parameter list where a prototype could change the
+   recovered default-promotion and far-pointer calling sequence. */
+#ifdef __clang__
+#define QMAJIK_CALL_PARAMS(parameters) parameters
+#define QMAJIK_RECORD_DELTA_RETURN int
+#define QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT
+#else
+#define QMAJIK_CALL_PARAMS(parameters) ()
+#define QMAJIK_RECORD_DELTA_RETURN void
+#define QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT , 0
+#endif
+#define QMAJIK_ATTACH_EFFECT_RETURN qmajik_factory_effect_record far *
+
 /* Tags used by typed interfaces whose full private layouts remain
    in their owning implementation fragments. */
 struct change_actor;

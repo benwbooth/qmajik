@@ -27,39 +27,6 @@ extern char far shared_message_buffer[];
     (*(qmajik_item_kind far *) \
          (&item_definition_data + QMAJIK_DOOR_KIND_SIX_DATA_OFFSET))
 #define close_message_buffer shared_message_buffer
-#ifndef __clang__
-extern int play_sound_effect(qmajik_sound_effect effect);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind(void far *records, int kind);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int detach_and_free_object_run(void far *owner, void far *record);
-#endif
-#ifndef __clang__
-extern void far *prepend_contents_record(void far *owner, int kind, int strength, int magnitude, int tag, int handler);
-#endif
-#ifndef __clang__
-extern void far *make_record(int kind, int strength, int magnitude, int tag, int handler);
-#endif
-#ifndef __clang__
-extern int insert_node_after(void far *position, void far *record);
-#endif
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name(void far *item);
-#endif
-#ifndef __clang__
-extern int pace_after_effects(void far *actor);
-#endif
 #ifdef QMAJIK_COMMAND_DATA_OWNER
 #define missing_close_record_message ((char near *)&command_message_data + 877)
 #define close_message_prefix ((char near *)&command_message_data + 881)

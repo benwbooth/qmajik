@@ -2,12 +2,6 @@
 #include "actors.h"
 /* Related-record selection and application recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
 
 /* The eleven effect kinds stripped by the sweep below. */
 #ifdef QMAJIK_BESTIARY_DATA_OWNER

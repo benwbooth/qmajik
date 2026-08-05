@@ -4,9 +4,6 @@
 #include "display.h"
 /* Grid-line effect tracing and callback dispatch recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int __abs__(int operand);
-#endif
 
 typedef int (far *trace_handler)();
 
@@ -36,18 +33,6 @@ extern unsigned char video_class;
 #define trace_actor_table \
     (*(unsigned long far * near *)(&floor_list_table + 4U))
 
-#ifndef __clang__
-extern int position_is_in_view(int row, int column);
-#endif
-#ifndef __clang__
-extern int can_see_coordinate();
-#endif
-#ifndef __clang__
-extern void moveto(int x, int y);
-#endif
-#ifndef __clang__
-extern void draw_game_text();
-#endif
 
 /* Trace the effect line from *row/*column toward the target square:
    at every square reached, draw the glyph when the square is in view

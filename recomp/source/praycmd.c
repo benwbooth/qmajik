@@ -24,33 +24,6 @@ extern unsigned char item_definition_data;
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
-#ifndef __clang__
-extern unsigned int read_key_code(void);
-#endif
-#ifndef __clang__
-extern unsigned long notify_matching_items(
-    qmajik_actor far *actor, unsigned int primary_mask,
-    unsigned int secondary_mask);
-#endif
-#ifndef __clang__
-extern int unlink_actor_node(qmajik_actor far *actor,
-                             qmajik_item far *item);
-#endif
-#ifndef __clang__
-extern int run_tag_items(qmajik_item far *item,
-                                       int wanted_kind);
-#endif
-#ifndef __clang__
-extern int place_on_map(int row, int column,
-                            qmajik_item far *item);
-#endif
-#ifndef __clang__
-extern void far *remove_actor_record(qmajik_item far *item,
-                                     int announce_source);
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
 
 #ifndef QMAJIK_DEITY_DATA_OWNER
 static char odin_name[] = "Odin";

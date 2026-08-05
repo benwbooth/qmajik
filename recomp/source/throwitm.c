@@ -25,52 +25,6 @@ extern char far shared_message_buffer[];
          (&item_definition_data + ACTOR_THROW_KIND_VARIANTS_OFFSET))
 #define throwing_message_buffer shared_message_buffer
 
-#ifndef __clang__
-extern int __abs__(int operand);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner(void far *actor);
-#endif
-#ifndef __clang__
-extern int run_tag_items(void far *owner, int kind);
-#endif
-#ifndef __clang__
-extern int pace_after_effects(void far *actor);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind(void far *records, int kind);
-#endif
-#ifndef __clang__
-extern int unlink_actor_node(void far *actor, void far *item);
-#endif
-#ifndef __clang__
-extern void far *clone_object_record(void far *object);
-#endif
-#ifndef __clang__
-extern void unlink_node(qmajik_pool_record far *record);
-#endif
-#ifndef __clang__
-extern int free_record_chain(void far *record);
-#endif
-#ifndef __clang__
-extern int can_see_coordinate(void far *actor, int row, int column);
-#endif
-#ifndef __clang__
-extern int sprintf(char far *destination, char far *format, ...);
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name(void far *item);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int start_item_flight(void far *actor, void far *item,
-                             int row, int column);
-#endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER
 #define missing_throw_item_message ((char near *)&command_message_data + 2483)

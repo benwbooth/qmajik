@@ -18,18 +18,6 @@ extern char far shared_message_buffer[];
     (*(qmajik_display_runtime far *)                            \
           ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 #define message_buffer shared_message_buffer
-#ifndef __clang__
-extern void draw_image_run(int column, int count);
-#endif
-#ifndef __clang__
-extern void moveto(int x, int y);
-#endif
-#ifndef __clang__
-extern void sprintf(char far *destination, char far *format, ...);
-#endif
-#ifndef __clang__
-extern void draw_game_text(int color, char far *message);
-#endif
 
 #ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
 static char royal_city_text[] = "Royal City";

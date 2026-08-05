@@ -44,12 +44,6 @@ char craft_message_prefix[] = "adding";
 char craft_message_suffix[] = " to gem";
 char craft_bad_kind_message[] = "cannot weave this spell!";
 
-#ifndef __clang__
-extern void far *select_menu_list_record(char far *prompt, int silent);
-#endif
-#ifndef __clang__
-extern void far *select_ability_from_menu(char far *prompt, int silent);
-#endif
 
 /* Weave spells onto a gem held in hand: pick the gem (its kind's
    variant table must be the gem table, and it must not be woven
@@ -82,7 +76,8 @@ int craft_item_attachment(qmajik_actor far *actor,
     if (owner != 0) {
         if (craft_definition_groups[owner->item_class][owner->kind]
                 .variants == (qmajik_item_variant far *)craft_gem_variants) {
-            add_text_list_entry(owner, 0, 0);
+            add_text_list_entry(
+                owner, 0 QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT);
             tool = owner;
         }
     }
@@ -91,7 +86,8 @@ int craft_item_attachment(qmajik_actor far *actor,
     if (owner != 0) {
         if (craft_definition_groups[owner->item_class][owner->kind]
                 .variants == (qmajik_item_variant far *)craft_gem_variants) {
-            add_text_list_entry(owner, 0, 0);
+            add_text_list_entry(
+                owner, 0 QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT);
             tool = owner;
         }
     }
@@ -148,7 +144,8 @@ int craft_item_attachment(qmajik_actor far *actor,
         while (record != 0) {
             if ((record->kind & QMAJIK_MASTER_VARIANT_MARK) != 0 &&
                 craft_kind_types[record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK] != 0)
-                add_text_list_entry(record, 0, 0);
+                add_text_list_entry(
+                    record, 0 QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT);
             while ((record->flags & QMAJIK_RECORD_RUN_CONTINUES) != 0)
                 record = record->next;
             record = record->next;

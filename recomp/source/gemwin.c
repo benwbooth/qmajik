@@ -7,9 +7,6 @@ qmajik_item_kind far *item_class_kinds[1];
 qmajik_item_kind gem_chain_anchor_kind;
 qmajik_item_kind gem_chain_follower_kind;
 
-#ifndef __clang__
-extern void display_message(char far *message);
-#endif
 
 char gem_victory_message_one[] = "you have collected all the gems!";
 char gem_victory_message_two[] = "you are a winner!!!";

@@ -31,11 +31,13 @@ HEX_LITERAL = re.compile(r"\b0[xX][0-9a-fA-F]+[uUlL]*\b")
 # constants.  Their repeated definitions are the include-fragment equivalent
 # of compiler command-line selectors.
 SELECTOR_MACROS = {
+    "QMAJIK_FAR_STRING_IMPLEMENTATION",
     "QMAJIK_GAMESTATE_H",
     "QMAJIK_GAME_DATA_BASE",
     "QMAJIK_MOVE_TRANSLATION_UNIT",
     "QMAJIK_PART",
     "QMAJIK_SEGMENT",
+    "QMAJIK_TURBO_CALL_HEADER",
     "QMAJIK_TYPEDATA_EXTERNAL",
     "QMAJIK_TYPE_BYTES",
 }
@@ -330,7 +332,7 @@ def main():
         if len(set(re.findall(r"QMAJIK_[A-Z0-9_]+", record["body"])) &
                GAME_STATE_OFFSET_MARKERS) >= 1:
             reasons.append("offset-based game-state view")
-        if reasons and record["tag"] != "gameinit_data_prefix":
+        if reasons:
             partial_clones.append((record, sorted(set(reasons))))
     for record, reasons in partial_clones:
         errors.append(
@@ -379,6 +381,28 @@ def main():
                 name,
                 ", ".join("%s:%d" % item for item in locations),
             )
+        )
+
+    legacy_layout_sites = []
+    for path in paths:
+        for number, line in enumerate(
+            path.read_text(errors="replace").splitlines(), 1
+        ):
+            if "QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT" in line:
+                legacy_layout_sites.append((path.name, number))
+    if legacy_layout_sites:
+        errors.append(
+            "legacy conditional game-data layouts: " +
+            ", ".join("%s:%d" % item for item in legacy_layout_sites)
+        )
+
+    data_accessor_sites = macros.get("QMAJIK_GAME_DATA_ADDRESS", [])
+    if (len(data_accessor_sites) != 1 or
+            data_accessor_sites[0][0] != "gstate.h"):
+        errors.append(
+            "canonical game-data accessor owner changed: " +
+            (", ".join("%s:%d" % item for item in data_accessor_sites)
+             or "missing")
         )
 
     storage = collections.defaultdict(list)
@@ -430,6 +454,10 @@ def main():
     print("  repeated shared constant macros: %d" % len(repeated_constants))
     print("  intentional selector/guard macro names: %d" %
           (len(repeated_cross_file) - len(repeated_constants)))
+    print("  legacy conditional game-data layouts: %d" %
+          len(legacy_layout_sites))
+    print("  canonical game-data accessor definitions: %d" %
+          len(data_accessor_sites))
     print("  duplicate unconditional external storage names: %d" %
           len(duplicate_storage))
     print("  unnamed executable hexadecimal literals: %d" % len(unnamed_hex))

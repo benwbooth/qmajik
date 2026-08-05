@@ -31,6 +31,12 @@ prefix structure.  In particular, C fragments may not reproduce the
 intrusive `next`/`previous` header or any full or partial actor, item, effect,
 map-cell, or game-state layout.
 
+`gstate.h` also owns `game_initialization_data`, `gameinit_data_prefix`, and
+the sole `QMAJIK_GAME_DATA_ADDRESS(offset)` definition.  Every fragment uses
+that accessor directly.  The former
+`QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT` branches and their standalone
+fallback globals have been removed.
+
 Intentional same-size types
 ---------------------------
 
@@ -78,9 +84,11 @@ tools/audit_shared_definitions.py
 It rejects opaque address-derived filenames, duplicate structure tags,
 partial canonical layouts in C fragments, unreviewed equal-layout structures,
 cross-file shared constant macros, and duplicate unconditional external
-storage names.  It also rejects hexadecimal literals in human-authored C
-statements: bit masks must have names, while address notation belongs in
-comments and generated serialized payloads retain their documented exemption.
+storage names.  It requires one `gstate.h` owner for the shared game-data
+accessor and rejects the legacy conditional layout flag.  It also rejects
+hexadecimal literals in human-authored C statements: bit masks must have
+names, while address notation belongs in comments and generated serialized
+payloads retain their documented exemption.
 
 Then run the independent C89 parser and authoritative compiler/linker gates:
 

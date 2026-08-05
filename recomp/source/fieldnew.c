@@ -15,36 +15,7 @@ extern unsigned char floor_list_table;
     (*(qmajik_pool_record far * far * far *)&floor_list_table)
 #define field_creature_lists \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int detach_and_free_object_run();
-#endif
-#ifndef __clang__
-extern int can_see_coordinate();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#ifndef __clang__
-extern qmajik_pool_record far *allocate_generated_field(
-    int kind, int strength, int magnitude, int tag, int handler);
-#endif
-#ifndef __clang__
-extern void link_generated_fields(qmajik_pool_record far *record,
-                                  qmajik_pool_record far *following);
-#endif
-#endif
-#ifndef __clang__
-extern void add_node_chain_to_cell();
-#endif
-#ifndef __clang__
-extern void apply_pool_immersion();
 #endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT

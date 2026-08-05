@@ -10,19 +10,9 @@ struct direction_link {
     int spare; /* undetermined second word of a ring entry */
 };
 
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int dig_corridor(int row, int column, int direction,
-                             int distance);
-#endif
 #define direction_links \
     ((struct direction_link far *)(QMAJIK_GAME_DATA_BASE + 56U))
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
-#ifndef __clang__
-extern int drop_hoard();
-#endif
 
 /* Dig four corridors out of a point at right angles and drop a hoard
    there (the mapall TU's carve_radial_wedges_and_scatter). The reach is

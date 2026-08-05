@@ -26,26 +26,11 @@ enum calendar_rule {
 /* Keep the original near-data access while sharing one canonical layout. */
 #define calendar_state \
     (*(qmajik_game_state_record near *)QMAJIK_GAME_DATA_BASE)
-#ifndef __clang__
-extern int write_message_line(char far *text);
-#endif
-#ifndef __clang__
-extern int transform_random_actors(void);
-#endif
-#ifndef __clang__
-extern int wake_matching_actors(void);
-#endif
-#ifndef __clang__
-extern int put_matching_actors_to_sleep(void);
-#endif
 
 #define tell_time_state \
     (*(qmajik_game_state_record near *)QMAJIK_GAME_DATA_BASE)
 extern char far shared_message_buffer[];
 #define tell_time_buffer shared_message_buffer
-#ifndef __clang__
-extern void play_sound_effect(qmajik_sound_effect effect);
-#endif
 
 #endif
 

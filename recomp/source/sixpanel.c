@@ -7,33 +7,6 @@ extern unsigned char video_class;
 #define panel_char_height (*(int far *)(&video_class + 56U))
 #define panel_text_color (*(int far *)(&video_class + 44U))
 
-#ifndef __clang__
-extern int initialize_alternate_text_layout(void);
-#endif
-#ifndef __clang__
-extern void cleardevice(void);
-#endif
-#ifndef __clang__
-extern void draw_layered_viewport_border(void);
-#endif
-#ifndef __clang__
-extern void moveto(int x, int y);
-#endif
-#ifndef __clang__
-extern void draw_game_text(int color, char far *text);
-#endif
-#ifndef __clang__
-extern int read_key_code(void);
-#endif
-#ifndef __clang__
-extern void closegraph(void);
-#endif
-#ifndef __clang__
-extern void restorecrtmode(void);
-#endif
-#ifndef __clang__
-extern void exit(int mode);
-#endif
 
 #ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
 char panel_line_one[] = "QUICK MAJIK IS OVER";

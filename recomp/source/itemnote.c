@@ -8,19 +8,6 @@ extern unsigned char item_definition_data;
     ((qmajik_item_kind far * far *) \
          (&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #ifndef QMAJIK_MENU_TRANSLATION_UNIT
-#ifndef __clang__
-extern void clear_item_notification_context(void);
-#endif
-#ifndef __clang__
-extern void notify_item(qmajik_item far *item, void far *context);
-#endif
-#ifndef __clang__
-extern qmajik_item far *
-    finish_item_notifications(char far *message, int mode);
-#endif
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU

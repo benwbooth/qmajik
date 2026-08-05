@@ -4,23 +4,23 @@
 #include "apitypes.h"
 
 /* Canonical C89 declarations for graphics and text display. */
-int draw_game_text();
-int draw_game_text_at();
+int draw_game_text(int color, char far *text);
+int draw_game_text_at(int color, int x, int y, char far *text);
 int draw_layered_viewport_border();
 int draw_packed_glyph();
-int initialize_alternate_text_layout(void);
-int initialize_graph_backing_buffers(void);
-int initialize_graphics_resources(void);
-int initialize_graphics_text_layout(void);
-int load_packed_pictures(void);
+int initialize_alternate_text_layout QMAJIK_CALL_PARAMS((void));
+int initialize_graph_backing_buffers QMAJIK_CALL_PARAMS((void));
+int initialize_graphics_resources QMAJIK_CALL_PARAMS((void));
+int initialize_graphics_text_layout QMAJIK_CALL_PARAMS((void));
+int load_packed_pictures QMAJIK_CALL_PARAMS((void));
 int load_reaction_resource();
 int open_options_menu();
 int play_alternating_tones();
 int play_random_noise();
 int play_sound_effect();
 int play_tone_sweep();
-int run_modal_wait(void);
-int show_splash_art(int picture);
-int show_title_information(void);
+int run_modal_wait QMAJIK_CALL_PARAMS((void));
+int show_splash_art QMAJIK_CALL_PARAMS((int picture));
+int show_title_information QMAJIK_CALL_PARAMS((void));
 
 #endif

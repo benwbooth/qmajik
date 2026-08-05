@@ -36,15 +36,6 @@ extern unsigned char item_definition_data;
 #define undrawn_glyph_entry_fifteen \
     (*(qmajik_item_kind far *) \
          (&item_definition_data + QMAJIK_UNDRAWN_KIND_FIFTEEN_DATA_OFFSET))
-#ifndef __clang__
-extern int position_is_in_view();
-#endif
-#ifndef __clang__
-extern int blink_map_position();
-#endif
-#ifndef __clang__
-extern int draw_game_text_at();
-#endif
 
 /* Draw the first lying record on the square that carries an effect whose
    kind word has the top bit set (a master-variant effect), skipping the

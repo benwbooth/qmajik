@@ -9,9 +9,6 @@
                                    QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 /* The dungeon level at DGROUP+0x120 (flat 0x4_0690). */
 #define dungeon_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
-#ifndef __clang__
-extern void create_event_record();
-#endif
 
 /* Make sure the level's periodic kind-0x9b event is on the event
    queue, creating it with a period of 700 minus three per level when

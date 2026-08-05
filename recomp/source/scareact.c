@@ -10,37 +10,6 @@ enum directional_fear_rule {
     QMAJIK_FLEE_DIRECTION_FACES = 9,
     QMAJIK_FLEE_NO_MOVEMENT_DIRECTION = 5
 };
-#ifndef __clang__
-extern int apply_record_delta(qmajik_actor far *from,
-                              qmajik_actor far *to);
-#endif
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int set_record_state();
-#endif
-#ifndef __clang__
-extern void far *prepend_effect_record();
-#endif
-#ifndef __clang__
-extern long find_visible_actor();
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char scare_action_message[157];

@@ -8,18 +8,6 @@ typedef struct qmajik_map_cell radial_row[QMAJIK_MAP_COLUMNS];
 
 #define radial_map \
     (*(radial_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
-#ifndef __clang__
-extern int rand(void);
-#endif
-#ifndef __clang__
-extern int position_in_bounds(int row, int column);
-#endif
-#ifndef __clang__
-extern int reset_square();
-#endif
-#ifndef __clang__
-extern int set_square_kind();
-#endif
 
 /* Blast a circle around a point (MAJIK+0x083A2; the shims'
    blast_circle, the mapall TU's carve_disk_with_pillars). Two passes

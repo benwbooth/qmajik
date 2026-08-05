@@ -14,21 +14,6 @@ extern unsigned char master_variant_table_end;
 #define map_field_strength \
     (*(int far *)(&master_variant_table_end + \
                   QMAJIK_FIELD_STRENGTH_STATE_OFFSET))
-#ifndef __clang__
-extern int position_in_bounds();
-#endif
-#ifndef __clang__
-extern void far * make_record();
-#endif
-#ifndef __clang__
-extern int insert_node_after();
-#endif
-#ifndef __clang__
-extern int add_node_chain_to_cell();
-#endif
-#ifndef __clang__
-extern int create_event_record();
-#endif
 
 /* Raise a kind-0x429 field_record (tag 0x45e, handler 0x11) on an in-bounds
    square whose terrain is not kind 3 or 8, with a kind-0x47 position

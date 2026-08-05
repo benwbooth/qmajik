@@ -10,19 +10,6 @@ enum focused_actor_update_rule {
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 /* Maps onto populate_actors' argument slots: kind and variant pair up
    into its kind far-pointer parameter, count -1 takes the census path. */
-#ifndef __clang__
-extern void apply_update_values(int kind, int variant, int level,
-                                int count, int row, int column);
-#endif
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
 #endif
 
 /* Respawn-effect handler: stocks kind-2 creatures at the effect's

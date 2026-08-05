@@ -8,22 +8,7 @@ typedef qmajik_effect_record removal_record;
 /* Head of the creature chain at game state +0x13f (catalog section 11). */
 #define actor_list \
     (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
-#ifndef __clang__
-extern int remove_actor_from_cell();
-#endif
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int remove_creature_at();
 #endif
 
 #ifdef QMAJIK_BESTIARY_DATA_OWNER

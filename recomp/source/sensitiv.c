@@ -14,15 +14,6 @@ typedef qmajik_effect_record sensitivity_source;
 #define current_actor_record \
     (*(qmajik_game_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern unsigned char master_variant_table[];
-#ifndef __clang__
-extern void far *prepend_effect_record();
-#endif
-#ifndef __clang__
-extern int create_event_record();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 static char message_buffer[1092] = {0};

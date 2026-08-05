@@ -21,26 +21,7 @@ extern unsigned char floor_list_table;
 #define glyph_object_lists \
     (*(qmajik_item far * far * far *)&floor_list_table)
 
-#ifndef __clang__
-extern int position_in_bounds(int row, int column);
-#endif
-#ifndef __clang__
-extern int total_actor_effect(void far *actor, int requested_tag,
-                              int base_value);
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#ifndef __clang__
-extern void far *find_record_by_kind(void far *records, int kind);
-#endif
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int update_actor_rest(qmajik_actor far *actor);
 #endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER

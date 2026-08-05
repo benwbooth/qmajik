@@ -2,25 +2,6 @@
 #include "records.h"
 #include "gstate.h"
 /* Visible item light/darkness expiry message and dispatch recovered from MAJIK.EXE. */
-#ifndef __clang__
-extern int can_see_coordinate();
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name(qmajik_item far *item);
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern void run_leaving_handlers(qmajik_item far *item,
-                                 qmajik_effect_record far *effect);
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char visible_effect_message[64];

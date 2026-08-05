@@ -23,35 +23,6 @@ extern char far shared_message_buffer[];
 #define attack_hands(actor) \
     ((qmajik_equipped_hands far *)(actor)->equipment_slots)
 
-#ifndef __clang__
-extern int roll_dice_total(int base, int dice_count, int dice_faces);
-#endif
-#ifndef __clang__
-extern int find_visible_actor(int first_row, int first_column,
-                              int second_row, int second_column);
-#endif
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner(qmajik_actor far *actor);
-#endif
-#ifndef __clang__
-extern void write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern void set_record_state(qmajik_actor far *actor,
-                               int enabled);
-#endif
-#ifndef __clang__
-extern int pace_after_effects(qmajik_actor far *actor);
-#endif
 
 char attack_message_start[] = "you ";
 char attack_hit_message[] = "hit the ";

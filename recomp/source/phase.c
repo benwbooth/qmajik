@@ -9,9 +9,6 @@
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 /* Linker anchor for the byte-addressed display-runtime block. */
 extern unsigned char video_class;
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
 
 static char phase_message[] = "you phase away";
 

@@ -54,59 +54,12 @@ struct item_definition {
     int variant_tail;                  /* +0x1f: role not yet recovered */
 };
 
-#ifndef __clang__
-extern void far *attach_item_effect();
-#endif
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#ifndef __clang__
-extern qmajik_effect_record far *create_effect_record(
-    int kind, int strength, int magnitude, int tag, int handler);
-#endif
-#ifndef __clang__
-extern void link_effect_records(qmajik_effect_record far *primary_effect,
-                                qmajik_effect_record far *linked_effect);
-#endif
-#endif
-#ifndef __clang__
-extern int write_message_line();
 #endif
 extern unsigned char floor_list_table;
 /* The creature list table at 0x40ace (the anchor public sits at 0x40aca). */
 #define cell_creature_lists \
     (*(void far * far * far *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
-#ifndef __clang__
-extern int apply_poison_damage();
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern void far *prepend_effect_record();
-#endif
-#ifndef __clang__
-extern int create_event_record();
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern long find_visible_actor();
-#endif
-#ifndef __clang__
-extern int count_effect_amount();
-#endif
-#ifndef __clang__
-extern int roll_dice_total(int count, int sides, int bonus);
-#endif
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int play_sound_effect();
-#endif
-#ifndef __clang__
-extern void far *destroy_actor();
-#endif
 extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */

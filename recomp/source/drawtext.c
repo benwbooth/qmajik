@@ -2,28 +2,7 @@
 #include "gstate.h"
 /* Text and map-symbol drawing dispatcher recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int getx(void);
-#endif
-#ifndef __clang__
-extern int gety(void);
-#endif
-#ifndef __clang__
-extern void putimage(int x, int y, void far *bitmap, int mode);
-#endif
-#ifndef __clang__
-extern void setcolor(int color);
-#endif
-#ifndef __clang__
-extern void outtext(char far *text);
-#endif
-#ifndef __clang__
-extern void outtextxy(int x, int y, char far *text);
-#endif
 /* Keep the historical non-prototype call so the character is int-promoted. */
-#ifndef __clang__
-extern int draw_packed_glyph();
-#endif
 
 enum map_text_glyph {
     MAP_TEXT_RUBBLE_GLYPH = 250,

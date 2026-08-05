@@ -7,15 +7,6 @@
     detach_actor_from_cell((qmajik_actor far *)(object))
 #endif
 #ifndef QMAJIK_CELL_TRANSLATION_UNIT
-#ifndef __clang__
-extern void prepare_cell_object(void far *object);
-#endif
-#endif
-#ifndef __clang__
-extern int unlink_headed_node(void far *object);
-#endif
-#ifndef __clang__
-extern int release_creature_record(void far *object);
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_CELL

@@ -26,13 +26,13 @@ int apply_potion_to_held_item(qmajik_actor far *actor,
     clear_screen_entries();
     item = actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT];
     if (item != 0)
-        add_text_list_entry(item, 0);
+        add_text_list_entry(item, (char far *)0);
 
     item = actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT];
     if (item != 0 &&
         item != actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] &&
         item != actor->equipment_slots[QMAJIK_SHIELD_ARM_SLOT])
-        add_text_list_entry(item, 0);
+        add_text_list_entry(item, (char far *)0);
 
     if (drop_choice_count == 0) {
         write_message_line(drop_nothing_message);

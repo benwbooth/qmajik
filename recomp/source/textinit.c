@@ -30,30 +30,8 @@ enum text_layout_rule {
     TEXT_LAYOUT_WIDTH_SAMPLE_OFFSET = 2
 };
 
-#ifndef __clang__
-extern void setgraphmode(int mode);
-#endif
-#ifndef __clang__
-extern void settextjustify(int horizontal, int vertical);
-#endif
-#ifndef __clang__
-extern void settextstyle(int font, int direction, int size);
-#endif
-#ifndef __clang__
-extern void setusercharsize(int first_numerator, int first_denominator,
-                            int second_numerator, int second_denominator);
-#endif
-#ifndef __clang__
-extern int textheight(char far *text);
-#endif
-#ifndef __clang__
-extern int textwidth(char far *text);
-#endif
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 #else
-#ifndef __clang__
-extern void draw_layered_viewport_border(void);
-#endif
 #endif
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT

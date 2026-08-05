@@ -27,24 +27,6 @@ extern unsigned char item_definition_data;
 /* Per-class kind-table pointers (the class-table region at 0x4_4C67). */
 #define feeding_class_tables \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int play_sound_effect(qmajik_sound_effect mode);
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern int destroy_actor();
-#endif
-#ifndef __clang__
-extern void far *prepend_effect_record();
-#endif
 
 #ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define player_less_hungry ((char near *)&item_command_data + 179)

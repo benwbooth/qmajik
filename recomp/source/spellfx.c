@@ -19,28 +19,6 @@ extern unsigned char master_variant_table_end;
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define shared_spell_state shared_game_state
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#ifndef __clang__
-extern int handle_spoken_command(qmajik_actor far *actor,
-                                 char far *command);
-#endif
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int set_record_state();
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
-#ifndef __clang__
-extern void far *prepend_effect_record();
-#endif
-#ifndef __clang__
-extern int create_event_record();
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
 #endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT

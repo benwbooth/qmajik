@@ -12,18 +12,6 @@ extern unsigned char floor_list_table;
 /* The creature list table at 0x40ace (the anchor public sits at 0x40aca). */
 #define creature_lists \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int roll_dice_total(int count, int sides, int bonus);
-#endif
-#ifndef __clang__
-extern void far *destroy_actor();
-#endif
-#ifndef __clang__
-extern int apply_poison_damage();
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char object_missing_message[] = "sd1";

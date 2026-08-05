@@ -2,9 +2,6 @@
 #include "itemgen.h"
 /* Item-factory effect attachment helpers recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern qmajik_factory_effect_record far *allocate_pool_record(void);
-#endif
 
 /* Allocate and prepend one effect record in pool-header field order. */
 QMAJIK_ATTACH_EFFECT_RETURN attach_item_effect(

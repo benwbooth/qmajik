@@ -32,77 +32,12 @@ char far *death_phrases[DEATH_PHRASE_COUNT];
 extern char far shared_message_buffer[];
 #define death_message_buffer shared_message_buffer
 
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int play_sound_effect(qmajik_sound_effect effect);
-#endif
-#ifndef __clang__
-extern int read_key_code(void);
-#endif
-#ifndef __clang__
-extern void draw_six_line_panel(void);
-#endif
-#ifndef __clang__
-extern void draw_experience(qmajik_actor far *actor);
+#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 #endif
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#ifndef __clang__
-extern void refresh_death_actor(qmajik_actor far *actor);
-#endif
-#endif
-#ifndef __clang__
-extern char far *strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern char far *strcat(char far *destination, char far *source);
-#endif
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#ifndef __clang__
-extern char far *death_actor_name(qmajik_actor far *actor);
-#endif
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern long find_visible_actor();
-#endif
-#ifndef __clang__
-extern void detach_death_actor(qmajik_actor far *actor);
-#endif
-#ifndef __clang__
-extern void add_object_chain_to_cell(int row, int column, void far *object);
-#endif
-#ifndef __clang__
-extern int drop_hoard();
-#endif
-#ifndef __clang__
-extern void far *manufacture_item();
 #endif
 /* Fills the prepare_record slots: kind to +0x08, strength to +0x10,
    magnitude to +0x12, tag to +0x0e, handler to +0x0a. */
-#ifndef __clang__
-extern void attach_item_effect(void far *record, int kind,
-                                   int strength, int magnitude,
-                                   int tag, int handler);
-#endif
-#ifndef __clang__
-extern int place_on_map();
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern int release_name_slots();
-#endif
-#ifndef __clang__
-extern int remove_creature_at();
-#endif
 
 #ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define dead_player_message ((char near *)&bestiary_data + 17272)

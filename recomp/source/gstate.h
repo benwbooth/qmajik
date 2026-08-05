@@ -19,14 +19,25 @@ typedef union qmajik_glyph_echo {
     unsigned char bytes[QMAJIK_GLYPH_ECHO_BYTES];
 } qmajik_glyph_echo;
 
+/* The first initialized object in DGROUP owns the view dimensions and the
+   column half of the direction table. */
+typedef struct qmajik_game_initialization_data {
+    int chosen_rubble_glyph;
+    int view_width;
+    int view_height;
+    int direction_columns[QMAJIK_DIRECTION_TABLE_ENTRIES];
+} game_initialization_data;
+
 /*
  * The original DGROUP begins ten bytes before its first C data object.
  * Anchor ordinary C references to that real object, then recover the group
  * base with pointer arithmetic so Turbo C emits the original field offsets.
  */
-extern unsigned char gameinit_data_prefix;
+extern game_initialization_data gameinit_data_prefix;
 #define QMAJIK_GAME_DATA_BASE \
     ((unsigned char near *)&gameinit_data_prefix - 10U)
+#define QMAJIK_GAME_DATA_ADDRESS(offset) \
+    (QMAJIK_GAME_DATA_BASE + (offset))
 
 /*
  * Canonical byte-aligned view of the shared game-state prefix at DGROUP

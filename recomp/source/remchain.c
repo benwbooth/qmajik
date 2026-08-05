@@ -2,12 +2,9 @@
 #include "maptypes.h"
 #include "actors.h"
 #include "effects.h"
-#ifndef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #include "gstate.h"
-#endif
 /* Creature effect-chain removal and expiry repair recovered from MAJIK.EXE (MAJIK+0x6BF2). */
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define removal_hero \
     (*(qmajik_actor far * near *) \
          QMAJIK_GAME_DATA_ADDRESS(QMAJIK_HERO_POINTER_OFFSET))
@@ -17,11 +14,6 @@
 #define removal_screen_cells \
     (*(qmajik_display_row far * near *) \
          QMAJIK_GAME_DATA_ADDRESS(QMAJIK_TERRAIN_POINTER_OFFSET))
-#else
-#define removal_hero shared_game_state.hero
-#define removal_creature_list shared_game_state.creature_list
-#define removal_screen_cells shared_game_state.screen_cells
-#endif
 extern unsigned char master_variant_table_end;
 /* The master variant table at image 0x4CA50, 33 bytes an entry. */
 #define removal_definitions \
@@ -30,27 +22,9 @@ extern unsigned char master_variant_table_end;
           QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define REMOVAL_CLEAR_MASK(definition) \
     (*(unsigned char far *)&(definition)->clear_mask)
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *text);
-#endif
 #ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
 #define rebuild_removal_display mark_terrain_grid
 #else
-#ifndef __clang__
-extern void rebuild_removal_display(void);
-#endif
-#endif
-#ifndef __clang__
-extern void free_record_chain();
-#endif
-#ifndef __clang__
-extern int refresh_creature_panel();
 #endif
 
 enum effect_removal_storage_rule {
@@ -58,16 +32,11 @@ enum effect_removal_storage_rule {
     QMAJIK_REMOVAL_MESSAGE_BUFFER_BYTES = 157
 };
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define removal_message_prefix \
     ((char near *)QMAJIK_GAME_DATA_ADDRESS( \
          QMAJIK_REMOVAL_MESSAGE_PREFIX_ADDRESS))
 extern char far shared_message_buffer[];
 #define removal_message_buffer shared_message_buffer
-#else
-char removal_message_prefix[] = "you are no longer as ";
-char removal_message_buffer[QMAJIK_REMOVAL_MESSAGE_BUFFER_BYTES];
-#endif
 
 /* Remove a run of effect records linked by QMAJIK_RECORD_RUN_CONTINUES
    from a creature's chain and recycles it. When the creature is the

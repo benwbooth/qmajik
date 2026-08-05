@@ -2,12 +2,6 @@
 #include "items.h"
 /* Spellbook-page selection recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern void far *find_record_by_tag();
-#endif
-#ifndef __clang__
-extern int add_text_list_entry(void far *object, char far *suffix);
-#endif
 
 /* List the pages bound behind a spellbook: walk the items grouped after
    it (flags bit 0 continues the group) and list each whose effect chain

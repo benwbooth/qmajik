@@ -95,7 +95,7 @@ int effect_is_resisted();
 int effect_random();
 int ellipse_random_below();
 void farfree();
-void far * farmalloc();
+void far *farmalloc(unsigned long bytes);
 int fatal_error();
 int filelength();
 void finish_action_chain();
@@ -224,7 +224,7 @@ long atol();
 void exit();
 void far * malloc();
 int printf();
-int sprintf();
+int sprintf(char far *destination, const char far *format, ...);
 #endif
 
 #endif

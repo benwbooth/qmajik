@@ -1,13 +1,14 @@
+#define QMAJIK_TURBO_CALL_HEADER "cellcall.h"
 #include "qapi.h"
 #include "maptypes.h"
 #include "records.h"
 #include "qconst.h"
+#include "gstate.h"
 /* Square record-list removal and map invalidation recovered from
    MAJIK.EXE; umbrella for the historical map-cell translation unit. */
 
 /* Grid entry (8 bytes per map square, recomp/NAMING.md). */
 /* Screen/terrain grid cell: glyph plus change/seen bits. */
-extern unsigned char gameinit_data_prefix;
 static char cellrm_prefix[2] = {'b', 'd'};
 enum cell_removal_data_offset {
     CELL_REMOVAL_GRID_POINTER_OFFSET = 254,
@@ -29,9 +30,6 @@ enum cell_removal_data_offset {
     (*(qmajik_display_grid_row far * far *) \
         ((unsigned char far *)&gameinit_data_prefix + \
          CELL_REMOVAL_SCREEN_GRID_POINTER_OFFSET))
-#ifndef __clang__
-extern int free_record_chain();
-#endif
 #define release_chain_record free_record_chain
 
 /* Unlink a record (and the bit-1-grouped records after it) from its

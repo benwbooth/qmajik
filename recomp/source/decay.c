@@ -16,26 +16,8 @@ typedef qmajik_effect_record decaying_record;
  * +0x13b is read here.
  */
 
-#ifndef __clang__
-extern int random_below();
-#endif
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-#ifndef __clang__
-extern void far * find_record_by_kind();
-#endif
 #else
-#ifndef __clang__
-extern void far * find_record_by_kind();
-#endif
-#endif
-#ifndef __clang__
-extern int unlink_cell_link();
-#endif
-#ifndef __clang__
-extern int free_record_chain();
-#endif
-#ifndef __clang__
-extern int write_message_line();
 #endif
 
 /* "rda": a leftover debug marker shown if the position child is missing. */

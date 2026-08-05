@@ -7,15 +7,6 @@ enum restoration_rule {
     RESTORATION_BASE_POINTS = 1
 };
 
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char restore_first_message[] = "you are faster";

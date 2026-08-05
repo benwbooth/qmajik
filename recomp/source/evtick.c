@@ -111,48 +111,6 @@ extern char far *map_actor_heads;
 #define dungeon_level shared_game_state.dungeon_level
 #endif
 
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern void play_sound_effect(qmajik_sound_effect amount);
-#endif
-#ifndef __clang__
-extern void detach_and_free_effect(char far *actor, char far *record);
-#endif
-#ifndef __clang__
-extern char far *make_record(int kind, int zero, int subtype,
-                                    int zero2, int zero3);
-#endif
-#ifndef __clang__
-extern void execute_cell_position_callbacks(int x, int y,
-                                            char far *record);
-#endif
-#ifndef __clang__
-extern void resolve_strike_damage(char far *actor, char far *record);
-#endif
-#ifndef __clang__
-extern void free_record_chain(char far *record);
-#endif
-#ifndef __clang__
-extern void drop_hoard(int stat, int amount, int x, int y);
-#endif
-#ifndef __clang__
-extern char far *create_creature(int kind_index, int variant, int form,
-                                 int level);
-#endif
-#ifndef __clang__
-extern void find_open_position(int far *x, int far *y);
-#endif
-#ifndef __clang__
-extern void place_cell_payload(int x, int y, char far *actor);
-#endif
-#ifndef __clang__
-extern long find_visible_actor(int x1, int y1, int x2, int y2);
-#endif
-#ifndef __clang__
-extern void refresh_creature_panel(char far *actor);
-#endif
 extern char far shared_message_buffer[];
 #define event_output_buffer shared_message_buffer
 

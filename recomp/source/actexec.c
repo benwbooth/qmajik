@@ -30,28 +30,9 @@ int action_destination_column;
 /* The hero pointer at game-state +0x143 (catalog 11). */
 #define action_focus_actor \
     (*(qmajik_actor far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
-#ifndef __clang__
-extern int resolve_record_position();
-#endif
-#ifndef __clang__
-extern int total_actor_effect();
-#endif
-#ifndef __clang__
-extern int walk_visible_coordinate_line();
-#endif
 #ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
 #define apply_action_item apply_bounded_area
 #else
-#ifndef __clang__
-extern void apply_action_item(action_item far *item, int amount,
-                              int row, int column);
-#endif
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
 #endif
 
 /* Execute a selected action: resolve the target square, walk the

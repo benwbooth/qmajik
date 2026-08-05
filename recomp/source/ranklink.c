@@ -11,18 +11,6 @@ extern unsigned char master_variant_table_end;
 #define effect_variants \
     ((qmajik_action_definition far *) \
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int position_is_in_view(int row, int column);
-#endif
-#ifndef __clang__
-extern int place_map_glyph(unsigned char glyph, int row, int column);
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char rank_link_message[157];

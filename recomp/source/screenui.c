@@ -6,9 +6,6 @@
 #ifndef QMAJIK_SCREEN_COMMON
 #define QMAJIK_SCREEN_COMMON
 
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
 
 #endif
 
@@ -55,15 +52,6 @@ int clear_screen_entries(void)
 #endif
 #endif
 
-#ifndef __clang__
-extern void setgraphmode(int page);
-#endif
-#ifndef __clang__
-extern void draw_layered_viewport_border(void);
-#endif
-#ifndef __clang__
-extern void putimage(int x, int y, void far *image, int operation);
-#endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 enum screen_clear_rule {
@@ -106,21 +94,6 @@ int clear_screen_rows(int rows)
 #undef screen_display
 #endif
 
-#ifndef __clang__
-extern void process_stage_one(void far *context);
-#endif
-#ifndef __clang__
-extern void process_stage_two(void far *context);
-#endif
-#ifndef __clang__
-extern void process_stage_three(void far *context);
-#endif
-#ifndef __clang__
-extern void process_stage_four(void far *context);
-#endif
-#ifndef __clang__
-extern void process_stage_five(void far *context);
-#endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Run the five per-draw stages in order over one context. */

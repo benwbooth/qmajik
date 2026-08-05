@@ -2,18 +2,6 @@
 #include "actors.h"
 /* Positioned temporary-record creation recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int play_sound_effect(qmajik_sound_effect mode);
-#endif
-#ifndef __clang__
-extern void far *make_record();
-#endif
-#ifndef __clang__
-extern int apply_bounded_area();
-#endif
-#ifndef __clang__
-extern void free_record_chain(void far *record);
-#endif
 
 /* Broadcast a short-lived kind-0x8092 record (top bit set: the low bits
    index the master variant table) over a radius-12 area around the

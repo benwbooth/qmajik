@@ -14,9 +14,6 @@ extern unsigned char master_variant_table_end;
 #define effect_variants \
     ((qmajik_action_definition far *)(&master_variant_table_end - \
                                       QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
 
 /* Spawn one area record on a random open square of the visible screen:
    pick kind 0x803e (4 in 10), else 0x803d (6 in 10 of the rest), else

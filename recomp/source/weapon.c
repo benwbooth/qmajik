@@ -4,39 +4,6 @@
 
 extern char far shared_message_buffer[];
 #define weapon_message_buffer shared_message_buffer
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int play_sound_effect();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern char far * format_item_display_name();
-#endif
-#ifndef __clang__
-extern int unlink_inventory_node();
-#endif
-#ifndef __clang__
-extern long find_visible_actor();
-#endif
-#ifndef __clang__
-extern char far * describe_related_owner();
-#endif
-#ifndef __clang__
-extern int count_effect_amount();
-#endif
-#ifndef __clang__
-extern void far * destroy_actor();
-#endif
 
 static char focus_hit_message[] = "the acid burns you";
 static char focus_glance_message[] = "you are surrounded by acid";

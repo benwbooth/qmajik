@@ -24,10 +24,6 @@ extern unsigned char master_variant_table_end;
     detach_and_free_object_run((qmajik_pool_record far *)(owner),       \
                                (qmajik_effect_record far *)(chain_head))
 #else
-#ifndef __clang__
-extern void finish_action_chain(qmajik_effect_record far *owner,
-                                leaving_effect far *chain_head);
-#endif
 #endif
 
 /* Runs the tag-0x3ee (leaving) handler of every record in a departing

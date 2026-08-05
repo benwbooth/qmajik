@@ -21,48 +21,6 @@ typedef qmajik_actor interaction_actor;
  * is read here.
  */
 
-#ifndef __clang__
-extern void far * find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int random_below();
-#endif
-#ifndef __clang__
-extern int object_attempt_step();
-#endif
-#ifndef __clang__
-extern long find_visible_actor();
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern char far * describe_related_owner();
-#endif
-#ifndef __clang__
-extern int detach_and_free_effect();
-#endif
-#ifndef __clang__
-extern int resolve_actor_attack();
-#endif
-#ifndef __clang__
-extern int play_sound_effect();
-#endif
-#ifndef __clang__
-extern int melee_apply_hit_damage();
-#endif
-#ifndef __clang__
-extern int attack_speed_tier();
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
 
 #ifndef interaction_message_buffer
 extern char far shared_message_buffer[];

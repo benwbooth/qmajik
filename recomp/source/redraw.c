@@ -17,37 +17,6 @@ extern int far viewport_bottom;
 /* DGROUP+0x60: the one-character string a glyph is drawn through. */
 #define output_glyph (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + 96U))
 
-#ifndef __clang__
-extern void setgraphmode(int mode);
-#endif
-#ifndef __clang__
-extern void settextjustify(int horizontal, int vertical);
-#endif
-#ifndef __clang__
-extern void setusercharsize(int x_numerator, int x_denominator,
-                            int y_numerator, int y_denominator);
-#endif
-#ifndef __clang__
-extern void settextstyle(int font, int direction, int size);
-#endif
-#ifndef __clang__
-extern int moveto(int x, int y);
-#endif
-#ifndef __clang__
-extern void putimage(int x, int y, void far *image, int operation);
-#endif
-#ifndef __clang__
-extern void draw_dungeon_level_heading(void);
-#endif
-#ifndef __clang__
-extern void refresh_creature_panel(long packed_row_and_column);
-#endif
-#ifndef __clang__
-extern void redraw_map_viewport(int row, int column, int mode);
-#endif
-#ifndef __clang__
-extern int draw_game_text();
-#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define redraw_screen_cells \

@@ -14,24 +14,6 @@ enum tame_rule {
 
 extern char far shared_message_buffer[];
 #define tame_message_buffer shared_message_buffer
-#ifndef __clang__
-extern void read_text_input(char far *buffer);
-#endif
-#ifndef __clang__
-extern int atol(char far *buffer);
-#endif
-#ifndef __clang__
-extern void far *prepend_effect_record();
-#endif
-#ifndef __clang__
-extern void far *make_record();
-#endif
-#ifndef __clang__
-extern int insert_node_after();
-#endif
-#ifndef __clang__
-extern int create_event_record();
-#endif
 
 static char no_monster_message[] = "no monster";
 static char tame_self_message[] = "you can't tame yourself";

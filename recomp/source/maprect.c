@@ -2,18 +2,9 @@
 #include "gstate.h"
 /* Random corridor web for the corridor-only layout, recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
 /* carve_map_line is the Bresenham corridor digger (the mapall TU binds
    it to generate_terrain_path); the x names follow the grid's long
    axis, its row index. */
-#ifndef __clang__
-extern int carve_map_line(int x1, int y1, int x2, int y2, int kind);
-#endif
-#ifndef __clang__
-extern int normalize_map_state_six(void);
-#endif
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
 /* Dig level+10 corridors between random in-bounds points (no stop

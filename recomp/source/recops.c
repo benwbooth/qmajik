@@ -5,18 +5,10 @@
 
 typedef qmajik_actor positioned_record;
 
-#ifndef __clang__
-extern int direction_from_delta();
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_NAVIGATION
 /* Compute the compass direction from one record's square to another's;
    the result is discarded here. */
-#ifdef __clang__
-#define QMAJIK_RECORD_DELTA_RETURN int
-#else
-#define QMAJIK_RECORD_DELTA_RETURN void
-#endif
 QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
     positioned_record far *from, positioned_record far *to)
 {
@@ -29,7 +21,6 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
                          (unsigned)to->column - (unsigned)from->column);
 #endif
 }
-#undef QMAJIK_RECORD_DELTA_RETURN
 #endif
 
 /* A twenty-byte pool record seen as its ten words (catalog 1): word 4
@@ -39,9 +30,6 @@ struct allocated_words {
     int words[10];
 };
 
-#ifndef __clang__
-extern void far *allocate_pool_record();
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
@@ -73,9 +61,6 @@ int handler;
 
 typedef qmajik_actor targeted_record;
 
-#ifndef __clang__
-extern int total_actor_effect();
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_PARLEY
 /* A creature's stealth (image 0x34F95; catalog STEALTH): the stealth
@@ -94,14 +79,7 @@ int effective_seeing(targeted_record far *record)
 /* Contextual name for the canonical value-carrying effect. */
 typedef qmajik_effect_record value_record;
 
-#ifndef __clang__
-extern void far *attach_item_effect();
-#endif
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#ifndef __clang__
-extern void dispatch_item_action(void far *record, int item_offset,
-                                 int item_segment);
-#endif
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Attach an item-use action effect carrying the
    source record's magnitude. */
@@ -132,10 +110,6 @@ int dispatch_acting_item_success(int target_offset,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#ifndef __clang__
-extern void dispatch_item_action(void far *record, int item_offset,
-                                 int item_segment);
-#endif
 
 /* Same success-reporting dispatch, emitted in the item-effect segment. */
 int dispatch_acting_item_success_alt(int target_offset,
@@ -154,10 +128,6 @@ int dispatch_acting_item_success_alt(int target_offset,
 #define acting_creature \
     (*(void far * far *) \
         (QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
-#ifndef __clang__
-extern void dispatch_item_action(void far *record, int item_offset,
-                                 int item_segment);
-#endif
 /* The zero-returning sibling of the wrappers above. */
 int dispatch_acting_item_failure(int target_offset,
                                  int target_segment,
@@ -169,9 +139,6 @@ int dispatch_acting_item_failure(int target_offset,
 #undef acting_creature
 #endif
 
-#ifndef __clang__
-extern void far * prepend_effect_record();
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_COMBAT
 enum guarded_effect_rule {

@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "dspcall.h"
 #include "qconst.h"
 /* Display initialization, text, graphics buffers, and glyphs (C3625). */
 

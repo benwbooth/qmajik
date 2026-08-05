@@ -2,9 +2,6 @@
 #include "gstate.h"
 /* Randomized terrain path generation recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int __abs__(int operand);
-#endif
 
 /*
  * Partial view of the game-state block at DGROUP 0x40570 (see
@@ -12,24 +9,6 @@ extern int __abs__(int operand);
  * direction 9 reads the tenth word just past each.
  */
 
-#ifndef __clang__
-extern int position_in_bounds(int row, int column);
-#endif
-#ifndef __clang__
-extern int pathgen_random(int limit);
-#endif
-#ifndef __clang__
-extern int map_has_opposite_open_neighbors(int row, int column);
-#endif
-#ifndef __clang__
-extern int place_door();
-#endif
-#ifndef __clang__
-extern int mark_square();
-#endif
-#ifndef __clang__
-extern int reset_square();
-#endif
 
 /* Dig a corridor from start to target, stepping one square at a time
    along the longer remaining axis (the mapall TU's

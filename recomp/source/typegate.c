@@ -21,10 +21,6 @@ extern struct type_definition far master_variant_table[];
 #ifdef QMAJIK_TAME_TYPE_TRANSLATION_UNIT
 #define apply_type_matched_effect tame_monster
 #else
-#ifndef __clang__
-extern void apply_type_matched_effect(qmajik_actor far *actor,
-                                      qmajik_effect_record far *effect);
-#endif
 #endif
 
 /* Master-table gate: the effect's kind word names a variant entry;

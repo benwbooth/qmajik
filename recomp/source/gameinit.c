@@ -1,11 +1,12 @@
+#define QMAJIK_TURBO_CALL_HEADER "gicall.h"
 #include "qapi.h"
 #include "qconst.h"
 #include "maptypes.h"
 #include "events.h"
 #include "poolmem.h"
+#include "gstate.h"
 /* Whole-game storage and subsystem initialization recovered from MAJIK.EXE. */
 
-#define QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT 1
 
 /*
  * Initialized globals at offsets 10..35 of the original D40570 data group.
@@ -13,15 +14,6 @@
  * order: the chosen rubble glyph and the view dimensions are followed by
  * the column-direction table (the row table opens movement_and_startup_data).
  */
-struct gameinit_data_prefix {
-    int chosen_rubble_glyph;     /* 0x4057A: the default rubble glyph */
-    int view_width;              /* 0x4057C: columns the view shows */
-    int view_height;             /* 0x4057E: rows the view shows */
-    int direction_columns[QMAJIK_DIRECTION_TABLE_ENTRIES];   /* 0x40580: per-direction column steps */
-};
-
-typedef struct gameinit_data_prefix game_initialization_data;
-
 game_initialization_data gameinit_data_prefix = {
     QMAJIK_RUBBLE_GLYPH,
     QMAJIK_VIEW_COLUMNS,
@@ -29,14 +21,7 @@ game_initialization_data gameinit_data_prefix = {
     {0, 1, 1, 1, 0, 0, 0, -1, -1, -1}
 };
 
-#define QMAJIK_GAMESTATE_H
-#define QMAJIK_GAME_DATA_BASE \
-    ((unsigned char near *)&gameinit_data_prefix - QMAJIK_DGROUP_PREFIX_BYTES)
-
 #include "INITDATA.C"
-#define QMAJIK_GAME_DATA_ADDRESS(offset) \
-    ((unsigned char near *)&movement_and_startup_data + (offset) - \
-     QMAJIK_INITIAL_DIRECTION_DATA_OFFSET)
 
 /* Historical external names recovered from the linked call/data targets;
    the fragment manifests still reference them, so the aliases stay. */
@@ -97,68 +82,7 @@ extern unsigned char video_class;
 #define gameinit_item_names \
     (*(gameinit_item_name_storage far *) \
           ((unsigned char far *)&item_definition_data - QMAJIK_DGROUP_PREFIX_BYTES))
-#ifndef __clang__
-extern void far *allocate_game_storage(unsigned long bytes);
-#endif
-#ifndef __clang__
-extern void gameinit_out_of_memory();
-#endif
-#ifndef __clang__
-extern int initialize_game_buffer();
-#endif
-#ifndef __clang__
-extern void initialize_graphics_runtime();
-#endif
-#ifndef __clang__
-extern int initialize_terminal_state();
-#endif
-#ifndef __clang__
-extern int initialize_world_tables();
-#endif
-#ifndef __clang__
-extern int query_runtime_mode();
-#endif
-#ifndef __clang__
-extern int apply_runtime_mode();
-#endif
-#ifndef __clang__
-extern int initialize_local_runtime();
-#endif
-#ifndef __clang__
-extern int initialize_terminal_resources();
-#endif
-#ifndef __clang__
-extern int initialize_terminal_devices();
-#endif
-#ifndef __clang__
-extern int query_option_state();
-#endif
-#ifndef __clang__
-extern int apply_option_state();
-#endif
-#ifndef __clang__
-extern int initialize_external_world();
-#endif
-#ifndef __clang__
-extern int configure_world_mode();
-#endif
-#ifndef __clang__
-extern int configure_initial_level();
-#endif
-#ifndef __clang__
-extern int create_initial_world();
-#endif
-#ifndef __clang__
-extern int process_world_level();
-#endif
-#ifndef __clang__
-extern int update_world_level();
-#endif
-#ifndef __clang__
-extern int finish_world_level();
-#endif
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define gameinit_view_columns (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_VIEW_COLUMNS_OFFSET))
 #define gameinit_view_rows (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_VIEW_ROWS_OFFSET))
 #define gameinit_map_showing (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_MAP_SHOWING_OFFSET))
@@ -176,25 +100,6 @@ extern int finish_world_level();
 #define gameinit_terrain (*(qmajik_display_row far * near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_TERRAIN_POINTER_OFFSET))
 #define gameinit_creature_list (*(long near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_CREATURE_LIST_OFFSET))
 #define gameinit_hero (*(long near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_HERO_POINTER_OFFSET))
-#else
-int gameinit_view_columns;        /* 0x4057C */
-int gameinit_view_rows;           /* 0x4057E */
-int gameinit_map_showing;         /* 0x405DC: zero while the view is off screen */
-int gameinit_spare_event_count;   /* 0x4066E */
-qmajik_map_row far *gameinit_grid;      /* 0x40678: the 100x50 grid */
-int gameinit_scroll_margin;       /* 0x4068C: view edge margin */
-int gameinit_game_clock;          /* 0x4068E: the turn counter */
-int gameinit_dungeon_level;       /* 0x40690: fixed 75 */
-int gameinit_spare_event_offset;  /* 0x40693: spare-event list head, low word */
-int gameinit_spare_event_segment; /* 0x40695: spare-event list head, high word */
-int gameinit_reserved_startup_word; /* 0x40697: cleared once; no reader recovered */
-long gameinit_event_queue;        /* 0x406A1 */
-long gameinit_active_actor;       /* 0x406A5 */
-int gameinit_message_line;        /* 0x406A9 */
-qmajik_display_row far *gameinit_terrain;  /* 0x406AB */
-long gameinit_creature_list;      /* 0x406AF: live-creature list head */
-long gameinit_hero;               /* 0x406B3 */
-#endif
 
 /* Program entry: allocates the grid, the terrain grid, the three list
    tables, and the kind name slots; clears every pool counter and list
@@ -338,104 +243,48 @@ void main(void)
 }
 
 /* ---- level setup and initialization wrappers in the historical segment ---- */
-#undef QMAJIK_GAME_DATA_ADDRESS
 #undef QMAJIK_SEGMENT
 #undef QMAJIK_PART
 
 /* Contiguous standard-frame initialization modules. */
 
-#define QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT 1
 unsigned char level_message_data_prefix = 0;
-#define QMAJIK_GAME_DATA_ADDRESS(offset) \
-    ((unsigned char near *)deep_dungeon_message + (offset) - \
-     QMAJIK_LEVEL_MESSAGE_DATA_OFFSET)
 
 #include "levelini.c"
 #include "initfar.c"
 unsigned char out_of_memory_message_prefix = 'n';
 
 /* ---- phase, direction, and perception modules ---- */
-#undef QMAJIK_GAME_DATA_ADDRESS
 #undef QMAJIK_SEGMENT
 #undef QMAJIK_PART
 
 /* First contiguous default-frame initialization-module run. */
 
-#define QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT 1
 #include "INITTEXT.C"
-#define QMAJIK_GAME_DATA_ADDRESS(offset) \
-    ((unsigned char near *)&startup_message_data + (offset) - \
-     QMAJIK_LIST_TABLE_DATA_OFFSET)
 
 #include "phasetur.c"
 #include "dirall.c"
 #include "actsee.c"
 
 /* ---- terrain-grid clearing leaf ---- */
-#undef QMAJIK_GAME_DATA_ADDRESS
 #undef QMAJIK_SEGMENT
 #undef QMAJIK_PART
 
-#define QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT 1
 unsigned char terrain_leaf_data_prefix[2] = {0, 'p'};
-#define QMAJIK_GAME_DATA_ADDRESS(offset) \
-    ((unsigned char near *)terrain_leaf_data_prefix + (offset) - \
-     QMAJIK_MAP_LEAF_DATA_OFFSET)
 
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_GAME_INITIALIZATION
 #define QMAJIK_PART QMAJIK_PART_PRIMARY
 #include "mapleaf.c"
 
 /* ---- view, list, and event-queue modules ---- */
-#undef QMAJIK_GAME_DATA_ADDRESS
 #undef QMAJIK_SEGMENT
 #undef QMAJIK_PART
 
 /* Middle contiguous default-frame initialization-module run. */
 
-#define QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT 1
 unsigned char view_and_list_data_prefix[2] = {'e', '1'};
-#define QMAJIK_GAME_DATA_ADDRESS(offset) \
-    ((unsigned char near *)view_and_list_data_prefix + (offset) - \
-     QMAJIK_VIEW_AND_LIST_DATA_OFFSET)
 
 struct list_record;
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern qmajik_effect_record far *prepend_effect_record();
-#endif
-#ifndef __clang__
-extern qmajik_event_record far *allocate_event_record();
-#endif
-#ifndef __clang__
-extern int enqueue_event();
-#endif
-#ifndef __clang__
-extern int record_is_in_view(qmajik_actor far *record);
-#endif
-#ifndef __clang__
-extern int far draw_game_text(int mode, char far *text);
-#endif
-#ifndef __clang__
-extern void far moveto();
-#endif
-#ifndef __clang__
-extern void far putimage();
-#endif
-#ifndef __clang__
-extern int draw_layered_viewport_border();
-#endif
-#ifndef __clang__
-extern int refresh_creature_panel();
-#endif
-#ifndef __clang__
-extern int object_attempt_step();
-#endif
-#ifndef __clang__
-extern int redraw_map_viewport();
-#endif
 
 #define QMAJIK_CANONICAL_EVENT_DECLS 1
 
@@ -454,17 +303,12 @@ extern int redraw_map_viewport();
 #include "evalloc.c"
 
 /* ---- event removal, chain maintenance, and dispatch modules ---- */
-#undef QMAJIK_GAME_DATA_ADDRESS
 #undef QMAJIK_SEGMENT
 #undef QMAJIK_PART
 
 /* Original wide-link, removal, and deferred-event translation unit. */
 
-#define QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT 1
 unsigned char event_chain_data_prefix[2] = {0, 0};
-#define QMAJIK_GAME_DATA_ADDRESS(offset) \
-    ((unsigned char near *)event_chain_data_prefix + (offset) - \
-     QMAJIK_EVENT_CHAIN_DATA_OFFSET)
 
 #define QMAJIK_CHAIN_TRANSLATION_UNIT
 #include "eventrm.c"
@@ -479,7 +323,6 @@ unsigned char event_chain_data_prefix[2] = {0, 0};
 #include "eventdsp.c"
 
 /* ---- input and creature-walk modules ---- */
-#undef QMAJIK_GAME_DATA_ADDRESS
 #undef QMAJIK_SEGMENT
 #undef QMAJIK_PART
 

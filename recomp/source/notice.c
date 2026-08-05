@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "actors.h"
 #include "maptypes.h"
+#include "gstate.h"
 /* Creature noticing-the-hero check recovered from MAJIK.EXE (MAJIK+0x4C8B). */
 
 enum actor_awareness_data_offset {
@@ -44,17 +45,12 @@ struct notice_row {
     qmajik_index_cell cells[QMAJIK_MAP_COLUMNS];
 };
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define notice_hero \
     (*(notice_actor far * near *) \
          QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_HERO_POINTER_OFFSET))
 #define notice_map \
     (*(struct notice_row far * near *) \
          QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_MAP_POINTER_OFFSET))
-#else
-notice_actor far *notice_hero;
-struct notice_row far *notice_map;
-#endif
 extern unsigned char floor_list_table;
 /* The record-list table at image 0x40AD2, one far pointer a slot. */
 #define notice_field_groups \
@@ -63,33 +59,7 @@ extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
 #define notice_message shared_message_buffer
 
-#ifndef __clang__
-extern int random_below(int upper);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern void set_record_state(notice_actor far *actor, int state);
-#endif
-#ifndef __clang__
-extern qmajik_actor far *find_visible_actor(
-    int first_row, int first_column, int second_row, int second_column);
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner(notice_actor far *actor);
-#endif
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define notice_muffled_message \
     ((char near *) \
          QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_MUFFLED_TEXT_OFFSET))
@@ -102,12 +72,6 @@ extern int write_message_line(char far *message);
 #define notice_target_suffix \
     ((char near *) \
          QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_TARGET_SUFFIX_OFFSET))
-#else
-char notice_muffled_message[] = "it cannot hear your feet";
-char notice_awoke_message[] = "your footsteps awoke the monster";
-char notice_target_prefix[] = "the ";
-char notice_target_suffix[] = " sees you.";
-#endif
 
 /* Does this creature notice the hero (MAJIK+0x4C8B)? The hero must be
    inside the creature's hearing radius (level/2 + 10). A sleeping

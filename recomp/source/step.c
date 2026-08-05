@@ -38,72 +38,6 @@ extern unsigned char item_definition_data;
 #define digging_tool_kind \
     (*(qmajik_item_kind far *)(&item_definition_data + STEP_DIGGING_TOOL_OFFSET))
 
-#ifndef __clang__
-extern int move_actor_direction();
-#endif
-#ifndef __clang__
-extern int actor_weight();
-#endif
-#ifndef __clang__
-extern int total_actor_effect();
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern long find_visible_actor(int first_row, int first_column,
-                               int second_row, int second_column);
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
-#ifndef __clang__
-extern int scan_actor_cell_objects(qmajik_actor far *object);
-#endif
-#ifndef __clang__
-extern int random_below(int maximum);
-#endif
-#ifndef __clang__
-extern void set_record_state(qmajik_actor far *object, int state);
-#endif
-#ifndef __clang__
-extern int resolve_actor_attack(qmajik_actor far *attacker,
-                                qmajik_actor far *defender);
-#endif
-#ifndef __clang__
-extern int play_sound_effect();
-#endif
-#ifndef __clang__
-extern void melee_apply_hit_damage(qmajik_actor far *attacker,
-                            qmajik_actor far *defender);
-#endif
-#ifndef __clang__
-extern int attack_speed_tier(qmajik_actor far *object);
-#endif
-#ifndef __clang__
-extern int cell_accepts_object(int row, int column);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int detach_actor_from_cell();
-#endif
-#ifndef __clang__
-extern int add_actor_to_cell();
-#endif
-#ifndef __clang__
-extern int inspect_current_cell();
-#endif
-#ifndef __clang__
-extern void trigger_cell_transition(long mode, int row, int column);
-#endif
-#ifndef __clang__
-extern void show_wall_collision_message(qmajik_actor far *object, long mode);
-#endif
-#ifndef __clang__
-extern int any_effect_handles();
-#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define collapse_focus_message ((char near *)&menu_display_data + 5158)
@@ -137,8 +71,9 @@ char dig_tired_message[] = "digging is a tiring task, don't you think?";
    digging variant), rolled against the strength-effect total; an open square
    moves the creature. Walled and wall terrain block; a wall-passage effect
    passes walled terrain. Answers 1 when the turn was spent. */
-int object_attempt_step(qmajik_actor far *object,
-                        unsigned char direction)
+int object_attempt_step(object, direction)
+qmajik_actor far *object;
+unsigned char direction;
 {
     int old_column;
     int old_row;

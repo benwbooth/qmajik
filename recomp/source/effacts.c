@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "efxcall.h"
 #include "qconst.h"
 /* Targeted effect and commanded-creature actions (segment C254C). */
 

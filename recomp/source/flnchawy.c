@@ -2,27 +2,6 @@
 #include "gstate.h"
 /* Actor splash reaction recovered from MAJIK.EXE. */
 
-#ifndef __clang__
-extern int play_sound_effect();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int strcpy();
-#endif
-#ifndef __clang__
-extern int strcat();
-#endif
-#ifndef __clang__
-extern char far *describe_related_owner();
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern void apply_pool_immersion();
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char flinch_message_buffer[157];

@@ -1,17 +1,13 @@
 #include "qapi.h"
 #include "qconst.h"
+#include "gstate.h"
 /* Direction index from a row/column delta, recovered from MAJIK.EXE (MAJIK+0x4B4D). */
 
 int __abs__(int operand);
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 /* The per-direction step tables at image 0x40580 / 0x40594. */
 #define direction_columns (*(int near (*)[10])QMAJIK_GAME_DATA_ADDRESS(16))
 #define direction_rows (*(int near (*)[10])QMAJIK_GAME_DATA_ADDRESS(36))
-#else
-int direction_columns[QMAJIK_DIRECTION_TABLE_ENTRIES];
-int direction_rows[QMAJIK_DIRECTION_TABLE_ENTRIES];
-#endif
 
 /* Returns the keypad-style direction (1..9, never 5) whose row and
    column steps match the delta's signs, or 0 when none does. The scan

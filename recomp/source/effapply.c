@@ -11,9 +11,6 @@ extern char far shared_message_buffer[];
 #define effect_definitions \
     ((qmajik_action_definition far *)(&master_variant_table_end - \
                                       QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
-#ifndef __clang__
-extern int effect_random(int limit);
-#endif
 
 #ifndef effect_no_longer
 char effect_no_longer[] = "you are no longer as ";

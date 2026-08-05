@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "actcall.h"
 #include "qconst.h"
 /* Actor lifecycle and relationship systems (segment C0F48). */
 

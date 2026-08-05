@@ -11,9 +11,6 @@ extern unsigned char item_definition_data;
    variants pointer (+0x05, catalog 7) is this address is a spellbook. */
 #define special_definition \
     (*(char far *)(&item_definition_data + 10374U))
-#ifndef __clang__
-extern int add_text_list_entry(void far *object, char far *suffix);
-#endif
 
 /* List every plain (variant 0) spellbook in the holder's pack: an item
    qualifies when its 11-byte kind entry carries the spellbook variant

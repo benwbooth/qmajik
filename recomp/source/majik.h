@@ -19,14 +19,4 @@ extern int step_down;                    /* a square's pixel step down */
 extern void far *wipe_image;             /* image drawn to blank a square */
 extern char parked_glyph;                /* one-character glyph string (0x405D0) */
 
-#ifndef __clang__
-int hero_stealth(qmajik_actor far *who);
-int noticing_roll(int row, int column);
-int glyph_at(int row, int column);
-int within_view(int row, int column);
-void draw_clipped_image(int x, int y, void far *image, int operation);
-void draw_map_square_at(int colour, int x, int y, char far *text);
-int sight_blocked_at(int row, int column);
-#endif
-
 #endif

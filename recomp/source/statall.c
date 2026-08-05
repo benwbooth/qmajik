@@ -1,3 +1,4 @@
+#define QMAJIK_TURBO_CALL_HEADER "stacall.h"
 #include "qapi.h"
 #include "qconst.h"
 /* Original actor-status and map-effect translation unit. */
@@ -404,52 +405,6 @@
 /* Contiguous default-frame modules at the end of C21B3. */
 
 extern unsigned char video_class;
-#ifndef __clang__
-extern int play_sound_effect();
-#endif
-#ifndef __clang__
-extern void detach_actor_from_cell();
-#endif
-#ifndef __clang__
-extern void moveto();
-#endif
-#ifndef __clang__
-extern int map_cell_glyph();
-#endif
-#ifndef __clang__
-extern int position_is_in_view();
-#endif
-#ifndef __clang__
-extern void putimage();
-#endif
-#ifndef __clang__
-extern void draw_game_text();
-#endif
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int abs();
-#endif
-#ifndef __clang__
-extern int position_in_bounds();
-#endif
-#ifndef __clang__
-extern int cell_accepts_object();
-#endif
-#ifndef __clang__
-extern void place_cell_payload();
-#endif
-#ifndef __clang__
-extern int record_is_in_view();
-#endif
-#ifndef __clang__
-extern int adjust_scrolling_view(int row, int column, int direction, int mode,
-                                 unsigned char glyph);
-#endif
-#ifndef __clang__
-extern int refresh_actor_view_edges();
-#endif
 
 #include "relact.c"
 #undef QMAJIK_PART

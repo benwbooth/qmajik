@@ -12,42 +12,9 @@ extern unsigned char floor_list_table;
     (*(status_action_actor far * far * far *) \
           (&floor_list_table + 4U))
 
-#ifndef __clang__
-extern int pick_map_target(status_action_actor far *actor,
-                           unsigned int far *row,
-                           unsigned int far *column);
-#endif
-#ifndef __clang__
-extern void far *find_visible_actor(int start_row, int start_column,
-                                    int target_row, int target_column);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int initialize_alternate_text_layout(void);
+#ifndef QMAJIK_STATUS_VIEW_TRANSLATION_UNIT
 #endif
 #ifndef QMAJIK_STATUS_VIEW_TRANSLATION_UNIT
-#ifndef __clang__
-extern int draw_monster_status_screen(status_action_actor far *actor);
-#endif
-#endif
-#ifndef __clang__
-extern int initialize_graphics_text_layout(void);
-#endif
-#ifndef __clang__
-extern int redraw_map_viewport(int row, int column, int mode);
-#endif
-#ifndef QMAJIK_STATUS_VIEW_TRANSLATION_UNIT
-#ifndef __clang__
-extern int refresh_creature_panel(status_action_actor far *actor);
-#endif
-#endif
-#ifndef __clang__
-extern int draw_dungeon_level_heading(void);
 #endif
 
 #ifndef QMAJIK_STATUS_VIEW_DATA_OWNER

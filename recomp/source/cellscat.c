@@ -6,18 +6,6 @@
    recomp/NAMING.md): the blast uses the step tables, the grid pointer
    and the dungeon level. */
 
-#ifndef __clang__
-extern int __abs__(int operand);
-#endif
-#ifndef __clang__
-extern int random_scatter_below(int limit);
-#endif
-#ifndef __clang__
-extern int position_in_bounds(int row, int column);
-#endif
-#ifndef __clang__
-extern int reset_square();
-#endif
 
 /* Blast the squares around a point (MAJIK+0x08DE5; the shims'
    blast_around, the mapall TU's carve_spoke_room). The shape is rolled:

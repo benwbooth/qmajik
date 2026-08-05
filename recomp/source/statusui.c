@@ -52,22 +52,7 @@ typedef struct file_record {
     short token;
 } FILE;
 
-#ifdef __clang__
 #include "fileapi.h"
-#endif
-
-#ifndef __clang__
-extern FILE far *fopen(char far *path, char far *mode);
-#endif
-#ifndef __clang__
-extern int _fgetc(FILE far *file);
-#endif
-#ifndef __clang__
-extern int fgetc(FILE far *file);
-#endif
-#ifndef __clang__
-extern int fclose(FILE far *file);
-#endif
 
 /* Display setup block view (video_class - 0x971 = 0x5_1940, catalog 12). */
 struct display_constants_record {
@@ -99,46 +84,6 @@ extern char far shared_message_buffer[];
 #define text_input_state \
     (*(struct text_input_state_record far *)&map_runtime_data)
 #define message_buffer shared_message_buffer
-#ifndef __clang__
-extern void draw_image_run(int column, int count);
-#endif
-#ifndef __clang__
-extern void moveto(int x, int y);
-#endif
-#ifndef __clang__
-extern void sprintf(char far *destination, char far *format, ...);
-#endif
-#ifndef __clang__
-extern void draw_game_text(int color, char far *message);
-#endif
-#ifndef __clang__
-extern int total_actor_effect(qmajik_actor far *actor,
-                              int effect_kind, int base);
-#endif
-#ifndef __clang__
-extern int gety(void);
-#endif
-#ifndef __clang__
-extern int getx(void);
-#endif
-#ifndef __clang__
-extern int read_key_code(void);
-#endif
-#ifndef __clang__
-extern void draw_game_text_at(int color, int x, int y, char far *text);
-#endif
-#ifndef __clang__
-extern void putimage(int x, int y, void far *saved, int zero);
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int parse_number(unsigned char far *text);
-#endif
-#ifndef __clang__
-extern int decode_rumor(char far *text);
-#endif
 
 #ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
 char rumor_buffer[STATUS_RUMOR_BUFFER_BYTES] = {0};

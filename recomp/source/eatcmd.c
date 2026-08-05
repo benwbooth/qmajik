@@ -10,46 +10,11 @@ extern char far *action_blocked_message;
 extern unsigned char far menu_display_data;
 #define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 #define message_buffer shared_message_buffer
-#ifndef __clang__
-extern int clear_screen_entries(void);
-#endif
-#ifndef __clang__
-extern qmajik_item far *notify_matching_items(
-    qmajik_actor far *actor, unsigned int primary_mask,
-    unsigned int secondary_mask);
+#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
 #endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#ifndef __clang__
-extern void far *find_record_by_kind(void far *records, int kind);
-#endif
-#endif
-#ifndef __clang__
-extern int unlink_actor_node(void far *actor, void far *item);
-#endif
-#ifndef __clang__
-extern int any_effect_handles(void far *records, int kind, void far *owner);
 #endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#ifndef __clang__
-extern int strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern int strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern char far *format_item_display_name(void far *item);
-#endif
-#endif
-#ifndef __clang__
-extern int write_message_line(char far *message);
-#endif
-#ifndef __clang__
-extern int release_item_chain(qmajik_item far *item);
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#ifndef __clang__
-extern int pace_after_effects(void far *actor);
-#endif
 #endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER

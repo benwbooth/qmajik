@@ -11,17 +11,6 @@ enum curse_construction_rule {
 };
 
 /* Created-record view up to the flags word the event pump reads. */
-#ifndef __clang__
-extern qmajik_pool_record far *prepend_contents_record(
-    void far *owner, int kind, int zero, int amount, int type,
-    int class_value);
-#endif
-#ifndef __clang__
-extern void far *make_record();
-#endif
-#ifndef __clang__
-extern int insert_node_after();
-#endif
 
 /* Build a curse on the owner: a curse mark at the head of its chain,
    then negative strength and seeing modifiers chained after it, spelled

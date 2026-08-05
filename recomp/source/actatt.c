@@ -3,10 +3,6 @@
 /* Actor attachment creation recovered from MAJIK.EXE. */
 
 #ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
-#ifndef __clang__
-extern void attach_record_to_actor(qmajik_actor far *actor,
-                                   void far *record);
-#endif
 #endif
 
 /* Build a bare effect record of the given kind whose magnitude is the

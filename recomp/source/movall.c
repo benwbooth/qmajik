@@ -1,6 +1,7 @@
 /* Original targeting, movement, food, and quaff translation unit. */
 
 #define QMAJIK_MOVE_TRANSLATION_UNIT
+#define QMAJIK_FAR_STRING_IMPLEMENTATION 1
 
 #include "targpick.c"
 

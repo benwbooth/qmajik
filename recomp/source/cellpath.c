@@ -11,9 +11,6 @@
     add_actor_to_cell(                                         \
         (row), (column), (struct added_actor far *)(payload))
 #else
-#ifndef __clang__
-extern int add_cell_payload(int row, int column, void far *payload);
-#endif
 #endif
 #ifdef QMAJIK_NATIVE_DATA_CELL
 /* Record 0x4_0AD2, creature 0x4_0ACE and floor 0x4_0ACA list tables. */
@@ -24,15 +21,6 @@ extern int add_cell_payload(int row, int column, void far *payload);
 qmajik_item far * far *floor_object_table;
 void far *creature_list_table_anchor;
 qmajik_item far * far *object_table;
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern int random_below(int limit);
-#endif
-#ifndef __clang__
-extern int position_in_bounds(int row, int column);
 #endif
 
 #endif

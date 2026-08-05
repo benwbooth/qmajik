@@ -57,60 +57,6 @@ extern char far shared_message_buffer[];
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define status_message_buffer shared_message_buffer
 
-#ifndef __clang__
-extern void cleardevice(void);
-#endif
-#ifndef __clang__
-extern void draw_layered_viewport_border(void);
-#endif
-#ifndef __clang__
-extern void setcolor(int parameter);
-#endif
-#ifndef __clang__
-extern void setfillstyle(int color, int parameter);
-#endif
-#ifndef __clang__
-extern void rectangle(int first_x, int first_y,
-                      int second_x, int second_y);
-#endif
-#ifndef __clang__
-extern void moveto(int column, int row);
-#endif
-#ifndef __clang__
-extern void draw_game_text(int parameter, char far *text);
-#endif
-#ifndef __clang__
-extern int total_actor_effect();
-#endif
-#ifndef __clang__
-extern int pace_after_effects();
-#endif
-#ifndef __clang__
-extern unsigned int strlen(char far *text);
-#endif
-#ifndef __clang__
-extern void sprintf(char far *destination,
-                    char far *format, ...);
-#endif
-#ifndef __clang__
-extern void strcpy(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern void strcat(char far *destination, char far *source);
-#endif
-#ifndef __clang__
-extern void far *find_record_by_kind();
-#endif
-#ifndef __clang__
-extern void detach_and_free_effect(qmajik_actor far *actor,
-                                   qmajik_effect_record far *record);
-#endif
-#ifndef __clang__
-extern char far *choose_related_record(qmajik_actor far *actor);
-#endif
-#ifndef __clang__
-extern int read_and_echo_key(void);
-#endif
 
 /* Draw the full-screen MONSTER STATUS sheet: the twelve stat rows as
    "cur/max" pairs, the species/type names (masked as Human townsperson

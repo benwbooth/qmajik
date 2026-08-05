@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "actors.h"
 #include "maptypes.h"
+#include "gstate.h"
 /* Direction-sensitive scrolling-view adjustment recovered from MAJIK.EXE (MAJIK+0x570A). */
 
 enum viewport_scroll_rule {
@@ -16,7 +17,6 @@ typedef qmajik_index_cell viewport_row_cells[QMAJIK_MAP_COLUMNS];
 /* Creature record view; only its square matters here. */
 typedef qmajik_actor viewport_actor;
 
-#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define viewport_column_span (*(int near *)QMAJIK_GAME_DATA_ADDRESS(12))
 #define viewport_row_span (*(int near *)QMAJIK_GAME_DATA_ADDRESS(14))
 #define viewport_cells (*(viewport_row_cells far * near *)QMAJIK_GAME_DATA_ADDRESS(264))
@@ -24,15 +24,6 @@ typedef qmajik_actor viewport_actor;
 #define viewport_column (*(int near *)QMAJIK_GAME_DATA_ADDRESS(278))
 #define previous_viewport_row (*(int near *)QMAJIK_GAME_DATA_ADDRESS(297))
 #define previous_viewport_column (*(int near *)QMAJIK_GAME_DATA_ADDRESS(299))
-#else
-int viewport_column_span;        /* 0x4057C: columns the view shows (16) */
-int viewport_row_span;           /* 0x4057E: rows the view shows (24) */
-viewport_row_cells far *viewport_cells;  /* 0x40678: the 100x50 grid */
-int viewport_row;                /* 0x40684: first map row the view shows */
-int viewport_column;             /* 0x40686: first map column the view shows */
-int previous_viewport_row;       /* 0x40699: last-drawn view corner */
-int previous_viewport_column;    /* 0x4069B */
-#endif
 
 /* The creature-list table at image 0x40ACE (a public in CELLDATA.C). */
 extern viewport_actor far * far *creature_list_table;
@@ -43,12 +34,6 @@ extern viewport_actor far * far *creature_list_table;
 #define clamp_viewport_column clamp_panel_row
 #define clamp_viewport_row clamp_panel_column
 #else
-#ifndef __clang__
-extern int clamp_viewport_column(int column);
-#endif
-#ifndef __clang__
-extern int clamp_viewport_row(int row);
-#endif
 #endif
 /* MAJIK+0x570A: after the creature at (row, column) moves with the given
    arrow-key code, scrolls the view when it stands within `margin`

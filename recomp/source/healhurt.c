@@ -12,18 +12,6 @@ enum healing_or_pain_rule {
     HEALING_PAIN_DICE_BASE = 6,
     HEALING_RECOVERY_DIVISOR = 30
 };
-#ifndef __clang__
-extern int write_message_line();
-#endif
-#ifndef __clang__
-extern int roll_dice_total(int count, int sides, int bonus);
-#endif
-#ifndef __clang__
-extern void far *destroy_actor();
-#endif
-#ifndef __clang__
-extern int draw_hit_points(qmajik_actor far *actor);
-#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 static char pain_message[] = "the monster cringes in pain!";
