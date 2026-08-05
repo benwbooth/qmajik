@@ -34,7 +34,9 @@ static char colon_text[] = ":";
 
 /* Append one menu entry: take the next label template, add a colon, the
    optional suffix (a slot caption) and another colon, and remember the
-   record the entry stands for. Entries past slot 51 are dropped. */
+   record the entry stands for. Entries past slot 51 are dropped.  Four
+   recovered callers also supply a third word that this two-parameter
+   implementation ignores. */
 int add_text_list_entry(void far *object, char far *suffix)
 {
     if (text_list_state.entry_count <= QMAJIK_MENU_BUFFER_LAST_INDEX) {

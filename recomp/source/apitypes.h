@@ -15,11 +15,9 @@
 #ifdef __clang__
 #define QMAJIK_CALL_PARAMS(parameters) parameters
 #define QMAJIK_RECORD_DELTA_RETURN int
-#define QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT
 #else
 #define QMAJIK_CALL_PARAMS(parameters) ()
 #define QMAJIK_RECORD_DELTA_RETURN void
-#define QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT , 0
 #endif
 #define QMAJIK_ATTACH_EFFECT_RETURN qmajik_factory_effect_record far *
 

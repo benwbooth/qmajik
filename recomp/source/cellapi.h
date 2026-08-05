@@ -12,7 +12,7 @@ int cell_transmits_sight QMAJIK_CALL_PARAMS((int row, int column));
 int clear_square_list_tables QMAJIK_CALL_PARAMS((void));
 int detach_actor_from_cell();
 int detach_object_chain();
-int mark_square();
+int mark_square(int row, int column, int ignored_level);
 int matching_cell_near_step QMAJIK_CALL_PARAMS((register int row, register int column, qmajik_direction direction, int kind));
 int place_cell_payload();
 int place_on_map();

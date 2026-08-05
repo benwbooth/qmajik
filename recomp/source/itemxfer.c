@@ -97,7 +97,7 @@ int transfer_selected_item(qmajik_actor far *actor,
     while (item != 0) {
         if ((item->kind & QMAJIK_MASTER_VARIANT_MARK) != 0)
             add_text_list_entry(
-                item, 0 QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT);
+                item, 0, 0);
         item = item->next;
     }
     item = select_ability_from_menu(transfer_item_prompt, 0);

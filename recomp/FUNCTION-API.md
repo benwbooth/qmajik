@@ -52,9 +52,10 @@ parameter list for Clang and to an unspecified C89 parameter list for Turbo C.
 The small set of proven caller-specific return and promotion rules lives in
 `TURBO_UNIT_PROTOTYPE_OVERRIDES` in `tools/generate_function_api.py`.
 `function-api-abi.json` records the recovered declarations used to generate
-the interface.  The four historical `itemall` calls that supplied a third,
-ignored word use `QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT`; Clang sees the actual
-two-argument interface.
+the interface.  `mark_square` names its third, unused level parameter because
+all five recovered callers supply it.  `add_text_list_entry` retains one
+shared old-style declaration because four callers supply an ignored third word
+while its other callers supply only the two values its definition consumes.
 
 `attach_item_effect` and `apply_record_delta` have analysis-only return types
 that reflect how callers consume their results.  Their Turbo C definitions

@@ -82,7 +82,7 @@ qmajik_item far * list_spellbook_pages();
 void far * make_record();
 qmajik_item far * manufacture_item();
 unsigned int map_cell_glyph();
-int mark_square();
+int mark_square(int row, int column, int ignored_level);
 int mark_terrain_grid();
 int mark_wall_cell();
 int move_actor_along_line();

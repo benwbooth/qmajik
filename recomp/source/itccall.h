@@ -37,7 +37,7 @@ char far * format_item_display_name();
 int hunger_progression_turn();
 int invoke_equipped_abilities QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int invoke_item_or_ability QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
-int mark_square();
+int mark_square(int row, int column, int ignored_level);
 int move_toward_linked_actor();
 void far * notify_matching_items();
 int object_attempt_step();

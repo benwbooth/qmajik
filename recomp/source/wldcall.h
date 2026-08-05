@@ -37,7 +37,7 @@ void far * make_record();
 qmajik_item far * manufacture_item();
 qmajik_item far * manufacture_spell_library();
 unsigned int map_cell_glyph();
-int mark_square();
+int mark_square(int row, int column, int ignored_level);
 int no_op_item_factory_callback();
 int place_door();
 int place_on_map();

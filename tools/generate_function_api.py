@@ -81,17 +81,32 @@ UNIT_CALL_HEADERS = {
 # Keep those Turbo C declarations local to the generated translation-unit API;
 # the semantic headers used by Clang still expose the definition's real type.
 TURBO_UNIT_PROTOTYPE_OVERRIDES = {
+    ("commands", "add_text_list_entry"): (
+        "int add_text_list_entry(void far *object, char far *suffix);"
+    ),
     ("cellrm", "find_visible_actor"): "int find_visible_actor();",
     ("effacts", "adjust_scrolling_view"): "int adjust_scrolling_view();",
     ("itemall", "add_text_list_entry"): "int add_text_list_entry();",
     ("itemall", "adjust_scrolling_view"): "int adjust_scrolling_view();",
     ("itemcmd", "find_visible_actor"): "int find_visible_actor();",
+    ("itemcmd", "add_text_list_entry"): (
+        "int add_text_list_entry(void far *object, char far *suffix);"
+    ),
     ("mapall", "strlen"): "int strlen(char far *text);",
+    ("menuall", "add_text_list_entry"): (
+        "int add_text_list_entry(void far *object, char far *suffix);"
+    ),
     ("parley", "find_visible_actor"): "int find_visible_actor();",
     ("poolmem", "find_visible_actor"): "int find_visible_actor();",
     ("statall", "apply_record_delta"): (
         "int apply_record_delta(qmajik_actor far *from, "
         "qmajik_actor far *to);"
+    ),
+    ("statview", "add_text_list_entry"): (
+        "int add_text_list_entry(void far *object, char far *suffix);"
+    ),
+    ("typeall", "add_text_list_entry"): (
+        "int add_text_list_entry(void far *object, char far *suffix);"
     ),
     ("typeall", "find_visible_actor"): "int find_visible_actor();",
 }
@@ -123,12 +138,12 @@ PUBLIC_HEADER_FUNCTIONS: set[str] = set()
 # These interfaces require their full parameter types under Turbo C because
 # they trigger a recovered width or near-to-far conversion at the call site.
 FORCE_TYPED_PROTOTYPES = {
-    "add_text_list_entry",
     "adjust_scrolling_view",
     "blink_map_position",
     "clear_other_flags",
     "draw_game_text_at",
     "draw_game_text",
+    "mark_square",
     "pick_menu_object",
     "report_cell_group_failure",
     "select_ability_from_menu",
@@ -713,11 +728,9 @@ def generate_headers() -> set[pathlib.Path]:
         "#ifdef __clang__",
         "#define QMAJIK_CALL_PARAMS(parameters) parameters",
         "#define QMAJIK_RECORD_DELTA_RETURN int",
-        "#define QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT",
         "#else",
         "#define QMAJIK_CALL_PARAMS(parameters) ()",
         "#define QMAJIK_RECORD_DELTA_RETURN void",
-        "#define QMAJIK_TURBO_IGNORED_THIRD_ARGUMENT , 0",
         "#endif",
         "#define QMAJIK_ATTACH_EFFECT_RETURN qmajik_factory_effect_record far *",
         "",

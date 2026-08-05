@@ -71,7 +71,7 @@ int list_equipment QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int list_pack QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int map_has_opposite_open_neighbors QMAJIK_CALL_PARAMS((int row, int column));
 int map_neighborhood_is_walled QMAJIK_CALL_PARAMS((int row, int column));
-int mark_square();
+int mark_square(int row, int column, int ignored_level);
 int mark_terrain_grid();
 int name_target QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int normalize_inner_map_state_eight QMAJIK_CALL_PARAMS((void));

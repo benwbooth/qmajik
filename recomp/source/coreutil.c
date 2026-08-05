@@ -170,8 +170,10 @@ int position_in_bounds(int row, int column)
     (*(qmajik_map_grid_row far * far *) \
         (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 
-/* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE). */
-int mark_square(int row, int column)
+/* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
+   recovered caller also supplies a level/context word, which this operation
+   does not need. */
+int mark_square(int row, int column, int ignored_level)
 {
     core_map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
     return 0;

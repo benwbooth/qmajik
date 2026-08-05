@@ -83,7 +83,7 @@ int insert_node_after();
 void far * make_record();
 qmajik_item far * manufacture_item();
 unsigned int map_cell_glyph();
-int mark_square();
+int mark_square(int row, int column, int ignored_level);
 int noticing_roll QMAJIK_CALL_PARAMS((int row, int column));
 int object_attempt_step();
 int object_confusion_effect_tick();

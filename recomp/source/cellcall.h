@@ -26,7 +26,7 @@ void far * find_record_by_kind();
 int find_visible_actor();
 int free_record_chain();
 unsigned int map_cell_glyph();
-int mark_square();
+int mark_square(int row, int column, int ignored_level);
 int matching_cell_near_step QMAJIK_CALL_PARAMS((register int row, register int column, qmajik_direction direction, int kind));
 int place_cell_payload();
 int place_on_map();

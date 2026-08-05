@@ -22,7 +22,7 @@ int initialize_graphics_resources QMAJIK_CALL_PARAMS((void));
 int initialize_graphics_text_layout QMAJIK_CALL_PARAMS((void));
 int load_packed_pictures QMAJIK_CALL_PARAMS((void));
 int load_reaction_resource();
-int mark_square();
+int mark_square(int row, int column, int ignored_level);
 int open_options_menu();
 int play_alternating_tones();
 int play_random_noise();

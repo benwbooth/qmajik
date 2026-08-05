@@ -135,7 +135,7 @@ int keep_sight_line_current QMAJIK_CALL_PARAMS((int row, int column, int ring_ro
 void far * make_record();
 unsigned int map_cell_glyph();
 int mark_line_path QMAJIK_CALL_PARAMS((int start_row, int start_column, int target_row, int target_column, int pass_kind_three));
-int mark_square();
+int mark_square(int row, int column, int ignored_level);
 int mark_wall_cell();
 int mix_carried_potions();
 int move_selected_object();

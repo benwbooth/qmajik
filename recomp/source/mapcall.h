@@ -44,7 +44,7 @@ void far * make_record();
 qmajik_item far * manufacture_item();
 int map_has_opposite_open_neighbors QMAJIK_CALL_PARAMS((int row, int column));
 int map_neighborhood_is_walled QMAJIK_CALL_PARAMS((int row, int column));
-int mark_square();
+int mark_square(int row, int column, int ignored_level);
 int mark_terrain_grid();
 int matching_cell_near_step QMAJIK_CALL_PARAMS((register int row, register int column, qmajik_direction direction, int kind));
 int normalize_inner_map_state_eight QMAJIK_CALL_PARAMS((void));

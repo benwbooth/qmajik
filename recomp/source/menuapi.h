@@ -5,7 +5,7 @@
 
 /* Canonical C89 declarations for menus, inventory, and equipment. */
 int actor_weight();
-int add_text_list_entry(void far *object, char far *suffix);
+int add_text_list_entry();
 int append_flagged_node();
 int apply_record_at_encoded_position QMAJIK_CALL_PARAMS(( void far *record, qmajik_effect_record far *target_effect));
 int clear_screen_entries();
