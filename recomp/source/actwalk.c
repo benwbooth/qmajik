@@ -4,17 +4,8 @@
 /* Effect record view: handler at +0x0a, run flags at +0x0c (bit 1 chains
    a run on, 0x80 = freed), tag at +0x0e -- the identifier the runners
    match. */
-struct effect_node {
-    struct effect_node far *next;
-    struct effect_node far *previous;
-    int kind;
-    int handler;
-    unsigned flags;
-    int tag;
-};
-
 typedef int (far *action_node_handler)(void far *context,
-                                       struct effect_node far *node);
+                                       qmajik_effect_record far *node);
 
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
@@ -25,11 +16,11 @@ extern unsigned char master_variant_table_end;
    handler of every record carrying the wanted tag; a handler returning
    non-zero stops the walk and answers 1. Records travel in runs (flag
    bit 1 chains them); a run head marked 0x80 is skipped past. */
-int any_effect_handles(struct effect_node far *node, int wanted_tag,
+int any_effect_handles(qmajik_effect_record far *node, int wanted_tag,
                        void far *context)
 {
-    struct effect_node far *next;
-    struct effect_node far *after_run;
+    qmajik_effect_record far *next;
+    qmajik_effect_record far *after_run;
 
     if (node == 0)
         return 0;
@@ -93,17 +84,13 @@ int run_tag_items(qmajik_item far *record,
     return tag_result;
 }
 
-/* Holder view: its own effect chain hangs at +0x08. */
-struct effect_holder {
-    struct effect_holder far *next;
-    struct effect_holder far *previous;
-    struct effect_node far *effects;
-};
+typedef qmajik_effect_owner effect_holder;
 
 /* RUN_TAG_HOLDER (MAJIK+0x74BE): runs the wanted tag over a holder's own
    effect chain; the tag_result is discarded. */
-int run_tag_holder(struct effect_holder far *owner, int wanted_tag)
+int run_tag_holder(effect_holder far *owner, int wanted_tag)
 {
-    any_effect_handles(owner->effects, wanted_tag, owner);
+    any_effect_handles((qmajik_effect_record far *)owner->effects,
+                       wanted_tag, owner);
     return 0;
 }

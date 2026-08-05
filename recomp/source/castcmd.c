@@ -1,17 +1,17 @@
 #include "gstate.h"
 #include "effects.h"
+#include "events.h"
+#include "menus.h"
 /* Spell-casting command. Recovered from MAJIK.EXE. */
 
 enum spell_cast_layout {
-    SPELL_CAST_CLASS_GROUPS_DATA_OFFSET = 12612,
-    SPELL_CAST_MENU_COUNT_DATA_OFFSET = 3780
+    SPELL_CAST_CLASS_GROUPS_DATA_OFFSET = 12612
 };
 
 #define SPELL_CAST_FIELD_LIST_POINTER_OFFSET 8U
 #define SPELL_CAST_MINIMUM_ACTION_BACK_OFFSET 462U
 
 enum spell_cast_message_offset {
-    SPELL_CAST_ACTION_BLOCKED_MENU_OFFSET = 20,
     SPELL_CAST_UNAVAILABLE_TEXT_OFFSET = 2,
     SPELL_CAST_DARK_TEXT_OFFSET = 21,
     SPELL_CAST_SWIMMING_WORDS_TEXT_OFFSET = 53,
@@ -48,21 +48,6 @@ enum spell_cast_rule {
 #define SPELL_CAST_SECOND_TRADITION_MASK 0x0010U
 #define SPELL_CAST_FIRST_BOOK_FLAG 0x0040U
 
-/* Pool record reused as the pending-cast event: the kind slot holds
-   the completion time and the tag/strength slots the spell pointer. */
-struct cast_event {
-    struct cast_event far *next;
-    struct cast_event far *previous;
-    int scheduled_at;           /* +0x08: banked-move total the cast completes at */
-    int handler;                /* +0x0a */
-    int event_code;             /* +0x0c: 0x85 - spell completion */
-    qmajik_pool_record far *spell;  /* +0x0e: the chosen spell record */
-    int magnitude;              /* +0x12 */
-    void far *contents;         /* +0x14 */
-    int event_state_word;       /* +0x18: pending-cast event extension word */
-    int level;                  /* +0x1a: the level it will be cast at */
-};
-
 extern unsigned char bestiary_data;
 #define name_group_table_base \
     ((unsigned char far *)&bestiary_data + \
@@ -90,10 +75,9 @@ extern int menu_list_count;
 extern char far *action_blocked_message;
 extern unsigned char far menu_display_data;
 #define menu_list_count \
-    (*(int far *)(&menu_display_data + SPELL_CAST_MENU_COUNT_DATA_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 #define action_blocked_message \
-    (*(char far * far *)(&menu_display_data + \
-                         SPELL_CAST_ACTION_BLOCKED_MENU_OFFSET))
+    QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 #define message_buffer shared_message_buffer
 #define minimum_action_value \
     (*(unsigned char far *)(&master_variant_table_end - \
@@ -130,7 +114,7 @@ extern int set_record_state(void far *record, int mode);
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern int play_sound_effect(qmajik_sound_effect effect);
-extern struct cast_event far *allocate_event_record(void);
+extern qmajik_event_record far *allocate_event_record(void);
 extern int free_event(void far *record);
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER
@@ -219,7 +203,7 @@ int cast_spell(qmajik_actor far *actor)
     qmajik_item far *selected_book_or_page;
     qmajik_pool_record far *spell_record;
     int minimum_level;
-    struct cast_event far *pending_event;
+    qmajik_event_record far *pending_event;
     qmajik_actor_template far *class_definition;
     register int cast_level;
     register int actor_level;
@@ -405,10 +389,10 @@ level_ready:
     write_message_line(message_buffer);
     play_sound_effect(QMAJIK_SOUND_RISING_COMPLEX);
     pending_event = allocate_event_record();
-    pending_event->scheduled_at = actor->stored_moves;
-    pending_event->event_code = SPELL_CAST_COMPLETION_EVENT;
-    pending_event->spell = spell_record;
-    pending_event->level = cast_level;
+    pending_event->due_tick = actor->stored_moves;
+    pending_event->callback = SPELL_CAST_COMPLETION_EVENT;
+    pending_event->third_argument = spell_record;
+    pending_event->integer_argument = cast_level;
     if (actor->pending_action.record != 0)
         free_event(actor->pending_action.record);
     actor->pending_action.record = pending_event;

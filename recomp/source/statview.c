@@ -80,18 +80,35 @@ unsigned int status_effect_keys[STATUS_EFFECT_CONDITION_COUNT] = {
     65, 80, 94, 126, 93, 168
 };
 
+enum status_flag_descriptor_index {
+    STATUS_SEES_THROUGH_WALLS_DESCRIPTOR = 130,
+    STATUS_CONFUSED_DESCRIPTOR = 156,
+    STATUS_HIDDEN_DESCRIPTOR = 65,
+    STATUS_SEES_HIDDEN_DESCRIPTOR = 66,
+    STATUS_FLYING_DESCRIPTOR = 85,
+    STATUS_LEVITATED_DESCRIPTOR = 87,
+    STATUS_CANNOT_SEE_DESCRIPTOR = 138
+};
+
 /* A creature-flag test for the CONDITION line: the first four masks
    check the state byte at +0x2d, the last three the modes byte at
    +0x30; the descriptor word (low 15 bits) indexes the master variant
    table for the condition's name. */
 qmajik_status_flag_condition status_flag_conditions[STATUS_FLAG_CONDITION_COUNT] = {
-    {0x0008, QMAJIK_MASTER_VARIANT_MARK | 130},
-    {0x0010, QMAJIK_MASTER_VARIANT_MARK | 156},
-    {0x0020, QMAJIK_MASTER_VARIANT_MARK | 65},
-    {0x0040, QMAJIK_MASTER_VARIANT_MARK | 66},
-    {0x0010, QMAJIK_MASTER_VARIANT_MARK | 85},
-    {0x0020, QMAJIK_MASTER_VARIANT_MARK | 87},
-    {0x0080, QMAJIK_MASTER_VARIANT_MARK | 138}
+    {QMAJIK_CREATURE_SEES_THROUGH_WALLS,
+     QMAJIK_MASTER_VARIANT_MARK | STATUS_SEES_THROUGH_WALLS_DESCRIPTOR},
+    {QMAJIK_CREATURE_CONFUSED,
+     QMAJIK_MASTER_VARIANT_MARK | STATUS_CONFUSED_DESCRIPTOR},
+    {QMAJIK_CREATURE_HIDDEN,
+     QMAJIK_MASTER_VARIANT_MARK | STATUS_HIDDEN_DESCRIPTOR},
+    {QMAJIK_CREATURE_SEES_HIDDEN,
+     QMAJIK_MASTER_VARIANT_MARK | STATUS_SEES_HIDDEN_DESCRIPTOR},
+    {QMAJIK_CREATURE_FLYING,
+     QMAJIK_MASTER_VARIANT_MARK | STATUS_FLYING_DESCRIPTOR},
+    {QMAJIK_CREATURE_LEVITATED,
+     QMAJIK_MASTER_VARIANT_MARK | STATUS_LEVITATED_DESCRIPTOR},
+    {QMAJIK_CREATURE_CANNOT_SEE,
+     QMAJIK_MASTER_VARIANT_MARK | STATUS_CANNOT_SEE_DESCRIPTOR}
 };
 
 /* Master-variant-table indices naming each condition effect above. */
@@ -157,7 +174,6 @@ char status_level_format[] = "LEVEL:     %d";
 char status_alignment_format[] = "ALIGNMENT: %s";
 char status_condition_label[] = "CONDITION: ";
 char status_wrapped_format[] = "%s,";
-#define status_comma (status_wrapped_format + 2)
 char status_hungry[] = "hungry";
 
 static char status_action_no_monster[] = "can't see a monster there!";

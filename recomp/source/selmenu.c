@@ -5,8 +5,7 @@
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define selection_count \
-    (*(int near *)((unsigned char near *)&menu_display_data + \
-                   QMAJIK_MENU_ENTRY_COUNT_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 #define selection_labels \
     (*(char far * near (*)[1]) \
          ((unsigned char near *)&menu_display_data + \

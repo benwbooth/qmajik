@@ -1,9 +1,6 @@
 #include "itemgen.h"
 /* Item-factory effect attachment helpers recovered from MAJIK.EXE. */
 
-qmajik_item_kind far *factory_class_tables[1];
-qmajik_generation_template generation_templates[1];
-
 extern qmajik_factory_effect_record far *allocate_pool_record(void);
 
 /* Allocate and prepend one effect record in pool-header field order. */

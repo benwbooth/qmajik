@@ -36,7 +36,6 @@ enum jump_command_rule {
     JUMP_DESTINATION_ROW_SHIFT = 8
 };
 
-#define JUMP_MOVEMENT_RECORD_ACTIVE 0x0001
 
 typedef int jump_power;
 typedef int actor_burden;
@@ -189,7 +188,7 @@ jump_cancelled:
 jump_ready:
     record = prepend_effect_record(actor, QMAJIK_EFFECT_ITEM_FLIGHT, 0,
                                    displacement, 0, 0);
-    record->flags |= JUMP_MOVEMENT_RECORD_ACTIVE;
+    record->flags |= QMAJIK_JUMP_MOVEMENT_RECORD_ACTIVE;
     row_pointer = &destination_row;
     column_pointer = &destination_column;
     offset_position(actor->row, actor->column,

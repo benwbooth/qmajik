@@ -8,64 +8,15 @@ struct special_kind_entry {
     char kind_fields[11];
 };
 
-/* Item record view (catalog 6). */
-struct special_object {
-    struct special_object far *next;
-    struct special_object far *previous;
-    int level;                      /* +0x08 item level; reused as the magnitude below */
-    unsigned char quality;          /* +0x0a */
-    unsigned char appearance;       /* +0x0b */
-    unsigned char grade;            /* +0x0c */
-    unsigned char row;              /* +0x0d */
-    unsigned char column;           /* +0x0e */
-    unsigned char variant;          /* +0x0f */
-    unsigned int flags;             /* +0x10 */
-    unsigned char kind;             /* +0x12 kind within the class table */
-    unsigned char class;            /* +0x13 which class table */
-};
+typedef qmajik_item special_object;
 
-struct generated_effect {
-    struct generated_effect far *next;
-    struct generated_effect far *previous;
-    unsigned int kind;              /* +0x08 record kind */
-};
+typedef qmajik_effect_record generated_effect;
 
-/* Creature record view (catalog 3); only the square is read. */
-struct special_actor {
-    struct special_actor far *next;
-    struct special_actor far *previous;
-    void far *effects;              /* +0x08 */
-    void far *owner;                /* +0x0c */
-    void far *quarry;               /* +0x10 */
-    void far *stats;                /* +0x14 */
-    void far *inventory;      /* +0x18 carried-item chain */
-    void far *slots;                /* +0x1c */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];      /* +0x20 allocator-cleared words; no gameplay reader recovered */
-    int stored_moves;               /* +0x24 */
-    char variant;                   /* +0x26 */
-    char kind_index;                /* +0x27 */
-    char level;                     /* +0x28 */
-    char armour;                    /* +0x29 */
-    char shield;                    /* +0x2a */
-    unsigned char row;              /* +0x2b */
-    unsigned char column;           /* +0x2c */
-};
+typedef qmajik_actor special_actor;
 
-/* Grid entry (catalog 9): word indexes into the list tables. */
-typedef qmajik_index_cell special_map_row[QMAJIK_MAP_COLUMNS];
+#define special_map ((qmajik_index_row far *)shared_game_state.grid)
 
-typedef struct qmajik_display_cell special_display_row[QMAJIK_MAP_COLUMNS];
-
-/* Game-state view (catalog 11). */
-struct special_shared_state {
-    char game_state_head[QMAJIK_GRID_POINTER_OFFSET];
-    special_map_row far *map;               /* +0x108 grid pointer */
-    char view_and_event_state[0x2f];        /* +0x10c view corner, clock, events ... */
-    special_display_row far *display;       /* +0x13b glyph/attribute grid */
-};
-
-#define special_shared (*(struct special_shared_state far *)QMAJIK_GAME_DATA_BASE)
-typedef struct special_object far *special_object_pointer;
+typedef special_object far *special_object_pointer;
 typedef special_object_pointer far *special_object_table;
 extern unsigned char floor_list_table;
 extern unsigned char item_definition_data;
@@ -84,20 +35,34 @@ extern char far shared_message_buffer[];
 #define second_special_kind \
     (*(struct special_kind_entry far *)(&item_definition_data + 16204U))
 extern void far *make_record();
-extern void create_actor_attachment(struct special_actor far *actor,
+extern void create_actor_attachment(special_actor far *actor,
                                     int selector);
-extern void apply_poison(struct special_actor far *actor,
-                         struct generated_effect far *effect);
-extern void cure_poison(struct special_actor far *actor,
-                        struct generated_effect far *effect);
+extern void apply_poison(special_actor far *actor,
+                         generated_effect far *effect);
+extern void cure_poison(special_actor far *actor,
+                        generated_effect far *effect);
 extern void execute_cell_position_callbacks(
-    int row, int column, struct generated_effect far *effect);
+    int row, int column, generated_effect far *effect);
 extern char far *format_item_display_name();
 #define special_message_buffer shared_message_buffer
 
 static char insufficient_message[] = "Woweee!";
 static char default_message[] = "Hmmmmm...";
 static char disappearance_format[] = "the%s disappears!";
+
+enum special_object_effect_index {
+    SPECIAL_OBJECT_FIXED_EFFECT_INDEX = 156,
+    SPECIAL_OBJECT_RANDOM_EFFECT_FIRST_INDEX = 104,
+    SPECIAL_OBJECT_RANDOM_EFFECT_COUNT = 13,
+    SPECIAL_OBJECT_FINAL_EFFECT_INDEX = 65
+};
+
+/* These encoded kinds are unsigned 16-bit values whose high bit selects
+   the master-variant table.  Turbo C does not fold the equivalent enum-plus-
+   mask expression without changing this function's instruction sequence. */
+#define SPECIAL_OBJECT_FIXED_EFFECT_KIND 32924U
+#define SPECIAL_OBJECT_RANDOM_EFFECT_FIRST_KIND 32872U
+#define SPECIAL_OBJECT_FINAL_EFFECT_KIND 32833U
 
 /* Fire the special object lying on the actor's square (one of two
    specific item kind entries, matched by address). Level five and up
@@ -106,18 +71,18 @@ static char disappearance_format[] = "the%s disappears!";
    other roll makes the object vanish. The scratch record carries the
    object's level as its magnitude -- creator arguments run kind,
    strength, magnitude, tag, handler. */
-int activate_special_object(struct special_actor far *actor)
+int activate_special_object(special_actor far *actor)
 {
-    struct special_object far *object;
-    struct generated_effect far *effect;
+    special_object far *object;
+    generated_effect far *effect;
     register int selection;
 
     object = special_object_lists[
-        special_shared.map[actor->row][actor->column].floor_list];
+        special_map[actor->row][actor->column].floor_list];
     while (object != 0) {
-        if (special_class_tables[object->class] + object->kind ==
+        if (special_class_tables[object->item_class] + object->kind ==
                 &first_special_kind ||
-            special_class_tables[object->class] + object->kind ==
+            special_class_tables[object->item_class] + object->kind ==
                 &second_special_kind)
             break;
         object = object->next;
@@ -131,7 +96,7 @@ int activate_special_object(struct special_actor far *actor)
     }
 
     selection = random_below(10);
-    effect = (struct generated_effect far *)make_record(0, 0, object->level, 0, 0);
+    effect = (generated_effect far *)make_record(0, 0, object->level, 0, 0);
     switch (selection) {
     case 1:
         create_actor_attachment(actor, 50);
@@ -143,16 +108,18 @@ int activate_special_object(struct special_actor far *actor)
         cure_poison(actor, effect);
         break;
     case 4:
-        effect->kind = 0x809c;
+        effect->kind = SPECIAL_OBJECT_FIXED_EFFECT_KIND;
         goto place_effect;
     case 5:
     case 6:
-        effect->kind = random_below(13) + 0x8068;
+        effect->kind = random_below(SPECIAL_OBJECT_RANDOM_EFFECT_COUNT) +
+            SPECIAL_OBJECT_RANDOM_EFFECT_FIRST_KIND;
         goto place_effect;
     case 7:
-        effect->kind = 0x8041;
+        effect->kind = SPECIAL_OBJECT_FINAL_EFFECT_KIND;
 place_effect:
-        special_shared.display[actor->row][actor->column].flags |= 2;
+        shared_game_state.screen_cells[actor->row][actor->column].flags |=
+            QMAJIK_DISPLAY_CELL_MARKED;
         execute_cell_position_callbacks(actor->row, actor->column, effect);
         break;
     default:

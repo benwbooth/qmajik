@@ -1,4 +1,5 @@
 #include "qconst.h"
+#include "records.h"
 /* Leaving-record effect dispatch recovered from MAJIK.EXE (MAJIK+0x6FBA). */
 
 /*
@@ -6,29 +7,12 @@
  * record a departing effect chain hangs from. Only the qualities word is
  * read here: 0x80 marks a record that has already been freed.
  */
-struct chain_owner {
-    struct chain_owner far *next;
-    struct chain_owner far *previous;
-    unsigned int kind;
-    unsigned int handler;
-    unsigned int flags;
-    unsigned int tag;
-    unsigned int qualities;        /* +0x10: 0x80 = freed record */
-};
-
 /* Effect record view: handler number at +0x0a indexes the handler table,
    flags at +0x0c (bit 1 chains a run on, 0x80 = freed), tag at +0x0e. */
-struct leaving_effect {
-    struct leaving_effect far *next;
-    struct leaving_effect far *previous;
-    unsigned int kind;
-    unsigned int handler;
-    unsigned int flags;
-    unsigned int tag;              /* 0x3ee is the leaving tag */
-};
+typedef qmajik_effect_record leaving_effect;
 
-typedef void (far *action_callback)(struct chain_owner far *owner,
-                                    struct leaving_effect far *record);
+typedef void (far *action_callback)(qmajik_effect_record far *owner,
+                                    leaving_effect far *record);
 
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
@@ -36,24 +20,24 @@ extern unsigned char master_variant_table_end;
     ((action_callback far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 #ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
 #define finish_action_chain(owner, chain_head)                          \
-    detach_and_free_object_run((struct object_run_owner far *)(owner),  \
-                               (struct object_run_node far *)(chain_head))
+    detach_and_free_object_run((qmajik_pool_record far *)(owner),       \
+                               (qmajik_effect_record far *)(chain_head))
 #else
-extern void finish_action_chain(struct chain_owner far *owner,
-                                struct leaving_effect far *chain_head);
+extern void finish_action_chain(qmajik_effect_record far *owner,
+                                leaving_effect far *chain_head);
 #endif
 
 /* Runs the tag-0x3ee (leaving) handler of every record in a departing
    chain -- the counterpart of the tag 0x3f0 an arrival runs -- then
    detaches and frees the run. Returns 1 when the owner or the chain is
    already freed, 0 otherwise. */
-int run_leaving_handlers(struct chain_owner far *owner,
-                          struct leaving_effect far *record)
+int run_leaving_handlers(qmajik_effect_record far *owner,
+                          leaving_effect far *record)
 {
-    struct leaving_effect far *chain_head;
+    leaving_effect far *chain_head;
     register int stop;
 
-    if (owner == 0 || owner->qualities == QMAJIK_RECORD_FREED)
+    if (owner == 0 || owner->strength == QMAJIK_RECORD_FREED)
         goto return_one;
     if (record != 0)
         goto check_record;

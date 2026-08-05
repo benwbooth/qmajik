@@ -1,28 +1,7 @@
-#include "items.h"
+#include "actors.h"
 /* Shared view predicates, table counts, and state selection recovered
    from MAJIK.EXE. */
 #ifndef QMAJIK_OMIT_VIEW_PREDICATES
-/* Creature-record view (catalog 3); only the square bytes are read. */
-struct view_record {
-    struct view_record far *next;      /* +0x00 chain link */
-    struct view_record far *previous;  /* +0x04 backward link */
-    void far *effects;                 /* +0x08 the creature's effect chain */
-    void far *leader;                  /* +0x0c band leader, when following one */
-    void far *quarry;                  /* +0x10 what it has fixed on */
-    void far *stats;                   /* +0x14 28-byte stats/kind block */
-    void far *inventory;               /* +0x18 pack chain */
-    void far *slots;                   /* +0x1c sixteen equipment-slot pointers */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];                /* +0x20 allocator-cleared words; no gameplay reader recovered */
-    int stored_moves;                  /* +0x24 turn credit banked instead of acting */
-    unsigned char variant;             /* +0x26 variant template it was made from */
-    unsigned char kind_index;          /* +0x27 creature-kind index */
-    unsigned char level;               /* +0x28 level */
-    unsigned char armour;              /* +0x29 armour byte */
-    unsigned char shield;              /* +0x2a shield byte */
-    unsigned char row;                 /* +0x2b the square it stands on */
-    unsigned char column;              /* +0x2c */
-};
-
 #ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define view_row (*(int near *)QMAJIK_GAME_DATA_ADDRESS(276))
 #define view_height (*(int near *)QMAJIK_GAME_DATA_ADDRESS(14))
@@ -37,7 +16,7 @@ int view_width;    /* 0x4057C: columns the view shows */
 
 /* True when the record's square lies inside the shown view rectangle
    (image 0x5BB1; catalog WITHIN_VIEW). */
-int record_is_in_view(struct view_record far *record)
+int record_is_in_view(qmajik_actor far *record)
 {
     return record->row >= view_row &&
            record->row < view_row + view_height &&
@@ -72,32 +51,9 @@ int count_rank_entries_within(qmajik_item_variant far *record,
 #endif
 
 #ifndef QMAJIK_OMIT_MODE_SELECTION
-/* Creature-record view (catalog 3); only the state byte is written. */
-struct mode_record {
-    struct mode_record far *next;      /* +0x00 chain link */
-    struct mode_record far *previous;  /* +0x04 backward link */
-    void far *effects;                 /* +0x08 the creature's effect chain */
-    void far *leader;                  /* +0x0c band leader, when following one */
-    void far *quarry;                  /* +0x10 what it has fixed on */
-    void far *stats;                   /* +0x14 28-byte stats/kind block */
-    void far *inventory;               /* +0x18 pack chain */
-    void far *slots;                   /* +0x1c sixteen equipment-slot pointers */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];                /* +0x20 allocator-cleared words; no gameplay reader recovered */
-    int stored_moves;                  /* +0x24 turn credit banked instead of acting */
-    unsigned char variant;             /* +0x26 variant template it was made from */
-    unsigned char kind_index;          /* +0x27 creature-kind index */
-    unsigned char level;               /* +0x28 level */
-    unsigned char armour;              /* +0x29 armour byte */
-    unsigned char shield;              /* +0x2a shield byte */
-    unsigned char row;                 /* +0x2b the square it stands on */
-    unsigned char column;              /* +0x2c */
-    unsigned char state_flags;         /* +0x2d state bits (low three mutually
-                                          exclusive: 1 hunting, 2 asleep/banked, 4) */
-};
-
 /* Select one of the three mutually exclusive low state bits, clearing
    the other two (image 0x33709; catalog SET_STATE). */
-int set_record_state(struct mode_record far *record, int mode)
+int set_record_state(qmajik_actor far *record, int mode)
 {
     switch (mode) {
     case 1:

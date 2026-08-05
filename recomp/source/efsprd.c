@@ -2,17 +2,11 @@
 #include "gstate.h"
 /* Definition-scaled map-effect spreading recovered from MAJIK.EXE. */
 
-/* Effect-record view (catalog 1); the magnitude word is the amount. */
-struct spread_source {
-    struct spread_source far *next;       /* +0x00 chain link */
-    struct spread_source far *previous;   /* +0x04 backward link */
-    int definition;                       /* +0x08 kind word; low bits index the variant table */
-    unsigned int handler;                 /* +0x0a handler table index */
-    unsigned int flags;                   /* +0x0c attach flags */
-    unsigned int tag;                     /* +0x0e second identifier */
-    unsigned int strength;                /* +0x10 */
-    int amount;                           /* +0x12 magnitude word */
-};
+/* Contextual name for the canonical effect record being spread. */
+typedef qmajik_effect_record spread_source;
+
+#define SPREAD_DEFINITION_REVERSES_AMOUNT 0x80U
+#define SPREAD_DEFINITION_DRAWS_BOUNDARY 0x10U
 
 /* Master variant-table entry, 33 bytes (image 0x4CA50; catalog 7). */
 /* Screen/terrain grid cell: glyph plus attribute bits; bit 2 is the
@@ -48,7 +42,7 @@ extern int update_cell_record_amount();
    marked square's kind record is adjusted by the amount and the mark
    cleared, ring by ring from the centre outward. */
 int spread_map_effect(source, row, column)
-struct spread_source far *source;
+spread_source far *source;
 int row;
 int column;
 {
@@ -65,15 +59,16 @@ int column;
     register int distance;
     register int test_row;
 
-    radius = source->amount /
-             spread_definitions[source->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK].amount_divisor + 1;
+    radius = source->magnitude /
+             spread_definitions[(int)source->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK].amount_divisor + 1;
     effect_kind =
-        spread_definitions[source->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK].effect_kind;
-    definition = source->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK;
-    if (radius > 4 && (source->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK) > 5)
+        spread_definitions[(int)source->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK].effect_kind;
+    definition = (int)source->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK;
+    if (radius > 4 && ((int)source->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK) > 5)
         radius = 5;
 
-    if ((spread_definitions[definition].flags & 0x80) != 0)
+    if ((spread_definitions[definition].flags &
+         SPREAD_DEFINITION_REVERSES_AMOUNT) != 0)
         polarity = 1;
     else
         polarity = -1;
@@ -86,7 +81,9 @@ int column;
     minimum_column = clamp_spread_column(minimum_column);
     maximum_column = column + radius;
     maximum_column = clamp_spread_column(maximum_column);
-    if ((spread_definitions[source->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK].flags & 0x10) == 0)
+    if ((spread_definitions[
+             (int)source->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK].flags &
+         SPREAD_DEFINITION_DRAWS_BOUNDARY) == 0)
         blocked = 0;
     else
         blocked = 1;
@@ -108,14 +105,14 @@ int column;
                 if (column - distance >= minimum_column &&
                     (spread_map[test_row][column - distance].flags & 2) != 0) {
                     update_cell_record_amount(test_row, column - distance,
-                                              effect_kind, source->amount,
+                                              effect_kind, source->magnitude,
                                               polarity);
                     spread_map[test_row][column - distance].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
                 if (column + distance <= maximum_column &&
                     (spread_map[test_row][column + distance].flags & 2) != 0) {
                     update_cell_record_amount(test_row, column + distance,
-                                              effect_kind, source->amount,
+                                              effect_kind, source->magnitude,
                                               polarity);
                     spread_map[test_row][column + distance].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
@@ -129,14 +126,14 @@ int column;
                 if (row - distance >= minimum_row &&
                     (spread_map[row - distance][test_column].flags & 2) != 0) {
                     update_cell_record_amount(row - distance, test_column,
-                                              effect_kind, source->amount,
+                                              effect_kind, source->magnitude,
                                               polarity);
                     spread_map[row - distance][test_column].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
                 if (row + distance <= maximum_row &&
                     (spread_map[row + distance][test_column].flags & 2) != 0) {
                     update_cell_record_amount(row + distance, test_column,
-                                              effect_kind, source->amount,
+                                              effect_kind, source->magnitude,
                                               polarity);
                     spread_map[row + distance][test_column].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }

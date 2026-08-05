@@ -133,48 +133,11 @@ struct message_display_metrics {
  * recomp/NAMING.md): this file reads the view extents, the wipe tile and
  * region buffer, and the message-line counter.
  */
-struct message_game_state {
-    char dgroup_prefix[MESSAGE_DGROUP_PREFIX_BYTES];
-                                    /* before first C data object */
-    int chosen_rubble_glyph;       /* +0x0a: the level's rubble glyph word (0x4057A) */
-    int panel_row;                 /* +0x0c: map rows shown above the message panel (catalog: view width, 0x4057C) */
-    int panel_limit;               /* +0x0e: column limit for panel runs (catalog: view height, 0x4057E) */
-    int column_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];          /* +0x10: per-direction column deltas (0x40580) */
-    int row_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];             /* +0x24: per-direction row deltas (0x40594) */
-    char direction_ring[MESSAGE_DIRECTION_RING_BYTES];
-                                    /* +0x38: direction ring pairs */
-    char glyph_echo[QMAJIK_GLYPH_ECHO_BYTES]; /* +0x60: one-character glyph string */
-    char glyph_help_prefix[QMAJIK_GLYPH_HELP_PREFIX_BYTES]; /* +0x62: help-table prefix */
-    int map_showing;               /* +0x6c: zero until the dungeon view is on screen (0x405DC) */
-    char help_and_message_storage[QMAJIK_HELP_MESSAGE_STORAGE_BYTES];        /* +0x6e: help pointers and message-string storage */
-    void far *wipe_tile;           /* +0x100: the tile a cell is wiped with (0x40670) */
-    void far *region_buffer;       /* +0x104: saved-region buffer for the scroll (0x40674) */
-    void far *grid;                /* +0x108: the 100x50 map grid (0x40678) */
-    char reserved_runtime_pointer[QMAJIK_FAR_POINTER_BYTES];
-                                    /* +0x10c: reserved pointer */
-    void far *wipe_image;          /* +0x110: (0x40680) */
-    int view_top;                  /* +0x114: (0x40684) */
-    int view_left;                 /* +0x116: (0x40686) */
-    char view_transition_state[QMAJIK_VIEW_TRANSITION_STATE_BYTES];           /* +0x118: view transition words through the scroll margin */
-    int game_clock;                /* +0x11e: the turn counter (0x4068E) */
-    int dungeon_level;             /* +0x120: "DunLev" (0x40690) */
-    char event_allocator_state[QMAJIK_EVENT_ALLOCATOR_STATE_BYTES];
-                                    /* +0x122: event allocator state */
-    int shown_top;                 /* +0x129: last-drawn view top */
-    int shown_left;                /* +0x12b: last-drawn view left */
-    char event_queue_prefix[QMAJIK_EVENT_QUEUE_STATE_BYTES];
-                                    /* +0x12d: before event queue */
-    void far *event_queue;         /* +0x131: event/holder list head */
-    void far *focus_actor;         /* +0x135: creature whose action is running */
-    int message_line;              /* +0x139: which message line is next (0x406A9) */
-};
 
 extern int video_class;
 #define display_constants \
     (*(struct message_display_metrics far *) \
           ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-#define game_display_state \
-    (*(struct message_game_state far *)QMAJIK_GAME_DATA_BASE)
 #define message_panel_limit \
     (*(int far *)((unsigned char far *)&video_class - \
                   MESSAGE_PANEL_LIMIT_BACK_OFFSET))
@@ -267,17 +230,17 @@ int clear_message_area(void)
         for (column = 0; column < display_constants.run_limit; ++column) {
             putimage(display_constants.message_x * column +
                            display_constants.message_x,
-                           (game_display_state.panel_row +
+                           (shared_game_state.view_columns +
                             MESSAGE_PANEL_ROW_OFFSET) *
                                display_constants.char_height +
                            (display_constants.char_height /
                                 MESSAGE_CHARACTER_HEIGHT_DIVISOR +
                             MESSAGE_LINE_TOP_PADDING) * row,
-                       game_display_state.wipe_tile,
+                       shared_game_state.view_run_image,
                        MESSAGE_COPY_IMAGE_MODE);
         }
     }
-    game_display_state.message_line = 0;
+    shared_game_state.message_line = 0;
     return 0;
 }
 
@@ -294,7 +257,7 @@ int scroll_message_area(void)
         do {
             moveto(
                 display_constants.message_x,
-                (game_display_state.panel_row + MESSAGE_PANEL_ROW_OFFSET) *
+                (shared_game_state.view_columns + MESSAGE_PANEL_ROW_OFFSET) *
                         display_constants.step_down +
                     (display_constants.char_height /
                          MESSAGE_CHARACTER_HEIGHT_DIVISOR +
@@ -304,17 +267,17 @@ int scroll_message_area(void)
         } while (read_key_code() != MESSAGE_MORE_KEY);
         clear_message_area();
     } else {
-        --game_display_state.message_line;
+        --shared_game_state.message_line;
         getimage(0,
                      display_constants.char_height /
                              MESSAGE_CHARACTER_HEIGHT_DIVISOR +
-                         (game_display_state.panel_row +
+                         (shared_game_state.view_columns +
                           MESSAGE_PANEL_ROW_OFFSET) *
                              display_constants.step_down +
                              MESSAGE_LINE_TOP_PADDING,
                      display_constants.step_across *
                          display_constants.region_squares,
-                         (game_display_state.panel_row +
+                         (shared_game_state.view_columns +
                           MESSAGE_PANEL_ROW_OFFSET) *
                              display_constants.step_down +
                          (display_constants.char_height /
@@ -322,12 +285,12 @@ int scroll_message_area(void)
                           MESSAGE_LINE_TOP_PADDING) *
                              MESSAGE_PANEL_LINE_COUNT -
                          MESSAGE_SCROLL_BOTTOM_ADJUSTMENT,
-                     game_display_state.region_buffer);
+                     shared_game_state.view_region_buffer);
         putimage(0,
-                   (game_display_state.panel_row +
+                   (shared_game_state.view_columns +
                     MESSAGE_PANEL_ROW_OFFSET) *
                        display_constants.step_down,
-                   game_display_state.region_buffer,
+                   shared_game_state.view_region_buffer,
                    MESSAGE_COPY_IMAGE_MODE);
         length = mapall_module_data.last_message_length;
         if (display_constants.video_style == MESSAGE_CGA_COLOUR_VIDEO_STYLE)
@@ -337,14 +300,14 @@ int scroll_message_area(void)
              ++column) {
             putimage(display_constants.message_x * column +
                            display_constants.message_x,
-                       (game_display_state.panel_row +
+                       (shared_game_state.view_columns +
                         MESSAGE_PANEL_ROW_OFFSET) *
                                display_constants.step_down +
                            (display_constants.char_height /
                                 MESSAGE_CHARACTER_HEIGHT_DIVISOR +
                             MESSAGE_LINE_TOP_PADDING) *
                                MESSAGE_EARLY_SCROLL_LINE,
-                       game_display_state.wipe_tile,
+                       shared_game_state.view_run_image,
                        MESSAGE_COPY_IMAGE_MODE);
         }
     }
@@ -360,7 +323,7 @@ int draw_image_run(int column, int row)
     register int limit;
 
     limit = display_constants.run_limit;
-    if (game_display_state.panel_limit <= column &&
+    if (shared_game_state.view_rows <= column &&
         display_constants.run_limit == MESSAGE_STANDARD_RUN_LIMIT)
         limit = MESSAGE_EXPANDED_RUN_LIMIT;
     for (index = 0;
@@ -372,7 +335,7 @@ int draw_image_run(int column, int row)
                    (display_constants.char_height /
                         MESSAGE_CHARACTER_HEIGHT_DIVISOR +
                     MESSAGE_LINE_TOP_PADDING) * row,
-                   game_display_state.wipe_tile,
+                   shared_game_state.view_run_image,
                    MESSAGE_COPY_IMAGE_MODE);
     }
     return 0;
@@ -399,42 +362,42 @@ int write_message_line(char far *text)
         }
     }
     if (display_constants.scroll_early != 0) {
-        if (game_display_state.message_line == MESSAGE_EARLY_SCROLL_LINE)
+        if (shared_game_state.message_line == MESSAGE_EARLY_SCROLL_LINE)
             scroll_message_area();
-    } else if (game_display_state.message_line == MESSAGE_NORMAL_SCROLL_LINE) {
+    } else if (shared_game_state.message_line == MESSAGE_NORMAL_SCROLL_LINE) {
         scroll_message_area();
     }
     moveto(
         display_constants.message_x,
-        (game_display_state.panel_row + MESSAGE_PANEL_ROW_OFFSET) *
+        (shared_game_state.view_columns + MESSAGE_PANEL_ROW_OFFSET) *
                 display_constants.step_down +
             (display_constants.char_height /
                  MESSAGE_CHARACTER_HEIGHT_DIVISOR +
              MESSAGE_LINE_TOP_PADDING) *
-                game_display_state.message_line);
+                shared_game_state.message_line);
     draw_game_text(display_constants.text_color, text);
-    ++game_display_state.message_line;
+    ++shared_game_state.message_line;
     mapall_module_data.last_message_length = strlen(text);
     if (mapall_module_data.last_message_length >= message_panel_limit)
         mapall_module_data.last_message_length = message_panel_limit - 1;
     if (continuation[0] == '\0')
         return 0;
     if (display_constants.scroll_early != 0) {
-        if (game_display_state.message_line == MESSAGE_EARLY_SCROLL_LINE)
+        if (shared_game_state.message_line == MESSAGE_EARLY_SCROLL_LINE)
             scroll_message_area();
-    } else if (game_display_state.message_line == MESSAGE_NORMAL_SCROLL_LINE) {
+    } else if (shared_game_state.message_line == MESSAGE_NORMAL_SCROLL_LINE) {
         scroll_message_area();
     }
     moveto(
         display_constants.message_x,
-        (game_display_state.panel_row + MESSAGE_PANEL_ROW_OFFSET) *
+        (shared_game_state.view_columns + MESSAGE_PANEL_ROW_OFFSET) *
                 display_constants.step_down +
             (display_constants.char_height /
                  MESSAGE_CHARACTER_HEIGHT_DIVISOR +
              MESSAGE_LINE_TOP_PADDING) *
-                game_display_state.message_line);
+                shared_game_state.message_line);
     draw_game_text(display_constants.text_color, continuation);
-    ++game_display_state.message_line;
+    ++shared_game_state.message_line;
     mapall_module_data.last_message_length = strlen(continuation);
     return 0;
 }

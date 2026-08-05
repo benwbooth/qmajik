@@ -5,28 +5,12 @@
 typedef qmajik_index_cell target_grid_cell;
 typedef qmajik_index_cell target_grid_row[QMAJIK_MAP_COLUMNS];
 
-/* Pool record view: the magnitude word at +0x12 packs the target square,
-   row in the low byte and column in the high byte. */
-typedef struct encoded_target_effect {
-    struct encoded_target_effect far *next;
-    struct encoded_target_effect far *previous;
-    unsigned int kind;          /* +0x08 */
-    unsigned int handler;       /* +0x0a */
-    unsigned int flags;         /* +0x0c */
-    unsigned int tag;           /* +0x0e */
-    unsigned int strength;      /* +0x10 */
-    unsigned int encoded_position;      /* +0x12: magnitude -- packed row/column */
-} encoded_target_effect;
+/* Contextual name for a canonical effect whose magnitude packs a square. */
+typedef qmajik_effect_record encoded_target_effect;
 
-/* Pointer-only creature-record view; no field is read here. */
-typedef struct target_creature {
-    char record_start;       /* pointer-only view; fields are not read */
-} target_creature;
-
-/* Pointer-only floor-record view; no field is read here. */
-typedef struct target_floor_item {
-    char record_start;       /* pointer-only view; fields are not read */
-} target_floor_item;
+/* Opaque families: this dispatcher passes the pointers without reading them. */
+typedef struct target_creature target_creature;
+typedef struct target_floor_item target_floor_item;
 
 extern unsigned char floor_list_table;
 #define target_map_cells \
@@ -54,8 +38,9 @@ int apply_record_at_encoded_position(
 
     if ((creature = target_actor_table[
              target_map_cells[
-                 target_effect->encoded_position & QMAJIK_POSITION_ROW_MASK]
-                             [(target_effect->encoded_position &
+                 QMAJIK_EFFECT_UNSIGNED_MAGNITUDE(target_effect) &
+                     QMAJIK_POSITION_ROW_MASK]
+                             [(QMAJIK_EFFECT_UNSIGNED_MAGNITUDE(target_effect) &
                                QMAJIK_POSITION_COLUMN_MASK) >>
                               QMAJIK_POSITION_COLUMN_SHIFT]
                                  .creature]) != 0) {
@@ -63,9 +48,9 @@ int apply_record_at_encoded_position(
     } else {
         if ((floor_item = target_object_table[
                  target_map_cells[
-                     target_effect->encoded_position &
+                     QMAJIK_EFFECT_UNSIGNED_MAGNITUDE(target_effect) &
                      QMAJIK_POSITION_ROW_MASK]
-                                 [(target_effect->encoded_position &
+                                 [(QMAJIK_EFFECT_UNSIGNED_MAGNITUDE(target_effect) &
                                    QMAJIK_POSITION_COLUMN_MASK) >>
                                   QMAJIK_POSITION_COLUMN_SHIFT]
                                      .floor_list]) != 0)

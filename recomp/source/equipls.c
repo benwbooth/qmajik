@@ -1,11 +1,11 @@
 #include "actors.h"
+#include "menus.h"
 /* Equipment-list command. Recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
-#define menu_list_count (*(int near *)((unsigned char near *)&menu_display_data + 3780))
-#else
-static int menu_list_count;
+#ifndef QMAJIK_NATIVE_DATA_MENU
+extern unsigned char menu_display_data;
 #endif
+#define menu_list_count QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 
 extern int clear_screen_entries(void);
 extern int draw_actor_inventory();

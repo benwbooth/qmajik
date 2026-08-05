@@ -1,10 +1,8 @@
 #include "itemgen.h"
 /* Item construction recovered from MAJIK.EXE. */
 
-qmajik_item_kind far *factory_class_tables[1];
 extern qmajik_generation_definition far generation_definitions[];
 qmajik_enchantment_definition enchantment_definitions[1];
-qmajik_generation_template generation_templates[1];
 
 extern int count_table_entries(int item_class);
 extern int count_entries_within_rank(qmajik_item_variant far *descriptors,

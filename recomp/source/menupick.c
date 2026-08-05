@@ -25,8 +25,7 @@ extern unsigned char far menu_display_data;
     ((qmajik_menu_entry far *) \
          (&menu_display_data + QMAJIK_MENU_ENTRY_DATA_OFFSET))
 #define menu_entry_count \
-    (*(int far *) \
-         (&menu_display_data + QMAJIK_MENU_ENTRY_COUNT_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 #define menu_boundary_names \
     ((char far * far *) \
          (&menu_display_data + QMAJIK_MENU_LABEL_DATA_OFFSET))

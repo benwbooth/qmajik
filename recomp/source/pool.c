@@ -3,6 +3,12 @@
 extern void far *farmalloc(unsigned long bytes);
 extern int report_cell_group_failure(char far *text);
 
+enum pool_allocation_rule {
+    POOL_ALLOCATION_BLOCK_BYTES = 4096
+};
+
+#define POOL_ODD_BYTE_MASK 0x0001U
+
 /* The arena head opens this unit's data block (image 0x4_C590,
    catalog 15): the bump pointer at +0, the bytes left at +4. */
 #ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
@@ -26,13 +32,13 @@ void far *allocate_from_pool(unsigned bytes)
     void far *allocated_block;
 
     size = bytes;
-    if ((size & 1) != 0)
+    if ((size & POOL_ODD_BYTE_MASK) != 0)
         ++size;
     if (size > pool_remaining) {
-        pool_next = farmalloc(0x1000L);
+        pool_next = farmalloc((unsigned long)POOL_ALLOCATION_BLOCK_BYTES);
         if (pool_next == 0)
             report_cell_group_failure(pool_out_of_memory);
-        pool_remaining = 0x1000;
+        pool_remaining = POOL_ALLOCATION_BLOCK_BYTES;
     }
     allocated_block = pool_next;
     pool_next += size;

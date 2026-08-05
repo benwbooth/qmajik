@@ -4,7 +4,7 @@
 extern unsigned bioskey(int command);
 
 /* Blocks on bioskey(0) and answers the ASCII code, or the scan code
-   raised by 0x100 for extended keys (arrows and friends). */
+   raised by the extended-key base for arrows and friends. */
 unsigned read_key_code(void)
 {
     unsigned key;
@@ -14,5 +14,5 @@ unsigned read_key_code(void)
     key = bioskey(0);
     ascii = key & QMAJIK_LOW_BYTE_MASK;
     scan = (key & QMAJIK_HIGH_BYTE_MASK) >> 8;
-    return ascii == 0 ? scan + 0x100 : ascii;
+    return ascii == 0 ? scan + QMAJIK_EXTENDED_KEY_BASE : ascii;
 }

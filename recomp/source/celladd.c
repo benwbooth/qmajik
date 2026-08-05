@@ -1,19 +1,6 @@
 #include "gstate.h"
 /* Square record-list and floor-list attachment recovered from MAJIK.EXE. */
 
-/* Pool-record view of a chain member; the row/column bytes are only
-   stamped on the floor-item path. */
-struct cell_node {
-    struct cell_node far *next;         /* +0x00 chain link */
-    struct cell_node far *previous;     /* +0x04 backward link */
-    int level;                          /* +0x08 */
-    unsigned char quality;              /* +0x0a */
-    unsigned char appearance;           /* +0x0b */
-    unsigned char grade;                /* +0x0c */
-    unsigned char row;                  /* +0x0d the square it lies on */
-    unsigned char column;               /* +0x0e */
-};
-
 /* Grid entry (8 bytes per map square, recomp/NAMING.md). */
 /* Screen/terrain grid cell: glyph plus change/seen bits. */
 extern unsigned char map_runtime_data;
@@ -25,11 +12,11 @@ extern unsigned char map_runtime_data;
     (*(qmajik_display_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
 #ifdef QMAJIK_NATIVE_DATA_CELL
 /* Record-list table 0x4_0AD2 and floor-list table 0x4_0ACA (catalog 9). */
-#define cell_node_groups (*(struct cell_node far * far * near *)((unsigned char near *)&cell_list_data_base + 18))
-#define cell_object_groups (*(struct cell_node far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
+#define cell_node_groups (*(qmajik_link_node far * far * near *)((unsigned char near *)&cell_list_data_base + 18))
+#define cell_object_groups (*(qmajik_item far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
 #else
-struct cell_node far * far *cell_node_groups;
-struct cell_node far * far *cell_object_groups;
+qmajik_link_node far * far *cell_node_groups;
+qmajik_item far * far *cell_object_groups;
 #endif
 /* Far pointers to the table-full messages, stored in map_runtime_data's data. */
 #define cell_group_error_message \
@@ -45,11 +32,11 @@ int run_tag_items(void far *chain, int flags);
    for a free slot (1..997 — the last two are unreachable by design),
    and mark the screen cell changed. */
 int add_node_chain_to_cell(int source_row, int column,
-                           struct cell_node far *chain)
+                           qmajik_link_node far *chain)
 {
     register int row;
     register int group;
-    struct cell_node far *old_head;
+    qmajik_link_node far *old_head;
 
     row = source_row;
     if (grid_cells[row].cells[column].record_list == 0) {
@@ -80,11 +67,11 @@ int add_node_chain_to_cell(int source_row, int column,
    slot or probe the floor table for a free one (1..298), then run the
    chain's arrival actions (tag 0x3f0). */
 int add_object_chain_to_cell(int row, int column,
-                             struct cell_node far *chain)
+                             qmajik_item far *chain)
 {
     register int group;
-    struct cell_node far *cursor;
-    struct cell_node far *old_head;
+    qmajik_item far *cursor;
+    qmajik_item far *old_head;
 
     if (chain != 0) {
         map_marks[row].cells[column].flags |= 1;

@@ -82,8 +82,7 @@ extern unsigned char far menu_display_data;
     ((qmajik_menu_entry far *) \
          (&menu_display_data + QMAJIK_MENU_ENTRY_DATA_OFFSET))
 #define menu_list_count \
-    (*(int far *) \
-         (&menu_display_data + QMAJIK_MENU_ENTRY_COUNT_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 #define examine_display \
     (*(qmajik_display_runtime far *) \
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))

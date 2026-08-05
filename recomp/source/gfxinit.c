@@ -145,10 +145,6 @@ enum graphics_image_rule {
     GRAPHICS_INVALID_FILE_HANDLE = -1
 };
 
-/* Turbo C open(2) bit sets: O_RDWR | O_BINARY and S_IREAD | S_IWRITE. */
-#define GRAPHICS_TILE_OPEN_FLAGS 0x8004
-#define GRAPHICS_TILE_PERMISSIONS 0x0180
-
 /*
  * Display-setup block (DS 59A4:0000, flat 0x51940; NAMING-catalog.md
  * section 12).  Option words and the glyph remap table come first, then
@@ -471,8 +467,9 @@ int initialize_graphics_resources(void)
             tile_set_base);
     strcat(tile_resource_path, tile_file_extension);
     /* Turbo C open flags: O_RDWR|O_BINARY, S_IREAD|S_IWRITE. */
-    tile_file_handle = open(tile_resource_path, GRAPHICS_TILE_OPEN_FLAGS,
-                            GRAPHICS_TILE_PERMISSIONS);
+    tile_file_handle = open(tile_resource_path,
+                            QMAJIK_OPEN_BINARY_READ_WRITE,
+                            QMAJIK_FILE_READ_WRITE_PERMISSIONS);
     if (tile_file_handle == GRAPHICS_INVALID_FILE_HANDLE) {
         settextstyle(GRAPHICS_DEFAULT_FONT, GRAPHICS_HORIZONTAL_TEXT,
                      GRAPHICS_DEFAULT_TEXT_SIZE);

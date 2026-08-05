@@ -2,60 +2,10 @@
 #include "gstate.h"
 /* Definition-dispatched actor action application recovered from MAJIK.EXE. */
 
-/* Stats-block view (catalog 4); only the fourth base stat is read. */
-struct apply_stats {
-    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];           /* +0x00 working copies of the six stats */
-    unsigned char stat_base[3];           /* +0x06 the first three base stats */
-    unsigned char fourth_stat_base;       /* +0x09 fourth base stat; feeds the strength formula */
-};
-
-/* Creature-record view (catalog 3); the acting creature. */
-struct apply_actor {
-    struct apply_actor far *next;         /* +0x00 chain link */
-    struct apply_actor far *previous;     /* +0x04 backward link */
-    void far *effects;                    /* +0x08 the creature's effect chain */
-    void far *owner;                      /* +0x0c */
-    void far *quarry;                     /* +0x10 what it has fixed on */
-    struct apply_stats far *stats;        /* +0x14 28-byte stats/kind block */
-    void far *inventory;            /* +0x18 carried-item chain */
-    void far *slots;                      /* +0x1c sixteen equipment-slot pointers */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];            /* +0x20 allocator-cleared words; no gameplay reader recovered */
-    int stored_moves;                     /* +0x24 action cost banked instead of acting */
-    unsigned char variant;                /* +0x26 variant template it was made from */
-    unsigned char kind_index;             /* +0x27 creature-kind index */
-    unsigned char level;                  /* +0x28 */
-    unsigned char armour;                 /* +0x29 */
-    unsigned char shield;                 /* +0x2a */
-    unsigned char row;                    /* +0x2b the square it stands on */
-    unsigned char column;                 /* +0x2c */
-    unsigned char state_flags;            /* +0x2d state bits; 0x80 = no longer there */
-};
-
-/* Pool-record header view (catalog 1); the action being applied. */
-struct apply_action {
-    struct apply_action far *next;        /* +0x00 chain link */
-    struct apply_action far *previous;    /* +0x04 backward link */
-    unsigned int definition;              /* +0x08 kind word; low bits index the variant table */
-};
+typedef qmajik_effect_record apply_action;
 
 /* Master variant-table entry, 33 bytes (image 0x4CA50; catalog 7). */
-/* Eight-byte grid entry (catalog 9). */
-struct apply_cell {
-    unsigned int object_group;            /* +0x00 indexes the floor/owner list table at 0x40ACA */
-    unsigned int actor_group;             /* +0x02 indexes the creature list table at 0x40ACE */
-    unsigned int record_group;            /* +0x04 indexes the record list table at 0x40AD2 */
-    int terrain;                          /* +0x06 the position's kind word */
-};
-
-typedef struct apply_cell apply_row[QMAJIK_MAP_COLUMNS];
-
-/* Game-state block view (DGROUP, flat 0x40570; catalog 11). */
-struct apply_shared_state {
-    char before_map[QMAJIK_GRID_POINTER_OFFSET];               /* leading state words — unread here */
-    apply_row far *map;                   /* +0x108 the grid pointer */
-    char before_hero[0x37];               /* images, view corners, clock, queues — unread here */
-    struct apply_actor far *hero;         /* +0x143 the hero pointer */
-};
+#define apply_map ((qmajik_index_row far *)shared_game_state.grid)
 
 typedef int (far *apply_handler)();
 
@@ -68,12 +18,9 @@ qmajik_action_definition apply_definitions[177];
 apply_handler apply_handlers[1];
 #endif
 
-extern struct apply_shared_state apply_shared;
 extern unsigned long far *apply_object_groups;
 extern unsigned long far *apply_actor_groups;
 extern unsigned char floor_list_table;
-#define apply_shared \
-    (*(struct apply_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define apply_object_groups \
     (*(unsigned long far * near *)&floor_list_table)
 #define apply_actor_groups \
@@ -95,8 +42,8 @@ static char unavailable_apply_message[] = "action unavailable";
    + 5 * level (at least 10), then run the definition's on-creature,
    on-lying, and always handlers at the square reached.  A non-hero
    actor that is still there banks the action's cost and reports 1. */
-int apply_actor_action(struct apply_actor far *actor,
-                       struct apply_action far *action)
+int apply_actor_action(qmajik_actor far *actor,
+                       apply_action far *action)
 {
     unsigned long lying_record;
     unsigned long creature_record;
@@ -119,17 +66,18 @@ int apply_actor_action(struct apply_actor far *actor,
     row_address = &row;
     column_address = &column;
     if (resolve_record_position(actor, row_address, column_address) == 0) {
-        if (apply_shared.hero == actor)
+        if (shared_game_state.hero == actor)
             write_message_line(unavailable_apply_message);
         return 0;
     }
 
     adjusted_stat = total_actor_effect(actor, QMAJIK_TAG_INTELLIGENCE,
-                                       actor->stats->fourth_stat_base);
+                                       actor->stats->base_stats[
+                                           QMAJIK_INTELLIGENCE_BASE_STAT_INDEX]);
     strength = adjusted_stat * 10 + actor->level * 5;
     strength = strength < 10 ? 10 : strength;
-    glyph = apply_definitions[action->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK].glyph;
-    definition = action->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK;
+    glyph = apply_definitions[action->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK].glyph;
+    definition = action->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK;
     actor_row = actor->row;
     destination_row = *row_address;
     actor_column = actor->column;
@@ -137,7 +85,7 @@ int apply_actor_action(struct apply_actor far *actor,
     *row_address = actor_row;
     *column_address = actor_column;
 
-    if (apply_shared.hero != actor) {
+    if (shared_game_state.hero != actor) {
         if (walk_visible_coordinate_line(row_address, column_address,
                                          destination_row, destination_column,
                                          strength, glyph, 0) == 0)
@@ -154,14 +102,14 @@ int apply_actor_action(struct apply_actor far *actor,
     handler_result = 0;
     if (apply_definitions[definition].on_creature_handler != 0) {
         if ((creature_record = apply_actor_groups[
-                 apply_shared.map[actor_row][actor_column].actor_group]) != 0)
+                 apply_map[actor_row][actor_column].creature]) != 0)
             handler_result = apply_handlers[
                 apply_definitions[definition].on_creature_handler](
                     creature_record, action);
     }
     if (apply_definitions[definition].on_lying_handler != 0) {
         if ((lying_record = apply_object_groups[
-                 apply_shared.map[actor_row][actor_column].object_group]) != 0)
+                 apply_map[actor_row][actor_column].floor_list]) != 0)
             handler_result = apply_handlers[
                 apply_definitions[definition].on_lying_handler](
                     lying_record, action);
@@ -172,7 +120,7 @@ int apply_actor_action(struct apply_actor far *actor,
                 action, actor_row, actor_column);
 
     if ((actor->state_flags & QMAJIK_CREATURE_GONE) == 0 &&
-        apply_shared.hero != actor) {
+        shared_game_state.hero != actor) {
         actor->stored_moves += pace_after_effects(actor);
         return 1;
     }

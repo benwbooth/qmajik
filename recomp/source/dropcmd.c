@@ -67,7 +67,7 @@ static char drop_twitch[] = "your hands twitch";
 
 /* d command: pick an item, ask how many when it is a stack, offer any
    container on the square (an item whose descriptor carries flag 0x8000
-   and whose chain holds a kind-0x53 effect), then drop the item -- or the
+   and whose chain holds a container effect), then drop the item -- or the
    split-off part of the stack -- into the container or onto the floor. */
 int drop_item(qmajik_actor far *actor)
 {
@@ -104,7 +104,7 @@ int drop_item(qmajik_actor far *actor)
 
     amount = 1;
     if ((quantity = find_record_by_kind(
-             selected->effects, 10)) != 0 &&
+             selected->effects, QMAJIK_EFFECT_QUANTITY)) != 0 &&
         quantity->magnitude > 1) {
         write_message_line(format_item_display_name(selected));
         sprintf(message_buffer, drop_amount_prompt,
@@ -127,18 +127,19 @@ scan_body:
     descriptor = &kind_entry->variants[ground_item->variant];
     if ((descriptor->flags & QMAJIK_DESCRIPTOR_EFFECTS_STOP) == 0)
         goto advance_noncontainer;
-    if (find_record_by_kind(ground_item->effects, 0x53) == 0)
+    if (find_record_by_kind(
+            ground_item->effects, QMAJIK_EFFECT_CONTAINER) == 0)
         goto advance_one;
 
     strcpy(message_buffer, drop_container_prefix);
     strcat(message_buffer, format_item_display_name(ground_item));
     strcat(message_buffer, drop_container_suffix);
     key = 0;
-    while (key != 0x1b && key != 'n' && key != 'y') {
+    while (key != QMAJIK_KEY_ESCAPE && key != 'n' && key != 'y') {
         write_message_line(message_buffer);
         key = read_key_code();
     }
-    if (key != 0x1b)
+    if (key != QMAJIK_KEY_ESCAPE)
         goto key_not_escape;
 
 nothing_dropped:
@@ -155,7 +156,7 @@ key_not_escape:
     goto advance_one;
 
 check_container_chain:
-    if ((ground_item->flags & 0x10) == 0)
+    if ((ground_item->flags & QMAJIK_ITEM_IN_PILE) == 0)
         goto scan_condition;
     goto advance_attached_condition;
 
@@ -209,7 +210,7 @@ scan_done:
         run_tag_items(copy, QMAJIK_TAG_ENTITY_ARRIVAL);
         quantity->magnitude -= amount;
         if ((quantity = find_record_by_kind(
-                 copy->effects, 10)) != 0) {
+                 copy->effects, QMAJIK_EFFECT_QUANTITY)) != 0) {
             if (amount > 1)
                 quantity->magnitude = amount;
             else
@@ -232,7 +233,7 @@ held_item:
         copy->column = actor->column;
         quantity->magnitude -= amount;
         if ((quantity = find_record_by_kind(
-                 copy->effects, 10)) != 0) {
+                 copy->effects, QMAJIK_EFFECT_QUANTITY)) != 0) {
             if (amount > 1)
                 quantity->magnitude = amount;
             else
@@ -257,7 +258,7 @@ place_result:
         while (copy->next != 0)
             copy = copy->next;
         copy->next = ground_item->next;
-        selected->flags |= 0x10;
+        selected->flags |= QMAJIK_ITEM_IN_PILE;
         if (ground_item->next != 0)
             ground_item->next->previous = selected;
         ground_item->next = selected;

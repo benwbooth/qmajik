@@ -18,7 +18,7 @@ extern unsigned char item_definition_data;
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
 /* Roll which of the three layouts this level gets, and build it. Two in
-   twenty: the structured town - rubble forced to 0xFA, the map razed
+   twenty: the structured town - rubble forced to the primary rubble glyph,
    (initialize_map_grid binds to the razing pass), every square flooded
    open, and the walled buildings laid out. Otherwise two in twenty of
    the rest: the corridor web over a razed map. Everything else: the
@@ -29,7 +29,7 @@ extern unsigned char item_definition_data;
 int generate_level_map(void)
 {
     if (random_below(20) < 3) {
-        chosen_rubble_word = map_code_byte = 0xfa;
+        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH;
         initialize_map_grid();
         clear_all_cells();
         build_structured_map();

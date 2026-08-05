@@ -10,7 +10,7 @@ extern unsigned char item_definition_data;
 #define chosen_rubble_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
 
 /* Choose the level's rubble glyph (MAJIK+0x0AEA5; the shims'
-   choose_rubble_glyph): a d5 picks one of 0xFA, 0xF2, 0xF3, 0xF4, 0xF5
+   choose_rubble_glyph): a d5 picks one of the five recovered rubble glyphs
    and writes it to both homes. */
 int choose_rubble_glyph(void)
 {
@@ -19,19 +19,19 @@ int choose_rubble_glyph(void)
     choice = random_below(5);
     switch (choice) {
     case 1:
-        chosen_rubble_word = map_code_byte = 0xfa;
+        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH;
         break;
     case 2:
-        chosen_rubble_word = map_code_byte = 0xf2;
+        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH_ONE;
         break;
     case 3:
-        chosen_rubble_word = map_code_byte = 0xf3;
+        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH_TWO;
         break;
     case 4:
-        chosen_rubble_word = map_code_byte = 0xf4;
+        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH_THREE;
         break;
     case 5:
-        chosen_rubble_word = map_code_byte = 0xf5;
+        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH_FOUR;
         break;
     }
     return 0;

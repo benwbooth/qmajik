@@ -1,36 +1,12 @@
-#include "items.h"
+#include "actors.h"
 /* Appraise an item from its base value, properties, and seller charisma. */
 
-/* Effect record view (recomp/NAMING.md pool header): kind word top bit
-   0x8000 marks a master-table property; flag bit 1 chains a record to
-   the one that follows it. */
-struct appraisal_effect {
-    struct appraisal_effect far *next;
-    struct appraisal_effect far *previous;
-    unsigned int kind;
-    int handler_index;
-    unsigned int flags;
-    int tag;
-    int strength;
-    int magnitude;
-};
+/* Contextual name for a property record in the canonical effect chain. */
+typedef qmajik_effect_record appraisal_effect;
 
 /* 33-byte variant descriptor; the base value sits at +0x10. */
 /* Eleven-byte kind entry from a class table (catalog 7). */
 /* Item record view (recomp/NAMING.md item family). */
-/* 28-byte stats block view; the status panel pairs base stat +0x0b
-   with effect 0x462 (charisma). */
-struct charisma_stats {
-    char stats_before_charisma[QMAJIK_CHARISMA_STAT_OFFSET];
-    unsigned char charisma_base;        /* +0x0b */
-};
-
-/* Creature record view; only the stats pointer is read. */
-struct valuing_actor {
-    char record_header[QMAJIK_POOL_RECORD_BYTES];
-    struct charisma_stats far *stats;   /* +0x14 */
-};
-
 extern unsigned char item_definition_data;
 #define value_class_tables \
     ((qmajik_item_kind far * far *)(&item_definition_data + \
@@ -49,11 +25,11 @@ extern unsigned char item_definition_data;
    twelve then adjusts the price by (charisma - 24) twelfths - the
    second subtraction is in the original. */
 unsigned long appraise_item(
-    struct valuing_actor far *actor,
+    qmajik_actor far *actor,
     qmajik_item far *object)
 {
     qmajik_item_variant far *descriptor;
-    struct appraisal_effect far *record;
+    appraisal_effect far *record;
     unsigned long appraised_value;
     register int adjustment;
 
@@ -86,7 +62,8 @@ unsigned long appraise_item(
     }
 
     adjustment = total_actor_effect(actor, QMAJIK_TAG_CHARISMA,
-                                    actor->stats->charisma_base);
+                                    actor->stats->base_stats[
+                                        QMAJIK_CHARISMA_BASE_STAT_INDEX]);
     adjustment -= QMAJIK_AVERAGE_CHARISMA;
     if (adjustment > 0)
         appraised_value +=

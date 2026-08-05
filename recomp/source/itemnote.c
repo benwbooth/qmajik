@@ -22,8 +22,7 @@ extern int write_message_line(char far *message);
     (*(void far * near *)((unsigned char near *)&menu_display_data + \
                          QMAJIK_MENU_LEFT_HAND_LABEL_OFFSET))
 #define item_notification_mode \
-    (*(int near *)((unsigned char near *)&menu_display_data + \
-                   QMAJIK_MENU_ENTRY_COUNT_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 #define no_item_notification_message ((char near *)&menu_display_data + 5537)
 #define item_notification_message ((char near *)&menu_display_data + 5559)
 #else

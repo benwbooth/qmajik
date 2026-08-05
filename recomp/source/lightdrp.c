@@ -1,17 +1,8 @@
 #include "gstate.h"
 /* Paired scaled light-drop wrappers recovered from MAJIK.EXE. */
 
-/* Effect record whose magnitude carries the light amount. */
-struct light_amount_record {
-    struct light_amount_record far *next;     /* +0x00: pool-record chain */
-    struct light_amount_record far *previous; /* +0x04 */
-    int kind;                           /* +0x08: record kind */
-    int handler;                        /* +0x0a: handler-table index */
-    int flags;                          /* +0x0c: word the event pump dispatches on */
-    int tag;                            /* +0x0e: second identifier */
-    int strength;                       /* +0x10 */
-    int amount;                         /* +0x12: magnitude - the light amount */
-};
+/* Contextual name for the canonical light effect. */
+typedef qmajik_effect_record light_amount_record;
 
 /*
  * Partial view of the game-state block at the DGROUP base (flat 0x40570);
@@ -31,7 +22,7 @@ extern int apply_light();
    not the hero the amount is applied tenfold (scaled up, then back
    down).  The original carries two byte-identical copies of this
    routine. */
-int apply_scaled_effect_one(struct light_amount_record far *source,
+int apply_scaled_effect_one(light_amount_record far *source,
                             int row, int column)
 {
     void far *record;
@@ -40,16 +31,16 @@ int apply_scaled_effect_one(struct light_amount_record far *source,
     place_on_map(row, column, record);
     if (shared_actor_state.focus_actor !=
         shared_actor_state.hero)
-        source->amount *= 10;
+        source->magnitude *= 10;
     apply_light(record, source);
     if (shared_actor_state.focus_actor !=
         shared_actor_state.hero)
-        source->amount /= 10;
+        source->magnitude /= 10;
     return 1;
 }
 
 /* Byte-identical twin of apply_scaled_effect_one. */
-int apply_scaled_effect_two(struct light_amount_record far *source,
+int apply_scaled_effect_two(light_amount_record far *source,
                             int row, int column)
 {
     void far *record;
@@ -58,10 +49,10 @@ int apply_scaled_effect_two(struct light_amount_record far *source,
     place_on_map(row, column, record);
     if (shared_actor_state.focus_actor !=
         shared_actor_state.hero)
-        source->amount *= 10;
+        source->magnitude *= 10;
     apply_light(record, source);
     if (shared_actor_state.focus_actor !=
         shared_actor_state.hero)
-        source->amount /= 10;
+        source->magnitude /= 10;
     return 1;
 }

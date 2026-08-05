@@ -29,46 +29,9 @@ enum target_picker_rule {
 
 /* Creature record (catalog 3): the picker seeds its cursor on the
    creature's square. */
-struct target_actor {
-    struct target_actor far *next;
-    struct target_actor far *previous;
-    void far *effects;              /* +0x08 the creature's effect chain */
-    void far *owner;                /* +0x0c the creature it is tamed to */
-    void far *quarry;               /* +0x10 */
-    void far *stats;                /* +0x14 */
-    void far *pack;                 /* +0x18 carried-inventory chain */
-    void far *slots;                /* +0x1c equipment-slot pointers */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];
-                                         /* +0x20 allocator-cleared words */
-    int stored_moves;               /* +0x24 action cost accumulator */
-    unsigned char variant;          /* +0x26 */
-    unsigned char kind_index;       /* +0x27 */
-    unsigned char level;            /* +0x28 */
-    unsigned char armour;           /* +0x29 */
-    unsigned char shield;           /* +0x2a */
-    unsigned char row;              /* +0x2b */
-    unsigned char column;           /* +0x2c */
-};
+typedef qmajik_actor target_actor;
 
 /* Game-state view (catalog 11). */
-struct picker_shared_state {
-    char game_state_head[TARGET_PICKER_STATE_PREFIX_BYTES];
-                                        /* pen and glyph words before view size */
-    int view_width;                     /* +0x0c squares the view spans (0x4_057C) */
-    int view_height;                    /* +0x0e squares the view spans (0x4_057E) */
-    char direction_tables[TARGET_PICKER_DIRECTION_TABLE_BYTES];
-                                        /* +0x10 movement tables */
-    unsigned char parked_glyph;         /* +0x60 one-char string glyphs print through */
-    char draw_state[TARGET_PICKER_DRAW_STATE_BYTES];
-                                        /* +0x61 messages and image pointers */
-    int wipe_image_words[TARGET_PICKER_POINTER_WORDS];
-                                        /* +0x110 saved square image */
-    int view_row;                       /* +0x114 map row of the view corner (0x4_0684) */
-    int view_column;                    /* +0x116 map column of the view corner (0x4_0686) */
-    char clock_and_events[TARGET_PICKER_CLOCK_EVENT_BYTES];
-                                        /* +0x118 clock through message line */
-    unsigned char (far *display)[QMAJIK_TERRAIN_ROW_BYTES];  /* +0x13b glyph/attribute grid, 100 bytes a row */
-};
 
 /* Unreferenced recovered view of the display setup block (0x5_1940,
    catalog 12), showing where the cursor spin counts and glyph steps
@@ -89,16 +52,19 @@ struct display_setup_layout {
 extern unsigned char video_class;
 extern unsigned int option_flash_rate;
 extern int option_dwell_rate;
-#define picker_shared (*(struct picker_shared_state far *)QMAJIK_GAME_DATA_BASE)
 
-#define view_width          picker_shared.view_width
-#define view_height         picker_shared.view_height
-#define wipe_image_low      picker_shared.wipe_image_words[0]
-#define wipe_image_high     picker_shared.wipe_image_words[1]
-#define view_row            picker_shared.view_row
-#define view_column         picker_shared.view_column
-#define display_grid        picker_shared.display
-#define parked_glyph        picker_shared.parked_glyph
+#define view_width shared_game_state.view_columns
+#define view_height shared_game_state.view_rows
+#define picker_wipe_words \
+    QMAJIK_FAR_POINTER_WORDS(shared_game_state.view_wipe_image)
+#define wipe_image_low picker_wipe_words.offset
+#define wipe_image_high picker_wipe_words.segment
+#define view_row shared_game_state.view_top
+#define view_column shared_game_state.view_left
+#define display_grid \
+    ((unsigned char (far *)[QMAJIK_TERRAIN_ROW_BYTES]) \
+        shared_game_state.screen_cells)
+#define parked_glyph shared_game_state.glyph_echo.bytes[0]
 #define cursor_flash_delay option_flash_rate
 #define cursor_glyph_delay option_dwell_rate
 #define step_across \
@@ -139,7 +105,7 @@ extern void redraw_map_viewport(int row_origin, int column_origin, int mode);
    cursor back on the creature's own square and refuses (returns 0).
    The map's row axis runs along the pixel step across, its column axis
    along the step down. */
-int pick_map_target(struct target_actor far *actor,
+int pick_map_target(target_actor far *actor,
                     int far *row, int far *column)
 {
     int saved_view_row;

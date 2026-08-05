@@ -1,32 +1,14 @@
-#include "qconst.h"
+#include "actors.h"
 /* Health banding, descriptor-table counts, and item-mark sweeps
    recovered from MAJIK.EXE. */
 
-/* Creature stats block (catalog 4); the hit-point pair. */
-struct band_detail {
-    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];   /* +0x00 working copies of the six stats */
-    unsigned char stats_base[QMAJIK_BASE_STAT_COUNT];  /* +0x06 the six base stats */
-    unsigned char seventh_stat;   /* +0x0c to-hit in the combat formulas */
-    unsigned char eighth_stat;    /* +0x0d damage in the combat formulas */
-    int maximum_hit_points;       /* +0x0e maximum of the hit-point pair */
-    int hit_points;               /* +0x10 current hit points */
-};
-
-/* Creature-record view (catalog 3); the stats pointer at +0x14. */
-struct band_record {
-    struct band_record far *next;      /* +0x00 chain link */
-    struct band_record far *previous;  /* +0x04 backward link */
-    void far *effects;                 /* +0x08 the creature's effect chain */
-    void far *leader;                  /* +0x0c band leader, when following one */
-    void far *quarry;                  /* +0x10 what it has fixed on */
-    struct band_detail far *stats;     /* +0x14 28-byte stats/kind block */
-};
+typedef qmajik_actor band_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Split the creature's maximum hit points into five equal bands and
    return which band (0 full .. 4 nearly dead) its current hits sit in. */
-int value_band(struct band_record far *record)
+int value_band(band_record far *record)
 {
     int step;
     int band;
@@ -171,45 +153,19 @@ int rank_group_offset(struct grouped_sequence_record far *record,
 #endif
 #endif
 
-/* Item-record view (recomp/NAMING.md, item family); the flag word. */
-struct marked_node {
-    struct marked_node far *next;     /* +0x00 chain link */
-    struct marked_node far *previous; /* +0x04 backward link */
-    unsigned int level;               /* +0x08 clamped item level */
-    unsigned char quality;            /* +0x0a quality (0 = plain) */
-    unsigned char appearance;         /* +0x0b copied from the descriptor */
-    unsigned char grade;              /* +0x0c copied from the descriptor */
-    unsigned char row;                /* +0x0d the square it lies on */
-    unsigned char column;             /* +0x0e */
-    unsigned char variant;            /* +0x0f variant within the kind's table */
-    unsigned flags;                   /* +0x10 item flag word */
-};
-
-/* Creature-record view (catalog 3); the pack and slot pointers. */
-struct node_groups {
-    struct node_groups far *next;      /* +0x00 chain link */
-    struct node_groups far *previous;  /* +0x04 backward link */
-    void far *effects;                 /* +0x08 the creature's effect chain */
-    void far *leader;                  /* +0x0c band leader, when following one */
-    void far *quarry;                  /* +0x10 what it has fixed on */
-    void far *stats;                   /* +0x14 28-byte stats/kind block */
-    struct marked_node far *inventory; /* +0x18 pack chain */
-    struct marked_node far * far *slots; /* +0x1c sixteen equipment-slot pointers */
-};
-
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_NAVIGATION
 /* Clear bit 0x4 of the flag word on every item the creature carries:
    the whole pack chain, then each of the sixteen slot chains. */
-int clear_node_marks(struct node_groups far *record)
+int clear_node_marks(qmajik_actor far *record)
 {
-    struct marked_node far *node;
-    struct marked_node far * far *group;
+    qmajik_item far *node;
+    qmajik_item far * far *group;
     int index;
 
     for (node = record->inventory; node != 0; node = node->next)
         node->flags &= QMAJIK_CLEAR_WORD_BIT_2_MASK;
-    if (record->slots != 0) {
-        group = record->slots;
+    if (record->equipment_slots != 0) {
+        group = record->equipment_slots;
         for (index = 0; index < 16; ++index) {
             for (node = *group; node != 0; node = node->next)
                 node->flags &= QMAJIK_CLEAR_WORD_BIT_2_MASK;
@@ -220,28 +176,11 @@ int clear_node_marks(struct node_groups far *record)
 }
 #endif
 
-/* Pool-record header view (catalog 1): the kind word's 0x8000 bit marks
-   the record eligible, the strength word doubles as a quality mask. */
-struct filter_node {
-    struct filter_node far *next;     /* +0x00 chain link */
-    struct filter_node far *previous; /* +0x04 backward link */
-    unsigned kind;                    /* +0x08 kind word; 0x8000 = eligible */
-    int handler;                      /* +0x0a handler-table index (0x4E121) */
-    int flags;                        /* +0x0c flags word */
-    int tag;                          /* +0x0e second identifier */
-    unsigned qualities;               /* +0x10 strength word, read as quality bits */
-};
-
-/* Record whose +0x08 pointer heads the chain being filtered. */
-struct filter_record {
-    struct filter_record far *next;     /* +0x00 chain link */
-    struct filter_record far *previous; /* +0x04 backward link */
-    struct filter_node far *effects;    /* +0x08 the chain being filtered */
-};
+typedef qmajik_effect_owner filter_record;
 
 /* One slot of the collected table: the record found and a mark word. */
 struct filter_result {
-    struct filter_node far *node;
+    qmajik_effect_record far *node;
     int mark;
 };
 
@@ -256,17 +195,18 @@ struct filter_result collected_list[21];
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
    quality bits cover the requested mask, zero-terminating the table.
    The visit counter is kept but never read -- a recovered artifact. */
-int collect_filter_nodes(struct filter_record far *record, unsigned mask)
+int collect_filter_nodes(filter_record far *record, unsigned mask)
 {
-    struct filter_node far *node;
+    qmajik_effect_record far *node;
     int visited;
     int count;
 
-    node = record->effects;
+    node = (qmajik_effect_record far *)record->effects;
     visited = 0;
     count = visited;
     while (node != 0 && count < 20) {
-        if ((node->kind & QMAJIK_MASTER_VARIANT_MARK) != 0 && (node->qualities & mask) == mask) {
+        if ((node->kind & QMAJIK_MASTER_VARIANT_MARK) != 0 &&
+            (QMAJIK_EFFECT_UNSIGNED_STRENGTH(node) & mask) == mask) {
             collected_list[count].node = node;
             collected_list[count].mark = 0;
             ++count;

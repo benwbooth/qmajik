@@ -1,4 +1,5 @@
-#include "qconst.h"
+#include "actors.h"
+#include "maptypes.h"
 /* Creature noticing-the-hero check recovered from MAJIK.EXE (MAJIK+0x4C8B). */
 
 enum actor_awareness_data_offset {
@@ -36,53 +37,21 @@ enum actor_awareness_rule {
    quarry, the level (half-plus-ten is the hearing radius), the
    state-flag bit 2 (asleep/banked), the temperament ladder byte, and
    the modes byte (bit 1 never notices, bit 0x10 treads softly). */
-struct notice_actor {
-    struct notice_actor far *next;
-    struct notice_actor far *previous;
-    void far *effects;                 /* +0x08: its own effect chain */
-    unsigned int flags_word;           /* +0x0c: generic record flags */
-    unsigned int tag;                  /* +0x0e */
-    struct notice_actor far *quarry;   /* +0x10: what it has fixed on */
-    void far *stats;                   /* +0x14: 28-byte stats block */
-    int cleared_on_reuse[QMAJIK_ALLOCATOR_CLEARED_WORDS];
-                                          /* +0x18: allocator-cleared words */
-    void far *slots;                   /* +0x1c: sixteen equipment-slot pointers */
-    void far *pending_action;          /* +0x20: record run in place of a turn */
-    int stored_moves;                  /* +0x24: the tick this creature acts on */
-    unsigned char variant;             /* +0x26 */
-    unsigned char kind_index;          /* +0x27 */
-    unsigned char level;               /* +0x28: half-plus-ten is its hearing radius */
-    unsigned char armour;              /* +0x29 */
-    unsigned char shield;              /* +0x2a */
-    unsigned char row;                 /* +0x2b */
-    unsigned char column;              /* +0x2c */
-    unsigned char state_flags;         /* +0x2d: bit 2 = asleep, 0x80 = gone */
-    unsigned char glyph;               /* +0x2e */
-    unsigned char temperament;         /* +0x2f: the chase ladder's rank */
-    unsigned char modes;               /* +0x30: bit 1 never notices, 0x10 treads softly */
-};
-
-/* One 8-byte grid entry; only the record-list slot is read here. */
-struct notice_cell {
-    unsigned int floor_list;
-    unsigned int creature_list;
-    int record_list;
-    unsigned int terrain;
-};
+typedef qmajik_actor notice_actor;
 
 struct notice_row {
-    struct notice_cell cells[QMAJIK_MAP_COLUMNS];
+    qmajik_index_cell cells[QMAJIK_MAP_COLUMNS];
 };
 
 #ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define notice_hero \
-    (*(struct notice_actor far * near *) \
+    (*(notice_actor far * near *) \
          QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_HERO_POINTER_OFFSET))
 #define notice_map \
     (*(struct notice_row far * near *) \
          QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_MAP_POINTER_OFFSET))
 #else
-struct notice_actor far *notice_hero;
+notice_actor far *notice_hero;
 struct notice_row far *notice_map;
 #endif
 extern unsigned char floor_list_table;
@@ -95,11 +64,10 @@ extern char far shared_message_buffer[];
 
 extern int random_below(int upper);
 extern void far *find_record_by_kind();
-extern void set_record_state(struct notice_actor far *actor, int state);
-struct sight_actor;
-extern struct sight_actor far *find_visible_actor(
+extern void set_record_state(notice_actor far *actor, int state);
+extern qmajik_actor far *find_visible_actor(
     int first_row, int first_column, int second_row, int second_column);
-extern char far *describe_related_owner(struct notice_actor far *actor);
+extern char far *describe_related_owner(notice_actor far *actor);
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern int write_message_line(char far *message);
@@ -133,13 +101,13 @@ char notice_target_suffix[] = " sees you.";
    only past hero rank 5; 6 wary only under hero rank 3; 2 and 5 give up
    on a d20 under 5) and then fixes on the hero if it can see it,
    printing "the <name> sees you." when the hero can see it back. */
-int update_actor_awareness(struct notice_actor far *actor)
+int update_actor_awareness(notice_actor far *actor)
 {
     int column_difference;
     int hero_row;
     int hero_column;
     int hearing_radius;
-    struct notice_actor far *spotted_hero;
+    notice_actor far *spotted_hero;
     register int distance_squared;
     register int row_difference;
 
@@ -235,7 +203,7 @@ int update_actor_awareness(struct notice_actor far *actor)
 
     hero_row = notice_hero->row;
     hero_column = notice_hero->column;
-    if ((spotted_hero = (struct notice_actor far *)find_visible_actor(
+    if ((spotted_hero = (notice_actor far *)find_visible_actor(
              actor->row, actor->column,
              hero_row, hero_column)) != 0) {
         actor->quarry = spotted_hero;

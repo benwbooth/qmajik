@@ -1,41 +1,16 @@
 #include "gstate.h"
 /* Noise-driven waking and retargeting recovered from MAJIK.EXE. */
 
-/* Partial view of a creature record (catalog section 3). */
-/* Grid entry, 8 bytes per map square (catalog section 9). */
-struct follow_cell {
-    unsigned int floor_list;    /* +0x00: indexes the floor lists (0x4_0ACA) */
-    unsigned int creature;      /* +0x02: indexes the creature lists (0x4_0ACE) */
-    unsigned int field_group;   /* +0x04: indexes the record lists (0x4_0AD2) */
-    unsigned int terrain;       /* +0x06: the position's kind word */
-};
-
-typedef struct follow_cell follow_row[QMAJIK_MAP_COLUMNS];
-
-/* Game-state view (catalog section 11). */
-struct follow_shared_state {
-    char game_state_head[QMAJIK_GRID_POINTER_OFFSET];
-    follow_row far *map;                /* +0x108: grid pointer (0x4_0678) */
-    char view_and_event_state[0x29];    /* +0x10c: view corner, clock, event queue ... */
-    qmajik_actor far *acting_creature; /* +0x135: the creature whose turn is running */
-    int message_line;                   /* +0x139: which message line is next (0x4_06A9) */
-    void far *screen_grid;              /* +0x13b: glyph/attribute grid pointer (0x4_06AB) */
-    void far *creature_list;            /* +0x13f: live-creature chain head (0x4_06AF) */
-    qmajik_actor far *hero;      /* +0x143: the hero pointer (0x4_06B3) */
-};
-
 #ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
-#define follow_shared \
-    (*(struct follow_shared_state far *)QMAJIK_GAME_DATA_BASE)
 /* +8 is the record/field list table at 0x4_0AD2 (catalog section 9). */
 #define follow_field_groups \
     (*(unsigned long far * far *)(&floor_list_table + 8U))
 #define follow_message_buffer ((char far *)shared_message_buffer)
 #else
-extern struct follow_shared_state follow_shared;
 extern unsigned long far *follow_field_groups;
 extern char far follow_message_buffer[];
 #endif
+#define follow_map ((qmajik_index_row far *)shared_game_state.grid)
 
 static char active_follow_prefix[] = "you hear a ";
 static char active_follow_suffix[] = " bellow!";
@@ -47,7 +22,7 @@ static char actor_follow_prefix[] = "the ";
 static char actor_follow_suffix[] = " wakes up!!";
 
 /* The acting creature's noise reaches this actor.  Only masterless
-   acting creatures carry, 9 times in 20, and a kind-0x98 muffling
+   acting creatures carry, 9 times in 20, and a silencing-field
    field on the actor's square silences it.  The hero hears a bellow
    when he is the one it happens to; a sleeping actor (state bit 2)
    wakes, with "wakes up!!" if the hero can see it.  An awake actor
@@ -57,29 +32,30 @@ static char actor_follow_suffix[] = " wakes up!!";
    action cost for the disturbance. */
 int wake_on_noise(qmajik_actor far *actor)
 {
-    if (follow_shared.acting_creature->leader != 0 ||
+    if (shared_game_state.focus_actor->leader != 0 ||
         random_below(20) < 11)
         return 0;
 
     if (find_record_by_kind(
-            follow_field_groups[follow_shared.map[actor->row]
-                [actor->column].field_group], 0x98) != 0)
+            follow_field_groups[follow_map[actor->row]
+                [actor->column].record_list],
+                QMAJIK_EFFECT_SILENCING_FIELD) != 0)
         return 0;
 
-    if (follow_shared.hero == actor &&
-        follow_shared.acting_creature != follow_shared.hero) {
+    if (shared_game_state.hero == actor &&
+        shared_game_state.focus_actor != shared_game_state.hero) {
         play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
         strcpy(follow_message_buffer, active_follow_prefix);
         strcat(follow_message_buffer,
-               describe_related_owner(follow_shared.acting_creature));
+               describe_related_owner(shared_game_state.focus_actor));
         strcat(follow_message_buffer, active_follow_suffix);
         write_message_line(follow_message_buffer);
     }
 
     if ((actor->state_flags & 2) != 0) {
         set_record_state(actor, 1);
-        if (find_visible_actor(follow_shared.hero->row,
-                               follow_shared.hero->column,
+        if (find_visible_actor(shared_game_state.hero->row,
+                               shared_game_state.hero->column,
                                actor->row, actor->column) != 0) {
             sprintf(follow_message_buffer,
                     (char far *)actor_follow_prefix);
@@ -88,30 +64,30 @@ int wake_on_noise(qmajik_actor far *actor)
             strcat(follow_message_buffer, actor_follow_suffix);
             write_message_line(follow_message_buffer);
         }
-        if (follow_shared.acting_creature == follow_shared.hero)
+        if (shared_game_state.focus_actor == shared_game_state.hero)
             return 1;
     }
 
     if ((actor->modes & 1) == 0 &&
-        follow_shared.hero != actor &&
-        actor->leader != follow_shared.hero &&
-        follow_shared.acting_creature->quarry != actor) {
-        if (follow_shared.acting_creature != follow_shared.hero)
-            actor->quarry = follow_shared.acting_creature->quarry;
+        shared_game_state.hero != actor &&
+        actor->leader != shared_game_state.hero &&
+        shared_game_state.focus_actor->quarry != actor) {
+        if (shared_game_state.focus_actor != shared_game_state.hero)
+            actor->quarry = shared_game_state.focus_actor->quarry;
         else {
-            actor->quarry = follow_shared.hero;
+            actor->quarry = shared_game_state.hero;
             return 1;
         }
     }
 
-    if (follow_shared.acting_creature != follow_shared.hero)
-        follow_shared.acting_creature->stored_moves +=
-            pace_after_effects(follow_shared.acting_creature) / 3 + 1;
+    if (shared_game_state.focus_actor != shared_game_state.hero)
+        shared_game_state.focus_actor->stored_moves +=
+            pace_after_effects(shared_game_state.focus_actor) / 3 + 1;
     return 1;
 }
 
 #ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #undef follow_message_buffer
 #undef follow_field_groups
-#undef follow_shared
 #endif
+#undef follow_map

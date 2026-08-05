@@ -1,11 +1,8 @@
+#include "actors.h"
 /* Monster-or-item naming command. Recovered from MAJIK.EXE. */
 
 /* Partial creature view: only the banked-move word at +0x24 is used. */
-struct action_n_actor {
-    char header_and_pointers[0x24];     /* chain links, effects, quarry,
-                                           stats, pack, hands (catalog 3) */
-    int stored_moves;                   /* +0x24: banked turn credit */
-};
+typedef qmajik_actor action_n_actor;
 
 extern int clear_message_area(void);
 extern int write_message_line(char far *text);
@@ -22,7 +19,7 @@ char action_n_prompt[] = "name (m)onster, (i)tem, <esc> ";
 /* The 'n' command: ask whether to name a (m)onster or an (i)tem, run
    the chosen helper (nameacts.c), and charge one banked move when the
    naming succeeded. Escape backs out for free. */
-int name_target(struct action_n_actor far *actor)
+int name_target(action_n_actor far *actor)
 {
     register int key;
     register int naming_result;

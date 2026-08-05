@@ -19,4 +19,6 @@ enum qmajik_craft_kind {
     2, 2, 1, 2, 2, 1, 2, 2, 0                                   \
 }
 
+extern int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT];
+
 #endif

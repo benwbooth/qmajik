@@ -85,6 +85,12 @@ unproved interpretation.  State the reason in a comment.  Such an overlay is
 not an excuse to repeat a fully proved actor, item, effect, map, definition, or
 game-state layout.
 
+`recomp/SHARED-DEFINITIONS.md` records the ownership model and the small set
+of reviewed same-size semantic types.  Run
+`tools/audit_shared_definitions.py` after ownership, header, macro, global, or
+filename changes; an unreviewed duplicate or partial canonical layout is a
+build-stopping error.
+
 Use a domain numeric typedef only when the type prevents interchange of
 distinct concepts at interfaces (for example, an encoded far address kept in
 an `unsigned long`).  Do not introduce aliases such as `u16` or `uint`; they

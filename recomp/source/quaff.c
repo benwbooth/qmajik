@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "menus.h"
 /* Potion and fountain quaff command. Recovered from MAJIK.EXE. */
 /* Q quaff action recovered from MAJIK.EXE. */
 
@@ -20,8 +21,8 @@ extern unsigned char item_definition_data;
 extern int menu_list_count;
 extern char far *action_blocked_message;
 extern unsigned char far menu_display_data;
-#define menu_list_count (*(int far *)(&menu_display_data + 3780))
-#define action_blocked_message (*(char far * far *)(&menu_display_data + 20))
+#define menu_list_count QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
+#define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 extern void far *find_record_by_kind();
@@ -70,8 +71,8 @@ static char quaff_nothing[] = "Nothing quaffed";
 static char quaff_no_hands[] = "You have no hands!";
 #endif
 
-/* The q command: quaff. A watched hero is scolded (modes bit 0x4); a
-   confused one (kind-0x89 effect) cannot pour. A fountain on the
+/* The q command: quaff. A shop-restricted hero is scolded; a
+   confused one cannot pour. A fountain on the
    square offers a drink first ('y' runs the fountain's special
    action). Otherwise the quaffable carried items (mask 0x2000) are
    listed and the chosen potion's tag-0x41c records -- the drink's
@@ -86,9 +87,10 @@ int quaff_item(qmajik_actor far *actor)
     qmajik_pool_record far *record;
 
     if (shared_game_state.hero == actor &&
-        (actor->modes & 4) != 0) {
+        (actor->modes & QMAJIK_CREATURE_SHOP_RESTRICTED) != 0) {
         write_message_line(action_blocked_message);
-    } else if (find_record_by_kind(actor->effects, 0x89) != 0) {
+    } else if (find_record_by_kind(
+                   actor->effects, QMAJIK_EFFECT_CONFUSION) != 0) {
         write_message_line(quaff_confused);
     } else {
         item = special_object_lists[
@@ -107,14 +109,15 @@ int quaff_item(qmajik_actor far *actor)
 
         if (actor->equipment_slots != 0) {
             clear_screen_entries();
-            item = notify_matching_items(actor, 0x2000, 0);
+            item = notify_matching_items(actor, QMAJIK_CATEGORY_QUAFFABLE, 0);
             if (menu_list_count != 0) {
                 if (item != 0) {
                     copy_text(message_buffer, quaff_prefix);
                     append_text(message_buffer,
                                 format_item_display_name(item));
                     write_message_line(message_buffer);
-                    record = find_record_by_kind(item->effects, 10);
+                    record = find_record_by_kind(
+                        item->effects, QMAJIK_EFFECT_QUANTITY);
                     item->row = actor->row;
                     item->column = actor->column;
                     if (record == 0 || record->magnitude == 1) {

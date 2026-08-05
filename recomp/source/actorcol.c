@@ -17,7 +17,7 @@ static char player_hits_monster[] = "you fly into a monster";
 /* One creature in flight strikes another: both run their collision action
    lists (kinds 0x405 and 0x402), an interrupted spellcast drops back to
    mode 1, and -- when the link gate below allows and the flier still has
-   its kind-0x0b flight effect -- each may lose hit points rolled from the
+   its flight effect -- each may lose hit points rolled from the
    other's shield byte (heavier things hit harder).  The hero's hits line
    is redrawn afterwards. */
 int resolve_actor_collision(qmajik_actor far *flying,
@@ -29,9 +29,9 @@ int resolve_actor_collision(qmajik_actor far *flying,
 
     if (shared_game_state.hero == struck) {
         write_message_line(monster_hits_player);
-        if ((struck->state_flags & 4) != 0) {
+        if ((struck->state_flags & QMAJIK_CREATURE_CASTING) != 0) {
             /* state bit 4: mid-spellcast; back to mode 1 (see set_record_state) */
-            set_record_state(struck, 1);
+            set_record_state(struck, QMAJIK_STATE_START_HUNTING);
             write_message_line(spellcast_interrupted);
         }
     }
@@ -43,8 +43,8 @@ int resolve_actor_collision(qmajik_actor far *flying,
          shared_game_state.hero == struck ||
          shared_game_state.hero == flying) &&
         (flying->leader == 0 || shared_game_state.hero != struck)) {
-        /* kind 0x0b: the in-flight effect */
-        if (find_record_by_kind(flying->effects, 0x0b) != 0) {
+        if (find_record_by_kind(
+                flying->effects, QMAJIK_EFFECT_ITEM_FLIGHT) != 0) {
             if (random_below(50) < 35) {
                 struck->stats->hit_points -=
                     random_below((flying->shield / 50) << 3);

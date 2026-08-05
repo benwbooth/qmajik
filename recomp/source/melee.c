@@ -3,10 +3,6 @@
 /* Melee-hit damage, weapon wear, armour, and defender reactions,
    recovered from MAJIK.EXE. */
 
-enum melee_layout {
-    MELEE_STATS_AFTER_STRENGTH = 5
-};
-
 enum melee_rule {
     MELEE_STRENGTH_DAMAGE_THRESHOLD = 18,
     MELEE_STRENGTH_DAMAGE_DIVISOR = 2,
@@ -22,90 +18,28 @@ enum melee_rule {
 typedef int melee_damage_points;
 typedef int melee_armour_percent;
 
-/* Partial pool-record view of an effect on a chain. */
-struct melee_effect {
-    struct melee_effect far *next;      /* +0x00 chain link */
-    struct melee_effect far *previous;  /* +0x04 backward link */
-    unsigned int kind;                  /* +0x08 record kind */
-    int handler;                        /* +0x0a handler-table index */
-    unsigned int flags;                 /* +0x0c attach flags */
-    int tag;                            /* +0x0e second identifier */
-};
-
-/* Partial view of the 28-byte creature stats block (recomp/NAMING.md). */
-struct melee_statistics {
-    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];
-                                         /* +0x00 working base stats */
-    unsigned char strength;             /* +0x06 first base stat */
-    unsigned char other_base_stats[MELEE_STATS_AFTER_STRENGTH];
-                                         /* +0x07 remaining base stats */
-    unsigned char to_hit;               /* +0x0c seventh stat, to-hit in combat */
-    unsigned char damage;               /* +0x0d eighth stat, damage in combat */
-    int maximum_hit_points;             /* +0x0e */
-    int hit_points;                     /* +0x10 current hit points */
-    unsigned char morale;               /* +0x12 */
-    unsigned char mana;                 /* +0x13 */
-    long experience;                    /* +0x14 */
-    unsigned char pace_now;             /* +0x18 working pace */
-    unsigned char pace;                 /* +0x19 pace trait */
-    unsigned char stealth;              /* +0x1a */
-    unsigned char armour_base;          /* +0x1b base the kind-0x40a armour total adds to */
-};
-
-/* Item-record view of a wielded weapon (recomp/NAMING.md). */
-/* The first two of the sixteen equipment-slot pointers. */
-struct melee_equipment {
-    qmajik_item far *main_hand;
-    qmajik_item far *off_hand;
-};
-
-/* Creature-record view of attacker and defender (recomp/NAMING.md). */
-struct melee_actor {
-    struct melee_actor far *next;           /* +0x00 chain link */
-    struct melee_actor far *previous;       /* +0x04 backward link */
-    struct melee_effect far *effects;       /* +0x08 the creature's effect chain */
-    struct melee_actor far *owner;          /* +0x0c the creature it serves; null = wild */
-    struct melee_actor far *quarry;         /* +0x10 what it has fixed on */
-    struct melee_statistics far *stats;     /* +0x14 the stats block above */
-    void far *inventory;                    /* +0x18 carried-item chain */
-    struct melee_equipment far *equipment;  /* +0x1c equipment-slot pointers */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];
-                                             /* +0x20 allocator-cleared words */
-    int stored_moves;                       /* +0x24 banked turn credit */
-    unsigned char variant;                  /* +0x26 variant template; the hero's character class */
-    unsigned char kind_index;               /* +0x27 creature-kind index; 0 = the hero's kind */
-    unsigned char level;                    /* +0x28 */
-    unsigned char armour;                   /* +0x29 */
-    unsigned char shield;                   /* +0x2a */
-    unsigned char row;                      /* +0x2b the square it stands on */
-    unsigned char column;                   /* +0x2c */
-    unsigned char state_flags;              /* +0x2d 1 hunting, 2 asleep, 4 casting, 0x80 gone */
-    unsigned char glyph;                    /* +0x2e */
-    unsigned char temperament;              /* +0x2f chase-ladder rank */
-    unsigned char modes;                    /* +0x30 bit 1 = never notices */
-};
+typedef qmajik_effect_record melee_effect;
 
 /* 33-byte item variant descriptor (catalog 7). */
 /* Eleven-byte kind entry from a class table (catalog 7). */
 /* Game-state block view; only the hero pointer at +0x143 is read. */
-struct melee_shared_state {
-    char before_hero[QMAJIK_HERO_POINTER_OFFSET];            /* the game-state block head — unread here */
-    struct melee_actor far *hero;       /* +0x143 the hero pointer */
-};
 
-#define melee_shared (*(struct melee_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern unsigned char item_definition_data;
 /* The per-class kind tables at 0x4_4C67 (catalog 7). */
 #define melee_class_tables \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 typedef int (far *melee_handler)(
-    struct melee_actor far *actor, struct melee_effect far *record);
+    qmajik_actor far *actor, melee_effect far *record);
 extern unsigned char master_variant_table_end;
 /* The handler table at 0x4_E121, indexed by a record's +0x0a word. */
 #define melee_handlers \
     ((melee_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 extern char far shared_message_buffer[];
 #define melee_message_buffer shared_message_buffer
+#define melee_hands(actor) \
+    ((qmajik_equipped_hands far *)(actor)->equipment_slots)
+#define melee_effects(actor) \
+    ((melee_effect far *)(actor)->effects)
 
 char health_mortally_injured_message[] = " mortally injured!";
 char health_slightly_hurt_message[] = " slightly hurt!";
@@ -134,38 +68,38 @@ char far *melee_health_messages[] = {
 };
 #endif
 
-extern int total_actor_effect(struct melee_actor far *actor,
+extern int total_actor_effect(qmajik_actor far *actor,
                                int kind, int seed);
-extern struct melee_effect far *find_record_by_kind(
-    struct melee_effect far *effects, int kind);
-extern struct melee_effect far *find_record_by_tag(
-    struct melee_effect far *effects, int tag);
+extern melee_effect far *find_record_by_kind(
+    melee_effect far *effects, int kind);
+extern melee_effect far *find_record_by_tag(
+    melee_effect far *effects, int tag);
 extern void play_sound_effect(qmajik_sound_effect sound);
 extern void write_message_line(char far *message);
 extern int remove_actor_record();
 extern int roll_dice_total(int base, int count, int sides);
-extern void any_effect_handles(struct melee_effect far *effects,
+extern void any_effect_handles(melee_effect far *effects,
                                  int tag,
-                                 struct melee_actor far *target);
-extern int apply_material_reaction(struct melee_actor far *target,
+                                 qmajik_actor far *target);
+extern int apply_material_reaction(qmajik_actor far *target,
                                 qmajik_item far *item, int damage);
-extern int resolve_actor_attack(struct melee_actor far *attacker,
-                                  struct melee_actor far *defender);
-extern int intercept_damage_with_shield(struct melee_actor far *actor, int damage);
+extern int resolve_actor_attack(qmajik_actor far *attacker,
+                                  qmajik_actor far *defender);
+extern int intercept_damage_with_shield(qmajik_actor far *actor, int damage);
 extern void sprintf(char far *destination,
                                  char far *format, ...);
 extern void strcpy(char far *destination, char far *source);
 extern void strcat(char far *destination, char far *source);
-extern char far *describe_related_owner(struct melee_actor far *actor);
+extern char far *describe_related_owner(qmajik_actor far *actor);
 extern int find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
-extern void visible_actor_reaction(struct melee_actor far *actor);
+extern void visible_actor_reaction(qmajik_actor far *actor);
 extern int random_below(int maximum);
-extern void create_actor_position_record(struct melee_actor far *actor);
-extern void destroy_actor(struct melee_actor far *actor);
-extern void detach_and_free_effect(struct melee_actor far *actor,
-                                struct melee_effect far *record);
-extern void set_record_state(struct melee_actor far *actor, int state);
+extern void create_actor_position_record(qmajik_actor far *actor);
+extern void destroy_actor(qmajik_actor far *actor);
+extern void detach_and_free_effect(qmajik_actor far *actor,
+                                melee_effect far *record);
+extern void set_record_state(qmajik_actor far *actor, int state);
 
 /* Resolve a landed melee hit.  Damage builds from the strength total
    (the amount over 18, halved) and the damage total, plus each wielding
@@ -177,14 +111,14 @@ extern void set_record_state(struct melee_actor far *actor, int state);
    drives the health-tier message, pain squeal, possible death, waking
    or spell interruption, and finally puts the defender in hunting mode
    (hunting). */
-int melee_apply_hit_damage(struct melee_actor far *attacker,
-                           struct melee_actor far *defender)
+int melee_apply_hit_damage(qmajik_actor far *attacker,
+                           qmajik_actor far *defender)
 {
     qmajik_item_variant far *descriptor;
     qmajik_item_variant far *descriptors;
     qmajik_item far *item = 0;
-    struct melee_effect far *run_record;
-    struct melee_effect far *on_damage;
+    melee_effect far *run_record;
+    melee_effect far *on_damage;
     int remaining_health;
     int health_tier;
     int strength;
@@ -194,7 +128,8 @@ int melee_apply_hit_damage(struct melee_actor far *attacker,
     register melee_armour_percent armour;
 
     strength = total_actor_effect(
-        attacker, QMAJIK_TAG_STRENGTH, attacker->stats->strength);
+        attacker, QMAJIK_TAG_STRENGTH,
+        attacker->stats->base_stats[QMAJIK_STRENGTH_BASE_STAT_INDEX]);
     damage += (strength - MELEE_STRENGTH_DAMAGE_THRESHOLD) /
               MELEE_STRENGTH_DAMAGE_DIVISOR;
     damage = damage < 0 ? 0 : damage;
@@ -203,30 +138,30 @@ int melee_apply_hit_damage(struct melee_actor far *attacker,
 
     armour = total_actor_effect(defender,
                                 QMAJIK_EFFECT_GRIP_RESISTANCE, 0);
-    if (defender != melee_shared.hero)
+    if (defender != shared_game_state.hero)
         armour *= MELEE_NONHERO_ARMOUR_MULTIPLIER;
     armour = armour > MELEE_MAXIMUM_ARMOUR_PERCENT
                  ? MELEE_MAXIMUM_ARMOUR_PERCENT
                  : armour;
 
-    if (attacker->equipment == 0)
+    if (melee_hands(attacker) == 0)
         goto apply_damage;
     weapon_rolled = 0;
-    if (attacker->equipment->main_hand == 0)
+    if (melee_hands(attacker)->right_hand == 0)
         goto offhand_gate;
 
-    item = attacker->equipment->main_hand;
+    item = melee_hands(attacker)->right_hand;
     if (find_record_by_kind(item->effects, QMAJIK_EFFECT_POISON) != 0) {
         play_sound_effect(QMAJIK_SOUND_PAIRS_REPEATED);
-        if (attacker == melee_shared.hero)
+        if (attacker == shared_game_state.hero)
             write_message_line(corrosion_message);
         --item->quality;
         if (item->quality <= 0) {
-            if (attacker->equipment->main_hand ==
-                attacker->equipment->off_hand)
-                attacker->equipment->off_hand = 0;
-            attacker->equipment->main_hand = 0;
-            if (attacker == melee_shared.hero)
+            if (melee_hands(attacker)->right_hand ==
+                melee_hands(attacker)->left_hand)
+                melee_hands(attacker)->left_hand = 0;
+            melee_hands(attacker)->right_hand = 0;
+            if (attacker == shared_game_state.hero)
                 write_message_line(crumble_message);
             item->row = 0;
             item->column = 0;
@@ -266,20 +201,21 @@ offhand_gate:
             variant != QMAJIK_CLASS_ROW_06)
             goto apply_damage;
     }
-    if (attacker->equipment->off_hand == 0)
+    if (melee_hands(attacker)->left_hand == 0)
         goto apply_damage;
-    if (attacker->equipment->off_hand == attacker->equipment->main_hand)
+    if (melee_hands(attacker)->left_hand ==
+        melee_hands(attacker)->right_hand)
         goto apply_damage;
 
-    item = attacker->equipment->off_hand;
+    item = melee_hands(attacker)->left_hand;
     if (find_record_by_kind(item->effects, QMAJIK_EFFECT_POISON) != 0) {
         play_sound_effect(QMAJIK_SOUND_PAIRS_REPEATED);
-        if (attacker == melee_shared.hero)
+        if (attacker == shared_game_state.hero)
             write_message_line(corrosion_message);
         --item->quality;
         if (item->quality <= 0) {
-            attacker->equipment->off_hand = 0;
-            if (attacker == melee_shared.hero)
+            melee_hands(attacker)->left_hand = 0;
+            if (attacker == shared_game_state.hero)
                 write_message_line(crumble_message);
             item->row = 0;
             item->column = 0;
@@ -308,7 +244,8 @@ offhand_gate:
 
 apply_damage:
     /* A tag-0x405 record reacts to incoming damage through its handler. */
-    on_damage = find_record_by_tag(defender->effects, QMAJIK_TAG_TOUCH_PRIMARY);
+    on_damage = find_record_by_tag(
+        melee_effects(defender), QMAJIK_TAG_TOUCH_PRIMARY);
     if (on_damage != 0)
         melee_handlers[on_damage->handler](defender, on_damage);
 
@@ -323,7 +260,7 @@ apply_damage:
     defender->stats->hit_points -= damage;
     remaining_health = defender->stats->hit_points;
 
-    if (attacker == melee_shared.hero) {
+    if (attacker == shared_game_state.hero) {
         sprintf(melee_message_buffer,
                              damage_message_format, damage);
         write_message_line(melee_message_buffer);
@@ -336,10 +273,10 @@ apply_damage:
 
     if (health_tier == 0 ||
         health_tier >= MELEE_HEALTH_MESSAGE_MINIMUM_TIER) {
-        if (defender != melee_shared.hero) {
+        if (defender != shared_game_state.hero) {
             strcpy(melee_message_buffer, health_the_message);
             if (find_visible_actor(
-                    melee_shared.hero->row, melee_shared.hero->column,
+                    shared_game_state.hero->row, shared_game_state.hero->column,
                     defender->row, defender->column) != 0)
                 strcat(melee_message_buffer,
                                      describe_related_owner(defender));
@@ -358,16 +295,16 @@ apply_damage:
             strcat(melee_message_buffer,
             melee_health_messages[QMAJIK_HEALTH_TIER_MAXIMUM_INDEX]);
 
-        if (defender == melee_shared.hero ||
+        if (defender == shared_game_state.hero ||
             find_visible_actor(
-                melee_shared.hero->row, melee_shared.hero->column,
+                shared_game_state.hero->row, shared_game_state.hero->column,
                 defender->row, defender->column) != 0)
             write_message_line(melee_message_buffer);
     }
 
-    if (defender == melee_shared.hero) {
+    if (defender == shared_game_state.hero) {
         visible_actor_reaction(defender);
-    } else if (defender->owner == 0 &&
+    } else if (defender->leader == 0 &&
                random_below(MELEE_PAIN_ROLL) < MELEE_PAIN_LIMIT) {
         write_message_line(pain_message);
         create_actor_position_record(defender);
@@ -379,14 +316,14 @@ apply_damage:
         return 1;
     /* Being hit stops the defender's running effect. */
     if ((run_record = find_record_by_kind(
-             defender->effects, QMAJIK_EFFECT_REMOVED_ON_HIT)) != 0)
+             melee_effects(defender), QMAJIK_EFFECT_REMOVED_ON_HIT)) != 0)
         detach_and_free_effect(defender, run_record);
 
-    if (defender == melee_shared.hero || defender->owner != 0) {
+    if (defender == shared_game_state.hero || defender->leader != 0) {
         if ((defender->state_flags & QMAJIK_CREATURE_HUNTING) != 0)
             return 1;
         if (find_visible_actor(
-                melee_shared.hero->row, melee_shared.hero->column,
+                shared_game_state.hero->row, shared_game_state.hero->column,
                 defender->row, defender->column) != 0) {
             if ((defender->state_flags & QMAJIK_CREATURE_CASTING) != 0)
                 write_message_line(melee_interrupted_message);
@@ -397,10 +334,13 @@ apply_damage:
         defender->modes &= QMAJIK_CLEAR_BYTE_BIT_0_MASK;
         if ((defender->state_flags & QMAJIK_CREATURE_ASLEEP) != 0 &&
             find_visible_actor(
-                melee_shared.hero->row, melee_shared.hero->column,
+                shared_game_state.hero->row, shared_game_state.hero->column,
                 defender->row, defender->column) != 0)
             write_message_line(wakes_message);
     }
     set_record_state(defender, QMAJIK_CREATURE_HUNTING);
     return 1;
 }
+
+#undef melee_effects
+#undef melee_hands

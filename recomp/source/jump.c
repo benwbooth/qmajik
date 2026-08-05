@@ -34,85 +34,23 @@ enum jump_rule {
     JUMP_MOVEMENT_EFFECT = 11
 };
 
-#define JUMP_MOVEMENT_RECORD_ACTIVE 0x0001
 
-/* Stats-block view (catalog section 4): the two base stats jumping reads. */
-struct jump_stats {
-    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];
-    unsigned char strength;         /* +0x06: stats_base[0]; sets the jump power (tag 0x406) */
-    unsigned char resistance;       /* +0x07: stats_base[1]; the fumble roll (tag 0x41e) */
-};
+typedef qmajik_effect_record jump_record;
 
-/* Partial view of a creature record (catalog section 3). */
-struct jump_actor {
-    struct jump_actor far *next;    /* +0x00: pool-record chain */
-    struct jump_actor far *previous;/* +0x04 */
-    void far *effects;              /* +0x08: the creature's effect chain */
-    void far *owner;                /* +0x0c: the creature it serves, when recruited */
-    struct jump_actor far *quarry;  /* +0x10: what it has fixed on; jumps aim at it */
-    struct jump_stats far *stats;   /* +0x14: the 28-byte stats block */
-    void far *inventory;            /* +0x18: carried-item list */
-    void far *slots;                /* +0x1c: sixteen equipment-slot pointers */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];
-    int stored_moves;               /* +0x24: banked turn credit */
-    unsigned char variant;          /* +0x26: variant template index */
-    unsigned char kind_index;       /* +0x27: creature-kind index */
-    unsigned char level;            /* +0x28 */
-    unsigned char armour;           /* +0x29 */
-    unsigned char shield;           /* +0x2a: read as a weight class here - heavier
-                                       jumps shorter, 250 and over not at all */
-    unsigned char row;              /* +0x2b: the square it stands on */
-    unsigned char column;           /* +0x2c */
-    unsigned char state_flags;      /* +0x2d */
-    unsigned char glyph;            /* +0x2e */
-    unsigned char temperament;      /* +0x2f: chase-ladder rank */
-    unsigned char modes;            /* +0x30: flying and another mode both
-                                       suppress jumping */
-};
+#define jump_map ((qmajik_index_row far *)shared_game_state.grid)
 
-/* Pool-record view: only the flags word at +0x0c is touched. */
-struct jump_record {
-    struct jump_record far *next;   /* +0x00 */
-    struct jump_record far *previous;/* +0x04 */
-    int kind;                       /* +0x08: record kind */
-    int handler;                    /* +0x0a */
-    unsigned int flags;             /* +0x0c: active bit set for movement */
-};
-
-/* Grid entry, 8 bytes per map square (catalog section 9). */
-struct jump_cell {
-    unsigned int object_group;      /* +0x00: indexes the floor lists (0x4_0ACA) */
-    unsigned int actor_group;       /* +0x02: indexes the creature lists (0x4_0ACE) */
-    unsigned int field_group;       /* +0x04: indexes the record lists (0x4_0AD2) */
-    unsigned int terrain_definition;/* +0x06: the position's kind word */
-};
-
-typedef struct jump_cell jump_row[QMAJIK_MAP_COLUMNS];
-
-/* Game-state view (catalog section 11). */
-struct jump_shared_state {
-    char game_state_head[JUMP_SHARED_PREFIX_BYTES];
-    int column_delta[JUMP_DIRECTION_SLOT_COUNT];
-    int row_delta[JUMP_DIRECTION_SLOT_COUNT];
-    char state_before_grid[JUMP_SHARED_TO_GRID_BYTES];
-    jump_row far *map;              /* +0x108: grid pointer (0x4_0678) */
-    char view_and_event_state[JUMP_SHARED_GRID_TO_HERO_BYTES];
-    struct jump_actor far *hero;    /* +0x143: the hero pointer (0x4_06B3) */
-};
-
-#define jump_shared (*(struct jump_shared_state far *)QMAJIK_GAME_DATA_BASE)
-typedef struct jump_actor far *jump_actor_pointer;
+typedef qmajik_actor far *jump_actor_pointer;
 typedef jump_actor_pointer far *jump_actor_table;
 extern unsigned char floor_list_table;
 /* +4 is the creature list table at 0x4_0ACE (catalog section 9). */
 #define jump_actor_groups \
     (*(jump_actor_table *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 #ifndef QMAJIK_NAV_TRANSLATION_UNIT
-extern void update_actor_rest(struct jump_actor far *actor);
+extern void update_actor_rest(qmajik_actor far *actor);
 #endif
 extern int random_below(int upper);
 extern int direction_from_delta(int row_delta, int column_delta);
-extern int total_actor_effect(struct jump_actor far *actor, int kind,
+extern int total_actor_effect(qmajik_actor far *actor, int kind,
                               int statistic);
 extern void offset_position(int row, int column,
                             int far *destination_row,
@@ -120,10 +58,10 @@ extern void offset_position(int row, int column,
                             int distance, int direction);
 extern void far *make_record();
 extern int insert_node_after();
-extern void move_actor_along_line(struct jump_actor far *actor,
-                                  struct jump_record far *record);
+extern void move_actor_along_line(qmajik_actor far *actor,
+                                  jump_record far *record);
 #ifndef QMAJIK_NAV_TRANSLATION_UNIT
-extern int pace_after_effects(struct jump_actor far *actor);
+extern int pace_after_effects(qmajik_actor far *actor);
 #endif
 extern char far shared_message_buffer[];
 #define jump_message_buffer shared_message_buffer
@@ -148,14 +86,14 @@ static char jump_suffix[] = " jumps";
    tiring roll can attach the tired effect.  The primary movement record is
    followed by a destination record containing packed row and column values;
    move_actor_along_line consumes the pair. */
-int update_actor_jump(struct jump_actor far *actor)
+int update_actor_jump(qmajik_actor far *actor)
 {
     int far *row_pointer;
     int far *column_pointer;
     int destination_row;
     int destination_column;
-    struct jump_record far *record;
-    struct jump_record far *secondary;
+    jump_record far *record;
+    jump_record far *secondary;
     int direction;
     register int displacement, jump_power;
 
@@ -183,25 +121,25 @@ int update_actor_jump(struct jump_actor far *actor)
     }
 
     if (jump_actor_groups[
-            jump_shared.map[(unsigned)actor->row +
-                            jump_shared.row_delta[direction]]
+            jump_map[(unsigned)actor->row +
+                     shared_game_state.row_steps[direction]]
                 [(unsigned)actor->column +
-                 jump_shared.column_delta[direction]].actor_group] != 0 &&
+                 shared_game_state.column_steps[direction]].creature] != 0 &&
         jump_actor_groups[
-            jump_shared.map[(unsigned)actor->row +
-                            jump_shared.row_delta[direction]]
+            jump_map[(unsigned)actor->row +
+                     shared_game_state.row_steps[direction]]
                 [(unsigned)actor->column +
-                 jump_shared.column_delta[direction]].actor_group] !=
-            jump_shared.hero)
+                 shared_game_state.column_steps[direction]].creature] !=
+            shared_game_state.hero)
         return 0;
 
     if (find_visible_actor(
-            jump_shared.hero->row,
-            jump_shared.hero->column,
+            shared_game_state.hero->row,
+            shared_game_state.hero->column,
             actor->row, actor->column) != 0) {
         strcpy(jump_message_buffer, jump_prefix);
         strcat(jump_message_buffer, describe_related_owner(actor));
-        if (actor->quarry == jump_shared.hero)
+        if (actor->quarry == shared_game_state.hero)
             strcat(jump_message_buffer, jump_towards_player);
         else
             strcat(jump_message_buffer, jump_suffix);
@@ -210,7 +148,8 @@ int update_actor_jump(struct jump_actor far *actor)
     }
 
     jump_power = total_actor_effect(actor, QMAJIK_TAG_STRENGTH,
-                                    actor->stats->strength) /
+                                    actor->stats->base_stats[
+                                        QMAJIK_STRENGTH_BASE_STAT_INDEX]) /
                  JUMP_STRENGTH_DIVISOR;
     if (random_below(JUMP_TIRING_ROLL) < JUMP_TIRING_LIMIT)
         prepend_effect_record(actor, QMAJIK_EFFECT_TIRED, 0, -1,
@@ -218,7 +157,8 @@ int update_actor_jump(struct jump_actor far *actor)
 
     if (random_below(JUMP_FUMBLE_ROLL) >
         total_actor_effect(actor, QMAJIK_TAG_DEXTERITY,
-                           actor->stats->resistance) *
+                           actor->stats->base_stats[
+                               QMAJIK_AGILITY_BASE_STAT_INDEX]) *
             JUMP_DEXTERITY_SCALE) {
         if (random_below(JUMP_FUMBLE_ROLL) < JUMP_MINOR_FUMBLE_LIMIT)
             --jump_power;
@@ -245,14 +185,14 @@ int update_actor_jump(struct jump_actor far *actor)
 
     record = prepend_effect_record(actor, JUMP_MOVEMENT_EFFECT, 0,
                                    displacement, 0, 0);
-    record->flags |= JUMP_MOVEMENT_RECORD_ACTIVE;
+    record->flags |= QMAJIK_JUMP_MOVEMENT_RECORD_ACTIVE;
     row_pointer = &destination_row;
     column_pointer = &destination_column;
 
     offset_position(actor->row, actor->column,
                     row_pointer, column_pointer,
                     displacement / JUMP_MAP_DISTANCE_DIVISOR, direction);
-    secondary = (struct jump_record far *)make_record(
+    secondary = (jump_record far *)make_record(
         QMAJIK_EFFECT_FLIGHT_TARGET, 0,
         (destination_row << JUMP_DESTINATION_ROW_SHIFT) |
             destination_column,

@@ -1,22 +1,14 @@
 #include "qconst.h"
+#include "records.h"
 /* Parley coin-change construction recovered from MAJIK.EXE. */
 
-/* Effect record view; the magnitude holds the coin count. */
-struct change_record {
-    struct change_record far *next;
-    struct change_record far *previous;
-    int kind;
-    int handler_index;
-    int flags;
-    int tag;
-    int strength;
-    int magnitude;
-};
+/* Contextual name for the canonical coin-count effect. */
+typedef qmajik_effect_record change_record;
 
 /* Item record view; only the effect chain is touched. */
 struct change_item {
     char record_header[QMAJIK_POOL_RECORD_BYTES];
-    struct change_record far *effects;  /* +0x14 */
+    change_record far *effects;         /* +0x14 */
 };
 
 struct change_actor;
@@ -33,7 +25,7 @@ extern int insert_inventory_chain();
 int give_parley_change(struct change_actor far *actor, int amount)
 {
     struct change_item far *item;
-    struct change_record far *record;
+    change_record far *record;
     int index;
     int denomination_variant;
     register int denomination;

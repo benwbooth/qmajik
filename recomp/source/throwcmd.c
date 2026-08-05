@@ -1,13 +1,13 @@
 #include "gstate.h"
+#include "menus.h"
 /* Item-throw command. Recovered from MAJIK.EXE. */
 /* T throw-item action recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
-#define action_blocked_message \
-    (*(char far * near *)((unsigned char near *)&menu_display_data + 20))
-#else
-char far *action_blocked_message;
+#ifndef QMAJIK_NATIVE_DATA_MENU
+extern unsigned char menu_display_data;
 #endif
+#define action_blocked_message \
+    QMAJIK_MENU_ACTION_BLOCKED_NEAR(menu_display_data)
 
 extern void far *notify_matching_items();
 extern int resolve_record_position();

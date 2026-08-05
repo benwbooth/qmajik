@@ -1,26 +1,13 @@
-#include "qconst.h"
+#include "items.h"
 /* Unlink a complete run of fastened items from its containing list. */
 
 /* Item record view (recomp/NAMING.md item family): the walk keys on the
    flag word at +0x10, whose 0x1 bit says the next item is fastened on. */
-typedef struct fastened_item {
-    struct fastened_item far *next;
-    struct fastened_item far *previous;
-    unsigned int level;         /* +0x08 */
-    unsigned char quality;      /* +0x0a */
-    unsigned char appearance;   /* +0x0b */
-    unsigned char grade;        /* +0x0c */
-    unsigned char row;
-    unsigned char column;
-    unsigned char variant;      /* +0x0f */
-    unsigned flags;             /* +0x10: 0x1 next item is fastened on */
-} fastened_item;
-
 /* Unlink an item together with its whole fastened run (the flag-0x1
    chain) from the list it sits in; the run itself stays connected. */
-int unlink_fastened_item_run(fastened_item far *first_item)
+int unlink_fastened_item_run(qmajik_item far *first_item)
 {
-    fastened_item far *last_item;
+    qmajik_item far *last_item;
 
     last_item = first_item;
     while (last_item != 0) {

@@ -18,7 +18,7 @@ static char actor_revives_message[] = "it revives!";
 
 /* One tick while stunned: a roll over the third base stat (adjusted by
    tag-0x461 effects through total_actor_effect) retargets the victim
-   (place_current_linked_target); a bearer of a kind-0x7e effect then has
+   (place_current_linked_target); a bearer of the revival effect then has
    a chance to revive -- announced to whoever can see it -- removing this
    effect.  Any spellcast drops back to mode 1, a stunned hero has the
    view edges refreshed, and the tick's pace lands in the stored moves.
@@ -32,8 +32,7 @@ int update_actor_revival(qmajik_actor far *actor, void far *effect)
         total_actor_effect(actor, QMAJIK_TAG_CONSTITUTION, actor->stats->base_stats[QMAJIK_STUN_RECOVERY_BASE_STAT_INDEX]))
         place_current_linked_target(actor);
 
-    /* kind 0x7e: only its bearers may revive here */
-    if (find_record_by_kind(actor->effects, 0x7e) != 0 &&
+    if (find_record_by_kind(actor->effects, QMAJIK_EFFECT_REVIVAL) != 0 &&
         random_below(10) < 6) {
         if (shared_game_state.hero == actor)
             write_message_line(player_revives_message);

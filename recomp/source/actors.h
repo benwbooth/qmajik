@@ -66,6 +66,13 @@ typedef struct qmajik_actor_grant {
     int tag;
 } qmajik_actor_grant;
 
+/* The first three entries of an actor's sixteen-slot equipment table. */
+typedef struct qmajik_equipped_hands {
+    qmajik_item far *right_hand;
+    qmajik_item far *left_hand;
+    qmajik_item far *shield_arm;
+} qmajik_equipped_hands;
+
 /* The actor's +0x20 slot is a pending action far pointer.  The allocator
    clears its two words individually, so retain both typed views. */
 typedef union qmajik_pending_action_slot {

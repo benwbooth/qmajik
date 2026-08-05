@@ -1,22 +1,7 @@
 #include "gstate.h"
 /* Square floor-list item detachment recovered from MAJIK.EXE. */
 
-/* Item-record view of a floor item (recomp/NAMING.md). */
-struct object_node {
-    struct object_node far *next;       /* +0x00 chain link */
-    struct object_node far *previous;   /* +0x04 backward link */
-    int level;                          /* +0x08 */
-    unsigned char quality;              /* +0x0a */
-    unsigned char appearance;           /* +0x0b */
-    unsigned char grade;                /* +0x0c */
-    unsigned char row;                  /* +0x0d the square it lies on */
-    unsigned char column;               /* +0x0e */
-    unsigned char variant;              /* +0x0f variant within the kind table */
-    unsigned int flags;                 /* +0x10 item flags: bit 1 groups a record with
-                                           the next, 0x10 = in a pile */
-    unsigned char kind;                 /* +0x12 kind within the class table */
-    unsigned char object_class;         /* +0x13 which class table */
-};
+typedef qmajik_item object_node;
 
 /* Grid entry; only the floor-list index is used. */
 struct object_cell {
@@ -36,18 +21,6 @@ struct object_subtype {
                                            how a pile is spanned below */
 };
 
-/* Eleven-byte kind entry from a class table (catalog 7). */
-struct object_definition {
-    char kind_header[5];             /* +0x00: fields before the variant-table pointer */
-    struct object_subtype far *subtypes; /* +0x05 the kind's variant table */
-    char rank_flags[2];                 /* +0x09 */
-};
-
-/* One far pointer per class table (0x4_4C67, catalog 7). */
-struct object_category {
-    struct object_definition far *definitions;
-};
-
 extern unsigned char item_definition_data;
 /* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
 #define object_display \
@@ -57,12 +30,12 @@ extern unsigned char item_definition_data;
     (*(struct object_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 #ifdef QMAJIK_NATIVE_DATA_CELL
 /* The floor-list table at 0x4_0ACA (catalog 9). */
-#define object_groups (*(struct object_node far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
+#define object_groups (*(object_node far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
 #else
-struct object_node far * far *object_groups;
+object_node far * far *object_groups;
 #endif
 #define object_categories \
-    ((struct object_category far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
+    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 
 extern int run_tag_items(void far *node, int flags);
 extern int report_cell_group_failure(char far *message);
@@ -77,11 +50,11 @@ char object_member_error[] = "lmi2";
    (flag 0x10) go with it — fixing the floor-table slot and clearing
    the detached records' squares.  "lmi1"/"lmi2" report a floor list
    that is empty or does not contain the item. */
-int detach_object_chain(struct object_node far *record)
+int detach_object_chain(object_node far *record)
 {
-    struct object_node far *cursor;
+    object_node far *cursor;
     struct object_subtype far *subtype;
-    struct object_definition far *definition;
+    qmajik_item_kind far *definition;
 
     object_display[record->row].cells[record->column].flags |= 1;
     run_tag_items(record, QMAJIK_TAG_DEPARTURE);
@@ -102,12 +75,12 @@ int detach_object_chain(struct object_node far *record)
         if (cursor == 0)
             report_cell_group_failure(object_member_error);
 
-        definition = object_categories[record->object_class].definitions +
-                     record->kind;
-        subtype = definition->subtypes + record->variant;
+        definition = object_categories[record->item_class] + record->kind;
+        subtype = (struct object_subtype far *)definition->variants +
+                  record->variant;
         if ((subtype->flags & QMAJIK_DESCRIPTOR_EFFECTS_STOP) != 0) {
             while (cursor->next != 0) {
-                if ((cursor->next->flags & 0x10) == 0)
+                if ((cursor->next->flags & QMAJIK_ITEM_IN_PILE) == 0)
                     break;
                 do {
                     cursor = cursor->next;

@@ -4,51 +4,10 @@
 
 extern int __abs__(int operand);
 
-/* Creature record view (catalog 3). */
-struct chase_actor {
-    struct chase_actor far *next;
-    struct chase_actor far *previous;
-    void far *effects;                  /* +0x08 the creature's effect chain */
-    struct chase_actor far *owner;      /* +0x0c the creature it is tamed to */
-    struct chase_actor far *quarry;     /* +0x10 what it has fixed on */
-    void far *stats;                    /* +0x14 stats/kind block */
-    void far *inventory;          /* +0x18 carried-item chain */
-    void far *slots;                    /* +0x1c */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];          /* +0x20 allocator-cleared words; no gameplay reader recovered */
-    int stored_moves;                   /* +0x24 */
-    unsigned char variant;              /* +0x26 */
-    unsigned char kind_index;           /* +0x27 */
-    unsigned char level;                /* +0x28 */
-    unsigned char armour;               /* +0x29 */
-    unsigned char shield;               /* +0x2a */
-    unsigned char row;                  /* +0x2b */
-    unsigned char column;               /* +0x2c */
-    unsigned char state_flags;          /* +0x2d bit 1 = awake and hunting */
-};
-
-/* Stats-block view (catalog 4): six working stats, then the six base
-   stats; the drains in levdrain.c show base index 3 is the mind stat. */
-struct chase_definition {
-    unsigned char stat_copies[6];       /* +0x00 working copies of the six stats */
-    unsigned char base_strength;        /* +0x06 */
-    unsigned char base_dexterity;       /* +0x07 */
-    unsigned char base_constitution;    /* +0x08 */
-    unsigned char base_intelligence;    /* +0x09 smart followers demand a target */
-};
-
 /* The kind-0x58 standing order (see tame.c): handler 0x94 attacks or
    follows, 0x95 walks to a square; its magnitude holds the standoff
    distance. */
-struct chase_order {
-    struct chase_order far *next;
-    struct chase_order far *previous;
-    int kind;                           /* +0x08 */
-    int handler;                        /* +0x0a */
-    int flags;                          /* +0x0c */
-    int tag;                            /* +0x0e */
-    int strength;                       /* +0x10 */
-    int distance;                       /* +0x12 magnitude: the standoff distance */
-};
+typedef qmajik_effect_record chase_order;
 
 /* Grid entry (catalog 9): word indexes into the list tables. */
 extern int object_ai_turn();
@@ -57,21 +16,21 @@ extern int object_ai_turn();
     release_bound_actor((struct actor_record far *)(actor),             \
                         (struct effect_record far *)(order))
 #else
-extern void release_strayed_follower(struct chase_actor far *actor,
-                                  struct chase_order far *order);
+extern void release_strayed_follower(qmajik_actor far *actor,
+                                  chase_order far *order);
 #endif
 extern long find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
-extern char far *describe_related_owner(struct chase_actor far *actor);
+extern char far *describe_related_owner(qmajik_actor far *actor);
 extern int refresh_actor_view_edges();
 extern int direction_from_delta(int row_difference,
                                 int column_difference);
 
 #define current_actor \
-    (*(struct chase_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
+    (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 #define chase_grid \
     (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
-typedef struct chase_actor far *chase_actor_pointer;
+typedef qmajik_actor far *chase_actor_pointer;
 typedef chase_actor_pointer far *chase_actor_table;
 extern unsigned char floor_list_table;
 #define chase_actor_groups \
@@ -88,31 +47,32 @@ char chase_missing_actor[] = "can't see 'em boss!";
    fights its quarry, asking the player for a new one when the quarry
    is gone and its base intelligence reaches ten; otherwise it steps to
    keep the order's standoff distance from its owner. Confusion (a
-   kind-0x89 effect) can replace all of that with a random stumble. */
-int tamed_follower_turn(struct chase_actor far *actor,
-                        struct chase_order far *order)
+   confusion effect) can replace all of that with a random stumble. */
+int tamed_follower_turn(qmajik_actor far *actor,
+                        chase_order far *order)
 {
     int row;
     int column;
     int far *row_pointer;
     int far *column_pointer;
-    struct chase_actor far *selected;
+    qmajik_actor far *selected;
     register int direction;
 
     row_pointer = &row;
     column_pointer = &column;
     row = column = 0;
 
-    if (find_record_by_kind(actor->effects, 0x89) == 0 ||
+    if (find_record_by_kind(
+            actor->effects, QMAJIK_EFFECT_CONFUSION) == 0 ||
         choose_random_action(actor, order) != 0) {
-        if ((actor->row - actor->owner->row) *
-                (actor->row - actor->owner->row) +
-            (actor->column - actor->owner->column) *
-                (actor->column - actor->owner->column) > 225) {
+        if ((actor->row - actor->leader->row) *
+                (actor->row - actor->leader->row) +
+            (actor->column - actor->leader->column) *
+                (actor->column - actor->leader->column) > 225) {
             release_strayed_follower(actor, order);
             goto default_action;
         }
-        if ((actor->state_flags & 1) != 0) {
+        if ((actor->state_flags & QMAJIK_CREATURE_HUNTING) != 0) {
                 if ((selected = actor->quarry) != 0) {
                     object_ai_turn(actor);
                     if ((selected->state_flags & QMAJIK_CREATURE_GONE) != 0)
@@ -123,8 +83,8 @@ int tamed_follower_turn(struct chase_actor far *actor,
                             current_actor->row, current_actor->column,
                             actor->row, actor->column) == 0)
                         goto finished;
-                    if (((struct chase_definition far *)actor->stats)
-                            ->base_intelligence < 10)
+                    if (actor->stats->base_stats[
+                            QMAJIK_INTELLIGENCE_BASE_STAT_INDEX] < 10)
                         goto finished;
 
                     sprintf(chase_message, chase_flinch_format,
@@ -152,21 +112,21 @@ int tamed_follower_turn(struct chase_actor far *actor,
                     goto finished;
                 }
 
-                if (__abs__(actor->owner->row - actor->row) > order->distance ||
-                    __abs__(actor->owner->column - actor->column) >
-                        order->distance) {
+                if (__abs__(actor->leader->row - actor->row) > order->magnitude ||
+                    __abs__(actor->leader->column - actor->column) >
+                        order->magnitude) {
                     direction = direction_from_delta(
-                        actor->owner->row - actor->row,
-                        actor->owner->column - actor->column);
+                        actor->leader->row - actor->row,
+                        actor->leader->column - actor->column);
                 } else {
-                    if (__abs__(actor->owner->row - actor->row) >=
-                            order->distance &&
-                        __abs__(actor->owner->column - actor->column) >=
-                            order->distance)
+                    if (__abs__(actor->leader->row - actor->row) >=
+                            order->magnitude &&
+                        __abs__(actor->leader->column - actor->column) >=
+                            order->magnitude)
                         goto default_action;
                     direction = direction_from_delta(
-                        actor->row - actor->owner->row,
-                        actor->column - actor->owner->column);
+                        actor->row - actor->leader->row,
+                        actor->column - actor->leader->column);
                 }
                 try_actor_direction_fallbacks(actor, direction);
                 goto finished;

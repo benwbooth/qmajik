@@ -12,9 +12,6 @@
 #ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
 #define factory_class_tables ((qmajik_item_kind far * near *)((unsigned char near *)&item_factory_data_base + QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
 #define generation_templates (*(qmajik_generation_template near (*)[1])((unsigned char near *)&item_factory_data_base + QMAJIK_FACTORY_PROPERTY_TABLE_OFFSET))
-#else
-qmajik_item_kind far *factory_class_tables[1];
-qmajik_generation_template generation_templates[1];
 #endif
 
 #ifndef QMAJIK_PARTYALL_TAIL_ONLY
@@ -662,9 +659,9 @@ int attach_generation_record(qmajik_generation_record far * far *head,
 #define gem_chain_anchor_kind (*(qmajik_item_kind near *)((unsigned char near *)&item_factory_data_base + QMAJIK_GEM_CHAIN_ANCHOR_OFFSET))
 #define gem_chain_follower_kind (*(qmajik_item_kind near *)((unsigned char near *)&item_factory_data_base + QMAJIK_GEM_CHAIN_FOLLOWER_OFFSET))
 #else
-qmajik_item_kind far *gem_class_tables[1];
-qmajik_item_kind gem_chain_anchor_kind;
-qmajik_item_kind gem_chain_follower_kind;
+extern qmajik_item_kind far *gem_class_tables[];
+extern qmajik_item_kind gem_chain_anchor_kind;
+extern qmajik_item_kind gem_chain_follower_kind;
 #endif
 
 #ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER

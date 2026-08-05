@@ -1,61 +1,8 @@
 #include "gstate.h"
 /* New-game actor and starting-inventory setup recovered from MAJIK.EXE. */
 
-/* Full 28-byte statistics block; new-game setup writes experience only. */
-typedef struct newgame_stats {
-    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];         /* +0x00: working copies of the six stats */
-    unsigned char stat_base[8];         /* +0x06: six base stats, to-hit, damage */
-    int maximum_hit_points;             /* +0x0e */
-    int hit_points;                     /* +0x10 */
-    unsigned char morale;               /* +0x12 */
-    unsigned char mana;                 /* +0x13 */
-    unsigned long experience;           /* +0x14 */
-    unsigned char pace_now;             /* +0x18 */
-    unsigned char pace;                 /* +0x19 */
-    unsigned char stealth;              /* +0x1a */
-    unsigned char armour_base;          /* +0x1b */
-} newgame_stats;
-
-/* Item record view; the identified flag (bit 2) is set on each pack item. */
-typedef struct newgame_item {
-    struct newgame_item far *next;      /* +0x00 */
-    struct newgame_item far *previous;  /* +0x04 */
-    unsigned int level;                 /* +0x08 */
-    unsigned char quality;              /* +0x0a */
-    unsigned char appearance;           /* +0x0b */
-    unsigned char grade;                /* +0x0c */
-    unsigned char row;                  /* +0x0d */
-    unsigned char column;               /* +0x0e */
-    unsigned char variant;              /* +0x0f */
-    unsigned int flags;                 /* +0x10 */
-    unsigned char kind;                 /* +0x12 */
-    unsigned char item_class;           /* +0x13 */
-} newgame_item;
-
-/* Creature record view (recomp/NAMING.md). */
-typedef struct newgame_actor {
-    struct newgame_actor far *next;      /* +0x00 */
-    struct newgame_actor far *previous;  /* +0x04 */
-    void far *effects;                   /* +0x08 */
-    struct newgame_actor far *leader;    /* +0x0c */
-    void far *quarry;                    /* +0x10 */
-    newgame_stats far *stats;            /* +0x14 */
-    newgame_item far *pack;              /* +0x18: carried-item chain */
-    void far *equipment_slots;           /* +0x1c: sixteen slot pointers */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];      /* +0x20 */
-    int stored_moves;                    /* +0x24: starting turn credit */
-    unsigned char variant;               /* +0x26 */
-    unsigned char kind_index;            /* +0x27 */
-    unsigned char level;                 /* +0x28 */
-    unsigned char armour;                /* +0x29 */
-    unsigned char shield;                /* +0x2a */
-    unsigned char row;                   /* +0x2b */
-    unsigned char column;                /* +0x2c */
-    unsigned char state_flags;           /* +0x2d */
-    unsigned char glyph;                 /* +0x2e */
-    unsigned char temperament;           /* +0x2f */
-    unsigned char modes;                 /* +0x30 */
-} newgame_actor;
+/* Contextual name for a canonical starting-inventory item. */
+typedef qmajik_item newgame_item;
 
 extern unsigned char video_class;
 extern unsigned char parley_party_slots;
@@ -65,11 +12,11 @@ extern char far shared_message_buffer[];
 #define newgame_char_height (*(int far *)(&video_class + 56U))
 #define newgame_text_color (*(int far *)(&video_class + 44U))
 #define hero \
-    (*(struct newgame_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
+    (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 /* Party slot array (parley.c): slot 0 carries the player, slot 1 is
    zeroed to end the list. */
 #define player_actor \
-    (*(struct newgame_actor far * far *)(&parley_party_slots + 0U))
+    (*(qmajik_actor far * far *)(&parley_party_slots + 0U))
 #define party_list_terminator \
     (*(unsigned long far *)(&parley_party_slots + 4U))
 #define newgame_message_buffer shared_message_buffer
@@ -84,9 +31,9 @@ extern int write_message_line(char far *message);
 extern int read_and_echo_key(void);
 extern void draw_six_line_panel(void);
 extern int random_below(int upper);
-extern newgame_actor far *create_creature(
+extern qmajik_actor far *create_creature(
     int kind_index, int variant, int form, int level);
-extern void apply_all_related_records(newgame_actor far *actor);
+extern void apply_all_related_records(qmajik_actor far *actor);
 extern newgame_item far *manufacture_item(int item_class, int kind,
                                          int variant_index, int level,
                                          int enchantment_index,
@@ -120,7 +67,7 @@ char newgame_prompt[] = "Choose one > ";
 int setup_new_game(void)
 {
     unsigned long experience_points;
-    newgame_actor far *hero_actor;
+    qmajik_actor far *hero_actor;
     newgame_item far *pack_item;
     register int loop_index;
     register int menu_key;
@@ -220,7 +167,7 @@ create_hero:
                 QMAJIK_RANDOM_CHOICE, QMAJIK_RANDOM_CHOICE));
     }
 
-    pack_item = hero_actor->pack;
+    pack_item = hero_actor->inventory;
     while (pack_item != 0) {
         pack_item->flags |= QMAJIK_ITEM_IDENTIFIED;
         pack_item = pack_item->next;

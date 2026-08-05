@@ -25,10 +25,6 @@ extern char far shared_message_buffer[];
 
 #include "crftkind.h"
 
-#ifndef QMAJIK_CRAFT_KIND_TYPES_DEFINED
-int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT] =
-    QMAJIK_CRAFT_KIND_INITIALIZER;
-#endif
 char craft_no_tool_message[] = "no gem in hand!";
 char craft_tool_prompt[] = "which gem? ";
 char craft_tool_null_message[] = "neither";

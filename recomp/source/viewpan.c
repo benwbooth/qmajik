@@ -1,3 +1,4 @@
+#include "actors.h"
 #include "maptypes.h"
 /* Direction-sensitive scrolling-view adjustment recovered from MAJIK.EXE (MAJIK+0x570A). */
 
@@ -12,27 +13,7 @@ enum viewport_scroll_rule {
 typedef qmajik_index_cell viewport_row_cells[QMAJIK_MAP_COLUMNS];
 
 /* Creature record view; only its square matters here. */
-struct viewport_actor {
-    struct viewport_actor far *next;
-    struct viewport_actor far *previous;
-    void far *effects;               /* +0x08 */
-    unsigned int flags_word;         /* +0x0c */
-    unsigned int tag;                /* +0x0e */
-    void far *quarry;                /* +0x10 */
-    void far *stats;                 /* +0x14 */
-    int cleared_on_reuse[QMAJIK_ALLOCATOR_CLEARED_WORDS];
-                                      /* +0x18: allocator-cleared words */
-    void far *slots;                 /* +0x1c */
-    void far *pending_action;        /* +0x20 */
-    int stored_moves;                /* +0x24 */
-    unsigned char variant;           /* +0x26 */
-    unsigned char kind_index;        /* +0x27 */
-    unsigned char level;             /* +0x28 */
-    unsigned char armour;            /* +0x29 */
-    unsigned char shield;            /* +0x2a */
-    unsigned char row;               /* +0x2b: the square it stands on */
-    unsigned char column;            /* +0x2c */
-};
+typedef qmajik_actor viewport_actor;
 
 #ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define viewport_column_span (*(int near *)QMAJIK_GAME_DATA_ADDRESS(12))
@@ -53,7 +34,7 @@ int previous_viewport_column;    /* 0x4069B */
 #endif
 
 /* The creature-list table at image 0x40ACE (a public in CELLDATA.C). */
-extern struct viewport_actor far * far *creature_list_table;
+extern viewport_actor far * far *creature_list_table;
 #ifdef QMAJIK_VIEW_TRANSLATION_UNIT
 /* coreutil.c's clamp_panel_row caps at 34 (50 - 16 columns) and
    clamp_panel_column at 76 (100 - 24 rows): the names are swapped
@@ -77,7 +58,7 @@ int adjust_scrolling_view(int row, int column, register int direction,
     int column_far_edge;
     int row_far_edge;
     int row_near_edge;
-    struct viewport_actor far *focus_creature;
+    viewport_actor far *focus_creature;
 
     focus_creature = creature_list_table[
         viewport_cells[row][column].creature];

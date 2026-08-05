@@ -1,5 +1,6 @@
 #include "items.h"
 #include "gstate.h"
+#include "menus.h"
 /* Equipment-wearing command. Recovered from MAJIK.EXE. */
 /* W wear-equipment action recovered from MAJIK.EXE. */
 
@@ -12,17 +13,14 @@ extern char far shared_message_buffer[];
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #define message_buffer shared_message_buffer
-#ifdef QMAJIK_NATIVE_DATA_MENU
-#define menu_list_count (*(int near *)((unsigned char near *)&menu_display_data + 3780))
-#define action_blocked_message \
-    (*(char far * near *)((unsigned char near *)&menu_display_data + 20))
-#define action_nothing_selected_message \
-    (*(char far * near *)((unsigned char near *)&menu_display_data + 16))
-#else
-int menu_list_count;
-char far *action_blocked_message;
-char far *action_nothing_selected_message;
+#ifndef QMAJIK_NATIVE_DATA_MENU
+extern unsigned char menu_display_data;
 #endif
+#define menu_list_count QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
+#define action_blocked_message \
+    QMAJIK_MENU_ACTION_BLOCKED_NEAR(menu_display_data)
+#define action_nothing_selected_message \
+    QMAJIK_MENU_NOTHING_SELECTED_NEAR(menu_display_data)
 extern int clear_screen_entries(void);
 extern void far *notify_matching_items();
 extern int select_pin_anchor_slot();
@@ -93,13 +91,14 @@ int wear_item(qmajik_actor far *actor)
         write_message_line(wear_no_pack);
         goto failed;
     }
-    if ((actor->modes & 0x10) != 0) {
+    if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
         write_message_line(wear_while_flying);
         goto failed;
     }
 
     clear_screen_entries();
-    selected = notify_matching_items(actor, QMAJIK_ITEM_LOCATION_MASK, 0x4000);
+    selected = notify_matching_items(
+        actor, QMAJIK_ITEM_LOCATION_MASK, QMAJIK_CATEGORY_WEARABLE);
     if (menu_list_count == 0)
         goto failed;
     if (selected == 0) {
@@ -110,7 +109,7 @@ int wear_item(qmajik_actor far *actor)
     equipment_cursor = actor->equipment_slots;
     kind_entry = &definition_groups[selected->item_class][selected->kind];
     descriptor = &kind_entry->variants[selected->variant];
-    if ((descriptor->flags & 0x4000) == 0)
+    if ((descriptor->flags & QMAJIK_DESCRIPTOR_FASTENS_TO_ITEM) == 0)
         goto regular_item;
 
     if ((index = select_pin_anchor_slot(actor)) < 0) {
@@ -195,7 +194,7 @@ regular_item_selected:
     }
     run_tag_items(selected, QMAJIK_TAG_DEPARTURE);
 
-    if ((descriptor->categories & 0x100) != 0) {
+    if ((descriptor->categories & QMAJIK_CATEGORY_SHIELD_ARM) != 0) {
         if (actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] != 0) {
             if (run_tag_items(
                     actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT], QMAJIK_TAG_FASTENED_ITEM) == 0)

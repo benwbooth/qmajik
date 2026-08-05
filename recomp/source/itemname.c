@@ -78,12 +78,6 @@ enum item_name_rule {
 
 #define ITEM_NAME_BURNING_EFFECT (QMAJIK_MASTER_VARIANT_MARK | 18)
 
-#define BYTE_AT(pointer, offset) \
-    (*(unsigned char far *)((char far *)(pointer) + (offset)))
-#define WORD_AT(pointer, offset) \
-    (*(int far *)((char far *)(pointer) + (offset)))
-#define FAR_AT(pointer, offset) \
-    (*(char far * far *)((char far *)(pointer) + (offset)))
 
 /* Hero pointer (game state +0x143) and the acting creature (+0x135). */
 #define hero \
@@ -173,24 +167,24 @@ char far *format_item_display_name(char far *item)
     plural = total = 0;
     item_display_name[0] = 0;
 
-    if ((record = find_record_by_kind(FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
                                       ITEM_NAME_BURNING_EFFECT)) != 0)
         strcat(item_display_name, burning_text);
 
-    if ((record = find_record_by_kind(FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
                                       ITEM_NAME_FIRST_OVERRIDE_EFFECT)) != 0) {
         strcat(item_display_name, space_text);
         strcat(item_display_name,
                item_override_names_a[
-                   WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET)]);
+                   QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET)]);
         goto return_name;
     }
 
     /* a quantity effect above one prefixes "bunch/group/pile of N" */
-    record = find_record_by_kind(FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
                                  QMAJIK_EFFECT_QUANTITY);
     if (record != 0 &&
-        WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET) != 1) {
+        QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET) != 1) {
         if (random_below(ITEM_QUANTITY_LABEL_ROLL) <
                 ITEM_QUANTITY_LABEL_LIMIT)
             strcat(item_display_name, bunch_text);
@@ -200,28 +194,28 @@ char far *format_item_display_name(char far *item)
         else
             strcat(item_display_name, pile_text);
         number_text = itoa(
-            WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET), number,
+            QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET), number,
             ITEM_NAME_DECIMAL_RADIX);
         strcat(item_display_name, number_text);
         total = strlen(item_display_name);
         plural = 1;
     }
 
-    if ((record = find_record_by_kind(FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
                                       ITEM_NAME_SECOND_OVERRIDE_EFFECT)) != 0) {
         number_text = item_override_names_b[
-            WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET)];
+            QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET)];
         strcat(item_display_name, number_text);
         goto return_name;
     }
 
-    if ((record = find_record_by_kind(FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
                                       ITEM_NAME_BROKEN_EFFECT)) != 0)
         strcat(item_display_name, broken_text);
 
-    if ((record = find_record_by_kind(FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
                                       QMAJIK_EFFECT_ENCHANTMENT)) != 0) {
-        switch (WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET)) {
+        switch (QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET)) {
         case ITEM_MATERIAL_SILVER:
             strcat(item_display_name, silver_text); break;
         case ITEM_MATERIAL_IRON:
@@ -237,36 +231,36 @@ char far *format_item_display_name(char far *item)
 
     /* knowledge (kind 0xa8) at or above the item's level identifies it,
        as does an acting creature seven or more levels above it */
-    if ((record = find_record_by_kind(FAR_AT(hero,
+    if ((record = find_record_by_kind(QMAJIK_FAR_AT(hero,
                                              ITEM_NAME_ACTOR_EFFECTS_OFFSET),
                                       ITEM_NAME_KNOWLEDGE_EFFECT)) != 0 &&
-        WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET) >=
-            WORD_AT(item, ITEM_NAME_LEVEL_OFFSET))
-        WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) |= QMAJIK_ITEM_IDENTIFIED;
-    if ((int)BYTE_AT(acting_creature, ITEM_NAME_ACTOR_LEVEL_OFFSET) -
+        QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET) >=
+            QMAJIK_WORD_AT(item, ITEM_NAME_LEVEL_OFFSET))
+        QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) |= QMAJIK_ITEM_IDENTIFIED;
+    if ((int)QMAJIK_BYTE_AT(acting_creature, ITEM_NAME_ACTOR_LEVEL_OFFSET) -
             ITEM_IDENTIFY_LEVEL_ADVANTAGE >
-            WORD_AT(item, ITEM_NAME_LEVEL_OFFSET))
-        WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) |= QMAJIK_ITEM_IDENTIFIED;
+            QMAJIK_WORD_AT(item, ITEM_NAME_LEVEL_OFFSET))
+        QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) |= QMAJIK_ITEM_IDENTIFIED;
 
-    if ((WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) & QMAJIK_ITEM_IDENTIFIED) != 0 &&
-        (WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) & QMAJIK_ITEM_APPRAISED) != 0) {
+    if ((QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) & QMAJIK_ITEM_IDENTIFIED) != 0 &&
+        (QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) & QMAJIK_ITEM_APPRAISED) != 0) {
         /* adjective effects (kind 0x1c) name through the master table */
-        record = find_record_by_kind(FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+        record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
                                      ITEM_NAME_ADJECTIVE_EFFECT);
         while (record != 0) {
-            number_text = FAR_AT(item_definitions +
-                                     (unsigned)WORD_AT(
+            number_text = QMAJIK_FAR_AT(item_definitions +
+                                     (unsigned)QMAJIK_WORD_AT(
                                          record, ITEM_NAME_EFFECT_TAG_OFFSET) *
                                          QMAJIK_ITEM_VARIANT_BYTES,
                                  ITEM_NAME_VARIANT_NAME_OFFSET);
             strcat(item_display_name, number_text);
-            record = FAR_AT(record, 0);
+            record = QMAJIK_FAR_AT(record, 0);
             if (record != 0)
                 record = find_record_by_kind(record,
                                              ITEM_NAME_ADJECTIVE_EFFECT);
         }
 
-        if ((record = find_record_by_kind(FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+        if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
                                           ITEM_NAME_CORPSE_EFFECT)) != 0) {
             number_text = format_corpse_name(item, record);
             strcat(item_display_name, space_text);
@@ -274,29 +268,29 @@ char far *format_item_display_name(char far *item)
         } else {
             /* base name from the variant descriptor: class table entry
                (11 bytes a kind) -> descriptor (33 bytes a variant) */
-            kind_entry = item_class_groups[BYTE_AT(item,
+            kind_entry = item_class_groups[QMAJIK_BYTE_AT(item,
                                                     ITEM_NAME_CLASS_OFFSET)] +
-                    (unsigned)BYTE_AT(item, ITEM_NAME_VARIANT_OFFSET) *
+                    (unsigned)QMAJIK_BYTE_AT(item, ITEM_NAME_VARIANT_OFFSET) *
                         QMAJIK_ITEM_KIND_BYTES;
-            descriptor = FAR_AT(kind_entry, ITEM_NAME_VARIANT_NAME_OFFSET) +
-                         (unsigned)BYTE_AT(item, ITEM_NAME_FORM_OFFSET) *
+            descriptor = QMAJIK_FAR_AT(kind_entry, ITEM_NAME_VARIANT_NAME_OFFSET) +
+                         (unsigned)QMAJIK_BYTE_AT(item, ITEM_NAME_FORM_OFFSET) *
                              QMAJIK_ITEM_VARIANT_BYTES;
             strcat(item_display_name, space_text);
-            strcat(item_display_name, FAR_AT(descriptor, 0));
+            strcat(item_display_name, QMAJIK_FAR_AT(descriptor, 0));
         }
         if (plural)
             strcat(item_display_name, plural_text);
 
         /* flag 0x200: sum the power effects (kind 0x9b) into one bonus */
-        if ((WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) &
+        if ((QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) &
                 QMAJIK_ITEM_CURSED) != 0) {
             total = 0;
-            record = find_record_by_kind(FAR_AT(item,
+            record = find_record_by_kind(QMAJIK_FAR_AT(item,
                                                  ITEM_NAME_EFFECTS_OFFSET),
                                          QMAJIK_EFFECT_POWER_BONUS);
             while (record != 0) {
-                total += WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET);
-                record = find_record_by_kind(FAR_AT(record, 0),
+                total += QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET);
+                record = find_record_by_kind(QMAJIK_FAR_AT(record, 0),
                                              QMAJIK_EFFECT_POWER_BONUS);
             }
             if (total >= 0)
@@ -309,15 +303,15 @@ char far *format_item_display_name(char far *item)
 
         /* flag 0x100: sum the to-hit (tag 0x408) and damage (tag 0x409)
            bonuses separately */
-        if ((WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) &
+        if ((QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) &
                 QMAJIK_ITEM_BLESSED) != 0) {
             total = 0;
-            record = find_record_by_tag(FAR_AT(item,
+            record = find_record_by_tag(QMAJIK_FAR_AT(item,
                                                 ITEM_NAME_EFFECTS_OFFSET),
                                         QMAJIK_TAG_TO_HIT_BONUS);
             while (record != 0) {
-                total += WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET);
-                record = find_record_by_tag(FAR_AT(record, 0), QMAJIK_TAG_TO_HIT_BONUS);
+                total += QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET);
+                record = find_record_by_tag(QMAJIK_FAR_AT(record, 0), QMAJIK_TAG_TO_HIT_BONUS);
             }
             if (total >= 0)
                 strcat(item_display_name, positive_text);
@@ -327,12 +321,12 @@ char far *format_item_display_name(char far *item)
             strcat(item_display_name, number_text);
 
             total = 0;
-            record = find_record_by_tag(FAR_AT(item,
+            record = find_record_by_tag(QMAJIK_FAR_AT(item,
                                                 ITEM_NAME_EFFECTS_OFFSET),
                                         QMAJIK_TAG_DAMAGE_BONUS);
             while (record != 0) {
-                total += WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET);
-                record = find_record_by_tag(FAR_AT(record, 0), QMAJIK_TAG_DAMAGE_BONUS);
+                total += QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET);
+                record = find_record_by_tag(QMAJIK_FAR_AT(record, 0), QMAJIK_TAG_DAMAGE_BONUS);
             }
             if (total >= 0)
                 strcat(item_display_name, positive_text);
@@ -344,7 +338,7 @@ char far *format_item_display_name(char far *item)
 
         /* "of X, Y" suffixes from kind-0x2d effects; the first one also
            prints the item's level as " L%d" */
-        record = find_record_by_kind(FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+        record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
                                      ITEM_NAME_SUFFIX_EFFECT);
         total = 1;
         while (record != 0) {
@@ -353,7 +347,7 @@ char far *format_item_display_name(char far *item)
                 total = 0;
                 if (record != 0) {
                     strcat(item_display_name, level_text);
-                    item_level = WORD_AT(item, ITEM_NAME_LEVEL_OFFSET);
+                    item_level = QMAJIK_WORD_AT(item, ITEM_NAME_LEVEL_OFFSET);
                     sprintf(number, decimal_format, item_level);
                     strcat(item_display_name, number);
                 }
@@ -361,47 +355,47 @@ char far *format_item_display_name(char far *item)
                 strcat(item_display_name, comma_text);
             }
             strcat(item_display_name,
-                   FAR_AT(item_definitions +
-                              (unsigned)WORD_AT(
+                   QMAJIK_FAR_AT(item_definitions +
+                              (unsigned)QMAJIK_WORD_AT(
                                   record, ITEM_NAME_EFFECT_TAG_OFFSET) *
                                   QMAJIK_ITEM_VARIANT_BYTES,
                           ITEM_NAME_VARIANT_NAME_OFFSET));
-            record = FAR_AT(record, 0);
+            record = QMAJIK_FAR_AT(record, 0);
             if (record != 0)
                 record = find_record_by_kind(record, ITEM_NAME_SUFFIX_EFFECT);
         }
 
         /* charges (kind 12) print as " (N)" */
-        if ((record = find_record_by_kind(FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+        if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
                                           QMAJIK_EFFECT_ITEM_CHARGES)) != 0) {
             strcat(item_display_name, open_text);
             number_text = itoa(
-                WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET), number,
+                QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET), number,
                 ITEM_NAME_DECIMAL_RADIX);
             strcat(item_display_name, number_text);
             strcat(item_display_name, close_text);
         }
     } else {
-        kind_entry = item_class_groups[BYTE_AT(item, ITEM_NAME_CLASS_OFFSET)] +
-                (unsigned)BYTE_AT(item, ITEM_NAME_VARIANT_OFFSET) *
+        kind_entry = item_class_groups[QMAJIK_BYTE_AT(item, ITEM_NAME_CLASS_OFFSET)] +
+                (unsigned)QMAJIK_BYTE_AT(item, ITEM_NAME_VARIANT_OFFSET) *
                     QMAJIK_ITEM_KIND_BYTES;
-        descriptor = FAR_AT(kind_entry, ITEM_NAME_VARIANT_NAME_OFFSET) +
-                     (unsigned)BYTE_AT(item, ITEM_NAME_FORM_OFFSET) *
+        descriptor = QMAJIK_FAR_AT(kind_entry, ITEM_NAME_VARIANT_NAME_OFFSET) +
+                     (unsigned)QMAJIK_BYTE_AT(item, ITEM_NAME_FORM_OFFSET) *
                          QMAJIK_ITEM_VARIANT_BYTES;
-        number_text = FAR_AT(descriptor, 0);
+        number_text = QMAJIK_FAR_AT(descriptor, 0);
         strcat(item_display_name, space_text);
         strcat(item_display_name, number_text);
         if (plural)
             strcat(item_display_name, plural_text);
     }
 
-    if ((WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) &
+    if ((QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) &
             QMAJIK_ITEM_SHOP_STOCK) != 0)
         strcat(item_display_name, unpaid_text);
 
-    if ((BYTE_AT(hero, ITEM_NAME_ACTOR_STATE_OFFSET) &
+    if ((QMAJIK_BYTE_AT(hero, ITEM_NAME_ACTOR_STATE_OFFSET) &
             QMAJIK_CREATURE_CONFUSED) != 0 ||
-        find_record_by_kind(FAR_AT(hero, ITEM_NAME_ACTOR_EFFECTS_OFFSET),
+        find_record_by_kind(QMAJIK_FAR_AT(hero, ITEM_NAME_ACTOR_EFFECTS_OFFSET),
                             QMAJIK_EFFECT_CONFUSION) != 0)
         randomize_text(item_display_name);
 

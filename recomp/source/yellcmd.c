@@ -30,59 +30,18 @@ enum yell_rule {
    handler retasks the monster (attack/follow or go to a
    square) and its magnitude carries the standoff distance or the
    packed column<<8|row destination. */
-struct yell_order {
-    struct yell_order far *next;
-    struct yell_order far *previous;
-    int kind;                       /* +0x08 standing-order kind */
-    int handler;                    /* +0x0a order handler */
-    int flags;                      /* +0x0c */
-    int tag;                        /* +0x0e */
-    int strength;                   /* +0x10 */
-    int magnitude;                  /* +0x12 standoff distance, or column<<8|row */
-};
+typedef qmajik_effect_record yell_order;
 
 /* Item record (catalog 6). */
 /* Creature record (catalog 3). */
-struct yell_actor {
-    struct yell_actor far *next;
-    struct yell_actor far *previous;
-    struct yell_order far *effects; /* +0x08 the creature's effect chain */
-    struct yell_actor far *owner;   /* +0x0c the creature it is tamed to */
-    struct yell_actor far *quarry;  /* +0x10 what it will attack */
-    void far *stats;                /* +0x14 */
-    void far *inventory;      /* +0x18 carried-item chain */
-    void far *slots;                /* +0x1c */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];
-                                    /* +0x20 allocator-cleared words */
-    int stored_moves;               /* +0x24 action cost accumulator */
-    unsigned char variant;          /* +0x26 */
-    unsigned char kind_index;       /* +0x27 */
-    unsigned char level;            /* +0x28 */
-    unsigned char armour;           /* +0x29 */
-    unsigned char shield;           /* +0x2a */
-    unsigned char row;              /* +0x2b */
-    unsigned char column;           /* +0x2c */
-    unsigned char state_flags;      /* +0x2d bit 2 = asleep */
-};
+typedef qmajik_actor yell_actor;
 
-/* Grid entry (catalog 9): word indexes into the list tables. */
-typedef qmajik_index_cell yell_map_row[QMAJIK_MAP_COLUMNS];
-
-/* Game-state view (catalog 11). */
-struct yell_shared_state {
-    char game_state_head[QMAJIK_GRID_POINTER_OFFSET];
-    yell_map_row far *map;              /* +0x108 grid pointer (0x4_0678) */
-    char view_and_event_state[YELL_SHARED_VIEW_EVENT_BYTES];
-                                    /* +0x10c view corner, clock, events */
-    struct yell_actor far *creature_list;  /* +0x13f live-creature chain head */
-    struct yell_actor far *hero;        /* +0x143 the hero pointer (0x4_06B3) */
-};
+#define yell_map ((qmajik_index_row far *)shared_game_state.grid)
 
 /* Item variant descriptor, 33 bytes (catalog 7). */
 /* Item kind entry, 11 bytes (catalog 7). */
-#define special_shared (*(struct yell_shared_state *)QMAJIK_GAME_DATA_BASE)
-typedef struct yell_actor far * far *yell_actor_table;
-typedef struct yell_order far * far *yell_field_table;
+typedef yell_actor far * far *yell_actor_table;
+typedef yell_order far * far *yell_field_table;
 extern unsigned char floor_list_table;
 #define special_actor_lists \
     (*(yell_actor_table *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
@@ -95,13 +54,13 @@ extern unsigned char item_definition_data;
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
-extern int create_actor_position_record(struct yell_actor far *actor);
+extern int create_actor_position_record(yell_actor far *actor);
 extern unsigned int read_key_code(void);
 extern qmajik_item far *exchange_object(
-    struct yell_actor far *source, struct yell_actor far *destination);
-extern int unlink_actor_node(struct yell_actor far *actor,
+    yell_actor far *source, yell_actor far *destination);
+extern int unlink_actor_node(yell_actor far *actor,
                              qmajik_item far *item);
-extern int any_effect_handles(struct yell_order far *records,
+extern int any_effect_handles(yell_order far *records,
                               int wanted_kind,
                               qmajik_item far *context);
 extern char far *format_item_display_name(qmajik_item far *item);
@@ -109,13 +68,13 @@ extern int place_on_map(int row, int column,
                             qmajik_item far *item);
 extern void far *remove_actor_record(qmajik_item far *item,
                                      void far *announce_source);
-extern int pace_after_effects(struct yell_actor far *actor);
+extern int pace_after_effects(yell_actor far *actor);
 extern int getch(void);
 extern int read_and_echo_key(void);
-extern int cast_spell(struct yell_actor far *actor);
-extern int get_item_from_pack(struct yell_actor far *actor);
-extern int action_w_for_actor(struct yell_actor far *actor);
-extern int action_t_for_actor(struct yell_actor far *actor);
+extern int cast_spell(yell_actor far *actor);
+extern int get_item_from_pack(yell_actor far *actor);
+extern int action_w_for_actor(yell_actor far *actor);
+extern int action_t_for_actor(yell_actor far *actor);
 extern int __abs__(int operand);
 
 static char yell_confused[] = "you are too confused!";
@@ -156,17 +115,17 @@ static char yell_cannot_see[] = "it can't seem to see the enemy!";
    at yourself retargets every tamed monster at once. Blocked by
    confusion and by silence fields
    on either square. */
-int yell_at_tamed_monster(struct yell_actor far *actor)
+int yell_at_tamed_monster(yell_actor far *actor)
 {
     int row;
     int column;
     int far *row_pointer;
     int far *column_pointer;
-    struct yell_actor far *tamed_monster;
-    struct yell_actor far *target_actor;
-    struct yell_actor far *exchange_destination;
-    struct yell_actor far *exchange_source;
-    struct yell_order far *standing_order;
+    yell_actor far *tamed_monster;
+    yell_actor far *target_actor;
+    yell_actor far *exchange_destination;
+    yell_actor far *exchange_source;
+    yell_order far *standing_order;
     qmajik_item far *transferred_item;
     qmajik_item_variant far *descriptor;
     qmajik_item_kind far *kind_entry;
@@ -186,7 +145,7 @@ int yell_at_tamed_monster(struct yell_actor far *actor)
         return 0;
 
     tamed_monster = special_actor_lists[
-        special_shared.map[*row_pointer][*column_pointer].creature];
+        yell_map[*row_pointer][*column_pointer].creature];
     if (tamed_monster == 0) {
         write_message_line(yell_no_monster);
         return 0;
@@ -194,20 +153,20 @@ int yell_at_tamed_monster(struct yell_actor far *actor)
 
     if (find_record_by_kind(
             special_field_lists[
-                special_shared.map[tamed_monster->row]
+                yell_map[tamed_monster->row]
                                   [tamed_monster->column].record_list],
             QMAJIK_EFFECT_SILENCING_FIELD) != 0 ||
         find_record_by_kind(
             special_field_lists[
-                special_shared.map[actor->row][actor->column].record_list],
+                yell_map[actor->row][actor->column].record_list],
             QMAJIK_EFFECT_SILENCING_FIELD) != 0) {
         write_message_line(yell_silence);
         return 0;
     }
 
-    create_actor_position_record(special_shared.hero);
-    if (tamed_monster->owner != actor &&
-        tamed_monster != special_shared.hero) {
+    create_actor_position_record(shared_game_state.hero);
+    if (tamed_monster->leader != actor &&
+        tamed_monster != shared_game_state.hero) {
         write_message_line(yell_not_tamed);
         if ((tamed_monster->state_flags & QMAJIK_CREATURE_ASLEEP) == 0)
             return 0;
@@ -217,7 +176,7 @@ int yell_at_tamed_monster(struct yell_actor far *actor)
     }
 
     if ((tamed_monster->state_flags & QMAJIK_CREATURE_ASLEEP) != 0 &&
-        tamed_monster != special_shared.hero) {
+        tamed_monster != shared_game_state.hero) {
         write_message_line(yell_wakes);
         set_record_state(tamed_monster, QMAJIK_CREATURE_HUNTING);
     }
@@ -228,12 +187,12 @@ int yell_at_tamed_monster(struct yell_actor far *actor)
         return 0;
     }
 
-    if (tamed_monster == special_shared.hero) {
+    if (tamed_monster == shared_game_state.hero) {
         write_message_line(yell_all_target);
         pick_map_target(actor, row_pointer, column_pointer);
         target_actor = special_actor_lists[
-            special_shared.map[*row_pointer][*column_pointer].creature];
-        if (target_actor == special_shared.hero)
+            yell_map[*row_pointer][*column_pointer].creature];
+        if (target_actor == shared_game_state.hero)
             target_actor = 0;
 
         if (target_actor == 0) {
@@ -243,9 +202,9 @@ int yell_at_tamed_monster(struct yell_actor far *actor)
                 return 0;
         }
 
-        tamed_monster = special_shared.creature_list;
+        tamed_monster = shared_game_state.creature_list;
         while (tamed_monster != 0) {
-            if (tamed_monster->owner == special_shared.hero &&
+            if (tamed_monster->leader == shared_game_state.hero &&
                 tamed_monster != target_actor) {
                 tamed_monster->quarry = target_actor;
                 standing_order = find_record_by_kind(
@@ -266,9 +225,9 @@ int yell_at_tamed_monster(struct yell_actor far *actor)
     write_message_line(yell_select_target);
     pick_map_target(actor, row_pointer, column_pointer);
     target_actor = special_actor_lists[
-        special_shared.map[*row_pointer][*column_pointer].creature];
+        yell_map[*row_pointer][*column_pointer].creature];
 
-    if (tamed_monster->owner != target_actor)
+    if (tamed_monster->leader != target_actor)
         goto order_target;
 
     if (__abs__((int)actor->row - tamed_monster->row) >

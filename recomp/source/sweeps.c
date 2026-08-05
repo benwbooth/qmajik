@@ -13,46 +13,20 @@
 /* Holder-record views: an event-queue record keeps a far pointer to
    what it holds after the shared header — a plain record at +0x0e, a
    24-byte item/owner record at +0x12, a creature record at +0x16. */
-struct holder_of_record {
-    struct holder_of_record far *next;      /* +0x00 chain link */
-    struct holder_of_record far *previous;  /* +0x04 backward link */
-    unsigned int kind;                      /* +0x08 record kind */
-    unsigned int handler;                   /* +0x0a handler-table index */
-    unsigned int event_kind;                /* +0x0c what the event pump dispatches on */
-    qmajik_effect_record far *held;          /* +0x0e the plain record it holds */
-};
-
-struct holder_of_item {
-    struct holder_of_item far *next;        /* +0x00 chain link */
-    struct holder_of_item far *previous;    /* +0x04 backward link */
-    unsigned int kind;                      /* +0x08 record kind */
-    unsigned int handler;                   /* +0x0a handler-table index */
-    unsigned int event_kind;                /* +0x0c what the event pump dispatches on */
-    void far *held_record;                  /* +0x0e slot used when a plain record is held */
-    qmajik_item far *held;                   /* +0x12 the item/owner record it holds */
-};
-
-struct holder_of_creature {
-    struct holder_of_creature far *next;    /* +0x00 chain link */
-    struct holder_of_creature far *previous;/* +0x04 backward link */
-    unsigned int kind;                      /* +0x08 record kind */
-    unsigned int handler;                   /* +0x0a handler-table index */
-    unsigned int event_kind;                /* +0x0c what the event pump dispatches on */
-    void far *held_record;                  /* +0x0e slot used when a plain record is held */
-    void far *held_item;                    /* +0x12 slot used when an item is held */
-    qmajik_actor far *held;                  /* +0x16 the creature record it holds */
-};
+typedef qmajik_holder_record holder_of_record;
+typedef qmajik_holder_record holder_of_item;
+typedef qmajik_holder_record holder_of_creature;
 
 /* The event-queue / holder list head at DGROUP+0x131 (flat 0x4_06A1),
    typed per sweep for the held-record slot it inspects. */
 #define record_holders \
-    (*(struct holder_of_record far * far *)(QMAJIK_GAME_DATA_BASE + \
+    (*(holder_of_record far * far *)(QMAJIK_GAME_DATA_BASE + \
                                             QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 #define item_holders \
-    (*(struct holder_of_item far * far *)(QMAJIK_GAME_DATA_BASE + \
+    (*(holder_of_item far * far *)(QMAJIK_GAME_DATA_BASE + \
                                           QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 #define creature_holders \
-    (*(struct holder_of_creature far * far *)(QMAJIK_GAME_DATA_BASE + \
+    (*(holder_of_creature far * far *)(QMAJIK_GAME_DATA_BASE + \
                                               QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 
 /* Reclaim released creature records (0x5_1584): move each one no
@@ -63,7 +37,7 @@ int reclaim_released_creatures(void)
     register int referenced;
     qmajik_actor far *node;
     qmajik_actor far *next;
-    struct holder_of_creature far *holder;
+    holder_of_creature far *holder;
 
     node = released_creature_head;
     while (node != 0) {
@@ -71,7 +45,7 @@ int reclaim_released_creatures(void)
         holder = creature_holders;
         referenced = 0;
         while (holder != 0) {
-            if (holder->held == node) {
+            if (holder->held_creature == node) {
                 referenced = 1;
                 break;
             }
@@ -107,7 +81,7 @@ int reclaim_released_items(void)
     register int referenced;
     qmajik_item far *node;
     qmajik_item far *next;
-    struct holder_of_item far *holder;
+    holder_of_item far *holder;
 
     node = released_item_head;
     while (node != 0) {
@@ -115,7 +89,7 @@ int reclaim_released_items(void)
         holder = item_holders;
         referenced = 0;
         while (holder != 0) {
-            if (holder->held == node) {
+            if (holder->held_item == node) {
                 referenced = 1;
                 break;
             }
@@ -151,7 +125,7 @@ int reclaim_freed_records(void)
     register int referenced;
     qmajik_effect_record far *node;
     qmajik_effect_record far *next;
-    struct holder_of_record far *holder;
+    holder_of_record far *holder;
 
     node = freed_record_head;
     while (node != 0) {
@@ -159,7 +133,7 @@ int reclaim_freed_records(void)
         holder = record_holders;
         referenced = 0;
         while (holder != 0) {
-            if (holder->held == node) {
+            if (holder->held_record == node) {
                 referenced = 1;
                 break;
             }
@@ -205,9 +179,9 @@ int rebuild_related_references(void)
 {
     register int index;
     struct reference_source far *source;
-    struct holder_of_record far *cursor;
-    struct holder_of_record far *next;
-    struct holder_of_record far *collected;
+    holder_of_record far *cursor;
+    holder_of_record far *next;
+    holder_of_record far *collected;
 
     index = 0;
     collected = 0;

@@ -13,7 +13,7 @@ char drain_continue_message[] = "you are freezing";
 /* One tick of the cold drain: on a random_below(10) >= 6 roll the effect
    loses a quarter of its magnitude plus one; spent (<= 2) it is removed,
    otherwise the remainder comes out of the victim's hit points after the
-   kind-0x41 resistance total (tripled for anything that is not the hero,
+   cold-resistance total (tripled for anything that is not the hero,
    capped at 90%).  Answers 1 when the bearer was already gone or dies. */
 int apply_actor_resource_drain(qmajik_actor far *actor,
                                qmajik_pool_record far *effect)
@@ -36,8 +36,8 @@ int apply_actor_resource_drain(qmajik_actor far *actor,
                 random_below(10) < 4)
                 write_message_line(drain_continue_message);
 
-            /* kind 0x41: the cold-resistance effect total */
-            resistance = count_effect_amount(actor, 0x41);
+            resistance = count_effect_amount(
+                actor, QMAJIK_EFFECT_COLD_RESISTANCE);
             if (shared_game_state.hero != actor)
                 resistance *= 3;
             resistance = resistance > 90 ? 90 : resistance;

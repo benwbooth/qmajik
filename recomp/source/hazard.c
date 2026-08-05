@@ -13,7 +13,7 @@ extern int draw_hit_points();
 
 /* Something in flight slams into an obstacle: the obstacle's kind-0x405
    action list runs, and the flier loses shield*momentum/1000 hit points
-   (the shield byte reading as heft, the momentum from its kind-0x0b
+   (the shield byte reading as heft, the momentum from its flight
    flight effect).  Death destroys it; the hero's hits line is redrawn. */
 int apply_position_damage(qmajik_actor far *actor,
                           void far *obstacle)
@@ -22,8 +22,8 @@ int apply_position_damage(qmajik_actor far *actor,
 
     play_sound_effect(QMAJIK_SOUND_CRACKLE_SHORT);
     run_tag_items(obstacle, QMAJIK_TAG_TOUCH_PRIMARY);
-    /* kind 0x0b: the in-flight effect */
-    if ((effect = find_record_by_kind(actor->effects, 0x0b)) != 0) {
+    if ((effect = find_record_by_kind(
+             actor->effects, QMAJIK_EFFECT_ITEM_FLIGHT)) != 0) {
         actor->stats->hit_points -=
             (int)((unsigned int)actor->shield * effect->magnitude) / 1000;
     }

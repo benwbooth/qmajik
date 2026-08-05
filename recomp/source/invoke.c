@@ -5,10 +5,9 @@ extern char far *action_blocked_message;
 extern int menu_list_count;
 extern unsigned char far menu_display_data;
 #define action_blocked_message \
-    (*(char far * far *) \
-        (&menu_display_data + QMAJIK_MENU_ACTION_BLOCKED_POINTER_OFFSET))
+    QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 #define menu_list_count \
-    (*(int far *)(&menu_display_data + QMAJIK_MENU_ENTRY_COUNT_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 extern unsigned char master_variant_table_end;
 /* The master variant table lies 4257 bytes before the type-data tail
    anchor; 5841 bytes past the table sits the handler table (0x4_E121,

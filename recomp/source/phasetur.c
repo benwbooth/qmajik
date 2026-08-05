@@ -1,77 +1,24 @@
-#include "qconst.h"
+#include "actors.h"
 /* Phase turn loop recovered from MAJIK.EXE (MAJIK+0x4747). */
-
-/* Creature stats/kind block, 28 bytes at creature+0x14 (recomp/NAMING.md). */
-struct phase_stats {
-    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];        /* +0x00: working copies of the six base stats */
-    unsigned char first_base_stats[2]; /* +0x06: base stats one and two */
-    unsigned char hit_regeneration;    /* +0x08: base stat three; /6+1 hit points a proc */
-    unsigned char mana_regeneration;   /* +0x09: base stat four; /6+1 mana a proc */
-    unsigned char last_base_stats[2];  /* +0x0a: base stats five and six */
-    unsigned char to_hit;              /* +0x0c: seventh stat */
-    unsigned char damage;              /* +0x0d: eighth stat */
-    int maximum_hit_points;            /* +0x0e */
-    int hit_points;                    /* +0x10: the panel's hits line */
-    unsigned char maximum_mana;        /* +0x12 (the shims' morale pair, low byte) */
-    unsigned char mana;                /* +0x13: the panel's Mana line */
-};
 
 /* Effect record view: handler at +0x0a, run flags at +0x0c (bit 1 chains
    a run on, 0x80 = freed), tag at +0x0e. */
-struct phase_record {
-    struct phase_record far *next;
-    struct phase_record far *previous;
-    int kind;
-    int handler;
-    unsigned int flags;
-    int tag;
-};
+typedef qmajik_effect_record phase_record;
 
 /* The record a creature runs in place of a turn; the event-kind word at
    +0x0c indexes the handler table at 0x4E121, as the event pump does. */
-struct phase_action {
-    struct phase_action far *next;
-    struct phase_action far *previous;
-    int kind;
-    int handler;
-    int event_kind;
-};
-
-/* Creature record, 49 bytes (recomp/NAMING.md). The loop reads its
-   effect chain, stats, pending action, turn clock, and state flags
-   (bit 4 selects the pending-action path, 0x80 = gone). */
-struct phase_actor {
-    struct phase_actor far *next;
-    struct phase_actor far *previous;
-    struct phase_record far *effects;      /* +0x08 */
-    unsigned int flags_word;               /* +0x0c: generic record flags */
-    unsigned int tag;                      /* +0x0e */
-    void far *quarry;                      /* +0x10 */
-    struct phase_stats far *stats;         /* +0x14 */
-    int cleared_on_reuse[QMAJIK_ALLOCATOR_CLEARED_WORDS];               /* +0x18: cleared by the pool; no reader recovered */
-    void far *slots;                       /* +0x1c */
-    struct phase_action far *pending_action;  /* +0x20 */
-    int stored_moves;                      /* +0x24: the tick this creature acts on */
-    unsigned char variant;                 /* +0x26 */
-    unsigned char kind_index;              /* +0x27 */
-    unsigned char level;                   /* +0x28 */
-    unsigned char armour;                  /* +0x29 */
-    unsigned char shield;                  /* +0x2a */
-    unsigned char row;                     /* +0x2b */
-    unsigned char column;                  /* +0x2c */
-    unsigned char state_flags;             /* +0x2d */
-};
+typedef qmajik_effect_record phase_action;
 
 typedef int (far *phase_handler)();
 
 #ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
-#define phase_active_actor (*(struct phase_actor far * near *)QMAJIK_GAME_DATA_ADDRESS(309))
-#define phase_creature_list (*(struct phase_actor far * near *)QMAJIK_GAME_DATA_ADDRESS(319))
-#define phase_hero (*(struct phase_actor far * near *)QMAJIK_GAME_DATA_ADDRESS(323))
+#define phase_active_actor (*(qmajik_actor far * near *)QMAJIK_GAME_DATA_ADDRESS(309))
+#define phase_creature_list (*(qmajik_actor far * near *)QMAJIK_GAME_DATA_ADDRESS(319))
+#define phase_hero (*(qmajik_actor far * near *)QMAJIK_GAME_DATA_ADDRESS(323))
 #else
-struct phase_actor far *phase_active_actor;   /* 0x406A5: the record being run */
-struct phase_actor far *phase_creature_list;  /* 0x406AF: head of the live-creature list */
-struct phase_actor far *phase_hero;           /* 0x406B3: the hero */
+qmajik_actor far *phase_active_actor;   /* 0x406A5: the record being run */
+qmajik_actor far *phase_creature_list;  /* 0x406AF: head of the live-creature list */
+qmajik_actor far *phase_hero;           /* 0x406B3: the hero */
 #endif
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
@@ -80,8 +27,8 @@ extern unsigned char master_variant_table_end;
                            QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
 extern int random_below(int upper);
-extern void draw_hit_points(struct phase_actor far *actor);
-extern void draw_mana(struct phase_actor far *actor);
+extern void draw_hit_points(qmajik_actor far *actor);
+extern void draw_mana(qmajik_actor far *actor);
 extern void far *find_record_by_tag();
 extern int detach_and_free_effect();
 extern int player_input_loop();
@@ -106,9 +53,9 @@ char phase_monclock_message[] = "monclock not incd";
    creature, because processing can unlink records. */
 int run_phase_turns(int clock)
 {
-    struct phase_actor far *actor;
-    struct phase_record far *record;
-    struct phase_record far *next;
+    qmajik_actor far *actor;
+    phase_record far *record;
+    phase_record far *next;
     int player_result;
     register int handler_result;
     register int hero_hit_points;
@@ -123,7 +70,7 @@ int run_phase_turns(int clock)
         if (random_below(QMAJIK_REGENERATION_ROLL_FACES) <
             QMAJIK_REGENERATION_ROLL_UNDER) {
             actor->stats->hit_points +=
-                actor->stats->hit_regeneration /
+                actor->stats->base_stats[QMAJIK_CONSTITUTION_BASE_STAT_INDEX] /
                     QMAJIK_REGENERATION_STAT_DIVISOR + 1;
             actor->stats->hit_points =
                 actor->stats->hit_points > actor->stats->maximum_hit_points
@@ -136,7 +83,7 @@ int run_phase_turns(int clock)
         if (random_below(QMAJIK_REGENERATION_ROLL_FACES) <
             QMAJIK_REGENERATION_ROLL_UNDER) {
             actor->stats->mana +=
-                actor->stats->mana_regeneration /
+                actor->stats->base_stats[QMAJIK_INTELLIGENCE_BASE_STAT_INDEX] /
                     QMAJIK_REGENERATION_STAT_DIVISOR + 1;
             actor->stats->mana =
                 actor->stats->mana > actor->stats->maximum_mana
@@ -147,7 +94,7 @@ int run_phase_turns(int clock)
         }
 
         hero_hit_points = phase_hero->stats->hit_points;
-        if ((record = (struct phase_record far *)find_record_by_tag(
+        if ((record = (phase_record far *)find_record_by_tag(
                  actor->effects, QMAJIK_TAG_PRE_ACTION_PHASE)) != 0) {
             do {
                 next = record;
@@ -161,18 +108,19 @@ int run_phase_turns(int clock)
                     break;
                 if (handler_result != 0 && record->flags != QMAJIK_RECORD_FREED)
                     detach_and_free_effect(actor, record);
-                record = (struct phase_record far *)find_record_by_tag(
+                record = (phase_record far *)find_record_by_tag(
                     next, QMAJIK_TAG_PRE_ACTION_PHASE);
             } while (record != 0);
         }
 
         if (handler_result == 0) {
-            if ((record = (struct phase_record far *)find_record_by_tag(
+            if ((record = (phase_record far *)find_record_by_tag(
                      actor->effects, QMAJIK_TAG_ACTION_PHASE)) == 0) {
                 if ((actor->state_flags & QMAJIK_CREATURE_CASTING) != 0) {
-                    if (actor->pending_action != 0)
+                    if (actor->pending_action.record != 0)
                         handler_result =
-                            phase_handlers[actor->pending_action->event_kind](actor);
+                            phase_handlers[(int)((phase_action far *)
+                                actor->pending_action.record)->flags](actor);
                     goto action_complete;
                 } else {
                     if (actor != phase_hero)
@@ -193,10 +141,11 @@ run_creature_turn:
             } else {
                 if ((actor->state_flags & QMAJIK_CREATURE_CASTING) == 0)
                     goto record_condition;
-                if (actor->pending_action == 0)
+                if (actor->pending_action.record == 0)
                     goto record_condition;
                 handler_result =
-                    phase_handlers[actor->pending_action->event_kind](actor);
+                    phase_handlers[(int)((phase_action far *)
+                        actor->pending_action.record)->flags](actor);
                 goto record_condition;
 record_loop:
                     next = record->next;
@@ -204,7 +153,7 @@ record_loop:
                         (handler_result = phase_handlers[record->handler](
                              actor, record)) != 0)
                         goto action_complete;
-                    record = (struct phase_record far *)find_record_by_tag(
+                    record = (phase_record far *)find_record_by_tag(
                         next, QMAJIK_TAG_ACTION_PHASE);
                     if (record == 0)
                         goto action_complete;

@@ -17,9 +17,6 @@ enum handslot_rule {
 };
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
-#define menu_list_count \
-    (*(int near *)((unsigned char near *)&menu_display_data + \
-                   QMAJIK_MENU_ENTRY_COUNT_OFFSET))
 #define handslot_enabled \
     (*(int near (*)[QMAJIK_EQUIPMENT_SLOT_COUNT])((unsigned char near *)&menu_display_data + 26))
 #define handslot_suffixes \
@@ -29,11 +26,12 @@ enum handslot_rule {
 #define handslot_routes \
     (*(struct handslot_route near (*)[HANDSLOT_ROUTE_COUNT])((unsigned char near *)&menu_display_data + 58))
 #else
-static int menu_list_count;
+extern unsigned char menu_display_data;
 static int handslot_enabled[QMAJIK_EQUIPMENT_SLOT_COUNT];
 static char far *handslot_suffixes[QMAJIK_EQUIPMENT_SLOT_COUNT];
 static struct handslot_route handslot_routes[HANDSLOT_ROUTE_COUNT];
 #endif
+#define menu_list_count QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 
 extern unsigned char item_definition_data;
 #define definition_groups \

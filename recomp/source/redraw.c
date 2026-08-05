@@ -1,18 +1,6 @@
 #include "gstate.h"
 /* Screen-grid redraw recovered from MAJIK.EXE. */
 
-/* View of the game-state block at DGROUP+0: the view corner at +0x114
-   and the hero pointer's two words at +0x143 (0x4_06B3). */
-struct actor_position_record {
-    unsigned char state_before_view[0x114];
-    int view_top;               /* +0x114 (0x4_0684): top map row on screen */
-    int view_left;              /* +0x116 (0x4_0686): left map column on screen */
-    unsigned char state_before_hero[0x2b];      /* clock, dungeon level, shown corner,
-                                                   event queue, message line (catalog 11) */
-    int hero_offset;            /* +0x143: low word of the hero pointer */
-    int hero_segment;           /* +0x145: high word of the hero pointer */
-};
-
 extern unsigned char video_class;
 extern int far viewport_left;
 extern int far viewport_top;
@@ -27,8 +15,6 @@ extern int far viewport_bottom;
     (*(void far * near *)(QMAJIK_GAME_DATA_BASE + 272U))
 /* DGROUP+0x60: the one-character string a glyph is drawn through. */
 #define output_glyph (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + 96U))
-#define shared_position_state \
-    (*(struct actor_position_record far *)QMAJIK_GAME_DATA_BASE)
 
 extern void setgraphmode(int mode);
 extern void settextjustify(int horizontal, int vertical);
@@ -70,9 +56,9 @@ int redraw_screen_rows(int rows)
         settextstyle(0, 0, 0);
         draw_dungeon_level_heading();
         refresh_creature_panel(
-            *(long far *)&shared_position_state.hero_offset);
-        redraw_map_viewport(shared_position_state.view_top,
-                            shared_position_state.view_left, 1);
+            *(long far *)&shared_game_state.hero);
+        redraw_map_viewport(shared_game_state.view_top,
+                            shared_game_state.view_left, 1);
     } else {
         for (row = 0; row < rows; ++row) {
             for (column = 0; column < QMAJIK_SCREEN_CELL_COLUMNS; ++column) {
@@ -94,7 +80,6 @@ int redraw_screen_rows(int rows)
 }
 
 
-#undef shared_position_state
 #undef output_glyph
 #undef screen_image
 #undef step_down

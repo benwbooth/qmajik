@@ -5,10 +5,9 @@ extern char far *action_blocked_message;
 extern int menu_list_count;
 extern unsigned char far menu_display_data;
 #define action_blocked_message \
-    (*(char far * far *) \
-        (&menu_display_data + QMAJIK_MENU_ACTION_BLOCKED_POINTER_OFFSET))
+    QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 #define menu_list_count \
-    (*(int far *)(&menu_display_data + QMAJIK_MENU_ENTRY_COUNT_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 extern int write_message_line(char far *message);
 extern unsigned int read_key_code(void);
 extern int clear_screen_entries(void);

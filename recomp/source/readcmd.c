@@ -47,7 +47,7 @@ static char read_disintegrates[] = "it disintegrates after being read!";
 static char read_nothing[] = "Nothing read";
 #endif
 
-/* R command: read a scroll (items passing category mask 0x1000). Blocked
+/* R command: read a scroll (items passing the readable category mask). Blocked
    near the shopkeeper, when blind, in the dark, without hands, or while
    flying. A single scroll leaves play; a stack just loses one. */
 int read_scroll(qmajik_actor far *actor)
@@ -55,7 +55,7 @@ int read_scroll(qmajik_actor far *actor)
     qmajik_item far *item;
     qmajik_pool_record far *quantity;
 
-    if ((actor->modes & 4) != 0) {
+    if ((actor->modes & QMAJIK_CREATURE_SHOP_RESTRICTED) != 0) {
         write_message_line(read_blocked_message);
     } else if ((actor->modes & QMAJIK_CREATURE_CANNOT_SEE) != 0) {
         write_message_line(read_blind);
@@ -64,18 +64,19 @@ int read_scroll(qmajik_actor far *actor)
         write_message_line(read_too_dark);
     } else if (actor->equipment_slots == 0) {
         write_message_line(read_no_hands);
-    } else if ((actor->modes & 0x10) != 0) {
+    } else if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
         write_message_line(read_flying);
     } else {
         clear_screen_entries();
-        item = notify_matching_items(actor, 0x1000, 0);
+        item = notify_matching_items(actor, QMAJIK_CATEGORY_READABLE, 0);
         if (read_menu_list_count != 0) {
             if (item != 0) {
                 strcpy(message_buffer, read_prefix);
                 strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
-                quantity = find_record_by_kind(item->effects, 10);
+                quantity = find_record_by_kind(
+                    item->effects, QMAJIK_EFFECT_QUANTITY);
                 if (quantity == 0 || quantity->magnitude == 1) {
                     if (actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] != item &&
                         actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] != item) {

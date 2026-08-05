@@ -59,17 +59,14 @@ int select_mode_six_and_show_text(void)
 
 #ifndef QMAJIK_CURRENT_ACTION_RECORD_DECLARED
 #define QMAJIK_CURRENT_ACTION_RECORD_DECLARED
-/* The acting creature's record; passed through untouched here. */
-struct current_action_record {
-    char record_bytes[53];
-};
+/* The acting creature's canonical record; passed through untouched here. */
 #endif
 
 #if (!defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS) && \
     (!defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY)
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define current_action \
-    (*(struct current_action_record far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
+    (*(qmajik_actor far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
 extern int spawn_timed_context_effect();
 #endif
 
@@ -103,26 +100,12 @@ int apply_two_operations(void far *owner, void far *run)
 
 #ifndef QMAJIK_ACCUMULATED_RECORD_DECLARED
 #define QMAJIK_ACCUMULATED_RECORD_DECLARED
-/* Creature-record view (catalog 3); only the banked turn credit at
-   +0x24 is touched. */
-struct accumulated_record {
-    struct accumulated_record far *next;     /* +0x00 chain link */
-    struct accumulated_record far *previous; /* +0x04 backward link */
-    void far *effects;                       /* +0x08 the creature's effect chain */
-    void far *leader;                        /* +0x0c band leader, when following one */
-    void far *quarry;                        /* +0x10 what it has fixed on */
-    void far *stats;                         /* +0x14 28-byte stats/kind block */
-    void far *inventory;                     /* +0x18 pack chain */
-    void far *slots;                         /* +0x1c sixteen equipment-slot pointers */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];                      /* +0x20 allocator-cleared words; no gameplay reader recovered */
-    int stored_moves;                        /* +0x24 turn credit banked instead of acting */
-};
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM
 /* Pit handler: announce the creature is still stuck and charge it a
    full move's worth of banked turn credit (it loses the turn). */
-int accumulate_record_value(struct accumulated_record far *record)
+int accumulate_record_value(qmajik_actor far *record)
 {
     write_message_line(still_in_pit_message);
     record->stored_moves += pace_after_effects(record);

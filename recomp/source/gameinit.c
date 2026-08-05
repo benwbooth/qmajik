@@ -359,13 +359,11 @@ unsigned char view_and_list_data_prefix[2] = {'e', '1'};
      QMAJIK_VIEW_AND_LIST_DATA_OFFSET)
 
 struct list_record;
-struct prepared_record;
-struct view_record;
 extern void far *find_record_by_kind();
-extern struct prepared_record far *prepend_effect_record();
+extern qmajik_effect_record far *prepend_effect_record();
 extern qmajik_event_record far *allocate_event_record();
 extern int enqueue_event();
-extern int record_is_in_view(struct view_record far *record);
+extern int record_is_in_view(qmajik_actor far *record);
 extern int far draw_game_text(int mode, char far *text);
 extern void far moveto();
 extern void far putimage();

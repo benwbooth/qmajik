@@ -17,6 +17,15 @@ enum qmajik_display_layout {
     QMAJIK_DISPLAY_TRAILING_BYTES = 6
 };
 
+/* Ten-byte packed monochrome bitmap used by both the picture loader and
+   the glyph renderer.  A zero byte_count also disables the plane. */
+typedef struct qmajik_packed_bitmap {
+    int byte_count;
+    int width;
+    int height;
+    unsigned char far *bits;
+} qmajik_packed_bitmap;
+
 /* Canonical view of the display-driver block, anchored 2,417 bytes
    before video_class. */
 typedef struct qmajik_display_runtime {

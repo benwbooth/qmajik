@@ -10,75 +10,9 @@ enum level_drain_rule {
    unsigned form, and Turbo C generates them differently. */
 #define LEVEL_DRAIN_REQUIREMENT_INCREMENT 262144L
 
-/* Stats block, 28 bytes at creature+0x14 (catalog 4). The drains pair
-   each working stat (+0x00..) with its base copy (+0x06..): weaker
-   hits 0/6, clumsier 1/7, feeble 2/8, stupider 3/9, foolish 4/10. */
-struct drain_statistics {
-    unsigned char strength;             /* +0x00 the six working stats */
-    unsigned char dexterity;
-    unsigned char constitution;
-    unsigned char intelligence;
-    unsigned char wisdom;
-    unsigned char charisma;           /* +0x05 never drained here */
-    unsigned char base_strength;        /* +0x06 the six base stats */
-    unsigned char base_dexterity;
-    unsigned char base_constitution;
-    unsigned char base_intelligence;
-    unsigned char base_wisdom;
-    unsigned char base_sixth_stat;
-    unsigned char to_hit;               /* +0x0c seventh stat: to-hit */
-    char damage;                        /* +0x0d eighth stat: damage */
-    int maximum_health;                 /* +0x0e the hit-point pair's maximum */
-    int health;                         /* +0x10 current hit points */
-    unsigned char mana;                 /* +0x12 drained with "you lose some mana!";
-                                           the shims read this pair as morale */
-    char panel_mana;                    /* +0x13 the byte the panel's Mana line
-                                           shows (catalog 4) */
-    unsigned long experience;           /* +0x14 */
-};
+/* Contextual name for the canonical draining effect. */
+typedef qmajik_effect_record drain_source;
 
-/* Creature record view (catalog 3). */
-struct drain_actor {
-    struct drain_actor far *next;
-    struct drain_actor far *previous;
-    void far *effects;                  /* +0x08 */
-    void far *owner;                    /* +0x0c */
-    void far *quarry;                   /* +0x10 */
-    struct drain_statistics far *statistics;  /* +0x14 */
-    void far *inventory;          /* +0x18 carried-item chain */
-    void far *slots;                    /* +0x1c */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS]; /* no gameplay reader recovered */
-    int stored_moves;                   /* +0x24 */
-    unsigned char variant;              /* +0x26 the hero's variant byte is his
-                                           character class */
-    char kind_index;                    /* +0x27 */
-    unsigned char level;                /* +0x28 */
-};
-
-/* The draining effect; only its magnitude word at +0x12 is read. */
-struct drain_source {
-    struct drain_source far *next;
-    struct drain_source far *previous;
-    int kind;
-    int handler;
-    int flags;
-    int tag;
-    int strength;
-    int magnitude;                      /* +0x12 drain strength */
-};
-
-/* Game-state view (catalog 11). */
-struct drain_shared_state {
-    char game_state_head[QMAJIK_ACTIVE_ACTOR_OFFSET];
-    struct drain_actor far *acting_creature;  /* +0x135 the draining monster */
-    int message_line;                         /* +0x139 */
-    void far *screen_cells;                   /* +0x13b */
-    void far *creature_list;                  /* +0x13f */
-    struct drain_actor far *hero;             /* +0x143 the hero pointer */
-};
-
-#define drain_shared \
-    (*(struct drain_shared_state *)QMAJIK_GAME_DATA_BASE)
 #ifdef QMAJIK_BESTIARY_DATA_EXTERNAL
 extern unsigned char far bestiary_data;
 #define experience_thresholds \
@@ -93,13 +27,13 @@ extern char far shared_message_buffer[];
 extern int play_sound_effect();
 extern char far *describe_related_owner();
 extern int write_message_line();
-extern int resolve_actor_attack(struct drain_actor far *actor,
-                                struct drain_actor far *target);
+extern int resolve_actor_attack(qmajik_actor far *actor,
+                                qmajik_actor far *target);
 extern void destroy_actor();
 extern int random_below(int limit);
-extern void draw_level(struct drain_actor far *actor);
+extern void draw_level(qmajik_actor far *actor);
 extern int refresh_creature_panel();
-extern void draw_experience(struct drain_actor far *actor);
+extern void draw_experience(qmajik_actor far *actor);
 
 static char drain_attack_format[] = "the %s leans closer!";
 static char drain_player_message[] = "your life force fades!";
@@ -118,8 +52,8 @@ static char feeble_message[] = "you feel feeble";
    intelligence), a slice of maximum health rolled on constitution, and
    class-dependent 30% chances of losing a stat pair. Per-class
    thresholds double each level, clamped to +0x40000 a step. */
-int drain_experience_level(struct drain_actor far *actor,
-                           struct drain_source far *source)
+int drain_experience_level(qmajik_actor far *actor,
+                           drain_source far *source)
 {
     int drain_complete;
     unsigned long threshold;
@@ -128,27 +62,27 @@ int drain_experience_level(struct drain_actor far *actor,
 
     play_sound_effect(QMAJIK_SOUND_HISS_CONTINUOUS);
     sprintf(drain_message_buffer, drain_attack_format,
-            describe_related_owner(drain_shared.acting_creature));
+            describe_related_owner(shared_game_state.focus_actor));
     write_message_line(drain_message_buffer);
 
-    if (resolve_actor_attack(drain_shared.acting_creature, actor) == 0)
+    if (resolve_actor_attack(shared_game_state.focus_actor, actor) == 0)
         return 1;
 
-    if (drain_shared.hero == actor)
+    if (shared_game_state.hero == actor)
         write_message_line(drain_player_message);
 
-    threshold = actor->statistics->experience -
+    threshold = actor->stats->experience -
                 (source->magnitude / QMAJIK_DRAIN_MAGNITUDE_DIVISOR +
                  QMAJIK_DRAIN_MANA_BASE_LOSS) *
                     QMAJIK_DRAIN_EXPERIENCE_SCALE;
-    drain_shared.acting_creature->statistics->experience +=
-        actor->statistics->experience - threshold;
+    shared_game_state.focus_actor->stats->experience +=
+        actor->stats->experience - threshold;
     /* threshold is unsigned long here, exactly as recovered. */
     if (threshold < 0L) {
         destroy_actor(actor);
         return 1;
     }
-    actor->statistics->experience = threshold;
+    actor->stats->experience = threshold;
 
     drain_complete = 0;
     character_class = actor->variant;
@@ -168,9 +102,9 @@ int drain_experience_level(struct drain_actor far *actor,
             }
         }
 
-        if (actor->statistics->experience < threshold) {
+        if (actor->stats->experience < threshold) {
             --actor->level;
-            if (drain_shared.hero == actor) {
+            if (shared_game_state.hero == actor) {
                 write_message_line(lost_level_message);
                 write_message_line(lost_mana_message);
 
@@ -180,15 +114,15 @@ int drain_experience_level(struct drain_actor far *actor,
                     character_class == QMAJIK_CLASS_ROW_15 ||
                     character_class == QMAJIK_CLASS_ROW_06 ||
                     character_class == QMAJIK_CLASS_ROW_20) {
-                    actor->statistics->mana -=
+                    actor->stats->maximum_mana -=
                         random_below(
-                            actor->statistics->wisdom) /
+                            actor->stats->working_stats[QMAJIK_WISDOM_BASE_STAT_INDEX]) /
                             QMAJIK_LEVEL_STAT_DIVISOR +
                         QMAJIK_DRAIN_MANA_BASE_LOSS;
                 } else {
-                    actor->statistics->mana -=
+                    actor->stats->maximum_mana -=
                         random_below(
-                            actor->statistics->intelligence) /
+                            actor->stats->working_stats[QMAJIK_INTELLIGENCE_BASE_STAT_INDEX]) /
                             QMAJIK_LEVEL_STAT_DIVISOR +
                         QMAJIK_DRAIN_MANA_BASE_LOSS;
                 }
@@ -204,8 +138,8 @@ int drain_experience_level(struct drain_actor far *actor,
                     random_below(QMAJIK_LEVEL_GROWTH_ROLL) <
                         QMAJIK_LEVEL_COMMON_GROWTH_LIMIT) {
                     write_message_line(weaker_message);
-                    --actor->statistics->strength;
-                    --actor->statistics->base_strength;
+                    --actor->stats->working_stats[QMAJIK_STRENGTH_BASE_STAT_INDEX];
+                    --actor->stats->base_stats[QMAJIK_STRENGTH_BASE_STAT_INDEX];
                 }
 
                 if ((character_class == QMAJIK_CLASS_ROW_02 ||
@@ -217,8 +151,8 @@ int drain_experience_level(struct drain_actor far *actor,
                     random_below(QMAJIK_LEVEL_GROWTH_ROLL) <
                         QMAJIK_LEVEL_COMMON_GROWTH_LIMIT) {
                     write_message_line(stupider_message);
-                    --actor->statistics->intelligence;
-                    --actor->statistics->base_intelligence;
+                    --actor->stats->working_stats[QMAJIK_INTELLIGENCE_BASE_STAT_INDEX];
+                    --actor->stats->base_stats[QMAJIK_INTELLIGENCE_BASE_STAT_INDEX];
                 }
 
                 if ((character_class == QMAJIK_CLASS_ROW_12 ||
@@ -229,8 +163,8 @@ int drain_experience_level(struct drain_actor far *actor,
                     random_below(QMAJIK_LEVEL_GROWTH_ROLL) <
                         QMAJIK_LEVEL_COMMON_GROWTH_LIMIT) {
                     write_message_line(foolish_message);
-                    --actor->statistics->wisdom;
-                    --actor->statistics->base_wisdom;
+                    --actor->stats->working_stats[QMAJIK_WISDOM_BASE_STAT_INDEX];
+                    --actor->stats->base_stats[QMAJIK_WISDOM_BASE_STAT_INDEX];
                 }
 
                 if ((character_class == QMAJIK_CLASS_ROW_06 ||
@@ -240,13 +174,13 @@ int drain_experience_level(struct drain_actor far *actor,
                     random_below(QMAJIK_LEVEL_GROWTH_ROLL) <
                         QMAJIK_LEVEL_COMMON_GROWTH_LIMIT) {
                     write_message_line(clumsier_message);
-                    --actor->statistics->dexterity;
-                    --actor->statistics->base_dexterity;
+                    --actor->stats->working_stats[QMAJIK_AGILITY_BASE_STAT_INDEX];
+                    --actor->stats->base_stats[QMAJIK_AGILITY_BASE_STAT_INDEX];
                 }
 
-                actor->statistics->maximum_health -=
+                actor->stats->maximum_hit_points -=
                     random_below(
-                        actor->statistics->constitution) /
+                        actor->stats->working_stats[QMAJIK_CONSTITUTION_BASE_STAT_INDEX]) /
                     QMAJIK_LEVEL_STAT_DIVISOR;
 
                 if (character_class == QMAJIK_CLASS_ROW_01 ||
@@ -266,8 +200,8 @@ int drain_experience_level(struct drain_actor far *actor,
                 if (random_below(QMAJIK_LEVEL_GROWTH_ROLL) <
                         level_step_or_growth_limit) {
                     write_message_line(feeble_message);
-                    --actor->statistics->constitution;
-                    --actor->statistics->base_constitution;
+                    --actor->stats->working_stats[QMAJIK_CONSTITUTION_BASE_STAT_INDEX];
+                    --actor->stats->base_stats[QMAJIK_CONSTITUTION_BASE_STAT_INDEX];
                 }
 
                 draw_level(actor);
@@ -278,7 +212,7 @@ int drain_experience_level(struct drain_actor far *actor,
         }
     }
 
-    if (drain_shared.hero == actor)
+    if (shared_game_state.hero == actor)
         draw_experience(actor);
     return 1;
 }

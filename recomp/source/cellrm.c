@@ -8,15 +8,26 @@
 /* Screen/terrain grid cell: glyph plus change/seen bits. */
 extern unsigned char gameinit_data_prefix;
 static char cellrm_prefix[2] = {'b', 'd'};
+enum cell_removal_data_offset {
+    CELL_REMOVAL_GRID_POINTER_OFFSET = 254,
+    CELL_REMOVAL_RECORD_LIST_NEAR_ADDRESS = 18,
+    CELL_REMOVAL_SCREEN_GRID_POINTER_OFFSET = 305
+};
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define list_grid \
-    (*(qmajik_map_grid_row far * far *)((unsigned char far *)&gameinit_data_prefix + 0xfe))
+    (*(qmajik_map_grid_row far * far *) \
+        ((unsigned char far *)&gameinit_data_prefix + \
+         CELL_REMOVAL_GRID_POINTER_OFFSET))
 /* The record-list table at DS:0x12 (flat 0x4_0AD2, catalog 9);
    the constant-address cast is byte-load-bearing. */
-#define record_lists (*(qmajik_effect_record far * far * near *)0x12)
+#define record_lists \
+    (*(qmajik_effect_record far * far * near *) \
+        CELL_REMOVAL_RECORD_LIST_NEAR_ADDRESS)
 /* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
 #define screen_grid \
-    (*(qmajik_display_grid_row far * far *)((unsigned char far *)&gameinit_data_prefix + 0x131))
+    (*(qmajik_display_grid_row far * far *) \
+        ((unsigned char far *)&gameinit_data_prefix + \
+         CELL_REMOVAL_SCREEN_GRID_POINTER_OFFSET))
 extern int free_record_chain();
 #define release_chain_record free_record_chain
 

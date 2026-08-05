@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Reaction-message resource loading recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
@@ -61,7 +62,8 @@ int load_reaction_resource(void far *name, void far *position)
         strcat(shared_message_buffer, cga_mono_extension);
     }
 
-    if ((handle = open(shared_message_buffer, 0x8004)) != -1) {
+    if ((handle = open(
+             shared_message_buffer, QMAJIK_OPEN_BINARY_READ_WRITE)) != -1) {
         size = filelength(handle);
         if ((data = farmalloc((unsigned long)size)) != 0) {
             read(handle, data, size);

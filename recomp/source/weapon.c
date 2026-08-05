@@ -26,7 +26,7 @@ static char remote_hit_prefix[] = "the ";
 static char remote_hit_suffix[] = " is burned by acid";
 
 /* One tick in acid: half the effect's magnitude, less the victim's
-   kind-0x44 acid-resistance total (tripled for anything that is not the
+   acid-resistance total (tripled for anything that is not the
    hero, capped at 90%), comes off the hit points.  A splashed hero may
    also have pack items corrode -- each loses a point of quality, crumbling
    away at zero -- while a monster the hero can see is named "burned by
@@ -89,8 +89,8 @@ int resolve_weapon_impact(qmajik_actor far *actor,
         }
     }
 
-    /* kind 0x44: the acid-resistance effect total */
-    resistance = count_effect_amount(actor, 0x44);
+    resistance = count_effect_amount(
+        actor, QMAJIK_EFFECT_ACID_RESISTANCE);
     if (shared_game_state.hero != actor)
         resistance *= 3;
     resistance = resistance > 90 ? 90 : resistance;

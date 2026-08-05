@@ -33,10 +33,12 @@ enum menu_list_rule {
 
 typedef unsigned char menu_selection_key;
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
+#ifndef QMAJIK_NATIVE_DATA_MENU
+extern unsigned char menu_display_data;
+#endif
+
 #define menu_list_count \
-    (*(int near *)((unsigned char near *)&menu_display_data + \
-                   QMAJIK_MENU_ENTRY_COUNT_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 #define menu_list_names \
     (*(char far * near (*)[QMAJIK_MENU_ENTRY_CAPACITY]) \
          ((unsigned char near *)&menu_display_data + \
@@ -45,11 +47,6 @@ typedef unsigned char menu_selection_key;
     (*(qmajik_menu_entry near (*)[QMAJIK_MENU_ENTRY_CAPACITY]) \
          ((unsigned char near *)&menu_display_data + \
           QMAJIK_MENU_ENTRY_DATA_OFFSET))
-#else
-int menu_list_count;
-char far *menu_list_names[QMAJIK_MENU_ENTRY_CAPACITY];
-qmajik_menu_entry menu_list_entries[QMAJIK_MENU_ENTRY_CAPACITY];
-#endif
 
 extern unsigned char video_class;
 extern char far shared_message_buffer[];

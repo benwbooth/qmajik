@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Game-options command. Recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
@@ -50,8 +51,8 @@ static char option_done[] = "option set done";
 /*
  * The uppercase-O options command: walk the message-screen, flash-
  * rate, dwell-rate, spellcast, sound, and pictures settings, each
- * behind a y/n prompt; escape leaves early.  Up/down arrows (0x148
- * and 0x150) step the two rates by a thousand.
+ * behind a y/n prompt; escape leaves early.  Up/down arrows step the two
+ * rates by a thousand.
  */
 int open_options_menu(void far *actor)
 {
@@ -74,10 +75,10 @@ read_flash_rate:
         write_message_line(option_flash_keys);
         key = read_key_code();
         switch (key) {
-        case 0x148:
+        case QMAJIK_KEY_UP:
             option_flash_rate += 1000;
             break;
-        case 0x150:
+        case QMAJIK_KEY_DOWN:
             option_flash_rate -= 1000;
             break;
         }
@@ -99,10 +100,10 @@ read_dwell_rate:
         write_message_line(option_dwell_keys);
         key = read_key_code();
         switch (key) {
-        case 0x148:
+        case QMAJIK_KEY_UP:
             option_dwell_rate += 1000;
             break;
-        case 0x150:
+        case QMAJIK_KEY_DOWN:
             option_dwell_rate -= 1000;
             break;
         }

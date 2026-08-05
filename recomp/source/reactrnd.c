@@ -13,7 +13,10 @@ struct reaction_actor_definition {
 extern struct reaction_actor_definition far reaction_actor_definitions[];
 
 extern unsigned char bestiary_data;
-#define reaction_definition_base ((unsigned char far *)&bestiary_data + 0x313e)
+#define reaction_definition_base \
+    ((unsigned char far *)&bestiary_data + \
+     QMAJIK_BESTIARY_KIND_TABLE_OFFSET - \
+     QMAJIK_CREATURE_KIND_METADATA_BYTES)
 extern char far shared_message_buffer[];
 #define reaction_actor_definitions \
     ((struct reaction_actor_definition far *)reaction_definition_base)
@@ -39,8 +42,6 @@ extern char far shared_message_buffer[];
 #define reaction_near_message ((char near *)9690)
 #ifdef QMAJIK_TYPEDATA_INTERNAL
 #define reaction_message_buffer shared_message_buffer
-#else
-char reaction_message_buffer[157];
 #endif
 #else
 char reaction_scream[] = " screams in pain";
@@ -65,6 +66,9 @@ char far *reaction_messages[] = {
 char reaction_blocked_message[] = "The Human";
 char reaction_distant_message[] = "It";
 char reaction_near_message[] = "The ";
+#endif
+
+#if !defined(QMAJIK_TYPEDATA_EXTERNAL) || !defined(QMAJIK_TYPEDATA_INTERNAL)
 char reaction_message_buffer[157];
 #endif
 

@@ -19,8 +19,7 @@ extern int strcpy(char far *destination, char far *source);
     (*(int near *)((unsigned char near *)&menu_display_data + \
                    QMAJIK_MENU_LABEL_COUNTER_OFFSET))
 #define screen_entry_count \
-    (*(int near *)((unsigned char near *)&menu_display_data + \
-                   QMAJIK_MENU_ENTRY_COUNT_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 #define empty_text ((char near *)&menu_display_data + 5081)
 #else
 qmajik_menu_entry screen_entries[QMAJIK_MENU_SCREEN_CAPACITY];

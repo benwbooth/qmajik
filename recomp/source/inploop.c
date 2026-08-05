@@ -64,10 +64,6 @@ enum input_game_data_offset {
 #define INPUT_FIRST_CURSOR_DELAY_BACK_OFFSET 2401U
 #define INPUT_SECOND_CURSOR_DELAY_BACK_OFFSET 2399U
 
-#define BYTE_AT(pointer, offset) \
-    (*(unsigned char far *)((char far *)(pointer) + (offset)))
-#define WORD_AT(pointer, offset) \
-    (*(int far *)((char far *)(pointer) + (offset)))
 /* Square pixel steps from the presentation context (0x522CB/0x522E3). */
 #define input_step_across \
     (*(int far *)((unsigned char far *)&video_class + INPUT_STEP_ACROSS_OFFSET))
@@ -91,7 +87,7 @@ extern void draw_time(void);
 #ifdef QMAJIK_VIEW_TRANSLATION_UNIT
 /* actor_is_animating really asks whether the hero is on screen. */
 #define actor_is_animating(actor)                                      \
-    record_is_in_view((struct view_record far *)(actor))
+    record_is_in_view((qmajik_actor far *)(actor))
 #define animate_targeting adjust_scrolling_view
 #else
 extern int actor_is_animating(char far *actor);
@@ -223,15 +219,15 @@ int player_input_loop(char far *actor)
             QMAJIK_EFFECT_CONFUSION) != 0)
         movement_scrambled = 1;
     if (actor_is_animating(actor) == 0)
-        animate_targeting(BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET),
-                          BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET), 0,
+        animate_targeting(QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET),
+                          QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET), 0,
                           input_scroll_margin,
-                          BYTE_AT(actor, INPUT_ACTOR_GLYPH_OFFSET));
+                          QMAJIK_BYTE_AT(actor, INPUT_ACTOR_GLYPH_OFFSET));
     refresh_actor_view_edges(actor);
     moveto(
-        (BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) - input_view_top + 1) *
+        (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) - input_view_top + 1) *
             input_step_across,
-        (BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) - input_view_left + 1) *
+        (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) - input_view_left + 1) *
             input_step_down);
 
     do {
@@ -241,28 +237,28 @@ int player_input_loop(char far *actor)
                spin, redraw its glyph, spin again. */
             while (bioskey(INPUT_BIOS_KEY_READY) == 0) {
                 moveto(
-                    (BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
+                    (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
                          input_view_top + 1) * input_step_across,
-                    (BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
+                    (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
                          input_view_left + 1) * input_step_down);
                 putimage(
-                    (BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
+                    (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
                          input_view_top + 1) * input_step_across,
-                    (BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
+                    (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
                          input_view_left + 1) * input_step_down,
                     input_wipe_offset, input_wipe_segment, 0);
                 for (pace_or_response = 0; pace_or_response < first_cursor_delay; ++pace_or_response)
                     ;
                 moveto(
-                    (BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
+                    (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
                          input_view_top + 1) * input_step_across,
-                    (BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
+                    (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
                          input_view_left + 1) * input_step_down);
                 if ((input_glyph_char = *(char far *)(
                          map_cells +
-                         (unsigned)BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) *
+                         (unsigned)QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) *
                              QMAJIK_TERRAIN_ROW_BYTES +
-                         (unsigned)BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) *
+                         (unsigned)QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) *
                              QMAJIK_TERRAIN_CELL_BYTES)) != ' ')
                     draw_game_text(0, &input_glyph_char);
                 for (pace_or_response = 0; pace_or_response < second_cursor_delay; ++pace_or_response)
@@ -390,10 +386,10 @@ action_completed:
             turn_spent = 1;
             goto command_done;
         case INPUT_KEY_INSERT:
-            input_view_top = BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
+            input_view_top = QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
                 INPUT_VIEW_HERO_ROW_OFFSET;
             input_view_top = clamp_view_x(input_view_top);
-            input_view_left = BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
+            input_view_left = QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
                 INPUT_VIEW_HERO_COLUMN_OFFSET;
 clamp_y:
             input_view_left = clamp_view_y(input_view_left);
@@ -419,10 +415,10 @@ command_done:
             key == INPUT_KEY_LEFT || key == INPUT_KEY_RIGHT ||
             key == INPUT_KEY_UP || key == INPUT_KEY_DOWN ||
             key == INPUT_KEY_CTRL_T || key == '.')
-            animate_targeting(BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET),
-                              BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET),
+            animate_targeting(QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET),
+                              QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET),
                               key, input_scroll_margin,
-                              BYTE_AT(actor, INPUT_ACTOR_GLYPH_OFFSET));
+                              QMAJIK_BYTE_AT(actor, INPUT_ACTOR_GLYPH_OFFSET));
     } while (turn_spent != 1);
     return 0;
 }

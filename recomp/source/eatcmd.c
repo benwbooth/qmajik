@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "menus.h"
 /* Food-consumption command. Recovered from MAJIK.EXE. */
 /* Uppercase-E eat action recovered from MAJIK.EXE. */
 
@@ -6,7 +7,7 @@ extern char far shared_message_buffer[];
 #define current_actor_record shared_game_state
 extern char far *action_blocked_message;
 extern unsigned char far menu_display_data;
-#define action_blocked_message (*(char far * far *)(&menu_display_data + 20))
+#define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 #define message_buffer shared_message_buffer
 extern int clear_screen_entries(void);
 extern qmajik_item far *notify_matching_items(

@@ -1,4 +1,5 @@
-#include "items.h"
+#include "actors.h"
+#include "menus.h"
 /* Move a carried item from the pack. Recovered from MAJIK.EXE. */
 
 enum get_pack_layout {
@@ -11,8 +12,7 @@ enum get_pack_layout {
     GET_DEFINITION_HEADER_BYTES = 5,
     GET_DEFINITION_TAIL_BYTES = 2,
     GET_AMOUNT_INPUT_BYTES = 8,
-    GET_PACK_SUFFIX_POINTER_OFFSET = 12,
-    GET_MENU_LIST_COUNT_OFFSET = 3780
+    GET_PACK_SUFFIX_POINTER_OFFSET = 12
 };
 
 enum get_hand_state {
@@ -47,29 +47,6 @@ struct get_record {
     int magnitude;              /* +0x12 */
 };
 
-/* Item record view (recomp/NAMING.md item family). */
-/* The first three equipment slots; the captions at menu_display_data+0x12da name
-   them right hand, left hand, shield arm. */
-struct get_hands {
-    qmajik_item far *right_hand;
-    qmajik_item far *left_hand;
-    qmajik_item far *shield_arm;
-};
-
-/* Creature record view (recomp/NAMING.md). */
-struct get_actor {
-    char record_head[GET_ACTOR_HEADER_BYTES];
-    unsigned long pack;         /* +0x18: carried-item chain */
-    struct get_hands far *hands;        /* +0x1c: equipment-slot pointers */
-    unsigned char allocator_cleared_bytes[QMAJIK_ALLOCATOR_CLEARED_BYTES];
-    int action_count;           /* +0x24: turn credit spent by acting */
-    char variant_to_shield[GET_ACTOR_VARIANT_TO_SHIELD_BYTES];
-    unsigned char row;          /* +0x2b */
-    unsigned char column;       /* +0x2c */
-    char state_glyph_rank[GET_ACTOR_STATE_TO_RANK_BYTES];
-    unsigned char modes;        /* +0x30: 0x10 airborne (flying) */
-};
-
 /* 33-byte variant descriptor; the categories word carries the
    two-handed bit (0x800). */
 /* Eleven-byte kind entry from a class table (catalog 7). */
@@ -82,7 +59,7 @@ extern int far menu_list_count;
 extern unsigned char far menu_display_data;
 /* " is put in the pack." caption (menu_display_data+12) and the text-list count. */
 #define pack_suffix (*(char far * far *)(&menu_display_data + GET_PACK_SUFFIX_POINTER_OFFSET))
-#define menu_list_count (*(int far *)(&menu_display_data + GET_MENU_LIST_COUNT_OFFSET))
+#define menu_list_count QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 
 extern int write_message_line(char far *message);
 extern int clear_screen_entries(void);
@@ -98,21 +75,21 @@ extern qmajik_item far *clone_object_record(
     qmajik_item far *item);
 extern int detach_and_free_object_run(qmajik_item far *item,
                                       struct get_record far *record);
-extern int unlink_actor_node(struct get_actor far *actor,
+extern int unlink_actor_node(qmajik_actor far *actor,
                              qmajik_item far *item);
 extern int report_cell_group_failure(char far *name);
 extern int run_tag_items(qmajik_item far *item,
                                        int wanted_kind);
-extern int insert_inventory_chain(struct get_actor far *actor,
+extern int insert_inventory_chain(qmajik_actor far *actor,
                                   qmajik_item far *item);
 extern void strcpy(char far *destination, char far *source);
 extern void strcat(char far *destination, char far *source);
 extern qmajik_item far *select_held_item_by_category(
-    struct get_actor far *actor, unsigned int mask);
+    qmajik_actor far *actor, unsigned int mask);
 extern int play_sound_effect(qmajik_sound_effect effect);
 extern int walk_mutating_effects(qmajik_item far *item,
                                  int wanted_kind);
-extern int pace_after_effects(struct get_actor far *actor);
+extern int pace_after_effects(qmajik_actor far *actor);
 
 #ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
 static char get_no_hands[] = "monster has no hands or is crippled";
@@ -144,11 +121,11 @@ static char get_nothing_removed[] = "nothing removed";
    clone of a split stack runs its kind-0x3f0 arrival actions and the
    taken item its kind-0x3ec actions.  Taking costs one action's worth
    of turn credit. */
-int get_item_from_pack(struct get_actor far *actor)
+int get_item_from_pack(qmajik_actor far *actor)
 {
     qmajik_item far *selected;
     qmajik_item far *copy;
-    struct get_hands far *hands;
+    qmajik_equipped_hands far *hands;
     struct get_record far *amount_record;
     qmajik_item_variant far *descriptor;
     char input[GET_AMOUNT_INPUT_BYTES];
@@ -157,12 +134,12 @@ int get_item_from_pack(struct get_actor far *actor)
 
 #define SELECTED ((qmajik_item far *)selected)
 
-    if (actor->hands == 0) {
+    if (actor->equipment_slots == 0) {
         write_message_line(get_no_hands);
         return 0;
     }
 
-    if ((selected = (qmajik_item far *)actor->pack) == 0)
+    if ((selected = actor->inventory) == 0)
         goto nothing_in_pack;
     if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
         write_message_line(get_while_flying);
@@ -205,7 +182,7 @@ nothing_in_pack:
         }
     }
 
-    hands = actor->hands;
+    hands = (qmajik_equipped_hands far *)actor->equipment_slots;
     descriptor =
         definition_groups[SELECTED->item_class][SELECTED->kind]
             .variants;
@@ -383,7 +360,7 @@ item_taken:
     walk_mutating_effects(SELECTED, QMAJIK_TAG_ON_PICK_UP);
 
 action_finished:
-    actor->action_count += pace_after_effects(actor);
+    actor->stored_moves += pace_after_effects(actor);
     return 1;
 
 nothing_removed:

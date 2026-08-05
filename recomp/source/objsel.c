@@ -7,7 +7,7 @@ extern char far *right_hand_name;
 extern char far *left_hand_name;
 extern unsigned char far menu_display_data;
 #define menu_list_count \
-    (*(int far *)(&menu_display_data + QMAJIK_MENU_ENTRY_COUNT_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 #define right_hand_name \
     (*(char far * far *) \
          (&menu_display_data + QMAJIK_MENU_RIGHT_HAND_LABEL_OFFSET))

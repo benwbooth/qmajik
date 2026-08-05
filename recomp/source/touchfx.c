@@ -1,4 +1,4 @@
-#include "qconst.h"
+#include "actors.h"
 /* Touch-effect record construction recovered from MAJIK.EXE. */
 
 /*
@@ -6,49 +6,13 @@
  * kind +0x08, handler +0x0a, flags +0x0c, tag +0x0e, strength +0x10,
  * magnitude +0x12.
  */
-typedef struct touch_effect_record {
-    struct touch_effect_record far *next;
-    struct touch_effect_record far *previous;
-    qmajik_effect_kind kind;
-    qmajik_effect_handler handler;
-    int flags;
-    qmajik_effect_tag tag;
-    int strength;
-    int magnitude;
-} touch_effect_record;
+typedef qmajik_effect_record touch_effect_record;
 
 /* Creature record view (49 bytes, catalog 3); only the square matters here. */
-typedef struct touch_creature {
-    struct touch_creature far *next;
-    struct touch_creature far *previous;
-    void far *effects;          /* +0x08 the creature's effect chain */
-    void far *owner;            /* +0x0c the creature it is tamed to */
-    void far *quarry;           /* +0x10 what it has fixed on */
-    void far *stats;            /* +0x14 twenty-eight-byte stats block */
-    void far *inventory;  /* +0x18 carried-item chain */
-    void far *slots;            /* +0x1c sixteen equipment-slot pointers */
-    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];  /* +0x20 allocator-cleared words; no gameplay reader recovered */
-    int stored_moves;           /* +0x24 banked turn credit / action cost */
-    unsigned char variant;      /* +0x26 variant template index */
-    unsigned char kind_index;   /* +0x27 creature-kind index */
-    unsigned char level;        /* +0x28 */
-    unsigned char armour;       /* +0x29 */
-    unsigned char shield;       /* +0x2a */
-    unsigned char row;          /* +0x2b the square it stands on */
-    unsigned char column;       /* +0x2c */
-} touch_creature;
+typedef qmajik_actor touch_creature;
 
 /* The effect that carries the touch: its magnitude is read as a level. */
-typedef struct touch_source_effect {
-    struct touch_source_effect far *next;
-    struct touch_source_effect far *previous;
-    qmajik_effect_kind kind;
-    qmajik_effect_handler handler;
-    int flags;
-    qmajik_effect_tag tag;
-    int strength;
-    int level;                  /* +0x12 magnitude, read as the touch level */
-} touch_source_effect;
+typedef qmajik_effect_record touch_source_effect;
 
 extern void far *prepend_effect_record();
 extern void far *make_record();
@@ -69,7 +33,7 @@ int create_actor_touch_effect(touch_creature far *actor,
     touch_effect_record far *primary;
 
     primary = (touch_effect_record far *)prepend_effect_record(
-        actor, QMAJIK_EFFECT_CREATURE_TOUCH, 0, source->level,
+        actor, QMAJIK_EFFECT_CREATURE_TOUCH, 0, source->magnitude,
         QMAJIK_TAG_TOUCH_PRIMARY, QMAJIK_HANDLER_TOUCH_EXPIRY);
     primary->flags = QMAJIK_RECORD_RUN_CONTINUES;
 
@@ -80,7 +44,7 @@ int create_actor_touch_effect(touch_creature far *actor,
     insert_node_after(primary, child);
 
     create_event_record(0, actor, (void far *)0, primary,
-                        source->level * QMAJIK_TOUCH_DURATION_PER_LEVEL,
+                        source->magnitude * QMAJIK_TOUCH_DURATION_PER_LEVEL,
                         QMAJIK_HANDLER_TOUCH_EXPIRY, 0);
 
     child = (touch_effect_record far *)make_record(
@@ -91,14 +55,14 @@ int create_actor_touch_effect(touch_creature far *actor,
     child->flags = QMAJIK_RECORD_RUN_CONTINUES;
 
     child = (touch_effect_record far *)make_record(
-        QMAJIK_EFFECT_CREATURE_TOUCH, 0, source->level,
+        QMAJIK_EFFECT_CREATURE_TOUCH, 0, source->magnitude,
         QMAJIK_TAG_TO_HIT_BONUS, QMAJIK_HANDLER_NONE);
     insert_node_after(primary, child);
     child->flags = QMAJIK_RECORD_RUN_CONTINUES;
 
     child = (touch_effect_record far *)make_record(
         QMAJIK_EFFECT_CREATURE_TOUCH, 0,
-        source->level / QMAJIK_TOUCH_DAMAGE_DIVISOR +
+        source->magnitude / QMAJIK_TOUCH_DAMAGE_DIVISOR +
             QMAJIK_TOUCH_BASE_DAMAGE,
         QMAJIK_TAG_DAMAGE_BONUS, QMAJIK_HANDLER_NONE);
     insert_node_after(primary, child);

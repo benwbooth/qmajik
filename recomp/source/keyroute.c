@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Key acquisition and routed-input helper recovered from MAJIK.EXE. */
 
 extern int read_cursor_row(void);
@@ -16,7 +17,7 @@ int read_and_route_key(void)
     row = read_cursor_row();
     column = read_cursor_column();
     key = read_routed_key();
-    if (key != 0x1b) {
+    if (key != QMAJIK_KEY_ESCAPE) {
         last_key = key;
         route_key(input_context, column, row, &last_key);
     }

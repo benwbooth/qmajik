@@ -11,10 +11,11 @@ extern void create_chained_cell_entity(int row, int column);
 /* Scatter three-record chains over twenty-five open-floor squares (the
    mapall TU's scatter_random_object_groups; run for the rare
    floor-scatter maps only). Each chain - built by make_record
-   with (kind, strength, magnitude, tag, handler) - is a kind-0x429
-   record (tag 0x45E, handler 0x11, magnitude d10), a kind-0x47 record
+   with (kind, strength, magnitude, tag, handler) - is a map-field
+   record (tag QMAJIK_TAG_MAP_FIELD, map-field handler, magnitude d10), a
+   position record
    whose magnitude packs the square as (row << 8) | column, and a
-   kind-0x48 record with magnitude 0xA7 and the guard tag 0x413; the
+   field-upkeep record with the recovered upkeep magnitude and tag; the
    first two get their low flag bit set as they attach. Past dungeon
    level twenty, half the squares also get a chained cell entity. */
 int populate_random_linked_records()
@@ -33,13 +34,17 @@ int populate_random_linked_records()
         } while (shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_OCCUPIED);
 
         primary_record = make_record(QMAJIK_EFFECT_MAP_FIELD, 0, random_below(10),
-                                        QMAJIK_TAG_MAP_FIELD, 0x11);
-        primary_record->flags |= 1;
-        position_record = make_record(0x47, 0,
-                                         (row << 8) | column, 0, 0);
+                                        QMAJIK_TAG_MAP_FIELD,
+                                        QMAJIK_HANDLER_MAP_FIELD);
+        primary_record->flags |= QMAJIK_RECORD_RUN_CONTINUES;
+        position_record = make_record(QMAJIK_EFFECT_FIELD_POSITION, 0,
+                                         (row << QMAJIK_FIELD_POSITION_ROW_SHIFT) |
+                                             column, 0, 0);
         insert_node_after(primary_record, position_record);
-        position_record->flags |= 1;
-        guard_record = make_record(0x48, 0, 0xa7, 0x413, 0);
+        position_record->flags |= QMAJIK_RECORD_RUN_CONTINUES;
+        guard_record = make_record(
+            QMAJIK_EFFECT_FIELD_UPKEEP, 0, QMAJIK_FIELD_UPKEEP_MAGNITUDE,
+            QMAJIK_TAG_FIELD_UPKEEP, 0);
         insert_node_after(position_record, guard_record);
         add_node_chain_to_cell(row, column, primary_record);
 

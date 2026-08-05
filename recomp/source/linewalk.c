@@ -18,6 +18,10 @@ extern void draw_game_text();
 extern void refresh_line_actor_edges(qmajik_actor far *actor);
 #endif
 
+enum visible_line_rule {
+    VISIBLE_LINE_STEP_COST = 10
+};
+
 /* Walk *row_pointer/*column_pointer along the line toward the target
    square, drawing the glyph on squares in the hero's view and sight;
    each square costs 10 of the budget.  Returns 0 when blocking terrain
@@ -48,38 +52,37 @@ int walk_visible_coordinate_line(int far *row_pointer,
     line_constant = *row_pointer * delta_column * -1 +
                     *column_pointer * delta_row;
 
-    /* Line shapes: 1 diagonal, 2 vertical, 4 horizontal,
-       8 mostly-vertical, 0x10 mostly-horizontal. */
+    /* Line-shape bits record which coordinate dominates the walk. */
     if (row_magnitude == column_magnitude)
-        direction = 1;
+        direction = QMAJIK_LINE_SHAPE_DIAGONAL;
     if (column_magnitude > row_magnitude)
-        direction = 8;
+        direction = QMAJIK_LINE_SHAPE_COLUMN_MAJOR;
     if (row_magnitude > column_magnitude)
-        direction = 0x10;
+        direction = QMAJIK_LINE_SHAPE_ROW_MAJOR;
     if (row_magnitude == 0)
-        direction = 2;
+        direction = QMAJIK_LINE_SHAPE_SINGLE_ROW;
     if (column_magnitude == 0)
-        direction = 4;
+        direction = QMAJIK_LINE_SHAPE_SINGLE_COLUMN;
 
     row_magnitude = delta_row;
     column_magnitude = delta_column;
     while (delta_row != 0 || delta_column != 0) {
         switch (direction) {
-        case 1:
+        case QMAJIK_LINE_SHAPE_DIAGONAL:
             *row_pointer += row_step;
-        case 2:
+        case QMAJIK_LINE_SHAPE_SINGLE_ROW:
             *column_pointer += column_step;
             break;
-        case 4:
+        case QMAJIK_LINE_SHAPE_SINGLE_COLUMN:
             *row_pointer += row_step;
             break;
-        case 8:
+        case QMAJIK_LINE_SHAPE_COLUMN_MAJOR:
             *column_pointer += column_step;
             *row_pointer =
                 (line_constant - row_magnitude * *column_pointer) /
                 (column_magnitude * -1);
             break;
-        case 0x10:
+        case QMAJIK_LINE_SHAPE_ROW_MAJOR:
             *row_pointer += row_step;
             *column_pointer =
                 (column_magnitude * *row_pointer + line_constant) /
@@ -101,17 +104,19 @@ int walk_visible_coordinate_line(int far *row_pointer,
                 line_shared.glyph_echo.bytes[0];
             draw_game_text(line_screen.effect_glyph_colour,
                            &line_shared.glyph_echo.bytes[0]);
-            line_shared.screen_cells[*row_pointer][*column_pointer].flags |= 1;
+            line_shared.screen_cells[*row_pointer][*column_pointer].flags |=
+                QMAJIK_DISPLAY_CELL_CHANGED;
         }
 
         if (ignore_blocking_terrain == 0) {
             terrain_kind =
                 line_shared.grid[*row_pointer][*column_pointer].terrain;
-            if (terrain_kind == 3 || terrain_kind == 8)
+            if (terrain_kind == QMAJIK_TERRAIN_WALLED ||
+                terrain_kind == QMAJIK_TERRAIN_WALL)
                 return 0;
         }
 
-        if ((budget -= 10) <= 0)
+        if ((budget -= VISIBLE_LINE_STEP_COST) <= 0)
             break;
         delta_row = target_row - *row_pointer;
         delta_column = target_column - *column_pointer;

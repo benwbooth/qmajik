@@ -1,5 +1,6 @@
 #include "items.h"
 #include "gstate.h"
+#include "menus.h"
 /* Equipment-removal command. Recovered from MAJIK.EXE. */
 /* Uppercase-T take-off-equipment action recovered from MAJIK.EXE. */
 
@@ -12,17 +13,14 @@ extern char far shared_message_buffer[];
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #define message_buffer shared_message_buffer
-#ifdef QMAJIK_NATIVE_DATA_MENU
-#define menu_list_count (*(int near *)((unsigned char near *)&menu_display_data + 3780))
-#define action_blocked_message \
-    (*(char far * near *)((unsigned char near *)&menu_display_data + 20))
-#define action_nothing_selected_message \
-    (*(char far * near *)((unsigned char near *)&menu_display_data + 16))
-#else
-int menu_list_count;
-char far *action_blocked_message;
-char far *action_nothing_selected_message;
+#ifndef QMAJIK_NATIVE_DATA_MENU
+extern unsigned char menu_display_data;
 #endif
+#define menu_list_count QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
+#define action_blocked_message \
+    QMAJIK_MENU_ACTION_BLOCKED_NEAR(menu_display_data)
+#define action_nothing_selected_message \
+    QMAJIK_MENU_NOTHING_SELECTED_NEAR(menu_display_data)
 extern int clear_screen_entries(void);
 extern int draw_actor_inventory();
 extern void far *select_menu_list_record();

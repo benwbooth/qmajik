@@ -1,4 +1,4 @@
-#include "qconst.h"
+#include "actors.h"
 /*
  * Parley, appraisal, exchange, and supporting combat logic.
  *
@@ -7,15 +7,12 @@
  * emit its native PUSH CS / near CALL form without an OMF code slicer.
  */
 
-struct source_node;
-struct related_node;
-
 /* The party slot array: twenty-five far pointers shared by the level
    transition (source_records, srclists.c) and the party collector
    (related_results, partycol.c).  Slot 0 holds the player (newgame.c). */
 typedef union parley_party_slot_storage {
-    struct source_node far *source_records[QMAJIK_PARTY_SLOT_COUNT];
-    struct related_node far *related_results[QMAJIK_PARTY_SLOT_COUNT];
+    qmajik_link_node far *source_records[QMAJIK_PARTY_SLOT_COUNT];
+    qmajik_actor far *related_results[QMAJIK_PARTY_SLOT_COUNT];
 } parley_party_slot_storage;
 
 enum parley_storage_layout {
@@ -30,33 +27,20 @@ static unsigned char parley_reserved_state[PARLEY_RESERVED_STATE_BYTES] = {0};
                                         /* Unreferenced spacer that preserves
                                            the original data-group layout. */
 int shared_far_buffer_ready = 0;
-struct source_node far *first_source_head = 0;
+qmajik_link_node far *first_source_head = 0;
 parley_party_slot_storage parley_party_slots = {{0}};
-struct source_node far *second_source_head = 0;
+qmajik_link_node far *second_source_head = 0;
 
 #define QMAJIK_PARLEY_BUFFER_STATE_DEFINED
 #define source_records parley_party_slots.source_records
 #define related_results parley_party_slots.related_results
-
-/* 28-byte stats block view; +0x1a is the byte the status panel shows
-   as "seeing" (the lockstep shims call it stealth). */
-typedef struct parley_stealth_stats {
-    char stats_before_stealth[QMAJIK_STEALTH_STAT_OFFSET];
-    unsigned char stealth;
-} parley_stealth_stats;
-
-/* Creature record view; only the stats pointer at +0x14 is read. */
-typedef struct parley_target_actor {
-    char record_header[QMAJIK_POOL_RECORD_BYTES];
-    parley_stealth_stats far *stats;
-} parley_target_actor;
 
 extern int total_actor_effect();
 extern void far *find_record_by_kind();
 
 /* Effective "seeing" score: effect 0x410 totalled over the stats byte
    at +0x1a; sight.c turns 100 minus this into its notice threshold. */
-int effective_seeing(parley_target_actor far *actor)
+int effective_seeing(qmajik_actor far *actor)
 {
     register int effective_stealth;
 
@@ -66,23 +50,9 @@ int effective_seeing(parley_target_actor far *actor)
     return effective_stealth;
 }
 
-/* Effect record view: chain link, kind, and handler number. */
-typedef struct parley_effect_record {
-    struct parley_effect_record far *next;      /* +0x00 */
-    struct parley_effect_record far *previous;  /* +0x04 */
-    int kind;                                   /* +0x08 */
-    int handler_index;                          /* +0x0a */
-} parley_effect_record;
-
-/* Record view; only the contents chain at +0x14 is walked. */
-typedef struct parley_effect_owner {
-    char record_header[QMAJIK_POOL_RECORD_BYTES];
-    parley_effect_record far *effects;          /* +0x14 */
-} parley_effect_owner;
-
 typedef int (far *parley_effect_handler)(
     int target_offset, int target_segment,
-    parley_effect_record far *effect, int running_to_hit);
+    qmajik_effect_record far *effect, int running_to_hit);
 
 extern unsigned char master_variant_table_end;
 /* The handler table at 0x4_E121 (master_variant_table_end + 1584). */
@@ -95,21 +65,21 @@ extern int random_below(int limit);
 /* Let every kind-0x408 record on the owner's effect chain run its
    handler over the running value, then add a 1..2 roll (3 minus a d2). */
 int run_to_hit_handlers(int target_offset, int target_segment,
-                        parley_effect_owner far *owner, int base_to_hit)
+                        qmajik_pool_record far *owner, int base_to_hit)
 {
-    parley_effect_record far *effect;
+    qmajik_effect_record far *effect;
     register int adjusted_to_hit;
 
     adjusted_to_hit = base_to_hit;
     play_sound_effect(QMAJIK_SOUND_HISS_HIGH_RANDOM);
-    effect = owner->effects;
+    effect = (qmajik_effect_record far *)owner->contents;
     while (effect != 0) {
-        effect = (parley_effect_record far *)find_record_by_kind(
+        effect = (qmajik_effect_record far *)find_record_by_kind(
             effect, QMAJIK_TAG_TO_HIT_BONUS);
         if (effect == 0)
             break;
-        if (effect->handler_index != 0)
-            adjusted_to_hit = effect_handlers[effect->handler_index](
+        if (effect->handler != 0)
+            adjusted_to_hit = effect_handlers[effect->handler](
                 target_offset, target_segment, effect, adjusted_to_hit);
         if (effect != 0)
             effect = effect->next;
@@ -132,19 +102,13 @@ int run_to_hit_handlers(int target_offset, int target_segment,
 
 #include "appraise.c"
 
-struct change_actor {
-    char record_start;       /* pointer-only actor view; fields are not read */
-};
 #include "givechng.c"
 #include "partycol.c"
 #include "srclists.c"
 #include "namefind.c"
 #include "exchange.c"
 
-typedef struct parley_list_node {
-    struct parley_list_node far *next;
-    struct parley_list_node far *previous;
-} parley_list_node;
+typedef qmajik_link_node parley_list_node;
 
 /* Push a record onto the front of a doubly-linked list. */
 int prepend_node(parley_list_node far * far *head,

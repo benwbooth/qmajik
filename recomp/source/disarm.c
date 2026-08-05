@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "menus.h"
 /* Adjacent-trap disarming command. Recovered from MAJIK.EXE. */
 /* Uppercase-D trap-disarming action recovered from MAJIK.EXE. */
 
@@ -14,7 +15,7 @@ extern unsigned char floor_list_table;
     (*(qmajik_item far * far * far *)&floor_list_table)
 extern char far *action_blocked_message;
 extern unsigned char far menu_display_data;
-#define action_blocked_message (*(char far * far *)(&menu_display_data + 20))
+#define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 
 extern int write_message_line(char far *message);
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT

@@ -57,8 +57,7 @@ extern unsigned char item_definition_data;
 extern int menu_list_count;
 extern unsigned char far menu_display_data;
 #define menu_list_count \
-    (*(int far *) \
-         (&menu_display_data + QMAJIK_MENU_ENTRY_COUNT_OFFSET))
+    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 

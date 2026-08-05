@@ -1,4 +1,6 @@
+#include "qconst.h"
 #include "records.h"
+#include "poolmem.h"
 int insert_node_after(qmajik_link_node far *position, qmajik_link_node far *record)
 {
     record->previous = position;
@@ -91,26 +93,16 @@ int append_flagged_node(qmajik_effect_record far * far *head,
     return 0;
 }
 
-struct recycle_node {
-    struct recycle_node far *next;
-    struct recycle_node far *previous;
-    char kind_and_handler[4];
-    int status;
-};
-
-struct recycle_node far *freed_record_head;
-int freed_record_count;
-
-int free_record_chain(struct recycle_node far *node)
+int free_record_chain(qmajik_effect_record far *node)
 {
-    struct recycle_node far *next;
+    qmajik_effect_record far *next;
 
-    if (node->status == 0x80)
+    if (node->flags == QMAJIK_RECORD_FREED)
         return 0;
 
     while (node != 0) {
         next = node->next;
-        node->status = 0x80;
+        node->flags = QMAJIK_RECORD_FREED;
         node->next = freed_record_head;
         if (freed_record_head != 0)
             freed_record_head->previous = node;
