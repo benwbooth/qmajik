@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Conditional actor-damage effect recovered from MAJIK.EXE. */
 

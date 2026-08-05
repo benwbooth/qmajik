@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 #include "gstate.h"
 #include "legacyio.h"
@@ -14,71 +15,201 @@ extern char far shared_message_buffer[];
 #define QMAJIK_MESSAGE_BUFFER_DECLARED
 #define QMAJIK_MESSAGE_BUFFER_DGROUP_OFFSET 20239U
 
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern long find_visible_actor();
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner();
+#endif
+#ifndef __clang__
 extern int destroy_actor();
+#endif
+#ifndef __clang__
 extern int set_record_state();
+#endif
+#ifndef __clang__
 extern int remove_actor_record();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern int object_attempt_step();
+#endif
+#ifndef __clang__
 extern int resolve_actor_attack();
+#endif
+#ifndef __clang__
 extern int count_effect_amount();
+#endif
+#ifndef __clang__
 extern int total_actor_effect();
+#endif
+#ifndef __clang__
 extern int intercept_damage_with_shield();
+#endif
+#ifndef __clang__
 extern int attack_speed_tier();
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
+#ifndef __clang__
 extern void far *prepend_effect_record();
+#endif
+#ifndef __clang__
 extern void far *make_record();
+#endif
+#ifndef __clang__
 extern int insert_node_after();
+#endif
+#ifndef __clang__
 extern int create_event_record();
+#endif
+#ifndef __clang__
 extern int rand();
+#endif
+#ifndef __clang__
 extern int apply_poison();
+#endif
+#ifndef __clang__
 extern int free_record_chain();
+#endif
+#ifndef __clang__
 extern void far *create_creature();
+#endif
+#ifndef __clang__
 extern int find_open_position();
+#endif
+#ifndef __clang__
 extern int place_cell_payload();
+#endif
+#ifndef __clang__
 extern int clear_message_area();
+#endif
+#ifndef __clang__
 extern int clear_screen_entries();
+#endif
+#ifndef __clang__
 extern int add_text_list_entry();
+#endif
+#ifndef __clang__
 extern void far *list_pack_spellbooks();
+#endif
+#ifndef __clang__
 extern void far *list_spellbook_pages();
+#endif
+#ifndef __clang__
 extern int release_item_chain();
+#endif
+#ifndef __clang__
 extern int attach_generation_record();
+#endif
+#ifndef __clang__
 extern int walk_mutating_effects();
+#endif
+#ifndef __clang__
 extern void far *find_record_by_tag();
+#endif
+#ifndef __clang__
 extern void far *manufacture_item();
+#endif
+#ifndef __clang__
 extern int place_on_map();
+#endif
+#ifndef __clang__
 extern int can_see_coordinate();
+#endif
+#ifndef __clang__
 extern int detach_and_free_object_run();
+#endif
+#ifndef __clang__
 extern int mark_terrain_grid();
+#endif
+#ifndef __clang__
 extern int position_is_in_view();
+#endif
+#ifndef __clang__
 extern int moveto();
+#endif
+#ifndef __clang__
 extern int draw_game_text();
+#endif
+#ifndef __clang__
 extern int map_cell_glyph();
+#endif
+#ifndef __clang__
 extern int apply_bounded_area();
+#endif
+#ifndef __clang__
 extern int refresh_actor_view_edges();
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name();
+#endif
+#ifndef __clang__
 extern int accumulate_record_value();
+#endif
+#ifndef __clang__
 extern int update_active_record_value();
+#endif
+#ifndef __clang__
 extern int any_effect_handles();
+#endif
+#ifndef __clang__
 extern int add_object_chain_to_cell();
+#endif
+#ifndef __clang__
 extern int cell_accepts_object();
+#endif
+#ifndef __clang__
 extern int run_to_hit_handlers();
+#endif
+#ifndef __clang__
 extern int resolve_item_impact();
+#endif
+#ifndef __clang__
 extern int putimage();
+#endif
+#ifndef __clang__
 extern int detach_actor_from_cell();
+#endif
+#ifndef __clang__
 extern int add_actor_to_cell();
+#endif
+#ifndef __clang__
 extern int record_is_in_view();
+#endif
+#ifndef __clang__
 extern int apply_position_damage();
+#endif
+#ifndef __clang__
 extern int resolve_actor_collision();
+#endif
+#ifndef __clang__
 extern int adjust_scrolling_view();
+#endif
+#ifndef __clang__
 extern int apply_potion_effect();
+#endif
 
 #include "crftkind.h"
 
@@ -201,7 +332,9 @@ int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT] =
 #undef transfer_target_source_missing
 #undef transfer_item_prompt
 #undef transfer_owner_missing
+#ifndef __clang__
 extern int add_text_list_entry(void far *object, char far *suffix);
+#endif
 #include "dropitem.c"
 
 #define potion_message_buffer message_buffer

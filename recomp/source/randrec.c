@@ -1,11 +1,20 @@
+#include "qapi.h"
 /* Random record placement loop recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern int record_count_for_kind(int kind);
+#endif
+#ifndef __clang__
 extern void far *create_random_record(int kind, int variant_index, int minus_one,
                                       int class_value, int minus_one2,
                                       int minus_one3);
+#endif
+#ifndef __clang__
 extern void place_random_record(int row, int column, void far *record);
+#endif
 
 int drop_hoard(int class_value, int count, int row, int column)
 {

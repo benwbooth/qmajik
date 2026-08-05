@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 #include "records.h"
 /* Parley coin-change construction recovered from MAJIK.EXE. */
@@ -13,11 +14,17 @@ struct change_item {
 
 struct change_actor;
 
+#ifndef __clang__
 extern struct change_item far *manufacture_item(
     int item_class, int kind, int variant_index,
     int level, int enchantment_index, int property_group);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int insert_inventory_chain();
+#endif
 
 /* Pay an amount out in coins: one class-7 kind-2 item per denomination
    (variants 3..0 = 1000/100/10/1), its quantity effect (kind 10) set

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Escalating pool-immersion wound handling recovered from MAJIK.EXE. */
 
@@ -25,12 +26,24 @@ enum pool_immersion_rule {
 extern qmajik_actor far * far current_actor;
 extern char far wound_message_buffer[];
 #endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern void destroy_actor(qmajik_actor far *actor);
+#endif
 
 #ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #define wound_subject_prefix ((char near *)293)

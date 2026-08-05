@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 /* PC-speaker sound-effect dispatcher recovered from MAJIK.EXE. */
 
@@ -141,14 +142,30 @@ char pictures_option_storage[SOUND_OPTION_GAP_BYTES];
 unsigned int sound_speed_divisor;
 #endif
 
+#ifndef __clang__
 extern int play_random_noise();
+#endif
+#ifndef __clang__
 extern int play_tone_sweep();
+#endif
+#ifndef __clang__
 extern int play_alternating_tones();
+#endif
+#ifndef __clang__
 extern int rand(void);
+#endif
+#ifndef __clang__
 extern void sound(qmajik_speaker_frequency frequency);
+#endif
+#ifndef __clang__
 extern void nosound(void);
+#endif
+#ifndef __clang__
 extern void delay(qmajik_tone_delay ticks);
+#endif
+#ifndef __clang__
 extern int bioskey(int mode);
+#endif
 
 /*
  * Play PC-speaker effect 0..20, each built from random-noise bursts

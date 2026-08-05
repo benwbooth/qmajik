@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Fog-warning predicate recovered from MAJIK.EXE. */
 
@@ -10,8 +11,12 @@ enum fog_warning_rule {
 /* Game-state block view; only the hero pointer is used. */
 #define shared_actor_state \
     (*(qmajik_game_state_record far *)QMAJIK_GAME_DATA_BASE)
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *text);
+#endif
 
 /* Warn the hero about fog: skipped for gone actors and freed records;
    three times in four one of two fog messages is printed. */

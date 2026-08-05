@@ -1,10 +1,15 @@
+#include "qapi.h"
 #include "actors.h"
 /* Nearby-result collection into an intrusive list recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern qmajik_link_node far *take_holder_of_creature(
     int row, int column, qmajik_actor far *owner);
+#endif
+#ifndef __clang__
 extern qmajik_link_node far *take_holder_of_item(
     int row, int column, qmajik_item far *item);
+#endif
 
 /* Drain every matching node for the square from the owner itself, from
    each of its sixteen equipment slots, and from its pack, appending

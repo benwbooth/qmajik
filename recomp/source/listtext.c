@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "menus.h"
 /* Text-list entry construction recovered from MAJIK.EXE. */
 
@@ -24,8 +25,12 @@ struct text_list_state {
 struct text_list_state text_list_state;
 #endif
 
+#ifndef __clang__
 extern int strcpy(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int strcat(char far *destination, char far *source);
+#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define colon_text ((char near *)&menu_display_data + 5083)

@@ -1,8 +1,11 @@
+#include "qapi.h"
 #include "records.h"
 #include "gstate.h"
 /* Actor release and residual-effect cleanup recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
 
 static char freed_message[] = "it is freed";
 

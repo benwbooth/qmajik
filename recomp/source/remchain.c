@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "maptypes.h"
 #include "actors.h"
 #include "effects.h"
@@ -29,16 +30,28 @@ extern unsigned char master_variant_table_end;
           QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define REMOVAL_CLEAR_MASK(definition) \
     (*(unsigned char far *)&(definition)->clear_mask)
+#ifndef __clang__
 extern int strcpy(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int strcat(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *text);
+#endif
 #ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
 #define rebuild_removal_display mark_terrain_grid
 #else
+#ifndef __clang__
 extern void rebuild_removal_display(void);
 #endif
+#endif
+#ifndef __clang__
 extern void free_record_chain();
+#endif
+#ifndef __clang__
 extern int refresh_creature_panel();
+#endif
 
 enum effect_removal_storage_rule {
     QMAJIK_REMOVAL_MESSAGE_PREFIX_ADDRESS = 1125,

@@ -1,11 +1,16 @@
+#include "qapi.h"
 #include "actors.h"
 /* Actor inventory-value accumulation recovered from MAJIK.EXE. */
 
 /* Contextual name for the canonical quantity effect. */
 typedef qmajik_effect_record quantity_record;
 
+#ifndef __clang__
 extern int total_actor_effect();
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
 
 /* Total the load the actor carries: each item counts its grade byte
    times its kind-10 quantity (1 without one), over every equipment slot

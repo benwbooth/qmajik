@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 #include "events.h"
 /* Deferred-event dispatch recovered from MAJIK.EXE (MAJIK+0x706E). */
@@ -21,12 +22,18 @@ extern unsigned char master_variant_table_end;
     recycle_event((qmajik_event_record far * far *)(head),              \
                   (qmajik_event_record far *)(event))
 #else
+#ifndef __clang__
 extern int classify_event_callback(qmajik_event_record far *event);
+#endif
+#ifndef __clang__
 extern void unlink_deferred_event(
     qmajik_event_record far * far *head,
     qmajik_event_record far *event);
 #endif
+#endif
+#ifndef __clang__
 extern void report_cell_group_failure(char far *message);
+#endif
 
 #ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define event_missing_callback_error ((char near *)QMAJIK_GAME_DATA_ADDRESS(1147))

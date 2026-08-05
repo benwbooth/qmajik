@@ -1,3 +1,4 @@
+#include "qapi.h"
 /*
  * Type-definition data recovered from MAJIK.EXE segment 4CA5 (image
  * 0x4CA50).  master_variant_table is the master variant table: 129 entries of 33
@@ -683,178 +684,520 @@ master_variant_catalog_entry \
  * pointer expressed as a linker fixup: data pointers are master_variant_table-
  * relative and code pointers name the recovered handler functions.
  */
+#ifndef __clang__
 extern int accumulate_record_value();
+#endif
+#ifndef __clang__
 extern int identify_item_by_level();
+#endif
+#ifndef __clang__
 extern int add_cell_light();
+#endif
+#ifndef __clang__
 extern int add_high_level_value();
+#endif
+#ifndef __clang__
 extern int add_low_level_value();
+#endif
+#ifndef __clang__
 extern int add_scaled_charge();
+#endif
+#ifndef __clang__
 extern int adjust_scrolling_view(int row, int column, int direction, int mode,
                                  unsigned char glyph);
+#endif
+#ifndef __clang__
 extern int deity_favor_tick();
+#endif
+#ifndef __clang__
 extern int apply_action_at_position();
+#endif
+#ifndef __clang__
 extern int apply_actor_action();
+#endif
+#ifndef __clang__
 extern int apply_actor_boost();
+#endif
+#ifndef __clang__
 extern int apply_actor_curse();
+#endif
+#ifndef __clang__
 extern int apply_actor_effect();
+#endif
+#ifndef __clang__
 extern int apply_actor_effect_chain();
+#endif
+#ifndef __clang__
 extern int apply_actor_impact();
+#endif
+#ifndef __clang__
 extern int apply_actor_linked_effects();
+#endif
+#ifndef __clang__
 extern int apply_actor_resource_drain();
+#endif
+#ifndef __clang__
 extern int apply_age_displacement();
+#endif
+#ifndef __clang__
 extern int apply_bounded_area();
+#endif
+#ifndef __clang__
 extern int apply_cell_silence();
+#endif
+#ifndef __clang__
 extern int apply_conditional_damage();
+#endif
+#ifndef __clang__
 extern int apply_current_action_pair();
+#endif
+#ifndef __clang__
 extern int dispatch_acting_item_success();
+#endif
+#ifndef __clang__
 extern int dispatch_acting_item_success_alt();
+#endif
+#ifndef __clang__
 extern int dispatch_acting_item_failure();
+#endif
+#ifndef __clang__
 extern int apply_definition_effect();
+#endif
+#ifndef __clang__
 extern int apply_definition_spell();
+#endif
+#ifndef __clang__
 extern int apply_blessing();
+#endif
+#ifndef __clang__
 extern int apply_effect_at_actor_position();
+#endif
+#ifndef __clang__
 extern int apply_effect_at_compact_position();
+#endif
+#ifndef __clang__
 extern int apply_effect_if_type_matches();
+#endif
+#ifndef __clang__
 extern int apply_entity_pending_command();
+#endif
+#ifndef __clang__
 extern int apply_pit_trap();
+#endif
+#ifndef __clang__
 extern int apply_pool_immersion();
+#endif
+#ifndef __clang__
 extern int apply_fear();
+#endif
+#ifndef __clang__
 extern int apply_fleeing_if_vulnerable();
+#endif
+#ifndef __clang__
 extern int apply_guarded_effect();
+#endif
+#ifndef __clang__
 extern int apply_healing_or_pain();
+#endif
+#ifndef __clang__
 extern int drain_aura_bearer();
+#endif
+#ifndef __clang__
 extern int attach_scheduled_item_effect();
+#endif
+#ifndef __clang__
 extern int apply_light();
+#endif
+#ifndef __clang__
 extern int apply_noxious_gas();
+#endif
+#ifndef __clang__
 extern int apply_pair_at_actor_position();
+#endif
+#ifndef __clang__
 extern int apply_pair_at_compact_position();
+#endif
+#ifndef __clang__
 extern int apply_poison();
+#endif
+#ifndef __clang__
 extern int apply_poison_damage();
+#endif
+#ifndef __clang__
 extern int apply_positioned_chain();
+#endif
+#ifndef __clang__
 extern int apply_probabilistic_actor_damage();
+#endif
+#ifndef __clang__
 extern int apply_protection();
+#endif
+#ifndef __clang__
 extern int apply_random_focus_action();
+#endif
+#ifndef __clang__
 extern int apply_random_intoxication();
+#endif
+#ifndef __clang__
 extern int apply_range_gated_effect();
+#endif
+#ifndef __clang__
 extern int apply_rank_gated_focus_link();
+#endif
+#ifndef __clang__
 extern int apply_scaled_effect_one();
+#endif
+#ifndef __clang__
 extern int apply_scaled_effect_two();
+#endif
+#ifndef __clang__
 extern int apply_source_focus_action();
+#endif
+#ifndef __clang__
 extern int apply_two_operations();
+#endif
+#ifndef __clang__
 extern int apply_visible_impact();
+#endif
+#ifndef __clang__
 extern int apply_web_to_actor();
+#endif
+#ifndef __clang__
 extern int begin_actor_touch();
+#endif
+#ifndef __clang__
 extern int change_focus_glyph_a();
+#endif
+#ifndef __clang__
 extern int change_focus_glyph_b();
+#endif
+#ifndef __clang__
 extern int change_focus_glyph_v();
+#endif
+#ifndef __clang__
 extern int choose_retreat_direction();
+#endif
+#ifndef __clang__
 extern int tamed_follower_turn();
+#endif
+#ifndef __clang__
 extern int choose_random_action();
+#endif
+#ifndef __clang__
 extern int clear_blindness_status();
+#endif
+#ifndef __clang__
 extern int clear_food_abuse();
+#endif
+#ifndef __clang__
 extern int clear_map_hazard();
+#endif
+#ifndef __clang__
 extern int clear_other_flags();
+#endif
+#ifndef __clang__
 extern int confused_wander_or_pursue_tick();
+#endif
+#ifndef __clang__
 extern int consume_eligible_effect();
+#endif
+#ifndef __clang__
 extern int craft_item_attachment();
+#endif
+#ifndef __clang__
 extern int create_actor_touch_effect();
+#endif
+#ifndef __clang__
 extern int create_curse_effects();
+#endif
+#ifndef __clang__
 extern int create_item_in_empty_cell();
+#endif
+#ifndef __clang__
 extern int create_map_field();
+#endif
+#ifndef __clang__
 extern int create_poison_effects();
+#endif
+#ifndef __clang__
 extern int create_record_effect();
+#endif
+#ifndef __clang__
 extern int create_sensitivity();
+#endif
+#ifndef __clang__
 extern int cure_poison();
+#endif
+#ifndef __clang__
 extern int decay_position_record();
+#endif
+#ifndef __clang__
 extern int decay_record();
+#endif
+#ifndef __clang__
 extern int dispatch_item_action();
+#endif
+#ifndef __clang__
 extern int dispatch_kind_descriptor();
+#endif
+#ifndef __clang__
 extern int drain_experience_level();
+#endif
+#ifndef __clang__
 extern int drain_positioned_actor();
+#endif
+#ifndef __clang__
 extern int draw_six_line_panel();
+#endif
+#ifndef __clang__
 extern int apply_potion_to_held_item();
+#endif
+#ifndef __clang__
 extern int execute_cell_position_callbacks();
+#endif
+#ifndef __clang__
 extern int execute_item_callbacks();
+#endif
+#ifndef __clang__
 extern int teleport_group_action();
+#endif
+#ifndef __clang__
 extern int execute_position_callbacks();
+#endif
+#ifndef __clang__
 extern int execute_selected_action();
+#endif
+#ifndef __clang__
 extern int feed_actor();
+#endif
+#ifndef __clang__
 extern int finish_item_poisoning();
+#endif
+#ifndef __clang__
 extern int create_definition_field();
+#endif
+#ifndef __clang__
 extern int generate_map_field();
+#endif
+#ifndef __clang__
 extern int halve_target_record();
+#endif
+#ifndef __clang__
 extern int inspect_current_cell();
+#endif
+#ifndef __clang__
 extern int mark_wall_cell();
+#endif
+#ifndef __clang__
 extern int mix_carried_potions();
+#endif
+#ifndef __clang__
 extern int move_selected_object();
+#endif
+#ifndef __clang__
 extern int move_toward_linked_actor();
+#endif
+#ifndef __clang__
 extern int npc_seek_wander_tick();
+#endif
+#ifndef __clang__
 extern int object_confusion_effect_tick();
+#endif
+#ifndef __clang__
 extern int object_tell_time_effect();
+#endif
+#ifndef __clang__
 extern int phase_actor_away();
+#endif
+#ifndef __clang__
 extern int poison_item();
+#endif
+#ifndef __clang__
 extern int possibly_escape_charm();
+#endif
+#ifndef __clang__
 extern int possibly_land();
+#endif
+#ifndef __clang__
 extern int process_charged_wand();
+#endif
+#ifndef __clang__
 extern int process_collision_effect();
+#endif
+#ifndef __clang__
 extern int process_flinch();
+#endif
+#ifndef __clang__
 extern int process_target_interaction();
+#endif
+#ifndef __clang__
 extern int record_value_plus();
+#endif
+#ifndef __clang__
 extern int reduce_fear();
+#endif
+#ifndef __clang__
 extern int refresh_empty_mapchar();
+#endif
+#ifndef __clang__
 extern int refresh_object_cell();
+#endif
+#ifndef __clang__
 extern int refresh_object_glyph();
+#endif
+#ifndef __clang__
 extern int regenerate_focus_actor();
+#endif
+#ifndef __clang__
 extern int release_bound_actor();
+#endif
+#ifndef __clang__
 extern int relocate_actor();
+#endif
+#ifndef __clang__
 extern int relocate_feature_distant();
+#endif
+#ifndef __clang__
 extern void detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern int remove_item_curse();
+#endif
+#ifndef __clang__
 extern int remove_spirit();
+#endif
+#ifndef __clang__
 extern int report_lingering_status();
+#endif
+#ifndef __clang__
 extern int report_visible_effect();
+#endif
+#ifndef __clang__
 extern int resolve_actor_cast();
+#endif
+#ifndef __clang__
 extern int resolve_actor_theft();
+#endif
+#ifndef __clang__
 extern int resolve_strike_damage();
+#endif
+#ifndef __clang__
 extern int resolve_weapon_impact();
+#endif
+#ifndef __clang__
 extern int restore_actor_resources();
+#endif
+#ifndef __clang__
 extern int reveal_hidden_hazard();
+#endif
+#ifndef __clang__
 extern int hunger_progression_turn();
+#endif
+#ifndef __clang__
 extern int select_mode_six_and_show_text();
+#endif
+#ifndef __clang__
 extern int summon_monster_by_name();
+#endif
+#ifndef __clang__
 extern int show_wall_collision_message();
+#endif
+#ifndef __clang__
 extern int show_triggered_trap_message();
+#endif
+#ifndef __clang__
 extern int show_closed_door_message();
+#endif
+#ifndef __clang__
 extern int show_cursed_item_message();
+#endif
+#ifndef __clang__
 extern int show_if_selected_record();
+#endif
+#ifndef __clang__
 extern int show_rumor_event();
+#endif
+#ifndef __clang__
 extern int spawn_random_single_record();
+#endif
+#ifndef __clang__
 extern int spawn_timed_context_effect();
+#endif
+#ifndef __clang__
 extern int split_source_records();
+#endif
+#ifndef __clang__
 extern int spread_map_effect();
+#endif
+#ifndef __clang__
 extern int start_flying();
+#endif
+#ifndef __clang__
 extern int subtract_cell_light();
+#endif
+#ifndef __clang__
 extern int tame_monster();
+#endif
+#ifndef __clang__
 extern int teleport_actor();
+#endif
+#ifndef __clang__
 extern int throw_actor_item();
+#endif
+#ifndef __clang__
 extern int transfer_selected_item();
+#endif
+#ifndef __clang__
 extern int trigger_cell_transition();
+#endif
+#ifndef __clang__
 extern int update_active_record_value();
+#endif
+#ifndef __clang__
 extern int update_actor_directed_walk();
+#endif
+#ifndef __clang__
 extern int update_actor_fleeing();
+#endif
+#ifndef __clang__
 extern int wake_on_noise();
+#endif
+#ifndef __clang__
 extern int update_actor_jump();
+#endif
+#ifndef __clang__
 extern int update_actor_revival();
+#endif
+#ifndef __clang__
 extern int update_actor_smoke_damage();
+#endif
+#ifndef __clang__
 extern int shopkeeper_track_customer();
+#endif
+#ifndef __clang__
 extern int update_actor_wandering();
+#endif
+#ifndef __clang__
 extern int update_decaying_record();
+#endif
+#ifndef __clang__
 extern int update_deity_prayer();
+#endif
+#ifndef __clang__
 extern int update_focused_actor();
+#endif
+#ifndef __clang__
 extern int update_map_display_cell();
+#endif
+#ifndef __clang__
 extern int update_paralyzed_actor();
+#endif
+#ifndef __clang__
 extern int update_timed_effect();
+#endif
+#ifndef __clang__
 extern int warn_about_fog();
+#endif
 
 unsigned char master_variant_table_end =
     QMAJIK_MASTER_VARIANT_TRAILING_BYTE;

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "deities.h"
 /* Creature prayer and deity-favor update recovered from MAJIK.EXE. */
@@ -13,10 +14,16 @@ enum deity_prayer_rule {
     DEITY_ANNOUNCEMENT_LIMIT = 8
 };
 
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern long find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner(qmajik_actor far *actor);
+#endif
 
 #ifndef QMAJIK_DEITY_DATA_OWNER
 char odin_name[] = "Odin";

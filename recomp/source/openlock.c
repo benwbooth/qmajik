@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Open-a-closed-object action (locks want a held key or picklock)
    recovered from MAJIK.EXE. */
@@ -30,19 +31,43 @@ extern char far shared_message_buffer[];
         (&item_definition_data + QMAJIK_TOOL_KIND_DATA_OFFSET))
 #define open_lock_message_buffer shared_message_buffer
 
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect effect);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind(void far *records, int kind);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int any_effect_handles(void far *records, int kind, void far *owner);
+#endif
+#ifndef __clang__
 extern int total_actor_effect(void far *actor, int requested_tag,
                               int base_value);
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int detach_and_free_object_run(void far *owner, void far *record);
+#endif
+#ifndef __clang__
 extern void far *prepend_contents_record(void far *owner, int kind, int strength, int magnitude, int tag, int handler);
+#endif
+#ifndef __clang__
 extern int strcpy(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name(void far *item);
+#endif
+#ifndef __clang__
 extern int strcat(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int pace_after_effects(void far *actor);
+#endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER
 #define open_lock_missing_closed ((char near *)&command_message_data + 699)

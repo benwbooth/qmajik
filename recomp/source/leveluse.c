@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 /* Level-gated item identification recovered from MAJIK.EXE. */
 

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 /* Mutating linked-effect callback walk recovered from MAJIK.EXE. */
 

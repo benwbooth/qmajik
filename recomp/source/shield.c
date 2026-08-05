@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Equipped-shield damage interception recovered from MAJIK.EXE. */
 
@@ -10,19 +11,39 @@ enum shield_block_rule {
 };
 extern char far shared_message_buffer[];
 #define shield_message_buffer shared_message_buffer
+#ifndef __clang__
 extern void far *find_record_by_kind(void far *records, int kind);
+#endif
+#ifndef __clang__
 extern int total_actor_effect(void far *actor, int requested_tag,
                               int base_value);
+#endif
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner(void far *actor);
+#endif
+#ifndef __clang__
 extern int strcpy(char far *buffer, char far *fragment);
+#endif
+#ifndef __clang__
 extern int sprintf(char far *destination, char far *format, ...);
+#endif
+#ifndef __clang__
 extern int strcat(char far *buffer, char far *fragment);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern void far *make_record();
+#endif
+#ifndef __clang__
 extern void attach_generation_record(
     qmajik_pool_record far * far *head,
     qmajik_pool_record far *effect, int zero);
+#endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER
 #define player_shield_prefix ((char near *)2591)

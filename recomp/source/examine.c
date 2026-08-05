@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 #include "gstate.h"
 #include "menus.h"
@@ -88,34 +89,72 @@ extern unsigned char far menu_display_data;
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 #define message_buffer shared_message_buffer
 
+#ifndef __clang__
 extern int pick_map_target(qmajik_actor far *actor,
                            int far *row, int far *column);
+#endif
+#ifndef __clang__
 extern int noticing_roll(int row, int column);
+#endif
+#ifndef __clang__
 extern int effective_seeing(void far *record);
+#endif
+#ifndef __clang__
 extern int can_see_coordinate(void far *actor, int row, int column);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int strcpy(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int strcat(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner(void far *actor);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern void far *find_record_by_kind(void far *records, int kind);
 #endif
+#endif
+#ifndef __clang__
 extern int blink_visible_target(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern long find_visible_actor(int first_row, int first_column, int second_row, int second_column);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern char far *format_item_display_name(void far *item);
 #endif
+#endif
+#ifndef __clang__
 extern int clear_screen_entries(void);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern int add_text_list_entry(void far *object, char far *suffix);
 #endif
+#endif
+#ifndef __clang__
 extern int read_and_echo_key(void);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern void far *select_menu_list_record(char far *prompt, int silent);
 #endif
+#endif
+#ifndef __clang__
 extern int sprintf(char far *destination, char far *format, ...);
+#endif
+#ifndef __clang__
 extern unsigned int map_cell_glyph(int row, int column);
+#endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER
 #define examine_darkness \

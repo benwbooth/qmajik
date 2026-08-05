@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Whole-map razing pass (release every square's records) recovered from MAJIK.EXE. */
 
@@ -11,11 +12,21 @@ extern unsigned char floor_list_table;
     (*(void far * far * far *)(&floor_list_table + 8U))
 #define third_object_table \
     (*(void far * far * far *)(&floor_list_table + 4U))
+#ifndef __clang__
 extern int set_square_kind();
+#endif
+#ifndef __clang__
 extern int remove_cell_object();
+#endif
+#ifndef __clang__
 extern int remove_map_cell_link();
+#endif
+#ifndef __clang__
 extern int remove_creature_at();
+#endif
+#ifndef __clang__
 extern void rebuild_related_references(void);
+#endif
 
 /* Raze the map (MAJIK+0x095AB; the shims' raze_the_map, the mapall TU's
    initialize_map_grid): write the walled kind (3) over every square and

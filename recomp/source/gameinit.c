@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 #include "maptypes.h"
 #include "events.h"
@@ -96,26 +97,66 @@ extern unsigned char video_class;
 #define gameinit_item_names \
     (*(gameinit_item_name_storage far *) \
           ((unsigned char far *)&item_definition_data - QMAJIK_DGROUP_PREFIX_BYTES))
+#ifndef __clang__
 extern void far *allocate_game_storage(unsigned long bytes);
+#endif
+#ifndef __clang__
 extern void gameinit_out_of_memory();
+#endif
+#ifndef __clang__
 extern int initialize_game_buffer();
+#endif
+#ifndef __clang__
 extern void initialize_graphics_runtime();
+#endif
+#ifndef __clang__
 extern int initialize_terminal_state();
+#endif
+#ifndef __clang__
 extern int initialize_world_tables();
+#endif
+#ifndef __clang__
 extern int query_runtime_mode();
+#endif
+#ifndef __clang__
 extern int apply_runtime_mode();
+#endif
+#ifndef __clang__
 extern int initialize_local_runtime();
+#endif
+#ifndef __clang__
 extern int initialize_terminal_resources();
+#endif
+#ifndef __clang__
 extern int initialize_terminal_devices();
+#endif
+#ifndef __clang__
 extern int query_option_state();
+#endif
+#ifndef __clang__
 extern int apply_option_state();
+#endif
+#ifndef __clang__
 extern int initialize_external_world();
+#endif
+#ifndef __clang__
 extern int configure_world_mode();
+#endif
+#ifndef __clang__
 extern int configure_initial_level();
+#endif
+#ifndef __clang__
 extern int create_initial_world();
+#endif
+#ifndef __clang__
 extern int process_world_level();
+#endif
+#ifndef __clang__
 extern int update_world_level();
+#endif
+#ifndef __clang__
 extern int finish_world_level();
+#endif
 
 #ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define gameinit_view_columns (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_VIEW_COLUMNS_OFFSET))
@@ -359,18 +400,42 @@ unsigned char view_and_list_data_prefix[2] = {'e', '1'};
      QMAJIK_VIEW_AND_LIST_DATA_OFFSET)
 
 struct list_record;
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern qmajik_effect_record far *prepend_effect_record();
+#endif
+#ifndef __clang__
 extern qmajik_event_record far *allocate_event_record();
+#endif
+#ifndef __clang__
 extern int enqueue_event();
+#endif
+#ifndef __clang__
 extern int record_is_in_view(qmajik_actor far *record);
+#endif
+#ifndef __clang__
 extern int far draw_game_text(int mode, char far *text);
+#endif
+#ifndef __clang__
 extern void far moveto();
+#endif
+#ifndef __clang__
 extern void far putimage();
+#endif
+#ifndef __clang__
 extern int draw_layered_viewport_border();
+#endif
+#ifndef __clang__
 extern int refresh_creature_panel();
+#endif
+#ifndef __clang__
 extern int object_attempt_step();
+#endif
+#ifndef __clang__
 extern int redraw_map_viewport();
+#endif
 
 #define QMAJIK_CANONICAL_EVENT_DECLS 1
 

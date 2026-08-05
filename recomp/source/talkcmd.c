@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 #include "gstate.h"
 #include "legacyio.h"
@@ -191,41 +192,95 @@ extern char far message_buffer[];
 #define parley_hands(actor) \
     ((qmajik_equipped_hands far *)(actor)->equipment_slots)
 
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern void far *attach_item_effect();
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int remove_parley_actor(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int pick_map_target(qmajik_actor far *actor,
                            int far *row, int far *column);
+#endif
+#ifndef __clang__
 extern void far *prepend_effect_record();
+#endif
+#ifndef __clang__
 extern int copy_visible_terrain(int window);
+#endif
+#ifndef __clang__
 extern int clear_screen_rows(int window);
+#endif
+#ifndef __clang__
 extern int redraw_screen_rows(int window);
+#endif
+#ifndef __clang__
 extern int moveto(int x, int y);
+#endif
+#ifndef __clang__
 extern int draw_game_text(int color, char far *message);
+#endif
+#ifndef __clang__
 extern int show_splash_art(int color);
+#endif
+#ifndef __clang__
 extern unsigned int read_key_code(void);
+#endif
+#ifndef __clang__
 extern int read_and_echo_key(void);
+#endif
+#ifndef __clang__
 extern char far *show_random_rumor(void);
+#endif
+#ifndef __clang__
 extern int give_parley_change(qmajik_actor far *actor, int amount);
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect(qmajik_actor far *actor,
                                      parley_record far *record);
+#endif
+#ifndef __clang__
 extern int place_on_map(int row, int column,
                             qmajik_item far *item);
+#endif
+#ifndef __clang__
 extern int add_object_chain_to_cell(int row, int column,
                                     qmajik_item far *item);
+#endif
+#ifndef __clang__
 extern void far *remove_actor_record(qmajik_item far *item,
                                      void far *announce_source);
+#endif
+#ifndef __clang__
 extern void far *make_record();
+#endif
+#ifndef __clang__
 extern int insert_node_after();
+#endif
+#ifndef __clang__
 extern int create_event_record(
     int zero, qmajik_actor far *actor, int second_zero,
     int third_zero, parley_record far *record, int duration,
     int selector, int final_zero);
+#endif
+#ifndef __clang__
 extern char far *itoa(int number, char far *text, int radix);
+#endif
 
 #ifdef QMAJIK_NAVIGATION_SHARED_DATA
 /* These declarations reproduce the serialized C2844 DATA contribution.

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Hazard-record neutralization and cell redraw recovered from MAJIK.EXE. */
 

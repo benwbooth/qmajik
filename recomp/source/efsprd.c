@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "effects.h"
 #include "gstate.h"
 /* Definition-scaled map-effect spreading recovered from MAJIK.EXE. */
@@ -28,12 +29,20 @@ qmajik_action_definition spread_definitions[1];
 #define clamp_spread_column clamp_map_column
 #define trace_spread_edge mark_line_path
 #else
+#ifndef __clang__
 extern int clamp_spread_row(int row);
+#endif
+#ifndef __clang__
 extern int clamp_spread_column(int column);
+#endif
+#ifndef __clang__
 extern void trace_spread_edge(int source_row, int source_column, int row,
                               int column, int blocked);
 #endif
+#endif
+#ifndef __clang__
 extern int update_cell_record_amount();
+#endif
 
 /* Spread a map effect around a square: the radius is the source amount
    over the variant's divisor plus one (capped at 5 past definition 5),

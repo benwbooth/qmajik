@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Random actor-direction update recovered from MAJIK.EXE. */
 
@@ -21,14 +22,30 @@ extern unsigned char movement_and_startup_data;
 #define direction_column_delta \
     ((int far *)(QMAJIK_GAME_DATA_BASE + 16U))
 #define direction_row_delta ((int far *)&movement_and_startup_data)
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern int update_actor_awareness(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int object_attempt_step();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern int update_actor_rest();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int object_attempt_step();
+#endif
+#ifndef __clang__
 extern int update_actor_rest();
+#endif
 
 #ifndef QMAJIK_OMIT_CONFUSION_TICK
 #ifndef QMAJIK_NATIVE_DATA_STAT

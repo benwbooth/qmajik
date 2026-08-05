@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Projectile flight, animation, and impact recovery from MAJIK.EXE. */
 

@@ -1,15 +1,28 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Flight-collision damage against an obstacle recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int run_tag_items();
+#endif
+#ifndef __clang__
 extern void far * find_record_by_kind();
+#endif
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-extern void far * destroy_actor();
-#else
+#ifndef __clang__
 extern void far * destroy_actor();
 #endif
+#else
+#ifndef __clang__
+extern void far * destroy_actor();
+#endif
+#endif
+#ifndef __clang__
 extern int draw_hit_points();
+#endif
 
 /* Something in flight slams into an obstacle: the obstacle's kind-0x405
    action list runs, and the flier loses shield*momentum/1000 hit points

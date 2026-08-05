@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Terrain conversion and conditional cell population recovered from MAJIK.EXE. */
 

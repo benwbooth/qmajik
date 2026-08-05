@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Continuing paralyzation update recovered from MAJIK.EXE. */
 
@@ -7,17 +8,37 @@ typedef qmajik_actor paralyzed_actor;
 /* Contextual name for the canonical paralyzation effect. */
 typedef qmajik_effect_record paralyzation_source;
 
+#ifndef __clang__
 extern int set_record_state();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern long find_visible_actor();
+#endif
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
+#ifndef __clang__
 extern int record_is_in_view();
+#endif
+#ifndef __clang__
 extern int adjust_scrolling_view(int row, int column, int direction,
                                  int mode, unsigned char glyph);
+#endif
+#ifndef __clang__
 extern int refresh_actor_view_edges();
+#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char paralyzation_player_message[] = "you are still paralyzed";

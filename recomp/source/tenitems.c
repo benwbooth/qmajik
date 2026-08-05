@@ -1,9 +1,14 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Manufacture a fixed batch of items and scatter them on the map. */
 
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
+#ifndef __clang__
 extern void far *manufacture_item();
+#endif
+#ifndef __clang__
 extern int place_on_map();
+#endif
 
 /* Make ten class-9, kind-7 things at the dungeon level - the maker's
    variant and both choices left to it (-1) - and set each down on the

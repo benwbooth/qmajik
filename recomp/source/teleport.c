@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "display.h"
 /* Actor teleport and display repair recovered from MAJIK.EXE. */
@@ -8,17 +9,39 @@ extern unsigned char video_class;
 #define teleport_screen \
     (*(qmajik_display_runtime near *) \
          ((unsigned char near *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int detach_actor_from_cell();
+#endif
+#ifndef __clang__
 extern void moveto(int x, int y);
+#endif
+#ifndef __clang__
 extern int map_cell_glyph(int row, int column);
+#endif
+#ifndef __clang__
 extern int draw_game_text();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int find_open_position();
+#endif
+#ifndef __clang__
 extern int place_cell_payload();
+#endif
+#ifndef __clang__
 extern int record_is_in_view(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int adjust_scrolling_view();
+#endif
+#ifndef __clang__
 extern int refresh_actor_view_edges();
+#endif
 
 static char teleport_message[] = "you teleport";
 

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Escalating pit-trap damage and reinforcement recovered from MAJIK.EXE. */
 
@@ -6,25 +7,55 @@ extern unsigned char floor_list_table;
     (*(qmajik_item far * far * far *)&floor_list_table)
 
 #ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
+#ifndef __clang__
 extern int rand(void);
+#endif
+#ifndef __clang__
 extern int total_actor_effect(qmajik_actor far *actor,
                               qmajik_effect_tag tag, int base_value);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern void destroy_actor(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect effect);
+#endif
+#ifndef __clang__
 extern int create_event_record();
+#endif
+#ifndef __clang__
 extern void far *make_record();
+#endif
+#ifndef __clang__
 extern int free_record_chain(void far *record);
+#endif
+#ifndef __clang__
 extern int apply_poison();
+#endif
+#ifndef __clang__
 extern qmajik_actor far *create_creature(
     int kind_index, int variant, int form, int level);
+#endif
+#ifndef __clang__
 extern int set_record_state(qmajik_actor far *actor, int state);
+#endif
+#ifndef __clang__
 extern int find_open_position(int far *row, int far *column);
+#endif
+#ifndef __clang__
 extern int place_cell_payload(int row, int column, void far *payload);
+#endif
+#ifndef __clang__
 extern void apply_combat_record(qmajik_actor far *actor,
                                 void far *effect);
 #endif
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
 
 char pit_avoided_message[] = "you avoid a pit trap";
 char pit_fall_message[] = "you fall into a pit!";

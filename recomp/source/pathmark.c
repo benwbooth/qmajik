@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Straight-line map-square marking recovered from MAJIK.EXE. */
 int cdecl __abs__(int operand);

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "legacyio.h"
 #include "effects.h"
@@ -8,9 +9,15 @@ enum lingering_status_rule {
     LINGERING_STATUS_MESSAGE_THRESHOLD = 6
 };
 extern unsigned char master_variant_table[];
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int update_actor_rest();
+#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char message_buffer[536];

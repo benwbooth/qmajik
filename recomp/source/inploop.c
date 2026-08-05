@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x05E06 (0C2D:1C36).
@@ -77,26 +78,50 @@ enum input_game_data_offset {
 
 /* Linker anchor for the byte-addressed display-runtime block. */
 extern unsigned char video_class;
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern int pace_after_effects();     /* the creature's pace/speed */
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern unsigned read_key_code(void);
+#endif
+#ifndef __clang__
 extern void clear_message_area(void);
+#endif
+#ifndef __clang__
 extern void draw_six_line_panel(void);
+#endif
+#ifndef __clang__
 extern void draw_time(void);
+#endif
 #ifdef QMAJIK_VIEW_TRANSLATION_UNIT
 /* actor_is_animating really asks whether the hero is on screen. */
 #define actor_is_animating(actor)                                      \
     record_is_in_view((qmajik_actor far *)(actor))
 #define animate_targeting adjust_scrolling_view
 #else
+#ifndef __clang__
 extern int actor_is_animating(char far *actor);
+#endif
+#ifndef __clang__
 extern void animate_targeting(int row, int column, int key, int mode,
                               unsigned char style);
 #endif
+#endif
+#ifndef __clang__
 extern void refresh_actor_view_edges();
+#endif
+#ifndef __clang__
 extern unsigned bioskey(int mode);
+#endif
+#ifndef __clang__
 extern int prepare_direction(char far *actor, int scrambled);
+#endif
 #ifdef QMAJIK_VIEW_TRANSLATION_UNIT
 /* coreutil.c's clamp_panel_column caps a view row at 76 and
    clamp_panel_row a view column at 34 (the names there are swapped). */
@@ -104,47 +129,123 @@ extern int prepare_direction(char far *actor, int scrambled);
 #define clamp_view_y clamp_panel_row
 #define redraw_view redraw_map_viewport
 #else
+#ifndef __clang__
 extern int clamp_view_x(int map_row);
+#endif
+#ifndef __clang__
 extern int clamp_view_y(int map_column);
+#endif
+#ifndef __clang__
 extern void redraw_view(int x, int y, int mode);
 #endif
+#endif
+#ifndef __clang__
 extern void update_actor_rest(char far *actor);
+#endif
 
+#ifndef __clang__
 extern int bash_direction(char far *actor);
+#endif
+#ifndef __clang__
 extern int cast_spell(char far *actor);
+#endif
+#ifndef __clang__
 extern int drop_item(char far *actor);
+#endif
+#ifndef __clang__
 extern int list_equipment(char far *actor);
+#endif
+#ifndef __clang__
 extern int get_item_from_pack(char far *actor);
+#endif
+#ifndef __clang__
 extern int parley_with_monster(char far *actor);
+#endif
+#ifndef __clang__
 extern int list_pack(char far *actor);
+#endif
+#ifndef __clang__
 extern int jump_actor(char far *actor);
+#endif
+#ifndef __clang__
 extern int kick_direction(char far *actor);
+#endif
+#ifndef __clang__
 extern int name_target(char far *actor);
+#endif
+#ifndef __clang__
 extern int operate_adjacent_object(char far *actor);
+#endif
+#ifndef __clang__
 extern int pick_up_item(char far *actor);
+#endif
+#ifndef __clang__
 extern int stow_held_item(char far *actor);
+#endif
+#ifndef __clang__
 extern int quaff_item(char far *actor);
+#endif
+#ifndef __clang__
 extern int action_r(char far *actor);
+#endif
+#ifndef __clang__
 extern int search_surroundings(char far *actor);
+#endif
+#ifndef __clang__
 extern int throw_item(char far *actor);
+#endif
+#ifndef __clang__
 extern int wear_item(char far *actor);
+#endif
+#ifndef __clang__
 extern int examine_map_cell(char far *actor);
+#endif
+#ifndef __clang__
 extern int action_y(char far *actor);
+#endif
+#ifndef __clang__
 extern int zap_held_wand(char far *actor);
+#endif
+#ifndef __clang__
 extern int pray_or_sacrifice(char far *actor);
+#endif
+#ifndef __clang__
 extern int disarm_trap(char far *actor);
+#endif
+#ifndef __clang__
 extern int eat_item(char far *actor);
+#endif
+#ifndef __clang__
 extern int invoke_item_or_ability(char far *actor);
+#endif
+#ifndef __clang__
 extern int open_options_menu(void);
+#endif
+#ifndef __clang__
 extern int read_scroll(char far *actor);
+#endif
+#ifndef __clang__
 extern int show_monster_status(char far *actor);
+#endif
+#ifndef __clang__
 extern int take_off_item(char far *actor);
+#endif
+#ifndef __clang__
 extern int appraise_actor(char far *actor);
+#endif
+#ifndef __clang__
 extern int yell_at_tamed_monster(char far *actor);
+#endif
+#ifndef __clang__
 extern void update_actor_directed_walk(char far *actor, long action);
+#endif
+#ifndef __clang__
 extern int choose_actor_direction(char far *actor);
+#endif
 #ifndef QMAJIK_VIEW_TRANSLATION_UNIT
+#ifndef __clang__
 extern void help_screen(void);
+#endif
 #endif
 
 #ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT

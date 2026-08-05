@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Halve effect magnitudes and clean holders for expired effects. */
 
@@ -23,13 +24,21 @@ typedef qmajik_actor halved_creature;
  */
 typedef qmajik_holder_record holder_record;
 
+#ifndef __clang__
 extern int detach_and_free_object_run();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern holder_record far * far
     take_holder_of_record();
+#endif
+#ifndef __clang__
 extern int far recycle_event(
     holder_record far * far *head,
     holder_record far *record);
+#endif
 /* 0x406A1: the holders / event-queue list head (GAME_DATA+0x131). */
 #define link_head \
     (*(holder_record far * far *) \

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 /* Record-chain searches by kind and by tag, recovered from MAJIK.EXE. */
 

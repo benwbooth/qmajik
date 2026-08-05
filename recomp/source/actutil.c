@@ -1,13 +1,22 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Small action and selection routines recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_COMMAND_SYSTEM
+#ifndef __clang__
 extern int place_on_map();
 #endif
+#endif
+#ifndef __clang__
 extern int run_tag_items(void far *owner, int wanted_kind);
+#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_COMMAND_SYSTEM
 /* Play sound 4, place the object on the map at the position's square,
@@ -62,7 +71,9 @@ int update_active_record_value(qmajik_actor far *actor)
 }
 #endif
 
+#ifndef __clang__
 extern int random_below();
+#endif
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_NAVIGATION
 enum scrambled_actor_rule {
     SCRAMBLED_ACTOR_DECISION_ROLL = 10,

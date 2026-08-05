@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Drifting field-record decay and wander recovered from MAJIK.EXE. */
 
@@ -23,13 +24,27 @@ extern unsigned char movement_and_startup_data;
    reaches as direction_columns/direction_rows. */
 #define drift_column_delta ((int far *)(&movement_and_startup_data - 20))
 #define drift_row_delta ((int far *)(&movement_and_startup_data))
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern void far * find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int unlink_cell_link();
+#endif
+#ifndef __clang__
 extern int free_record_chain();
+#endif
+#ifndef __clang__
 extern int position_in_bounds();
+#endif
+#ifndef __clang__
 extern int add_node_chain_to_cell();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
 
 /* One tick of a drifting field (gas cloud style): on most rolls it loses a
    third of its magnitude plus one -- under two it is unlinked, recycled and

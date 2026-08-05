@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Actor interaction with a web field recovered from MAJIK.EXE. */
 

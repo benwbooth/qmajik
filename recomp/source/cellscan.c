@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Actor-cell linked-object scan recovered from MAJIK.EXE. */
 

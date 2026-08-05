@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 /* Scheduled item-effect attachment recovered from MAJIK.EXE. */
 
@@ -11,11 +12,17 @@ typedef qmajik_item scheduled_item;
 typedef qmajik_effect_record item_effect_source;
 
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-extern void far * attach_item_effect();
-#else
+#ifndef __clang__
 extern void far * attach_item_effect();
 #endif
+#else
+#ifndef __clang__
+extern void far * attach_item_effect();
+#endif
+#endif
+#ifndef __clang__
 extern int create_event_record();
+#endif
 
 /* Unless the item is already freed, attach master-variant effect 20 carrying
    the source magnitude and queue its event. Answers one only for a freed

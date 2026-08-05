@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Remove holders whose referenced records have been released. */
 

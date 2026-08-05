@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 /* Prepend one effect to a record's doubly-linked effect chain. */
 

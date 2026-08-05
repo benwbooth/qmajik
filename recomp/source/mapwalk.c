@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Random directional terrain walks (corridor mazes and veins) recovered from MAJIK.EXE. */
 
@@ -13,12 +14,22 @@
 extern unsigned char floor_list_table;
 #define mapwalk_object_heads \
     (*(void far * far * far *)&floor_list_table)
+#ifndef __clang__
 extern int rand(void);
+#endif
+#ifndef __clang__
 extern int mapwalk_random_below(int limit);
+#endif
+#ifndef __clang__
 extern int matching_cell_near_step(int row, int column,
                                     int direction, int mode);
+#endif
+#ifndef __clang__
 extern int mark_square();
+#endif
+#ifndef __clang__
 extern int place_door();
+#endif
 
 #endif
 

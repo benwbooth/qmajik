@@ -1,11 +1,22 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Cold-drain effect tick recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern int count_effect_amount();
+#endif
+#ifndef __clang__
 extern void far * destroy_actor();
+#endif
 
 char drain_start_message[] = "you are frostbitten!";
 char drain_continue_message[] = "you are freezing";

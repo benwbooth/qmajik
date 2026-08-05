@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Attack-speed tier from dexterity and held-item weight, recovered from
    MAJIK.EXE. */

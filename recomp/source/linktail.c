@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 /* Doubly-linked list unlink recovered from MAJIK.EXE. */
 

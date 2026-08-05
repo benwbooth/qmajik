@@ -1,15 +1,34 @@
+#include "qapi.h"
 #include "actors.h"
 /* Move a held item into the pack. Recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern void far *select_held_item_by_category();
+#endif
+#ifndef __clang__
 extern int run_tag_items();
+#endif
+#ifndef __clang__
 extern int insert_inventory_chain();
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name();
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *text);
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 

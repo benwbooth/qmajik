@@ -1,7 +1,10 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Effective creature pace recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int total_actor_effect();
+#endif
 
 /* How far something moves in a turn (lockstep-verified as pace_after_effects,
    MAJIK+0x2DF97): the kind's pace trait adjusted by every kind-0x418 pace

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Square floor-list item detachment recovered from MAJIK.EXE. */
 
@@ -37,8 +38,12 @@ object_node far * far *object_groups;
 #define object_categories \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 
+#ifndef __clang__
 extern int run_tag_items(void far *node, int flags);
+#endif
+#ifndef __clang__
 extern int report_cell_group_failure(char far *message);
+#endif
 
 char object_head_error[] = "lmi1";
 char object_member_error[] = "lmi2";

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Phase turn loop recovered from MAJIK.EXE (MAJIK+0x4747). */
 
@@ -26,15 +27,33 @@ extern unsigned char master_variant_table_end;
     ((phase_handler far *)(&master_variant_table_end + \
                            QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern void draw_hit_points(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern void draw_mana(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_tag();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern int player_input_loop();
+#endif
+#ifndef __clang__
 extern int creature_turn();
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int pace_after_effects();     /* the creature's pace/speed */
+#endif
 
 #ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define phase_monclock_message ((char near *)QMAJIK_GAME_DATA_ADDRESS(365))

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 #include "maptypes.h"
 /* Creature noticing-the-hero check recovered from MAJIK.EXE (MAJIK+0x4C8B). */
@@ -62,15 +63,31 @@ extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
 #define notice_message shared_message_buffer
 
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern void set_record_state(notice_actor far *actor, int state);
+#endif
+#ifndef __clang__
 extern qmajik_actor far *find_visible_actor(
     int first_row, int first_column, int second_row, int second_column);
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner(notice_actor far *actor);
+#endif
+#ifndef __clang__
 extern int strcpy(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int strcat(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
 
 #ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 #define notice_muffled_message \

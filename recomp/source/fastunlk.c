@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 /* Unlink a complete run of fastened items from its containing list. */
 

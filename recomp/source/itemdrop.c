@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Inventory-node unlink and status report recovered from MAJIK.EXE. */
 

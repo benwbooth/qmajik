@@ -1,0 +1,44 @@
+#ifndef QMAJIK_MENUAPI_H
+#define QMAJIK_MENUAPI_H
+
+#include "apitypes.h"
+
+/* Canonical C89 declarations for menus, inventory, and equipment. */
+int actor_weight();
+int add_text_list_entry();
+int append_flagged_node();
+int apply_record_at_encoded_position( void far *record, qmajik_effect_record far *target_effect);
+int clear_screen_entries();
+int clear_screen_rows(int rows);
+int copy_visible_terrain(int width);
+int draw_actor_inventory();
+int drop_item(qmajik_actor far *actor);
+int find_free_equipment_slot();
+int insert_inventory_chain();
+int items_do_not_stack(qmajik_item far *candidate, qmajik_item far *existing);
+int list_equipment(qmajik_actor far *actor);
+int list_pack(qmajik_actor far *actor);
+int move_actor_direction();
+int object_attempt_step(qmajik_actor far *object, unsigned char direction);
+int read_scroll(qmajik_actor far *actor);
+int redraw_screen_rows(int rows);
+int resolve_record_position();
+int select_pin_anchor_slot();
+int stow_held_item(qmajik_actor far *actor);
+int take_off_item(qmajik_actor far *actor);
+int throw_item(qmajik_actor far *actor);
+int unlink_actor_node();
+int unlink_and_recycle_record();
+int unlink_fastened_item_run(qmajik_item far *first_item);
+int unlink_headed_node();
+int unlink_node();
+int wear_item(qmajik_actor far *actor);
+int zap_held_wand(qmajik_actor far *actor);
+qmajik_pool_record far *select_ability_from_menu( char far *prompt, int show_details);
+void far * clone_object_record();
+void far * notify_matching_items();
+void far * select_held_item_by_category();
+void far * select_menu_list_record();
+void far *select_filtered_pack_item(qmajik_actor far *owner, register int category_filter);
+
+#endif

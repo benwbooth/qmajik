@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x09E77 (174E:2997).
@@ -70,29 +71,67 @@ enum mapgen_rule {
     (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
+#ifndef __clang__
 extern int random_one_to(int limit);
+#endif
+#ifndef __clang__
 extern int centred_roll(int base, int width);
+#endif
 #ifndef QMAJIK_MAP_TRANSLATION_UNIT
+#ifndef __clang__
 extern void set_map_border_walls(void);
+#endif
+#ifndef __clang__
 extern void carve_random_walk_corridors(void);
+#endif
+#ifndef __clang__
 extern void walk_scatter_features(int count, int mode);
+#endif
+#ifndef __clang__
 extern int carve_random_room(int column, int row);
+#endif
+#ifndef __clang__
 extern int carve_circular_room(int column, int row);
+#endif
+#ifndef __clang__
 extern int carve_disk_with_pillars(int column, int row);
+#endif
+#ifndef __clang__
 extern int carve_directional_wedge(int column, int row,
                                    int direction, int size);
+#endif
+#ifndef __clang__
 extern int carve_rect_room_with_block(int column, int row);
+#endif
+#ifndef __clang__
 extern int carve_spoke_room(int column, int row);
+#endif
+#ifndef __clang__
 extern int carve_radial_wedges_and_scatter(int column, int row);
+#endif
+#ifndef __clang__
 extern int carve_small_circular_room(int column, int row);
+#endif
+#ifndef __clang__
 extern int carve_room_and_populate(int column, int row);
+#endif
+#ifndef __clang__
 extern void carve_bresenham_corridor(int start_column, int start_row,
                                      int end_column, int end_row,
                                      int terrain);
+#endif
+#ifndef __clang__
 extern void scatter_random_kind25_deductions(void);
+#endif
+#ifndef __clang__
 extern void replace_cell_state_6_with_2(void);
+#endif
+#ifndef __clang__
 extern void set_inner_cells_state_8_to_3(void);
+#endif
+#ifndef __clang__
 extern void scatter_random_object_groups(void);
+#endif
 #endif
 
 /* Cleared for every map and set only when the object groups are

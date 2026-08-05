@@ -1,22 +1,45 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Actor-to-actor object exchange recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
+#ifndef __clang__
 extern qmajik_item far *select_applicable_object(
     qmajik_actor far *actor, int selection_kind);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int any_effect_handles(void far *actions, int wanted_kind,
                               void far *context);
+#endif
+#ifndef __clang__
 extern qmajik_item far *clone_object_record(qmajik_item far *source);
+#endif
+#ifndef __clang__
 extern int unlink_actor_node(qmajik_actor far *actor,
                              qmajik_item far *item);
+#endif
+#ifndef __clang__
 extern int insert_inventory_chain();
+#endif
+#ifndef __clang__
 extern char far *read_text_input(char far *text);
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name(qmajik_item far *item);
+#endif
+#ifndef __clang__
 extern void write_message_line(char far *text);
+#endif
+#ifndef __clang__
 extern long atol(char far *text);
+#endif
+#ifndef __clang__
 extern int sprintf(char far *destination, char far *format, ...);
+#endif
 
 static char exchange_quantity_prompt[] = "How many? [0 - %d] ";
 static char exchange_aborted[] = "exchange aborted";

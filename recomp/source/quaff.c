@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "menus.h"
 /* Potion and fountain quaff command. Recovered from MAJIK.EXE. */
@@ -25,35 +26,67 @@ extern unsigned char far menu_display_data;
 #define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern unsigned int read_key_code(void);
+#endif
+#ifndef __clang__
 extern int activate_special_object(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int clear_screen_entries(void);
+#endif
+#ifndef __clang__
 extern qmajik_item far *notify_matching_items(
     qmajik_actor far *actor, unsigned int primary_mask,
     unsigned int secondary_mask);
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
 #ifndef QMAJIK_MOVE_TRANSLATION_UNIT
+#ifndef __clang__
 extern int total_actor_effect(qmajik_actor far *actor,
                               int tag, int base);
 #endif
+#endif
 #ifndef QMAJIK_MOVE_TRANSLATION_UNIT
+#ifndef __clang__
 extern int place_current_linked_target(qmajik_actor far *actor);
 #endif
+#endif
+#ifndef __clang__
 extern int unlink_actor_node(qmajik_actor far *actor,
                              qmajik_item far *item);
+#endif
+#ifndef __clang__
 extern int run_tag_items(qmajik_item far *item,
                                        int wanted_tag);
+#endif
+#ifndef __clang__
 extern int release_item_chain(qmajik_item far *item);
+#endif
 #ifndef QMAJIK_MOVE_TRANSLATION_UNIT
 #ifndef QMAJIK_MOVE_TRANSLATION_UNIT
+#ifndef __clang__
 extern void copy_text(char far *buffer, char far *text);
+#endif
+#ifndef __clang__
 extern void append_text(char far *buffer, char far *text);
 #endif
 #endif
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name(qmajik_item far *item);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *text);
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
 
 #ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define quaff_confused ((char near *)&item_command_data + 910)

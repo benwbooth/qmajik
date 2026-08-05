@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Fear application, resistance, and reduction recovered from MAJIK.EXE. */
 
@@ -14,18 +15,40 @@ enum fear_rule {
     FEAR_FLEE_THRESHOLD = 75
 };
 
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int count_effect_amount();
+#endif
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern long find_visible_actor();
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern void far *prepend_effect_record();
+#endif
+#ifndef __clang__
 extern int create_event_record();
+#endif
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
+#ifndef __clang__
 extern void start_actor_fleeing();
+#endif
 #endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT

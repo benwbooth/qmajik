@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
 /* Definition-driven actor-effect application recovered from MAJIK.EXE. */

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Tag-matched effect total with handler dispatch recovered from MAJIK.EXE. */
 

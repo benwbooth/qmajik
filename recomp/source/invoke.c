@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "invoke.h"
 /* Equipped-item invocation helper recovered from MAJIK.EXE. */
 
@@ -22,16 +23,32 @@ extern unsigned char master_variant_table_end;
           QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET) + \
          QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
 
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern qmajik_pool_record far *find_record_by_tag(void far *records,
                                                   int tag);
+#endif
+#ifndef __clang__
 extern int clear_screen_entries(void);
+#endif
+#ifndef __clang__
 extern int add_text_list_entry(void far *object, char far *suffix);
+#endif
+#ifndef __clang__
 extern qmajik_item far *select_menu_list_record(char far *prompt,
                                                 int silent);
+#endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect sound);
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
 
 #ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define innate_confused ((char near *)&item_command_data + 1027)

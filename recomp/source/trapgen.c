@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Room darkening pass (sinks light records with depth) recovered from MAJIK.EXE. */
 
@@ -15,11 +16,21 @@ typedef qmajik_effect_record room_light_record;
 extern unsigned char floor_list_table;
 #define trap_record_groups \
     (*(room_light_record far * far * far *)(&floor_list_table + 8U))
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern int trap_position_is_valid(int row, int column);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern void far *make_record();
+#endif
+#ifndef __clang__
 extern int add_node_chain_to_cell();
+#endif
 
 /* Darken the dungeon's rooms (MAJIK+0x09C9F; the shims' darken_rooms;
    its one caller only enters past dungeon level twenty). One region per

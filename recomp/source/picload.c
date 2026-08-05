@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "display.h"
 /* Packed picture-record loading recovered from MAJIK.EXE. */
 
@@ -15,19 +16,45 @@ char tile_set_name[] = "";
 
 extern char far shared_message_buffer[];
 #define picture_message_buffer shared_message_buffer
+#ifndef __clang__
 extern int sprintf(char far *buffer, char far *format, ...);
+#endif
+#ifndef __clang__
 extern int strcat(char far *buffer, char far *fragment);
+#endif
+#ifndef __clang__
 extern int open();
+#endif
+#ifndef __clang__
 extern int read();
+#endif
+#ifndef __clang__
 extern int close(int handle);
+#endif
+#ifndef __clang__
 extern void far *farmalloc(long bytes);
+#endif
+#ifndef __clang__
 extern int printf(char far *message, ...);
+#endif
+#ifndef __clang__
 extern void settextstyle(int font, int direction, int size);
+#endif
+#ifndef __clang__
 extern void outtextxy(int x, int y, char far *message);
+#endif
+#ifndef __clang__
 extern unsigned int read_key_code(void);
+#endif
+#ifndef __clang__
 extern void closegraph(void);
+#endif
+#ifndef __clang__
 extern void restorecrtmode(void);
+#endif
+#ifndef __clang__
 extern void exit(int status);
+#endif
 
 #ifdef QMAJIK_DISPLAY_TRANSLATION_UNIT
 #define picture_name_format name_format

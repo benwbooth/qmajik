@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "menus.h"
 /* Paged record-selection list recovered from MAJIK.EXE. */
@@ -59,21 +60,47 @@ extern char far shared_message_buffer[];
     (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + \
                             MENU_LIST_LAST_KEY_STATE_OFFSET))
 
+#ifndef __clang__
 extern int strcpy(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int strcat(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int read_key_code(void);
+#endif
+#ifndef __clang__
 extern int read_and_echo_key(void);
+#endif
+#ifndef __clang__
 extern int moveto(int x, int y);
+#endif
+#ifndef __clang__
 extern int sprintf(char far *destination,
                             char far *format, ...);
+#endif
+#ifndef __clang__
 extern int strlen(char far *text);
+#endif
+#ifndef __clang__
 extern int draw_game_text();
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name();
+#endif
 #ifndef QMAJIK_MENU_TRANSLATION_UNIT
+#ifndef __clang__
 extern void prepare_menu_list(int limit);
+#endif
+#ifndef __clang__
 extern void begin_menu_page(int limit);
+#endif
+#ifndef __clang__
 extern void finish_menu_list(int limit);
+#endif
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU

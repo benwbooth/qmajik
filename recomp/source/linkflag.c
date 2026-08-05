@@ -1,3 +1,4 @@
+#include "qapi.h"
 /* Flagged-node append object split from the recovered list-helper catch-all. */
 #include "records.h"
 

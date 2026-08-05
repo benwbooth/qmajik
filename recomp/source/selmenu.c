@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
 #include "menus.h"
@@ -43,20 +44,40 @@ extern char far shared_message_buffer[];
 #define selection_key_echo shared_game_state.glyph_echo.bytes[0]
 #define selection_message shared_message_buffer
 
+#ifndef __clang__
 extern int strcpy(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int strcat(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int read_key_code(void);
+#endif
+#ifndef __clang__
 extern int draw_game_text();
+#endif
 #ifndef QMAJIK_MENU_TRANSLATION_UNIT
+#ifndef __clang__
 extern void begin_selection_page(int limit);
+#endif
+#ifndef __clang__
 extern void prepare_selection_page(int limit);
+#endif
+#ifndef __clang__
 extern void finish_selection_page(int limit);
 #endif
+#endif
 
+#ifndef __clang__
 extern int moveto(int x, int y);
+#endif
+#ifndef __clang__
 extern int sprintf(char far *destination,
                                  char far *format, ...);
+#endif
 
 enum ability_selection_rule {
     QMAJIK_SELECTION_COMPACT_ENTRY_LIMIT = 15,

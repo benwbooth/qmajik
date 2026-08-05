@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Wall-cell state update recovered from MAJIK.EXE. */
 

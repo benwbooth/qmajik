@@ -1,0 +1,33 @@
+{
+  "configurations": [
+    {
+      "name": "Turbo C 2.01 - editor analysis",
+      "compilerPath": "/run/current-system/sw/bin/clang",
+      "intelliSenseMode": "linux-clang-x86",
+      "cStandard": "c89",
+      "cppStandard": "c++98",
+      "includePath": [
+        "${workspaceFolder}/recomp/source",
+        "${workspaceFolder}/recomp/candidates",
+        "${workspaceFolder}/recomp/toolchains/tc201/TC/INCLUDE"
+      ],
+      "browse": {
+        "path": [
+          "${workspaceFolder}/recomp/source"
+        ],
+        "limitSymbolsToIncludedHeaders": false
+      },
+      "defines": [
+        "far=",
+        "near=",
+        "huge=",
+        "interrupt=",
+        "pascal=",
+        "cdecl=",
+        "__HUGE__=1",
+        "__TURBOC__=0x0201"
+      ]
+    }
+  ],
+  "version": 4
+}

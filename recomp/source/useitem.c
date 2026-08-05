@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "events.h"
 /*
@@ -100,17 +101,37 @@ extern unsigned char floor_list_table;
 #define map_actor_heads \
     (*(char far * near *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int adjust_scrolling_view(int row, int column, int direction,
                                  int mode, unsigned char glyph);
+#endif
+#ifndef __clang__
 extern int resolve_record_position();
+#endif
+#ifndef __clang__
 extern int pace_after_effects(void far *actor);
+#endif
+#ifndef __clang__
 extern int clear_screen_entries(void);
+#endif
+#ifndef __clang__
 extern int add_text_list_entry(void far *object, char far *suffix);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind(void far *records, int kind);
+#endif
+#ifndef __clang__
 extern void far *select_menu_list_record(char far *prompt, int silent);
+#endif
+#ifndef __clang__
 extern void draw_actor_inventory(char far *actor, int mode);
+#endif
+#ifndef __clang__
 extern int getch(void);
+#endif
 
 typedef qmajik_actor pending_entity;
 
@@ -133,12 +154,24 @@ extern unsigned char master_variant_table_end;
     ((char far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define pending_handlers \
     ((pending_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
+#ifndef __clang__
 extern void report_cell_group_failure(char far *message);
+#endif
+#ifndef __clang__
 extern int refresh_actor_view_edges();
+#endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect effect);
+#endif
+#ifndef __clang__
 extern void refresh_creature_panel(pending_entity far *focus);
+#endif
+#ifndef __clang__
 extern int set_record_state(void far *record, int mode);
+#endif
+#ifndef __clang__
 extern int free_event(void far *record);
+#endif
 
 union pending_pointer {
     unsigned long address;
@@ -235,7 +268,9 @@ char selection_prompt[] = "";
 #endif
 
 #ifndef QMAJIK_PATH_TRANSLATION_UNIT
+#ifndef __clang__
 extern int count_link_groups(qmajik_item far *record);
+#endif
 #endif
 
 /* Aim an item at an adjacent square and run its master-variant handlers

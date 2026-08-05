@@ -1,12 +1,23 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Floor-scatter record chains laid on open squares, recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern void far *make_record();
+#endif
+#ifndef __clang__
 extern void insert_node_after(qmajik_pool_record far *predecessor,
                               qmajik_pool_record far *inserted_record);
+#endif
+#ifndef __clang__
 extern int add_node_chain_to_cell();
+#endif
+#ifndef __clang__
 extern void create_chained_cell_entity(int row, int column);
+#endif
 
 /* Scatter three-record chains over twenty-five open-floor squares (the
    mapall TU's scatter_random_object_groups; run for the rare

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "maptypes.h"
 #include "records.h"
 #include "qconst.h"
@@ -28,7 +29,9 @@ enum cell_removal_data_offset {
     (*(qmajik_display_grid_row far * far *) \
         ((unsigned char far *)&gameinit_data_prefix + \
          CELL_REMOVAL_SCREEN_GRID_POINTER_OFFSET))
+#ifndef __clang__
 extern int free_record_chain();
+#endif
 #define release_chain_record free_record_chain
 
 /* Unlink a record (and the bit-1-grouped records after it) from its

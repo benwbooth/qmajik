@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "poolmem.h"
 /* 24-byte item/owner record allocator recovered from MAJIK.EXE. */
 

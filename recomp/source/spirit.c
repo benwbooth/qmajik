@@ -1,11 +1,18 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Spirit-removal action recovered from MAJIK.EXE. */
 
 struct spirit_entry;
 
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 static char spirit_removed_message[] =

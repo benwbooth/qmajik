@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Noise-driven waking and retargeting recovered from MAJIK.EXE. */
 

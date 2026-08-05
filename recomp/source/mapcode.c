@@ -1,7 +1,10 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Rubble-glyph choice for the level, recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
 extern unsigned char item_definition_data;
 /* The chosen glyph lands twice: as a byte inside the ground-glyph table
    region (0x44BB8, item_definition_data + 16600) and as the word at 0x4057A the

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Shared view predicates, table counts, and state selection recovered
    from MAJIK.EXE. */

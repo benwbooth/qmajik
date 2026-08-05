@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 /* Game-options command. Recovered from MAJIK.EXE. */
 
@@ -6,12 +7,24 @@ extern unsigned char command_message_data;
 /* The option word at the head of the cast-command block (command_message_data,
    flat 0x4BA10). */
 #define default_spellcast_option (*(int far *)&command_message_data)
+#ifndef __clang__
 extern int write_message_line(char far *text);
+#endif
+#ifndef __clang__
 extern unsigned int read_key_code(void);
+#endif
+#ifndef __clang__
 extern int read_and_echo_key(void);
+#endif
+#ifndef __clang__
 extern int clear_message_area(void);
+#endif
+#ifndef __clang__
 extern int strcpy(char far *buffer, char far *text);
+#endif
+#ifndef __clang__
 extern int sprintf(char far *destination, char far *format, ...);
+#endif
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern unsigned int near option_flash_rate;

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
 /* Definition-driven protection effect recovered from MAJIK.EXE. */
@@ -16,19 +17,37 @@ extern unsigned char master_variant_table_end;
     ((qmajik_action_definition far *) \
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define shared_protection_state shared_game_state
+#ifndef __clang__
 extern void far *prepend_effect_record();
+#endif
+#ifndef __clang__
 extern int create_event_record();
+#endif
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
+#ifndef __clang__
 extern qmajik_pool_record far *create_protection_record(
     int kind, int strength, int magnitude, int tag, int handler);
+#endif
+#ifndef __clang__
 extern void link_protection_records(qmajik_pool_record far *penalty_effect,
                                     qmajik_pool_record far *bonus_effect);
+#endif
+#ifndef __clang__
 extern void mark_protection_position(unsigned char glyph, int row, int column);
 #endif
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char protection_message_buffer[157];

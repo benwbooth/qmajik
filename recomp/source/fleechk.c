@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Actor fleeing gate recovered from MAJIK.EXE. */
 
@@ -7,10 +8,14 @@ enum fleeing_vulnerability_kind {
     FLEEING_KIND_SIX = 6,
     FLEEING_KIND_NINE = 9
 };
+#ifndef __clang__
 extern int write_message_line();
+#endif
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
+#ifndef __clang__
 extern void start_actor_fleeing(qmajik_actor far *actor,
                                 void far *source);
+#endif
 #endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT

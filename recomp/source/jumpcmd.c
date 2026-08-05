@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Actor jump command. Recovered from MAJIK.EXE. */
 
@@ -40,36 +41,64 @@ enum jump_command_rule {
 typedef int jump_power;
 typedef int actor_burden;
 
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern void far *find_record_by_kind(void far *records, int kind);
 #endif
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern int choose_actor_direction(qmajik_actor far *actor);
 #endif
+#endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect effect);
+#endif
+#ifndef __clang__
 extern qmajik_pool_record far *prepend_effect_record(
     qmajik_actor far *actor, int kind, int strength,
     int magnitude, int tag, int handler);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern int total_actor_effect(void far *actor, int requested_tag,
                               int base_value);
 #endif
+#endif
+#ifndef __clang__
 extern int actor_weight(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int offset_position(int row, int column,
                            int far *destination_row,
                            int far *destination_column,
                            int distance, int direction);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern void far *make_record(int kind, int strength, int magnitude, int tag, int handler);
 #endif
+#endif
+#ifndef __clang__
 extern int insert_node_after(void far *position, void far *record);
+#endif
+#ifndef __clang__
 extern int move_actor_along_line(qmajik_actor far *actor,
                                  qmajik_pool_record far *record);
+#endif
+#ifndef __clang__
 extern int refresh_actor_view_edges(void far *actor);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern int pace_after_effects(void far *actor);
+#endif
 #endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER

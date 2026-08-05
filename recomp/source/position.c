@@ -1,12 +1,15 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Record-position selection recovered from MAJIK.EXE. */
 
 /* The hero pointer at DGROUP+0x143 (0x4_06B3). */
 #define active_record \
     (*(void far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
+#ifndef __clang__
 extern int pick_map_target(qmajik_actor far *record,
                                     unsigned far *row,
                                     unsigned far *column);
+#endif
 
 /* Choose the square a record's action aims at: the hero -- or a steered
    creature in state 0x4 -- picks interactively; a creature with a quarry

@@ -1,8 +1,13 @@
+#include "qapi.h"
 #include "qconst.h"
 /* Fixed supplies placed after every map, recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern void far *manufacture_item();
+#endif
+#ifndef __clang__
 extern int place_on_map();
+#endif
 
 /* Make four class-9 things at the given level - two of kind 6 and two
    of kind 5, the maker's variant and both choices left to it (-1) - and

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 /* Find an item in a chain by its variant byte. */
 

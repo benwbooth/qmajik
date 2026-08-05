@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Randomized map-area clearing and refill recovered from MAJIK.EXE. */
 
@@ -6,11 +7,21 @@
    mapall.c's clear_area_* defines. */
 #define map_grid \
     (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+#ifndef __clang__
 extern int rand(void);
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int position_in_bounds(int row, int column);
+#endif
+#ifndef __clang__
 extern int reset_square();
+#endif
+#ifndef __clang__
 extern int set_square_kind();
+#endif
 
 /* Carve a room around a point (MAJIK+0x0869B; the shims' carve_room,
    the mapall TU's carve_rect_room_with_block). Three passes whose draw

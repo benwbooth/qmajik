@@ -1,10 +1,13 @@
+#include "qapi.h"
 #include "maptypes.h"
 #include "records.h"
 #include "actors.h"
 #include "gstate.h"
 /* Obstacle-aware line-of-sight walk recovered from MAJIK.EXE (CAN_SEE, MAJIK+0x52F8). */
 
+#ifndef __clang__
 extern int __abs__(int operand);
+#endif
 
 /* Creature record, 49 bytes (recomp/NAMING.md). The walk reads the
    state-flag bit 8 (sees through walls) and the modes bit 0x80 (cannot
@@ -31,10 +34,18 @@ extern unsigned char floor_list_table;
 /* The record-list table at image 0x40AD2. */
 #define path_field_lists \
     (*(path_record_table *)(&floor_list_table + 8U))
+#ifndef __clang__
 extern int position_in_bounds(int row, int column);
+#endif
+#ifndef __clang__
 extern int effective_seeing();          /* concealment/stealth score */
+#endif
+#ifndef __clang__
 extern int noticing_roll(int row, int column);  /* noticing roll */
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
 
 /* CAN_SEE (MAJIK+0x52F8): can the creature see the coordinate? The
    target must lie within twelve squares and pass the noticing roll

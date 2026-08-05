@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x3625B (3E35:000B).
@@ -7,40 +8,104 @@
  * authority for types, evaluation order, and control flow.
  */
 
+#ifndef __clang__
 extern long clock(void);
+#endif
+#ifndef __clang__
 extern void initgraph(int far *driver, int far *mode,
                       char far *driver_path);
+#endif
+#ifndef __clang__
 extern int graphresult(void);
+#endif
+#ifndef __clang__
 extern char far *grapherrormsg(int error);
+#endif
+#ifndef __clang__
 extern int printf(char far *format, ...);
+#endif
+#ifndef __clang__
 extern void exit(int status);
+#endif
+#ifndef __clang__
 extern char far *getdrivername(void);
+#endif
+#ifndef __clang__
 extern int text_different(char far *left, char far *right);
+#endif
+#ifndef __clang__
 extern unsigned int read_key_code(void);
+#endif
+#ifndef __clang__
 extern int initialize_graph_backing_buffers(void);
+#endif
+#ifndef __clang__
 extern int load_packed_pictures(void);
+#endif
+#ifndef __clang__
 extern int sprintf(char far *destination, char far *format, ...);
+#endif
+#ifndef __clang__
 extern int getgraphmode(void);
+#endif
+#ifndef __clang__
 extern void settextjustify(int horizontal, int vertical);
+#endif
+#ifndef __clang__
 extern void setusercharsize(int left, int top, int right, int bottom);
+#endif
+#ifndef __clang__
 extern void settextstyle(int font, int direction, int size);
+#endif
+#ifndef __clang__
 extern void setwritemode(int mode);
+#endif
+#ifndef __clang__
 extern void cleardevice(void);
+#endif
+#ifndef __clang__
 extern void setcolor(int colour);
+#endif
+#ifndef __clang__
 extern unsigned int imagesize(int left, int top, int right, int bottom);
+#endif
+#ifndef __clang__
 extern int strcat(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int strcpy(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int open();
+#endif
+#ifndef __clang__
 extern void setgraphmode(int mode);
+#endif
+#ifndef __clang__
 extern void outtextxy(int x, int y, char far *text);
+#endif
+#ifndef __clang__
 extern int getch(void);
+#endif
+#ifndef __clang__
 extern void far *farmalloc(long bytes);
+#endif
+#ifndef __clang__
 extern int read();
+#endif
+#ifndef __clang__
 extern int close(int handle);
+#endif
+#ifndef __clang__
 extern void far *malloc(unsigned int bytes);
+#endif
+#ifndef __clang__
 extern void getimage(int left, int top, int right, int bottom,
                      void far *destination);
+#endif
+#ifndef __clang__
 extern int textwidth(char far *text);
+#endif
 
 enum graphics_storage_layout {
     GRAPHICS_CHARACTER_MAP_ENTRIES = 256,

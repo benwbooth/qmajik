@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Hidden-hazard glyph reveal recovered from MAJIK.EXE. */
 

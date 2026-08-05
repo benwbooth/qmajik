@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 /* Held-record keyed list removals recovered from MAJIK.EXE. */
 

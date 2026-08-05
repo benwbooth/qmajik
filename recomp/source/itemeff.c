@@ -1,12 +1,15 @@
+#include "qapi.h"
 #include "itemgen.h"
 /* Item-factory effect attachment helpers recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern qmajik_factory_effect_record far *allocate_pool_record(void);
+#endif
 
 /* Allocate and prepend one effect record in pool-header field order. */
-void attach_item_effect(qmajik_item far *item, int kind,
-                        int strength, int magnitude, int tag,
-                        int handler)
+QMAJIK_ATTACH_EFFECT_RETURN attach_item_effect(
+    qmajik_item far *item, int kind, int strength, int magnitude,
+    int tag, int handler)
 {
     qmajik_factory_effect_record far *effect;
 
@@ -22,8 +25,10 @@ void attach_item_effect(qmajik_item far *item, int kind,
     if (effect->next != 0)
         effect->next->previous = effect;
     item->effects = effect;
+#ifdef __clang__
+    return effect;
+#endif
 }
-
 int no_op_item_factory_callback(int callback_context)
 {
     return 0;

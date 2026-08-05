@@ -1,11 +1,22 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Burning-damage effect tick recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int count_effect_amount();
+#endif
+#ifndef __clang__
 extern void far * destroy_actor();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
 
 char actor_damage_message[] = "you are on fire";
 char actor_resource_message[] = "you are burned";

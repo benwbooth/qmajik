@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 #include "events.h"
 /* Event-queue prepend and the spare-event recycler, recovered from MAJIK.EXE. */

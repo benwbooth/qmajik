@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 #include "maptypes.h"
 /* Direction-sensitive scrolling-view adjustment recovered from MAJIK.EXE (MAJIK+0x570A). */
@@ -42,8 +43,12 @@ extern viewport_actor far * far *creature_list_table;
 #define clamp_viewport_column clamp_panel_row
 #define clamp_viewport_row clamp_panel_column
 #else
+#ifndef __clang__
 extern int clamp_viewport_column(int column);
+#endif
+#ifndef __clang__
 extern int clamp_viewport_row(int row);
+#endif
 #endif
 /* MAJIK+0x570A: after the creature at (row, column) moves with the given
    arrow-key code, scrolls the view when it stands within `margin`

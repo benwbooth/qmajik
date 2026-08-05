@@ -1,13 +1,20 @@
+#include "qapi.h"
 #include "actors.h"
 /* Actor-centered map-edge refresh recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int clamp_map_row(int row);
+#endif
+#ifndef __clang__
 extern int clamp_map_column(int column);
+#endif
 #ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
 #define refresh_map_edge keep_sight_line_current
 #else
+#ifndef __clang__
 extern void refresh_map_edge(int center_row, int center_column,
                              int row, int column);
+#endif
 #endif
 
 /* Refresh the actor's sight ring: run one sight ray from the actor to

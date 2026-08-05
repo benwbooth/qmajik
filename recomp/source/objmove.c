@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* The move-object command recovered from MAJIK.EXE. */
 
@@ -23,16 +24,28 @@ extern unsigned char floor_list_table;
    lying records. */
 #define move_object_lists \
     (*(movable_record far * far * far *)&floor_list_table)
+#ifndef __clang__
 extern movable_record far *find_random_nearby_object(
     unsigned far *row, unsigned far *column);
+#endif
+#ifndef __clang__
 extern int detach_object_chain();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int resolve_record_position();
+#endif
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
+#ifndef __clang__
 extern int create_move_effect(move_actor far *actor,
                               movable_record far *record,
                               int row, int column);
+#endif
+#ifndef __clang__
 extern int move_actor_minimum_value(move_actor far *actor);
+#endif
 #endif
 
 static char message_what_object[] = "what object?";

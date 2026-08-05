@@ -1,10 +1,19 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Walled enclosure builder (eleven-by-eleven ring) recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int position_in_bounds(int row, int column);
+#endif
+#ifndef __clang__
 extern int set_square_kind();
+#endif
+#ifndef __clang__
 extern int reset_square();
+#endif
+#ifndef __clang__
 extern int place_door();
+#endif
 
 /* Wall an eleven-by-eleven enclosure around a point (MAJIK+0x099E4; the
    shims' wall_enclosure): the outer box is written walled (kind 3) and

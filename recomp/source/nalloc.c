@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "poolmem.h"
 /* Plain 20-byte pool-record allocator recovered from MAJIK.EXE. */
 

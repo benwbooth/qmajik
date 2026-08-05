@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Cell light-amount record updates recovered from MAJIK.EXE. */
 
@@ -5,9 +6,15 @@ extern unsigned char floor_list_table;
 /* The record-list table at 0x40ad2 (the anchor public sits at 0x40aca). */
 #define cell_record_lists \
     (*(void far * far * far *)(&floor_list_table + 8U))
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern void far *make_record();
+#endif
+#ifndef __clang__
 extern void add_node_chain_to_cell();
+#endif
 
 /* Raise the square's light record (kind 0x25) by the source's amount,
    creating the record when the square has none, and mark the square

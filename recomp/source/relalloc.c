@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "poolmem.h"
 /* Equipment-slot pointer-bundle allocator recovered from MAJIK.EXE. */
 static char pointer_bundle_allocation_message[] = "get_equip1";

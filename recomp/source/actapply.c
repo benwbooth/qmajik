@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "effects.h"
 #include "gstate.h"
 /* Definition-dispatched actor action application recovered from MAJIK.EXE. */
@@ -25,11 +26,21 @@ extern unsigned char floor_list_table;
     (*(unsigned long far * near *)&floor_list_table)
 #define apply_actor_groups \
     (*(unsigned long far * near *)(&floor_list_table + 4U))
+#ifndef __clang__
 extern int resolve_record_position();
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int total_actor_effect();
+#endif
+#ifndef __clang__
 extern int walk_visible_coordinate_line();
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
 
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
 #define unavailable_apply_message ((char near *)9713)

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Three focus-actor glyph transitions recovered from MAJIK.EXE. */
 
@@ -7,15 +8,31 @@ enum focus_glyph_transition_rule {
 };
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern int position_is_in_view(int row, int column);
+#endif
+#ifndef __clang__
 extern int can_see_coordinate(qmajik_actor far *actor,
                                    int row, int column);
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
 
 char focus_glyph_prefix[] = "the ";
 char focus_glyph_b_suffix[] = " turns into a bat!";

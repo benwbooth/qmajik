@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "effects.h"
 #include "gstate.h"
 #include "display.h"
@@ -22,10 +23,18 @@ extern unsigned char video_class;
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 #define item_cell_groups \
     (*(void far * far * near *)&floor_list_table)
+#ifndef __clang__
 extern int position_is_in_view(int row, int column);
+#endif
+#ifndef __clang__
 extern int can_see_coordinate();
+#endif
+#ifndef __clang__
 extern void moveto(int x, int y);
+#endif
+#ifndef __clang__
 extern void draw_game_text();
+#endif
 
 /* Run an item's handlers at the actor's own square: draw the
    definition's glyph when the square is in the hero's view and sight,

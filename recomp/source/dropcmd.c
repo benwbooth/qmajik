@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 #include "gstate.h"
 /* Item-drop command. Recovered from MAJIK.EXE. */
@@ -15,28 +16,70 @@ extern char far shared_message_buffer[];
     (*(qmajik_item far * far * near *)&floor_list_table)
 #define message_buffer shared_message_buffer
 
+#ifndef __clang__
 extern int clear_screen_entries(void);
+#endif
+#ifndef __clang__
 extern void far *notify_matching_items();
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name();
+#endif
+#ifndef __clang__
 extern int sprintf(char far *destination, char far *format, ...);
+#endif
+#ifndef __clang__
 extern int read_text_input(char far *buffer);
+#endif
+#ifndef __clang__
 extern int atol(char far *buffer);
+#endif
+#ifndef __clang__
 extern int read_key_code();
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int total_actor_effect();
+#endif
+#ifndef __clang__
 extern int place_current_linked_target();
+#endif
+#ifndef __clang__
 extern int unlink_actor_node();
+#endif
+#ifndef __clang__
 extern void far *clone_object_record();
+#endif
+#ifndef __clang__
 extern int detach_and_free_object_run();
+#endif
+#ifndef __clang__
 extern int run_tag_items();
+#endif
+#ifndef __clang__
 extern int place_on_map(int row, int column,
                              qmajik_item far *item);
+#endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect effect);
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define drop_remove_first ((char near *)&menu_display_data + 6097)

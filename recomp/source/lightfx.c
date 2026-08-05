@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
 #include "legacyio.h"
@@ -20,19 +21,35 @@ extern unsigned char master_variant_table_end;
     ((qmajik_action_definition far *) \
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define shared_light_state shared_game_state
+#ifndef __clang__
 extern void far *attach_item_effect();
+#endif
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
+#ifndef __clang__
 extern qmajik_pool_record far *create_light_record(
     int kind, int strength, int magnitude, int tag, int handler);
+#endif
+#ifndef __clang__
 extern void link_light_records(qmajik_pool_record far *record,
                                qmajik_pool_record far *following);
 #endif
+#endif
+#ifndef __clang__
 extern int position_is_in_view(int row, int column);
+#endif
+#ifndef __clang__
 extern int can_see_coordinate();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern void apply_effect_at_compact_position(qmajik_item far *position,
                                qmajik_pool_record far *record);
+#endif
+#ifndef __clang__
 extern int create_event_record();
+#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char light_message_buffer[157];

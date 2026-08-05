@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Per-level world and display initialization recovered from MAJIK.EXE (MAJIK+0x4657). */
 
@@ -26,18 +27,42 @@ int level_view_top;            /* 0x40684: first map row the view shows */
 int level_view_left;           /* 0x40686: first map column shown */
 #endif
 
+#ifndef __clang__
 extern int cleardevice();
+#endif
+#ifndef __clang__
 extern int draw_dungeon_level_heading();
+#endif
+#ifndef __clang__
 extern int refresh_creature_panel();
+#endif
+#ifndef __clang__
 extern int clear_terrain_grid();
+#endif
+#ifndef __clang__
 extern void generate_level_map(void);
+#endif
+#ifndef __clang__
 extern int replant_party(int row, int column);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int clamp_panel_column(int row);      /* caps a view row at 76 */
+#endif
+#ifndef __clang__
 extern int clamp_panel_row(int column);      /* caps a view column at 34 */
+#endif
+#ifndef __clang__
 extern int redraw_map_viewport();
+#endif
+#ifndef __clang__
 extern void ensure_level_events(void);
+#endif
+#ifndef __clang__
 extern void refresh_actor_view_edges();
+#endif
 
 static char deep_dungeon_message[] = "you are deep in the dungeon";
 

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
 /* Timed-effect countdown recovered from MAJIK.EXE. */

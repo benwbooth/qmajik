@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Food-abuse effect cleanup recovered from MAJIK.EXE. */
 
@@ -6,10 +7,16 @@ enum qmajik_food_abuse_rule {
     QMAJIK_MINIMUM_NORMAL_FULLNESS = 40,
     QMAJIK_MAXIMUM_NORMAL_FULLNESS = 450
 };
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect(qmajik_actor far *owner,
                                   qmajik_effect_record far *record);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
 
 #ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define food_effect_message ((char near *)&item_command_data + 410)

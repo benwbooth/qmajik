@@ -1,3 +1,4 @@
+#include "qapi.h"
 /* Keyboard-command help screen recovered from MAJIK.EXE (MAJIK+0x5C40). */
 
 enum help_screen_layout {
@@ -61,15 +62,25 @@ char help_title[] = "MAJIK Command Summary";
 char far *help_entries[HELP_ENTRY_COUNT]; /* 0x405DE: command strings */
 #endif
 
+#ifndef __clang__
 extern int initialize_alternate_text_layout(void);
+#endif
 #ifndef QMAJIK_VIEW_TRANSLATION_UNIT
+#ifndef __clang__
 extern void cleardevice(void);
 #endif
+#endif
 #ifndef QMAJIK_VIEW_TRANSLATION_UNIT
 #endif
+#ifndef __clang__
 extern int read_and_echo_key(void);
+#endif
+#ifndef __clang__
 extern int initialize_graphics_text_layout(void);
+#endif
+#ifndef __clang__
 extern int draw_dungeon_level_heading(void);
+#endif
 
 /* Draws the two-column command summary over the play field, waits for a
    key, then rebuilds the map view and the panel. */

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Triggered map-cell transition recovered from MAJIK.EXE. */
 
@@ -8,7 +9,9 @@ enum cell_transition_rule {
     CELL_TRANSITION_ITEM_KIND = 9,
     CELL_TRANSITION_ITEM_LEVEL = 1
 };
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
 
 char cell_transition_message[] = "the wall collapses!";
 

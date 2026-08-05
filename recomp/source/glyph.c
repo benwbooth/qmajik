@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "display.h"
 /* Three-plane packed glyph drawing recovered from MAJIK.EXE. */
 
@@ -77,7 +78,9 @@ int glyph_display_mode;
 #define GLYPH_BITS(glyph, plane) \
     (glyph_planes[(glyph)][(plane)].bits)
 #endif
+#ifndef __clang__
 extern void putpixel(int x, int y, int color);
+#endif
 
 /*
  * Draw one glyph at (current_x, y).  The character is first remapped

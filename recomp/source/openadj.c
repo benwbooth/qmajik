@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Three-direction open-cell predicate recovered from MAJIK.EXE. */
 
@@ -11,7 +12,9 @@ extern int far direction_rows[];
 #ifdef QMAJIK_PATH_TRANSLATION_UNIT
 #define cell_is_open has_four_kind_transitions
 #else
+#ifndef __clang__
 extern int cell_is_open(int row, int column);
+#endif
 #endif
 
 #ifdef QMAJIK_TYPEDATA_EXTERNAL

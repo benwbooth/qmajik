@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "menus.h"
 /* Item-throw command. Recovered from MAJIK.EXE. */
@@ -9,24 +10,56 @@ extern unsigned char menu_display_data;
 #define action_blocked_message \
     QMAJIK_MENU_ACTION_BLOCKED_NEAR(menu_display_data)
 
+#ifndef __clang__
 extern void far *notify_matching_items();
+#endif
+#ifndef __clang__
 extern int resolve_record_position();
+#endif
+#ifndef __clang__
 extern int run_tag_items();
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int total_actor_effect();
+#endif
+#ifndef __clang__
 extern int place_current_linked_target();
+#endif
+#ifndef __clang__
 extern int unlink_actor_node();
+#endif
+#ifndef __clang__
 extern void far *clone_object_record();
+#endif
+#ifndef __clang__
 extern int unlink_node();
+#endif
+#ifndef __clang__
 extern int free_record_chain();
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int run_tag_items();
+#endif
+#ifndef __clang__
 extern int start_item_flight(qmajik_actor far *actor,
                              qmajik_item far *item,
                              int row, int column);
+#endif
+#ifndef __clang__
 extern int refresh_actor_view_edges(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define throw_aborted ((char near *)&menu_display_data + 5460)

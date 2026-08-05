@@ -1,18 +1,33 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Small far-call wrappers and their messages recovered from MAJIK.EXE. */
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
+#ifndef __clang__
 extern int cleardevice();
+#endif
+#ifndef __clang__
 extern void closegraph(void);
+#endif
+#ifndef __clang__
 extern void restorecrtmode(void);
+#endif
 #endif
 #include <stdio.h>
 #if defined(QMAJIK_SEGMENT) && QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-extern int write_message_line();
-#else
+#ifndef __clang__
 extern int write_message_line();
 #endif
+#else
+#ifndef __clang__
+extern int write_message_line();
+#endif
+#endif
+#ifndef __clang__
 extern void exit(int status);
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 #ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
@@ -67,7 +82,9 @@ int select_mode_six_and_show_text(void)
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define current_action \
     (*(qmajik_actor far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
+#ifndef __clang__
 extern int spawn_timed_context_effect();
+#endif
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
@@ -84,8 +101,12 @@ int apply_current_action_pair(int target_offset, int target_segment,
 #endif
 #endif
 
+#ifndef __clang__
 extern int apply_light();
+#endif
+#ifndef __clang__
 extern int detach_and_free_object_run();
+#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
 /* Expiry pair for a light record: apply the light change, then detach

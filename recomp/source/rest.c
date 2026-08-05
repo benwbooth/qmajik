@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 #include "gstate.h"
 /* Actor rest/recovery update recovered from MAJIK.EXE. */
@@ -11,10 +12,18 @@ enum actor_rest_rule {
     QMAJIK_REST_RECOVERY_ROLL_BELOW = 11,
     QMAJIK_REST_PACE_MULTIPLIER = 2
 };
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern void draw_hit_points(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern void draw_mana(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern void refresh_actor_view_edges(qmajik_actor far *actor);
+#endif
 
 #ifdef QMAJIK_NAVIGATION_SHARED_DATA
 char less_tired_message[19];

@@ -1,0 +1,25 @@
+#ifndef QMAJIK_PARLAPI_H
+#define QMAJIK_PARLAPI_H
+
+#include "apitypes.h"
+
+/* Canonical C89 declarations for parley and exchange. */
+int allocate_shared_far_buffer(void);
+int attack_speed_tier();
+int collect_party();
+int detach_party_for_transit(void);
+int effective_seeing();
+int find_name_template_by_letter(char command);
+int gather_square_records();
+int give_parley_change(struct change_actor far *actor, int amount);
+int pad_line_to_forty(char far *text);
+int place_near_actor();
+int prepend_node();
+int replant_party();
+int resolve_actor_attack();
+int run_to_hit_handlers();
+int unlink_node_from();
+qmajik_item far *exchange_object(qmajik_actor far *source, qmajik_actor far *recipient);
+unsigned long appraise_item( qmajik_actor far *actor, qmajik_item far *object);
+
+#endif

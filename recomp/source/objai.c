@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Monster per-turn action selection recovered from MAJIK.EXE. */
 
@@ -62,21 +63,43 @@ struct ai_result ai_filter_results[AI_FILTER_RESULT_COUNT];
 #define ai_handlers \
     ((ai_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
+#ifndef __clang__
 extern void update_actor_awareness(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int random_below(int maximum);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern void detach_object_chain(qmajik_item far *feature);
+#endif
+#ifndef __clang__
 extern int insert_inventory_chain();
+#endif
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
+#ifndef __clang__
 extern int value_band(qmajik_actor far *actor);
 #endif
+#endif
+#ifndef __clang__
 extern long find_visible_actor();
+#endif
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
+#ifndef __clang__
 extern int collect_filter_nodes(qmajik_actor far *actor, unsigned mask);
 #endif
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
+#ifndef __clang__
 extern void update_actor_rest(qmajik_actor far *actor);
+#endif
 
 #ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define first_missing_action_message ((char near *)&bestiary_data + AI_FIRST_MISSING_MESSAGE_OFFSET)

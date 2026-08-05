@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Actor directed-walk update recovered from MAJIK.EXE. */
 
@@ -7,17 +8,35 @@ enum directed_walk_rule {
     QMAJIK_DIRECTED_WALK_DIRECTION_CENTER = 5,
     QMAJIK_DIRECTED_WALK_SCROLL_MODE = 4
 };
+#ifndef __clang__
 extern int kbhit(void);
+#endif
+#ifndef __clang__
 extern int getch(void);
+#endif
+#ifndef __clang__
 extern void detach_and_free_effect(qmajik_actor far *actor,
                                    qmajik_effect_record far *action);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int object_attempt_step(qmajik_actor far *actor, int direction);
+#endif
+#ifndef __clang__
 extern int refresh_actor_view_edges();
+#endif
+#ifndef __clang__
 extern int adjust_scrolling_view(int row, int column, int direction, int mode,
                                  unsigned char glyph);
+#endif
+#ifndef __clang__
 extern int select_terrain_direction();
+#endif
 
 /* Advance a directed walk (the running command) by one step.  Escape
    aborts it (removing the walk record and banking one move); confusion

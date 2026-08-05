@@ -1,3 +1,4 @@
+#include "qapi.h"
 /* Display the continue prompt and wait for a key (MAJIK+0x5959). */
 
 #include <stdio.h>

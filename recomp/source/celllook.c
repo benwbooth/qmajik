@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Current-cell object inspection recovered from MAJIK.EXE. */
 

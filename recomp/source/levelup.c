@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Actor advancement and randomized stat growth recovered from MAJIK.EXE. */
 
@@ -17,11 +18,21 @@ enum advancement_rule {
 #else
 unsigned long advancement_requirements[QMAJIK_CREATURE_KIND_COUNT];
 #endif
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect effect);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern void draw_level(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern void refresh_creature_panel(qmajik_actor far *actor);
+#endif
 
 #ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define advancement_heading ((char near *)&bestiary_data + ADVANCEMENT_HEADING_OFFSET)

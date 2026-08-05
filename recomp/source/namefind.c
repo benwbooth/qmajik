@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 /* First-letter lookup in the name-template table. */
 

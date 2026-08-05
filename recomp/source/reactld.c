@@ -1,19 +1,42 @@
+#include "qapi.h"
 #include "qconst.h"
 /* Reaction-message resource loading recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
+#ifndef __clang__
 extern int sprintf(char far *destination, char far *format, ...);
+#endif
+#ifndef __clang__
 extern int strcat(char far *buffer, char far *fragment);
+#endif
+#ifndef __clang__
 extern char far *getdrivername(void);
+#endif
+#ifndef __clang__
 extern int text_different(char far *left, char far *right);
+#endif
+#ifndef __clang__
 extern int open();
+#endif
+#ifndef __clang__
 extern unsigned int filelength(int handle);
+#endif
+#ifndef __clang__
 extern void far *farmalloc(long bytes);
+#endif
+#ifndef __clang__
 extern int read();
+#endif
 /* The original call is ABI-compatible with BGI's five-word argument list. */
+#ifndef __clang__
 extern void putimage();
+#endif
+#ifndef __clang__
 extern int close(int handle);
+#endif
+#ifndef __clang__
 extern void farfree(void far *block);
+#endif
 
 char reaction_format[] = "%s.";
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT

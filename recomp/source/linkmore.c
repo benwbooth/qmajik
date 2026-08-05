@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 #include "records.h"
 #include "poolmem.h"

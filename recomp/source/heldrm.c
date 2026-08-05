@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 /* Remove the holder associated with a particular held record. */
 

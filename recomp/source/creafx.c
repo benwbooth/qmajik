@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Creature equipment and innate effects recovered from MAJIK.EXE. */
 
@@ -28,13 +29,23 @@ qmajik_actor_kind creature_definition_groups[1];
 #else
 extern qmajik_item_kind far *item_class_groups[];
 #endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern void far *manufacture_item();
+#endif
+#ifndef __clang__
 extern int insert_inventory_chain();
+#endif
+#ifndef __clang__
 extern void far *manufacture_spell_library(int kind, int amount);
+#endif
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
+#ifndef __clang__
 extern void add_creature_definition_effect(
     qmajik_actor far *creature, char far *definition, int level);
+#endif
 #endif
 
 /* Six bytes at bestiary_data+13464 - entry 1 of the seventh grant table - used

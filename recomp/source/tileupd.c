@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Creature-glyph refresh for one map square recovered from MAJIK.EXE. */
 
@@ -8,9 +9,15 @@ extern unsigned char floor_list_table;
 #define creature_lists \
     (*(qmajik_actor far * far * far *) \
       (&floor_list_table + 4U))
+#ifndef __clang__
 extern int position_is_in_view();
+#endif
+#ifndef __clang__
 extern int moveto();
+#endif
+#ifndef __clang__
 extern int draw_game_text();
+#endif
 extern unsigned char video_class;
 /* The square's pixel steps across (0x522CB) and down (0x522E3). */
 #define tile_step_across \

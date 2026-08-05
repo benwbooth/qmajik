@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "effects.h"
 #include "gstate.h"
 /* Bounded radial action application recovered from MAJIK.EXE. */
@@ -25,13 +26,21 @@ qmajik_action_definition area_definitions[177];
 #define prepare_area_boundary mark_line_path
 #define apply_area_cell execute_cell_position_callbacks
 #else
+#ifndef __clang__
 extern int clamp_area_row(int row);
+#endif
+#ifndef __clang__
 extern int clamp_area_column(int column);
+#endif
+#ifndef __clang__
 extern void prepare_area_boundary(int center_row, int center_column,
                                   int row, int column,
                                   int draw_boundary);
+#endif
+#ifndef __clang__
 extern void apply_area_cell(int row, int column,
                             area_action far *action);
+#endif
 #endif
 
 /* Apply an action over a square area around the centre: mark every

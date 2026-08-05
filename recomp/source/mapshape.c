@@ -1,10 +1,19 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Walled-building outlines with rolled doors, recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern int set_square_kind();
+#endif
+#ifndef __clang__
 extern int place_door();
+#endif
+#ifndef __clang__
 extern int drop_hoard();
+#endif
 
 /* The door placer (place_door, 1511:000D) is depth-gated at
    level 40: the builders pass 39 where a door must always land and 41

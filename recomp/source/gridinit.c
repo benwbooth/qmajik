@@ -1,11 +1,16 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Whole-grid flooding and border walling recovered from MAJIK.EXE. */
 
 #ifndef QMAJIK_GRIDINIT_COMMON
 #define QMAJIK_GRIDINIT_COMMON
 
+#ifndef __clang__
 extern int mark_square();
+#endif
+#ifndef __clang__
 extern int set_square_kind();
+#endif
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
 #endif

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Square chain teardown and terrain updates recovered from MAJIK.EXE. */
 
@@ -24,7 +25,9 @@ struct object_slot far *link_slots;
 #endif
 
 int remove_cell_object(int row, int column);
+#ifndef __clang__
 extern int release_item_chain(void far *object);
+#endif
 
 #endif
 
@@ -65,7 +68,9 @@ int remove_cell_object(int row, int column)
 }
 #endif
 
+#ifndef __clang__
 extern int free_record_chain();
+#endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Recycle a square's record chain back to the pool and free its

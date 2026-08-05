@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Directional actor movement and collision handling recovered from MAJIK.EXE. */
 
@@ -17,18 +18,40 @@ extern unsigned char floor_list_table;
    square's floor chain head) per slot. */
 #define movement_floor_lists \
     (*(unsigned long far * far *)&floor_list_table)
+#ifndef __clang__
 extern int cell_accepts_object(int row, int column);
+#endif
+#ifndef __clang__
 extern int cell_transmits_sight(int row, int column);
+#endif
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern long find_visible_actor(int focus_row, int focus_column,
                                      int actor_row, int actor_column);
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int detach_actor_from_cell();
+#endif
+#ifndef __clang__
 extern int add_actor_to_cell();
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
+#ifndef __clang__
 extern int inspect_current_cell();
+#endif
+#ifndef __clang__
 extern int __abs__(int operand);
+#endif
 
 /* Contextual name for the canonical follow/wander effect. */
 typedef qmajik_effect_record ai_tick_record;
@@ -47,10 +70,14 @@ enum actor_movement_rule {
     release_bound_actor((struct actor_record far *)(actor),             \
                         (struct effect_record far *)(record))
 #else
+#ifndef __clang__
 extern void npc_seek_or_despawn(qmajik_actor far *actor,
                                 ai_tick_record far *record);
 #endif
+#endif
+#ifndef __clang__
 extern int direction_from_delta(int row_delta, int column_delta);
+#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* Turn tick of a follower's seek effect: act randomly while a kind-0x89

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 /* Effect halving with quality spill-over recovered from MAJIK.EXE. */
 
@@ -7,11 +8,17 @@ enum qmajik_effect_halving_rule {
     QMAJIK_QUALITY_DAMAGE_ROLL_LIMIT = 4
 };
 
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern int detach_and_free_object_run();
+#endif
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
+#ifndef __clang__
 extern void handle_negative_source_value(qmajik_item far *source,
                                          qmajik_effect_record far *target);
+#endif
 #endif
 
 /* Halve an effect on an item-family bearer; spent (half <= 2) it is

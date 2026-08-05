@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 /* Effect-chain tag runners recovered from MAJIK.EXE (MAJIK+0x7321/0x73F3/0x74BE). */
 

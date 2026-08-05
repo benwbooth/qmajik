@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Party collection into the shared slot array recovered from MAJIK.EXE. */
 

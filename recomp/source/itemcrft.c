@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 #include "effects.h"
 /* Menu-driven spell weaving onto a gem recovered from MAJIK.EXE. */
@@ -43,8 +44,12 @@ char craft_message_prefix[] = "adding";
 char craft_message_suffix[] = " to gem";
 char craft_bad_kind_message[] = "cannot weave this spell!";
 
+#ifndef __clang__
 extern void far *select_menu_list_record(char far *prompt, int silent);
+#endif
+#ifndef __clang__
 extern void far *select_ability_from_menu(char far *prompt, int silent);
+#endif
 
 /* Weave spells onto a gem held in hand: pick the gem (its kind's
    variant table must be the gem table, and it must not be woven

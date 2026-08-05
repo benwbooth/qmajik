@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Square creature attachment and display update recovered from MAJIK.EXE. */
 
@@ -32,18 +33,38 @@ qmajik_item far * far *added_field_groups;
 /* Far pointer to the creature-table-full message in map_runtime_data's data. */
 #define added_group_error (*(char far * far *)(&map_runtime_data + 42U))
 
+#ifndef __clang__
 extern int report_cell_group_failure(char far *message);
+#endif
+#ifndef __clang__
 extern int run_tag_holder(void far *actor, int kind);
+#endif
+#ifndef __clang__
 extern int run_tag_items(void far *node, int kind);
+#endif
+#ifndef __clang__
 extern int find_visible_actor(int first_row, int first_column,
                               int second_row, int second_column);
+#endif
+#ifndef __clang__
 extern int position_is_in_view(int row, int column);
+#endif
+#ifndef __clang__
 extern void putimage();
+#endif
+#ifndef __clang__
 extern void moveto();
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern void draw_game_text();
+#endif
+#ifndef __clang__
 extern void any_effect_handles(void far *effects, int kind,
                                qmajik_actor far *actor);
+#endif
 
 static char occupied_actor_group_error[] = "pm1";
 

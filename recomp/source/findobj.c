@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Expanding random map-object search recovered from MAJIK.EXE. */
 
@@ -12,8 +13,12 @@ extern unsigned char floor_list_table;
 /* The floor-list table at 0x40ACA (catalog section 9). */
 #define object_table \
     (*(qmajik_item far * far * far *)&floor_list_table)
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern int position_in_bounds(int row, int column);
+#endif
 
 /* Random search for something lying near the given centre: throws darts
    inside a square reach that expands after each bounded set of in-bounds

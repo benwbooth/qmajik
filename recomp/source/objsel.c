@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 #include "menus.h"
 /* Applicable carried-object selector recovered from MAJIK.EXE. */
@@ -14,10 +15,18 @@ extern unsigned char far menu_display_data;
 #define left_hand_name \
     (*(char far * far *) \
          (&menu_display_data + QMAJIK_MENU_LEFT_HAND_LABEL_OFFSET))
+#ifndef __clang__
 extern int clear_screen_entries(void);
+#endif
+#ifndef __clang__
 extern int add_text_list_entry(void far *object, char far *suffix);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *text);
+#endif
+#ifndef __clang__
 extern void far *pick_menu_object(char far *prompt);
+#endif
 
 #ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define no_applicable_objects ((char near *)&item_command_data + 42)

@@ -1,11 +1,22 @@
+#include "qapi.h"
 #include "statusui.h"
 /* Creature status panels, descriptions, and related commands (C38740). */
 
+#ifndef __clang__
 extern int draw_hit_points(qmajik_actor far *context);
+#endif
+#ifndef __clang__
 extern int draw_experience(qmajik_actor far *context);
+#endif
+#ifndef __clang__
 extern int draw_level(qmajik_actor far *context);
+#endif
+#ifndef __clang__
 extern int draw_armor_class(qmajik_actor far *context);
+#endif
+#ifndef __clang__
 extern int draw_mana(qmajik_actor far *context);
+#endif
 
 /* Refresh the five creature panel lines in their fixed order - hits,
    experience ("EPS"), level, armour, mana (catalog 12 CREATURE_LINES). */

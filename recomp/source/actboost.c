@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 /* Item mending (quality boost) and wear-effect update recovered from MAJIK.EXE. */
 
@@ -13,13 +14,27 @@ enum item_mending_rule {
 #ifndef QMAJIK_MESSAGE_BUFFER_DECLARED
 extern char far message_buffer[];
 #endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int detach_and_free_object_run();
+#endif
 
 char boost_prefix[] = "the";
 #ifndef boost_suffix

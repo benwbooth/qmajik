@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
 /* Actor-to-actor effect casting and damage resolution recovered from MAJIK.EXE. */

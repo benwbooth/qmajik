@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 #include "menus.h"
 /* Monster wear and take-off actions recovered from MAJIK.EXE. */
@@ -19,24 +20,48 @@ extern unsigned char far menu_display_data;
 /* How many entries the last inventory menu drew (menu_display_data+0xEC4). */
 #define menu_list_count QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 
+#ifndef __clang__
 extern int clear_screen_entries(void);
+#endif
+#ifndef __clang__
 extern int draw_actor_inventory(qmajik_actor far *actor,
                                 unsigned int display_mask);
+#endif
+#ifndef __clang__
 extern qmajik_item far *select_menu_list_record(
     char far *prompt, int silent);
+#endif
+#ifndef __clang__
 extern int select_pin_anchor_slot(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int find_free_equipment_slot(qmajik_actor far *actor,
                                     qmajik_item far *item);
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int place_current_linked_target(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int run_tag_items(void far *item, int wanted_kind);
+#endif
+#ifndef __clang__
 extern int show_cursed_item_message(int item_context,
                                     int removal_mode);
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name(qmajik_item far *item);
+#endif
+#ifndef __clang__
 extern int walk_mutating_effects(qmajik_item far *item,
                                  int wanted_kind);
+#endif
+#ifndef __clang__
 extern int refresh_actor_item(qmajik_actor far *actor,
                               qmajik_item far *item);
+#endif
 
 int wear_selected_item(qmajik_actor far *actor,
                        qmajik_item far *selected);

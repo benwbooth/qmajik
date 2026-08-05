@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 #include "effects.h"
 /* Menu-driven spell transcription between spellbooks recovered from MAJIK.EXE. */
@@ -14,8 +15,12 @@ extern int far transfer_menu_count;
 extern unsigned char far menu_display_data;
 #define transfer_menu_count (*(int far *)(&menu_display_data + 3780))
 
+#ifndef __clang__
 extern void far *list_pack_spellbooks();
+#endif
+#ifndef __clang__
 extern void far *list_spellbook_pages();
+#endif
 
 char transfer_first_source_missing[] = "no spellbook in pack";
 char transfer_source_prompt[] = "copy from which book?";

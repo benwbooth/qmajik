@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 /* Enchantment-window ranged effect recovered from MAJIK.EXE. */
 
@@ -12,20 +13,32 @@ enum range_effect_rule {
 };
 
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-extern void far * find_record_by_kind();
-#else
+#ifndef __clang__
 extern void far * find_record_by_kind();
 #endif
+#else
+#ifndef __clang__
+extern void far * find_record_by_kind();
+#endif
+#endif
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
+#ifndef __clang__
 extern int effect_is_resisted(qmajik_item far *target_item,
                               qmajik_pool_record far *source);
 #endif
+#endif
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-extern void far * attach_item_effect();
-#else
+#ifndef __clang__
 extern void far * attach_item_effect();
 #endif
+#else
+#ifndef __clang__
+extern void far * attach_item_effect();
+#endif
+#endif
+#ifndef __clang__
 extern int create_event_record();
+#endif
 
 /* If the target's enchantment is in the accepted window and resistance
    fails, attach two copies of master effect 18 carrying the source force.

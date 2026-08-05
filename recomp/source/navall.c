@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 #include "gstate.h"
 #include "legacyio.h"
@@ -10,20 +11,48 @@
 #define QMAJIK_NAVIGATION_SHARED_DATA 1
 #define QMAJIK_NAV_TRANSLATION_UNIT
 
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern void far *prepend_effect_record();
+#endif
+#ifndef __clang__
 extern int choose_random_action();
+#endif
+#ifndef __clang__
 extern int try_actor_direction_fallbacks();
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
+#ifndef __clang__
 extern long find_visible_actor();
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern int set_record_state();
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int object_attempt_step();
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner();
+#endif
 
 
 #define actor_status rest_actor_status
@@ -81,21 +110,51 @@ extern unsigned char master_variant_table_end;
 extern char near shared_message_buffer[];
 
 /* Common declarations whose callers use different recovered structure tags. */
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern void far *notify_matching_items();
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
+#ifndef __clang__
 extern int total_actor_effect();
+#endif
+#ifndef __clang__
 extern int unlink_actor_node();
+#endif
+#ifndef __clang__
 extern int insert_inventory_chain();
+#endif
+#ifndef __clang__
 extern int any_effect_handles();
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner();
+#endif
+#ifndef __clang__
 extern long find_visible_actor();
+#endif
+#ifndef __clang__
 extern int can_see_coordinate();
+#endif
+#ifndef __clang__
 extern int set_record_state();
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
 
 #define QMAJIK_NAVIGATION_TRANSLATION_UNIT 1
 #include "recdelta.c"

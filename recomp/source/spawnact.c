@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Actor population and placement recovered from MAJIK.EXE. */
 
@@ -28,28 +29,54 @@ extern char far shared_message_buffer[];
 #define spawn_terrain_definitions \
     (*(qmajik_actor far * far * far *) \
          (&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
+#ifndef __clang__
 extern int pick_map_target();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
+#ifndef __clang__
 extern qmajik_actor far *create_spawn_actor(
     void far *kind, int variant, int strength);
 #endif
+#endif
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int set_record_state();
+#endif
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
+#ifndef __clang__
 extern void prepare_spawn_coordinates(int far *row, int far *column);
 #endif
+#endif
+#ifndef __clang__
 extern int place_cell_payload();
+#endif
 
 #define timed_effect_text_buffer shared_message_buffer
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
+#ifndef __clang__
 extern qmajik_actor far *create_creature();
 #endif
+#endif
+#ifndef __clang__
 extern int find_open_position();
+#endif
+#ifndef __clang__
 extern int place_cell_payload();
+#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 static char timed_effect_failed[] = "nothing arrives, WHEW!";

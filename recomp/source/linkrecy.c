@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "poolmem.h"
 /* Plain pool-record recycling recovered from MAJIK.EXE. */
 

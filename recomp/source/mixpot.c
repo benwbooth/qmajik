@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "menus.h"
 /* Two-potion mixing recovered from MAJIK.EXE. */
@@ -15,9 +16,11 @@ extern unsigned char far menu_display_data;
 #define potion_mix_blocked_message \
     (*(char far * far *) \
         (&menu_display_data + QMAJIK_MENU_ACTION_BLOCKED_POINTER_OFFSET))
+#ifndef __clang__
 extern qmajik_item far *manufacture_item(
     int item_class, int kind, int variant_index, int level,
     int enchantment_index, int property_group);
+#endif
 
 static char two_potions_required[] = "you must have two potions!";
 static char mixing_message[] = "you mix the potions together";

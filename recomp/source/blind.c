@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Blindness-status message helper recovered from MAJIK.EXE. */
 

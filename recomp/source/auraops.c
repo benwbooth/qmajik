@@ -1,7 +1,10 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Small record-effect routines recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int write_message_line();
+#endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 char energies_swell_message[] = "your magical energies swell";
@@ -35,7 +38,9 @@ int add_scaled_charge(qmajik_actor far *actor,
 }
 #endif
 
+#ifndef __clang__
 extern int detach_and_free_object_run();
+#endif
 
 #endif
 

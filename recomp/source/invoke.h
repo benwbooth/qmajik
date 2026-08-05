@@ -15,7 +15,9 @@ extern qmajik_actor far *current_actor;
 extern qmajik_invoke_handler invoke_handlers[];
 #endif
 
+#ifndef __clang__
 int invoke_equipped_abilities(qmajik_actor far *actor);
 int invoke_item_or_ability(qmajik_actor far *actor);
+#endif
 
 #endif

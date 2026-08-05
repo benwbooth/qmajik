@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "effects.h"
 #include "items.h"
 /* Starting spell-library construction recovered from MAJIK.EXE. */
@@ -9,15 +10,23 @@ typedef unsigned long spell_record_address;
 extern qmajik_action_definition far generation_definitions[];
 extern int divine_spells[];
 extern int arcane_spells[];
+#ifndef __clang__
 extern qmajik_item far *manufacture_item(
     int item_class, int kind, int variant_index, int level,
     int enchantment_index, int property_group);
+#endif
+#ifndef __clang__
 extern unsigned long make_record(
     int kind, int strength, int magnitude, int tag, int handler);
+#endif
+#ifndef __clang__
 extern int attach_generation_record(qmajik_effect_record far * far *head,
                                     qmajik_effect_record far *record,
                                     unsigned int flags);
+#endif
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
 
 /* Build nine chained spellbook items.  One title record labels the chain;
    each requested level then receives randomly selected divine and/or arcane

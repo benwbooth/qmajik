@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Wide circular blast (usually four to nine squares) recovered from MAJIK.EXE. */
 
@@ -5,10 +6,18 @@
    recomp/NAMING.md): only the grid pointer and the dungeon level are
    read here. */
 
+#ifndef __clang__
 extern int rand(void);
+#endif
+#ifndef __clang__
 extern int position_in_bounds(int row, int column);
+#endif
+#ifndef __clang__
 extern int reset_square();
+#endif
+#ifndef __clang__
 extern int set_square_kind();
+#endif
 
 /* Blast a circle around a point (MAJIK+0x08063; the shims'
    blast_wide_circle, the mapall TU's carve_circular_room). The reach is

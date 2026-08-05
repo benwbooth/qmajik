@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "poolmem.h"
 /* Creature-record release path recovered from MAJIK.EXE. */
 

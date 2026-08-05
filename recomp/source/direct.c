@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 /* Direction index from a row/column delta, recovered from MAJIK.EXE (MAJIK+0x4B4D). */
 

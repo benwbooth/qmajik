@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "maptypes.h"
 #include "gstate.h"
 /* Scrolling map viewport redraw recovered from MAJIK.EXE (REDRAW_VIEW, MAJIK+0x59E6). */

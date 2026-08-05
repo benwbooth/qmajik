@@ -1,3 +1,4 @@
+#include "qapi.h"
 /* Count the records in a far linked list. */
 
 /*

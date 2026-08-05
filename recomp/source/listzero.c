@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 /* Clear the three per-square record-list lookup tables. */
 

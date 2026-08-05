@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "poolmem.h"
 /* Slot-bundle and item-chain release recovered from MAJIK.EXE. */
 

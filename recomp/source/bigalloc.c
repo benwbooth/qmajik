@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "poolmem.h"
 /* Paired creature/stats record allocator recovered from MAJIK.EXE. */
 

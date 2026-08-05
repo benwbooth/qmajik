@@ -1,22 +1,47 @@
+#include "qapi.h"
 #include "qconst.h"
 #include "poolmem.h"
 /* Record-pool allocation, release, and reclaim translation unit (C337F),
    recovered from MAJIK.EXE.  This block owns the pool allocators, the
    release paths, and the reclaim sweeps (nd014 segment, catalog 2). */
 
+#ifndef __clang__
 extern void far *allocate_from_pool();
+#endif
+#ifndef __clang__
 extern int report_cell_group_failure();
+#endif
+#ifndef __clang__
 extern int release_pointer_bundle();
+#endif
+#ifndef __clang__
 extern int release_item_chain();
+#endif
+#ifndef __clang__
 extern int free_record_chain();
+#endif
+#ifndef __clang__
 extern int unlink_node_from_tail_order(qmajik_link_node far * far *head,
                                        qmajik_link_node far *record);
+#endif
+#ifndef __clang__
 extern int recycle_event();
+#endif
+#ifndef __clang__
 extern int collect_party();
+#endif
+#ifndef __clang__
 extern int gather_square_records();
+#endif
+#ifndef __clang__
 extern int reclaim_freed_records();
+#endif
+#ifndef __clang__
 extern int reclaim_released_items();
+#endif
+#ifndef __clang__
 extern int reclaim_released_creatures();
+#endif
 
 extern char health_mortally_injured_message[];
 extern char health_slightly_hurt_message[];

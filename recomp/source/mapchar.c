@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Blanked screen-cell glyph reconstruction recovered from MAJIK.EXE. */
 
@@ -23,13 +24,23 @@ extern unsigned char video_class;
    sits the inner colour word (0x522DB) walls are drawn in. */
 #define mapchar_inner_colour \
     (*(int far *)(&video_class + 42U))
+#ifndef __clang__
 extern int map_cell_glyph();
+#endif
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
+#ifndef __clang__
 extern int mapchar_special_cell(int row, int column);
 #endif
+#endif
+#ifndef __clang__
 extern int position_is_in_view();
+#endif
+#ifndef __clang__
 extern int moveto();
+#endif
+#ifndef __clang__
 extern int draw_game_text();
+#endif
 /* The square's pixel steps across (0x522CB) and down (0x522E3). */
 #define mapchar_step_across \
     (*(unsigned int far *)(&video_class + 26U))

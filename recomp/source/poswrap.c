@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 #include "effects.h"
 #include "gstate.h"
@@ -14,8 +15,12 @@ extern qmajik_action_definition master_variant_table[];
 #define QMAJIK_TYPE_BYTES master_variant_table
 #endif
 #endif
+#ifndef __clang__
 extern int apply_bounded_area();
+#endif
+#ifndef __clang__
 extern int spread_map_effect();
+#endif
 
 /* A far source pointer occupies two argument words in Turbo C.  These
    wrappers deliberately pass those words separately; cast away the host

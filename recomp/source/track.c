@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Shopkeeper customer tracking recovered from MAJIK.EXE. */
 
@@ -16,9 +17,13 @@ enum shopkeeper_tracking_rule {
 #define repair_tracking_actor(actor)                                  \
     clear_node_marks((struct node_groups far *)(actor))
 #else
+#ifndef __clang__
 extern void repair_tracking_actor(qmajik_actor far *actor);
 #endif
+#endif
+#ifndef __clang__
 extern int __abs__(int operand);
+#endif
 extern char far shared_message_buffer[];
 #define tracking_message_buffer shared_message_buffer
 

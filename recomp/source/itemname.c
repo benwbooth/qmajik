@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x0D5F5 (1D01:05E5).

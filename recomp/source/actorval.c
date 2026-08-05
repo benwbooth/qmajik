@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Actor-appraisal command. Recovered from MAJIK.EXE. */
 /* Uppercase-W actor appraisal action recovered from MAJIK.EXE. */
@@ -13,17 +14,29 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
 #ifndef QMAJIK_MOVE_TRANSLATION_UNIT
+#ifndef __clang__
 extern int pick_map_target(qmajik_actor far *actor,
                            unsigned int far *row,
                            unsigned int far *column);
 #endif
+#endif
+#ifndef __clang__
 extern int find_visible_actor(int start_row, int start_column,
                               int target_row, int target_column);
+#endif
+#ifndef __clang__
 extern int actor_weight(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int total_actor_effect(qmajik_actor far *actor,
                               int tag, int base);
+#endif
+#ifndef __clang__
 extern int sprintf(char far *destination, char far *format, ...);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
 
 #ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define action_wu_no_monster ((char near *)&item_command_data + 785)

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Charged wand flare and explosion handling recovered from MAJIK.EXE. */
 

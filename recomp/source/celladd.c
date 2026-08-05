@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Square record-list and floor-list attachment recovered from MAJIK.EXE. */
 

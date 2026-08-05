@@ -1,8 +1,13 @@
+#include "qapi.h"
 #include "items.h"
 /* Linked object-record cloning recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern qmajik_item far *allocate_item_record(void);
+#endif
+#ifndef __clang__
 extern qmajik_pool_record far *allocate_pool_record(void);
+#endif
 
 /* Duplicate an item record and its whole effect chain. Every item field
    is copied; the copied effects are prepended one by one, so the clone's

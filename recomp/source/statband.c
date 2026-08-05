@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Classify a creature's intelligence shortfall against its quarry. */
 

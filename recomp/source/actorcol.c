@@ -1,14 +1,31 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Creature-on-creature mid-flight collision recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int run_tag_holder();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int set_record_state();
+#endif
+#ifndef __clang__
 extern void far * find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern void far * destroy_actor();
+#endif
+#ifndef __clang__
 extern int draw_hit_points();
+#endif
 
 static char monster_hits_player[] = "a monster flys into you";
 static char spellcast_interrupted[] = "the spellcast is interrupted";

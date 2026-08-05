@@ -1,10 +1,15 @@
+#include "qapi.h"
 #include "actors.h"
 /* Kind-matched effect total over creature and equipment recovered from MAJIK.EXE. */
 
 #ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
+#ifndef __clang__
 extern void far * find_record_by_kind();
+#endif
 #else
+#ifndef __clang__
 extern void far * find_record_by_kind();
+#endif
 #endif
 
 /* Sum the magnitudes of every kind-matched effect on the creature itself

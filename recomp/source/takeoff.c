@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 #include "gstate.h"
 #include "menus.h"
@@ -21,21 +22,49 @@ extern unsigned char menu_display_data;
     QMAJIK_MENU_ACTION_BLOCKED_NEAR(menu_display_data)
 #define action_nothing_selected_message \
     QMAJIK_MENU_NOTHING_SELECTED_NEAR(menu_display_data)
+#ifndef __clang__
 extern int clear_screen_entries(void);
+#endif
+#ifndef __clang__
 extern int draw_actor_inventory();
+#endif
+#ifndef __clang__
 extern void far *select_menu_list_record();
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *text);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int show_cursed_item_message(int item_context,
                                     int removal_mode);
+#endif
+#ifndef __clang__
 extern int run_tag_items();
+#endif
+#ifndef __clang__
 extern int any_effect_handles();
+#endif
+#ifndef __clang__
 extern int insert_inventory_chain();
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name();
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define takeoff_prompt ((char near *)&menu_display_data + 5951)

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "effects.h"
 #include "gstate.h"
 /* Linked effect-handler dispatch recovered from MAJIK.EXE. */
@@ -27,9 +28,15 @@ qmajik_action_definition kind_descriptors[1];
 kind_handler kind_handlers[1];
 #endif
 #endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect mode);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Dispatch a record to its variant's handler (+0x0d of the 33-byte

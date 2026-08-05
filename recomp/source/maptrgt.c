@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "display.h"
 /* Group-teleport map targeting recovered from MAJIK.EXE. */
@@ -8,7 +9,9 @@
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 /* Linker anchor for the byte-addressed display-runtime block. */
 extern unsigned char video_class;
+#ifndef __clang__
 extern void detach_party_for_transit(void);
+#endif
 
 static char choose_target_message[] = "teleport group to where?";
 static char invalid_target_message[] = "sorry...";

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Three-cycle map-cell blink recovered from MAJIK.EXE. */
 
@@ -11,11 +12,21 @@ extern unsigned char video_class;
     (*(int far *)(&video_class + 40U))
 #define blink_cell_height \
     (*(unsigned int far *)(&video_class + 50U))
+#ifndef __clang__
 extern int can_see_coordinate();
+#endif
+#ifndef __clang__
 extern int position_is_in_view(int row, int column);
+#endif
+#ifndef __clang__
 extern void putimage();
+#endif
+#ifndef __clang__
 extern void moveto(int x, int y);
+#endif
+#ifndef __clang__
 extern void draw_game_text(int mode, char far *character);
+#endif
 
 /* Flash `character` over the map square three times when the hero can see
    it and it is inside the view, repainting the saved square image and the

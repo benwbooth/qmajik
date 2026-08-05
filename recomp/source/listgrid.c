@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Square record-list unlink (no release) recovered from MAJIK.EXE. */
 

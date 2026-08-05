@@ -1,7 +1,12 @@
+#include "qapi.h"
 /* Even-aligned 4 KiB pool allocator recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern void far *farmalloc(unsigned long bytes);
+#endif
+#ifndef __clang__
 extern int report_cell_group_failure(char far *text);
+#endif
 
 enum pool_allocation_rule {
     POOL_ALLOCATION_BLOCK_BYTES = 4096

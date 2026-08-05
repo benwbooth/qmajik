@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Definition-table entry counts recovered from MAJIK.EXE. */
 #ifndef QMAJIK_OMIT_TEXT_COUNT

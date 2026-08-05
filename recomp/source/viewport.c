@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Map-view snapshot before a menu page, recovered from MAJIK.EXE. */
 

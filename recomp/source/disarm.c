@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "menus.h"
 /* Adjacent-trap disarming command. Recovered from MAJIK.EXE. */
@@ -17,26 +18,50 @@ extern char far *action_blocked_message;
 extern unsigned char far menu_display_data;
 #define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern void far *find_record_by_kind(void far *records, int kind);
+#endif
+#ifndef __clang__
 extern int choose_actor_direction(qmajik_actor far *actor);
 #endif
+#endif
+#ifndef __clang__
 extern int clear_screen_entries(void);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern int add_text_list_entry(void far *object, char far *suffix);
+#endif
+#ifndef __clang__
 extern void far *select_menu_list_record(char far *prompt, int silent);
 #endif
+#endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect effect);
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern int total_actor_effect(void far *actor, int requested_tag,
                               int base_value);
 #endif
+#endif
+#ifndef __clang__
 extern int detach_and_free_object_run(void far *owner, void far *record);
+#endif
 #ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
+#ifndef __clang__
 extern int any_effect_handles(void far *records, int kind, void far *owner);
+#endif
+#ifndef __clang__
 extern int pace_after_effects(void far *actor);
+#endif
 #endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER

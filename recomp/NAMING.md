@@ -237,6 +237,16 @@ and pointer slots use stable `serialized_bytes_NNNN` and
 Those ordinals are evidence labels, not placeholders in executable code; do
 not invent per-byte enum meanings merely to remove numeric data values.
 
+### Function declarations and editor navigation
+
+Game functions have one analysis-visible declaration in the subsystem headers
+included by `qapi.h`; see `FUNCTION-API.md`.  Do not add an unguarded function
+declaration to a C fragment.  A caller-local declaration is permitted only
+inside `#ifndef __clang__` when it preserves a demonstrated Turbo C calling
+sequence that an ANSI prototype would change.  Such declarations are excluded
+from Clang and VS Code, recorded in `function-api-abi.json`, and checked by
+`tools/audit_function_api.py`.
+
 Placeholder policy
 ------------------
 

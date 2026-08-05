@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Hunger-state progression recovered from MAJIK.EXE. */
 
@@ -18,14 +19,28 @@ enum hunger_rule {
 
 /* The hero far pointer at DGROUP+0x143 (0x4_06B3). */
 #define fungus_hero shared_game_state.hero
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int destroy_actor();
+#endif
+#ifndef __clang__
 extern void blink_map_position(unsigned char glyph, int row, int column);
+#endif
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern void release_bound_actor(qmajik_actor far *actor,
                                 void far *record);
+#endif
+#ifndef __clang__
 extern void far *prepend_effect_record();
+#endif
 
 /* Hunger messages for the player and for a tame monster; the fungus_
    prefix is historical (see hunger_progression_turn). */

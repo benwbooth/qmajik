@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "legacyio.h"
 /* Special map-object activation recovered from MAJIK.EXE. */
@@ -34,16 +35,28 @@ extern char far shared_message_buffer[];
     (*(struct special_kind_entry far *)(&item_definition_data + 16193U))
 #define second_special_kind \
     (*(struct special_kind_entry far *)(&item_definition_data + 16204U))
+#ifndef __clang__
 extern void far *make_record();
+#endif
+#ifndef __clang__
 extern void create_actor_attachment(special_actor far *actor,
                                     int selector);
+#endif
+#ifndef __clang__
 extern void apply_poison(special_actor far *actor,
                          generated_effect far *effect);
+#endif
+#ifndef __clang__
 extern void cure_poison(special_actor far *actor,
                         generated_effect far *effect);
+#endif
+#ifndef __clang__
 extern void execute_cell_position_callbacks(
     int row, int column, generated_effect far *effect);
+#endif
+#ifndef __clang__
 extern char far *format_item_display_name();
+#endif
 #define special_message_buffer shared_message_buffer
 
 static char insufficient_message[] = "Woweee!";

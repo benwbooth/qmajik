@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Random charm escape recovered from MAJIK.EXE. */
 
@@ -5,11 +6,21 @@ enum charm_escape_rule {
     CHARM_ESCAPE_ROLL_FACES = 20,
     CHARM_ESCAPE_ROLL_UNDER = 2
 };
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern int set_record_state();
+#endif
+#ifndef __clang__
 extern int object_attempt_step();
+#endif
+#ifndef __clang__
 extern int update_actor_rest();
+#endif
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 static char charmed_text[] = "you are still charmed";

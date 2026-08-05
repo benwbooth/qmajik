@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 /* Fixed-width text padding and the shared far-buffer allocator. */
 
@@ -8,8 +9,12 @@ void far *shared_far_buffer_cursor;
 int shared_far_buffer_ready;
 #endif
 
+#ifndef __clang__
 extern void far * far farmalloc(unsigned long bytes);
+#endif
+#ifndef __clang__
 extern int far report_cell_group_failure(char far *name);
+#endif
 
 /* Pad the string with spaces through one complete display line. */
 int pad_line_to_forty(char far *text)

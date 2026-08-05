@@ -1,13 +1,20 @@
+#include "qapi.h"
 #include "actors.h"
 /* Choose a walkable direction away from a target (MAJIK+0x4BE1). */
 
 #ifndef QMAJIK_DIRECTION_TRANSLATION_UNIT
 extern int direction_columns[QMAJIK_DIRECTION_TABLE_ENTRIES];
 extern int direction_rows[QMAJIK_DIRECTION_TABLE_ENTRIES];
+#ifndef __clang__
 extern int far direction_from_delta(int row_delta, int column_delta);
 #endif
+#endif
+#ifndef __clang__
 extern int far cell_accepts_object();
+#endif
+#ifndef __clang__
 extern int far rand(void);
+#endif
 
 /* Picks the direction pointing from the target toward the actor (that
    is, directly away from the target). While the square one step that

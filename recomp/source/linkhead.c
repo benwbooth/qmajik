@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 #include "gstate.h"
 /* Head-aware unlink object split from the recovered list-helper catch-all. */

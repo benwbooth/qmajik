@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
 /* Definition-scaled record splitting recovered from MAJIK.EXE. */

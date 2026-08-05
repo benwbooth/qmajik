@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 #include "gstate.h"
 /* Melee-hit damage, weapon wear, armour, and defender reactions,
@@ -68,38 +69,82 @@ char far *melee_health_messages[] = {
 };
 #endif
 
+#ifndef __clang__
 extern int total_actor_effect(qmajik_actor far *actor,
                                int kind, int seed);
+#endif
+#ifndef __clang__
 extern melee_effect far *find_record_by_kind(
     melee_effect far *effects, int kind);
+#endif
+#ifndef __clang__
 extern melee_effect far *find_record_by_tag(
     melee_effect far *effects, int tag);
+#endif
+#ifndef __clang__
 extern void play_sound_effect(qmajik_sound_effect sound);
+#endif
+#ifndef __clang__
 extern void write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int remove_actor_record();
+#endif
+#ifndef __clang__
 extern int roll_dice_total(int base, int count, int sides);
+#endif
+#ifndef __clang__
 extern void any_effect_handles(melee_effect far *effects,
                                  int tag,
                                  qmajik_actor far *target);
+#endif
+#ifndef __clang__
 extern int apply_material_reaction(qmajik_actor far *target,
                                 qmajik_item far *item, int damage);
+#endif
+#ifndef __clang__
 extern int resolve_actor_attack(qmajik_actor far *attacker,
                                   qmajik_actor far *defender);
+#endif
+#ifndef __clang__
 extern int intercept_damage_with_shield(qmajik_actor far *actor, int damage);
+#endif
+#ifndef __clang__
 extern void sprintf(char far *destination,
                                  char far *format, ...);
+#endif
+#ifndef __clang__
 extern void strcpy(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern void strcat(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
+#endif
+#ifndef __clang__
 extern void visible_actor_reaction(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int random_below(int maximum);
+#endif
+#ifndef __clang__
 extern void create_actor_position_record(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern void destroy_actor(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern void detach_and_free_effect(qmajik_actor far *actor,
                                 melee_effect far *record);
+#endif
+#ifndef __clang__
 extern void set_record_state(qmajik_actor far *actor, int state);
+#endif
 
 /* Resolve a landed melee hit.  Damage builds from the strength total
    (the amount over 18, halved) and the damage total, plus each wielding

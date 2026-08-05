@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "invoke.h"
 /* Item or innate-ability invocation command. Recovered from MAJIK.EXE. */
 
@@ -8,14 +9,28 @@ extern unsigned char far menu_display_data;
     QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 #define menu_list_count \
     QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern unsigned int read_key_code(void);
+#endif
+#ifndef __clang__
 extern int clear_screen_entries(void);
+#endif
+#ifndef __clang__
 extern int add_text_list_entry(void far *object, char far *suffix);
+#endif
+#ifndef __clang__
 extern qmajik_pool_record far *select_ability_from_menu(char far *prompt,
                                                         int silent);
+#endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect mode);
+#endif
+#ifndef __clang__
 extern int pace_after_effects(qmajik_actor far *actor);
+#endif
 
 #ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define invoke_confused ((char near *)&item_command_data + 1027)

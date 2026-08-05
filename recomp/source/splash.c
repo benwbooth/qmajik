@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 /* Splash-screen artwork dispatcher recovered from MAJIK.EXE. */
 
@@ -68,13 +69,25 @@ int splash_graphics_ready;
 int splash_display_type;
 #endif
 
+#ifndef __clang__
 extern char far *getdrivername(void);
+#endif
+#ifndef __clang__
 extern int text_different(char far *left, char far *right);
+#endif
+#ifndef __clang__
 extern int getgraphmode(void);
+#endif
+#ifndef __clang__
 extern int draw_layered_viewport_border(void);
+#endif
 /* This historical call shape is the ABI-compatible picture-loader entry. */
+#ifndef __clang__
 extern int load_reaction_resource();
+#endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect effect);
+#endif
 
 char splash_hercules[] = "HERC";
 char splash_dragon_left[] = "drag1";

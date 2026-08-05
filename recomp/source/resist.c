@@ -1,10 +1,17 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Accumulated effect-resistance check recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern qmajik_effect_record far *find_record_by_tag(
     qmajik_effect_record far *record, int kind);
+#endif
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern int total_actor_effect();
+#endif
 
 /* Roll d100 against the actor's spell resistance: the sum of every
    effect tagged 0x412 (protection) or 0x40e, plus its 0x41b effect

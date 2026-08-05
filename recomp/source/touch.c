@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "effects.h"
 #include "gstate.h"
 /* Actor touch-action setup recovered from MAJIK.EXE. */
@@ -10,11 +11,21 @@
 #else
 qmajik_action_definition target_kinds[1];
 #endif
+#ifndef __clang__
 extern int resolve_record_position();
+#endif
+#ifndef __clang__
 extern int total_actor_effect();
+#endif
+#ifndef __clang__
 extern int pace_after_effects();
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int trace_grid_effect();
+#endif
 
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
 #define aborted_message ((char near *)9713)

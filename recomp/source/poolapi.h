@@ -1,0 +1,26 @@
+#ifndef QMAJIK_POOLAPI_H
+#define QMAJIK_POOLAPI_H
+
+#include "apitypes.h"
+
+/* Canonical C89 declarations for pool allocation and intrusive lists. */
+int free_record_chain();
+int melee_apply_hit_damage();
+int rebuild_related_references(void);
+int reclaim_freed_records();
+int reclaim_released_creatures();
+int reclaim_released_items();
+int release_creature_record(qmajik_actor far *record);
+int release_item_chain();
+int release_pointer_bundle();
+int remove_stale_holders(qmajik_holder_record far * far *head);
+int unlink_node_from_tail_order();
+qmajik_actor far *allocate_creature_record(void);
+qmajik_effect_record far * allocate_pool_record();
+qmajik_holder_record far * take_holder_of_creature();
+qmajik_holder_record far * take_holder_of_item();
+qmajik_holder_record far * take_holder_of_record();
+qmajik_item far *allocate_item_record(void);
+void far * far * allocate_equipment_slots();
+
+#endif

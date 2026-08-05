@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Party carry-over between levels recovered from MAJIK.EXE. */
 
@@ -16,10 +17,18 @@ source_node far *second_source_head;
 /* Head of the live-creature chain (0x4_06AF, catalog 11). */
 #define creature_chain_head \
     (*(char far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
+#ifndef __clang__
 extern void detach_actor_from_cell(void far *record);
+#endif
+#ifndef __clang__
 extern int gather_square_records();
+#endif
+#ifndef __clang__
 extern void place_cell_payload();
+#endif
+#ifndef __clang__
 extern int place_near_actor();
+#endif
 
 /* The historical calls pass far pointers as the offset/segment words used by
    the K&R callees.  A host pointer is one argument, so hide the included

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "items.h"
 #include "effects.h"
 /* Definition-driven potion effect adjustment recovered from MAJIK.EXE. */

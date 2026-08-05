@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Flying-status transitions recovered from MAJIK.EXE. */
 
@@ -5,7 +6,9 @@ enum flying_transition_rule {
     QMAJIK_FLYING_CHECK_FACES = 20,
     QMAJIK_FLYING_REMAINS_UNDER = 16
 };
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
 
 static char takeoff_message[] = "it takes off flying!";
 static char landing_message[] = "it lands!";

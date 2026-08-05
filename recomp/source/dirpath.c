@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Directional terrain-path selection recovered from MAJIK.EXE. */
 
@@ -14,15 +15,23 @@ extern unsigned char floor_list_table;
     (*(qmajik_pool_record far * far * near *)&floor_list_table)
 #define dirpath_actor_groups \
     (*(void far * far * near *)(&floor_list_table + 4U))
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
 #ifdef QMAJIK_PATH_TRANSLATION_UNIT
 #define classify_direction_terrain count_adjacent_kind_two
 #define direction_position_is_valid has_four_kind_transitions
 #define direction_path_flag has_two_open_directions
 #else
+#ifndef __clang__
 extern int classify_direction_terrain(int row, int column);
+#endif
+#ifndef __clang__
 extern int direction_position_is_valid(int row, int column);
+#endif
+#ifndef __clang__
 extern int direction_path_flag();
+#endif
 #endif
 
 #ifdef QMAJIK_TYPEDATA_EXTERNAL

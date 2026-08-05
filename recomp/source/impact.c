@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Explosive impact damage and shield-scaled throw recovered from MAJIK.EXE. */
 
@@ -31,23 +32,53 @@ typedef int impact_mitigation_percent;
 /* The hero far pointer at game-state +0x143 (flat 0x406B3). */
 #define impact_hero shared_game_state.hero
 #ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
+#ifndef __clang__
 extern int calculate_impact_mitigation(qmajik_actor far *actor,
                                        int kind);
 #endif
+#endif
+#ifndef __clang__
 extern int strcpy();
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
+#ifndef __clang__
 extern int play_sound_effect();
+#endif
+#ifndef __clang__
 extern int write_message_line();
+#endif
+#ifndef __clang__
 extern char far * describe_related_owner();
+#endif
+#ifndef __clang__
 extern int random_below();
+#endif
+#ifndef __clang__
 extern long find_visible_actor();
+#endif
+#ifndef __clang__
 extern void far * destroy_actor();
+#endif
+#ifndef __clang__
 extern void far * prepend_effect_record();
+#endif
+#ifndef __clang__
 extern int offset_position();
+#endif
+#ifndef __clang__
 extern void far * make_record();
+#endif
+#ifndef __clang__
 extern int insert_node_after();
+#endif
+#ifndef __clang__
 extern int move_actor_along_line();
+#endif
+#ifndef __clang__
 extern int set_record_state();
+#endif
 extern char far shared_message_buffer[];
 #define impact_message_buffer shared_message_buffer
 

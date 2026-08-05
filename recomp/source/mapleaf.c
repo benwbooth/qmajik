@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Terrain-screen and map-grid leaf routines recovered from MAJIK.EXE. */
 #ifndef QMAJIK_MAPLEAF_COMMON

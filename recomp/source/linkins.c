@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 /* Node insertion object split from the recovered list-helper catch-all. */
 

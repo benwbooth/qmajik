@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Grid-neighbourhood counts and the noticing roll recovered from MAJIK.EXE. */
 

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Directional adjacent-terrain test recovered from MAJIK.EXE. */
 

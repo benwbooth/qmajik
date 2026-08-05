@@ -1,8 +1,11 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "legacyio.h"
 /* Tamed-follower pursuit and standoff-keeping recovered from MAJIK.EXE. */
 
+#ifndef __clang__
 extern int __abs__(int operand);
+#endif
 
 /* The kind-0x58 standing order (see tame.c): handler 0x94 attacks or
    follows, 0x95 walks to a square; its magnitude holds the standoff
@@ -10,21 +13,33 @@ extern int __abs__(int operand);
 typedef qmajik_effect_record chase_order;
 
 /* Grid entry (catalog 9): word indexes into the list tables. */
+#ifndef __clang__
 extern int object_ai_turn();
+#endif
 #ifdef QMAJIK_FREE_ACTOR_TRANSLATION_UNIT
 #define release_strayed_follower(actor, order)                              \
     release_bound_actor((struct actor_record far *)(actor),             \
                         (struct effect_record far *)(order))
 #else
+#ifndef __clang__
 extern void release_strayed_follower(qmajik_actor far *actor,
                                   chase_order far *order);
 #endif
+#endif
+#ifndef __clang__
 extern long find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
+#endif
+#ifndef __clang__
 extern char far *describe_related_owner(qmajik_actor far *actor);
+#endif
+#ifndef __clang__
 extern int refresh_actor_view_edges();
+#endif
+#ifndef __clang__
 extern int direction_from_delta(int row_difference,
                                 int column_difference);
+#endif
 
 #define current_actor \
     (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))

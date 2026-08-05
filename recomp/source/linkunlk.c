@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 /* Plain unlink object split from the recovered list-helper catch-all. */
 

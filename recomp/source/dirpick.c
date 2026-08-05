@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Actor direction selection recovered from MAJIK.EXE. */
 
@@ -9,11 +10,21 @@
 #define viewport_row (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
 #define viewport_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
 
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int direction_from_delta(int row_delta, int column_delta);
+#endif
+#ifndef __clang__
 extern void gotoxy(int row, int column);
+#endif
+#ifndef __clang__
 extern int read_key_code(void);
+#endif
 
 #ifdef QMAJIK_COMMAND_DATA_OWNER
 #define direction_cancel_message ((char near *)&command_message_data + 370)

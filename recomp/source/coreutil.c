@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "records.h"
 /* Small game-owned leaf routines recovered directly from MAJIK.EXE. */
@@ -186,7 +187,9 @@ int clear_other_flags(qmajik_actor far *record, unsigned char mask)
 }
 #endif
 
+#ifndef __clang__
 extern int random_below();
+#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
@@ -207,9 +210,15 @@ int roll_dice_total(int base, int rolls, int sides)
 #endif
 #endif
 
+#ifndef __clang__
 extern void sound(qmajik_speaker_frequency frequency);
+#endif
+#ifndef __clang__
 extern void delay(qmajik_tone_delay milliseconds);
+#endif
+#ifndef __clang__
 extern void nosound(void);
+#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_DISPLAY
 /* Sweep the speaker from one frequency toward another in fixed steps. */
@@ -260,7 +269,9 @@ int randomize_text(char far *text)
 #endif
 #endif
 
+#ifndef __clang__
 extern void unlink_and_recycle_record(int row, int column);
+#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY

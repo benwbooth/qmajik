@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "qconst.h"
 /* Title/information screen recovered from MAJIK.EXE. */
 
@@ -14,18 +15,32 @@ int title_text_color;
 int title_line_height;
 #endif
 
+#ifndef __clang__
 extern void cleardevice(void);
+#endif
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 #define draw_title_art draw_layered_viewport_border
 #define draw_title_text draw_game_text
 #else
+#ifndef __clang__
 extern void draw_title_art(void);
+#endif
+#ifndef __clang__
 extern void draw_title_text(int color, char far *text);
 #endif
+#endif
+#ifndef __clang__
 extern void moveto(int x, int y);
+#endif
+#ifndef __clang__
 extern int bioskey(int mode);
+#endif
+#ifndef __clang__
 extern int play_sound_effect(qmajik_sound_effect event);
+#endif
+#ifndef __clang__
 extern unsigned int read_key_code(void);
+#endif
 
 static char video_mode_line[] = "VGA STD 640x480";
 static char alternate_mode_line[] = "CGA AND EGA HI ONLY";

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Held-item selection and potion application recovered from MAJIK.EXE. */
 

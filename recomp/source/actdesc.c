@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Actor/object description construction recovered from MAJIK.EXE. */
 
@@ -19,13 +20,27 @@ struct name_entry {
     unsigned char rank;
 };
 
+#ifndef __clang__
 extern void far *find_record_by_kind();
+#endif
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
+#ifndef __clang__
 extern int detach_and_free_effect();
+#endif
+#ifndef __clang__
 extern char far *strcpy(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern char far *strcat(char far *destination, char far *source);
+#endif
+#ifndef __clang__
 extern int write_message_line(char far *message);
+#endif
+#ifndef __clang__
 extern int randomize_text(char far *message);
+#endif
 extern unsigned char item_definition_data;
 /* Despite its name this is the ACTING creature (+0x135); the hero lives
    in the current_actor macro below (+0x143).  Both names are pinned by

@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Empty-cell item creation and occupant notification recovered from MAJIK.EXE. */
 

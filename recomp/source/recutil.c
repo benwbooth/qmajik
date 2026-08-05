@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Health banding, descriptor-table counts, and item-mark sweeps
    recovered from MAJIK.EXE. */

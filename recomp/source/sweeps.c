@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 #include "poolmem.h"
 /* Unreferenced released-record reclamation recovered from MAJIK.EXE. */

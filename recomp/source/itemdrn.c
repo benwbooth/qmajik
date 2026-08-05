@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Holy/unholy aura vitality drain recovered from MAJIK.EXE. */
 
@@ -10,8 +11,12 @@ enum qmajik_aura_drain_rule {
 };
 
 extern char far shared_message_buffer[];
+#ifndef __clang__
 extern void far *find_record_by_kind(void far *records, int kind);
+#endif
+#ifndef __clang__
 extern int strcat();
+#endif
 
 char item_drain_prefix[] = "the monster screams in rage at the ";
 char item_drain_first[] = "holyness";

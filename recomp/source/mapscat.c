@@ -1,3 +1,4 @@
+#include "qapi.h"
 /* Structured layout: a lattice of walled buildings, recovered from MAJIK.EXE. */
 
 enum structured_map_rule {
@@ -16,12 +17,24 @@ enum structured_map_rule {
     STRUCTURED_MAP_SQUARE_ROLL_LIMIT = 16
 };
 
+#ifndef __clang__
 extern int wall_the_border(void);
+#endif
+#ifndef __clang__
 extern int normalize_map_state_six(void);
+#endif
+#ifndef __clang__
 extern int random_below(int limit);
+#endif
+#ifndef __clang__
 extern int build_square_map_feature(int row, int column);
+#endif
+#ifndef __clang__
 extern int build_large_map_feature(int row, int column);
+#endif
+#ifndef __clang__
 extern int build_small_map_feature(int row, int column);
+#endif
 
 /* Build the structured map (the mapall TU's build_structured_map): wall
    the border, then walk a four-by-nine lattice of ten-square blocks.

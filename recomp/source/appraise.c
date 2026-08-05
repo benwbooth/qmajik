@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "actors.h"
 /* Appraise an item from its base value, properties, and seller charisma. */
 

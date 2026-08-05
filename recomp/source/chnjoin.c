@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "records.h"
 /* Splice chains onto a record's effect and contents lists. */
 

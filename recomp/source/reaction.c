@@ -1,3 +1,4 @@
+#include "qapi.h"
 #include "gstate.h"
 /* Material-reaction matching and feedback recovered from MAJIK.EXE. */
 
@@ -14,7 +15,9 @@ struct reaction_requirement {
     int second_kind;
 };
 
+#ifndef __clang__
 extern int random_below(int upper);
+#endif
 extern char far shared_message_buffer[];
 
 #ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
