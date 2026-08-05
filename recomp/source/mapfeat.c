@@ -14,7 +14,7 @@ extern int dig_corridor(int row, int column, int direction,
                              int distance);
 #define direction_links \
     ((struct direction_link far *)(QMAJIK_GAME_DATA_BASE + 56U))
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 extern int drop_hoard();
 
 /* Dig four corridors out of a point at right angles and drop a hoard

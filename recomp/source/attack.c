@@ -1,13 +1,14 @@
+#include "items.h"
 #include "gstate.h"
 /* Actor-to-actor attack resolution recovered from MAJIK.EXE. */
 
 /* 28-byte stats block view (catalog 4); the status panel pairs base
    stat +0x07 with effect 0x41e (dexterity) and +0x0c with 0x408 (to hit). */
 struct attack_stats {
-    unsigned char stat_copy[6];         /* +0x00: working copies */
+    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];
     unsigned char strength_base;        /* +0x06 */
     unsigned char dexterity_base;       /* +0x07 */
-    unsigned char other_bases[4];       /* +0x08..+0x0b: remaining base stats */
+    unsigned char other_bases[QMAJIK_REMAINING_BASE_STAT_COUNT];
     unsigned char to_hit;               /* +0x0c: the to-hit seed */
 };
 
@@ -28,7 +29,7 @@ struct attack_item {
 };
 
 /* The first two of the sixteen equipment slots; the captions at
-   nd005+0x12da name them right hand and left hand. */
+   menu_display_data+0x12da name them right hand and left hand. */
 struct attack_equipment {
     struct attack_item far *right_hand;
     struct attack_item far *left_hand;
@@ -44,7 +45,7 @@ struct attack_actor {
     struct attack_stats far *stats;     /* +0x14 */
     void far *pack;                     /* +0x18 */
     struct attack_equipment far *equipment;     /* +0x1c: equipment-slot pointers */
-    char spare_bytes[4];                /* +0x20: cleared on reuse; no reader */
+    unsigned char allocator_cleared_bytes[QMAJIK_ALLOCATOR_CLEARED_BYTES];
     int action_count;                   /* +0x24: turn credit */
     unsigned char variant;              /* +0x26 */
     unsigned char kind_index;           /* +0x27 */
@@ -61,42 +62,24 @@ struct attack_actor {
 
 /* 33-byte variant descriptor (catalog 7): the dice words and the flag
    word (bit 0x100 = the weapon carries to-hit dice). */
-struct attack_descriptor {
-    char name[4];                       /* +0x00: far pointer to the display name */
-    int dice_count;                     /* +0x04 */
-    int dice_faces;                     /* +0x06 */
-    int dice_base;                      /* +0x08 */
-    char undecoded[8];                  /* +0x0a */
-    unsigned char rank;                 /* +0x12 */
-    unsigned char grade;                /* +0x13 */
-    unsigned char appearance;           /* +0x14 */
-    char effect_pointers[8];            /* +0x15: enchantment and property pointers */
-    unsigned int categories;            /* +0x1d */
-    unsigned int flags;                 /* +0x1f: 0x100 = to-hit dice apply */
-};
-
 /* Eleven-byte kind entry from a class table (catalog 7). */
-struct attack_subtype {
-    char undecoded[5];
-    struct attack_descriptor far *descriptors; /* +0x05 */
-    char rank_flags[2];                 /* +0x09 */
-};
-
 /* Effect record view; only the magnitude is read. */
 struct attack_effect {
-    char record_head[0x12];
+    char record_header[QMAJIK_EFFECT_MAGNITUDE_OFFSET];
     int magnitude;                      /* +0x12 */
 };
 
-extern unsigned char nd003a;
+extern unsigned char item_definition_data;
 #define attack_groups \
-    ((struct attack_subtype far * far *)(&nd003a + 16765U))
+    ((qmajik_item_kind far * far *)(&item_definition_data + \
+        QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #define hero \
-    (*(struct attack_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+    (*(struct attack_actor far * far *)(QMAJIK_GAME_DATA_BASE + \
+        QMAJIK_HERO_POINTER_OFFSET))
 extern char far shared_message_buffer[];
 #define attack_message_buffer shared_message_buffer
 
-extern int roll_dice_total(int first, int second, int third);
+extern int roll_dice_total(int base, int dice_count, int dice_faces);
 extern int find_visible_actor(int first_row, int first_column,
                               int second_row, int second_column);
 extern int random_below(int upper);
@@ -126,33 +109,36 @@ char attack_message_end[] = "!";
 int resolve_actor_attack(struct attack_actor far *attacker,
                          struct attack_actor far *target)
 {
-    struct attack_descriptor far *descriptor;
-    struct attack_descriptor far *descriptors;
+    qmajik_item_variant far *descriptor;
+    qmajik_item_variant far *descriptors;
     struct attack_item far *item;
     struct attack_effect far *effect;
-    int result;
+    int attack_hit;
     register int chance;
-    register int value;
+    register int effective_dexterity;
 
-    play_sound_effect(4);
+    play_sound_effect(QMAJIK_SOUND_HISS_HIGH_RANDOM);
 
-    if (find_record_by_kind(target->effects, 0x4b) != 0 ||
-        find_record_by_kind(target->effects, 0x4a) != 0) {
-        chance = 91;
+    if (find_record_by_kind(
+            target->effects, QMAJIK_EFFECT_HELPLESS_PRIMARY) != 0 ||
+        find_record_by_kind(
+            target->effects, QMAJIK_EFFECT_HELPLESS_SECONDARY) != 0) {
+        chance = QMAJIK_HELPLESS_TARGET_HIT_CHANCE;
     } else {
-        chance = total_actor_effect(attacker, 0x408,
+        chance = total_actor_effect(attacker, QMAJIK_TAG_TO_HIT_BONUS,
                                     attacker->stats->to_hit);
 
         if (attacker->equipment != 0) {
             if (attacker->equipment->right_hand != 0) {
                 item = attacker->equipment->right_hand;
                 descriptors =
-                    (attack_groups[item->item_class] + item->kind)->descriptors;
+                    (attack_groups[item->item_class] + item->kind)->variants;
                 descriptor = descriptors + item->variant;
-                if ((descriptor->flags & 0x100) != 0)
+                if ((descriptor->flags &
+                     QMAJIK_DESCRIPTOR_HAS_DAMAGE_DICE) != 0)
                     chance += roll_dice_total(
-                        descriptor->dice_base, descriptor->dice_count,
-                        descriptor->dice_faces);
+                        descriptor->primary_dice_base, descriptor->primary_dice_count,
+                        descriptor->primary_dice_faces);
             }
 
             if (attacker->equipment->left_hand != 0 &&
@@ -160,44 +146,54 @@ int resolve_actor_attack(struct attack_actor far *attacker,
                     attacker->equipment->right_hand) {
                 item = attacker->equipment->left_hand;
                 descriptors =
-                    (attack_groups[item->item_class] + item->kind)->descriptors;
+                    (attack_groups[item->item_class] + item->kind)->variants;
                 descriptor = descriptors + item->variant;
-                if ((descriptor->flags & 0x100) != 0)
+                if ((descriptor->flags &
+                     QMAJIK_DESCRIPTOR_HAS_DAMAGE_DICE) != 0)
                     chance += roll_dice_total(
-                        descriptor->dice_base, descriptor->dice_count,
-                        descriptor->dice_faces);
+                        descriptor->primary_dice_base, descriptor->primary_dice_count,
+                        descriptor->primary_dice_faces);
             }
         }
 
-        value = total_actor_effect(attacker, 0x41e,
-                                   attacker->stats->dexterity_base);
-        chance += value;
-        value = total_actor_effect(target, 0x41e,
-                                   target->stats->dexterity_base);
-        chance -= value;
-        chance += total_actor_effect(target, 0x411, 0);
+        effective_dexterity = total_actor_effect(
+            attacker, QMAJIK_TAG_DEXTERITY,
+            attacker->stats->dexterity_base);
+        chance += effective_dexterity;
+        effective_dexterity = total_actor_effect(
+            target, QMAJIK_TAG_DEXTERITY,
+            target->stats->dexterity_base);
+        chance -= effective_dexterity;
+        chance += total_actor_effect(
+            target, QMAJIK_TAG_TARGET_TO_HIT_MODIFIER, 0);
 
         if (find_visible_actor(target->row, target->column,
                                attacker->row, attacker->column) == 0)
-            chance += 20;
+            chance += QMAJIK_UNSEEN_ATTACKER_BONUS;
 
-        if ((effect = find_record_by_kind(target->effects, 0x8f)) != 0)
+        if ((effect = find_record_by_kind(
+                 target->effects,
+                 QMAJIK_EFFECT_AIRBORNE_HIT_PENALTY)) != 0)
             chance -= effect->magnitude;
-        if ((target->modes & 0x10) != 0)
-            chance -= 10;
+        if ((target->modes & QMAJIK_CREATURE_FLYING) != 0)
+            chance -= QMAJIK_AIRBORNE_TARGET_PENALTY;
 
-        chance = chance <= 5 ? 6 : chance;
-        chance = chance > 95 ? 95 : chance;
+        chance = chance <= QMAJIK_ATTACK_CHANCE_FLOOR_TEST
+                     ? QMAJIK_ATTACK_CHANCE_MINIMUM
+                     : chance;
+        chance = chance > QMAJIK_ATTACK_CHANCE_MAXIMUM
+                     ? QMAJIK_ATTACK_CHANCE_MAXIMUM
+                     : chance;
     }
 
-    if (random_below(100) < chance)
-        result = 1;
+    if (random_below(QMAJIK_PERCENT_ROLL_FACES) < chance)
+        attack_hit = 1;
     else
-        result = 0;
+        attack_hit = 0;
 
     if (hero == attacker) {
         strcpy(attack_message_buffer, attack_message_start);
-        if (result != 0)
+        if (attack_hit != 0)
             strcat(attack_message_buffer, attack_hit_message);
         else
             strcat(attack_message_buffer, attack_miss_message);
@@ -211,11 +207,14 @@ int resolve_actor_attack(struct attack_actor far *attacker,
         strcat(attack_message_buffer, attack_message_end);
         write_message_line(attack_message_buffer);
 
-        if ((target->state_flags & 2) != 0) {
+        if ((target->state_flags & QMAJIK_CREATURE_ASLEEP) != 0) {
             set_record_state(target, 1);
-            target->action_count += pace_after_effects(target) / 2 + 1;
+            target->action_count +=
+                pace_after_effects(target) /
+                    QMAJIK_SLEEP_RECOVERY_PACE_DIVISOR +
+                1;
         }
     }
     target->quarry = attacker;
-    return result;
+    return attack_hit;
 }

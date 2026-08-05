@@ -1,18 +1,11 @@
 #include "gstate.h"
 /* Randomized terrain path generation recovered from MAJIK.EXE. */
 
-extern int __abs__(int value);
+extern int __abs__(int operand);
 
 /* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
    matters to the path. */
-struct pathgen_cell {
-    int floor_slot;    /* +0x00: indexes the floor list table at 0x40ACA */
-    int creature_slot; /* +0x02: indexes the creature list table at 0x40ACE */
-    int room_slot;     /* +0x04: indexes the record list table at 0x40AD2 */
-    int terrain;       /* +0x06: square kind (2 marked, 3 walled, 6 plain, 8 carved) */
-};
-
-typedef struct pathgen_cell pathgen_row[50];
+typedef struct qmajik_map_cell pathgen_row[QMAJIK_MAP_COLUMNS];
 
 /*
  * Partial view of the game-state block at DGROUP 0x40570 (see
@@ -29,17 +22,18 @@ struct pathgen_shared_state {
     int row_steps[9];          /* +0x24: per-direction row deltas (0x40594) */
     char row_step_nine[2];     /* +0x36: the row table's tenth word */
     char direction_ring[40];   /* +0x38: the direction ring pairs mapfeat walks (0x405A8) */
-    char glyph_echo[12];       /* +0x60: one-character glyph/echo string; extent undetermined */
+    char glyph_echo[QMAJIK_GLYPH_ECHO_BYTES]; /* +0x60: one-character glyph string */
+    char glyph_help_prefix[QMAJIK_GLYPH_HELP_PREFIX_BYTES]; /* +0x62: help-table prefix */
     int map_showing;           /* +0x6c: zero until the dungeon view is on screen (0x405DC) */
-    char spare_state[0x92];    /* +0x6e: undetermined game-state bytes */
+    char help_and_message_storage[QMAJIK_HELP_MESSAGE_STORAGE_BYTES];    /* +0x6e: help pointers and message-string storage */
     void far *wipe_tile;       /* +0x100: (0x40670) */
     void far *region_buffer;   /* +0x104: (0x40674) */
     pathgen_row far *grid;     /* +0x108: the 100x50 map grid (0x40678) */
-    char spare_pointer[4];     /* +0x10c: undetermined (0x4067C) */
+    char reserved_runtime_pointer[4]; /* +0x10c: mapped pointer slot; no reader recovered */
     void far *wipe_image;      /* +0x110: (0x40680) */
     int view_top;              /* +0x114: (0x40684) */
     int view_left;             /* +0x116: (0x40686) */
-    char spare_words[6];       /* +0x118: undetermined */
+    char view_transition_state[QMAJIK_VIEW_TRANSITION_STATE_BYTES];       /* +0x118: view transition words through the scroll margin */
     int game_clock;            /* +0x11e: the turn counter (0x4068E) */
     int dungeon_level;         /* +0x120: "DunLev" (0x40690) */
 };
@@ -117,11 +111,11 @@ int generate_terrain_path(int start_row, int start_column,
             return 0;
         }
 
-        if (carving == 0 && pathgen_shared.grid[row][column].terrain == 3)
+        if (carving == 0 && pathgen_shared.grid[row][column].terrain == QMAJIK_TERRAIN_WALLED)
             carving = 1;
 
         if (carving != 0 && pathgen_random(door_rarity) < 2 &&
-            pathgen_shared.grid[row][column].terrain == 3 &&
+            pathgen_shared.grid[row][column].terrain == QMAJIK_TERRAIN_WALLED &&
             map_has_opposite_open_neighbors(row, column) != 0)
             place_door(row, column, pathgen_shared.dungeon_level);
 
@@ -133,13 +127,13 @@ int generate_terrain_path(int start_row, int start_column,
             while (spark_index < 2) {
                 do {
                     direction = pathgen_random(9);
-                } while (direction == 5);
+                } while (direction == QMAJIK_DIRECTION_CENTER);
                 while (position_in_bounds(
                            row + pathgen_shared.row_steps[direction],
                            column + pathgen_shared.column_steps[direction]) == 0) {
                     do {
                         direction = pathgen_random(9);
-                    } while (direction == 5);
+                    } while (direction == QMAJIK_DIRECTION_CENTER);
                 }
                 reset_square(
                     row + pathgen_shared.row_steps[direction],

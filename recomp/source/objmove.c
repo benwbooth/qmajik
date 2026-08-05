@@ -12,7 +12,7 @@ struct move_actor {
     void far *stats;                    /* +0x14: 28-byte stats block */
     void far *inventory;                /* +0x18: pack chain */
     void far *equipment_slots;          /* +0x1c: sixteen slot pointers */
-    int spare_words[2];                 /* +0x20: cleared on reuse; no reader found */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];                 /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;                   /* +0x24: banked turn credit; the command's cost lands here */
     unsigned char variant;              /* +0x26 */
     unsigned char kind_index;           /* +0x27 */
@@ -33,7 +33,7 @@ struct movable_record {
     int level;                          /* +0x08 */
     unsigned char quality;              /* +0x0a */
     unsigned char appearance;           /* +0x0b */
-    unsigned char grade;                /* +0x0c: create_effect406 divides by it */
+    unsigned char grade;                /* +0x0c: start_item_flight divides by it */
     unsigned char row;                  /* +0x0d: the square it lies on */
     unsigned char column;               /* +0x0e */
 };
@@ -46,7 +46,7 @@ struct move_map_cell {
     unsigned int terrain;               /* +0x06: the square's kind word */
 };
 
-typedef struct move_map_cell move_map_row[50];
+typedef struct move_map_cell move_map_row[QMAJIK_MAP_COLUMNS];
 
 /*
  * View of the game-state block at DS 4057 (flat 0x40570); offsets follow
@@ -58,34 +58,33 @@ struct move_shared_state {
     unsigned int chosen_glyph;          /* +0x0a: chosen rubble-glyph word */
     int view_width;                     /* +0x0c */
     int view_height;                    /* +0x0e */
-    int column_steps[10];               /* +0x10: per-direction column deltas (0x40580) */
-    int row_steps[10];                  /* +0x24: per-direction row deltas (0x40594) */
-    unsigned char undecoded_a[0x28];    /* +0x38: not yet decoded */
+    int column_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];               /* +0x10: per-direction column deltas (0x40580) */
+    int row_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];                  /* +0x24: per-direction row deltas (0x40594) */
+    unsigned char direction_table_tail[QMAJIK_DIRECTION_PAIR_BYTES]; /* +0x38: remaining direction/path tables */
     unsigned char output_glyph;         /* +0x60: one-character string glyphs are drawn through */
-    unsigned char undecoded_b[0x0b];    /* +0x61: not yet decoded */
+    unsigned char glyph_help_prefix[11];   /* +0x61: glyph terminator and help-table prefix */
     int map_showing;                    /* +0x6c: zero until the dungeon view is on screen */
-    unsigned char undecoded_c[0x92];    /* +0x6e: message and glyph strings */
+    unsigned char help_and_message_storage[QMAJIK_HELP_MESSAGE_STORAGE_BYTES]; /* +0x6e: help pointers and message/glyph strings */
     void far *run_image;                /* +0x100 */
     void far *region_buffer;            /* +0x104 */
     move_map_row far *grid;             /* +0x108: the 100x50 grid of 8-byte squares */
-    unsigned char undecoded_d[4];       /* +0x10c: not yet decoded */
+    void far *reserved_runtime_pointer;       /* +0x10c: mapped pointer slot; no reader recovered */
     void far *wipe_image;               /* +0x110: saved square image */
     int view_top;                       /* +0x114: map corner the view shows */
     int view_left;                      /* +0x116 */
-    unsigned char undecoded_e[6];       /* +0x118: not yet decoded */
+    unsigned char view_transition_state[QMAJIK_VIEW_TRANSITION_STATE_BYTES]; /* +0x118: view transition words through scroll margin */
     int game_clock;                     /* +0x11e: the turn counter */
     int dungeon_level;                  /* +0x120 */
-    unsigned char undecoded_f[7];       /* +0x122: not yet decoded */
+    unsigned char event_allocator_state[QMAJIK_EVENT_ALLOCATOR_STATE_BYTES]; /* +0x122: event free-list head and allocator state */
     int shown_top;                      /* +0x129: last-drawn corner */
     int shown_left;                     /* +0x12b */
-    unsigned char undecoded_g[4];       /* +0x12d: not yet decoded */
+    unsigned char event_queue_prefix[QMAJIK_EVENT_QUEUE_STATE_BYTES];   /* +0x12d: state immediately before the event-queue head */
     void far *holders;                  /* +0x131: event queue / holder list head */
     struct move_actor far *current_actor; /* +0x135: the creature whose turn is running
                                              -- NOT the +0x143 hero below */
     int message_line;                   /* +0x139: which message line is next */
     void far *screen;                   /* +0x13b: glyph+flag cell grid, 50 per row */
-    int creatures_alive;                /* +0x13f */
-    unsigned char undecoded_h[2];       /* +0x141: not yet decoded */
+    void far *live_creatures;            /* +0x13f: head of the live-creature chain */
     struct move_actor far *hero;        /* +0x143: the hero */
 };
 
@@ -116,7 +115,7 @@ char message_move_where[] = "move where?";
 
 /* The move-object command.  A creature that is not the hero grabs a random
    object near its quarry and flings it at the quarry's square (the fling
-   is create_effect406 in this unit), paying its pace into its stored
+   is start_item_flight in this unit), paying its pace into its stored
    moves.  The hero is prompted for an object square and a destination;
    the first lying record there is detached (position preserved across the
    detach) and flung likewise.  Answers 1 when a command was spent. */

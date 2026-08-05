@@ -9,15 +9,15 @@ cd "$(dirname "$0")/.."
 
 declare -A FLAGS=(
   [gameinit]="-zCC041D0 -zSD40570"  [mapall]="-zCC074E0"
-  [cellrm]="-zCC0AF50 -zSD40AC0"    [c0dall]="-zCC0D010"
-  [c0f48all]="-zCC0F480"            [menuall]="-zCC127B0"
-  [c172all]="-zCC17210 -zSD4BA10"   [c1bbcall]="-zCC1BBC0"
+  [cellrm]="-zCC0AF50 -zSD40AC0"    [worldsys]="-zCC0D010"
+  [actorsys]="-zCC0F480"            [menuall]="-zCC127B0"
+  [commands]="-zCC17210 -zSD4BA10"   [itemcmd]="-zCC1BBC0"
   [typeall]="-zCC1DE80"             [statall]="-zCC21B30 -zSD4F0F0"
-  [c254a]="-zCC254C0 -zSD4F810"     [navall]="-zCC28440 -zSD4FF00"
+  [effacts]="-zCC254C0 -zSD4F810"     [navall]="-zCC28440 -zSD4FF00"
   [fightall]="-zCC2BD60"            [itemall]="-zCC2F510"
-  [c337all]="-zCC337F0 -zSD513B0"   [m34f90]="-zCC34F90 -zSD516D0"
-  [c362all]="-zCC36250"             [m38740]="-zCC38740"
-  [c3ac8all]="-zCC3AC80 -zSD52BD0"
+  [poolmem]="-zCC337F0 -zSD513B0"   [parley]="-zCC34F90 -zSD516D0"
+  [display]="-zCC36250"             [statview]="-zCC38740"
+  [deitysys]="-zCC3AC80 -zSD52BD0"
 )
 
 for tu in "$@"; do

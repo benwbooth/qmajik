@@ -5,22 +5,78 @@
  * sparse command table without assembly escape hatches.
  */
 
-typedef unsigned char byte;
+enum input_actor_layout {
+    INPUT_ACTOR_EFFECTS_OFFSET = 8,
+    INPUT_ACTOR_ROW_OFFSET = 43,
+    INPUT_ACTOR_COLUMN_OFFSET = 44,
+    INPUT_ACTOR_GLYPH_OFFSET = 46
+};
+
+enum input_key_code {
+    INPUT_KEY_CTRL_T = 20,
+    INPUT_KEY_ESCAPE = 27,
+    INPUT_KEY_HOME = 327,
+    INPUT_KEY_UP = 328,
+    INPUT_KEY_PAGE_UP = 329,
+    INPUT_KEY_LEFT = 331,
+    INPUT_KEY_RIGHT = 333,
+    INPUT_KEY_END = 335,
+    INPUT_KEY_DOWN = 336,
+    INPUT_KEY_PAGE_DOWN = 337,
+    INPUT_KEY_INSERT = 338,
+    INPUT_KEY_DELETE = 339
+};
+
+enum input_rule {
+    INPUT_OVERSPEED_WARNING_ROLL = 20,
+    INPUT_OVERSPEED_WARNING_LIMIT = 8,
+    INPUT_OVERSPEED_PACE = 27,
+    INPUT_VIEW_ROW_PAN = 10,
+    INPUT_VIEW_COLUMN_PAN = 5,
+    INPUT_VIEW_HERO_ROW_OFFSET = 12,
+    INPUT_VIEW_HERO_COLUMN_OFFSET = 8,
+    INPUT_BIOS_KEY_READY = 1,
+    INPUT_RUN_DIRECTION_EFFECT = 26,
+    INPUT_RUN_DIRECTION_HANDLER = 105
+};
+
+enum input_game_data_offset {
+    INPUT_GLYPH_TEXT_OFFSET = 96,
+    INPUT_WIPE_POINTER_OFFSET = 272,
+    INPUT_WIPE_SEGMENT_OFFSET = 274,
+    INPUT_VIEW_TOP_OFFSET = 276,
+    INPUT_VIEW_LEFT_OFFSET = 278,
+    INPUT_SCROLL_MARGIN_OFFSET = 284,
+    INPUT_MAP_CELLS_OFFSET = 315,
+    INPUT_OVERSPEED_MESSAGE_OFFSET = 1000,
+    INPUT_DIE_OR_WAIT_QUESTION_OFFSET = 1024,
+    INPUT_QUIT_QUESTION_OFFSET = 1063,
+    INPUT_RUN_PROMPT_OFFSET = 1081,
+    INPUT_BROKEN_STAIRS_MESSAGE_OFFSET = 1085,
+    INPUT_HELP_HINT_MESSAGE_OFFSET = 1110
+};
+
+/* These pointer offsets retain their original unsigned type because Turbo C
+   uses 16-bit int arithmetic. */
+#define INPUT_STEP_ACROSS_OFFSET 26U
+#define INPUT_STEP_DOWN_OFFSET 50U
+#define INPUT_FIRST_CURSOR_DELAY_BACK_OFFSET 2401U
+#define INPUT_SECOND_CURSOR_DELAY_BACK_OFFSET 2399U
 
 #define BYTE_AT(pointer, offset) \
-    (*(byte far *)((char far *)(pointer) + (offset)))
+    (*(unsigned char far *)((char far *)(pointer) + (offset)))
 #define WORD_AT(pointer, offset) \
     (*(int far *)((char far *)(pointer) + (offset)))
 /* Square pixel steps from the presentation context (0x522CB/0x522E3). */
 #define input_step_across \
-    (*(int far *)((unsigned char far *)&video_class + 26U))
+    (*(int far *)((unsigned char far *)&video_class + INPUT_STEP_ACROSS_OFFSET))
 #define input_step_down \
-    (*(int far *)((unsigned char far *)&video_class + 50U))
+    (*(int far *)((unsigned char far *)&video_class + INPUT_STEP_DOWN_OFFSET))
 /* Cursor-blink spin counts in the display setup block (0x51950/0x51952). */
 #define first_cursor_delay \
-    (*(int far *)((unsigned char far *)&video_class - 2401U))
+    (*(int far *)((unsigned char far *)&video_class - INPUT_FIRST_CURSOR_DELAY_BACK_OFFSET))
 #define second_cursor_delay \
-    (*(int far *)((unsigned char far *)&video_class - 2399U))
+    (*(int far *)((unsigned char far *)&video_class - INPUT_SECOND_CURSOR_DELAY_BACK_OFFSET))
 
 extern int random_below(int limit);
 extern int pace_after_effects();     /* the creature's pace/speed */
@@ -36,54 +92,55 @@ extern void draw_time(void);
 #define animate_targeting adjust_scrolling_view
 #else
 extern int actor_is_animating(char far *actor);
-extern void animate_targeting(int row, int column, int key, int mode, byte style);
+extern void animate_targeting(int row, int column, int key, int mode,
+                              unsigned char style);
 #endif
 extern void refresh_actor_view_edges();
 extern unsigned bioskey(int mode);
 extern int prepare_direction(char far *actor, int scrambled);
 #ifdef QMAJIK_VIEW_TRANSLATION_UNIT
-/* leaves.c's clamp_panel_column caps a view row at 76 and
+/* coreutil.c's clamp_panel_column caps a view row at 76 and
    clamp_panel_row a view column at 34 (the names there are swapped). */
 #define clamp_view_x clamp_panel_column
 #define clamp_view_y clamp_panel_row
 #define redraw_view redraw_map_viewport
 #else
-extern int clamp_view_x(int value);
-extern int clamp_view_y(int value);
+extern int clamp_view_x(int map_row);
+extern int clamp_view_y(int map_column);
 extern void redraw_view(int x, int y, int mode);
 #endif
 extern void update_actor_rest(char far *actor);
 
-extern int action_b(char far *actor);
-extern int action_c(char far *actor);
-extern int action_d(char far *actor);
-extern int action_e(char far *actor);
-extern int action_g(char far *actor);
-extern int action_h(char far *actor);
-extern int action_i(char far *actor);
-extern int action_j(char far *actor);
-extern int action_k(char far *actor);
-extern int action_n(char far *actor);
-extern int action_o(char far *actor);
-extern int action_p(char far *actor);
-extern int action_p_upper(char far *actor);
-extern int action_q(char far *actor);
+extern int bash_direction(char far *actor);
+extern int cast_spell(char far *actor);
+extern int drop_item(char far *actor);
+extern int list_equipment(char far *actor);
+extern int get_item_from_pack(char far *actor);
+extern int parley_with_monster(char far *actor);
+extern int list_pack(char far *actor);
+extern int jump_actor(char far *actor);
+extern int kick_direction(char far *actor);
+extern int name_target(char far *actor);
+extern int operate_adjacent_object(char far *actor);
+extern int pick_up_item(char far *actor);
+extern int stow_held_item(char far *actor);
+extern int quaff_item(char far *actor);
 extern int action_r(char far *actor);
-extern int action_s(char far *actor);
-extern int action_t(char far *actor);
-extern int action_w(char far *actor);
-extern int action_x(char far *actor);
+extern int search_surroundings(char far *actor);
+extern int throw_item(char far *actor);
+extern int wear_item(char far *actor);
+extern int examine_map_cell(char far *actor);
 extern int action_y(char far *actor);
-extern int action_z(char far *actor);
-extern int action_c_upper(char far *actor);
-extern int action_d_upper(char far *actor);
-extern int action_e_upper(char far *actor);
-extern int action_i_upper(char far *actor);
-extern int action_o_upper(void);
-extern int action_r_upper(char far *actor);
-extern int action_s_upper(char far *actor);
-extern int action_t_upper(char far *actor);
-extern int action_w_upper(char far *actor);
+extern int zap_held_wand(char far *actor);
+extern int pray_or_sacrifice(char far *actor);
+extern int disarm_trap(char far *actor);
+extern int eat_item(char far *actor);
+extern int invoke_item_or_ability(char far *actor);
+extern int open_options_menu(void);
+extern int read_scroll(char far *actor);
+extern int show_monster_status(char far *actor);
+extern int take_off_item(char far *actor);
+extern int appraise_actor(char far *actor);
 extern int yell_at_tamed_monster(char far *actor);
 extern void update_actor_directed_walk(char far *actor, long action);
 extern int choose_actor_direction(char far *actor);
@@ -91,20 +148,20 @@ extern int choose_actor_direction(char far *actor);
 extern void help_screen(void);
 #endif
 
-#ifdef QMAJIK_NATIVE_DATA_C041
-#define input_wipe_offset (*(int near *)QMAJIK_ND000_ADDRESS(272))
-#define input_wipe_segment (*(int near *)QMAJIK_ND000_ADDRESS(274))
-#define input_view_top (*(int near *)QMAJIK_ND000_ADDRESS(276))
-#define input_view_left (*(int near *)QMAJIK_ND000_ADDRESS(278))
-#define input_scroll_margin (*(int near *)QMAJIK_ND000_ADDRESS(284))
-#define map_cells (*(char far * near *)QMAJIK_ND000_ADDRESS(315))
-#define input_glyph_char (*(char near *)QMAJIK_ND000_ADDRESS(96))
-#define quit_question ((char near *)QMAJIK_ND000_ADDRESS(1063))
-#define broken_stairs_message ((char near *)QMAJIK_ND000_ADDRESS(1085))
-#define run_prompt ((char near *)QMAJIK_ND000_ADDRESS(1081))
-#define overspeed_message ((char near *)QMAJIK_ND000_ADDRESS(1000))
-#define die_or_wait_question ((char near *)QMAJIK_ND000_ADDRESS(1024))
-#define help_hint_message ((char near *)QMAJIK_ND000_ADDRESS(1110))
+#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
+#define input_wipe_offset (*(int near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_WIPE_POINTER_OFFSET))
+#define input_wipe_segment (*(int near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_WIPE_SEGMENT_OFFSET))
+#define input_view_top (*(int near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_VIEW_TOP_OFFSET))
+#define input_view_left (*(int near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_VIEW_LEFT_OFFSET))
+#define input_scroll_margin (*(int near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_SCROLL_MARGIN_OFFSET))
+#define map_cells (*(char far * near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_MAP_CELLS_OFFSET))
+#define input_glyph_char (*(char near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_GLYPH_TEXT_OFFSET))
+#define quit_question ((char near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_QUIT_QUESTION_OFFSET))
+#define broken_stairs_message ((char near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_BROKEN_STAIRS_MESSAGE_OFFSET))
+#define run_prompt ((char near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_RUN_PROMPT_OFFSET))
+#define overspeed_message ((char near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_OVERSPEED_MESSAGE_OFFSET))
+#define die_or_wait_question ((char near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_DIE_OR_WAIT_QUESTION_OFFSET))
+#define help_hint_message ((char near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_HELP_HINT_MESSAGE_OFFSET))
 #else
 int input_wipe_offset;      /* 0x40680: the wipe-image far pointer, */
 int input_wipe_segment;     /*   pushed word-wise as putimage's image */
@@ -135,60 +192,77 @@ int player_input_loop(char far *actor)
     int key;
     int run_direction;
     int movement_scrambled;
-    int scratch;
+    int pace_or_response;
     register int turn_spent;
     register int acted;
 
     movement_scrambled = 0;
     acted = 0;
-    if (random_below(0x14) < 8 &&
-        (scratch = pace_after_effects(actor)) > 0x1b) {
-        scratch = 0;
-        while (scratch != 'y' && scratch != 'n') {
+    if (random_below(INPUT_OVERSPEED_WARNING_ROLL) <
+            INPUT_OVERSPEED_WARNING_LIMIT &&
+        (pace_or_response = pace_after_effects(actor)) >
+            INPUT_OVERSPEED_PACE) {
+        pace_or_response = 0;
+        while (pace_or_response != 'y' && pace_or_response != 'n') {
             write_message_line(overspeed_message);
             write_message_line(die_or_wait_question);
-            scratch = read_key_code();
+            pace_or_response = read_key_code();
         }
-        if (scratch == 'y')
+        if (pace_or_response == 'y')
             draw_six_line_panel();
     }
 
     draw_time();
     /* A kind-0x89 effect on the hero's own chain (+0x08) scrambles
        every directed step. */
-    if (find_record_by_kind(*(long far *)((char far *)actor + 8), 0x89) != 0)
+    if (find_record_by_kind(
+            *(long far *)((char far *)actor + INPUT_ACTOR_EFFECTS_OFFSET),
+            QMAJIK_EFFECT_CONFUSION) != 0)
         movement_scrambled = 1;
     if (actor_is_animating(actor) == 0)
-        animate_targeting(BYTE_AT(actor, 0x2b), BYTE_AT(actor, 0x2c),
-                          0, input_scroll_margin, BYTE_AT(actor, 0x2e));
+        animate_targeting(BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET),
+                          BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET), 0,
+                          input_scroll_margin,
+                          BYTE_AT(actor, INPUT_ACTOR_GLYPH_OFFSET));
     refresh_actor_view_edges(actor);
     moveto(
-        (BYTE_AT(actor, 0x2b) - input_view_top + 1) * input_step_across,
-        (BYTE_AT(actor, 0x2c) - input_view_left + 1) * input_step_down);
+        (BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) - input_view_top + 1) *
+            input_step_across,
+        (BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) - input_view_left + 1) *
+            input_step_down);
 
     do {
         turn_spent = 0;
         if (actor_is_animating(actor) != 0) {
             /* Blink the hero while no key is waiting: wipe the square,
                spin, redraw its glyph, spin again. */
-            while (bioskey(1) == 0) {
+            while (bioskey(INPUT_BIOS_KEY_READY) == 0) {
                 moveto(
-                    (BYTE_AT(actor, 0x2b) - input_view_top + 1) * input_step_across,
-                    (BYTE_AT(actor, 0x2c) - input_view_left + 1) * input_step_down);
+                    (BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
+                         input_view_top + 1) * input_step_across,
+                    (BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
+                         input_view_left + 1) * input_step_down);
                 putimage(
-                    (BYTE_AT(actor, 0x2b) - input_view_top + 1) * input_step_across,
-                    (BYTE_AT(actor, 0x2c) - input_view_left + 1) * input_step_down,
+                    (BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
+                         input_view_top + 1) * input_step_across,
+                    (BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
+                         input_view_left + 1) * input_step_down,
                     input_wipe_offset, input_wipe_segment, 0);
-                for (scratch = 0; scratch < first_cursor_delay; ++scratch)
+                for (pace_or_response = 0; pace_or_response < first_cursor_delay; ++pace_or_response)
                     ;
                 moveto(
-                    (BYTE_AT(actor, 0x2b) - input_view_top + 1) * input_step_across,
-                    (BYTE_AT(actor, 0x2c) - input_view_left + 1) * input_step_down);
+                    (BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
+                         input_view_top + 1) * input_step_across,
+                    (BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
+                         input_view_left + 1) * input_step_down);
                 if ((input_glyph_char = *(char far *)(
-                         map_cells + (unsigned)BYTE_AT(actor, 0x2b) * 100U +
-                         (unsigned)BYTE_AT(actor, 0x2c) * 2U)) != ' ')
+                         map_cells +
+                         (unsigned)BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) *
+                             QMAJIK_TERRAIN_ROW_BYTES +
+                         (unsigned)BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) *
+                             QMAJIK_TERRAIN_CELL_BYTES)) != ' ')
                     draw_game_text(0, &input_glyph_char);
-                for (scratch = 0; scratch < second_cursor_delay; ++scratch)
+                for (pace_or_response = 0; pace_or_response < second_cursor_delay; ++pace_or_response)
                     ;
             }
         }
@@ -205,95 +279,97 @@ int player_input_loop(char far *actor)
                 draw_six_line_panel();
             turn_spent = 0;
             goto command_done;
-        case 'n': turn_spent = action_n(actor); goto command_done;
-        case 'p': turn_spent = action_p(actor); goto interacted;
-        case 't': turn_spent = action_t(actor); goto interacted;
-        case 'R': turn_spent = action_r_upper(actor); goto interacted;
-        case 'E': turn_spent = action_e_upper(actor); goto interacted;
-        case 'B': turn_spent = action_b(actor); goto interacted;
-        case 'k': turn_spent = action_k(actor); goto interacted;
-        case 'j': turn_spent = action_j(actor); goto interacted;
-        case 'I': turn_spent = action_i_upper(actor); goto interacted;
-        case 'w': turn_spent = action_w(actor); goto interacted;
-        case 'W': turn_spent = action_w_upper(actor); goto command_done;
-        case 'T': turn_spent = action_t_upper(actor); goto interacted;
+        case 'n': turn_spent = name_target(actor); goto command_done;
+        case 'p': turn_spent = pick_up_item(actor); goto interacted;
+        case 't': turn_spent = throw_item(actor); goto interacted;
+        case 'R': turn_spent = read_scroll(actor); goto interacted;
+        case 'E': turn_spent = eat_item(actor); goto interacted;
+        case 'B': turn_spent = bash_direction(actor); goto interacted;
+        case 'k': turn_spent = kick_direction(actor); goto interacted;
+        case 'j': turn_spent = jump_actor(actor); goto interacted;
+        case 'I': turn_spent = invoke_item_or_ability(actor); goto interacted;
+        case 'w': turn_spent = wear_item(actor); goto interacted;
+        case 'W': turn_spent = appraise_actor(actor); goto command_done;
+        case 'T': turn_spent = take_off_item(actor); goto interacted;
         case 'Y': turn_spent = yell_at_tamed_monster(actor); goto command_done;
-        case 'z': turn_spent = action_z(actor); goto interacted;
-        case 'o': turn_spent = action_o(actor); goto interacted;
-        case 'q': turn_spent = action_q(actor); goto interacted;
-        case 'i': action_i(actor); goto command_done;
-        case 'P': turn_spent = action_p_upper(actor); goto command_done;
+        case 'z': turn_spent = zap_held_wand(actor); goto interacted;
+        case 'o': turn_spent = operate_adjacent_object(actor); goto interacted;
+        case 'q': turn_spent = quaff_item(actor); goto interacted;
+        case 'i': list_pack(actor); goto command_done;
+        case 'P': turn_spent = stow_held_item(actor); goto command_done;
         case 'r':
             write_message_line(run_prompt);
             run_direction = choose_actor_direction(actor);
             if (run_direction == 0)
                 goto command_done;
-            run_effect = prepend_effect_record(actor, 0x1a, 0, run_direction, 0x414, 0x69);
+            run_effect = prepend_effect_record(
+                actor, INPUT_RUN_DIRECTION_EFFECT, 0, run_direction,
+                QMAJIK_TAG_ACTION_PHASE, INPUT_RUN_DIRECTION_HANDLER);
             update_actor_directed_walk(actor, run_effect);
             goto action_completed;
-        case 'c': turn_spent = action_c(actor); goto interacted;
-        case 'C': turn_spent = action_c_upper(actor); goto interacted;
-        case 's': turn_spent = action_s(actor); goto interacted;
-        case 'x': turn_spent = action_x(actor); goto command_done;
-        case 'S': action_s_upper(actor); goto command_done;
-        case 'O': action_o_upper(); goto command_done;
-        case 'g': turn_spent = action_g(actor); goto interacted;
-        case 'e': action_e(actor); goto command_done;
-        case 'd': turn_spent = action_d(actor); goto interacted;
-        case 'D': turn_spent = action_d_upper(actor); goto interacted;
+        case 'c': turn_spent = cast_spell(actor); goto interacted;
+        case 'C': turn_spent = pray_or_sacrifice(actor); goto interacted;
+        case 's': turn_spent = search_surroundings(actor); goto interacted;
+        case 'x': turn_spent = examine_map_cell(actor); goto command_done;
+        case 'S': show_monster_status(actor); goto command_done;
+        case 'O': open_options_menu(); goto command_done;
+        case 'g': turn_spent = get_item_from_pack(actor); goto interacted;
+        case 'e': list_equipment(actor); goto command_done;
+        case 'd': turn_spent = drop_item(actor); goto interacted;
+        case 'D': turn_spent = disarm_trap(actor); goto interacted;
 interacted:
             acted = 1;
             goto command_done;
-        case 'H': turn_spent = action_h(actor); goto command_done;
+        case 'H': turn_spent = parley_with_monster(actor); goto command_done;
         /* Arrow/keypad steps: Home, End, PgUp, PgDn, Left, Right, Up,
            Down onto keypad directions 7/1/9/3/4/6/8/2. */
-        case 0x147: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
-                    object_attempt_step(actor, 7); goto action_completed;
-        case 0x14f: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
-                    object_attempt_step(actor, 1); goto action_completed;
-        case 0x149: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
-                    object_attempt_step(actor, 9); goto action_completed;
-        case 0x151: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
-                    object_attempt_step(actor, 3); goto action_completed;
-        case 0x14b: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
-                    object_attempt_step(actor, 4); goto action_completed;
-        case 0x14d: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
-                    object_attempt_step(actor, 6); goto action_completed;
-        case 0x148: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
-                    object_attempt_step(actor, 8); goto action_completed;
-        case 0x150: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
-                    object_attempt_step(actor, 2); goto action_completed;
+        case INPUT_KEY_HOME: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
+                    object_attempt_step(actor, QMAJIK_DIRECTION_NORTHWEST); goto action_completed;
+        case INPUT_KEY_END: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
+                    object_attempt_step(actor, QMAJIK_DIRECTION_SOUTHWEST); goto action_completed;
+        case INPUT_KEY_PAGE_UP: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
+                    object_attempt_step(actor, QMAJIK_DIRECTION_NORTHEAST); goto action_completed;
+        case INPUT_KEY_PAGE_DOWN: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
+                    object_attempt_step(actor, QMAJIK_DIRECTION_SOUTHEAST); goto action_completed;
+        case INPUT_KEY_LEFT: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
+                    object_attempt_step(actor, QMAJIK_DIRECTION_WEST); goto action_completed;
+        case INPUT_KEY_RIGHT: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
+                    object_attempt_step(actor, QMAJIK_DIRECTION_EAST); goto action_completed;
+        case INPUT_KEY_UP: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
+                    object_attempt_step(actor, QMAJIK_DIRECTION_NORTH); goto action_completed;
+        case INPUT_KEY_DOWN: if (prepare_direction(actor, movement_scrambled)) goto action_completed;
+                    object_attempt_step(actor, QMAJIK_DIRECTION_SOUTH); goto action_completed;
         /* Digits pan the view (rows by ten, columns by five) without
            spending the turn. */
         case '7':
-            input_view_top = input_view_top + -10;
+            input_view_top = input_view_top + -INPUT_VIEW_ROW_PAN;
             goto pan_up;
         case '1':
-            input_view_top = input_view_top + -10;
+            input_view_top = input_view_top + -INPUT_VIEW_ROW_PAN;
             goto pan_down;
         case '9':
-            input_view_top = input_view_top + 10;
+            input_view_top = input_view_top + INPUT_VIEW_ROW_PAN;
 pan_up:
             input_view_top = clamp_view_x(input_view_top);
         case '8':
-            input_view_left = input_view_left + -5;
+            input_view_left = input_view_left + -INPUT_VIEW_COLUMN_PAN;
             goto clamp_y;
         case '3':
-            input_view_top = input_view_top + 10;
+            input_view_top = input_view_top + INPUT_VIEW_ROW_PAN;
 pan_down:
             input_view_top = clamp_view_x(input_view_top);
         case '2':
-            input_view_left = input_view_left + 5;
+            input_view_left = input_view_left + INPUT_VIEW_COLUMN_PAN;
             goto clamp_y;
         case '4':
-            input_view_top = input_view_top + -10;
+            input_view_top = input_view_top + -INPUT_VIEW_ROW_PAN;
             goto clamp_x;
         case '6':
-            input_view_top = input_view_top + 10;
+            input_view_top = input_view_top + INPUT_VIEW_ROW_PAN;
 clamp_x:
             input_view_top = clamp_view_x(input_view_top);
             goto redraw;
-        case 0x2e:   /* '.' rest */
+        case '.':
             update_actor_rest(actor);
             acted = 1;
             goto action_completed;
@@ -305,15 +381,17 @@ clamp_x:
             write_message_line(broken_stairs_message);
             turn_spent = 0;
             goto command_done;
-        case 0x153:  /* Del: rest */
+        case INPUT_KEY_DELETE:
             update_actor_rest(actor);
 action_completed:
             turn_spent = 1;
             goto command_done;
-        case 0x152:  /* Ins: recentre the view on the hero */
-            input_view_top = BYTE_AT(actor, 0x2b) - 12;
+        case INPUT_KEY_INSERT:
+            input_view_top = BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
+                INPUT_VIEW_HERO_ROW_OFFSET;
             input_view_top = clamp_view_x(input_view_top);
-            input_view_left = BYTE_AT(actor, 0x2c) - 8;
+            input_view_left = BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
+                INPUT_VIEW_HERO_COLUMN_OFFSET;
 clamp_y:
             input_view_left = clamp_view_y(input_view_left);
 redraw:
@@ -322,7 +400,7 @@ redraw:
         case '?':
             help_screen();
             goto command_done;
-        case 0x1b:
+        case INPUT_KEY_ESCAPE:
             break;
         default:
             write_message_line(help_hint_message);
@@ -333,11 +411,15 @@ redraw:
 command_done:
         if (acted)
             refresh_creature_panel(actor);
-        if (key == 0x147 || key == 0x14f || key == 0x149 || key == 0x151 ||
-            key == 0x14b || key == 0x14d || key == 0x148 || key == 0x150 ||
-            key == 0x14 || key == 0x2e)
-            animate_targeting(BYTE_AT(actor, 0x2b), BYTE_AT(actor, 0x2c),
-                              key, input_scroll_margin, BYTE_AT(actor, 0x2e));
+        if (key == INPUT_KEY_HOME || key == INPUT_KEY_END ||
+            key == INPUT_KEY_PAGE_UP || key == INPUT_KEY_PAGE_DOWN ||
+            key == INPUT_KEY_LEFT || key == INPUT_KEY_RIGHT ||
+            key == INPUT_KEY_UP || key == INPUT_KEY_DOWN ||
+            key == INPUT_KEY_CTRL_T || key == '.')
+            animate_targeting(BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET),
+                              BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET),
+                              key, input_scroll_margin,
+                              BYTE_AT(actor, INPUT_ACTOR_GLYPH_OFFSET));
     } while (turn_spent != 1);
     return 0;
 }

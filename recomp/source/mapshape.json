@@ -359,28 +359,28 @@
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": true,
           "public_offset": 344,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": false,
           "public_offset": 350,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": true,
           "public_offset": 361,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 288,
           "meaning": "linker-selected reference to _shared_map_state",
           "mz_relocation": false,
           "public_offset": 368,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 218175276,

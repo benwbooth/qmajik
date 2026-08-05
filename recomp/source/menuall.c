@@ -1,30 +1,18 @@
+#include "qconst.h"
+#include "records.h"
 /* Original screen-menu, inventory, and equipment-action translation unit. */
 
 #define QMAJIK_NATIVE_DATA_MENU 1
-#include "N005.C"
+#include "MENUDATA.C"
 
 /* Linked-record cleanup recovered from MAJIK.EXE. */
-
-/* Pool record view: the six header words, then the contents chain the
-   record keeps at +0x14 (recomp/NAMING.md). */
-struct cleanup_node {
-    struct cleanup_node far *next;
-    struct cleanup_node far *previous;
-    unsigned int kind;          /* +0x08 */
-    unsigned int handler;       /* +0x0a */
-    unsigned int flags;         /* +0x0c */
-    unsigned int tag;           /* +0x0e */
-    unsigned int strength;      /* +0x10 */
-    unsigned int magnitude;     /* +0x12 */
-    void far *contents;         /* +0x14: the list hanging beneath the record */
-};
 
 extern int free_record_chain();
 extern int release_item_chain();
 
 /* Unlink a record from its list, recycle everything hanging beneath it,
    then release the record itself to the pool. */
-int unlink_and_recycle_record(struct cleanup_node far *record)
+int unlink_and_recycle_record(qmajik_pool_record far *record)
 {
     if (record->previous != 0)
         record->previous->next = record->next;
@@ -37,14 +25,14 @@ int unlink_and_recycle_record(struct cleanup_node far *record)
 
 #define QMAJIK_MENU_TRANSLATION_UNIT
 
-#define QMAJIK_PART 1
-#include "screen.c"
+#define QMAJIK_PART QMAJIK_PART_PRIMARY
+#include "screenui.c"
 #undef QMAJIK_PART
 
 #include "listtext.c"
 
-#define QMAJIK_PART 2
-#include "screen.c"
+#define QMAJIK_PART QMAJIK_PART_SECONDARY
+#include "screenui.c"
 #undef QMAJIK_PART
 
 #include "viewport.c"
@@ -66,12 +54,12 @@ int unlink_and_recycle_record(struct cleanup_node far *record)
 #undef begin_selection_page
 #include "step.c"
 
-#define QMAJIK_SEGMENT 0x127b
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_MENU_SYSTEM
 #include "actmove.c"
 #undef QMAJIK_SEGMENT
 
 #include "position.c"
-#include "actiont.c"
+#include "throwcmd.c"
 #undef special_shared
 #define clear_item_notification_context clear_screen_entries
 #define notify_item add_text_list_entry
@@ -82,14 +70,14 @@ int unlink_and_recycle_record(struct cleanup_node far *record)
 #undef clear_item_notification_context
 #include "handpick.c"
 #undef definition_groups
-#include "actz.c"
-#include "actionru.c"
+#include "zapcmd.c"
+#include "readcmd.c"
 #include "handslot.c"
 #undef definition_groups
-#include "actionw.c"
+#include "wearcmd.c"
 #undef definition_groups
 #undef special_shared
-#include "actiontu.c"
+#include "takeoff.c"
 #undef special_shared
 #undef definition_groups
 
@@ -97,24 +85,24 @@ int unlink_and_recycle_record(struct cleanup_node far *record)
 #include "linkhead.c"
 #undef node
 
-#include "gapunlk.c"
+#include "fastunlk.c"
 
 #define node plain_node
 #include "linkunlk.c"
 #undef node
 
 #include "unlactor.c"
-#include "acti.c"
-#include "actionpu.c"
+#include "packlist.c"
+#include "packitem.c"
 #include "receq.c"
 #define inventory_items_match items_do_not_stack
 #include "invadd.c"
 #undef inventory_items_match
-#include "gappack.c"
+#include "packpick.c"
 #include "cloneobj.c"
-#include "gaptarg.c"
+#include "targdisp.c"
 #include "invtotal.c"
-#include "actiond.c"
+#include "dropcmd.c"
 #undef definition_groups
 #undef special_shared
 #define item_descriptor drawn_item_descriptor
@@ -122,4 +110,4 @@ int unlink_and_recycle_record(struct cleanup_node far *record)
 #include "invdraw.c"
 #undef draw_inventory_item
 #undef item_descriptor
-#include "acte.c"
+#include "equipls.c"

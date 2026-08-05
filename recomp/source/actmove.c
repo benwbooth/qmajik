@@ -11,7 +11,7 @@ struct moving_actor {
     void far *stats;                    /* +0x14 28-byte stats/kind block */
     void far *inventory;                /* +0x18 pack chain */
     void far *slots;                    /* +0x1c sixteen equipment-slot pointers */
-    int spare_words[2];                 /* +0x20 cleared on reuse; no reader recovered */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];                 /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;                   /* +0x24 turn credit banked instead of acting */
     unsigned char variant;              /* +0x26 variant template it was made from */
     unsigned char kind_index;           /* +0x27 creature-kind index */
@@ -30,28 +30,17 @@ struct movement_cell {
     int terrain;               /* +0x06 the square's kind word; 3 = doorway */
 };
 
-typedef struct movement_cell movement_row[50];
+typedef struct movement_cell movement_row[QMAJIK_MAP_COLUMNS];
 
-/* Game-state block view (catalog 11); the fields this fragment reads. */
-struct movement_shared_state {
-    char before_direction_tables[0x10]; /* view metrics head of the block */
-    int column_delta[10];               /* +0x10 per-direction column steps (0x40580) */
-    int row_delta[10];                  /* +0x24 per-direction row steps (0x40594) */
-    char before_grid[0xd0];             /* +0x38 map-showing flag, run/region images */
-    movement_row far *map;              /* +0x108 the 100x50 grid pointer (0x40678) */
-    char before_hero[0x37];             /* +0x10c clock, level, view corners, acting creature */
-    struct moving_actor far *hero;      /* +0x143 the hero pointer (0x406B3) */
-};
-
-extern unsigned char nd000a;
+extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
-#define movement_column_delta ((int far *)(&nd000a - 20))
-#define movement_row_delta ((int far *)(&nd000a))
+#define movement_column_delta ((int far *)(&movement_and_startup_data - 20))
+#define movement_row_delta ((int far *)(&movement_and_startup_data))
 #define movement_map \
-    (*(movement_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+    (*(movement_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 #define movement_hero \
     (*(struct moving_actor far * far *) \
-         (QMAJIK_GAME_DATA_BASE + 323U))
+         (QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 /* The floor-list table pointer stored at 0x40ACA: one far pointer (the
    square's floor chain head) per slot. */
 #define movement_floor_lists \
@@ -67,7 +56,7 @@ extern int detach_actor_from_cell();
 extern int add_actor_to_cell();
 extern int pace_after_effects();
 extern int inspect_current_cell();
-extern int __abs__(int value);
+extern int __abs__(int operand);
 
 /* Creature-record view with the band-leader pointer at +0x0c. */
 struct ai_actor {
@@ -79,7 +68,7 @@ struct ai_actor {
     void far *stats;                    /* +0x14 28-byte stats/kind block */
     void far *inventory;                /* +0x18 pack chain */
     void far *slots;                    /* +0x1c sixteen equipment-slot pointers */
-    int spare_words[2];                 /* +0x20 cleared on reuse; no reader recovered */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];                 /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;                   /* +0x24 turn credit banked instead of acting */
     unsigned char variant;              /* +0x26 variant template it was made from */
     unsigned char kind_index;           /* +0x27 creature-kind index */
@@ -114,7 +103,7 @@ extern void npc_seek_or_despawn(struct ai_actor far *actor,
 #endif
 extern int direction_from_delta(int row_delta, int column_delta);
 
-#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x254c
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* Turn tick of a follower's seek effect: act randomly while a kind-0x89
    (scrambled-movement) effect is attached; despawn/reseek when more
    than fifteen squares (squared distance 225) from the leader; switch
@@ -139,7 +128,7 @@ int npc_seek_wander_tick(struct ai_actor far *actor,
     }
 
     if (actor->quarry != 0 &&
-        (actor->quarry->state_flags & 0x80) != 0)
+        (actor->quarry->state_flags & QMAJIK_CREATURE_GONE) != 0)
         actor->quarry = 0;
 
     if (actor->quarry != 0) {
@@ -150,7 +139,7 @@ int npc_seek_wander_tick(struct ai_actor far *actor,
     }
 
     if (record->magnitude != 0 && (actor->state_flags & 1) != 0) {
-        target_row = record->magnitude & 0xff;
+        target_row = record->magnitude & QMAJIK_LOW_BYTE_MASK;
         target_column = record->magnitude >> 8;
         try_actor_direction_fallbacks(
             actor, direction_from_delta(target_row - actor->row,
@@ -164,7 +153,7 @@ int npc_seek_wander_tick(struct ai_actor far *actor,
 }
 #endif
 
-#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x127b
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_MENU_SYSTEM
 /* Walk an actor up to four steps in a direction: stop early beside its
    quarry (55% roll), give up at sight-blocking squares unless a
    kind-0x87 effect lets it pass a doorway (terrain 3), play sound 10
@@ -202,7 +191,7 @@ int move_actor_direction(struct moving_actor far *actor, int direction)
         if (cell_transmits_sight(row, column) != 0)
             continue;
 
-        if (movement_map[row][column].terrain != 3 ||
+        if (movement_map[row][column].terrain != QMAJIK_TERRAIN_WALLED ||
             find_record_by_kind(actor->effects, 0x87) == 0) {
             if (step == 0 && movement_hero != actor)
                 return 0;
@@ -212,7 +201,7 @@ int move_actor_direction(struct moving_actor far *actor, int direction)
                     movement_hero->row,
                     movement_hero->column,
                     actor->row, actor->column) != 0)
-                play_sound_effect(10);
+                play_sound_effect(QMAJIK_SOUND_NOISE_LONG);
 
             detach_actor_from_cell(actor);
             add_actor_to_cell(starting_row, starting_column, actor);
@@ -240,7 +229,7 @@ int move_actor_direction(struct moving_actor far *actor, int direction)
             movement_hero->row,
             movement_hero->column,
             actor->row, actor->column) != 0)
-        play_sound_effect(10);
+        play_sound_effect(QMAJIK_SOUND_NOISE_LONG);
 
     if (movement_hero == actor) {
         if ((other = movement_floor_lists[

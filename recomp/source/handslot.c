@@ -1,56 +1,8 @@
+#include "actors.h"
+#include "menus.h"
 /* Equipment-slot selection helpers recovered from MAJIK.EXE. */
 
-/* Item record (recomp/NAMING.md item family). */
-struct handslot_item {
-    struct handslot_item far *next;
-    struct handslot_item far *previous;
-    unsigned int level;         /* +0x08 */
-    unsigned char quality;      /* +0x0a */
-    unsigned char appearance;   /* +0x0b */
-    unsigned char grade;        /* +0x0c */
-    unsigned char row;
-    unsigned char column;
-    unsigned char variant;      /* +0x0f */
-    unsigned int flags;         /* +0x10 */
-    unsigned char kind;         /* +0x12 */
-    unsigned char item_class;   /* +0x13 */
-};
-
-/* The sixteen equipment slots; captions at nd005+0x12da run right hand,
-   left hand, shield arm, belt, head, neck, hands, feet, right/left
-   wrist, four fingers, armor, cloak. */
-struct handslot_equipment {
-    struct handslot_item far *slots[16];
-};
-
-/* Partial view of a creature record: only the slot pointer at +0x1c. */
-struct handslot_actor {
-    struct handslot_actor far *next;
-    struct handslot_actor far *previous;
-    void far *effects;          /* +0x08 */
-    void far *active_state;     /* +0x0c */
-    void far *quarry;           /* +0x10 */
-    void far *stats;            /* +0x14 */
-    void far *pack;             /* +0x18 */
-    struct handslot_equipment far *hands;       /* +0x1c: equipment-slot pointers */
-};
-
-/* 33-byte variant descriptor (catalog 7): the category word's low ten
-   bits name the wear locations the item accepts. */
-struct handslot_descriptor {
-    unsigned char dice_and_pointer_fields[0x1d];
-    unsigned int categories;    /* +0x1d */
-    unsigned int flags;         /* +0x1f */
-};
-
-/* Eleven-byte kind entry from a class table (catalog 7). */
-struct handslot_definition {
-    unsigned char undecoded[5];
-    struct handslot_descriptor far *descriptors;        /* +0x05 */
-    unsigned int rank_flags;    /* +0x09 */
-};
-
-/* One row of the location table at nd005+58: the slot a category bit
+/* One row of the location table at menu_display_data+58: the slot a category bit
    claims first, and the route to try next when that slot is taken
    (rings cascade across the four fingers, wrist items to the other
    wrist); fallback 0 gives up. */
@@ -59,48 +11,57 @@ struct handslot_route {
     int fallback;
 };
 
+enum handslot_rule {
+    HANDSLOT_ROUTE_COUNT = 10,
+    HANDSLOT_NOT_FOUND = -1
+};
+
 #ifdef QMAJIK_NATIVE_DATA_MENU
-#define menu_list_count (*(int near *)((unsigned char near *)&nd005 + 3780))
+#define menu_list_count \
+    (*(int near *)((unsigned char near *)&menu_display_data + \
+                   QMAJIK_MENU_ENTRY_COUNT_OFFSET))
 #define handslot_enabled \
-    (*(int near (*)[16])((unsigned char near *)&nd005 + 26))
+    (*(int near (*)[QMAJIK_EQUIPMENT_SLOT_COUNT])((unsigned char near *)&menu_display_data + 26))
 #define handslot_suffixes \
-    (*(char far * near (*)[16])((unsigned char near *)&nd005 + 114))
+    (*(char far * near (*)[QMAJIK_EQUIPMENT_SLOT_COUNT]) \
+         ((unsigned char near *)&menu_display_data + \
+          QMAJIK_MENU_RIGHT_HAND_LABEL_OFFSET))
 #define handslot_routes \
-    (*(struct handslot_route near (*)[10])((unsigned char near *)&nd005 + 58))
+    (*(struct handslot_route near (*)[HANDSLOT_ROUTE_COUNT])((unsigned char near *)&menu_display_data + 58))
 #else
 static int menu_list_count;
-static int handslot_enabled[16];
-static char far *handslot_suffixes[16];
-static struct handslot_route handslot_routes[10];
+static int handslot_enabled[QMAJIK_EQUIPMENT_SLOT_COUNT];
+static char far *handslot_suffixes[QMAJIK_EQUIPMENT_SLOT_COUNT];
+static struct handslot_route handslot_routes[HANDSLOT_ROUTE_COUNT];
 #endif
 
-extern unsigned char nd003a;
+extern unsigned char item_definition_data;
 #define definition_groups \
-    ((struct handslot_definition far * far *)(&nd003a + 16765U))
+    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 extern int clear_screen_entries(void);
 extern int add_text_list_entry(void far *object, char far *suffix);
 extern void far *select_menu_list_record();
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
-#define handslot_prompt ((char near *)&nd005 + 5775)
+#define handslot_prompt ((char near *)&menu_display_data + 5775)
 #else
 static char handslot_prompt[] = "Use which hand? ";
 #endif
 
-/* List the worn items in the enabled slots (the table at nd005+26 marks
+/* List the worn items in the enabled slots (the table at menu_display_data+26 marks
    belt, head, armor, and cloak -- the places a pin fastens to), each
    suffixed with its slot caption, and answer the picked slot's index,
    or -1 when nothing is chosen. */
-int select_pin_anchor_slot(struct handslot_actor far *actor)
+int select_pin_anchor_slot(qmajik_actor far *actor)
 {
-    struct handslot_item far *selected;
-    struct handslot_item far * far *slot;
+    qmajik_item far *selected;
+    qmajik_item far * far *slot;
     register int index;
 
-    if (actor->hands != 0) {
+    if (actor->equipment_slots != 0) {
         clear_screen_entries();
-        slot = actor->hands->slots;
-        for (index = 0; index < 16; ++index) {
+        slot = actor->equipment_slots;
+        for (index = 0; index < QMAJIK_EQUIPMENT_SLOT_COUNT; ++index) {
             if (handslot_enabled[index] != 0) {
                 selected = *slot;
                 if (selected != 0)
@@ -111,8 +72,8 @@ int select_pin_anchor_slot(struct handslot_actor far *actor)
         if (menu_list_count != 0) {
             selected = select_menu_list_record(handslot_prompt, 1);
             if (selected != 0) {
-                slot = actor->hands->slots;
-                for (index = 0; index < 16; ++index) {
+                slot = actor->equipment_slots;
+                for (index = 0; index < QMAJIK_EQUIPMENT_SLOT_COUNT; ++index) {
                     if (*slot == selected)
                         return index;
                     ++slot;
@@ -120,37 +81,37 @@ int select_pin_anchor_slot(struct handslot_actor far *actor)
             }
         }
     }
-    return -1;
+    return HANDSLOT_NOT_FOUND;
 }
 
 /* Find a free slot for the item: each of the low ten category bits of
    its descriptor names a wear location, and the route table walks from
    that location's first slot through its fallbacks. Answers the free
    slot, -1 when every candidate is taken, 0 when no bit matched. */
-int find_free_equipment_slot(struct handslot_actor far *actor,
-                             struct handslot_item far *item)
+int find_free_equipment_slot(qmajik_actor far *actor,
+                             qmajik_item far *item)
 {
-    struct handslot_item far * far *slot;
-    struct handslot_descriptor far *descriptor;
+    qmajik_item far * far *slot;
+    qmajik_item_variant far *descriptor;
     unsigned int locations;
-    struct handslot_definition far *kind_entry;
+    qmajik_item_kind far *kind_entry;
     register int index;
     register unsigned int bit;
 
     kind_entry = &definition_groups[item->item_class][item->kind];
-    descriptor = &kind_entry->descriptors[item->variant];
-    locations = descriptor->categories & 0x3ff;
+    descriptor = &kind_entry->variants[item->variant];
+    locations = descriptor->categories & QMAJIK_ITEM_LOCATION_MASK;
     bit = 1;
     index = 0;
-    for (; index < 10; ++index) {
+    for (; index < HANDSLOT_ROUTE_COUNT; ++index) {
         if ((locations & bit) != 0) {
 try_slot:
-            slot = actor->hands->slots;
+            slot = actor->equipment_slots;
             slot += handslot_routes[index].slot;
             if (*slot == 0)
                 return handslot_routes[index].slot;
             if (handslot_routes[index].fallback == 0)
-                return -1;
+                return HANDSLOT_NOT_FOUND;
             index = handslot_routes[index].fallback;
             goto try_slot;
         }

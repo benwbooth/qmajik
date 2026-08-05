@@ -1,10 +1,11 @@
+#include "qconst.h"
 #include "gstate.h"
 /* Original item, effect, projectile, and line-movement translation unit. */
 
 #define QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
 
 extern unsigned char floor_list_table;
-extern unsigned char nd003a;
+extern unsigned char item_definition_data;
 extern unsigned char video_class;
 extern unsigned char master_variant_table_end;
 extern char far shared_message_buffer[];
@@ -102,9 +103,7 @@ int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT] =
 #undef apply_message_buffer
 #undef hero
 
-#define actor_record timed_actor_record
 #include "effecttm.c"
-#undef actor_record
 
 #define effect_message_buffer \
     ((char near *)QMAJIK_MESSAGE_BUFFER_DGROUP_OFFSET)
@@ -113,11 +112,9 @@ int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT] =
 #undef effect_no_longer
 #undef effect_message_buffer
 
-#define actor_record attachment_actor_record
 #define attach_record_to_actor apply_definition_effect
 #include "actatt.c"
 #undef attach_record_to_actor
-#undef actor_record
 
 #include "hazrevl.c"
 #include "hazclear.c"
@@ -133,7 +130,7 @@ int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT] =
 #define targeted_record item_targeted_record
 #define value_record item_value_record
 #define guarded_record item_guarded_record
-#include "wr2f51.c"
+#include "itemfail.c"
 #undef guarded_record
 #undef value_record
 #undef targeted_record
@@ -141,25 +138,16 @@ int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT] =
 #undef allocated_words
 #undef positioned_record
 
-#define actor_record scan_actor_record
-#define map_cell scan_map_cell
-#define map_row scan_map_row
-#define map_state_record scan_map_state_record
 #include "cellscan.c"
-#undef map_state
-#undef map_state_record
-#undef map_row
-#undef map_cell
-#undef actor_record
 
-#include "fw2f51.c"
+#include "pitturn.c"
 
 #define apply_combat_record apply_definition_effect
 #include "combatfx.c"
 #undef apply_combat_record
 #undef hero
 
-#include "mo2f51.c"
+#include "webturn.c"
 
 #define web_message_buffer message_buffer
 #include "webtrap.c"
@@ -186,39 +174,15 @@ int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT] =
 #undef cast_actor_suffix
 #undef cast_actor_prefix
 
-#define actor_record boost_actor_record
-#define effect_record boost_effect_record
 #define boost_suffix apply_observer_suffix
 #include "actboost.c"
 #undef boost_suffix
-#undef effect_record
-#undef actor_record
 
-#define actor_record trigger_actor_record
-#define map_cell trigger_map_cell
-#define map_row trigger_map_row
-#define display_cell trigger_display_cell
-#define display_row trigger_display_row
-#define shared_map_state_record trigger_shared_map_state_record
 #include "celltrig.c"
-#undef shared_map_state
-#undef shared_map_state_record
-#undef display_row
-#undef display_cell
-#undef map_row
-#undef map_cell
-#undef actor_record
 
-#define map_cell mark_map_cell
-#define display_cell mark_display_cell
-#define map_state_record mark_map_state_record
 #include "cellmark.c"
-#undef map_state
-#undef map_state_record
-#undef display_cell
-#undef map_cell
 
-#include "efadd.c"
+#include "manachrg.c"
 #include "wandfx.c"
 #include "projfly.c"
 
@@ -226,7 +190,7 @@ int craft_kind_types[QMAJIK_CRAFT_KIND_COUNT] =
 #include "linemove.c"
 #undef finish_special_line_actor
 
-#include "efcons.c"
+#include "aurafade.c"
 
 #define transfer_owner_missing craft_no_owner_message
 #define transfer_item_prompt craft_item_prompt
@@ -248,31 +212,10 @@ extern int add_text_list_entry(void far *object, char far *suffix);
 #undef potion_is_text
 #undef potion_message_buffer
 
-#define map_cell spawn_map_cell
-#define map_row spawn_map_row
-#define shared_map_state_record spawn_shared_map_state_record
 #include "spawnone.c"
-#undef shared_map_state
-#undef shared_map_state_record
-#undef map_row
-#undef map_cell
 
 #include "mismode.c"
 
-#define value_record leaf_value_record
-#define map_cell leaf_map_cell
-#define map_row leaf_map_row
-#define flag_record leaf_flag_record
-#define pointer_flags leaf_pointer_flags
-#include "lv2f51.c"
-#undef pointer_flags
-#undef flag_record
-#undef map_row
-#undef map_cell
-#undef value_record
+#include "modeclr.c"
 
-#define actor_record fog_actor_record
-#define shared_actor_state_record fog_shared_actor_state_record
 #include "fogwarn.c"
-#undef shared_actor_state_record
-#undef actor_record

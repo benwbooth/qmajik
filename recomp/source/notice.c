@@ -1,5 +1,36 @@
 /* Creature noticing-the-hero check recovered from MAJIK.EXE (MAJIK+0x4C8B). */
 
+enum actor_awareness_data_offset {
+    ACTOR_AWARENESS_HERO_POINTER_OFFSET = 323,
+    ACTOR_AWARENESS_MAP_POINTER_OFFSET = 264,
+    ACTOR_AWARENESS_MUFFLED_TEXT_OFFSET = 383,
+    ACTOR_AWARENESS_AWOKE_TEXT_OFFSET = 408,
+    ACTOR_AWARENESS_TARGET_PREFIX_OFFSET = 441,
+    ACTOR_AWARENESS_TARGET_SUFFIX_OFFSET = 446
+};
+
+#define ACTOR_AWARENESS_FIELD_LIST_POINTER_OFFSET 8U
+
+enum actor_awareness_rule {
+    ACTOR_AWARENESS_LEVEL_DIVISOR = 2,
+    ACTOR_AWARENESS_HEARING_BASE = 10,
+    ACTOR_AWARENESS_WAKE_ROLL_FACES = 40,
+    ACTOR_AWARENESS_WAKE_ROLL_UNDER = 2,
+    ACTOR_AWARENESS_FOOTSTEP_RANGE_SQUARED = 100,
+    ACTOR_AWARENESS_CLOSE_RANGE_SQUARED = 9,
+    AWARE_RECONSIDER_ROLL_FACES = 20,
+    AWARE_RECONSIDER_ROLL_UNDER = 5,
+    ACTOR_AWARENESS_TIMID_HERO_LIMIT = 5,
+    ACTOR_AWARENESS_WARY_HERO_MINIMUM = 3,
+    ACTOR_AWARENESS_TIMID_TEMPERAMENT = 0,
+    AWARE_RECONSIDERS_TEMPERAMENT = 2,
+    AWARE_ALWAYS_HUNTS_TEMPERAMENT_1 = 7,
+    AWARE_ALWAYS_HUNTS_TEMPERAMENT_2 = 8,
+    AWARE_ALWAYS_HUNTS_TEMPERAMENT_3 = 4,
+    AWARE_ALWAYS_HUNTS_TEMPERAMENT_4 = 5,
+    ACTOR_AWARENESS_WARY_TEMPERAMENT = 6
+};
+
 /* Creature record, 49 bytes (recomp/NAMING.md). The check reads the
    quarry, the level (half-plus-ten is the hearing radius), the
    state-flag bit 2 (asleep/banked), the temperament ladder byte, and
@@ -12,7 +43,8 @@ struct notice_actor {
     unsigned int tag;                  /* +0x0e */
     struct notice_actor far *quarry;   /* +0x10: what it has fixed on */
     void far *stats;                   /* +0x14: 28-byte stats block */
-    int cleared_on_reuse[2];           /* +0x18: cleared by the pool; no reader recovered */
+    int cleared_on_reuse[QMAJIK_ALLOCATOR_CLEARED_WORDS];
+                                          /* +0x18: allocator-cleared words */
     void far *slots;                   /* +0x1c: sixteen equipment-slot pointers */
     void far *pending_action;          /* +0x20: record run in place of a turn */
     int stored_moves;                  /* +0x24: the tick this creature acts on */
@@ -38,12 +70,16 @@ struct notice_cell {
 };
 
 struct notice_row {
-    struct notice_cell cells[50];
+    struct notice_cell cells[QMAJIK_MAP_COLUMNS];
 };
 
-#ifdef QMAJIK_NATIVE_DATA_C041
-#define notice_hero (*(struct notice_actor far * near *)QMAJIK_ND000_ADDRESS(323))
-#define notice_map (*(struct notice_row far * near *)QMAJIK_ND000_ADDRESS(264))
+#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
+#define notice_hero \
+    (*(struct notice_actor far * near *) \
+         QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_HERO_POINTER_OFFSET))
+#define notice_map \
+    (*(struct notice_row far * near *) \
+         QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_MAP_POINTER_OFFSET))
 #else
 struct notice_actor far *notice_hero;
 struct notice_row far *notice_map;
@@ -51,7 +87,8 @@ struct notice_row far *notice_map;
 extern unsigned char floor_list_table;
 /* The record-list table at image 0x40AD2, one far pointer a slot. */
 #define notice_field_groups \
-    (*(void far * far * far *)(&floor_list_table + 8U))
+    (*(void far * far * far *) \
+         (&floor_list_table + ACTOR_AWARENESS_FIELD_LIST_POINTER_OFFSET))
 extern char far shared_message_buffer[];
 #define notice_message shared_message_buffer
 
@@ -66,11 +103,19 @@ extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
 extern int write_message_line(char far *message);
 
-#ifdef QMAJIK_NATIVE_DATA_C041
-#define notice_muffled_message ((char near *)QMAJIK_ND000_ADDRESS(383))
-#define notice_awoke_message ((char near *)QMAJIK_ND000_ADDRESS(408))
-#define notice_target_prefix ((char near *)QMAJIK_ND000_ADDRESS(441))
-#define notice_target_suffix ((char near *)QMAJIK_ND000_ADDRESS(446))
+#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
+#define notice_muffled_message \
+    ((char near *) \
+         QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_MUFFLED_TEXT_OFFSET))
+#define notice_awoke_message \
+    ((char near *) \
+         QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_AWOKE_TEXT_OFFSET))
+#define notice_target_prefix \
+    ((char near *) \
+         QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_TARGET_PREFIX_OFFSET))
+#define notice_target_suffix \
+    ((char near *) \
+         QMAJIK_GAME_DATA_ADDRESS(ACTOR_AWARENESS_TARGET_SUFFIX_OFFSET))
 #else
 char notice_muffled_message[] = "it cannot hear your feet";
 char notice_awoke_message[] = "your footsteps awoke the monster";
@@ -97,10 +142,12 @@ int update_actor_awareness(struct notice_actor far *actor)
     register int distance_squared;
     register int row_difference;
 
-    if ((actor->modes & 1) != 0)
+    if ((actor->modes & QMAJIK_CREATURE_NEVER_NOTICES) != 0)
         return 0;
 
-    hearing_radius = actor->level / 2 + 10;
+    hearing_radius =
+        actor->level / ACTOR_AWARENESS_LEVEL_DIVISOR +
+        ACTOR_AWARENESS_HEARING_BASE;
     row_difference = notice_hero->row - actor->row;
     column_difference = notice_hero->column - actor->column;
     distance_squared = row_difference * row_difference +
@@ -108,34 +155,37 @@ int update_actor_awareness(struct notice_actor far *actor)
     if (hearing_radius * hearing_radius <= distance_squared)
         return 0;
 
-    if (random_below(40) < 2 && distance_squared <= 100 &&
-        (actor->state_flags & 2) != 0) {
+    if (random_below(ACTOR_AWARENESS_WAKE_ROLL_FACES) <
+            ACTOR_AWARENESS_WAKE_ROLL_UNDER &&
+        distance_squared <= ACTOR_AWARENESS_FOOTSTEP_RANGE_SQUARED &&
+        (actor->state_flags & QMAJIK_CREATURE_ASLEEP) != 0) {
         if (find_record_by_kind(
                 notice_field_groups[
                     notice_map[notice_hero->row]
                         .cells[notice_hero->column]
                         .record_list],
-                0x98) == 0 &&
-            (notice_hero->modes & 0x10) == 0)
-            set_record_state(actor, 1);
+                QMAJIK_EFFECT_SILENCING_FIELD) == 0 &&
+            (notice_hero->modes & QMAJIK_CREATURE_FLYING) == 0)
+            set_record_state(actor, QMAJIK_CREATURE_HUNTING);
     }
 
-    if (actor->quarry != 0 && (actor->quarry->state_flags & 0x80) == 0)
-        set_record_state(actor, 1);
+    if (actor->quarry != 0 && (actor->quarry->state_flags & QMAJIK_CREATURE_GONE) == 0)
+        set_record_state(actor, QMAJIK_CREATURE_HUNTING);
 
-    if (distance_squared <= 9 && (actor->state_flags & 2) != 0) {
+    if (distance_squared <= ACTOR_AWARENESS_CLOSE_RANGE_SQUARED &&
+        (actor->state_flags & QMAJIK_CREATURE_ASLEEP) != 0) {
         if (find_record_by_kind(
                 notice_field_groups[
                     notice_map[notice_hero->row]
                         .cells[notice_hero->column]
                         .record_list],
-                0x98) != 0 ||
+                QMAJIK_EFFECT_SILENCING_FIELD) != 0 ||
             find_record_by_kind(
                 notice_field_groups[
                     notice_map[actor->row]
                         .cells[actor->column]
                         .record_list],
-                0x98) != 0) {
+                QMAJIK_EFFECT_SILENCING_FIELD) != 0) {
             if (find_visible_actor(
                     notice_hero->row,
                     notice_hero->column,
@@ -146,23 +196,35 @@ int update_actor_awareness(struct notice_actor far *actor)
                        actor->row, actor->column,
                        notice_hero->row,
                        notice_hero->column) != 0 &&
-                   (notice_hero->modes & 0x10) == 0) {
+                   (notice_hero->modes & QMAJIK_CREATURE_FLYING) == 0) {
             write_message_line(notice_awoke_message);
-            set_record_state(actor, 1);
+            set_record_state(actor, QMAJIK_CREATURE_HUNTING);
         }
     }
 
-    if ((actor->state_flags & 2) != 0)
+    if ((actor->state_flags & QMAJIK_CREATURE_ASLEEP) != 0)
         return 0;
 
-    if (actor->temperament != 7 && actor->temperament != 8 &&
-        actor->temperament != 4 && actor->temperament != 5) {
-        if ((actor->temperament != 0 ||
-             notice_hero->temperament <= 5) &&
-            (actor->temperament != 6 ||
-             notice_hero->temperament >= 3)) {
-            if (actor->temperament == 2 || actor->temperament == 5) {
-                if (random_below(20) < 5)
+    if (actor->temperament !=
+            AWARE_ALWAYS_HUNTS_TEMPERAMENT_1 &&
+        actor->temperament !=
+            AWARE_ALWAYS_HUNTS_TEMPERAMENT_2 &&
+        actor->temperament !=
+            AWARE_ALWAYS_HUNTS_TEMPERAMENT_3 &&
+        actor->temperament !=
+            AWARE_ALWAYS_HUNTS_TEMPERAMENT_4) {
+        if ((actor->temperament != ACTOR_AWARENESS_TIMID_TEMPERAMENT ||
+             notice_hero->temperament <=
+                 ACTOR_AWARENESS_TIMID_HERO_LIMIT) &&
+            (actor->temperament != ACTOR_AWARENESS_WARY_TEMPERAMENT ||
+             notice_hero->temperament >=
+                 ACTOR_AWARENESS_WARY_HERO_MINIMUM)) {
+            if (actor->temperament ==
+                    AWARE_RECONSIDERS_TEMPERAMENT ||
+                actor->temperament ==
+                    AWARE_ALWAYS_HUNTS_TEMPERAMENT_4) {
+                if (random_below(AWARE_RECONSIDER_ROLL_FACES) <
+                    AWARE_RECONSIDER_ROLL_UNDER)
                     return 0;
             } else {
                 return 0;

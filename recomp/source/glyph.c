@@ -1,5 +1,22 @@
 /* Three-plane packed glyph drawing recovered from MAJIK.EXE. */
 
+enum packed_glyph_layout {
+    PACKED_GLYPH_LAYER_BYTES = 10,
+    PACKED_GLYPH_SCALAR_TAIL_BYTES = 8,
+    PACKED_GLYPH_POINTER_TAIL_BYTES = 6,
+    PACKED_GLYPH_PLANE_COUNT = 3,
+    PACKED_GLYPH_KIND_COUNT = 256,
+    PACKED_GLYPH_ENABLED_OFFSET = 5,
+    PACKED_GLYPH_WIDTH_OFFSET = 7,
+    PACKED_GLYPH_HEIGHT_OFFSET = 9,
+    PACKED_GLYPH_BITS_OFFSET = 11,
+    PACKED_GLYPH_BITS_PER_BYTE = 8,
+    PACKED_GLYPH_MONO_VIDEO_CLASS = 0
+};
+
+#define PACKED_GLYPH_HIGH_BIT_MASK 0x80
+#define PACKED_GLYPH_ODD_BYTE_MASK 0x01
+
 struct glyph_plane {
     int enabled;
     int width;
@@ -7,7 +24,7 @@ struct glyph_plane {
     unsigned char far *bits;
 };
 
-#ifdef QMAJIK_C362_TRANSLATION_UNIT
+#ifdef QMAJIK_DISPLAY_TRANSLATION_UNIT
 /*
  * TU view of the glyph layer table (LAYER_TABLE, 0x51A79): three
  * ten-byte layers per glyph kind, anchored five bytes into the
@@ -17,40 +34,45 @@ struct glyph_plane {
  * width at +2, height at +4, packed bits at +6.
  */
 struct glyph_scalar_slot {
-    int value;
-    char rest_of_layer[8];
+    int scalar;
+    char rest_of_layer[PACKED_GLYPH_SCALAR_TAIL_BYTES];
 };
 
 struct glyph_pointer_slot {
-    unsigned char far *value;
-    char rest_of_layer[6];
+    unsigned char far *bits;
+    char rest_of_layer[PACKED_GLYPH_POINTER_TAIL_BYTES];
 };
 
 /* The per-character glyph remap (KIND_REMAP, 0x51964). */
 #define glyph_kind_remap (graphics_character_map)
-#define glyph_plane_colors ((int near *)(char near *)&first_plane_colour)
+#define glyph_plane_colors ((int near *)(char near *)&glyph_primary_plane_colour)
 #define glyph_enabled_slots \
-    ((struct glyph_scalar_slot near (*)[3])(tile_set_name + 5))
+    ((struct glyph_scalar_slot near (*)[PACKED_GLYPH_PLANE_COUNT]) \
+         (tile_set_name + PACKED_GLYPH_ENABLED_OFFSET))
 #define glyph_width_slots \
-    ((struct glyph_scalar_slot near (*)[3])(tile_set_name + 7))
+    ((struct glyph_scalar_slot near (*)[PACKED_GLYPH_PLANE_COUNT]) \
+         (tile_set_name + PACKED_GLYPH_WIDTH_OFFSET))
 #define glyph_height_slots \
-    ((struct glyph_scalar_slot near (*)[3])(tile_set_name + 9))
+    ((struct glyph_scalar_slot near (*)[PACKED_GLYPH_PLANE_COUNT]) \
+         (tile_set_name + PACKED_GLYPH_HEIGHT_OFFSET))
 #define glyph_bits_slots \
-    ((struct glyph_pointer_slot near (*)[3])(tile_set_name + 11))
+    ((struct glyph_pointer_slot near (*)[PACKED_GLYPH_PLANE_COUNT]) \
+         (tile_set_name + PACKED_GLYPH_BITS_OFFSET))
 /* Video class zero (CGA mono) draws only the first glyph plane. */
 #define glyph_display_mode video_class
 #define GLYPH_ENABLED(glyph, plane) \
-    (glyph_enabled_slots[(glyph)][(plane)].value)
+    (glyph_enabled_slots[(glyph)][(plane)].scalar)
 #define GLYPH_WIDTH(glyph, plane) \
-    (glyph_width_slots[(glyph)][(plane)].value)
+    (glyph_width_slots[(glyph)][(plane)].scalar)
 #define GLYPH_HEIGHT(glyph, plane) \
-    (glyph_height_slots[(glyph)][(plane)].value)
+    (glyph_height_slots[(glyph)][(plane)].scalar)
 #define GLYPH_BITS(glyph, plane) \
-    (glyph_bits_slots[(glyph)][(plane)].value)
+    (glyph_bits_slots[(glyph)][(plane)].bits)
 #else
-unsigned char glyph_kind_remap[256];
-int glyph_plane_colors[3];
-struct glyph_plane glyph_planes[256][3];
+unsigned char glyph_kind_remap[PACKED_GLYPH_KIND_COUNT];
+int glyph_plane_colors[PACKED_GLYPH_PLANE_COUNT];
+struct glyph_plane
+    glyph_planes[PACKED_GLYPH_KIND_COUNT][PACKED_GLYPH_PLANE_COUNT];
 int glyph_display_mode;
 #define GLYPH_ENABLED(glyph, plane) \
     (glyph_planes[(glyph)][(plane)].enabled)
@@ -90,7 +112,7 @@ unsigned char glyph;
     glyph = glyph_kind_remap[glyph];
     original_y = y;
 
-    for (plane = 0; plane < 3; ++plane) {
+    for (plane = 0; plane < PACKED_GLYPH_PLANE_COUNT; ++plane) {
         if (GLYPH_ENABLED(glyph, plane) != 0) {
             color = glyph_plane_colors[plane];
             width = GLYPH_WIDTH(glyph, plane);
@@ -104,8 +126,10 @@ unsigned char glyph;
                 while (row_active != 0) {
                     ++byte_count;
                     if (*bits != 0) {
-                        mask = 0x80;
-                        for (bit_index = 0; bit_index < 8; ++bit_index) {
+                        mask = PACKED_GLYPH_HIGH_BIT_MASK;
+                        for (bit_index = 0;
+                             bit_index < PACKED_GLYPH_BITS_PER_BYTE;
+                             ++bit_index) {
                             if ((*bits & mask) != 0)
                                 putpixel(current_x, y, color);
                             ++current_x;
@@ -113,7 +137,8 @@ unsigned char glyph;
                                 current_x = start_x;
                                 ++y;
                                 row_active = 0;
-                                if ((byte_count & 1) != 0)
+                                if ((byte_count &
+                                     PACKED_GLYPH_ODD_BYTE_MASK) != 0)
                                     ++bits;
                                 break;
                             }
@@ -122,12 +147,13 @@ unsigned char glyph;
                         ++bits;
                     } else {
                         ++bits;
-                        current_x += 8;
+                        current_x += PACKED_GLYPH_BITS_PER_BYTE;
                         if (current_x >= width + start_x) {
                             current_x = start_x;
                             ++y;
                             row_active = 0;
-                            if ((byte_count & 1) != 0)
+                            if ((byte_count &
+                                 PACKED_GLYPH_ODD_BYTE_MASK) != 0)
                                 ++bits;
                             break;
                         }
@@ -135,7 +161,7 @@ unsigned char glyph;
                 }
             }
             y = original_y;
-            if (glyph_display_mode == 0)
+            if (glyph_display_mode == PACKED_GLYPH_MONO_VIDEO_CLASS)
                 return 0;
         }
     }

@@ -1,3 +1,4 @@
+#include "actors.h"
 /* Actor inventory-value accumulation recovered from MAJIK.EXE. */
 
 /* Item record (recomp/NAMING.md item family). The effect chain pointer
@@ -33,28 +34,15 @@ struct quantity_record {
     int amount;                 /* +0x12: magnitude -- the quantity carried */
 };
 
-/* Partial view of a creature record: the pack chain at +0x18 and the
-   sixteen equipment slots at +0x1c. */
-struct actor_record {
-    struct actor_record far *next;
-    struct actor_record far *previous;
-    void far *effects;          /* +0x08 */
-    void far *active_state;     /* +0x0c */
-    void far *quarry;           /* +0x10 */
-    void far *stats;            /* +0x14 */
-    struct item_node far *pack;         /* +0x18: carried-inventory chain */
-    struct item_node far * far *slots;  /* +0x1c: equipment-slot pointers */
-};
-
 extern int total_actor_effect();
 extern void far *find_record_by_kind();
 
 /* Total the load the actor carries: each item counts its grade byte
    times its kind-10 quantity (1 without one), over every equipment slot
-   and the pack, seeded by the effect-0x407 total. An item filling two
+   and the pack, seeded by the inventory-value effect total. An item filling two
    hand slots -- or the left hand and the shield arm -- counts once.
    step.c weighs this against the carry limit. */
-int actor_weight(struct actor_record far *actor)
+int actor_weight(qmajik_actor far *actor)
 {
     struct item_node far *item;
     struct item_node far * far *slot;
@@ -64,22 +52,22 @@ int actor_weight(struct actor_record far *actor)
     register int total;
 
     total = 0;
-    total = total_actor_effect(actor, 0x407, total);
-    if (actor->slots != 0) {
-        slot = actor->slots;
-        for (index = 0; index < 16; ++index) {
+    total = total_actor_effect(actor, QMAJIK_TAG_INVENTORY_VALUE, total);
+    if (actor->equipment_slots != 0) {
+        slot = (struct item_node far * far *)actor->equipment_slots;
+        for (index = 0; index < QMAJIK_EQUIPMENT_SLOT_COUNT; ++index) {
             item = *slot;
             while (item != 0) {
-                if (item != 0 && index == 1 &&
-                    actor->slots[0] == item)
+                if (item != 0 && index == QMAJIK_LEFT_HAND_SLOT &&
+                    actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] == item)
                     break;
-                if (item != 0 && index == 2 &&
-                    actor->slots[1] == item)
+                if (item != 0 && index == QMAJIK_SHIELD_ARM_SLOT &&
+                    actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] == item)
                     break;
                 item_value = item->grade;
                 quantity = find_record_by_kind(item->effects_offset,
                                                   item->effects_segment,
-                                                  10);
+                                                  QMAJIK_EFFECT_QUANTITY);
                 if (quantity != 0)
                     item_value = quantity->amount * item_value;
                 total += item_value;
@@ -89,11 +77,12 @@ int actor_weight(struct actor_record far *actor)
         }
     }
 
-    item = actor->pack;
+    item = (struct item_node far *)actor->inventory;
     while (item != 0) {
         item_value = item->grade;
         quantity = find_record_by_kind(item->effects_offset,
-                                        item->effects_segment, 10);
+                                        item->effects_segment,
+                                        QMAJIK_EFFECT_QUANTITY);
         if (quantity != 0)
             item_value = quantity->amount * item_value;
         total += item_value;

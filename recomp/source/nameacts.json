@@ -20,14 +20,14 @@
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": true,
           "public_offset": 25,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 32,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 2703,
@@ -67,14 +67,14 @@
           "meaning": "linker-selected reference to _glyph_shared",
           "mz_relocation": true,
           "public_offset": 157,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _glyph_shared",
           "mz_relocation": false,
           "public_offset": 164,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16556,
@@ -135,21 +135,21 @@
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": true,
           "public_offset": 335,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16956,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 342,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 347,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 218170817,
@@ -252,21 +252,21 @@
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": true,
           "public_offset": 481,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16956,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 488,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 493,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 218170817,
@@ -280,28 +280,28 @@
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": true,
           "public_offset": 515,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 522,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16558,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": true,
           "public_offset": 539,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 546,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 565379321,
@@ -355,14 +355,14 @@
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": true,
           "public_offset": 25,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 32,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 2703,
@@ -402,14 +402,14 @@
           "meaning": "linker-selected reference to _glyph_shared",
           "mz_relocation": true,
           "public_offset": 135,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 264,
           "meaning": "linker-selected reference to _glyph_shared",
           "mz_relocation": false,
           "public_offset": 142,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16556,
@@ -564,21 +564,21 @@
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": true,
           "public_offset": 511,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16956,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 518,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 523,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 218170817,
@@ -681,21 +681,21 @@
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": true,
           "public_offset": 657,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16956,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 664,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 669,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 218170817,
@@ -709,28 +709,28 @@
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": true,
           "public_offset": 691,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 698,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16558,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": true,
           "public_offset": 715,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _name_slots",
           "mz_relocation": false,
           "public_offset": 722,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 565379321,

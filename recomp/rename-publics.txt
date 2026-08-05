@@ -110,6 +110,7 @@ count_text_entries count_kind_entries
 reset_and_select_mode_one out_of_memory_exit
 
 # Behavior-evidenced renames
+invoke_innate_action invoke_equipped_abilities
 apply_effect408 apply_blessing
 add_cell_amount add_cell_light
 subtract_cell_amount subtract_cell_light

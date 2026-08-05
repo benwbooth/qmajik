@@ -7,7 +7,7 @@ extern int random_below(int upper);
    axis, its row index. */
 extern int carve_map_line(int x1, int y1, int x2, int y2, int kind);
 extern int normalize_map_state_six(void);
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
 /* Dig level+10 corridors between random in-bounds points (no stop
    kind), then fold the plain squares (kind 6) back to open floor. The

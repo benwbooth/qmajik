@@ -1,59 +1,66 @@
 #include "gstate.h"
+#include "menus.h"
 /* Paged record-selection list recovered from MAJIK.EXE. */
 
-/* One 64-byte menu slot of the caption block, seen as its selection key
-   (the label's first character) plus the record it stands for. */
-struct menu_list_entry {
-    unsigned char key;
-    char label_tail[59];
-    void far *record;
+enum menu_list_layout {
+    MENU_LIST_LAST_KEY_STATE_OFFSET = 96
 };
 
-/* View of the display setup block at 0x5_1940 (catalog 12), anchored on
-   the video-class word the linker knows as video_class. */
-struct menu_list_screen {
-    unsigned char setup_head[0x971];    /* glyph remap, layer table, view frame */
-    int video_class;            /* 0x5_22b1: 0 CGA mono, 1 EGA/VGA, 2 CGA colour */
-    void far *tile_images[6];   /* 0x5_22b3: tile images (the sixth is the box image) */
-    int step_across;            /* 0x5_22cb: a square's pixel step across */
-    unsigned char region_fields[6];     /* 0x5_22cd: region-square count and friends */
-    int message_x;              /* 0x5_22d3 */
-    int char_width;             /* 0x5_22d5: measured from "A", widened by one */
-    unsigned char pen_spares[2];        /* 0x5_22d7 */
-    int ring_colour;            /* 0x5_22d9 */
-    int inner_colour;           /* 0x5_22db */
-    int text_colour;            /* 0x5_22dd: the colour menu text draws in */
-    unsigned char undecoded[2]; /* 0x5_22df */
-    int second_colour;          /* 0x5_22e1 */
-    int step_down;              /* 0x5_22e3: a square's pixel step down */
-    unsigned char between_steps[4];     /* 0x5_22e5 */
-    int char_height;            /* 0x5_22e9 */
-    int run_limit;              /* 0x5_22eb */
-    int third_colour;           /* 0x5_22ed */
-    unsigned char trailing[6];  /* 0x5_22ef */
+enum menu_list_text_offset {
+    MENU_LIST_OPEN_TEXT_OFFSET = 5085,
+    MENU_LIST_PROMPT_TEXT_OFFSET = 5086,
+    MENU_LIST_SEPARATOR_TEXT_OFFSET = 5088,
+    MENU_LIST_CLOSE_TEXT_OFFSET = 5092,
+    MENU_LIST_ENTRY_FORMAT_OFFSET = 5101,
+    MENU_LIST_MORE_TEXT_OFFSET = 5104,
+    MENU_LIST_PAGE_CLOSE_TEXT_OFFSET = 5134
 };
+
+enum menu_list_rule {
+    MENU_LIST_PAGE_ENTRIES = 14,
+    MENU_LIST_PAGING_THRESHOLD = 15,
+    MENU_LIST_PAGED_LAYOUT_LIMIT = 16,
+    MENU_LIST_SINGLE_PAGE_EXTRA_LINE = 1,
+    MENU_LIST_FIRST_DISPLAY_LINE = 1,
+    MENU_LIST_CHARACTER_HEIGHT_DIVISOR = 2,
+    MENU_LIST_LINE_TOP_PADDING = 5,
+    MENU_LIST_MAXIMUM_TEXT_WIDTH = 56,
+    MENU_LIST_ESCAPE_KEY = 27,
+    MENU_LIST_FULL_PAGE_KEY = '?',
+    MENU_LIST_NEXT_PAGE_KEY = ' ',
+    MENU_LIST_PREVIOUS_PAGE_KEY = '-'
+};
+
+typedef unsigned char menu_selection_key;
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
-#define menu_list_count (*(int near *)((unsigned char near *)&nd005 + 3780))
+#define menu_list_count \
+    (*(int near *)((unsigned char near *)&menu_display_data + \
+                   QMAJIK_MENU_ENTRY_COUNT_OFFSET))
 #define menu_list_names \
-    (*(char far * near (*)[16])((unsigned char near *)&nd005 + 3570))
+    (*(char far * near (*)[QMAJIK_MENU_ENTRY_CAPACITY]) \
+         ((unsigned char near *)&menu_display_data + \
+          QMAJIK_MENU_LABEL_DATA_OFFSET))
 #define menu_list_entries \
-    (*(struct menu_list_entry near (*)[16])((unsigned char near *)&nd005 + 178))
+    (*(qmajik_menu_entry near (*)[QMAJIK_MENU_ENTRY_CAPACITY]) \
+         ((unsigned char near *)&menu_display_data + \
+          QMAJIK_MENU_ENTRY_DATA_OFFSET))
 #else
 int menu_list_count;
-char far *menu_list_names[16];
-struct menu_list_entry menu_list_entries[16];
+char far *menu_list_names[QMAJIK_MENU_ENTRY_CAPACITY];
+qmajik_menu_entry menu_list_entries[QMAJIK_MENU_ENTRY_CAPACITY];
 #endif
 
 extern unsigned char video_class;
 extern char far shared_message_buffer[];
 #define menu_list_screen                                             \
-    (*(struct menu_list_screen far *)                                \
-         ((unsigned char far *)&video_class - 2417U))
+    (*(qmajik_display_runtime far *)                                 \
+         ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 #define menu_list_buffer shared_message_buffer
 /* DGROUP+0x60: the one-character string the key echo draws through. */
 #define menu_list_last_key \
-    (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + 96U))
+    (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + \
+                            MENU_LIST_LAST_KEY_STATE_OFFSET))
 
 extern int strcpy(char far *destination, char far *source);
 extern int strcat(char far *destination, char far *source);
@@ -73,13 +80,20 @@ extern void finish_menu_list(int limit);
 #endif
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
-#define menu_list_open ((char near *)&nd005 + 5085)
-#define menu_list_separator ((char near *)&nd005 + 5088)
-#define menu_list_close ((char near *)&nd005 + 5092)
-#define menu_list_page_close ((char near *)&nd005 + 5134)
-#define menu_list_more ((char near *)&nd005 + 5104)
-#define menu_list_prompt ((char near *)&nd005 + 5086)
-#define menu_list_entry_format ((char near *)&nd005 + 5101)
+#define menu_list_open \
+    ((char near *)&menu_display_data + MENU_LIST_OPEN_TEXT_OFFSET)
+#define menu_list_separator \
+    ((char near *)&menu_display_data + MENU_LIST_SEPARATOR_TEXT_OFFSET)
+#define menu_list_close \
+    ((char near *)&menu_display_data + MENU_LIST_CLOSE_TEXT_OFFSET)
+#define menu_list_page_close \
+    ((char near *)&menu_display_data + MENU_LIST_PAGE_CLOSE_TEXT_OFFSET)
+#define menu_list_more \
+    ((char near *)&menu_display_data + MENU_LIST_MORE_TEXT_OFFSET)
+#define menu_list_prompt \
+    ((char near *)&menu_display_data + MENU_LIST_PROMPT_TEXT_OFFSET)
+#define menu_list_entry_format \
+    ((char near *)&menu_display_data + MENU_LIST_ENTRY_FORMAT_OFFSET)
 #else
 char menu_list_open[] = " [";
 char menu_list_separator[] = " - ";
@@ -95,15 +109,16 @@ char menu_list_entry_format[] = "%s";
    turn pages, entries clipped to fifty-six characters); the key echoes
    through the one-character buffer at DGROUP+0x60. Answers the record
    whose entry key matches, or null. */
-void far *select_menu_list_record(char far *prompt, int silent)
+void far *select_menu_list_record(char far *prompt,
+                                  int open_full_page_immediately)
 {
     int line;
     int last_index;
     int text_width;
-    int limit;
-    int interactive;
-    void far *selected;
-    unsigned char key;
+    int page_layout_limit;
+    int full_page_opened;
+    void far *selected_record;
+    menu_selection_key key;
     register int index;
     register int first_index;
 
@@ -111,8 +126,8 @@ void far *select_menu_list_record(char far *prompt, int silent)
         return 0;
 
     key = 0;
-    interactive = 0;
-    if (silent == 0) {
+    full_page_opened = 0;
+    if (open_full_page_immediately == 0) {
         strcpy(menu_list_buffer, prompt);
         strcat(menu_list_buffer, menu_list_open);
         strcat(menu_list_buffer, menu_list_names[0]);
@@ -126,41 +141,49 @@ void far *select_menu_list_record(char far *prompt, int silent)
         draw_game_text(menu_list_screen.text_colour,
                        &menu_list_last_key);
     } else {
-        key = '?';
+        key = MENU_LIST_FULL_PAGE_KEY;
     }
 
     first_index = 0;
-    last_index = menu_list_count > 14 ? 14 : menu_list_count - 1;
-    limit = menu_list_count > 15 ? 16 : menu_list_count + 1;
-    prepare_menu_list(limit);
+    last_index = menu_list_count > MENU_LIST_PAGE_ENTRIES
+                     ? MENU_LIST_PAGE_ENTRIES
+                     : menu_list_count - 1;
+    page_layout_limit = menu_list_count > MENU_LIST_PAGING_THRESHOLD
+                            ? MENU_LIST_PAGED_LAYOUT_LIMIT
+                            : menu_list_count +
+                                  MENU_LIST_SINGLE_PAGE_EXTRA_LINE;
+    prepare_menu_list(page_layout_limit);
 
-    while (key == '?') {
-        begin_menu_page(limit);
-        line = 1;
-        interactive = 1;
+    while (key == MENU_LIST_FULL_PAGE_KEY) {
+        begin_menu_page(page_layout_limit);
+        line = MENU_LIST_FIRST_DISPLAY_LINE;
+        full_page_opened = 1;
         index = first_index;
         while (index < last_index + 1) {
             text_width = 0;
             moveto(
-                menu_list_screen.step_across,
-                (menu_list_screen.char_height / 2 + 5) * line++ +
-                    menu_list_screen.step_down);
+                menu_list_screen.cell_width,
+                (menu_list_screen.character_height /
+                     MENU_LIST_CHARACTER_HEIGHT_DIVISOR +
+                 MENU_LIST_LINE_TOP_PADDING) * line++ +
+                    menu_list_screen.cell_height);
             sprintf(menu_list_buffer,
                              menu_list_entry_format,
-                             &menu_list_entries[index].key);
+                             &menu_list_entries[index].text[0]);
             text_width = strlen(menu_list_buffer);
             draw_game_text(menu_list_screen.text_colour,
                            menu_list_buffer);
-            if (menu_list_entries[index].record == 0)
+            if (menu_list_entries[index].target.record == 0)
                 break;
             sprintf(
                 menu_list_buffer, menu_list_entry_format,
-                format_item_display_name(menu_list_entries[index].record));
+                format_item_display_name(
+                    menu_list_entries[index].target.record));
             text_width += strlen(menu_list_buffer);
-            if (text_width > 56)
+            if (text_width > MENU_LIST_MAXIMUM_TEXT_WIDTH)
                 menu_list_buffer[
                     strlen(menu_list_buffer) -
-                    (text_width - 56)] = 0;
+                    (text_width - MENU_LIST_MAXIMUM_TEXT_WIDTH)] = 0;
             draw_game_text(menu_list_screen.text_colour,
                            menu_list_buffer);
             ++index;
@@ -171,7 +194,7 @@ void far *select_menu_list_record(char far *prompt, int silent)
         strcat(menu_list_buffer, menu_list_names[first_index]);
         strcat(menu_list_buffer, menu_list_separator);
         strcat(menu_list_buffer, menu_list_names[last_index]);
-        if (menu_list_count > 15)
+        if (menu_list_count > MENU_LIST_PAGING_THRESHOLD)
             strcat(menu_list_buffer, menu_list_more);
         strcat(menu_list_buffer, menu_list_page_close);
         write_message_line(menu_list_buffer);
@@ -180,46 +203,49 @@ void far *select_menu_list_record(char far *prompt, int silent)
         draw_game_text(menu_list_screen.text_colour,
                        &menu_list_last_key);
 
-        if (key == 0x1b)
+        if (key == MENU_LIST_ESCAPE_KEY)
             break;
-        if (key == ' ' && menu_list_count > 15) {
+        if (key == MENU_LIST_NEXT_PAGE_KEY &&
+            menu_list_count > MENU_LIST_PAGING_THRESHOLD) {
             {
-                if (last_index + 14 <= menu_list_count - 1) {
-                    last_index += 14;
-                    first_index += 14;
+                if (last_index + MENU_LIST_PAGE_ENTRIES <=
+                    menu_list_count - 1) {
+                    last_index += MENU_LIST_PAGE_ENTRIES;
+                    first_index += MENU_LIST_PAGE_ENTRIES;
                 } else {
                     last_index = menu_list_count - 1;
-                    first_index = last_index - 14;
+                    first_index = last_index - MENU_LIST_PAGE_ENTRIES;
                 }
             }
         } else {
-            if (key != '-' || menu_list_count <= 15)
+            if (key != MENU_LIST_PREVIOUS_PAGE_KEY ||
+                menu_list_count <= MENU_LIST_PAGING_THRESHOLD)
                 break;
             {
-                if (first_index - 14 >= 0) {
-                    first_index -= 14;
-                    last_index -= 14;
+                if (first_index - MENU_LIST_PAGE_ENTRIES >= 0) {
+                    first_index -= MENU_LIST_PAGE_ENTRIES;
+                    last_index -= MENU_LIST_PAGE_ENTRIES;
                 } else {
                     first_index = 0;
-                    last_index = first_index + 14;
+                    last_index = first_index + MENU_LIST_PAGE_ENTRIES;
                 }
             }
         }
-        key = '?';
+        key = MENU_LIST_FULL_PAGE_KEY;
     }
 
-    selected = 0;
+    selected_record = 0;
     index = 0;
     while (index < menu_list_count) {
-        if (menu_list_entries[index].key == key) {
-            selected = menu_list_entries[index].record;
+        if (menu_list_entries[index].text[0] == key) {
+            selected_record = menu_list_entries[index].target.record;
             break;
         }
         ++index;
     }
-    if (interactive == 1)
-        finish_menu_list(limit);
-    return selected;
+    if (full_page_opened == 1)
+        finish_menu_list(page_layout_limit);
+    return selected_record;
 }
 
 #ifdef QMAJIK_NATIVE_DATA_MENU

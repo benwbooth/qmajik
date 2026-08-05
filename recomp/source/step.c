@@ -1,145 +1,41 @@
 #include "gstate.h"
 /* One-cell object movement, collision, and terrain handling. */
 
-struct step_item;
-
-/* The first two of the sixteen equipment slots; the captions at
-   nd005+0x12da name them right hand and left hand. */
-struct step_held {
-    struct step_item far *right_hand;
-    struct step_item far *left_hand;
+enum step_rule {
+    STEP_OVERLOAD_EFFECT_MULTIPLIER = 10,
+    STEP_OVERLOAD_ALLOWANCE = 50,
+    STEP_WAKE_ROLL_FACES = 10,
+    STEP_WAKE_ROLL_AT_LEAST = 7,
+    STEP_MINIMUM_ACTION_COST = 1,
+    STEP_DIGGING_TOOL_VARIANT = 3,
+    STEP_EMPTY_MESSAGE_BYTES = 1
 };
 
-/* Head of the 28-byte stats block: the carry and digging rolls total
-   effect 0x406 over the first base stat (not pinned to a named
-   attribute). */
-struct step_stats {
-    unsigned char stat_copy[6];
-    unsigned char base_stat_first;
-};
+#define STEP_DIGGING_TOOL_OFFSET 16226U
+#define STEP_CELL_TRANSITION_MODE 1L
 
-/* Creature record (recomp/NAMING.md). */
-struct step_object {
-    struct step_object far *next;
-    struct step_object far *previous;
-    void far *effects;          /* +0x08: the creature's own effect chain */
-    void far *active_state;     /* +0x0c: header flags/tag words; non-zero for a
-                                   creature steered like the player */
-    void far *quarry;           /* +0x10 */
-    struct step_stats far *stats;       /* +0x14 */
-    void far *pack;             /* +0x18: carried-inventory chain */
-    struct step_held far *slots;        /* +0x1c: equipment-slot pointers */
-    unsigned char spare_bytes[4];       /* +0x20: cleared on reuse; no recovered reader */
-    int action_count;           /* +0x24: turn credit spent by acting */
-    unsigned char variant;      /* +0x26 */
-    unsigned char kind_index;   /* +0x27 */
-    unsigned char level;        /* +0x28 */
-    unsigned char armour;       /* +0x29 */
-    unsigned char shield;       /* +0x2a */
-    unsigned char row;
-    unsigned char column;
-    unsigned char state_flags;  /* +0x2d: bit 0x4 is the third exclusive state bit;
-                                   waking clears it ("the spellcast was interrupted") */
-    unsigned char glyph;        /* +0x2e */
-    unsigned char temperament;  /* +0x2f */
-    unsigned char modes;        /* +0x30: 0x10 hands the move to the shared walker,
-                                   0x20 clings to walls, 0x40 scans the floor first */
-};
-
-/* Item record (recomp/NAMING.md item family). */
-struct step_item {
-    struct step_item far *next;
-    struct step_item far *previous;
-    unsigned int level;         /* +0x08 */
-    unsigned char quality;      /* +0x0a */
-    unsigned char appearance;   /* +0x0b */
-    unsigned char grade;        /* +0x0c */
-    unsigned char row;
-    unsigned char column;
-    unsigned char variant;      /* +0x0f */
-    unsigned int flags;         /* +0x10 */
-    unsigned char kind;         /* +0x12 */
-    unsigned char item_class;   /* +0x13 */
-};
-
-/* Eleven-byte kind entry from a class table (catalog 7), compared here
-   by address only. */
-struct step_kind_entry {
-    unsigned char undecoded[5];
-    void far *descriptors;      /* +0x05 */
-    unsigned int rank_flags;    /* +0x09 */
-};
-
-/* Floor (owner) record: only the contents chain at +0x14 is read. */
-struct step_feature {
-    struct step_feature far *next;
-    struct step_feature far *previous;
-    unsigned int kind;          /* +0x08 */
-    unsigned int handler;       /* +0x0a */
-    unsigned int flags;         /* +0x0c */
-    unsigned int tag;           /* +0x0e */
-    unsigned int strength;      /* +0x10 */
-    unsigned int magnitude;     /* +0x12 */
-    void far *contents;         /* +0x14: the list hanging beneath the record */
-};
-
-/* One eight-byte grid entry (recomp/NAMING.md grid entry). */
-struct step_cell {
-    int floor_list;             /* +0x00: indexes the owner/floor list table at 0x4_0ACA */
-    int creature;               /* +0x02: indexes the creature list table at 0x4_0ACE */
-    unsigned int record_list;   /* +0x04: indexes the record list table at 0x4_0AD2 */
-    int terrain;                /* +0x06: the position's kind word */
-};
-
-struct step_row {
-    struct step_cell cells[50];
-};
-
-/* Documentation view of the game-state block at DGROUP+0 (catalog 11);
-   the macros below reach the same words through the data anchors. */
-struct step_runtime {
-    unsigned char before_view_size[0x10];
-    int column_steps[10];       /* +0x10 (0x4_0580): per-direction column steps */
-    int row_steps[10];          /* +0x24 (0x4_0594): per-direction row steps */
-    unsigned char before_map_flag[0x34];
-    int map_showing;            /* +0x6c (0x4_05DC) */
-    unsigned char before_run_image[0x92];
-    void far *run_image;        /* +0x100 (0x4_0670) */
-    void far *region_buffer;    /* +0x104 (0x4_0674) */
-    struct step_row far *grid;  /* +0x108 (0x4_0678): the 100x50 grid */
-    unsigned char before_wipe_image[4];
-    void far *wipe_image;       /* +0x110 (0x4_0680) */
-    int view_top;               /* +0x114 (0x4_0684) */
-    int view_left;              /* +0x116 (0x4_0686) */
-    unsigned char clock_and_lists[0x2b];        /* clock, dungeon level, shown corner,
-                                                   event queue, message line */
-    struct step_object far *hero;       /* +0x143 (0x4_06B3): the hero pointer */
-};
-
-extern unsigned char nd000a;
+extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
-extern unsigned char nd003a;
+extern unsigned char item_definition_data;
 /* Per-direction steps (0x4_0580/0x4_0594); direction 5 is "stay". */
-#define step_column_delta ((int far *)(&nd000a - 20))
-#define step_row_delta ((int far *)(&nd000a))
-#define step_world \
-    (*(struct step_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+#define step_column_delta (shared_game_state.column_steps)
+#define step_row_delta (shared_game_state.row_steps)
+#define step_world (shared_game_state.grid)
 /* The hero pointer at DGROUP+0x143 (0x4_06B3). */
 #define step_hero \
-    (*(struct step_object far * far *) \
-         (QMAJIK_GAME_DATA_BASE + 323U))
+    (shared_game_state.hero)
 /* The owner/floor list table (0x4_0ACA) and creature list table
    (0x4_0ACE), anchored on the public between them. */
 #define step_floor_lists \
     (*(volatile unsigned long far * far *)&floor_list_table)
 #define step_creature_lists \
     (*(volatile unsigned long far * far *) \
-         (&floor_list_table + 4U))
+         (&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 #define step_kind_tables \
-    ((struct step_kind_entry far * far *)(&nd003a + 16765U))
-/* The digging tool's kind entry (nd003a+16226); its variant 3 digs. */
+    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
+/* The digging tool's kind entry and the variant that can cut walls. */
 #define digging_tool_kind \
-    (*(struct step_kind_entry far *)(&nd003a + 16226U))
+    (*(qmajik_item_kind far *)(&item_definition_data + STEP_DIGGING_TOOL_OFFSET))
 
 extern int move_actor_direction();
 extern int actor_weight();
@@ -148,40 +44,40 @@ extern int write_message_line(char far *message);
 extern long find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
 extern int pace_after_effects();
-extern int scan_actor_cell_objects(struct step_object far *object);
+extern int scan_actor_cell_objects(qmajik_actor far *object);
 extern int random_below(int maximum);
-extern void set_record_state(struct step_object far *object, int state);
-extern int resolve_actor_attack(struct step_object far *attacker,
-                                struct step_object far *defender);
+extern void set_record_state(qmajik_actor far *object, int state);
+extern int resolve_actor_attack(qmajik_actor far *attacker,
+                                qmajik_actor far *defender);
 extern int play_sound_effect();
-extern void melee_apply_hit_damage(struct step_object far *attacker,
-                            struct step_object far *defender);
-extern int attack_speed_tier(struct step_object far *object);
+extern void melee_apply_hit_damage(qmajik_actor far *attacker,
+                            qmajik_actor far *defender);
+extern int attack_speed_tier(qmajik_actor far *object);
 extern int cell_accepts_object(int row, int column);
 extern void far *find_record_by_kind();
 extern int detach_actor_from_cell();
 extern int add_actor_to_cell();
 extern int inspect_current_cell();
 extern void trigger_cell_transition(long mode, int row, int column);
-extern void show_fatal_message_one(struct step_object far *object, long mode);
+extern void show_wall_collision_message(qmajik_actor far *object, long mode);
 extern int any_effect_handles();
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
-#define collapse_focus_message ((char near *)&nd005 + 5158)
-#define collapse_seen_message ((char near *)&nd005 + 5187)
-#define push_wall_focus_message ((char near *)&nd005 + 5216)
-#define push_wall_seen_message ((char near *)&nd005 + 5247)
-#define dangling_message ((char near *)&nd005 + 5277)
-#define interrupted_message ((char near *)&nd005 + 5327)
-#define dig_attempt_message ((char near *)&nd005 + 5357)
-#define dig_success_message ((char near *)&nd005 + 5392)
-#define dig_tired_message ((char near *)&nd005 + 5417)
+#define collapse_focus_message ((char near *)&menu_display_data + 5158)
+#define collapse_seen_message ((char near *)&menu_display_data + 5187)
+#define push_wall_focus_message ((char near *)&menu_display_data + 5216)
+#define push_wall_seen_message ((char near *)&menu_display_data + 5247)
+#define dangling_message ((char near *)&menu_display_data + 5277)
+#define interrupted_message ((char near *)&menu_display_data + 5327)
+#define dig_attempt_message ((char near *)&menu_display_data + 5357)
+#define dig_success_message ((char near *)&menu_display_data + 5392)
+#define dig_tired_message ((char near *)&menu_display_data + 5417)
 #else
 char collapse_focus_message[] = "you collapse under the load!";
 char collapse_seen_message[] = "it collapses under the load!";
 char push_wall_focus_message[] = "you push yourself off the wall";
 char push_wall_seen_message[] = "it pushes itself off the wall";
-char dangling_message[1];
+char dangling_message[STEP_EMPTY_MESSAGE_BYTES];
 char interrupted_message[] = "the spellcast was interrupted";
 char dig_attempt_message[] = "you start digging through the wall";
 char dig_success_message[] = "you dig through the wall";
@@ -189,35 +85,38 @@ char dig_tired_message[] = "digging is a tiring task, don't you think?";
 #endif
 
 /* Try to move a creature one square. In order: overload collapse (load
-   above ten times the effect-0x406 total plus fifty); wall-clingers
-   (mode 0x20) need an adjacent wall to push off; an occupied square
+   above the scaled strength-effect total plus its fixed allowance);
+   wall-clingers need an adjacent wall to push off; an occupied square
    means an attack for the hero -- a sleeping occupant may wake (3 in
-   10), losing state 0x4 as "the spellcast was interrupted"; a blocked
-   square offers a door bump (tag 0x3ed on the floor record's contents)
-   or a dig with the digging tool in hand (kind entry nd003a+16226,
-   variant 3), rolled against the effect-0x406 total; an open square
-   moves the creature. Terrain kinds 3 and 8 block; a kind-0x87 effect
-   passes kind 3. Answers 1 when the turn was spent. */
-int object_attempt_step(struct step_object far *object,
+   ten), losing the casting state as "the spellcast was interrupted"; a
+   blocked square offers an on-operate handler on the floor record's contents
+   or a dig with the digging tool in hand (kind entry item_definition_data+16226,
+   digging variant), rolled against the strength-effect total; an open square
+   moves the creature. Walled and wall terrain block; a wall-passage effect
+   passes walled terrain. Answers 1 when the turn was spent. */
+int object_attempt_step(qmajik_actor far *object,
                         unsigned char direction)
 {
     int old_column;
     int old_row;
-    int scratch;
+    int direction_or_speed;
     int terrain;
     unsigned long occupant_address;
     unsigned long feature_address;
-    struct step_item far *tool;
+    qmajik_item far *tool;
     register int row;
     register int column;
 
-    if ((object->modes & 0x10) != 0)
+    if ((object->modes & QMAJIK_CREATURE_FLYING) != 0)
         return move_actor_direction(object, direction);
 
-    if (object == step_hero || object->active_state != 0) {
+    if (object == step_hero || object->leader != 0) {
         if (actor_weight(object) >
             total_actor_effect(
-                object, 0x406, object->stats->base_stat_first) * 10 + 50) {
+                object, QMAJIK_TAG_STRENGTH,
+                object->stats->base_stats[0]) *
+                    STEP_OVERLOAD_EFFECT_MULTIPLIER +
+                STEP_OVERLOAD_ALLOWANCE) {
             if (object == step_hero) {
                 write_message_line(collapse_focus_message);
             } else {
@@ -231,21 +130,24 @@ int object_attempt_step(struct step_object far *object,
         }
     }
 
-    if ((object->modes & 0x20) != 0) {
+    if ((object->modes & QMAJIK_CREATURE_WALL_CLINGING) != 0) {
         column = object->column + step_column_delta[direction];
         row = object->row + step_row_delta[direction];
         if ((occupant_address = step_creature_lists[
-                step_world[row].cells[column].creature]) != 0 &&
+                step_world[row][column].creature]) != 0 &&
             object == step_hero)
             goto attack;
 
-        for (scratch = 1; scratch < 10; ++scratch) {
-            if (scratch != 5) {
+        for (direction_or_speed = QMAJIK_DIRECTION_SOUTHWEST;
+             direction_or_speed < QMAJIK_DIRECTION_TABLE_ENTRIES;
+             ++direction_or_speed) {
+            if (direction_or_speed != QMAJIK_DIRECTION_CENTER) {
                 terrain = step_world[
-                    object->row + step_row_delta[scratch]]
-                    .cells[object->column +
-                           step_column_delta[scratch]].terrain;
-                if (terrain == 3 || terrain == 8) {
+                    object->row + step_row_delta[direction_or_speed]]
+                    [object->column +
+                     step_column_delta[direction_or_speed]].terrain;
+                if (terrain == QMAJIK_TERRAIN_WALLED ||
+                    terrain == QMAJIK_TERRAIN_WALL) {
                     if (object == step_hero) {
                         write_message_line(push_wall_focus_message);
                     } else if (find_visible_actor(
@@ -259,7 +161,7 @@ int object_attempt_step(struct step_object far *object,
             }
         }
 
-        if (scratch == 10) {
+        if (direction_or_speed == QMAJIK_DIRECTION_TABLE_ENTRIES) {
             if (object == step_hero) {
                 write_message_line(dangling_message);
                 goto charge_and_fail;
@@ -273,33 +175,33 @@ int object_attempt_step(struct step_object far *object,
     column = old_column + step_column_delta[direction];
     row = old_row + step_row_delta[direction];
 
-    if ((object->modes & 0x40) != 0 &&
+    if ((object->modes & QMAJIK_CREATURE_SCANS_FLOOR) != 0 &&
         scan_actor_cell_objects(object) == 0)
         return 1;
 
     if ((occupant_address = step_creature_lists[
-            step_world[row].cells[column].creature]) != 0) {
+            step_world[row][column].creature]) != 0) {
         if (object == step_hero)
             goto collision_gate;
-        if ((struct step_object far *)occupant_address == step_hero)
+        if ((qmajik_actor far *)occupant_address == step_hero)
             goto collision_gate;
-        if (object->active_state != 0 &&
-            ((struct step_object far *)occupant_address)->active_state != 0)
+        if (object->leader != 0 &&
+            ((qmajik_actor far *)occupant_address)->leader != 0)
             goto collision_gate;
 
-        if (random_below(10) >= 7)
+        if (random_below(STEP_WAKE_ROLL_FACES) >= STEP_WAKE_ROLL_AT_LEAST)
             return 0;
-        row = ((struct step_object far *)occupant_address)->state_flags;
+        row = ((qmajik_actor far *)occupant_address)->state_flags;
         set_record_state(
-            (struct step_object far *)occupant_address, 1);
-        if (((struct step_object far *)occupant_address)->active_state == 0)
+            (qmajik_actor far *)occupant_address, QMAJIK_CREATURE_HUNTING);
+        if (((qmajik_actor far *)occupant_address)->leader == 0)
             return 0;
-        if ((row & 4) == 0)
+        if ((row & QMAJIK_CREATURE_CASTING) == 0)
             return 0;
         if (find_visible_actor(
                 step_hero->row, step_hero->column,
-                ((struct step_object far *)occupant_address)->row,
-                ((struct step_object far *)occupant_address)->column) == 0)
+                ((qmajik_actor far *)occupant_address)->row,
+                ((qmajik_actor far *)occupant_address)->column) == 0)
             return 0;
         write_message_line(interrupted_message);
         return 0;
@@ -313,86 +215,90 @@ collision_gate:
 
 attack:
     if (resolve_actor_attack(
-            object, (struct step_object far *)occupant_address) != 0) {
-        play_sound_effect(1);
-        melee_apply_hit_damage(object, (struct step_object far *)occupant_address);
+            object, (qmajik_actor far *)occupant_address) != 0) {
+        play_sound_effect(QMAJIK_SOUND_CRASH_LAYERED);
+        melee_apply_hit_damage(object, (qmajik_actor far *)occupant_address);
     }
-    scratch = attack_speed_tier(object);
-    object->action_count += pace_after_effects(object) / scratch + 1;
+    direction_or_speed = attack_speed_tier(object);
+    object->stored_moves +=
+        pace_after_effects(object) / direction_or_speed +
+            STEP_MINIMUM_ACTION_COST;
     return 1;
 
 move_or_special:
     if (cell_accepts_object(row, column) != 0)
         goto move_object;
-    if (step_world[row].cells[column].terrain == 3 &&
-        find_record_by_kind(object->effects, 0x87) != 0)
+    if (step_world[row][column].terrain == QMAJIK_TERRAIN_WALLED &&
+        find_record_by_kind(object->effects, QMAJIK_EFFECT_WALL_PASSAGE) != 0)
         goto move_object;
     if (object != step_hero)
         goto charged_failure;
 
-    if (step_world[row].cells[column].terrain != 3 &&
-        step_world[row].cells[column].terrain != 8)
+    if (step_world[row][column].terrain != QMAJIK_TERRAIN_WALLED &&
+        step_world[row][column].terrain != QMAJIK_TERRAIN_WALL)
         goto dispatch_door;
 
-    tool = object->slots->left_hand;
+    tool = object->equipment_slots[QMAJIK_LEFT_HAND_SLOT];
     if (tool != 0 &&
         (step_kind_tables[tool->item_class] +
              tool->kind != &digging_tool_kind ||
-         tool->variant != 3))
+         tool->variant != STEP_DIGGING_TOOL_VARIANT))
         tool = 0;
     if (tool == 0) {
-        tool = object->slots->right_hand;
+        tool = object->equipment_slots[QMAJIK_RIGHT_HAND_SLOT];
         if (tool != 0 &&
             (step_kind_tables[tool->item_class] +
                  tool->kind != &digging_tool_kind ||
-             tool->variant != 3))
+             tool->variant != STEP_DIGGING_TOOL_VARIANT))
             tool = 0;
     }
 
     if (tool != 0) {
-        play_sound_effect(4);
+        play_sound_effect(QMAJIK_SOUND_HISS_HIGH_RANDOM);
         write_message_line(dig_attempt_message);
-        if (random_below(100) <=
+        if (random_below(QMAJIK_PERCENT_SCALE) <=
             total_actor_effect(
-                object, 0x406, object->stats->base_stat_first)) {
+                object, QMAJIK_TAG_STRENGTH,
+                object->stats->base_stats[0])) {
             write_message_line(dig_success_message);
-            trigger_cell_transition(1L, row, column);
+            trigger_cell_transition(STEP_CELL_TRANSITION_MODE, row, column);
         } else {
             write_message_line(dig_tired_message);
         }
     } else {
-        show_fatal_message_one(object, 1L);
+        show_wall_collision_message(object, STEP_CELL_TRANSITION_MODE);
     }
     goto charged_failure;
 
 dispatch_door:
     if ((feature_address = step_floor_lists[
-             step_world[row].cells[column].floor_list]) != 0)
+             step_world[row][column].floor_list]) != 0)
         any_effect_handles(
-            ((struct step_feature far *)feature_address)->contents,
-            0x3ed, object);
+            ((qmajik_pool_record far *)feature_address)->contents,
+            QMAJIK_TAG_ON_OPERATE, object);
 
 charged_failure:
     if (object != step_hero)
         return 0;
 
 charge_and_fail:
-    object->action_count += pace_after_effects(object);
+    object->stored_moves += pace_after_effects(object);
     return 0;
 
 move_object:
     detach_actor_from_cell(object);
     add_actor_to_cell(row, column, object);
     if (object == step_hero) {
-        play_sound_effect(0);
+        play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
         if ((feature_address = step_floor_lists[
-                 step_world[row].cells[column].floor_list]) != 0)
+                 step_world[row][column].floor_list]) != 0)
             inspect_current_cell(
-                (struct step_feature far *)feature_address, 1L);
+                (qmajik_pool_record far *)feature_address,
+                STEP_CELL_TRANSITION_MODE);
     }
 
 charged_success:
-    object->action_count += pace_after_effects(object);
+    object->stored_moves += pace_after_effects(object);
     return 1;
 }
 

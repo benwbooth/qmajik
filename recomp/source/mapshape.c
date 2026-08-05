@@ -1,45 +1,17 @@
 #include "gstate.h"
 /* Walled-building outlines with rolled doors, recovered from MAJIK.EXE. */
 
-/* Partial view of the game-state block at DGROUP 0x40570 (see
-   recomp/NAMING.md): only the dungeon level is read here. The
-   shared_map_state_record tag is renamed by mapall.c's shape_ define. */
-struct shared_map_state_record {
-    char dgroup_prefix[10];    /* the ten runtime bytes before the first C data object (gstate.h) */
-    int chosen_rubble_glyph;   /* +0x0a: the level's rubble glyph word (0x4057A) */
-    int view_width;            /* +0x0c: (0x4057C) */
-    int view_height;           /* +0x0e: (0x4057E) */
-    int column_steps[10];      /* +0x10: per-direction column deltas (0x40580) */
-    int row_steps[10];         /* +0x24: per-direction row deltas (0x40594) */
-    char direction_ring[40];   /* +0x38: the direction ring pairs mapfeat walks (0x405A8) */
-    char glyph_echo[12];       /* +0x60: one-character glyph/echo string; extent undetermined */
-    int map_showing;           /* +0x6c: zero until the dungeon view is on screen (0x405DC) */
-    char spare_state[0x92];    /* +0x6e: undetermined game-state bytes */
-    void far *wipe_tile;       /* +0x100: (0x40670) */
-    void far *region_buffer;   /* +0x104: (0x40674) */
-    void far *grid;            /* +0x108: the 100x50 map grid (0x40678) */
-    char spare_pointer[4];     /* +0x10c: undetermined (0x4067C) */
-    void far *wipe_image;      /* +0x110: (0x40680) */
-    int view_top;              /* +0x114: (0x40684) */
-    int view_left;             /* +0x116: (0x40686) */
-    char spare_words[6];       /* +0x118: undetermined */
-    int game_clock;            /* +0x11e: the turn counter (0x4068E) */
-    int dungeon_level;         /* +0x120: "DunLev" (0x40690) */
-};
-
-#define shared_map_state \
-    (*(struct shared_map_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern int random_below(int limit);
 extern int set_square_kind();
 extern int place_door();
 extern int drop_hoard();
 
 /* The door placer (place_door, 1511:000D) is depth-gated at
-   level 0x28: the builders pass 0x27 where a door must always land and
-   0x29 where the placer's past-forty roll may skip it. */
+   level 40: the builders pass 39 where a door must always land and 41
+   where the placer's past-forty roll may skip it. */
 
 /* Outline a ten-by-ten building: its walls are written walled (kind 3)
-   and each wall square rolls a d20 under 2 for a door at depth 0x27.
+   and each wall square rolls a d20 under 2 for a forced-depth door.
    A doorless building gets one forced into the middle of each wall. */
 int build_square_map_feature(int base_row, int base_column)
 {
@@ -48,35 +20,40 @@ int build_square_map_feature(int base_row, int base_column)
     register int column;
 
     placed_a_door = 0;
-    for (row = base_row + 1; row < base_row + 10; row++) {
-        for (column = base_column + 1;
-             column < base_column + 10;
+    for (row = base_row + QMAJIK_BUILDING_EDGE_INSET;
+         row < base_row + QMAJIK_SQUARE_BUILDING_SPAN; row++) {
+        for (column = base_column + QMAJIK_BUILDING_EDGE_INSET;
+             column < base_column + QMAJIK_SQUARE_BUILDING_SPAN;
              column++) {
-            if (base_row + 1 == row) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x27);
+            if (base_row + QMAJIK_BUILDING_EDGE_INSET == row) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_FORCED_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
-            if (base_column + 1 == column) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x27);
+            if (base_column + QMAJIK_BUILDING_EDGE_INSET == column) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_FORCED_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
-            if (base_row + 9 == row) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x27);
+            if (base_row + QMAJIK_SQUARE_BUILDING_LAST == row) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_FORCED_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
-            if (base_column + 9 == column) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x27);
+            if (base_column + QMAJIK_SQUARE_BUILDING_LAST == column) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_FORCED_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
@@ -84,17 +61,25 @@ int build_square_map_feature(int base_row, int base_column)
     }
 
     if (placed_a_door == 0) {
-        place_door(base_row + 1, base_column + 5, 0x27);
-        place_door(base_row + 9, base_column + 5, 0x27);
-        place_door(base_row + 5, base_column + 1, 0x27);
-        place_door(base_row + 5, base_column + 9, 0x27);
+        place_door(base_row + QMAJIK_BUILDING_EDGE_INSET,
+                   base_column + QMAJIK_SQUARE_BUILDING_MIDDLE,
+                   QMAJIK_FORCED_DOOR_DEPTH);
+        place_door(base_row + QMAJIK_SQUARE_BUILDING_LAST,
+                   base_column + QMAJIK_SQUARE_BUILDING_MIDDLE,
+                   QMAJIK_FORCED_DOOR_DEPTH);
+        place_door(base_row + QMAJIK_SQUARE_BUILDING_MIDDLE,
+                   base_column + QMAJIK_BUILDING_EDGE_INSET,
+                   QMAJIK_FORCED_DOOR_DEPTH);
+        place_door(base_row + QMAJIK_SQUARE_BUILDING_MIDDLE,
+                   base_column + QMAJIK_SQUARE_BUILDING_LAST,
+                   QMAJIK_FORCED_DOOR_DEPTH);
     }
     return 0;
 }
 
 /* Outline a twenty-by-ten building the same way, but its wall doors are
-   rolled at depth 0x29 - past the placer's deep threshold, so some are
-   skipped - while the four forced fallback doors use 0x27. */
+   rolled at depth 41 - past the placer's deep threshold, so some are
+   skipped - while the four fallback doors use the forced depth. */
 int build_large_map_feature(int base_row, int base_column)
 {
     int placed_a_door;
@@ -102,35 +87,40 @@ int build_large_map_feature(int base_row, int base_column)
     register int column;
 
     placed_a_door = 0;
-    for (row = base_row + 1; row < base_row + 20; row++) {
-        for (column = base_column + 1;
-             column < base_column + 10;
+    for (row = base_row + QMAJIK_BUILDING_EDGE_INSET;
+         row < base_row + QMAJIK_LARGE_BUILDING_SPAN; row++) {
+        for (column = base_column + QMAJIK_BUILDING_EDGE_INSET;
+             column < base_column + QMAJIK_SQUARE_BUILDING_SPAN;
              column++) {
-            if (base_row + 1 == row) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x29);
+            if (base_row + QMAJIK_BUILDING_EDGE_INSET == row) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_OPTIONAL_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
-            if (base_column + 1 == column) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x29);
+            if (base_column + QMAJIK_BUILDING_EDGE_INSET == column) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_OPTIONAL_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
-            if (base_column + 9 == column) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x29);
+            if (base_column + QMAJIK_SQUARE_BUILDING_LAST == column) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_OPTIONAL_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
-            if (base_row + 19 == row) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x29);
+            if (base_row + QMAJIK_LARGE_BUILDING_LAST == row) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_OPTIONAL_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
@@ -138,16 +128,24 @@ int build_large_map_feature(int base_row, int base_column)
     }
 
     if (placed_a_door == 0) {
-        place_door(base_row + 1, base_column + 5, 0x27);
-        place_door(base_row + 19, base_column + 5, 0x27);
-        place_door(base_row + 10, base_column + 1, 0x27);
-        place_door(base_row + 10, base_column + 9, 0x27);
+        place_door(base_row + QMAJIK_BUILDING_EDGE_INSET,
+                   base_column + QMAJIK_SQUARE_BUILDING_MIDDLE,
+                   QMAJIK_FORCED_DOOR_DEPTH);
+        place_door(base_row + QMAJIK_LARGE_BUILDING_LAST,
+                   base_column + QMAJIK_SQUARE_BUILDING_MIDDLE,
+                   QMAJIK_FORCED_DOOR_DEPTH);
+        place_door(base_row + QMAJIK_LARGE_BUILDING_MIDDLE,
+                   base_column + QMAJIK_BUILDING_EDGE_INSET,
+                   QMAJIK_FORCED_DOOR_DEPTH);
+        place_door(base_row + QMAJIK_LARGE_BUILDING_MIDDLE,
+                   base_column + QMAJIK_SQUARE_BUILDING_LAST,
+                   QMAJIK_FORCED_DOOR_DEPTH);
     }
     return 0;
 }
 
-/* Outline a six-by-six building - wall doors at depth 0x29, one forced
-   fallback door at 0x27 - then drop a hoard (drop_hoard, the
+/* Outline a six-by-six building with optional wall doors and one forced
+   fallback door, then drop a hoard (drop_hoard, the
    dropper at 1511:172C) of level/5+1 pieces made at the dungeon level
    in its middle. */
 int build_small_map_feature(int base_row, int base_column)
@@ -157,35 +155,40 @@ int build_small_map_feature(int base_row, int base_column)
     register int column;
 
     placed_a_door = 0;
-    for (row = base_row + 1; row < base_row + 6; row++) {
-        for (column = base_column + 1;
-             column < base_column + 6;
+    for (row = base_row + QMAJIK_BUILDING_EDGE_INSET;
+         row < base_row + QMAJIK_SMALL_BUILDING_SPAN; row++) {
+        for (column = base_column + QMAJIK_BUILDING_EDGE_INSET;
+             column < base_column + QMAJIK_SMALL_BUILDING_SPAN;
              column++) {
-            if (base_row + 1 == row) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x29);
+            if (base_row + QMAJIK_BUILDING_EDGE_INSET == row) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_OPTIONAL_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
-            if (base_column + 1 == column) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x29);
+            if (base_column + QMAJIK_BUILDING_EDGE_INSET == column) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_OPTIONAL_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
-            if (base_row + 5 == row) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x29);
+            if (base_row + QMAJIK_SMALL_BUILDING_LAST == row) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_OPTIONAL_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
-            if (base_column + 5 == column) {
-                set_square_kind(row, column, 3, 0);
-                if (random_below(20) < 2) {
-                    place_door(row, column, 0x29);
+            if (base_column + QMAJIK_SMALL_BUILDING_LAST == column) {
+                set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
+                if (random_below(QMAJIK_BUILDING_DOOR_ROLL) <
+                    QMAJIK_BUILDING_DOOR_UNDER) {
+                    place_door(row, column, QMAJIK_OPTIONAL_DOOR_DEPTH);
                     placed_a_door = 1;
                 }
             }
@@ -193,10 +196,15 @@ int build_small_map_feature(int base_row, int base_column)
     }
 
     if (placed_a_door == 0)
-        place_door(base_row + 3, base_column + 5, 0x27);
+        place_door(base_row + QMAJIK_SMALL_BUILDING_MIDDLE,
+                   base_column + QMAJIK_SMALL_BUILDING_LAST,
+                   QMAJIK_FORCED_DOOR_DEPTH);
 
-    drop_hoard(shared_map_state.dungeon_level,
-                  shared_map_state.dungeon_level / 5 + 1,
-                  base_row + 3, base_column + 3);
+    drop_hoard(shared_game_state.dungeon_level,
+                  shared_game_state.dungeon_level /
+                      QMAJIK_SMALL_HOARD_DIVISOR +
+                      QMAJIK_SMALL_HOARD_BASE,
+                  base_row + QMAJIK_SMALL_BUILDING_MIDDLE,
+                  base_column + QMAJIK_SMALL_BUILDING_MIDDLE);
     return 0;
 }

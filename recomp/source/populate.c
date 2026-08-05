@@ -1,44 +1,59 @@
 #include "gstate.h"
 /* Random level population recovered from MAJIK.EXE. */
 
-/* Partial creature-record view (recomp/NAMING.md). */
-struct population_actor {
-    struct population_actor far *next;  /* +0x00 */
-    struct population_actor far *previous; /* +0x04 */
-    void far *effects;                  /* +0x08: the creature's own effect chain */
-    void far *leader;                   /* +0x0c: who it follows */
-    void far *quarry;                   /* +0x10: what it has fixed on */
-    void far *stats;                    /* +0x14: 28-byte stats block */
-    void far *inventory;                /* +0x18: pack chain */
-    void far *equipment_slots;          /* +0x1c: sixteen slot pointers */
-    int spare_words[2];                 /* +0x20: cleared on reuse; no reader found */
-    int stored_moves;                   /* +0x24: banked turn credit, seeded from the clock */
-    unsigned char variant;              /* +0x26: variant template index */
-    unsigned char kind_index;           /* +0x27: creature-kind index */
-    unsigned char level;                /* +0x28 */
-    unsigned char armour;               /* +0x29 */
-    unsigned char shield;               /* +0x2a */
-    unsigned char row;                  /* +0x2b: the square it stands on */
-    unsigned char column;               /* +0x2c */
+enum population_rule {
+    POPULATION_LEVEL_MULTIPLIER = 2,
+    POPULATION_BASE_ACTORS = 8,
+    POPULATION_NORMAL_LIMIT = 30,
+    POPULATION_REDUCED_LIMIT = 20,
+    POPULATION_KIND_ROLL_FACES = 22,
+    POPULATION_KIND_ROLL_BASE = 1,
+    POPULATION_EXCLUDED_KIND_ONE = 1,
+    POPULATION_EXCLUDED_KIND_TWO = 17,
+    POPULATION_LEVEL_DIVISOR = 3,
+    POPULATION_LEVEL_BASE = 1,
+    POPULATION_STATE_ROLL_FACES = 20,
+    POPULATION_HUNTING_ROLL_UNDER = 11,
+    POPULATION_BAND_DEPTH_START = 30,
+    POPULATION_BAND_DEPTH_DIVISOR = 2,
+    POPULATION_MAXIMUM_BAND_SIZE = 10,
+    POPULATION_BAND_DECAY_ROLL_FACES = 10,
+    POPULATION_BAND_DECAY_ROLL_UNDER = 5,
+    POPULATION_BAND_DECAY_DIVISOR = 4,
+    POPULATION_BAND_LEVEL_BASE = 1,
+    POPULATION_FOLLOWER_ROLL_FACES = 20,
+    POPULATION_FOLLOWER_HUNTING_UNDER = 7,
+    POPULATION_TURN_DELAY_ROLL_FACES = 10,
+    POPULATION_TURN_DELAY_BASE = 1,
+    POPULATION_ROLL_KIND_ONCE = 1,
+    POPULATION_ROLL_KIND_EACH_ACTOR = 0
 };
 
-extern unsigned char nd001a;
+#define POPULATION_REDUCED_FLAG_OFFSET 70U
+
+typedef int dungeon_depth;
+typedef int creature_population_count;
+typedef int creature_kind_index;
+typedef int creature_variant_index;
+typedef int creature_level;
+
+extern unsigned char map_runtime_data;
 /* The map builder's marked-level word (0x40A36): when set, stocking
    caps at twenty creatures instead of thirty (catalog section 5). */
-#define reduced_population (*(int far *)(&nd001a + 70U))
+#define reduced_population \
+    (*(int far *)(&map_runtime_data + POPULATION_REDUCED_FLAG_OFFSET))
 /* Game clock (+0x11e) and creature-chain head (+0x13f); section 11. */
-#define population_clock (*(int far *)(QMAJIK_GAME_DATA_BASE + 286U))
+#define population_clock (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GAME_CLOCK_OFFSET))
 #define population_head \
-    (*(struct population_actor far * far *) \
-         (QMAJIK_GAME_DATA_BASE + 319U))
+    (*(qmajik_actor far * far *) \
+         (QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
 
 extern int random_below(int upper);
 extern int count_templates_within_level(int kind, int level);
-struct class_object;
-extern struct class_object far *create_creature();
+extern qmajik_actor far *create_creature();
 extern int set_record_state();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-extern void add_population_default(struct population_actor far *actor);
+extern void add_population_default(qmajik_actor far *actor);
 #endif
 extern int find_open_position(int far *row, int far *column);
 extern int drop_hoard();
@@ -53,96 +68,128 @@ extern int place_cell_payload();
    leader: up to ten more of its kind follow at a level that decays by
    a quarter half the time, are seeded near the leader, and the band
    ends with loot dropped at the leader's feet. */
-int populate_level_actors(int level, int fixed_kind)
+int populate_level_actors(dungeon_depth depth, int reuse_one_random_kind)
 {
-    int index;
-    int kind;
-    int maximum;
-    int band_level;
+    creature_population_count population_index;
+    creature_kind_index creature_kind;
+    creature_population_count population_limit;
+    creature_level band_level;
     int far *row_pointer;
     int far *column_pointer;
     int row;
     int column;
-    struct population_actor far *actor;
-    struct population_actor far *tail;
-    struct population_actor far *band_leader;
-    register int variant;
-    int band_remaining;
+    qmajik_actor far *new_actor;
+    qmajik_actor far *actor_chain_tail;
+    qmajik_actor far *band_leader;
+    register creature_variant_index variant_index;
+    creature_population_count band_remaining;
 
     band_remaining = 0;
     row_pointer = &row;
     column_pointer = &column;
-    maximum = level * 2 + 8;
-    maximum = maximum > 30 ? 30 : maximum;
+    population_limit =
+        depth * POPULATION_LEVEL_MULTIPLIER + POPULATION_BASE_ACTORS;
+    population_limit =
+        population_limit > POPULATION_NORMAL_LIMIT
+            ? POPULATION_NORMAL_LIMIT
+            : population_limit;
     if (reduced_population != 0)
-        maximum = maximum > 20 ? 20 : maximum;
+        population_limit =
+            population_limit > POPULATION_REDUCED_LIMIT
+                ? POPULATION_REDUCED_LIMIT
+                : population_limit;
 
     band_leader = 0;
 
-    if (fixed_kind == 1) {
+    if (reuse_one_random_kind == POPULATION_ROLL_KIND_ONCE) {
         do {
-            kind = random_below(22) - 1;
-        } while (kind == 1 || kind == 17);
+            creature_kind = random_below(POPULATION_KIND_ROLL_FACES) -
+                            POPULATION_KIND_ROLL_BASE;
+        } while (creature_kind == POPULATION_EXCLUDED_KIND_ONE ||
+                 creature_kind == POPULATION_EXCLUDED_KIND_TWO);
     }
 
-    for (index = 0; index < maximum; ++index) {
+    for (population_index = 0;
+         population_index < population_limit;
+         ++population_index) {
         if (band_remaining == 0) {
             *row_pointer = *column_pointer = 0;
 
-            if (fixed_kind == 0)
-                kind = random_below(22) - 1;
+            if (reuse_one_random_kind == POPULATION_ROLL_KIND_EACH_ACTOR)
+                creature_kind = random_below(POPULATION_KIND_ROLL_FACES) -
+                                POPULATION_KIND_ROLL_BASE;
 
-            variant = count_templates_within_level(kind, level / 3 + 1);
-            if (variant != 0)
-                variant = random_below(variant) - 1;
+            variant_index = count_templates_within_level(
+                creature_kind,
+                depth / POPULATION_LEVEL_DIVISOR + POPULATION_LEVEL_BASE);
+            if (variant_index != 0)
+                variant_index = random_below(variant_index) - 1;
             else
-                variant = -1;
+                variant_index = QMAJIK_RANDOM_CREATURE_CHOICE;
 
-            actor = create_creature(
-                kind, variant, -1, level / 3 + 1);
-            if (actor == 0) {
-                --index;
+            new_actor = create_creature(
+                creature_kind, variant_index, QMAJIK_RANDOM_CREATURE_CHOICE,
+                depth / POPULATION_LEVEL_DIVISOR + POPULATION_LEVEL_BASE);
+            if (new_actor == 0) {
+                --population_index;
                 continue;
             }
 
-            if (random_below(20) < 11)
-                set_record_state(actor, 1);
+            if (random_below(POPULATION_STATE_ROLL_FACES) <
+                POPULATION_HUNTING_ROLL_UNDER)
+                set_record_state(new_actor, QMAJIK_CREATURE_HUNTING);
             else
-                set_record_state(actor, 2);
+                set_record_state(new_actor, QMAJIK_CREATURE_ASLEEP);
 
-            if (level > 30 && band_remaining == 0 &&
-                actor->level > (level - 30) / 2) {
-                band_remaining = random_below(level - 30) + 1;
-                band_remaining = band_remaining > 10 ? 10 : band_remaining;
-                band_level = actor->level;
-                band_leader = actor;
-                set_record_state(band_leader, 1);
+            if (depth > POPULATION_BAND_DEPTH_START &&
+                band_remaining == 0 &&
+                new_actor->level >
+                    (depth - POPULATION_BAND_DEPTH_START) /
+                        POPULATION_BAND_DEPTH_DIVISOR) {
+                band_remaining = random_below(
+                                     depth - POPULATION_BAND_DEPTH_START) +
+                                 POPULATION_LEVEL_BASE;
+                band_remaining =
+                    band_remaining > POPULATION_MAXIMUM_BAND_SIZE
+                        ? POPULATION_MAXIMUM_BAND_SIZE
+                        : band_remaining;
+                band_level = new_actor->level;
+                band_leader = new_actor;
+                set_record_state(band_leader, QMAJIK_CREATURE_HUNTING);
                 add_population_default(band_leader);
             }
         } else {
-            if (random_below(10) < 5)
-                band_level = band_level - band_level / 4 + 1;
+            if (random_below(POPULATION_BAND_DECAY_ROLL_FACES) <
+                POPULATION_BAND_DECAY_ROLL_UNDER)
+                band_level = band_level -
+                             band_level / POPULATION_BAND_DECAY_DIVISOR +
+                             POPULATION_BAND_LEVEL_BASE;
 
-            variant = count_templates_within_level(kind, band_level);
-            variant = variant - 1;
-            actor = create_creature(
-                kind, variant, -1, band_level);
-            if (actor == 0) {
-                --index;
+            variant_index =
+                count_templates_within_level(creature_kind, band_level);
+            variant_index = variant_index - 1;
+            new_actor = create_creature(
+                creature_kind, variant_index,
+                QMAJIK_RANDOM_CREATURE_CHOICE, band_level);
+            if (new_actor == 0) {
+                --population_index;
                 band_remaining = 0;
                 band_leader = 0;
                 continue;
             }
 
-            if (random_below(20) < 7)
-                set_record_state(actor, 1);
+            if (random_below(POPULATION_FOLLOWER_ROLL_FACES) <
+                POPULATION_FOLLOWER_HUNTING_UNDER)
+                set_record_state(new_actor, QMAJIK_CREATURE_HUNTING);
             else
-                set_record_state(actor, 2);
+                set_record_state(new_actor, QMAJIK_CREATURE_ASLEEP);
 
             --band_remaining;
             if (band_remaining == 0) {
                 drop_hoard(
-                    band_leader->level, band_leader->level / 3 + 1,
+                    band_leader->level,
+                    band_leader->level / POPULATION_LEVEL_DIVISOR +
+                        POPULATION_LEVEL_BASE,
                     band_leader->row, band_leader->column);
             }
 
@@ -151,21 +198,23 @@ int populate_level_actors(int level, int fixed_kind)
             find_open_position(row_pointer, column_pointer);
         }
 
-        if (actor == 0) {
-            --index;
+        if (new_actor == 0) {
+            --population_index;
             continue;
         }
 
-        actor->stored_moves = random_below(10) + population_clock + 1;
-        place_cell_payload(*row_pointer, *column_pointer, actor);
+        new_actor->stored_moves =
+            random_below(POPULATION_TURN_DELAY_ROLL_FACES) +
+            population_clock + POPULATION_TURN_DELAY_BASE;
+        place_cell_payload(*row_pointer, *column_pointer, new_actor);
 
-        tail = actor;
-        while (tail->next != 0)
-            tail = tail->next;
-        tail->next = population_head;
+        actor_chain_tail = new_actor;
+        while (actor_chain_tail->next != 0)
+            actor_chain_tail = actor_chain_tail->next;
+        actor_chain_tail->next = population_head;
         if (population_head != 0)
-            tail->next->previous = tail;
-        population_head = actor;
+            actor_chain_tail->next->previous = actor_chain_tail;
+        population_head = new_actor;
     }
 
     return 0;

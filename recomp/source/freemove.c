@@ -3,4 +3,4 @@
 #define QMAJIK_FREE_ACTOR_TRANSLATION_UNIT
 #include "freeact.c"
 #include "aichase.c"
-#include "am254c.c"
+#include "dirmove.c"

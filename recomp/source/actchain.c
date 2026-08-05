@@ -32,14 +32,14 @@ typedef void (far *action_callback)(struct chain_owner far *owner,
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define action_callbacks \
-    ((action_callback far *)(&master_variant_table_end + 1584U))
+    ((action_callback far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 #ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
-#define finish_action_chain(owner, first)                               \
+#define finish_action_chain(owner, chain_head)                          \
     detach_and_free_object_run((struct object_run_owner far *)(owner),  \
-                               (struct object_run_node far *)(first))
+                               (struct object_run_node far *)(chain_head))
 #else
 extern void finish_action_chain(struct chain_owner far *owner,
-                                struct leaving_effect far *first);
+                                struct leaving_effect far *chain_head);
 #endif
 
 /* Runs the tag-0x3ee (leaving) handler of every record in a departing
@@ -49,17 +49,17 @@ extern void finish_action_chain(struct chain_owner far *owner,
 int run_leaving_handlers(struct chain_owner far *owner,
                           struct leaving_effect far *record)
 {
-    struct leaving_effect far *first;
+    struct leaving_effect far *chain_head;
     register int stop;
 
-    if (owner == 0 || owner->qualities == 0x80)
+    if (owner == 0 || owner->qualities == QMAJIK_RECORD_FREED)
         goto return_one;
     if (record != 0)
         goto check_record;
     goto return_zero;
 
 check_record:
-    if (record->flags != 0x80)
+    if (record->flags != QMAJIK_RECORD_FREED)
         goto process_records;
 
 return_one:
@@ -67,17 +67,17 @@ return_one:
 
 process_records:
     stop = 0;
-    first = record;
+    chain_head = record;
     while (record != 0) {
         if ((record->flags & 1) == 0)
             stop = 1;
-        if (record->tag == 0x3ee)
+        if (record->tag == QMAJIK_TAG_DEPARTURE)
             action_callbacks[record->handler](owner, record);
         if (stop)
             break;
         record = record->next;
     }
-    finish_action_chain(owner, first);
+    finish_action_chain(owner, chain_head);
 
 return_zero:
     return 0;

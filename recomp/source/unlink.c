@@ -1,3 +1,4 @@
+#include "items.h"
 /* Intrusive actor-list range unlink recovered from MAJIK.EXE. */
 
 /* Item-record view (recomp/NAMING.md, item family): the item being
@@ -28,7 +29,7 @@ struct unlink_owner {
     void far *stats;                   /* +0x14 28-byte stats/kind block */
     struct unlink_node far *inventory; /* +0x18 pack chain */
     void far *slots;                   /* +0x1c sixteen equipment-slot pointers */
-    int spare_words[2];                /* +0x20 cleared on reuse; no reader recovered */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];                /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;                  /* +0x24 turn credit banked instead of acting */
     unsigned char variant;             /* +0x26 variant template it was made from */
     unsigned char kind_index;          /* +0x27 creature-kind index */
@@ -40,31 +41,10 @@ struct unlink_owner {
 };
 
 /* Eleven-byte class-table kind entry (catalog 7, tables at 0x44C67). */
-struct unlink_definition {
-    char before_variants[5];                       /* +0x00 no reader recovered here */
-    struct unlink_subdefinition far *variants;     /* +0x05 the kind's variant table */
-    unsigned int rank_flags;                       /* +0x09 rank flag word */
-};
-
 /* 33-byte variant descriptor (catalog 7); only the flag word is read. */
-struct unlink_subdefinition {
-    char before_armour_dice[4];  /* +0x00 no reader recovered here */
-    int armour_count;            /* +0x04 armour dice count */
-    int armour_faces;            /* +0x06 armour dice faces */
-    int armour_base;             /* +0x08 armour dice base */
-    char before_rank[8];         /* +0x0a no reader recovered here */
-    unsigned char rank;          /* +0x12 rank gate */
-    unsigned char grade;         /* +0x13 copied onto made items */
-    unsigned char appearance;    /* +0x14 copied onto made items */
-    void far *enchantments;      /* +0x15 enchantment list, or null */
-    void far *properties;        /* +0x19 property list; zero word ends it */
-    unsigned int categories;     /* +0x1d category bits */
-    unsigned int flags;          /* +0x1f descriptor flag word; 0x8000 read here */
-};
-
-extern unsigned char nd003a;
+extern unsigned char item_definition_data;
 #define unlink_definition_groups \
-    ((struct unlink_definition far * far *)(&nd003a + 16765U))
+    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 extern int run_tag_items();
 
 /* Pool-record view: the record a run of chained records hangs under.
@@ -104,32 +84,32 @@ extern void free_object_run(struct object_run_node far *node);
 int detach_and_free_object_run(struct object_run_owner far *owner,
                                struct object_run_node far *node)
 {
-    struct object_run_node far *first;
+    struct object_run_node far *run_head;
 
-    if (owner == 0 || owner->strength == 0x80)
+    if (owner == 0 || owner->strength == QMAJIK_RECORD_FREED)
         return 1;
 
     if (node != 0) {
-        if (node->flags == 0x80)
+        if (node->flags == QMAJIK_RECORD_FREED)
             return 1;
 
-        first = node;
+        run_head = node;
         while (node != 0) {
             if ((node->flags & 1) == 0)
                 break;
             node = node->next;
         }
 
-        if (first->previous != 0)
-            first->previous->next = node->next;
+        if (run_head->previous != 0)
+            run_head->previous->next = node->next;
         if (node->next != 0)
-            node->next->previous = first->previous;
-        if (owner->head == first)
+            node->next->previous = run_head->previous;
+        if (owner->head == run_head)
             owner->head = node->next;
 
         node->next = 0;
-        first->previous = 0;
-        free_object_run(first);
+        run_head->previous = 0;
+        free_object_run(run_head);
     }
     return 0;
 }
@@ -145,8 +125,8 @@ int unlink_actor_node(struct unlink_owner far *owner,
                       struct unlink_node far *node)
 {
     struct unlink_node far *current;
-    struct unlink_subdefinition far *subdefinition;
-    struct unlink_definition far *definition;
+    qmajik_item_variant far *subdefinition;
+    qmajik_item_kind far *definition;
 
     if (node != 0) {
         current = owner->inventory;
@@ -156,12 +136,12 @@ int unlink_actor_node(struct unlink_owner far *owner,
         if (current != 0) {
             current->row = owner->row;
             current->column = owner->column;
-            run_tag_items(node, 0x3f0);
+            run_tag_items(node, QMAJIK_TAG_ENTITY_ARRIVAL);
 
             definition =
                 &unlink_definition_groups[node->item_class][node->item_kind];
             subdefinition = &definition->variants[node->variant];
-            if ((subdefinition->flags & 0x8000) != 0) {
+            if ((subdefinition->flags & QMAJIK_DESCRIPTOR_EFFECTS_STOP) != 0) {
                 while (current->next != 0) {
                     if ((current->next->flags & 0x10) == 0)
                         break;

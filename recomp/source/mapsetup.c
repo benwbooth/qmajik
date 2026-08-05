@@ -8,14 +8,14 @@ extern int clear_all_cells(void);
 extern int build_structured_map(void);
 extern int create_random_map_paths(void);
 extern int build_varied_map(void);
-extern int populate_generated_actors(int level);
+extern int populate_generated_items(int level);
 extern int populate_level_actors(int level, int mode);
-extern int spawn_four_origin_records(int level);
-extern unsigned char nd003a;
+extern int spawn_level_supplies(int level);
+extern unsigned char item_definition_data;
 /* The two homes of the level's rubble glyph (see mapcode.c). */
-#define map_code_byte (*(unsigned char far *)(&nd003a + 16600U))
+#define map_code_byte (*(unsigned char far *)(&item_definition_data + 16600U))
 #define chosen_rubble_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
 /* Roll which of the three layouts this level gets, and build it. Two in
    twenty: the structured town - rubble forced to 0xFA, the map razed
@@ -23,8 +23,8 @@ extern unsigned char nd003a;
    open, and the walled buildings laid out. Otherwise two in twenty of
    the rest: the corridor web over a razed map. Everything else: the
    varied dungeon (build_varied_map binds to generate_large_map). Each
-   path stocks the level's actors - the structured town skips
-   populate_generated_actors and passes mode 1 to the stocker - and
+   path stocks the level's items - the structured town skips
+   populate_generated_items and passes mode 1 to the stocker - and
    every path ends by placing the four origin things. */
 int generate_level_map(void)
 {
@@ -42,7 +42,7 @@ int generate_level_map(void)
     choose_rubble_glyph();
     initialize_map_grid();
     create_random_map_paths();
-    populate_generated_actors(current_level);
+    populate_generated_items(current_level);
 
 finish_mode_one:
     populate_level_actors(current_level, 1);
@@ -52,10 +52,10 @@ finish_mode_zero:
     choose_rubble_glyph();
     initialize_map_grid();
     build_varied_map();
-    populate_generated_actors(current_level);
+    populate_generated_items(current_level);
     populate_level_actors(current_level, 0);
 
 map_ready:
-    spawn_four_origin_records(current_level);
+    spawn_level_supplies(current_level);
     return 0;
 }

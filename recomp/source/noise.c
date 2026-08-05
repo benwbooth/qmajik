@@ -7,7 +7,7 @@ extern int rand(void);
 extern unsigned rand(void);
 #define NOISE_RANDOM() rand()
 #endif
-extern void sound(int frequency);
+extern void sound(qmajik_speaker_frequency frequency);
 extern void nosound(void);
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern unsigned int near machine_pace;
@@ -21,7 +21,9 @@ unsigned tick_divisor;
  * [base - width/2, base - width/2 + width), then silence.  The divisor
  * is the machine-speed class from the boot calibration.
  */
-int play_random_noise(int base, unsigned width, unsigned duration)
+int play_random_noise(qmajik_speaker_frequency base,
+                      qmajik_noise_width width,
+                      qmajik_sound_duration duration)
 {
     register unsigned count;
 

@@ -15,25 +15,63 @@
 
 #include <stdlib.h>
 
+enum mapgen_layout {
+    MAPGEN_FLOOR_SCATTER_FLAG_OFFSET = 70,
+    MAPGEN_LATTICE_ROWS = 5,
+    MAPGEN_LATTICE_COLUMNS = 8,
+    MAPGEN_ROW_SPACING = 9,
+    MAPGEN_COLUMN_SPACING = 13,
+    MAPGEN_MINIMUM_ROOM_CENTER = 6,
+    MAPGEN_MAXIMUM_ROW_CENTER = 44,
+    MAPGEN_MAXIMUM_COLUMN_CENTER = 94,
+    MAPGEN_RANDOM_ROW_RANGE = 96,
+    MAPGEN_RANDOM_COLUMN_RANGE = 46,
+    MAPGEN_RANDOM_POSITION_BASE = 2
+};
+
+enum mapgen_corridor_style {
+    MAPGEN_CORRIDOR_STYLE_ROLL = 4,
+    MAPGEN_BOUNCING_CORRIDORS = 1,
+    MAPGEN_ROOK_VEINS = 2,
+    MAPGEN_BISHOP_VEINS = 3,
+    MAPGEN_ALL_DIRECTION_VEINS = 4,
+    MAPGEN_VEIN_WALK_DEFAULT_MODE = 0,
+    MAPGEN_ROOK_WALK_DIRECTIONS = 1,
+    MAPGEN_BISHOP_WALK_DIRECTIONS = 2,
+    MAPGEN_ALL_WALK_DIRECTIONS = 3
+};
+
+enum mapgen_room_shape {
+    MAPGEN_ROOM_SHAPE_ROLL = 9,
+    MAPGEN_RECTANGULAR_ROOM = 1,
+    MAPGEN_CIRCULAR_ROOM = 2,
+    MAPGEN_PILLARED_DISK_ROOM = 3,
+    MAPGEN_DIRECTIONAL_WEDGE_ROOM = 4,
+    MAPGEN_BLOCKED_RECTANGULAR_ROOM = 5,
+    MAPGEN_SPOKE_ROOM = 6,
+    MAPGEN_RADIAL_WEDGE_ROOM = 7,
+    MAPGEN_SMALL_CIRCULAR_ROOM = 8,
+    MAPGEN_POPULATED_ROOM = 9,
+    MAPGEN_POPULATED_ROOM_MINIMUM_LEVEL = 7
+};
+
+enum mapgen_rule {
+    MAPGEN_ROOM_PLAN_CENTER = 20,
+    MAPGEN_ROOM_PLAN_WIDTH = 20,
+    MAPGEN_DARK_ROOM_MINIMUM_LEVEL = 20,
+    MAPGEN_FLOOR_SCATTER_MINIMUM_LEVEL = 10,
+    MAPGEN_FLOOR_SCATTER_ROLL = 40,
+    MAPGEN_FLOOR_SCATTER_LIMIT = 4
+};
+
 /* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
    is read here. */
-struct mapgen_cell {
-    int floor_slot;    /* +0x00: indexes the floor list table at 0x40ACA */
-    int creature_slot; /* +0x02: indexes the creature list table at 0x40ACE */
-    int room_slot;     /* +0x04: indexes the record list table at 0x40AD2 */
-    int terrain;       /* +0x06: square kind (2 marked, 3 walled, 6 plain, 8 carved) */
-};
-
-struct mapgen_row {
-    struct mapgen_cell cells[50];
-};
-
 #define world_grid \
-    (*(struct mapgen_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
+    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
 extern int random_one_to(int limit);
-extern int centred_roll(int first, int second);
+extern int centred_roll(int base, int width);
 #ifndef QMAJIK_MAP_TRANSLATION_UNIT
 extern void set_map_border_walls(void);
 extern void carve_random_walk_corridors(void);
@@ -42,7 +80,7 @@ extern int carve_random_room(int column, int row);
 extern int carve_circular_room(int column, int row);
 extern int carve_disk_with_pillars(int column, int row);
 extern int carve_directional_wedge(int column, int row,
-                                   int first, int second);
+                                   int direction, int size);
 extern int carve_rect_room_with_block(int column, int row);
 extern int carve_spoke_room(int column, int row);
 extern int carve_radial_wedges_and_scatter(int column, int row);
@@ -60,7 +98,9 @@ extern void scatter_random_object_groups(void);
 /* Cleared for every map and set only when the object groups are
    scattered over the floor. */
 #ifdef QMAJIK_NATIVE_DATA_MAP
-#define floor_scatter_enabled (*(int near *)((unsigned char near *)&nd001 + 70))
+#define floor_scatter_enabled \
+    (*(int near *)((unsigned char near *)&map_data_base + \
+                   MAPGEN_FLOOR_SCATTER_FLAG_OFFSET))
 #else
 int floor_scatter_enabled;
 #endif
@@ -83,8 +123,8 @@ int floor_scatter_enabled;
    level ten, three times in forty - scatter the floor object groups. */
 int generate_large_map(void)
 {
-    int room_planned[20][20];
-    int room_connected[20][20];
+    int room_planned[QMAJIK_ROOM_PLAN_DIMENSION][QMAJIK_ROOM_PLAN_DIMENSION];
+    int room_connected[QMAJIK_ROOM_PLAN_DIMENSION][QMAJIK_ROOM_PLAN_DIMENSION];
     int room_index;
     int room_shape;
     int column_position;
@@ -96,32 +136,35 @@ int generate_large_map(void)
     int any_connected;
     int lattice_rows;
     int lattice_columns;
-    int row_positions[400];
-    int column_positions[400];
+    int row_positions[QMAJIK_ROOM_PLAN_CAPACITY];
+    int column_positions[QMAJIK_ROOM_PLAN_CAPACITY];
     register int row;
     register int column;
 
     set_map_border_walls();
     floor_scatter_enabled = 0;
     /* The style roll lands in the row register, as the original has it. */
-    row = random_one_to(4);
+    row = random_one_to(MAPGEN_CORRIDOR_STYLE_ROLL);
     switch (row) {
-    case 1:
+    case MAPGEN_BOUNCING_CORRIDORS:
         carve_random_walk_corridors();
         break;
-    case 2:
-        walk_scatter_features(1, 0);
+    case MAPGEN_ROOK_VEINS:
+        walk_scatter_features(MAPGEN_ROOK_WALK_DIRECTIONS,
+                              MAPGEN_VEIN_WALK_DEFAULT_MODE);
         break;
-    case 3:
-        walk_scatter_features(2, 0);
+    case MAPGEN_BISHOP_VEINS:
+        walk_scatter_features(MAPGEN_BISHOP_WALK_DIRECTIONS,
+                              MAPGEN_VEIN_WALK_DEFAULT_MODE);
         break;
-    case 4:
-        walk_scatter_features(3, 0);
+    case MAPGEN_ALL_DIRECTION_VEINS:
+        walk_scatter_features(MAPGEN_ALL_WALK_DIRECTIONS,
+                              MAPGEN_VEIN_WALK_DEFAULT_MODE);
         break;
     }
 
-    lattice_rows = 5;
-    lattice_columns = 8;
+    lattice_rows = MAPGEN_LATTICE_ROWS;
+    lattice_columns = MAPGEN_LATTICE_COLUMNS;
     for (row = 0; row < lattice_rows; ++row) {
         for (column = 0; column < lattice_columns; ++column) {
             room_connected[row][column] = 0;
@@ -129,7 +172,8 @@ int generate_large_map(void)
         }
     }
 
-    room_index = centred_roll(20, 20);
+    room_index = centred_roll(MAPGEN_ROOM_PLAN_CENTER,
+                              MAPGEN_ROOM_PLAN_WIDTH);
     for (row = 0; row < room_index; ++row)
         room_planned[rand() % lattice_rows][rand() % lattice_columns] = 1;
 
@@ -137,61 +181,66 @@ int generate_large_map(void)
     for (row = 0; row < lattice_rows; ++row) {
         for (column = 0; column < lattice_columns; ++column) {
             if (room_planned[row][column] == 1) {
-                row_positions[room_index] = row * 9;
+                row_positions[room_index] = row * MAPGEN_ROW_SPACING;
                 row_positions[room_index] =
-                    row_positions[room_index] > 44 ?
-                        44 : row_positions[room_index];
+                    row_positions[room_index] > MAPGEN_MAXIMUM_ROW_CENTER ?
+                        MAPGEN_MAXIMUM_ROW_CENTER : row_positions[room_index];
                 row_position = row_positions[room_index] =
-                    row_positions[room_index] <= 6 ?
-                        6 : row_positions[room_index];
+                    row_positions[room_index] <= MAPGEN_MINIMUM_ROOM_CENTER ?
+                        MAPGEN_MINIMUM_ROOM_CENTER : row_positions[room_index];
 
-                column_positions[room_index] = column * 13;
                 column_positions[room_index] =
-                    column_positions[room_index] > 94 ?
-                        94 : column_positions[room_index];
+                    column * MAPGEN_COLUMN_SPACING;
+                column_positions[room_index] =
+                    column_positions[room_index] >
+                            MAPGEN_MAXIMUM_COLUMN_CENTER ?
+                        MAPGEN_MAXIMUM_COLUMN_CENTER :
+                        column_positions[room_index];
                 column_position = column_positions[room_index] =
-                    column_positions[room_index] <= 6 ?
-                        6 : column_positions[room_index];
+                    column_positions[room_index] <=
+                            MAPGEN_MINIMUM_ROOM_CENTER ?
+                        MAPGEN_MINIMUM_ROOM_CENTER :
+                        column_positions[room_index];
 
-                room_shape = random_one_to(9);
+                room_shape = random_one_to(MAPGEN_ROOM_SHAPE_ROLL);
                 switch (room_shape) {
-                case 1:
+                case MAPGEN_RECTANGULAR_ROOM:
                     room_connected[row][column] =
                         carve_random_room(column_position, row_position);
                     break;
-                case 2:
+                case MAPGEN_CIRCULAR_ROOM:
 circular_room:
                     room_connected[row][column] =
                         carve_circular_room(column_position, row_position);
                     break;
-                case 3:
+                case MAPGEN_PILLARED_DISK_ROOM:
                     room_connected[row][column] =
                         carve_disk_with_pillars(column_position, row_position);
                     break;
-                case 4:
+                case MAPGEN_DIRECTIONAL_WEDGE_ROOM:
                     room_connected[row][column] = carve_directional_wedge(
                         column_position, row_position, 0, 0);
                     break;
-                case 5:
+                case MAPGEN_BLOCKED_RECTANGULAR_ROOM:
                     room_connected[row][column] = carve_rect_room_with_block(
                         column_position, row_position);
                     break;
-                case 6:
+                case MAPGEN_SPOKE_ROOM:
                     room_connected[row][column] =
                         carve_spoke_room(column_position, row_position);
                     break;
-                case 7:
+                case MAPGEN_RADIAL_WEDGE_ROOM:
                     room_connected[row][column] =
                         carve_radial_wedges_and_scatter(column_position,
                                                         row_position);
                     break;
-                case 8:
+                case MAPGEN_SMALL_CIRCULAR_ROOM:
                     room_connected[row][column] =
                         carve_small_circular_room(column_position,
                                                   row_position);
                     break;
-                case 9:
-                    if (current_level <= 7)
+                case MAPGEN_POPULATED_ROOM:
+                    if (current_level <= MAPGEN_POPULATED_ROOM_MINIMUM_LEVEL)
                         goto circular_room;
                     room_connected[row][column] =
                         carve_room_and_populate(column_position, row_position);
@@ -217,14 +266,17 @@ circular_room:
             for (column = 0; column < lattice_columns; ++column) {
                 if (room_planned[row][column] == 1) {
                     do {
-                        candidate_row = rand() % 96 + 2;
-                        candidate_column = rand() % 46 + 2;
+                        candidate_row = rand() % MAPGEN_RANDOM_ROW_RANGE +
+                                        MAPGEN_RANDOM_POSITION_BASE;
+                        candidate_column =
+                            rand() % MAPGEN_RANDOM_COLUMN_RANGE +
+                            MAPGEN_RANDOM_POSITION_BASE;
                     } while (world_grid[candidate_row]
-                                 .cells[candidate_column].terrain != 2);
+                                 .cells[candidate_column].terrain != QMAJIK_TERRAIN_OCCUPIED);
                     carve_bresenham_corridor(
                         column_positions[room_index],
                         row_positions[room_index], candidate_row,
-                        candidate_column, 2);
+                        candidate_column, QMAJIK_TERRAIN_OCCUPIED);
                     room_connected[row][column] = 1;
                     goto connect_isolated;
                 }
@@ -264,17 +316,20 @@ connect_isolated:
                 carve_bresenham_corridor(
                     column_positions[room_index], row_positions[room_index],
                     column_positions[nearest_index],
-                    row_positions[nearest_index], 2);
+                    row_positions[nearest_index],
+                    QMAJIK_TERRAIN_OCCUPIED);
             }
             ++room_index;
         }
     }
 
-    if (current_level > 20)
+    if (current_level > MAPGEN_DARK_ROOM_MINIMUM_LEVEL)
         scatter_random_kind25_deductions();
     replace_cell_state_6_with_2();
     set_inner_cells_state_8_to_3();
-    if (current_level > 10 && random_one_to(40) < 4) {
+    if (current_level > MAPGEN_FLOOR_SCATTER_MINIMUM_LEVEL &&
+        random_one_to(MAPGEN_FLOOR_SCATTER_ROLL) <
+            MAPGEN_FLOOR_SCATTER_LIMIT) {
         floor_scatter_enabled = 1;
         scatter_random_object_groups();
     }

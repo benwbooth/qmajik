@@ -1,2 +1,2 @@
-#define QMAJIK_PART 2
+#define QMAJIK_PART QMAJIK_PART_SECONDARY
 #include "gridinit.c"

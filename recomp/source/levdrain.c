@@ -1,6 +1,14 @@
 #include "gstate.h"
 /* Experience-level draining and player-stat loss recovered from MAJIK.EXE. */
 
+enum level_drain_rule {
+    LEVEL_DRAIN_THRESHOLD_LEVEL_ADJUSTMENT = 2
+};
+
+/* The drain path used a signed long literal; the advancement path uses the
+   unsigned form, and Turbo C generates them differently. */
+#define LEVEL_DRAIN_REQUIREMENT_INCREMENT 262144L
+
 /* Stats block, 28 bytes at creature+0x14 (catalog 4). The drains pair
    each working stat (+0x00..) with its base copy (+0x06..): weaker
    hits 0/6, clumsier 1/7, feeble 2/8, stupider 3/9, foolish 4/10. */
@@ -10,7 +18,7 @@ struct drain_statistics {
     unsigned char constitution;
     unsigned char intelligence;
     unsigned char wisdom;
-    unsigned char sixth_stat;           /* +0x05 never drained here */
+    unsigned char charisma;           /* +0x05 never drained here */
     unsigned char base_strength;        /* +0x06 the six base stats */
     unsigned char base_dexterity;
     unsigned char base_constitution;
@@ -36,9 +44,9 @@ struct drain_actor {
     void far *owner;                    /* +0x0c */
     void far *quarry;                   /* +0x10 */
     struct drain_statistics far *statistics;  /* +0x14 */
-    void far *spare_pointer_a;          /* +0x18 cleared on reuse; no reader recovered */
+    void far *inventory;          /* +0x18 carried-item chain */
     void far *slots;                    /* +0x1c */
-    void far *spare_pointer_b;          /* +0x20 cleared on reuse; no reader recovered */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS]; /* no gameplay reader recovered */
     int stored_moves;                   /* +0x24 */
     unsigned char variant;              /* +0x26 the hero's variant byte is his
                                            character class */
@@ -60,7 +68,7 @@ struct drain_source {
 
 /* Game-state view (catalog 11). */
 struct drain_shared_state {
-    char game_state_head[0x135];
+    char game_state_head[QMAJIK_ACTIVE_ACTOR_OFFSET];
     struct drain_actor far *acting_creature;  /* +0x135 the draining monster */
     int message_line;                         /* +0x139 */
     void far *screen_cells;                   /* +0x13b */
@@ -70,10 +78,11 @@ struct drain_shared_state {
 
 #define drain_shared \
     (*(struct drain_shared_state *)QMAJIK_GAME_DATA_BASE)
-#ifdef QMAJIK_NATIVE_DATA_C0F48_EXTERNAL
-extern unsigned char far nd004;
+#ifdef QMAJIK_BESTIARY_DATA_EXTERNAL
+extern unsigned char far bestiary_data;
 #define experience_thresholds \
-    ((unsigned long far *)(&nd004 + 13626))
+    ((unsigned long far *)(&bestiary_data + \
+                           QMAJIK_EXPERIENCE_REQUIREMENTS_OFFSET))
 #else
 extern unsigned long far experience_thresholds[];
 #endif
@@ -112,12 +121,12 @@ static char feeble_message[] = "you feel feeble";
 int drain_experience_level(struct drain_actor far *actor,
                            struct drain_source far *source)
 {
-    int finished;
+    int drain_complete;
     unsigned long threshold;
-    register int class_number;
-    register int chance;
+    register int character_class;
+    register int level_step_or_growth_limit;
 
-    play_sound_effect(12);
+    play_sound_effect(QMAJIK_SOUND_HISS_CONTINUOUS);
     sprintf(drain_message_buffer, drain_attack_format,
             describe_related_owner(drain_shared.acting_creature));
     write_message_line(drain_message_buffer);
@@ -129,7 +138,9 @@ int drain_experience_level(struct drain_actor far *actor,
         write_message_line(drain_player_message);
 
     threshold = actor->statistics->experience -
-                (source->magnitude / 10 + 1) * 1000;
+                (source->magnitude / QMAJIK_DRAIN_MAGNITUDE_DIVISOR +
+                 QMAJIK_DRAIN_MANA_BASE_LOSS) *
+                    QMAJIK_DRAIN_EXPERIENCE_SCALE;
     drain_shared.acting_creature->statistics->experience +=
         actor->statistics->experience - threshold;
     /* threshold is unsigned long here, exactly as recovered. */
@@ -139,18 +150,21 @@ int drain_experience_level(struct drain_actor far *actor,
     }
     actor->statistics->experience = threshold;
 
-    finished = 0;
-    class_number = actor->variant;
-    while (finished == 0) {
+    drain_complete = 0;
+    character_class = actor->variant;
+    while (drain_complete == 0) {
         if (actor->level == 1) {
             threshold = 0L;
         } else {
-            threshold = experience_thresholds[class_number];
-            for (chance = 0; chance < actor->level - 2; ++chance) {
-                if (threshold < 0x40000L)
+            threshold = experience_thresholds[character_class];
+            for (level_step_or_growth_limit = 0;
+                 level_step_or_growth_limit <
+                     actor->level - LEVEL_DRAIN_THRESHOLD_LEVEL_ADJUSTMENT;
+                 ++level_step_or_growth_limit) {
+                if (threshold < LEVEL_DRAIN_REQUIREMENT_INCREMENT)
                     threshold += threshold;
                 else
-                    threshold += 0x40000L;
+                    threshold += LEVEL_DRAIN_REQUIREMENT_INCREMENT;
             }
         }
 
@@ -161,51 +175,70 @@ int drain_experience_level(struct drain_actor far *actor,
                 write_message_line(lost_mana_message);
 
                 /* Caster classes roll the mana loss on wisdom. */
-                if (class_number == 0x0c || class_number == 0x0e ||
-                    class_number == 0x0f || class_number == 6 ||
-                    class_number == 0x14) {
+                if (character_class == QMAJIK_CLASS_ROW_12 ||
+                    character_class == QMAJIK_CLASS_ROW_14 ||
+                    character_class == QMAJIK_CLASS_ROW_15 ||
+                    character_class == QMAJIK_CLASS_ROW_06 ||
+                    character_class == QMAJIK_CLASS_ROW_20) {
                     actor->statistics->mana -=
                         random_below(
                             actor->statistics->wisdom) /
-                            3 + 1;
+                            QMAJIK_LEVEL_STAT_DIVISOR +
+                        QMAJIK_DRAIN_MANA_BASE_LOSS;
                 } else {
                     actor->statistics->mana -=
                         random_below(
                             actor->statistics->intelligence) /
-                            3 + 1;
+                            QMAJIK_LEVEL_STAT_DIVISOR +
+                        QMAJIK_DRAIN_MANA_BASE_LOSS;
                 }
 
-                if ((class_number == 1 || class_number == 0x15 ||
-                     class_number == 4 || class_number == 5 ||
-                     class_number == 3 || class_number == 0x0d ||
-                     class_number == 0x0f || class_number == 6) &&
-                    random_below(20) < 6) {
+                if ((character_class == QMAJIK_CLASS_ROW_01 ||
+                     character_class == QMAJIK_CLASS_ROW_21 ||
+                     character_class == QMAJIK_CLASS_ROW_04 ||
+                     character_class == QMAJIK_CLASS_ROW_05 ||
+                     character_class == QMAJIK_CLASS_ROW_03 ||
+                     character_class == QMAJIK_CLASS_ROW_13 ||
+                     character_class == QMAJIK_CLASS_ROW_15 ||
+                     character_class == QMAJIK_CLASS_ROW_06) &&
+                    random_below(QMAJIK_LEVEL_GROWTH_ROLL) <
+                        QMAJIK_LEVEL_COMMON_GROWTH_LIMIT) {
                     write_message_line(weaker_message);
                     --actor->statistics->strength;
                     --actor->statistics->base_strength;
                 }
 
-                if ((class_number == 2 || class_number == 7 ||
-                     class_number == 8 || class_number == 9 ||
-                     class_number == 3 || class_number == 0x15) &&
-                    random_below(20) < 6) {
+                if ((character_class == QMAJIK_CLASS_ROW_02 ||
+                     character_class == QMAJIK_CLASS_ROW_07 ||
+                     character_class == QMAJIK_CLASS_ROW_08 ||
+                     character_class == QMAJIK_CLASS_ROW_09 ||
+                     character_class == QMAJIK_CLASS_ROW_03 ||
+                     character_class == QMAJIK_CLASS_ROW_21) &&
+                    random_below(QMAJIK_LEVEL_GROWTH_ROLL) <
+                        QMAJIK_LEVEL_COMMON_GROWTH_LIMIT) {
                     write_message_line(stupider_message);
                     --actor->statistics->intelligence;
                     --actor->statistics->base_intelligence;
                 }
 
-                if ((class_number == 0x0c || class_number == 0x0e ||
-                     class_number == 0x0f || class_number == 6 ||
-                     class_number == 0x14) &&
-                    random_below(20) < 6) {
+                if ((character_class == QMAJIK_CLASS_ROW_12 ||
+                     character_class == QMAJIK_CLASS_ROW_14 ||
+                     character_class == QMAJIK_CLASS_ROW_15 ||
+                     character_class == QMAJIK_CLASS_ROW_06 ||
+                     character_class == QMAJIK_CLASS_ROW_20) &&
+                    random_below(QMAJIK_LEVEL_GROWTH_ROLL) <
+                        QMAJIK_LEVEL_COMMON_GROWTH_LIMIT) {
                     write_message_line(foolish_message);
                     --actor->statistics->wisdom;
                     --actor->statistics->base_wisdom;
                 }
 
-                if ((class_number == 6 || class_number == 0x0b ||
-                     class_number == 5 || class_number == 0x0d) &&
-                    random_below(20) < 6) {
+                if ((character_class == QMAJIK_CLASS_ROW_06 ||
+                     character_class == QMAJIK_CLASS_ROW_11 ||
+                     character_class == QMAJIK_CLASS_ROW_05 ||
+                     character_class == QMAJIK_CLASS_ROW_13) &&
+                    random_below(QMAJIK_LEVEL_GROWTH_ROLL) <
+                        QMAJIK_LEVEL_COMMON_GROWTH_LIMIT) {
                     write_message_line(clumsier_message);
                     --actor->statistics->dexterity;
                     --actor->statistics->base_dexterity;
@@ -214,17 +247,24 @@ int drain_experience_level(struct drain_actor far *actor,
                 actor->statistics->maximum_health -=
                     random_below(
                         actor->statistics->constitution) /
-                    3;
+                    QMAJIK_LEVEL_STAT_DIVISOR;
 
-                if (class_number == 1 || class_number == 0x15 ||
-                    class_number == 4 || class_number == 5 ||
-                    class_number == 3 || class_number == 0x0d ||
-                    class_number == 0x0f || class_number == 6)
-                    chance = 6;
+                if (character_class == QMAJIK_CLASS_ROW_01 ||
+                    character_class == QMAJIK_CLASS_ROW_21 ||
+                    character_class == QMAJIK_CLASS_ROW_04 ||
+                    character_class == QMAJIK_CLASS_ROW_05 ||
+                    character_class == QMAJIK_CLASS_ROW_03 ||
+                    character_class == QMAJIK_CLASS_ROW_13 ||
+                    character_class == QMAJIK_CLASS_ROW_15 ||
+                    character_class == QMAJIK_CLASS_ROW_06)
+                    level_step_or_growth_limit =
+                        QMAJIK_LEVEL_COMMON_GROWTH_LIMIT;
                 else
-                    chance = 3;
+                    level_step_or_growth_limit =
+                        QMAJIK_LEVEL_UNCOMMON_GROWTH_LIMIT;
 
-                if (random_below(20) < chance) {
+                if (random_below(QMAJIK_LEVEL_GROWTH_ROLL) <
+                        level_step_or_growth_limit) {
                     write_message_line(feeble_message);
                     --actor->statistics->constitution;
                     --actor->statistics->base_constitution;
@@ -234,7 +274,7 @@ int drain_experience_level(struct drain_actor far *actor,
                 refresh_creature_panel(actor);
             }
         } else {
-            finished = 1;
+            drain_complete = 1;
         }
     }
 

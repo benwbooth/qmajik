@@ -1,12 +1,8 @@
+#include "records.h"
 /* Node insertion object split from the recovered list-helper catch-all. */
 
-struct node {
-    struct node far *next;
-    struct node far *previous;
-};
-
 /* Splice the record into the chain immediately after `position`. */
-int insert_node_after(struct node far *position, struct node far *record)
+int insert_node_after(qmajik_link_node far *position, qmajik_link_node far *record)
 {
     record->previous = position;
     record->next = position->next;

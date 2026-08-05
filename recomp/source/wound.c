@@ -3,7 +3,7 @@
 
 /* Stats-block view (catalog section 4). */
 struct wound_stats {
-    unsigned char stat_copy[6];     /* +0x00: working copies of the six base stats */
+    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];     /* +0x00: working copies of the six base stats */
     unsigned char first_base_stat;  /* +0x06: stats_base[0], unread here */
     unsigned char resistance;       /* +0x07: stats_base[1]; the slip roll (tag 0x41e) */
     unsigned char stats_base_tail[4];/* +0x08: stats_base[2..5], unread here */
@@ -23,7 +23,7 @@ struct wound_actor {
     struct wound_stats far *stats;  /* +0x14: the 28-byte stats block */
     void far *inventory;            /* +0x18: carried-item list */
     void far *slots;                /* +0x1c: sixteen equipment-slot pointers */
-    void far *slots_spare;          /* +0x20: cleared on reuse; no reader recovered */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];          /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;               /* +0x24: banked turn credit */
     unsigned char variant;          /* +0x26: variant template index */
     unsigned char kind_index;       /* +0x27: creature-kind index */
@@ -47,10 +47,10 @@ struct wound_source {
     int magnitude;                      /* +0x12: pool depth; thirds pick the message tier */
 };
 
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 /* +0x143 is the hero pointer (0x4_06B3, catalog section 11). */
 #define current_actor \
-    (*(struct wound_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+    (*(struct wound_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 #define wound_message_buffer ((char far *)shared_message_buffer)
 #else
 extern struct wound_actor far * far current_actor;
@@ -63,7 +63,7 @@ extern int strcat();
 extern int strcpy();
 extern void destroy_actor(struct wound_actor far *actor);
 
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #define wound_subject_prefix ((char near *)293)
 #else
 char wound_subject_prefix[] = "the ";
@@ -91,7 +91,7 @@ int apply_pool_immersion(struct wound_actor far *actor,
 {
     if (current_actor == actor) {
         write_message_line(wound_start_message);
-        play_sound_effect(11);
+        play_sound_effect(QMAJIK_SOUND_HISS_TIMED);
     }
 
     switch (source->magnitude / 3) {
@@ -111,7 +111,7 @@ int apply_pool_immersion(struct wound_actor far *actor,
 
         actor->stored_moves += pace_after_effects(actor) / 2 + 1;
         if (random_below(100) >
-            total_actor_effect(actor, 0x41e,
+            total_actor_effect(actor, QMAJIK_TAG_DEXTERITY,
                                actor->stats->resistance) * 2) {
             if (current_actor == actor) {
                 write_message_line(wound_two_player_message);
@@ -167,7 +167,7 @@ int apply_pool_immersion(struct wound_actor far *actor,
     return 0;
 }
 
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #undef wound_message_buffer
 #undef current_actor
 #endif

@@ -9,18 +9,39 @@ extern void outtext(char far *text);
 extern void outtextxy(int x, int y, char far *text);
 /* Keep the historical non-prototype call so the character is int-promoted. */
 extern int draw_packed_glyph();
+
+enum map_text_glyph {
+    MAP_TEXT_RUBBLE_GLYPH = 250,
+    MAP_TEXT_RUBBLE_VARIANT_ONE = 242,
+    MAP_TEXT_RUBBLE_VARIANT_TWO = 243,
+    MAP_TEXT_RUBBLE_VARIANT_THREE = 244,
+    MAP_TEXT_RUBBLE_VARIANT_FOUR = 245,
+    MAP_TEXT_WALL_GLYPH = 219,
+    MAP_TEXT_RUBBLE_TILE_COUNT = 5,
+    MAP_TEXT_WALL_TILE_INDEX = 5
+};
+
+enum map_text_draw_rule {
+    MAP_TEXT_FIRST_TILE_INDEX = 0,
+    MAP_TEXT_SECOND_TILE_INDEX = 1,
+    MAP_TEXT_THIRD_TILE_INDEX = 2,
+    MAP_TEXT_FOURTH_TILE_INDEX = 3,
+    MAP_TEXT_DEFAULT_TILE_INDEX = 4,
+    MAP_TEXT_COPY_IMAGE_MODE = 0
+};
+
 /* The chosen rubble glyph as a word (CHOSEN_RUBBLE, GAME_DATA+0x0a,
    flat 0x4057A); it picks which rubble tile stands in for 0xfa. */
 #define chosen_rubble_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
-extern void far * near tile_images[6];
+extern void far * near tile_images[MAP_TEXT_RUBBLE_TILE_COUNT + 1];
 extern int near text_colour;
 #define rubble_tiles tile_images
-#define wall_tile tile_images[5]
+#define wall_tile tile_images[MAP_TEXT_WALL_TILE_INDEX]
 #define graphics_text_color text_colour
 #else
-void far *rubble_tiles[5];
+void far *rubble_tiles[MAP_TEXT_RUBBLE_TILE_COUNT];
 void far *wall_tile;
 int graphics_text_color;
 #endif
@@ -41,29 +62,32 @@ int draw_game_text(int color, char far *text)
         goto render_text;
 
     code = *text;
-    if (code == (char)0xfa || code == (char)0xf2 ||
-        code == (char)0xf3 || code == (char)0xf4 ||
-        code == (char)0xf5) {
+    if (code == (char)MAP_TEXT_RUBBLE_GLYPH ||
+        code == (char)MAP_TEXT_RUBBLE_VARIANT_ONE ||
+        code == (char)MAP_TEXT_RUBBLE_VARIANT_TWO ||
+        code == (char)MAP_TEXT_RUBBLE_VARIANT_THREE ||
+        code == (char)MAP_TEXT_RUBBLE_VARIANT_FOUR) {
         switch (chosen_rubble_word) {
-        case 0xf2:
-            tile_index = 0;
+        case MAP_TEXT_RUBBLE_VARIANT_ONE:
+            tile_index = MAP_TEXT_FIRST_TILE_INDEX;
             break;
-        case 0xf3:
-            tile_index = 1;
+        case MAP_TEXT_RUBBLE_VARIANT_TWO:
+            tile_index = MAP_TEXT_SECOND_TILE_INDEX;
             break;
-        case 0xf4:
-            tile_index = 2;
+        case MAP_TEXT_RUBBLE_VARIANT_THREE:
+            tile_index = MAP_TEXT_THIRD_TILE_INDEX;
             break;
-        case 0xf5:
-            tile_index = 3;
+        case MAP_TEXT_RUBBLE_VARIANT_FOUR:
+            tile_index = MAP_TEXT_FOURTH_TILE_INDEX;
             break;
         default:
-            tile_index = 4;
+            tile_index = MAP_TEXT_DEFAULT_TILE_INDEX;
             break;
         }
-        putimage(getx(), gety(), rubble_tiles[tile_index], 0);
-    } else if (code == (char)0xdb) {
-        putimage(getx(), gety(), wall_tile, 0);
+        putimage(getx(), gety(), rubble_tiles[tile_index],
+                 MAP_TEXT_COPY_IMAGE_MODE);
+    } else if (code == (char)MAP_TEXT_WALL_GLYPH) {
+        putimage(getx(), gety(), wall_tile, MAP_TEXT_COPY_IMAGE_MODE);
     } else {
         draw_packed_glyph(getx(), gety(), (unsigned char)code);
     }
@@ -87,29 +111,31 @@ int draw_game_text_at(int color, int x, int y, char far *text)
         goto render_text;
 
     code = *text;
-    if (code == (char)0xfa || code == (char)0xf2 ||
-        code == (char)0xf3 || code == (char)0xf4 ||
-        code == (char)0xf5) {
+    if (code == (char)MAP_TEXT_RUBBLE_GLYPH ||
+        code == (char)MAP_TEXT_RUBBLE_VARIANT_ONE ||
+        code == (char)MAP_TEXT_RUBBLE_VARIANT_TWO ||
+        code == (char)MAP_TEXT_RUBBLE_VARIANT_THREE ||
+        code == (char)MAP_TEXT_RUBBLE_VARIANT_FOUR) {
         switch (chosen_rubble_word) {
-        case 0xf2:
-            tile_index = 0;
+        case MAP_TEXT_RUBBLE_VARIANT_ONE:
+            tile_index = MAP_TEXT_FIRST_TILE_INDEX;
             break;
-        case 0xf3:
-            tile_index = 1;
+        case MAP_TEXT_RUBBLE_VARIANT_TWO:
+            tile_index = MAP_TEXT_SECOND_TILE_INDEX;
             break;
-        case 0xf4:
-            tile_index = 2;
+        case MAP_TEXT_RUBBLE_VARIANT_THREE:
+            tile_index = MAP_TEXT_THIRD_TILE_INDEX;
             break;
-        case 0xf5:
-            tile_index = 3;
+        case MAP_TEXT_RUBBLE_VARIANT_FOUR:
+            tile_index = MAP_TEXT_FOURTH_TILE_INDEX;
             break;
         default:
-            tile_index = 4;
+            tile_index = MAP_TEXT_DEFAULT_TILE_INDEX;
             break;
         }
-        putimage(x, y, rubble_tiles[tile_index], 0);
-    } else if (code == (char)0xdb) {
-        putimage(x, y, wall_tile, 0);
+        putimage(x, y, rubble_tiles[tile_index], MAP_TEXT_COPY_IMAGE_MODE);
+    } else if (code == (char)MAP_TEXT_WALL_GLYPH) {
+        putimage(x, y, wall_tile, MAP_TEXT_COPY_IMAGE_MODE);
     } else {
         draw_packed_glyph(x, y, (unsigned char)code);
     }

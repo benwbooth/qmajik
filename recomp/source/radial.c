@@ -3,17 +3,10 @@
 
 /* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
    is read here. */
-struct radial_cell {
-    int floor_slot;    /* +0x00: indexes the floor list table at 0x40ACA */
-    int creature_slot; /* +0x02: indexes the creature list table at 0x40ACE */
-    int room_slot;     /* +0x04: indexes the record list table at 0x40AD2 */
-    int terrain;       /* +0x06: square kind (2 marked, 3 walled, 6 plain, 8 carved) */
-};
-
-typedef struct radial_cell radial_row[50];
+typedef struct qmajik_map_cell radial_row[QMAJIK_MAP_COLUMNS];
 
 #define radial_map \
-    (*(radial_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+    (*(radial_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 extern int rand(void);
 extern int position_in_bounds(int row, int column);
 extern int reset_square();
@@ -46,7 +39,7 @@ int blast_circle(int center_row, int center_column)
                 if (position_in_bounds(center_row + row_delta,
                                           center_column + column_delta)) {
                     if (radial_map[center_row + row_delta]
-                                  [center_column + column_delta].terrain == 2)
+                                  [center_column + column_delta].terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
                                           center_column + column_delta, 0);
@@ -54,7 +47,8 @@ int blast_circle(int center_row, int center_column)
                 if (position_in_bounds(center_row - row_delta,
                                           center_column + column_delta)) {
                     if (radial_map[center_row - row_delta]
-                                  [center_column + column_delta].terrain == 2)
+                                  [center_column + column_delta].terrain ==
+                              QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
                                           center_column + column_delta, 0);
@@ -62,7 +56,7 @@ int blast_circle(int center_row, int center_column)
                 if (position_in_bounds(center_row + row_delta,
                                           center_column - column_delta)) {
                     if (radial_map[center_row + row_delta]
-                                  [center_column - column_delta].terrain == 2)
+                                  [center_column - column_delta].terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
                                           center_column - column_delta, 0);
@@ -70,7 +64,8 @@ int blast_circle(int center_row, int center_column)
                 if (position_in_bounds(center_row - row_delta,
                                           center_column - column_delta)) {
                     if (radial_map[center_row - row_delta]
-                                  [center_column - column_delta].terrain == 2)
+                                  [center_column - column_delta].terrain ==
+                              QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
                                           center_column - column_delta, 0);

@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "source": "bufalloc.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_pad_line_to_forty",
+      "image_offset": 221634,
+      "expected_fixups": [
+        {"public_offset": 6, "executable_value_le": 20845, "mz_relocation": true, "meaning": "module data-segment base"}
+      ]
+    },
+    {
+      "public": "_allocate_shared_far_buffer",
+      "image_offset": 221692,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": 20845, "mz_relocation": true, "meaning": "module data-segment base"},
+        {"public_offset": 15, "executable_value_le": 12, "mz_relocation": false, "meaning": "buffer-size load"},
+        {"public_offset": 20, "executable_value_le": 12, "mz_relocation": false, "meaning": "buffer-size store"},
+        {"public_offset": 29, "executable_value_le": 631, "mz_relocation": false, "meaning": "buffer name string"},
+        {"public_offset": 33, "executable_value_le": 122553886, "mz_relocation": true, "target_name": "_report_cell_group_failure", "meaning": "allocation-failure reporter"},
+        {"public_offset": 40, "executable_value_le": 12, "mz_relocation": false, "meaning": "allocation-size load"},
+        {"public_offset": 47, "executable_value_le": 1010369069, "mz_relocation": true, "target_name": "_farmalloc", "meaning": "far heap allocation"},
+        {"public_offset": 68, "executable_value_le": 10, "mz_relocation": false, "meaning": "buffer pointer segment"},
+        {"public_offset": 72, "executable_value_le": 8, "mz_relocation": false, "meaning": "buffer pointer offset"},
+        {"public_offset": 76, "executable_value_le": 16, "mz_relocation": false, "meaning": "cursor pointer segment"},
+        {"public_offset": 80, "executable_value_le": 14, "mz_relocation": false, "meaning": "cursor pointer offset"},
+        {"public_offset": 84, "executable_value_le": 418, "mz_relocation": false, "meaning": "buffer-ready flag"}
+      ]
+    }
+  ]
+}

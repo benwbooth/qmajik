@@ -78,7 +78,7 @@ int process_collision_effect(struct collision_actor far *actor,
     register int scaled_amount;
     register int divisor;
 
-    if (actor->flags == 0x80 || source->flags == 0x80)
+    if (actor->flags == QMAJIK_RECORD_FREED || source->flags == QMAJIK_RECORD_FREED)
         return 1;
 
     damage = source->magnitude;

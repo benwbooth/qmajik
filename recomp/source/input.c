@@ -11,7 +11,7 @@ unsigned read_key_code(void)
     unsigned scan;
 
     key = bioskey(0);
-    ascii = key & 0xff;
-    scan = (key & 0xff00) >> 8;
+    ascii = key & QMAJIK_LOW_BYTE_MASK;
+    scan = (key & QMAJIK_HIGH_BYTE_MASK) >> 8;
     return ascii == 0 ? scan + 0x100 : ascii;
 }

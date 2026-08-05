@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "poolmem.h"
 /* Unreferenced released-record reclamation recovered from MAJIK.EXE. */
 
 /*
@@ -9,11 +10,6 @@
  * list, ready for reallocation.  Only the links of the candidate are
  * touched.
  */
-struct released_record {
-    struct released_record far *next;
-    struct released_record far *previous;
-};
-
 /* Holder-record views: an event-queue record keeps a far pointer to
    what it holds after the shared header — a plain record at +0x0e, a
    24-byte item/owner record at +0x12, a creature record at +0x16. */
@@ -23,7 +19,7 @@ struct holder_of_record {
     unsigned int kind;                      /* +0x08 record kind */
     unsigned int handler;                   /* +0x0a handler-table index */
     unsigned int event_kind;                /* +0x0c what the event pump dispatches on */
-    struct released_record far *held;       /* +0x0e the plain record it holds */
+    qmajik_effect_record far *held;          /* +0x0e the plain record it holds */
 };
 
 struct holder_of_item {
@@ -33,7 +29,7 @@ struct holder_of_item {
     unsigned int handler;                   /* +0x0a handler-table index */
     unsigned int event_kind;                /* +0x0c what the event pump dispatches on */
     void far *held_record;                  /* +0x0e slot used when a plain record is held */
-    struct released_record far *held;       /* +0x12 the item/owner record it holds */
+    qmajik_item far *held;                   /* +0x12 the item/owner record it holds */
 };
 
 struct holder_of_creature {
@@ -44,32 +40,20 @@ struct holder_of_creature {
     unsigned int event_kind;                /* +0x0c what the event pump dispatches on */
     void far *held_record;                  /* +0x0e slot used when a plain record is held */
     void far *held_item;                    /* +0x12 slot used when an item is held */
-    struct released_record far *held;       /* +0x16 the creature record it holds */
+    qmajik_actor far *held;                  /* +0x16 the creature record it holds */
 };
 
 /* The event-queue / holder list head at DGROUP+0x131 (flat 0x4_06A1),
    typed per sweep for the held-record slot it inspects. */
 #define record_holders \
-    (*(struct holder_of_record far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
+    (*(struct holder_of_record far * far *)(QMAJIK_GAME_DATA_BASE + \
+                                            QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 #define item_holders \
-    (*(struct holder_of_item far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
+    (*(struct holder_of_item far * far *)(QMAJIK_GAME_DATA_BASE + \
+                                          QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 #define creature_holders \
-    (*(struct holder_of_creature far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
-
-#ifndef QMAJIK_C337_STATE_DEFINED
-struct released_record far *sweep_head_22;
-int sweep_count_22;
-struct released_record far *recycle_head_22;
-int recycle_count_22;
-struct released_record far *sweep_head_18;
-int sweep_count_18;
-struct released_record far *recycle_head_18;
-int recycle_count_18;
-struct released_record far *sweep_head_26;
-int sweep_count_26;
-struct released_record far *recycle_head_26;
-int recycle_count_26;
-#endif
+    (*(struct holder_of_creature far * far *)(QMAJIK_GAME_DATA_BASE + \
+                                              QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 
 /* Reclaim released creature records (0x5_1584): move each one no
    holder still points at (+0x16) onto the spare-creature list at
@@ -77,11 +61,11 @@ int recycle_count_26;
 int reclaim_released_creatures(void)
 {
     register int referenced;
-    struct released_record far *node;
-    struct released_record far *next;
+    qmajik_actor far *node;
+    qmajik_actor far *next;
     struct holder_of_creature far *holder;
 
-    node = sweep_head_26;
+    node = released_creature_head;
     while (node != 0) {
         next = node->next;
         holder = creature_holders;
@@ -94,21 +78,21 @@ int reclaim_released_creatures(void)
             holder = holder->next;
         }
         if (!referenced) {
-            if (node == sweep_head_26) {
-                sweep_head_26 = node->next;
-                if (sweep_head_26 != 0)
-                    sweep_head_26->previous = 0;
+            if (node == released_creature_head) {
+                released_creature_head = node->next;
+                if (released_creature_head != 0)
+                    released_creature_head->previous = 0;
             } else {
                 if (next != 0)
                     next->previous = node->previous;
                 node->previous->next = next;
             }
-            --sweep_count_26;
-            node->next = recycle_head_26;
-            if (recycle_head_26 != 0)
-                recycle_head_26->previous = node;
-            recycle_head_26 = node;
-            ++recycle_count_26;
+            --released_creature_count;
+            node->next = spare_creature_head;
+            if (spare_creature_head != 0)
+                spare_creature_head->previous = node;
+            spare_creature_head = node;
+            ++spare_creature_count;
         }
         node = next;
     }
@@ -121,11 +105,11 @@ int reclaim_released_creatures(void)
 int reclaim_released_items(void)
 {
     register int referenced;
-    struct released_record far *node;
-    struct released_record far *next;
+    qmajik_item far *node;
+    qmajik_item far *next;
     struct holder_of_item far *holder;
 
-    node = sweep_head_18;
+    node = released_item_head;
     while (node != 0) {
         next = node->next;
         holder = item_holders;
@@ -138,21 +122,21 @@ int reclaim_released_items(void)
             holder = holder->next;
         }
         if (!referenced) {
-            if (node == sweep_head_18) {
-                sweep_head_18 = node->next;
-                if (sweep_head_18 != 0)
-                    sweep_head_18->previous = 0;
+            if (node == released_item_head) {
+                released_item_head = node->next;
+                if (released_item_head != 0)
+                    released_item_head->previous = 0;
             } else {
                 if (next != 0)
                     next->previous = node->previous;
                 node->previous->next = next;
             }
-            --sweep_count_18;
-            node->next = recycle_head_18;
-            if (recycle_head_18 != 0)
-                recycle_head_18->previous = node;
-            recycle_head_18 = node;
-            ++recycle_count_18;
+            --released_item_count;
+            node->next = spare_item_head;
+            if (spare_item_head != 0)
+                spare_item_head->previous = node;
+            spare_item_head = node;
+            ++spare_item_count;
         }
         node = next;
     }
@@ -165,11 +149,11 @@ int reclaim_released_items(void)
 int reclaim_freed_records(void)
 {
     register int referenced;
-    struct released_record far *node;
-    struct released_record far *next;
+    qmajik_effect_record far *node;
+    qmajik_effect_record far *next;
     struct holder_of_record far *holder;
 
-    node = sweep_head_22;
+    node = freed_record_head;
     while (node != 0) {
         next = node->next;
         holder = record_holders;
@@ -182,21 +166,21 @@ int reclaim_freed_records(void)
             holder = holder->next;
         }
         if (!referenced) {
-            if (node == sweep_head_22) {
-                sweep_head_22 = node->next;
-                if (sweep_head_22 != 0)
-                    sweep_head_22->previous = 0;
+            if (node == freed_record_head) {
+                freed_record_head = node->next;
+                if (freed_record_head != 0)
+                    freed_record_head->previous = 0;
             } else {
                 if (next != 0)
                     next->previous = node->previous;
                 node->previous->next = next;
             }
-            --sweep_count_22;
-            node->next = recycle_head_22;
-            if (recycle_head_22 != 0)
-                recycle_head_22->previous = node;
-            recycle_head_22 = node;
-            ++recycle_count_22;
+            --freed_record_count;
+            node->next = spare_record_head;
+            if (spare_record_head != 0)
+                spare_record_head->previous = node;
+            spare_record_head = node;
+            ++spare_record_count;
         }
         node = next;
     }
@@ -209,9 +193,9 @@ struct reference_source_slot {
     struct reference_source far *source;
 };
 
-extern unsigned char m34_source_slots;
+extern unsigned char parley_party_slots;
 #define reference_source_table \
-    ((struct reference_source_slot far *)&m34_source_slots)
+    ((struct reference_source_slot far *)&parley_party_slots)
 
 /* Rebuild the holder list from the source-slot table: collect a fresh
    reference list from every non-null source, unlink and discard the

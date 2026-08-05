@@ -21,7 +21,7 @@
 #undef action_record
 #undef actor_record
 
-#define QMAJIK_SEGMENT 0x1de8
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_TYPE_SYSTEM
 #include "gridcalc.c"
 #undef current_level
 #undef item_groups
@@ -39,7 +39,7 @@
 #undef dirpath_object_groups
 #undef dirpath_shared
 
-#define QMAJIK_SEGMENT 0x1de8
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_TYPE_SYSTEM
 #include "useitem.c"
 #undef object_selection_state
 #undef map_actor_heads

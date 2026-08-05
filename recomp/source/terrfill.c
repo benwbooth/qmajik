@@ -1,67 +1,65 @@
 #include "gstate.h"
 /* Terrain conversion and conditional cell population recovered from MAJIK.EXE. */
 
-/* Eight-byte grid entry (recomp/NAMING.md); floor list and terrain word. */
-struct terrain_cell {
-    unsigned int item_group;    /* +0x00: indexes the floor list table at 0x4_0ACA */
-    char creature_and_records[4];       /* +0x02 creature slot, +0x04 record slot */
-    int terrain;                /* +0x06: the position's kind word */
-};
-
-typedef struct terrain_cell terrain_row[50];
-
-/* Game-state block view (catalog 11); only the grid pointer is read. */
-struct terrain_map_state {
-    char before_grid[0x108];
-    terrain_row far *cells;     /* +0x108 */
-};
-
-/* Item record view; only the kind/class bytes are compared. */
-struct terrain_item {
-    struct terrain_item far *next;      /* +0x00 */
-    char record_middle[0x0e];   /* +0x04..+0x11: previous link, level, descriptor bytes, position, flags */
-    unsigned char kind;         /* +0x12: kind within the class table (4 = door) */
-    unsigned char item_class;   /* +0x13: which class table (9 = doors) */
-};
-
 extern unsigned char floor_list_table;
-#define shared_terrain_state \
-    (*(struct terrain_map_state far *)QMAJIK_GAME_DATA_BASE)
 #define terrain_item_groups \
-    (*(struct terrain_item far * far * far *)&floor_list_table)
+    (*(qmajik_item far * far * far *)&floor_list_table)
+
+enum door_placement_rule {
+    DOOR_ITEM_CLASS = 9,
+    DOOR_ITEM_KIND = 4,
+    GUARANTEED_DOOR_LEVEL_LIMIT = 40,
+    DOOR_ROLL_FACES = 20,
+    DOOR_PLACEMENT_THRESHOLD = 16,
+    FIXED_PROPERTY_LEVEL_LIMIT = 6,
+    COMMON_PROPERTY_THRESHOLD = 15,
+    COMMON_DOOR_PROPERTY = 0,
+    RARE_DOOR_PROPERTY = 2
+};
 
 /* Carve a doorway square (terrain 3 becomes plain 6, walls 8 are left
    alone) and usually furnish it with a door item (class 9, kind 4):
-   levels past 40 skip it one time in five; below level 6 the door's
-   property group is forced (15 in 20 group 0, else group 2). */
+   deep levels skip it one time in five; on shallow levels the door's
+   property group is forced to the common group three times in four. */
 int place_door(int input_row, int input_column, int level)
 {
-    struct terrain_item far *item;
+    qmajik_item far *item;
     register int row;
     register int column;
 
     column = input_column;
     row = input_row;
     if (position_in_bounds(row, column) != 0) {
-        if (shared_terrain_state.cells[row][column].terrain != 8) {
-            if (shared_terrain_state.cells[row][column].terrain == 3)
-                shared_terrain_state.cells[row][column].terrain = 6;
-            if (level <= 40 || random_below(20) >= 16) {
+        if (shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_WALL) {
+            if (shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_WALLED)
+                shared_game_state.grid[row][column].terrain = QMAJIK_TERRAIN_PLAIN;
+            if (level <= GUARANTEED_DOOR_LEVEL_LIMIT ||
+                random_below(DOOR_ROLL_FACES) >= DOOR_PLACEMENT_THRESHOLD) {
                 item = terrain_item_groups[
-                    shared_terrain_state.cells[row][column].item_group];
+                    shared_game_state.grid[row][column].floor_list];
                 while (item != 0) {
-                    if (item->item_class == 9 && item->kind == 4)
+                    if (item->item_class == DOOR_ITEM_CLASS &&
+                        item->kind == DOOR_ITEM_KIND)
                         return 0;
                     item = item->next;
                 }
 
-                if (level < 6) {
-                    if (random_below(20) < 15)
-                        item = manufacture_item(9, 4, -1, level, -1, 0);
+                if (level < FIXED_PROPERTY_LEVEL_LIMIT) {
+                    if (random_below(DOOR_ROLL_FACES) < COMMON_PROPERTY_THRESHOLD)
+                        item = manufacture_item(DOOR_ITEM_CLASS, DOOR_ITEM_KIND,
+                                                QMAJIK_RANDOM_CHOICE, level,
+                                                QMAJIK_RANDOM_CHOICE,
+                                                COMMON_DOOR_PROPERTY);
                     else
-                        item = manufacture_item(9, 4, -1, level, -1, 2);
+                        item = manufacture_item(DOOR_ITEM_CLASS, DOOR_ITEM_KIND,
+                                                QMAJIK_RANDOM_CHOICE, level,
+                                                QMAJIK_RANDOM_CHOICE,
+                                                RARE_DOOR_PROPERTY);
                 } else {
-                    item = manufacture_item(9, 4, -1, level, -1, -1);
+                    item = manufacture_item(DOOR_ITEM_CLASS, DOOR_ITEM_KIND,
+                                            QMAJIK_RANDOM_CHOICE, level,
+                                            QMAJIK_RANDOM_CHOICE,
+                                            QMAJIK_RANDOM_CHOICE);
                 }
                 if (item != 0)
                     place_on_map(row, column, item);
@@ -73,4 +71,3 @@ int place_door(int input_row, int input_column, int level)
 
 
 #undef terrain_item_groups
-#undef shared_terrain_state

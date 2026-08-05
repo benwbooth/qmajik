@@ -249,7 +249,7 @@ image offset `0x2fc35`, including record lookup and merging, actor-map
 invalidation, flag mutations, status creation, and player/observer messaging.
 Its 1,228-byte implementation is ordinary C and relocation-aware byte-identical.
 
-`source/leaves.c` recovers twenty small game-owned functions: two panel clamps,
+`source/coreutil.c` recovers twenty small game-owned functions: two panel clamps,
 two map clamps, a far-pointer byte-clear helper, copy/append/length string
 helpers plus a string comparator, a bounds predicate, two record initializers/accessors,
 a map-cell state setter, a creature-flag clearer, a dice-roll accumulator, a
@@ -275,18 +275,18 @@ ASCII/scan-code conversion and Turbo C BIOS-call fixup are byte exact.
 `source/mapleaf.c` recovers six map-wide transforms and predicates. Its exact
 objects establish that this source module used Turbo C's standard-frame option
 (`-k`), which is recorded as a per-unit compiler setting. `source/listleaf.c`
-recovers two far linked-list searches. `source/misc.c`, `source/tables.c`, and
+recovers two far linked-list searches. `source/gameutil.c`, `source/tabcount.c`, and
 `source/links.c` recover viewport tests, packed-table counters, direction
 clamping, mode flags, and intrusive-list operations. All twenty routines
 across these five small modules are byte exact.
 
-`source/linkmore.c`, `source/wrappers.c`, `source/direct.c`, and
-`source/puremore.c` add list operations, far-call wrappers, direction decoding,
+`source/linkmore.c`, `source/recops.c`, `source/direct.c`, and
+`source/recutil.c` add list operations, far-call wrappers, direction decoding,
 record construction, packed-sequence traversals, mark clearing, filtered-node
 collection, and node-chain recycling. Their twenty-three recovered functions
 are byte exact.
 
-`source/farwrap.c` contributes five more exact ordinary-C routines that reset
+`source/gamewrap.c` contributes five more exact ordinary-C routines that reset
 runtime state, select UI modes, forward current-record actions, compose two
 record operations, and accumulate a calculated record value. Its standard-frame
 setting (`-k`) and every external-call or data-offset fixup are recorded in the
@@ -320,24 +320,24 @@ whole-grid clearing, border construction, and randomized PC-speaker noise.
 Their manifests account for every far call and global data reference, and the
 grid initializer records the original module's standard-frame (`-k`) setting.
 
-`source/moreact.c` adds six exact mode, selection, record-value, and randomized
+`source/actutil.c` adds six exact mode, selection, record-value, and randomized
 action routines. `source/keylist.c` adds two exact keyed intrusive-list removals
 whose typed far pointers naturally reproduce the original paired-word key
 comparisons and far-pointer return values.
 
-`source/collect.c` recovers the bounded related-node collector. Its four-byte
+`source/partycol.c` recovers the bounded related-node collector. Its four-byte
 state clear is expressed as the original long assignment, avoiding redundant
 pointer reloads. `source/sweeps.c` recovers three exact 300-byte list sweepers
 that reclaim nodes no longer referenced through three owner-record fields,
 plus the exact table-driven reference-list rebuild that invokes all three.
 
 `source/pool.c` recovers the even-aligned 4 KiB pool allocator, while
-`source/effects.c` and `source/position.c` recover scaled effect updates,
+`source/auraops.c` and `source/position.c` recover scaled effect updates,
 eligible-effect consumption, and ordinary/linked/special position selection.
 
-`source/screen.c` adds exact table clearing, screen-row initialization, and
+`source/screenui.c` adds exact table clearing, screen-row initialization, and
 the five-stage processing dispatcher. `source/cleanup.c` recovers the typed
-intrusive unlink-and-recycle path. `source/related.c` recovers both random
+intrusive unlink-and-recycle path. `source/effsweep.c` recovers both random
 related-record selection and the all-kind related-record application loop.
 All six routines are ordinary Turbo C with no assembly rewrites.
 
@@ -352,7 +352,7 @@ chains. All seven routines remain assembly-free.
 
 `source/nalloc.c` reconstructs the common 20-byte node allocator, including
 free-list replenishment, heap fallback, failure handling, and field clearing.
-`source/alloc24.c` does the same for the mixed byte/word 24-byte record pool.
+`source/itempool.c` does the same for the mixed byte/word item-record pool.
 `source/bigalloc.c` reconstructs paired primary/detail allocation for the
 large-record pool, and `source/lrelease.c` recovers its full teardown and
 recycling path. Both are ordinary C with no assembly rewrites.
@@ -367,7 +367,7 @@ and map invalidation. Both functions recompile byte exactly. The apparent
 secondary entry inside the node routine was removed from the declared-source
 count because it begins in the middle of an instruction stream.
 
-`source/act80.c`, `source/nodepick.c`, `source/flinch.c`,
+`source/itemaura.c`, `source/nodepick.c`, `source/flinch.c`,
 `source/leveluse.c`, `source/charm.c`, and `source/wander.c` add exact C for an
 action-kind gate, flagged-node selection, focused lingering-status reporting,
 level-gated item activation, random charm escape, and random movement from a
@@ -393,7 +393,7 @@ yet claim a complete linked-program data layout for the text-list module.
 flag update, focused-actor map redraw, and original message. It recompiles byte
 exactly from typed ordinary C.
 
-`source/fear.c`, `source/uncurse.c`, `source/special.c`, `source/foodfx.c`,
+`source/fear.c`, `source/uncurse.c`, `source/bookfind.c`, `source/foodfx.c`,
 `source/sensitiv.c`, and `source/unlink.c` recover fear and curse reduction,
 special linked-item selection, food-effect cleanup, sensitivity creation, and
 the core flagged-chain removal routine. All six recompile byte exactly from
@@ -435,7 +435,7 @@ recompile byte exactly.
 flagged-node skipping, typed handler-table calls, continuation selection, and
 owner-chain termination. It recompiles byte exactly from ordinary C.
 
-`source/spawn4.c`, `source/freeact.c`, `source/receq.c`, and
+`source/levelsup.c`, `source/freeact.c`, `source/receq.c`, and
 `source/healhurt.c` recover the four-record origin spawn, bound-actor release
 and residual cleanup, record/effect-chain comparison, and actor healing/pain
 paths. All four recompile byte exactly from typed ordinary C.
@@ -444,7 +444,7 @@ paths. All four recompile byte exactly from typed ordinary C.
 actor filtering, visibility checks, formatted names, link updates, and their
 adjacent original strings. Both functions recompile byte exactly.
 
-`source/scaled.c` recovers two adjacent scaled-effect wrappers that create and
+`source/lightdrp.c` recovers two adjacent scaled-effect wrappers that create and
 place a temporary record, scale the source amount outside the focused context,
 dispatch the shared effect processor, and restore the amount. Both recompile
 byte exactly.
@@ -464,7 +464,7 @@ placement. All four are typed ordinary C and reproduce the linked executable
 bytes, including two independently verified same-segment call relaxations.
 
 `source/waitui.c`, `source/actlink.c`, `source/poison.c`, and
-`source/halve.c` recover a modal input loop, conditional actor-link creation,
+`source/effhalve.c` recover a modal input loop, conditional actor-link creation,
 item poisoning, and conditional record halving. The halving source deliberately
 retains the executable's unsigned comparison against zero and its unreachable
 negative branch. All four recompile exactly from ordinary C; the wait module's
@@ -553,7 +553,7 @@ fill style, and color changes. It recompiles byte exactly from ordinary C.
 messaging, linked effect cleanup, table-driven follow-up actions, and final
 record release. It recompiles byte exactly from ordinary C.
 
-`source/chain13.c` recovers the typed thirteen-link chain validator and its
+`source/gemwin.c` recovers the typed thirteen-link chain validator and its
 completion-message path. Typed eleven-byte variants and explicit C labels
 preserve the original far-pointer comparisons and shared rejection block; the
 function recompiles byte exactly without assembly.
@@ -728,10 +728,10 @@ recovers the three-plane packed-glyph decoder. `source/gather.c` recovers the
 three intrusive-list collection passes over an owner and its inventory. All
 six recompile byte exactly from ordinary C.
 
-`source/spawn7.c` recovers validation, initialization, creation, and randomized
+`source/roomloot.c` recovers validation, initialization, creation, and randomized
 placement of seven map records. `source/intox.c` recovers the randomized
 intoxication status changes, messages, attribute changes, and redraw path.
-`source/efx408.c` recovers the linked `0x408`/`0x40b` effect construction,
+`source/blessing.c` recovers the linked blessing-effect construction,
 delayed event, position marker, and actor-aware feedback. All three recompile
 byte exactly from ordinary C.
 
@@ -753,11 +753,11 @@ application, refresh, and action accounting. `source/deity.c` recovers actor
 prayer messages, class-scaled favor changes, clamping, and action accounting.
 `source/resmsg.c` recovers audible-effect ignoring, continuation, and spell
 resistance feedback. `source/blink.c` recovers the three-cycle visible map-cell
-blink and restoration path. `source/efx406.c` recovers definition-scaled
+blink and restoration path. `source/flingfx.c` recovers definition-scaled
 `0x406` effect construction and bounded position perturbation.
 `source/fieldgen.c` recovers the chained map-field, position, and event records.
 `source/hazclear.c` recovers hazard discovery, neutralization, glyph refresh,
-and redraw. `source/fld429.c` recovers the alternate `0x429` field chain and
+and redraw. `source/mapfield.c` recovers the alternate `0x429` field chain and
 its optional definition record. `source/webtrap.c` recovers actor escape and
 capture by web fields. `source/transfrm.c` recovers probabilistic actor
 transformation, status effects, attribute changes, and controller reassignment.
@@ -991,7 +991,7 @@ including constrained fallback movement, visibility-aware paired messages,
 record cleanup, delayed follow-up application, and action-progress scaling. It
 recompiles byte exactly from ordinary C.
 
-`source/advance.c` recovers actor advancement and randomized stat growth,
+`source/levelup.c` recovers actor advancement and randomized stat growth,
 including the 32-bit threshold curve, level cap, class-sensitive primary
 growth, probabilistic attribute pairs, capacity growth, and post-level refresh.
 It recompiles byte exactly from ordinary C.
@@ -1038,11 +1038,11 @@ timers, actor and owner messages, map-cell marking, record application and
 creation, and actor removal. It recompiles all 1,100 bytes exactly from
 ordinary C with every linker-selected field accounted for.
 
-`source/fountain.c` recovers sparkling-fountain interaction, including record
-preconditions, body-part definition and state validation, resistance checks,
-effect application, player messaging, and map-cell invalidation. It recompiles
-all 1,141 bytes exactly from ordinary C with every linker-selected field
-accounted for.
+`source/openlock.c` recovers locked-object opening, including concealed and
+closed markers, held-key and picklock selection, thief-line restrictions,
+agility checks, player messaging, and map-cell invalidation. It recompiles all
+1,141 bytes exactly from ordinary C with every linker-selected field accounted
+for.
 
 `source/adjacent.c` recovers the directional adjacent-cell predicate, including
 diagonal and axial neighborhood selection and alternate-kind acceptance. It

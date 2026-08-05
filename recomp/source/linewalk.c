@@ -1,64 +1,13 @@
 #include "gstate.h"
+#include "display.h"
 /* Bounded visible coordinate-line walk recovered from MAJIK.EXE. */
 
-/* Eight-byte grid entry (catalog 9); only the kind word is read. */
-struct line_map_cell {
-    unsigned int object_group;            /* +0x00 indexes the floor/owner list table at 0x40ACA */
-    unsigned int actor_group;             /* +0x02 indexes the creature list table at 0x40ACE */
-    unsigned int record_group;            /* +0x04 indexes the record list table at 0x40AD2 */
-    int terrain_kind;                     /* +0x06 the position's kind word (3/8 stop the walk) */
-};
-
-typedef struct line_map_cell line_map_row[50];
-
-/* Screen/terrain grid cell: glyph plus change/seen bits. */
-struct line_display_cell {
-    unsigned char glyph;
-    unsigned char flags;                  /* bit 1 marks the square changed */
-};
-
-typedef struct line_display_cell line_display_row[50];
-
-/* Opaque creature record; only its address is used here. */
-struct line_actor {
-    int opaque;
-};
-
-/* Game-state block view (DGROUP, flat 0x40570; catalog 11). */
-struct line_shared_state {
-    char before_output_glyph[0x60];       /* leading state words — unread here */
-    unsigned char output_glyph;           /* +0x60 the one-character string glyphs are drawn through */
-    char before_map[0xa7];                /* messages, view metrics, tables — unread here */
-    line_map_row far *map;                /* +0x108 the grid pointer */
-    char before_wipe[4];                  /* +0x10c unread here */
-    void far *wipe_image;                 /* +0x110 the blank-square image */
-    int view_row;                         /* +0x114 top map row the view shows */
-    int view_column;                      /* +0x116 left map column the view shows */
-    char before_acting[0x1d];             /* clock, level, view corners — unread here */
-    struct line_actor far *acting_creature; /* +0x135 creature whose turn is being taken */
-    int message_line;                     /* +0x139 which message line is next */
-    line_display_row far *display;        /* +0x13b screen/terrain grid pointer */
-    void far *creature_list;              /* +0x13f head of the creature chain */
-    struct line_actor far *hero;          /* +0x143 the hero pointer */
-};
-
-/* Display setup block view (base 0x51940; catalog 12). */
-struct line_screen_state {
-    char before_row_scale[0x98b];         /* driver and layout state — unread here */
-    unsigned int row_scale;               /* +0x98b square pixel step across (0x522CB) */
-    char before_ring_colour[0x0c];        /* unread here */
-    int ring_colour;                      /* +0x999 colour effect glyphs are drawn in (0x522D9) */
-    char before_column_scale[8];          /* unread here */
-    unsigned int column_scale;            /* +0x9a3 square pixel step down (0x522E3) */
-};
-
 extern unsigned char video_class;
-#define line_shared \
-    (*(struct line_shared_state far *)QMAJIK_GAME_DATA_BASE)
+#define line_shared shared_game_state
 #define line_screen                                                \
-    (*(struct line_screen_state far *)                              \
-         ((unsigned char far *)&video_class - 2417U))
-extern int __abs__(int value);
+    (*(qmajik_display_runtime far *)                                \
+         ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
+extern int __abs__(int operand);
 extern int position_is_in_view(int row, int column);
 extern int can_see_coordinate();
 extern void moveto(int x, int y);
@@ -66,7 +15,7 @@ extern void draw_game_text();
 #ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
 #define refresh_line_actor_edges refresh_actor_view_edges
 #else
-extern void refresh_line_actor_edges(struct line_actor far *actor);
+extern void refresh_line_actor_edges(qmajik_actor far *actor);
 #endif
 
 /* Walk *row_pointer/*column_pointer along the line toward the target
@@ -143,21 +92,21 @@ int walk_visible_coordinate_line(int far *row_pointer,
                                     *row_pointer, *column_pointer) != 0 &&
             glyph != 0) {
             moveto(
-                (*row_pointer - line_shared.view_row + 1) *
-                    line_screen.row_scale,
-                (*column_pointer - line_shared.view_column + 1) *
-                    line_screen.column_scale);
-            line_shared.output_glyph = glyph;
-            line_shared.display[*row_pointer][*column_pointer].glyph =
-                line_shared.output_glyph;
-            draw_game_text(line_screen.ring_colour,
-                           &line_shared.output_glyph);
-            line_shared.display[*row_pointer][*column_pointer].flags |= 1;
+                (*row_pointer - line_shared.view_top + 1) *
+                    line_screen.cell_width,
+                (*column_pointer - line_shared.view_left + 1) *
+                    line_screen.cell_height);
+            line_shared.glyph_echo.bytes[0] = glyph;
+            line_shared.screen_cells[*row_pointer][*column_pointer].glyph =
+                line_shared.glyph_echo.bytes[0];
+            draw_game_text(line_screen.effect_glyph_colour,
+                           &line_shared.glyph_echo.bytes[0]);
+            line_shared.screen_cells[*row_pointer][*column_pointer].flags |= 1;
         }
 
         if (ignore_blocking_terrain == 0) {
             terrain_kind =
-                line_shared.map[*row_pointer][*column_pointer].terrain_kind;
+                line_shared.grid[*row_pointer][*column_pointer].terrain;
             if (terrain_kind == 3 || terrain_kind == 8)
                 return 0;
         }
@@ -168,7 +117,7 @@ int walk_visible_coordinate_line(int far *row_pointer,
         delta_column = target_column - *column_pointer;
     }
 
-    if (line_shared.acting_creature == line_shared.hero)
+    if (line_shared.focus_actor == line_shared.hero)
         refresh_line_actor_edges(line_shared.hero);
     return 1;
 }

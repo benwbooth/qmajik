@@ -1,3 +1,4 @@
+#include "qconst.h"
 #include "gstate.h"
 /*
  * Original map-generation translation unit, recovered from MAJIK.EXE.
@@ -10,8 +11,8 @@
  */
 
 #define QMAJIK_NATIVE_DATA_MAP 1
-#include "ND001A.C"
-#define nd001 nd001a
+#include "MAPRDATA.C"
+#define map_data_base map_runtime_data
 
 #define QMAJIK_MAP_TRANSLATION_UNIT
 
@@ -21,8 +22,8 @@
 #include "pathgen.c"
 #undef pathgen_random
 
-#define QMAJIK_SEGMENT 0x074e
-#define QMAJIK_PART 1
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_MAP_GENERATION
+#define QMAJIK_PART QMAJIK_PART_PRIMARY
 #define map_cell leaf_map_cell
 #define map_row leaf_map_row
 #include "mapleaf.c"
@@ -58,19 +59,19 @@
 #include "cellscat.c"
 #undef random_scatter_below
 
-#define QMAJIK_PART 2
+#define QMAJIK_PART QMAJIK_PART_SECONDARY
 #define mapwalk_random_below random_below
 #include "mapwalk.c"
 #undef mapwalk_random_below
 #undef QMAJIK_PART
 
-#define QMAJIK_PART 1
+#define QMAJIK_PART QMAJIK_PART_PRIMARY
 #define mapwalk_random_below random_below
 #include "mapwalk.c"
 #undef mapwalk_random_below
 #undef QMAJIK_PART
 
-#include "ND001B.C"
+#include "MAPTEXT.C"
 
 #define shared_map_state_record free_shared_map_state_record
 #define map_cell free_map_cell
@@ -81,16 +82,16 @@
 #undef map_cell
 #undef shared_map_state_record
 
-#define QMAJIK_PART 1
+#define QMAJIK_PART QMAJIK_PART_PRIMARY
 #include "gridinit.c"
 #undef QMAJIK_PART
 
-#define QMAJIK_SEGMENT 0x074e
-#define QMAJIK_PART 2
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_MAP_GENERATION
+#define QMAJIK_PART QMAJIK_PART_SECONDARY
 #define map_cell leaf_map_cell
 #define map_row leaf_map_row
 #define map_grid \
-    (*(struct leaf_map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 #include "mapleaf.c"
 #undef map_grid
 #undef map_row
@@ -98,21 +99,17 @@
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
 
-#define QMAJIK_PART 2
+#define QMAJIK_PART QMAJIK_PART_SECONDARY
 #include "gridinit.c"
 #undef QMAJIK_PART
 
-#define QMAJIK_SEGMENT 0x074e
-#define map_cell bounds_map_cell
-#define map_row bounds_map_row
-#include "leaves.c"
-#undef map_row
-#undef map_cell
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_MAP_GENERATION
+#include "coreutil.c"
 #undef QMAJIK_SEGMENT
 
 #define position_is_open position_in_bounds
 #define fatal_error report_cell_group_failure
-#include "spawn7.c"
+#include "roomloot.c"
 #undef fatal_error
 #undef position_is_open
 
@@ -134,7 +131,7 @@
 #undef map_cell
 #undef shared_map_state_record
 
-#include "gapten.c"
+#include "tenitems.c"
 #define trap_position_is_valid position_in_bounds
 #include "trapgen.c"
 #undef trap_position_is_valid
@@ -186,8 +183,8 @@
 #undef set_map_border_walls
 #undef random_one_to
 
-#include "gapgrid.c"
-#include "spawn4.c"
+#include "wallrect.c"
+#include "levelsup.c"
 
 #define shared_map_state_record shape_shared_map_state_record
 #include "mapshape.c"

@@ -1,63 +1,42 @@
 #include "gstate.h"
 /* Food-abuse effect cleanup recovered from MAJIK.EXE. */
 
-/* Creature record head (catalog 3). */
-struct effect_owner {
-    struct effect_owner far *next;
-    struct effect_owner far *previous;
-    void far *effects;              /* +0x08 the creature's effect chain */
+enum qmajik_food_abuse_rule {
+    QMAJIK_FOOD_ABUSE_EFFECT = 129,
+    QMAJIK_MINIMUM_NORMAL_FULLNESS = 40,
+    QMAJIK_MAXIMUM_NORMAL_FULLNESS = 450
 };
-
-/* Effect record (recomp/NAMING.md): the kind-0x59 hunger record keeps
-   the eater's fullness in its magnitude word; kind-0x81 records mark
-   food abuse. */
-struct effect_record {
-    struct effect_record far *next;
-    struct effect_record far *previous;
-    unsigned int kind;              /* +0x08 searched by find_record_by_kind */
-    unsigned int handler;           /* +0x0a */
-    unsigned int flags;             /* +0x0c */
-    unsigned int tag;               /* +0x0e */
-    unsigned int strength;          /* +0x10 */
-    int fullness;                   /* +0x12 magnitude */
-};
-
-/* Game-state view (catalog 11). */
-struct foodfx_shared_state {
-    char game_state_head[0x143];
-    void far *hero;                 /* +0x143 the hero pointer */
-};
-
-#define foodfx_shared \
-    (*(struct foodfx_shared_state far *)QMAJIK_GAME_DATA_BASE)
 extern void far *find_record_by_kind();
-extern int detach_and_free_effect(struct effect_owner far *owner,
-                                     struct effect_record far *record);
+extern int detach_and_free_effect(qmajik_actor far *owner,
+                                  qmajik_effect_record far *record);
 extern int write_message_line(char far *message);
 
-#ifdef QMAJIK_NATIVE_DATA_C1BBC
-#define food_effect_message ((char near *)&nd007 + 410)
+#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
+#define food_effect_message ((char near *)&item_command_data + 410)
 #else
 static char food_effect_message[] = "the effects of food abuse wear off";
 #endif
 
-/* Handler: once fullness (the kind-0x59 hunger record) is back inside
-   40..450, strip every kind-0x81 food-abuse effect, telling the hero
+/* Handler: once the hunger record's fullness is back inside the normal range,
+   strip every food-abuse effect, telling the hero
    when he is the owner (the original tests the hero twice). */
-int clear_food_abuse(struct effect_owner far *owner)
+int clear_food_abuse(qmajik_actor far *owner)
 {
-    struct effect_record far *food;
-    struct effect_record far *effect;
+    qmajik_effect_record far *food;
+    qmajik_effect_record far *effect;
 
-    food = find_record_by_kind(owner->effects, 0x59);
-    if (food->fullness >= 40 && food->fullness <= 450) {
-        effect = find_record_by_kind(owner->effects, 0x81);
-        if (foodfx_shared.hero == owner && effect != 0 &&
-            foodfx_shared.hero == owner)
+    food = find_record_by_kind(owner->effects, QMAJIK_EFFECT_HUNGER);
+    if (food->magnitude >= QMAJIK_MINIMUM_NORMAL_FULLNESS &&
+        food->magnitude <= QMAJIK_MAXIMUM_NORMAL_FULLNESS) {
+        effect = find_record_by_kind(owner->effects,
+                                     QMAJIK_FOOD_ABUSE_EFFECT);
+        if (shared_game_state.hero == owner && effect != 0 &&
+            shared_game_state.hero == owner)
             write_message_line(food_effect_message);
         while (effect != 0) {
             detach_and_free_effect(owner, effect);
-            effect = find_record_by_kind(owner->effects, 0x81);
+            effect = find_record_by_kind(owner->effects,
+                                         QMAJIK_FOOD_ABUSE_EFFECT);
         }
     }
     return 0;

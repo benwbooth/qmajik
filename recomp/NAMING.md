@@ -17,23 +17,76 @@ Hard rules for every edit
 1. **CRLF only.** Turbo C 2.01 silently truncates its input at the first
    LF-only line. After editing any file, run
    `python3 tools/crlfize.py recomp/source/<file> ...` (idempotent).
-2. **Never rename a public or extern symbol** in this pass. If an
-   identifier is declared `extern`, or is a file-scope definition without
-   `static`, or appears in any `recomp/source/*.json` /
-   `recomp/program.json`, leave its name alone (publics are renamed in a
-   separate manifest-synced pass). Renaming is free for: struct tags,
-   struct fields, locals, parameters, macros, and `static` symbols —
-   provided every occurrence is updated.
+2. **Keep public names and linker manifests synchronized.** A public or
+   extern symbol may be renamed only when every declaration, caller,
+   `recomp/source/*.json` entry, and `recomp/program.json` reference is
+   updated in the same exact-build batch.
 3. **Grep before renaming.** Fragments are `#include`d into umbrella TUs,
    so identifiers can be shared across files. Before renaming anything,
    `grep -rn '\b<name>\b' recomp/source` — rename only if every
    occurrence is inside files you own; otherwise leave it and report.
-4. **Change names and comments only.** Never alter types, array sizes,
-   initializer values, numeric literals, string literals, declaration
-   order, `#include` order, or `QMAJIK_*` guard structure. Field sizes
-   and offsets are load-bearing: the binary must not move by a byte.
+4. **Preserve representation and ordering.** Field sizes, offsets,
+   initializer values, declaration order, include order, and guard
+   structure are load-bearing. C89 typedefs may alias recovered record
+   types, and named constants may replace literals, but neither may alter
+   storage, signedness, calling convention, or emitted data.
 5. Comments state what the code demonstrably does; do not speculate.
    Keep the existing top-of-file "recovered from MAJIK.EXE" style.
+6. Prefer typed C89 enums for closed domains and integral rules. Keep
+   hexadecimal `#define`s for bit masks and use decimal enum values for
+   non-bitwise IDs, sizes, limits, probabilities, and units. Generated
+   table payloads are documented as tables rather than assigning invented
+   semantic names to every byte.
+7. After every coherent batch, rebuild every affected umbrella with
+   `tools/verify_exact.sh`; periodically run the complete nineteen-unit
+   gate. A batch is accepted only when the rebuilt executable remains
+   byte-identical to the original.
+8. **Source filenames are semantic and DOS 8.3-compatible.** Keep the
+   basename at eight characters or fewer because the Turbo C round-trip
+   rejects longer source names. Preserve recovered segment addresses in
+   comments and manifests, not as opaque primary filenames.
+
+
+Shared-definition ownership
+---------------------------
+
+Proven shared layouts and declarations have one guarded header as their
+owner.  Do not copy a complete shared structure into another fragment merely
+to give its fields local names.  Use these canonical headers instead:
+
+| header | owned definitions |
+|--------|-------------------|
+| `records.h` | intrusive links, 20-byte effects/actions, 24-byte owner records, far-pointer word view |
+| `items.h` | item records, kind entries, and variant descriptors |
+| `itemgen.h` | item-factory templates, definitions, and generated effect views |
+| `actors.h` | actor records, actor stats, bestiary kinds/templates, and grants |
+| `maptypes.h` | signed and unsigned dungeon cells plus display cells |
+| `gstate.h` | direction turns and the shared DGROUP game-state record |
+| `effects.h` | 33-byte master effect/action definitions |
+| `events.h` | timed event records |
+| `menus.h` | menu entries and menu-selection storage |
+| `display.h` | display configuration/runtime records |
+| `statusui.h` | status-condition flag/descriptor pairs |
+| `deities.h` | deity definitions |
+| `poolmem.h` | allocator/free-list global declarations |
+| `invoke.h` | shared invocation handler declarations |
+
+A shared global has exactly one storage definition in a `.c` fragment and an
+`extern` declaration in its owning header.  Shared constants live in the
+closest domain header (normally `qconst.h`); a file-local enum is appropriate
+only when the closed domain truly belongs to one implementation.
+
+A narrow private overlay is still allowed when it expresses a genuinely
+different family, preserves signedness needed for exact code generation,
+splits a far pointer into its original word operations, or represents an
+unproved interpretation.  State the reason in a comment.  Such an overlay is
+not an excuse to repeat a fully proved actor, item, effect, map, definition, or
+game-state layout.
+
+Use a domain numeric typedef only when the type prevents interchange of
+distinct concepts at interfaces (for example, an encoded far address kept in
+an `unsigned long`).  Do not introduce aliases such as `u16` or `uint`; they
+hide the historical C representation without adding meaning.
 
 
 Canonical record layouts
@@ -144,33 +197,37 @@ creatures alive, +0x143 hero far pointer (low word; high at +0x145).
 (The RE notes' "[4057:0x143/145] = player position" was a misreading:
 those words are the two halves of the hero pointer.)
 
-### Definition tables (inside the nd blobs) [shims, RE]
+### Definition tables (inside the serialized data images) [shims, RE]
 
 See catalog sections 5, 7, 8: item class tables at 0x44C67 (11-byte
 kind entries, 33-byte variant descriptors via +0x05), bestiary kind
-pointers at nd004+0x3144 (12-byte entries, 50-byte templates), master
+pointers at `bestiary_data+0x3144` (12-byte entries, 50-byte templates), master
 variant/descriptor table at 0x4CA50 (stride 33), handler table at
 0x4E121, glyph remap at 0x51964.
 
-### nd blob anchors (generated data files — do not hand-rename fields)
+### Serialized data anchors (generated files)
 
-| public | flat base | contents |
-|--------|-----------|----------|
-| nd000  | 0x40570   | DGROUP head: game-state block, direction tables |
-| nd002  | 0x40AC0   | list-table region (floor 0x40ACA / creature 0x40ACE / record 0x40AD2) |
-| nd003a | 0x40AE0   | item factory data: enchantments, properties (0x41156), class tables (0x44C67), ground glyphs, name slots |
-| nd004  | 0x45D50   | bestiary block: message strings, kind pointers (0x48E94), grant tables |
-| nd005  | 0x4A140   | caption/names block (menuall group, DS 4A14) |
-| nd006  | 0x4BA10   | cast-command strings (c172all group, DS 4BA1) |
-| nd007  | 0x4C590   | block arena + misc message strings |
-| nd008  | 0x4CA50   | master variant table (stride 33) + handler table (0x4E121) |
-| nd009  | 0x4F0F0   | scratch text block (shared buffer at +0x6) |
-| nd011  | 0x4FF00   | navall group data (divine/arcane spell lists) |
-| nd014  | 0x513B0   | record pool segment (free lists, counts, exhaustion messages) |
-| nd016  | 0x51940   | display setup block (glyph remap 0x51964, layer table, view frame) |
+Active generated filenames and public anchors are semantic:
 
-The `b####`/`p####` fields inside N0*.C/ND0*.C are generated from the
-binary; annotate regions with comments instead of renaming fields.
+| source | public anchor | contents |
+|--------|---------------|----------|
+| `INITDATA.C` | `movement_and_startup_data` | DGROUP head, direction tables, startup state |
+| `INITTEXT.C` | `startup_message_data` | startup and initialization text |
+| `CELLDATA.C` | `cell_list_data` | floor, creature, and record list-table anchors |
+| `ITEMDEFS.C` | `item_definition_data` | enchantments, properties, class tables, glyphs, and name slots |
+| `BESTDATA.C` | `bestiary_data` | creature definitions, messages, kind pointers, and grant tables |
+| `MENUDATA.C` | `menu_display_data` | menus, captions, names, and display messages |
+| `CMDDATA.C` | `command_message_data` | command strings and prompts |
+| `ITCMDATA.C` | `item_command_data` | item-command menus and messages |
+| `ITMTEXT.C` | `item_name_data` | item-name and descriptor-data tail |
+| `MAPRDATA.C` | `map_runtime_data` | map runtime pointers, grids, and temporary state |
+| `MAPTEXT.C` | `map_message_data` | map-generation and navigation messages |
+
+These files serialize recovered byte images. Payload bytes remain hexadecimal
+and pointer slots use stable `serialized_bytes_NNNN` and
+`relocated_pointer_NNNN` ordinals when their narrower purpose is not proved.
+Those ordinals are evidence labels, not placeholders in executable code; do
+not invent per-byte enum meanings merely to remove numeric data values.
 
 Placeholder policy
 ------------------

@@ -1,130 +1,32 @@
 #include "gstate.h"
+#include "effects.h"
 /* Definition-driven strike damage and actor cleanup recovered from MAJIK.EXE. */
 
-/* Effect record, chain link only. */
-struct strike_record {
-    struct strike_record far *next;
+enum strike_data_offset {
+    STRIKE_BURNABLE_VARIANTS_OFFSET = 9846,
+    STRIKE_BURSTABLE_VARIANTS_OFFSET = 10869
 };
 
-/* Creature stats block (28 bytes at creature+0x14, see recomp/NAMING.md). */
-struct strike_statistics {
-    unsigned char stat_copy[6];           /* +0x00 working copies of the six stats */
-    unsigned char stats_base[6];          /* +0x06 the six base stats */
-    unsigned char to_hit_stat;            /* +0x0c the seventh stat (to-hit) */
-    unsigned char damage_stat;            /* +0x0d the eighth stat (damage) */
-    int maximum_health;                   /* +0x0e maximum hit points */
-    int health;                           /* +0x10 current hit points */
-};
-
-/* Item record carried in the pack. */
-struct strike_item {
-    struct strike_item far *next;         /* +0x00 chain link */
-    struct strike_item far *previous;     /* +0x04 backward link */
-    int level;                            /* +0x08 clamped item level */
-    unsigned char quality;                /* +0x0a */
-    unsigned char appearance;             /* +0x0b */
-    unsigned char grade;                  /* +0x0c */
-    unsigned char row;                    /* +0x0d */
-    unsigned char column;                 /* +0x0e */
-    unsigned char variant;                /* +0x0f */
-    unsigned int flags;                   /* +0x10 item flags */
-    unsigned char type;                   /* +0x12 kind within the class table */
-    unsigned char group;                  /* +0x13 which class table */
-};
-
-/* Creature record (partial view, see recomp/NAMING.md). */
-struct strike_actor {
-    struct strike_actor far *next;        /* +0x00 chain link */
-    struct strike_actor far *previous;    /* +0x04 backward link */
-    struct strike_record far *records;    /* +0x08 the creature's effect chain */
-    struct strike_actor far *owner;       /* +0x0c */
-    struct strike_actor far *target;      /* +0x10 what it has fixed on */
-    struct strike_statistics far *statistics; /* +0x14 stats block */
-    struct strike_item far *inventory;    /* +0x18 carried-item list */
-    void far *slots;                      /* +0x1c equipment-slot pointers */
-    char before_stored_moves[4];          /* +0x20 cleared on reuse; no reader found */
-    int stored_moves;                     /* +0x24 banked turn credit */
-    unsigned char variant;                /* +0x26 variant template index */
-    unsigned char kind_index;             /* +0x27 creature-kind index */
-    unsigned char level;                  /* +0x28 */
-    unsigned char armour;                 /* +0x29 */
-    unsigned char shield;                 /* +0x2a */
-    unsigned char row;                    /* +0x2b the square it stands on */
-    unsigned char column;                 /* +0x2c */
-    unsigned char state_flags;            /* +0x2d 0x02 = asleep */
-};
-
-/* The striking effect record; its kind word indexes the definitions. */
-struct strike_source {
-    void far *next;                       /* +0x00 chain link */
-    void far *previous;                   /* +0x04 backward link */
-    unsigned int definition;              /* +0x08 kind word; low 15 bits index the definitions */
-    unsigned int handler;                 /* +0x0a handler table index */
-    unsigned int flags;                   /* +0x0c attach flags */
-    unsigned int tag;                     /* +0x0e second identifier */
-    unsigned int strength;                /* +0x10 */
-    int amount;                           /* +0x12 magnitude */
-};
-
-/* Master variant table entry (33 bytes, table at image 0x4CA50). */
-struct strike_definition {
-    char before_glyph[4];                 /* +0x00 leading bytes, unread here */
-    unsigned char glyph;                  /* +0x04 display glyph */
-    char far *name;                       /* +0x05 the strike's name */
-    unsigned int flags;                   /* +0x09 behaviour flags */
-    unsigned int strength;                /* +0x0b */
-    unsigned int handler;                 /* +0x0d handler number */
-    unsigned int map_object_handler;      /* +0x0f run while lying on the map */
-    unsigned int actor_handler;           /* +0x11 run while on a creature */
-    unsigned int direct_handler;          /* +0x13 always run */
-    int resistance_kind;                  /* +0x15 effect kind the victim resists with */
-    unsigned int clear_mask;              /* +0x17 state bits its expiry clears */
-    int roll_bonus;                       /* +0x19 flat bonus on the damage roll */
-    char far *description;                /* +0x1b condition text */
-    unsigned int record_handler;          /* +0x1f handler stored into created records */
-};
-
-/* Kind entry (11 bytes) inside a class table; the variants pointer is
-   compared by address to spot burnable and burstable kinds. */
-struct strike_item_definition {
-    unsigned char glyph;                  /* +0x00 the kind's ground glyph */
-    char far *kind_name;                  /* +0x01 the kind's name */
-    char far *variants;                   /* +0x05 the kind's variant table */
-    unsigned int rank_flags;              /* +0x09 */
-};
-
-struct strike_display_cell {
-    unsigned char glyph;
-    unsigned char flags;
-};
-
-typedef struct strike_display_cell strike_display_row[50];
-
-/* Game-state block view (DGROUP, flat 0x40570). */
-struct strike_shared_state {
-    char before_current[0x135];           /* view metrics, tables, pointers — unread here */
-    struct strike_actor far *current_actor; /* +0x135 the creature currently acting */
-    int message_line;                     /* +0x139 which message line is next */
-    strike_display_row far *display_map;  /* +0x13b screen/terrain grid pointer */
-    void far *creatures;                  /* +0x13f head of the creature list */
-    struct strike_actor far *player_actor;/* +0x143 the hero pointer */
-};
+/* The word at +25 is the flat damage bonus for strike definitions. */
+#define strike_roll_bonus(definition) \
+    (*(int far *)((definition)->expiry_parameters))
 
 #ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
-#define strike_shared \
-    (*(struct strike_shared_state far *)QMAJIK_GAME_DATA_BASE)
 #define strike_definitions \
-    ((struct strike_definition far *)(&master_variant_table_end - 4257U))
+    ((qmajik_action_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define strike_item_groups \
-    ((struct strike_item_definition far * far *)(&nd003a + 16765U))
-#define burnable_kind_variants ((char far *)(&nd003a + 9846U))
-#define burstable_kind_variants ((char far *)(&nd003a + 10869U))
+    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
+#define burnable_kind_variants \
+    ((qmajik_item_variant far *)(&item_definition_data + \
+                                 STRIKE_BURNABLE_VARIANTS_OFFSET))
+#define burstable_kind_variants \
+    ((qmajik_item_variant far *)(&item_definition_data + \
+                                 STRIKE_BURSTABLE_VARIANTS_OFFSET))
 #else
-extern struct strike_shared_state strike_shared;
-extern struct strike_definition far strike_definitions[];
-extern struct strike_item_definition far *strike_item_groups[];
-extern char far burnable_kind_variants[];
-extern char far burstable_kind_variants[];
+extern qmajik_action_definition far strike_definitions[];
+extern qmajik_item_kind far *strike_item_groups[];
+extern qmajik_item_variant far burnable_kind_variants[];
+extern qmajik_item_variant far burstable_kind_variants[];
 #endif
 #ifndef strike_message_buffer
 extern char far strike_message_buffer[];
@@ -134,11 +36,10 @@ extern int roll_dice_total();
 extern int draw_hit_points();
 #ifdef QMAJIK_STRIKE_ITEM_TRANSLATION_UNIT
 #define unlink_strike_item(actor, item, status)                         \
-    unlink_inventory_node((struct inventory_owner far *)(actor),        \
-                          (struct inventory_node far *)(item), (status))
+    unlink_inventory_node((actor), (item), (status))
 #else
-extern int unlink_strike_item(struct strike_actor far *actor,
-                              struct strike_item far *item,
+extern int unlink_strike_item(qmajik_actor far *actor,
+                              qmajik_item far *item,
                               char far *status_text);
 #endif
 extern int visible_actor_reaction();
@@ -167,20 +68,21 @@ static char strike_wake_message[] = "it wakes up....";
    0x3e) or a burstable one burst (0x51/0x14/0x37/0x3d), each 34% per
    candidate.  Victims below zero hits die; sleepers wake; any kind-0x1a
    record is cleared. */
-int resolve_strike_damage(struct strike_actor far *actor,
-                          struct strike_source far *source)
+int resolve_strike_damage(qmajik_actor far *actor,
+                          qmajik_pool_record far *source)
 {
-    struct strike_record far *record;
-    struct strike_item far *item;
+    qmajik_pool_record far *record;
+    qmajik_item far *item;
     int resistance;
     register unsigned int definition;
     register int damage;
 
-    definition = source->definition & 0x7fff;
-    strike_shared.display_map[actor->row][actor->column].flags |= 1;
+    definition = source->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK;
+    shared_game_state.screen_cells[actor->row][actor->column].flags |=
+        QMAJIK_TERRAIN_CHANGED;
 
-    if (strike_shared.player_actor == actor) {
-        play_sound_effect(15);
+    if (shared_game_state.hero == actor) {
+        play_sound_effect(QMAJIK_SOUND_CRACKLE_RISING);
         strcpy(strike_message_buffer, strike_message_prefix);
         strcat(strike_message_buffer,
                strike_definitions[definition].name);
@@ -189,10 +91,10 @@ int resolve_strike_damage(struct strike_actor far *actor,
         goto strike_message_done;
     }
     if (find_visible_actor(
-                   strike_shared.player_actor->row,
-                   strike_shared.player_actor->column,
+                   shared_game_state.hero->row,
+                   shared_game_state.hero->column,
                    actor->row, actor->column) != 0) {
-        play_sound_effect(15);
+        play_sound_effect(QMAJIK_SOUND_CRACKLE_RISING);
         strcpy(strike_message_buffer, strike_message_prefix);
         strcat(strike_message_buffer,
                strike_definitions[definition].name);
@@ -202,30 +104,32 @@ int resolve_strike_damage(struct strike_actor far *actor,
         write_message_line(strike_message_buffer);
     }
 
-    if (strike_shared.current_actor != actor && actor->owner == 0 &&
-        strike_shared.current_actor == strike_shared.player_actor)
-        actor->target = strike_shared.current_actor;
+    if (shared_game_state.focus_actor != actor && actor->leader == 0 &&
+        shared_game_state.focus_actor == shared_game_state.hero)
+        actor->quarry = shared_game_state.focus_actor;
 
 strike_message_done:
     resistance = count_effect_amount(
-        actor, strike_definitions[definition].resistance_kind);
-    if (strike_shared.player_actor != actor)
-        resistance = resistance * 3;
-    resistance = resistance > 90 ? 90 : resistance;
+        actor, strike_definitions[definition].effect_kind);
+    if (shared_game_state.hero != actor)
+        resistance = resistance *
+            QMAJIK_STRIKE_NONHERO_RESISTANCE_MULTIPLIER;
+    resistance = resistance > QMAJIK_STRIKE_MAXIMUM_RESISTANCE_PERCENT
+                     ? QMAJIK_STRIKE_MAXIMUM_RESISTANCE_PERCENT : resistance;
 
     damage = roll_dice_total(
-        1, source->amount / 7 + 1,
-        strike_definitions[definition].roll_bonus);
-    damage += 2;
-    damage -= (damage * resistance) / 100;
+        1, source->magnitude / QMAJIK_STRIKE_DAMAGE_DIE_DIVISOR + 1,
+        strike_roll_bonus(&strike_definitions[definition]));
+    damage += QMAJIK_STRIKE_BASE_DAMAGE;
+    damage -= (damage * resistance) / QMAJIK_PERCENT_SCALE;
     damage = damage < 0 ? 0 : damage;
 
     if (damage == 0) {
-        if (strike_shared.player_actor == actor) {
+        if (shared_game_state.hero == actor) {
             write_message_line(strike_player_resisted);
         } else if (find_visible_actor(
-                       strike_shared.player_actor->row,
-                       strike_shared.player_actor->column,
+                       shared_game_state.hero->row,
+                       shared_game_state.hero->column,
                        actor->row, actor->column) != 0) {
             strcpy(strike_message_buffer, strike_observer_prefix);
             strcat(strike_message_buffer, describe_related_owner(actor));
@@ -234,20 +138,23 @@ strike_message_done:
         }
     }
 
-    actor->statistics->health -= damage;
-    if (strike_shared.player_actor == actor)
+    actor->stats->hit_points -= damage;
+    if (shared_game_state.hero == actor)
         draw_hit_points(actor);
 
-    if (strike_shared.player_actor == actor) {
-        if ((definition == 0x26 || definition == 0x4f ||
-             definition == 0x12 || definition == 0x38 ||
-             definition == 0x3e) &&
-            random_below(100) < source->amount) {
+    if (shared_game_state.hero == actor) {
+        if ((definition == QMAJIK_BURN_INVENTORY_STRIKE_A ||
+             definition == QMAJIK_BURN_INVENTORY_STRIKE_B ||
+             definition == QMAJIK_BURN_INVENTORY_STRIKE_C ||
+             definition == QMAJIK_BURN_INVENTORY_STRIKE_D ||
+             definition == QMAJIK_BURN_INVENTORY_STRIKE_E) &&
+            random_below(QMAJIK_PERCENT_SCALE) < source->magnitude) {
             item = actor->inventory;
             while (item != 0) {
-                if (strike_item_groups[item->group][item->type].variants ==
+                if (strike_item_groups[item->item_class][item->kind].variants ==
                         burnable_kind_variants &&
-                    random_below(100) < 34) {
+                    random_below(QMAJIK_PERCENT_SCALE) <
+                        QMAJIK_STRIKE_ITEM_DAMAGE_CHANCE) {
                     unlink_strike_item(actor, item, burned_item_status);
                     break;
                 }
@@ -255,14 +162,17 @@ strike_message_done:
             }
         }
 
-        if ((definition == 0x51 || definition == 0x14 ||
-             definition == 0x37 || definition == 0x3d) &&
-            random_below(100) < source->amount) {
+        if ((definition == QMAJIK_BURST_INVENTORY_STRIKE_A ||
+             definition == QMAJIK_BURST_INVENTORY_STRIKE_B ||
+             definition == QMAJIK_BURST_INVENTORY_STRIKE_C ||
+             definition == QMAJIK_BURST_INVENTORY_STRIKE_D) &&
+            random_below(QMAJIK_PERCENT_SCALE) < source->magnitude) {
             item = actor->inventory;
             while (item != 0) {
-                if (strike_item_groups[item->group][item->type].variants ==
+                if (strike_item_groups[item->item_class][item->kind].variants ==
                         burstable_kind_variants &&
-                    random_below(100) < 34) {
+                    random_below(QMAJIK_PERCENT_SCALE) <
+                        QMAJIK_STRIKE_ITEM_DAMAGE_CHANCE) {
                     unlink_strike_item(actor, item, burst_item_status);
                     break;
                 }
@@ -271,22 +181,23 @@ strike_message_done:
         }
     }
 
-    if (actor->statistics->health < 0) {
+    if (actor->stats->hit_points < 0) {
         destroy_actor(actor);
         return 1;
     }
 
-    if ((actor->state_flags & 2) != 0) {
-        set_record_state(actor, 1);
+    if ((actor->state_flags & QMAJIK_CREATURE_ASLEEP) != 0) {
+        set_record_state(actor, QMAJIK_CREATURE_HUNTING);
         if (find_visible_actor(
-                strike_shared.player_actor->row,
-                strike_shared.player_actor->column,
+                shared_game_state.hero->row,
+                shared_game_state.hero->column,
                 actor->row, actor->column) != 0)
             write_message_line(strike_wake_message);
     }
 
     visible_actor_reaction(actor);
-    if ((record = find_record_by_kind(actor->records, 0x1a)) != 0)
+    if ((record = find_record_by_kind(
+             actor->effects, QMAJIK_EFFECT_REMOVED_ON_HIT)) != 0)
         detach_and_free_effect(actor, record);
     return 0;
 }
@@ -296,5 +207,6 @@ strike_message_done:
 #undef burnable_kind_variants
 #undef strike_item_groups
 #undef strike_definitions
-#undef strike_shared
 #endif
+
+#undef strike_roll_bonus

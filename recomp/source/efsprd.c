@@ -1,3 +1,4 @@
+#include "effects.h"
 #include "gstate.h"
 /* Definition-scaled map-effect spreading recovered from MAJIK.EXE. */
 
@@ -14,44 +15,20 @@ struct spread_source {
 };
 
 /* Master variant-table entry, 33 bytes (image 0x4CA50; catalog 7). */
-struct spread_definition {
-    unsigned char before_divisor[3];      /* +0x00 small constants; no reader recovered here */
-    unsigned char amount_divisor;         /* +0x03 scales the amount into the spread radius */
-    unsigned char glyph;                  /* +0x04 glyph drawn while the effect travels */
-    char far *name;                       /* +0x05 the variant's display name */
-    unsigned int flags;                   /* +0x09 flag word; 0x10 = marks cross kind-3 squares,
-                                             0x80 = the amount adds instead of subtracting */
-    unsigned int strength;                /* +0x0b master strength word */
-    int handler;                          /* +0x0d handler-table index (table at 0x4E121) */
-    int on_lying_handler;                 /* +0x0f handler run on what lies at the square */
-    int on_creature_handler;              /* +0x11 handler run on the creature at the square */
-    int always_handler;                   /* +0x13 handler always run for the square */
-    int effect_kind;                      /* +0x15 kind of the per-square record this spread updates */
-    unsigned int clear_mask;              /* +0x17 expiry clear mask */
-    char before_gone_text[2];             /* +0x19 no reader recovered */
-    char far *gone_text;                  /* +0x1b expiry message */
-    char entry_tail[2];                   /* +0x1f no reader recovered */
-};
-
 /* Screen/terrain grid cell: glyph plus attribute bits; bit 2 is the
    scratch mark the edge pass leaves and this pass consumes. */
-struct spread_cell {
-    unsigned char glyph;
-    unsigned char flags;
-};
-
-typedef struct spread_cell spread_row[50];
+typedef struct qmajik_display_cell spread_row[QMAJIK_MAP_COLUMNS];
 
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
-#define spread_definitions ((struct spread_definition near *)QMAJIK_TYPE_BYTES)
+#define spread_definitions ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
 #else
-struct spread_definition spread_definitions[1];
+qmajik_action_definition spread_definitions[1];
 #endif
 
 /* +0x13b screen/terrain grid pointer in the game-state block. */
 #define spread_map \
-    (*(spread_row far * near *)(QMAJIK_GAME_DATA_BASE + 315U))
+    (*(spread_row far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
 #ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
 #define clamp_spread_row clamp_map_row
 #define clamp_spread_column clamp_map_column
@@ -89,11 +66,11 @@ int column;
     register int test_row;
 
     radius = source->amount /
-             spread_definitions[source->definition & 0x7fff].amount_divisor + 1;
+             spread_definitions[source->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK].amount_divisor + 1;
     effect_kind =
-        spread_definitions[source->definition & 0x7fff].effect_kind;
-    definition = source->definition & 0x7fff;
-    if (radius > 4 && (source->definition & 0x7fff) > 5)
+        spread_definitions[source->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK].effect_kind;
+    definition = source->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK;
+    if (radius > 4 && (source->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK) > 5)
         radius = 5;
 
     if ((spread_definitions[definition].flags & 0x80) != 0)
@@ -109,7 +86,7 @@ int column;
     minimum_column = clamp_spread_column(minimum_column);
     maximum_column = column + radius;
     maximum_column = clamp_spread_column(maximum_column);
-    if ((spread_definitions[source->definition & 0x7fff].flags & 0x10) == 0)
+    if ((spread_definitions[source->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK].flags & 0x10) == 0)
         blocked = 0;
     else
         blocked = 1;
@@ -133,14 +110,14 @@ int column;
                     update_cell_record_amount(test_row, column - distance,
                                               effect_kind, source->amount,
                                               polarity);
-                    spread_map[test_row][column - distance].flags &= 0xfd;
+                    spread_map[test_row][column - distance].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
                 if (column + distance <= maximum_column &&
                     (spread_map[test_row][column + distance].flags & 2) != 0) {
                     update_cell_record_amount(test_row, column + distance,
                                               effect_kind, source->amount,
                                               polarity);
-                    spread_map[test_row][column + distance].flags &= 0xfd;
+                    spread_map[test_row][column + distance].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
             }
         }
@@ -154,14 +131,14 @@ int column;
                     update_cell_record_amount(row - distance, test_column,
                                               effect_kind, source->amount,
                                               polarity);
-                    spread_map[row - distance][test_column].flags &= 0xfd;
+                    spread_map[row - distance][test_column].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
                 if (row + distance <= maximum_row &&
                     (spread_map[row + distance][test_column].flags & 2) != 0) {
                     update_cell_record_amount(row + distance, test_column,
                                               effect_kind, source->amount,
                                               polarity);
-                    spread_map[row + distance][test_column].flags &= 0xfd;
+                    spread_map[row + distance][test_column].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
             }
         }

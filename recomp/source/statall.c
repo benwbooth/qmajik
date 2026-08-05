@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Original actor-status and map-effect translation unit. */
 
 #define QMAJIK_NATIVE_DATA_STAT 1
@@ -7,10 +8,10 @@
 #define pain_message stat_data.pain_message
 #define player_better_message stat_data.player_better_message
 #define monster_better_message stat_data.monster_better_message
-#define effect408_player_message stat_data.effect408_player_message
-#define effect408_message_buffer shared_message_buffer
-#define effect408_actor_prefix stat_data.shared_actor_prefix
-#define effect408_actor_suffix stat_data.effect408_actor_suffix
+#define blessing_player_message stat_data.blessing_player_message
+#define blessing_message_buffer shared_message_buffer
+#define blessing_actor_prefix stat_data.shared_actor_prefix
+#define blessing_actor_suffix stat_data.blessing_actor_suffix
 #define intoxication_message_buffer shared_message_buffer
 #define intoxication_prefix stat_data.shared_actor_prefix
 #define intoxication_first_message stat_data.intoxication_first_message
@@ -130,9 +131,9 @@
 #define target_detail word_target_detail
 #define targeted_record word_targeted_record
 #define value_record word_value_record
-#define QMAJIK_SEGMENT 0x21b3
-#define QMAJIK_PART 1
-#include "wrappers.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_STATUS_EFFECTS
+#define QMAJIK_PART QMAJIK_PART_PRIMARY
+#include "recops.c"
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
 #undef value_record
@@ -142,25 +143,13 @@
 #undef guarded_record
 #undef allocated_words
 
-#define value_record record_leaf_value_record
-#define pointer_flags record_leaf_pointer_flags
-#define map_cell record_leaf_map_cell
-#define map_row record_leaf_map_row
-#define flag_record record_leaf_flag_record
-#define map_grid record_leaf_map_grid
-#define QMAJIK_SEGMENT 0x21b3
-#define QMAJIK_PART 1
-#include "leaves.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_STATUS_EFFECTS
+#define QMAJIK_PART QMAJIK_PART_PRIMARY
+#include "coreutil.c"
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
-#undef flag_record
-#undef map_grid
-#undef map_row
-#undef map_cell
-#undef pointer_flags
-#undef value_record
 
-#include "gapins.c"
+#include "effins.c"
 #include "linkins.c"
 #include "blink.c"
 
@@ -177,18 +166,18 @@
 
 #define amount_record scaled_amount_record
 #define shared_actor_state_record scaled_shared_actor_state_record
-#include "scaled.c"
+#include "lightdrp.c"
 #undef shared_actor_state
 #undef shared_actor_state_record
 #undef amount_record
 
-#define create_effect408_record make_record
-#define link_effect408_records insert_node_after
-#define mark_effect408_position blink_map_position
-#include "efx408.c"
-#undef mark_effect408_position
-#undef link_effect408_records
-#undef create_effect408_record
+#define create_blessing_effect make_record
+#define link_blessing_effects insert_node_after
+#define blink_blessing_position blink_map_position
+#include "blessing.c"
+#undef blink_blessing_position
+#undef link_blessing_effects
+#undef create_blessing_effect
 #include "intox.c"
 
 #define actor_record restore_actor_record
@@ -252,13 +241,9 @@
 #undef actor_record
 
 #include "charm.c"
-#define actor_record confused_actor_record
-#define action_record confused_action_record
 #define QMAJIK_MOVE_TRANSLATION_UNIT
 #include "wandconf.c"
 #undef QMAJIK_MOVE_TRANSLATION_UNIT
-#undef action_record
-#undef actor_record
 
 #define actor_record spirit_actor_record
 #include "spirit.c"
@@ -266,23 +251,11 @@
 
 #include "regen.c"
 
-#define value_record decay_leaf_value_record
-#define pointer_flags decay_leaf_pointer_flags
-#define map_cell decay_leaf_map_cell
-#define map_row decay_leaf_map_row
-#define flag_record decay_leaf_flag_record
-#define map_grid decay_leaf_map_grid
-#define QMAJIK_SEGMENT 0x21b3
-#define QMAJIK_PART 2
-#include "leaves.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_STATUS_EFFECTS
+#define QMAJIK_PART QMAJIK_PART_SECONDARY
+#include "coreutil.c"
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
-#undef flag_record
-#undef map_grid
-#undef map_row
-#undef map_cell
-#undef pointer_flags
-#undef value_record
 
 #define actor_record displaced_actor_record
 #define shared_actor_state_record displaced_shared_actor_state_record
@@ -296,7 +269,7 @@
 #include "fieldnew.c"
 #undef link_generated_fields
 #undef allocate_generated_field
-#define QMAJIK_SEGMENT 0x21b3
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_STATUS_EFFECTS
 #include "gridcalc.c"
 #undef QMAJIK_SEGMENT
 
@@ -314,8 +287,8 @@
 #define message_buffer sensitivity_message_buffer
 #include "sensitiv.c"
 #undef message_buffer
-#define QMAJIK_SEGMENT 0x21b3
-#include "farwrap.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_STATUS_EFFECTS
+#include "gamewrap.c"
 #undef QMAJIK_SEGMENT
 #define create_light_record make_record
 #define link_light_records insert_node_after
@@ -360,8 +333,8 @@
 #undef effect_record
 #undef actor_record
 
-#define QMAJIK_SEGMENT 0x21b3
-#include "moreact.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_STATUS_EFFECTS
+#include "actutil.c"
 #undef QMAJIK_SEGMENT
 #define create_protection_record make_record
 #define link_protection_records insert_node_after
@@ -371,12 +344,7 @@
 #undef link_protection_records
 #undef create_protection_record
 
-#define shared_actor_state_record linked_shared_actor_state_record
-#define source_record linked_source_record
 #include "linkfx.c"
-#undef shared_actor_state
-#undef source_record
-#undef shared_actor_state_record
 
 #define allocated_words word_allocated_words
 #define guarded_record effect_guarded_record
@@ -384,9 +352,9 @@
 #define target_detail effect_target_detail
 #define targeted_record effect_targeted_record
 #define value_record effect_value_record
-#define QMAJIK_SEGMENT 0x21b3
-#define QMAJIK_PART 2
-#include "wrappers.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_STATUS_EFFECTS
+#define QMAJIK_PART QMAJIK_PART_SECONDARY
+#include "recops.c"
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
 #undef value_record
@@ -409,12 +377,6 @@
 #undef map_cell
 #undef actor_record
 
-#define actor_status poison_actor_status
-#define compact_position poison_compact_position
-#define effect_record poison_effect_record
-#define map_cell poison_map_cell
-#define map_row poison_map_row
-#define source_record poison_source_record
 #define create_effect_record make_record
 #define link_effect_records insert_node_after
 #define poisoned_message poison_effect_message
@@ -422,13 +384,6 @@
 #undef poisoned_message
 #undef link_effect_records
 #undef create_effect_record
-#undef shared_map_state
-#undef source_record
-#undef map_row
-#undef map_cell
-#undef effect_record
-#undef compact_position
-#undef actor_status
 
 #define poisoned_message poisoned_item_message
 #include "poison.c"
@@ -467,7 +422,7 @@ extern int refresh_actor_view_edges();
 #include "relact.c"
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
-#include "wa21b3.c"
+#include "itemsucc.c"
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
 #include "relfeat.c"

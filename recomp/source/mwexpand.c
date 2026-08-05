@@ -1,2 +1,2 @@
-#define QMAJIK_PART 1
+#define QMAJIK_PART QMAJIK_PART_PRIMARY
 #include "mapwalk.c"

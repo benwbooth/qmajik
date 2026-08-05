@@ -40,33 +40,32 @@ struct impact_shared_state {
     unsigned int chosen_glyph;          /* +0x0a: chosen rubble-glyph word */
     int view_width;                     /* +0x0c */
     int view_height;                    /* +0x0e */
-    int column_steps[10];               /* +0x10: per-direction column deltas (0x40580) */
-    int row_steps[10];                  /* +0x24: per-direction row deltas (0x40594) */
-    unsigned char undecoded_a[0x28];    /* +0x38: not yet decoded */
+    int column_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];               /* +0x10: per-direction column deltas (0x40580) */
+    int row_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];                  /* +0x24: per-direction row deltas (0x40594) */
+    unsigned char direction_table_tail[QMAJIK_DIRECTION_PAIR_BYTES]; /* +0x38: remaining direction/path tables */
     unsigned char output_glyph;         /* +0x60: one-character string glyphs are drawn through */
-    unsigned char undecoded_b[0x0b];    /* +0x61: not yet decoded */
+    unsigned char glyph_help_prefix[11];   /* +0x61: glyph terminator and help-table prefix */
     int map_showing;                    /* +0x6c: zero until the dungeon view is on screen */
-    unsigned char undecoded_c[0x92];    /* +0x6e: message and glyph strings */
+    unsigned char help_and_message_storage[QMAJIK_HELP_MESSAGE_STORAGE_BYTES]; /* +0x6e: help pointers and message/glyph strings */
     void far *run_image;                /* +0x100 */
     void far *region_buffer;            /* +0x104 */
     void far *grid;                     /* +0x108: the 100x50 grid of 8-byte squares */
-    unsigned char undecoded_d[4];       /* +0x10c: not yet decoded */
+    void far *reserved_runtime_pointer;       /* +0x10c: mapped pointer slot; no reader recovered */
     void far *wipe_image;               /* +0x110: saved square image the flash stamps */
     int view_top;                       /* +0x114: map corner the view shows */
     int view_left;                      /* +0x116 */
-    unsigned char undecoded_e[6];       /* +0x118: not yet decoded */
+    unsigned char view_transition_state[QMAJIK_VIEW_TRANSITION_STATE_BYTES]; /* +0x118: view transition words through scroll margin */
     int game_clock;                     /* +0x11e: the turn counter */
     int dungeon_level;                  /* +0x120 */
-    unsigned char undecoded_f[7];       /* +0x122: not yet decoded */
+    unsigned char event_allocator_state[QMAJIK_EVENT_ALLOCATOR_STATE_BYTES]; /* +0x122: event free-list head and allocator state */
     int shown_top;                      /* +0x129: last-drawn corner */
     int shown_left;                     /* +0x12b */
-    unsigned char undecoded_g[4];       /* +0x12d: not yet decoded */
+    unsigned char event_queue_prefix[QMAJIK_EVENT_QUEUE_STATE_BYTES];   /* +0x12d: state immediately before the event-queue head */
     void far *holders;                  /* +0x131: event queue / holder list head */
     void far *acting_creature;          /* +0x135: the creature whose turn is running */
     int message_line;                   /* +0x139: which message line is next */
     void far *screen;                   /* +0x13b: glyph+flag cell grid, 50 per row */
-    int creatures_alive;                /* +0x13f */
-    unsigned char undecoded_h[2];       /* +0x141: not yet decoded */
+    void far *live_creatures;            /* +0x13f: head of the live-creature chain */
     void far *hero;                     /* +0x143: the hero */
 };
 
@@ -110,11 +109,11 @@ int apply_visible_impact(struct impact_source far *source,
     int damage;
     int character;
 
-    if (source->flags != 0x80 && effect->flags != 0x80) {
+    if (source->flags != QMAJIK_RECORD_FREED && effect->flags != QMAJIK_RECORD_FREED) {
         damage = effect->magnitude / 3 + 1;
         if (random_below(10) < 4 &&
             position_is_in_view(source->row, source->column) != 0) {
-            play_sound_effect(12);
+            play_sound_effect(QMAJIK_SOUND_HISS_CONTINUOUS);
             if (can_see_coordinate(impact_shared.hero,
                                         source->row, source->column) != 0) {
                 /* rows step across the screen, columns step down */

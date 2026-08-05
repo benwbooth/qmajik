@@ -3,37 +3,31 @@
 
 /* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
    is read here. */
-struct circle_cell {
-    int floor_slot;    /* +0x00: indexes the floor list table at 0x40ACA */
-    int creature_slot; /* +0x02: indexes the creature list table at 0x40ACE */
-    int room_slot;     /* +0x04: indexes the record list table at 0x40AD2 */
-    int terrain;       /* +0x06: square kind (2 marked, 3 walled, 6 plain, 8 carved) */
-};
-
-typedef struct circle_cell circle_row[50];
+typedef struct qmajik_map_cell circle_row[QMAJIK_MAP_COLUMNS];
 
 /* Partial view of the game-state block at DGROUP 0x40570 (see
    recomp/NAMING.md): only the grid pointer and the dungeon level are
    read here. */
 struct circle_shared_state {
-    char dgroup_prefix[10];    /* the ten runtime bytes before the first C data object (gstate.h) */
+    char dgroup_prefix[QMAJIK_DGROUP_PREFIX_BYTES]; /* runtime prefix before the first C object */
     int chosen_rubble_glyph;   /* +0x0a: the level's rubble glyph word (0x4057A) */
     int view_width;            /* +0x0c: (0x4057C) */
     int view_height;           /* +0x0e: (0x4057E) */
-    int column_steps[10];      /* +0x10: per-direction column deltas (0x40580) */
-    int row_steps[10];         /* +0x24: per-direction row deltas (0x40594) */
+    int column_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];      /* +0x10: per-direction column deltas (0x40580) */
+    int row_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];         /* +0x24: per-direction row deltas (0x40594) */
     char direction_ring[40];   /* +0x38: the direction ring pairs mapfeat walks (0x405A8) */
-    char glyph_echo[12];       /* +0x60: one-character glyph/echo string; extent undetermined */
+    char glyph_echo[QMAJIK_GLYPH_ECHO_BYTES]; /* +0x60: one-character glyph string */
+    char glyph_help_prefix[QMAJIK_GLYPH_HELP_PREFIX_BYTES]; /* +0x62: help-table prefix */
     int map_showing;           /* +0x6c: zero until the dungeon view is on screen (0x405DC) */
-    char spare_state[0x92];    /* +0x6e: undetermined game-state bytes */
+    char help_and_message_storage[QMAJIK_HELP_MESSAGE_STORAGE_BYTES];    /* +0x6e: help pointers and message-string storage */
     void far *wipe_tile;       /* +0x100: (0x40670) */
     void far *region_buffer;   /* +0x104: (0x40674) */
     circle_row far *grid;      /* +0x108: the 100x50 map grid (0x40678) */
-    char spare_pointer[4];     /* +0x10c: undetermined (0x4067C) */
+    char reserved_runtime_pointer[4]; /* +0x10c: mapped pointer slot; no reader recovered */
     void far *wipe_image;      /* +0x110: (0x40680) */
     int view_top;              /* +0x114: (0x40684) */
     int view_left;             /* +0x116: (0x40686) */
-    char spare_words[6];       /* +0x118: undetermined */
+    char view_transition_state[QMAJIK_VIEW_TRANSITION_STATE_BYTES];       /* +0x118: view transition words through the scroll margin */
     int game_clock;            /* +0x11e: the turn counter (0x4068E) */
     int dungeon_level;         /* +0x120: "DunLev" (0x40690) */
 };
@@ -63,12 +57,16 @@ int blast_wide_circle(int center_row, int center_column)
     register int row_delta;
     register int column_delta;
 
-    if (rand() % 20 < 19)
-        radius = rand() % 6 + 4;
+    if (rand() % QMAJIK_CIRCLE_COMMON_ROLL_FACES <
+            QMAJIK_CIRCLE_COMMON_ROLL_UNDER)
+        radius = rand() % QMAJIK_CIRCLE_COMMON_RADIUS_FACES +
+            QMAJIK_CIRCLE_COMMON_RADIUS_BASE;
     else
-        radius = rand() % 10 + 10;
+        radius = rand() % QMAJIK_CIRCLE_RARE_RADIUS_FACES +
+            QMAJIK_CIRCLE_RARE_RADIUS_BASE;
     hit_something = 0;
-    if (rand() % 30 < circle_shared.dungeon_level)
+    if (rand() % QMAJIK_CIRCLE_DENSITY_ROLL_FACES <
+            circle_shared.dungeon_level)
         would_scatter = 1;
     else
         would_scatter = 0;
@@ -81,7 +79,7 @@ int blast_wide_circle(int center_row, int center_column)
                                           center_column + column_delta)) {
                     if (circle_shared.grid[center_row + row_delta]
                                           [center_column + column_delta].terrain ==
-                        2)
+                        QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
                                           center_column + column_delta, 0);
@@ -90,7 +88,7 @@ int blast_wide_circle(int center_row, int center_column)
                                           center_column + column_delta)) {
                     if (circle_shared.grid[center_row - row_delta]
                                           [center_column + column_delta].terrain ==
-                        2)
+                        QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
                                           center_column + column_delta, 0);
@@ -99,7 +97,7 @@ int blast_wide_circle(int center_row, int center_column)
                                           center_column - column_delta)) {
                     if (circle_shared.grid[center_row + row_delta]
                                           [center_column - column_delta].terrain ==
-                        2)
+                        QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
                                           center_column - column_delta, 0);
@@ -108,7 +106,7 @@ int blast_wide_circle(int center_row, int center_column)
                                           center_column - column_delta)) {
                     if (circle_shared.grid[center_row - row_delta]
                                           [center_column - column_delta].terrain ==
-                        2)
+                        QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
                                           center_column - column_delta, 0);
@@ -123,24 +121,32 @@ int blast_wide_circle(int center_row, int center_column)
         column_delta < radius) {
         if (position_in_bounds(center_row + row_delta,
                                   center_column + column_delta) &&
-            rand() % 10 < 1)
+            rand() % QMAJIK_CIRCLE_DEAD_SCATTER_FACES <
+                QMAJIK_CIRCLE_DEAD_SCATTER_UNDER)
             set_square_kind(center_row + row_delta,
-                                 center_column + column_delta, 8, 0);
+                                 center_column + column_delta,
+                                 QMAJIK_TERRAIN_WALL, 0);
         if (position_in_bounds(center_row - row_delta,
                                   center_column + column_delta) &&
-            rand() % 10 < 1)
+            rand() % QMAJIK_CIRCLE_DEAD_SCATTER_FACES <
+                QMAJIK_CIRCLE_DEAD_SCATTER_UNDER)
             set_square_kind(center_row - row_delta,
-                                 center_column + column_delta, 8, 0);
+                                 center_column + column_delta,
+                                 QMAJIK_TERRAIN_WALL, 0);
         if (position_in_bounds(center_row + row_delta,
                                   center_column - column_delta) &&
-            rand() % 10 < 1)
+            rand() % QMAJIK_CIRCLE_DEAD_SCATTER_FACES <
+                QMAJIK_CIRCLE_DEAD_SCATTER_UNDER)
             set_square_kind(center_row + row_delta,
-                                 center_column - column_delta, 8, 0);
+                                 center_column - column_delta,
+                                 QMAJIK_TERRAIN_WALL, 0);
         if (position_in_bounds(center_row - row_delta,
                                   center_column - column_delta) &&
-            rand() % 10 < 1)
+            rand() % QMAJIK_CIRCLE_DEAD_SCATTER_FACES <
+                QMAJIK_CIRCLE_DEAD_SCATTER_UNDER)
             set_square_kind(center_row - row_delta,
-                                 center_column - column_delta, 8, 0);
+                                 center_column - column_delta,
+                                 QMAJIK_TERRAIN_WALL, 0);
     }
     return hit_something;
 }

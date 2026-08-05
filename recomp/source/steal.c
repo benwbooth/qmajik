@@ -3,7 +3,7 @@
 
 /* Stats-block view (catalog section 4). */
 struct theft_statistics {
-    unsigned char stat_copy[6];     /* +0x00: working copies of the six base stats */
+    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];     /* +0x00: working copies of the six base stats */
     unsigned char first_base_stat;  /* +0x06: stats_base[0], unread here */
     unsigned char perception;       /* +0x07: stats_base[1]; feels the tug (tag 0x41e) */
 };
@@ -18,7 +18,7 @@ struct theft_actor {
     struct theft_statistics far *statistics; /* +0x14: the 28-byte stats block */
     void far *inventory;            /* +0x18: carried items; the head is what gets stolen */
     void far *slots;                /* +0x1c: sixteen equipment-slot pointers */
-    void far *slots_spare;          /* +0x20: cleared on reuse; no reader recovered */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];          /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;               /* +0x24: banked turn credit */
     unsigned char variant;          /* +0x26: variant template index */
     unsigned char kind_index;       /* +0x27: creature-kind index */
@@ -31,7 +31,7 @@ struct theft_actor {
 
 /* Game-state view (catalog section 11). */
 struct theft_shared_state {
-    char game_state_head[0x135];
+    char game_state_head[QMAJIK_ACTIVE_ACTOR_OFFSET];
     struct theft_actor far *thief;  /* +0x135: the acting creature - here, the thief */
     int message_line;               /* +0x139: which message line is next (0x4_06A9) */
     void far *screen_grid;          /* +0x13b: glyph/attribute grid pointer (0x4_06AB) */
@@ -39,7 +39,7 @@ struct theft_shared_state {
     struct theft_actor far *hero;   /* +0x143: the hero pointer (0x4_06B3) */
 };
 
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #define theft_shared \
     (*(struct theft_shared_state far *)QMAJIK_GAME_DATA_BASE)
 /* This call ABI carries the shared DGROUP buffer as a near offset. */
@@ -55,7 +55,7 @@ extern char far *format_item_display_name();
 extern void detach_actor_from_cell();
 extern void place_cell_payload();
 
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #define theft_actor_prefix ((char near *)293)
 #else
 char theft_message_buffer[157];
@@ -63,7 +63,7 @@ char theft_message_buffer[157];
 char theft_tug_message[] = "you feel a tug on your pack!";
 char theft_attempt_message[] = "you attempt to steal!";
 char theft_success_prefix[] = "you steal a";
-#ifndef QMAJIK_C284_TRANSLATION_UNIT
+#ifndef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 char theft_actor_prefix[] = "the ";
 #endif
 char theft_disappears_suffix[] = " disappears!!!";
@@ -80,7 +80,7 @@ int resolve_actor_theft(struct theft_actor far *victim)
     void far *item;
 
     if (random_below(100) <
-        total_actor_effect(victim, 0x41e,
+        total_actor_effect(victim, QMAJIK_TAG_DEXTERITY,
                            victim->statistics->perception)) {
         if (theft_shared.hero == victim)
             write_message_line(theft_tug_message);
@@ -104,7 +104,7 @@ int resolve_actor_theft(struct theft_actor far *victim)
                                         theft_shared.thief->row,
                                         theft_shared.thief->column) != 0 &&
                 theft_shared.hero == victim) {
-                play_sound_effect(13);
+                play_sound_effect(QMAJIK_SOUND_PAIRS_DESCENDING);
                 strcpy(theft_message_buffer,
                        (char far *)theft_actor_prefix);
                 strcat(theft_message_buffer,
@@ -126,7 +126,7 @@ int resolve_actor_theft(struct theft_actor far *victim)
     return 1;
 }
 
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #undef theft_message_buffer
 #undef theft_shared
 #endif

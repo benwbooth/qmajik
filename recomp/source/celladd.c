@@ -15,47 +15,27 @@ struct cell_node {
 };
 
 /* Grid entry (8 bytes per map square, recomp/NAMING.md). */
-struct cell_square {
-    int floor_list;                     /* +0x00 floor-list table index */
-    int creature;                       /* +0x02 creature-list table index */
-    int record_list;                    /* +0x04 record-list table index */
-    int terrain;                        /* +0x06 the position's kind word */
-};
-
-struct cell_row {
-    struct cell_square cells[50];
-};
-
 /* Screen/terrain grid cell: glyph plus change/seen bits. */
-struct mark_cell {
-    unsigned char glyph;
-    unsigned char flags;                /* bit 1 marks the square changed */
-};
-
-struct mark_row {
-    struct mark_cell cells[50];
-};
-
-extern unsigned char nd001a;
+extern unsigned char map_runtime_data;
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define grid_cells \
-    (*(struct cell_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 /* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
 #define map_marks \
-    (*(struct mark_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
+    (*(qmajik_display_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
 #ifdef QMAJIK_NATIVE_DATA_CELL
 /* Record-list table 0x4_0AD2 and floor-list table 0x4_0ACA (catalog 9). */
-#define cell_node_groups (*(struct cell_node far * far * near *)((unsigned char near *)&nd002 + 18))
-#define cell_object_groups (*(struct cell_node far * far * near *)((unsigned char near *)&nd002 + 10))
+#define cell_node_groups (*(struct cell_node far * far * near *)((unsigned char near *)&cell_list_data_base + 18))
+#define cell_object_groups (*(struct cell_node far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
 #else
 struct cell_node far * far *cell_node_groups;
 struct cell_node far * far *cell_object_groups;
 #endif
-/* Far pointers to the table-full messages, stored in nd001a's data. */
+/* Far pointers to the table-full messages, stored in map_runtime_data's data. */
 #define cell_group_error_message \
-    (*(char far * far *)(&nd001a + 34U))
+    (*(char far * far *)(&map_runtime_data + 34U))
 #define cell_object_group_error_message \
-    (*(char far * far *)(&nd001a + 38U))
+    (*(char far * far *)(&map_runtime_data + 38U))
 
 int report_cell_group_failure(char far *message);
 int run_tag_items(void far *chain, int flags);
@@ -140,7 +120,7 @@ int add_object_chain_to_cell(int row, int column,
             cursor->next = old_head;
             old_head->previous = cursor;
         }
-        run_tag_items(chain, 0x3f0);
+        run_tag_items(chain, QMAJIK_TAG_ENTITY_ARRIVAL);
     }
     return 0;
 }

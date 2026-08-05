@@ -1,72 +1,18 @@
 #include "gstate.h"
 /* Equipped-shield damage interception recovered from MAJIK.EXE. */
 
-/* Record header view of the broken-shield marker (kind 0x8e). */
-struct shield_effect {
-    struct shield_effect far *next;     /* +0x00 */
-    struct shield_effect far *previous; /* +0x04 */
-    unsigned int kind;                  /* +0x08: 0x8e while the shield is broken */
+enum shield_block_rule {
+    SHIELD_BLOCK_ROLL_FACES = 100,
+    SHIELD_BLOCK_SKILL_MULTIPLIER = 2,
+    SHIELD_BLOCK_DURABILITY_DIVISOR = 4,
+    SHIELD_BLOCK_MINIMUM_DAMAGE = 1,
+    SHIELD_BROKEN_QUALITY = 1
 };
-
-/* Item record (recomp/NAMING.md item family); blocking spends the
-   quality byte as the shield's durability. */
-struct shield_item {
-    struct shield_item far *next;       /* +0x00 */
-    struct shield_item far *previous;   /* +0x04 */
-    unsigned int level;                 /* +0x08: kept as the broken marker's magnitude */
-    unsigned char quality;              /* +0x0a: blocking wears it down */
-    unsigned char appearance;           /* +0x0b */
-    unsigned char grade;                /* +0x0c */
-    unsigned char row;                  /* +0x0d */
-    unsigned char column;               /* +0x0e */
-    unsigned char variant;              /* +0x0f */
-    unsigned int flags;                 /* +0x10 */
-    unsigned char kind;                 /* +0x12 */
-    unsigned char item_class;           /* +0x13 */
-    struct shield_effect far *effects;  /* +0x14: the shield's effect chain */
-};
-
-/* The first three of the sixteen equipment slots (catalog 3): right
-   hand, left hand, then the readied shield. */
-struct shield_slot {
-    struct shield_item far *right_hand; /* +0x00 */
-    struct shield_item far *left_hand;  /* +0x04 */
-    struct shield_item far *shield;     /* +0x08 */
-};
-
-/* Stats block at creature+0x14 (catalog 4). */
-struct shield_auxiliary {
-    unsigned char stat_copy[6]; /* +0x00: working copies of the six stats */
-    unsigned char strength;     /* +0x06 */
-    unsigned char dexterity;    /* +0x07: rolled with tag 0x41e to block */
-};
-
-/* Partial creature record (catalog 3). */
-struct shield_actor {
-    struct shield_actor far *next;      /* +0x00 */
-    struct shield_actor far *previous;  /* +0x04 */
-    void far *effects;                  /* +0x08: its effect chain */
-    unsigned int flags;                 /* +0x0c */
-    unsigned int tag;                   /* +0x0e */
-    void far *quarry;                   /* +0x10 */
-    struct shield_auxiliary far *stats; /* +0x14 */
-    void far *pack;                     /* +0x18: pack chain */
-    struct shield_slot far *hands;      /* +0x1c: equipment-slot pointers */
-};
-
-/* Game-state block at DS 4057 (catalog 11). */
-struct shield_shared_state {
-    char state_before_hero[0x143];      /* game-state head, grid and screen
-                                           pointers, clock, events */
-    struct shield_actor far *hero;      /* +0x143: the hero pointer (0x4_06B3) */
-};
-
-#define shield_shared \
-    (*(struct shield_shared_state *)QMAJIK_GAME_DATA_BASE)
 extern char far shared_message_buffer[];
 #define shield_message_buffer shared_message_buffer
 extern void far *find_record_by_kind(void far *records, int kind);
-extern int total_actor_effect(void far *actor, int kind, int value);
+extern int total_actor_effect(void far *actor, int requested_tag,
+                              int base_value);
 extern int random_below(int limit);
 extern char far *describe_related_owner(void far *actor);
 extern int strcpy(char far *buffer, char far *fragment);
@@ -75,10 +21,10 @@ extern int strcat(char far *buffer, char far *fragment);
 extern int write_message_line(char far *message);
 extern void far *make_record();
 extern void attach_generation_record(
-    struct shield_effect far * far *head,
-    struct shield_effect far *effect, int zero);
+    qmajik_pool_record far * far *head,
+    qmajik_pool_record far *effect, int zero);
 
-#ifdef QMAJIK_NATIVE_DATA_C172
+#ifdef QMAJIK_COMMAND_DATA_OWNER
 #define player_shield_prefix ((char near *)2591)
 #define actor_shield_prefix ((char near *)2604)
 #define shield_blocks ((char near *)2621)
@@ -101,48 +47,54 @@ static char broken_shield_message[] = "your shield is broken!";
    A worn-out shield gains the 0x8e broken marker, keeping its level
    as the magnitude, and is left at quality 1. Returns the damage
    that still lands. */
-int intercept_damage_with_shield(struct shield_actor far *actor,
+int intercept_damage_with_shield(qmajik_actor far *actor,
                                  register int amount)
 {
-    struct shield_effect far *broken;
-    struct shield_item far *shield;
+    qmajik_pool_record far *broken;
+    qmajik_item far *shield;
     int block_skill;         /* the dexterity total the block rolls against */
     register int absorbed;
 
-    if (actor->hands != 0 &&
-        (shield = actor->hands->shield) != 0 &&
-        (broken = (struct shield_effect far *)
-             find_record_by_kind(shield->effects, 0x8e)) == 0) {
+    if (actor->equipment_slots != 0 &&
+        (shield = actor->equipment_slots[QMAJIK_SHIELD_ARM_SLOT]) != 0 &&
+        (broken = (qmajik_pool_record far *)
+             find_record_by_kind(
+                 shield->effects, QMAJIK_EFFECT_BROKEN_SHIELD)) == 0) {
         block_skill = total_actor_effect(
-            actor, 0x41e, actor->stats->dexterity);
-        if (random_below(100) < block_skill * 2) {
-            if (shield_shared.hero == actor) {
+            actor, QMAJIK_TAG_DEXTERITY,
+            actor->stats->base_stats[QMAJIK_AGILITY_BASE_STAT_INDEX]);
+        if (random_below(SHIELD_BLOCK_ROLL_FACES) <
+            block_skill * SHIELD_BLOCK_SKILL_MULTIPLIER) {
+            if (shared_game_state.hero == actor) {
                 strcpy(shield_message_buffer, player_shield_prefix);
             } else {
                 sprintf(shield_message_buffer, actor_shield_prefix,
                         describe_related_owner(actor));
             }
-            if (random_below(100) < block_skill * 2) {
+            if (random_below(SHIELD_BLOCK_ROLL_FACES) <
+                block_skill * SHIELD_BLOCK_SKILL_MULTIPLIER) {
                 strcat(shield_message_buffer, shield_blocks);
-                shield->quality -= amount / 4;
-                amount = 1;
+                shield->quality -= amount / SHIELD_BLOCK_DURABILITY_DIVISOR;
+                amount = SHIELD_BLOCK_MINIMUM_DAMAGE;
             } else {
                 strcat(shield_message_buffer, shield_deflects);
                 absorbed = amount - random_below(amount);
-                shield->quality -= absorbed / 4;
+                shield->quality -=
+                    absorbed / SHIELD_BLOCK_DURABILITY_DIVISOR;
                 amount -= absorbed;
-                amount = amount <= 0 ? 1 : amount;
+                amount = amount <= 0 ? SHIELD_BLOCK_MINIMUM_DAMAGE : amount;
             }
             strcat(shield_message_buffer, shield_blow);
             write_message_line(shield_message_buffer);
 
             if (shield->quality <= 0) {
-                if (shield_shared.hero == actor)
+                if (shared_game_state.hero == actor)
                     write_message_line(broken_shield_message);
-                broken = (struct shield_effect far *)make_record(
-                    0x8e, 0, shield->level, 0, 0);
+                broken = (qmajik_pool_record far *)make_record(
+                    QMAJIK_EFFECT_BROKEN_SHIELD,
+                    0, shield->level, 0, 0);
                 attach_generation_record(&shield->effects, broken, 0);
-                shield->quality = 1;
+                shield->quality = SHIELD_BROKEN_QUALITY;
             }
         }
     }

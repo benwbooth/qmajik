@@ -1,120 +1,45 @@
 #include "gstate.h"
 /* Poison application, cure, damage, and item finishing recovered from MAJIK.EXE. */
 
-/* Effect record whose magnitude carries the poison strength. */
-struct source_record {
-    struct source_record far *next;     /* +0x00: pool-record chain */
-    struct source_record far *previous; /* +0x04 */
-    int kind;                           /* +0x08: record kind */
-    int handler;                        /* +0x0a: handler-table index */
-    int flags;                          /* +0x0c: word the event pump dispatches on */
-    int tag;                            /* +0x0e: second identifier */
-    int strength;                       /* +0x10 */
-    int amount;                         /* +0x12: magnitude - the poison strength */
+enum poison_layout {
+    POISON_VARIANT_PREFIX_BYTES = 4,
+    POISON_VARIANT_GLYPH_TAIL_BYTES = 3
 };
 
-/* Head of a created effect record up to the flags word it arms. */
-struct effect_record {
-    struct effect_record far *next;     /* +0x00: pool-record chain */
-    struct effect_record far *previous; /* +0x04 */
-    int kind;                           /* +0x08: record kind */
-    int handler;                        /* +0x0a: handler-table index */
-    int enabled;                        /* +0x0c: set to 1 as the record is armed */
+enum poison_identity {
+    POISON_RESISTANCE_EFFECT = 50,
+    POISON_VARIANT_MARKER_EFFECT = 28,
+    POISON_ITEM_PRIMARY_HANDLER = 164,
+    POISON_ITEM_LINKED_HANDLER = 57,
+    POISON_ACTOR_HANDLER = 38,
+    POISON_EXPIRY_EVENT = 142
 };
 
-/* Partial view of the record naming a square (item family, catalog
-   section 6); only its coordinates are read. */
-struct compact_position {
-    struct compact_position far *next;     /* +0x00: pool-record chain */
-    struct compact_position far *previous; /* +0x04 */
-    int level;                             /* +0x08: the clamped level the factory fills */
-    unsigned char quality;                 /* +0x0a */
-    unsigned char appearance;              /* +0x0b: copied from the descriptor */
-    unsigned char grade;                   /* +0x0c: copied from the descriptor */
-    unsigned char row;                     /* +0x0d: the square it lies on */
-    unsigned char column;                  /* +0x0e */
+enum poison_rule {
+    POISON_RECORD_ENABLED = 1,
+    POISON_INITIAL_STRENGTH_DIVISOR = 3,
+    POISON_INITIAL_STRENGTH_BONUS = 1,
+    POISON_DURATION_PER_STRENGTH = 10,
+    POISON_MONSTER_RESISTANCE_MULTIPLIER = 3,
+    POISON_MAXIMUM_RESISTANCE_PERCENT = 100,
+    POISON_DAMAGE_DICE = 1,
+    POISON_DAMAGE_STRENGTH_DIVISOR = 5,
+    POISON_DAMAGE_SIDES_BONUS = 1,
+    POISON_DAMAGE_ROLL_BONUS = 3,
+    POISON_REMINDER_ROLL = 20,
+    POISON_REMINDER_LIMIT = 7
 };
 
-/* One 8-byte grid entry (catalog section 9). */
-struct map_cell {
-    int floor_index;      /* +0x00: slot in the owner/floor list table */
-    int creature_index;   /* +0x02: slot in the creature list table at 0x40ace */
-    int record_index;     /* +0x04: slot in the record list table */
-    int terrain;          /* +0x06: the position's kind word */
-};
-
-typedef struct map_cell map_row[50];
-
-struct record_owner;
-
-/*
- * Partial view of the game-state block at the DGROUP base (flat 0x40570);
- * offsets and names follow recomp/NAMING-catalog.md section 11.
- */
-struct shared_map_state {
-    unsigned char dgroup_head[10];      /* bytes ahead of the first C data object (gstate.h) */
-    unsigned int chosen_rubble_glyph;   /* +0x0a: the chosen rubble glyph as a word */
-    int view_width;                     /* +0x0c: map-view squares across */
-    int view_height;                    /* +0x0e: map-view squares down */
-    int column_steps[10];               /* +0x10: per-direction column deltas */
-    int row_steps[10];                  /* +0x24: per-direction row deltas */
-    int direction_pairs[20];            /* +0x38: direction-walk word pairs (see gridcalc.c) */
-    char glyph_echo[2];                 /* +0x60: one-character string glyphs are drawn through */
-    int spare_view_words[5];            /* +0x62: role unrecorded */
-    int map_showing;                    /* +0x6c: zero until the dungeon view is on screen */
-    char far *state_texts[36];          /* +0x6e: far pointers into the state string block */
-    int spare_text_word;                /* +0xfe: role unrecorded */
-    void far *run_image;                /* +0x100: run image / wipe tile */
-    void far *region_buffer;            /* +0x104 */
-    map_row far *cells;                 /* +0x108: the 100x50 grid of 8-byte entries */
-    void far *spare_pointer;            /* +0x10c: role unrecorded */
-    void far *wipe_image;               /* +0x110: saved square image the view is repaired with */
-    int view_top;                       /* +0x114: map corner the view shows */
-    int view_left;                      /* +0x116 */
-    char spare_clock_bytes[6];          /* +0x118: role unrecorded */
-    int game_clock;                     /* +0x11e: the turn counter */
-    int dungeon_level;                  /* +0x120 */
-    char spare_level_bytes[7];          /* +0x122: role unrecorded */
-    int shown_top;                      /* +0x129: last-drawn view corner */
-    int shown_left;                     /* +0x12b */
-    char spare_shown_bytes[4];          /* +0x12d: role unrecorded */
-    void far *event_queue;              /* +0x131: event/holder list head */
-    void far *focus_actor;              /* +0x135: actor the running action applies to */
-    int message_line;                   /* +0x139: which message line is next */
-    void far *screen_cells;             /* +0x13b: the drawn character grid */
-    long creatures_alive;               /* +0x13f */
-    struct record_owner far *hero;      /* +0x143: the hero (player) pointer */
-};
-
-/* Full pool-record header as words (catalog section 1). */
-struct record_words {
-    struct record_words far *next;      /* +0x00: pool-record chain */
-    struct record_words far *previous;  /* +0x04 */
-    int kind;                           /* +0x08: record kind */
-    int handler;                        /* +0x0a: handler-table index */
-    int flags;                          /* +0x0c: word the event pump dispatches on */
-    int tag;                            /* +0x0e: second identifier */
-    int strength;                       /* +0x10 */
-    int amount;                         /* +0x12: magnitude */
-};
-
-/* Partial view of the 28-byte stats block at creature+0x14 (catalog
-   section 4). */
-struct actor_status {
-    unsigned char stat_copy[6];        /* +0x00: working copies of the six base stats */
-    unsigned char stats_base[6];       /* +0x06: the six base stats */
-    unsigned char to_hit;              /* +0x0c: seventh stat (to-hit in combat) */
-    unsigned char damage;              /* +0x0d: eighth stat (damage in combat) */
-    int maximum_hit_points;            /* +0x0e */
-    int hit_points;                    /* +0x10: current hit points */
-};
+typedef int poison_resistance_percent;
 
 /* One 33-byte master variant entry (table at 0x4ca50, catalog section 7);
    the three effect words drive the created record. */
 struct item_definition {
-    char variant_head[4];              /* +0x00: role unrecorded */
+    char variant_head[POISON_VARIANT_PREFIX_BYTES];
+                                        /* +0x00: role not yet recovered */
     int glyph;                         /* +0x04: the variant's glyph word */
-    char glyph_tail[3];                /* +0x06: role unrecorded */
+    char glyph_tail[POISON_VARIANT_GLYPH_TAIL_BYTES];
+                                        /* +0x06: role not yet recovered */
     int expiry_flags;                  /* +0x09 */
     int strength;                      /* +0x0b */
     int variant_handler;               /* +0x0d */
@@ -125,70 +50,21 @@ struct item_definition {
     int effect_class;                  /* +0x17: tag word of the created effect */
     int duration;                      /* +0x19: base duration of the effect */
     char far *gone_text;               /* +0x1b: expiry/status text */
-    int variant_tail;                  /* +0x1f: role unrecorded */
-};
-
-/* Effect record on an item; its kind indexes the master variant table. */
-struct poison_item_record {
-    struct poison_item_record far *next;     /* +0x00: pool-record chain */
-    struct poison_item_record far *previous; /* +0x04 */
-    unsigned int kind;                       /* +0x08: record kind / master-variant index */
-    int handler;                             /* +0x0a: handler-table index */
-    int flags;                               /* +0x0c: word the event pump dispatches on */
-    int tag;                                 /* +0x0e: second identifier */
-    int strength;                            /* +0x10 */
-    int amount;                              /* +0x12: magnitude */
-};
-
-/* Record head of the poisoned item; its effect chain hangs at +0x14. */
-struct poison_item_owner {
-    struct poison_item_owner far *next;     /* +0x00: pool-record chain */
-    struct poison_item_owner far *previous; /* +0x04 */
-    int kind;                               /* +0x08: record kind */
-    int handler;                            /* +0x0a: handler-table index */
-    int flags;                              /* +0x0c: word the event pump dispatches on */
-    int tag;                                /* +0x0e: second identifier */
-    int strength;                           /* +0x10 */
-    int magnitude;                          /* +0x12 */
-    struct record_words far *effects;       /* +0x14: the item's effect chain */
-};
-
-/* Partial view of a creature record (catalog section 3). */
-struct record_owner {
-    struct record_owner far *next;     /* +0x00: pool-record chain */
-    struct record_owner far *previous; /* +0x04 */
-    struct record_words far *effects;  /* +0x08: the creature's effect chain */
-    void far *target;                  /* +0x0c: actor link (chase target) */
-    void far *quarry;                  /* +0x10: what it has fixed on */
-    struct actor_status far *status;   /* +0x14: 28-byte stats/kind block */
-    void far *stats_spare;             /* +0x18: role unrecorded */
-    void far *slots;                   /* +0x1c: sixteen equipment-slot pointers */
-    void far *slots_spare;             /* +0x20: role unrecorded */
-    int stored_moves;                  /* +0x24: banked turn credit */
-    unsigned char variant;             /* +0x26: variant template index */
-    unsigned char kind_index;          /* +0x27: creature-kind index */
-    unsigned char level;               /* +0x28 */
-    unsigned char armour;              /* +0x29 */
-    unsigned char shield;              /* +0x2a */
-    unsigned char row;                 /* +0x2b: the square it stands on */
-    unsigned char column;              /* +0x2c */
-    unsigned char state_flags;         /* +0x2d: 0x80 = no longer there */
+    int variant_tail;                  /* +0x1f: role not yet recovered */
 };
 
 extern void far *attach_item_effect();
 #ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-extern struct effect_record far *create_effect_record(
+extern qmajik_effect_record far *create_effect_record(
     int kind, int strength, int magnitude, int tag, int handler);
-extern void link_effect_records(struct effect_record far *first,
-                                struct effect_record far *second);
+extern void link_effect_records(qmajik_effect_record far *primary_effect,
+                                qmajik_effect_record far *linked_effect);
 #endif
 extern int write_message_line();
-#define shared_map_state \
-    (*(struct shared_map_state far *)QMAJIK_GAME_DATA_BASE)
 extern unsigned char floor_list_table;
 /* The creature list table at 0x40ace (the anchor public sits at 0x40aca). */
 #define cell_creature_lists \
-    (*(void far * far * far *)(&floor_list_table + 4U))
+    (*(void far * far * far *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 extern int apply_poison_damage();
 extern void far *find_record_by_kind();
 extern void far *prepend_effect_record();
@@ -204,7 +80,7 @@ extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define item_definitions \
-    ((struct item_definition far *)(&master_variant_table_end - 4257U))
+    ((struct item_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 static char poisoned_message[] = "it is poisoned";
@@ -220,105 +96,116 @@ static char you_die_message[] = "you die due to poison";
 static char it_dies_message[] = "it dies due to poison";
 #endif
 
-/* Attach a poison pair to the owner: a kind-0x4c effect on tag 0x3ff and
-   a linked piece on tag 0x402, both of the source's strength. */
-int create_poison_effects(void far *owner, struct source_record far *source)
+/* Attach the two-record item poison effect.  The first record runs during item
+   use; its linked record runs during item impact.  Both carry the source's
+   poison strength. */
+int create_poison_effects(void far *owner, qmajik_effect_record far *source)
 {
-    struct effect_record far *first;
-    struct effect_record far *second;
+    qmajik_effect_record far *primary_effect;
+    qmajik_effect_record far *linked_effect;
 
-    first = attach_item_effect(owner, 0x4c, 0, source->amount,
-                                0x3ff, 0xa4);
-    first->enabled = 1;
-    second = create_effect_record(0x4c, 0, source->amount, 0x402, 0x39);
-    link_effect_records(first, second);
+    primary_effect = attach_item_effect(owner, QMAJIK_EFFECT_POISON, 0,
+                                source->magnitude, QMAJIK_TAG_ITEM_USE,
+                                POISON_ITEM_PRIMARY_HANDLER);
+    primary_effect->flags = POISON_RECORD_ENABLED;
+    linked_effect = create_effect_record(QMAJIK_EFFECT_POISON, 0,
+                                source->magnitude,
+                                QMAJIK_TAG_ITEM_IMPACT,
+                                POISON_ITEM_LINKED_HANDLER);
+    link_effect_records(primary_effect, linked_effect);
     write_message_line(poisoned_message);
     return 0;
 }
 
 /* Run the poison damage against whatever creature stands on the record's
    square; "ap1" is the debug marker for an empty square. */
-int apply_action_at_position(struct compact_position far *position,
-                             int first, int second)
+int apply_action_at_position(qmajik_item far *position,
+                             int target_offset, int target_segment)
 {
     void far *object;
-    int result;
+    int damage_result;
 
     object = cell_creature_lists[
-        shared_map_state.cells[position->row][position->column].creature_index];
+        shared_game_state.grid[position->row][position->column].creature];
     if (object == 0) {
         write_message_line(missing_object_message);
         return 0;
     }
-    result = apply_poison_damage(object, first, second);
-    return result;
+    damage_result = apply_poison_damage(object, target_offset, target_segment);
+    return damage_result;
 }
 
-/* Poison the owner unless a kind-0x32 resistance effect blocks it; the
-   attached kind-0x4c poison record holds amount/3 + 1 on tag 0x3fe and
-   expires after ten times its strength (event kind 0x8e). */
-int apply_poison(struct record_owner far *owner,
-                 struct source_record far *source)
+/* Poison the owner unless poison resistance blocks it.  The stored strength is
+   one plus a third of the source strength, and its expiry delay is ten turns
+   per stored point. */
+int apply_poison(qmajik_actor far *owner,
+                 qmajik_effect_record far *source)
 {
-    struct record_words far *poison;
+    qmajik_effect_record far *poison;
 
-    if (shared_map_state.hero == owner) {
+    if (shared_game_state.hero == owner) {
         write_message_line(you_are_poisoned_message);
-        if (find_record_by_kind(owner->effects, 0x32) != 0) {
+        if (find_record_by_kind(owner->effects,
+                                POISON_RESISTANCE_EFFECT) != 0) {
             write_message_line(you_resist_poison_message);
             return 1;
         }
     } else {
         write_message_line(poisoned_message);
-        if (find_record_by_kind(owner->effects, 0x32) != 0) {
+        if (find_record_by_kind(owner->effects,
+                                POISON_RESISTANCE_EFFECT) != 0) {
             write_message_line(it_resists_poison_message);
             return 1;
         }
     }
 
-    poison = prepend_effect_record(owner, 0x4c, 0, source->amount / 3 + 1,
-                              0x3fe, 0x26);
+    poison = prepend_effect_record(
+        owner, QMAJIK_EFFECT_POISON, 0,
+        source->magnitude / POISON_INITIAL_STRENGTH_DIVISOR +
+            POISON_INITIAL_STRENGTH_BONUS,
+        QMAJIK_TAG_PRE_ACTION_PHASE, POISON_ACTOR_HANDLER);
     create_event_record(0, owner, 0, 0, poison,
-                        poison->amount * 10, 0x8e, 0);
+                        poison->magnitude * POISON_DURATION_PER_STRENGTH,
+                        POISON_EXPIRY_EVENT, 0);
     return 1;
 }
 
-/* Consume the source's amount against the owner's poison records (kind
-   0x4c): exhausted records are removed with a cure message (shown when
+/* Consume the source's amount against the owner's poison records.  Exhausted
+   records are removed with a cure message (shown when
    visible), a partly-drained one is reduced instead. */
-int cure_poison(struct record_owner far *owner,
-                struct source_record far *source)
+int cure_poison(qmajik_actor far *owner,
+                qmajik_effect_record far *source)
 {
-    struct record_words far *poison;
+    qmajik_effect_record far *poison;
     register int remaining;
 
-    remaining = source->amount;
+    remaining = source->magnitude;
     goto find_next;
 
 consume_record:
-    if (poison->amount - remaining <= 0)
+    if (poison->magnitude - remaining <= 0)
         goto remove_record;
     goto reduce_record;
 
 remove_record:
-    remaining = remaining - poison->amount;
+    remaining = remaining - poison->magnitude;
     detach_and_free_effect(owner, poison);
-    if (shared_map_state.hero == owner) {
+    if (shared_game_state.hero == owner) {
         write_message_line(you_are_cured_message);
     } else if (find_visible_actor(
-                       shared_map_state.hero->row,
-                       shared_map_state.hero->column,
+                       shared_game_state.hero->row,
+                       shared_game_state.hero->column,
                        owner->row, owner->column) != 0) {
         write_message_line(it_is_cured_message);
     }
 
 find_next:
-    poison = find_record_by_kind(owner->effects, 0x4c);
+    poison = find_record_by_kind(owner->effects, QMAJIK_EFFECT_POISON);
     goto test_record;
 
 reduce_record:
     write_message_line(poison_reduced_message);
-    poison->amount -= remaining;
+    poison->magnitude -= remaining;
     poison = 0;
 
 test_record:
@@ -327,45 +214,52 @@ test_record:
     return 1;
 }
 
-/* One poison tick: a kind-0x32 resistance total (tripled for monsters,
-   capped at 100) may shrug it off, otherwise lose d(amount/5 + 1)*3 hit
-   points scaled by the unresisted fraction, with a 7-in-20 reminder for
-   the hero, dying below zero (reported when visible). */
-int apply_poison_damage(struct record_owner far *owner,
-                        struct source_record far *source)
+/* Apply one poison tick.  Monster resistance is tripled and all resistance is
+   capped at 100 percent.  A failed resistance roll deals damage scaled by the
+   unresisted percentage; the hero periodically receives a reminder. */
+int apply_poison_damage(qmajik_actor far *owner,
+                        qmajik_effect_record far *source)
 {
-    int resistance;
+    poison_resistance_percent resistance;
 
-    if ((owner->state_flags & 0x80) != 0)
+    if ((owner->state_flags & QMAJIK_CREATURE_GONE) != 0)
         return 1;
 
-    if ((resistance = count_effect_amount(owner, 0x32)) == 0)
+    if ((resistance = count_effect_amount(
+             owner, POISON_RESISTANCE_EFFECT)) == 0)
         goto apply_damage;
-    if (shared_map_state.hero != owner)
-        resistance = resistance * 3;
-    resistance = resistance > 100 ? 100 : resistance;
-    if (random_below(100) < resistance) {
-        if (shared_map_state.hero == owner)
+    if (shared_game_state.hero != owner)
+        resistance = resistance * POISON_MONSTER_RESISTANCE_MULTIPLIER;
+    resistance = resistance > POISON_MAXIMUM_RESISTANCE_PERCENT
+                     ? POISON_MAXIMUM_RESISTANCE_PERCENT
+                     : resistance;
+    if (random_below(QMAJIK_PERCENT_ROLL_FACES) < resistance) {
+        if (shared_game_state.hero == owner)
             write_message_line(you_resist_poison_message);
         return 0;
     }
 
 apply_damage:
-    owner->status->hit_points -=
-        roll_dice_total(1, source->amount / 5 + 1, 3) *
-        (100 - resistance) / 100;
+    owner->stats->hit_points -=
+        roll_dice_total(POISON_DAMAGE_DICE,
+                        source->magnitude / POISON_DAMAGE_STRENGTH_DIVISOR +
+                            POISON_DAMAGE_SIDES_BONUS,
+                        POISON_DAMAGE_ROLL_BONUS) *
+        (POISON_MAXIMUM_RESISTANCE_PERCENT - resistance) /
+        POISON_MAXIMUM_RESISTANCE_PERCENT;
 
-    if (shared_map_state.hero == owner && random_below(20) < 7) {
-        play_sound_effect(0x13);
+    if (shared_game_state.hero == owner &&
+        random_below(POISON_REMINDER_ROLL) < POISON_REMINDER_LIMIT) {
+        play_sound_effect(QMAJIK_SOUND_PAIRS_REPEATED);
         write_message_line(still_poisoned_message);
     }
 
-    if (owner->status->hit_points < 0) {
-        if (shared_map_state.hero == owner) {
+    if (owner->stats->hit_points < 0) {
+        if (shared_game_state.hero == owner) {
             write_message_line(you_die_message);
         } else if (find_visible_actor(
-                       shared_map_state.hero->row,
-                       shared_map_state.hero->column,
+                       shared_game_state.hero->row,
+                       shared_game_state.hero->column,
                        owner->row, owner->column) != 0) {
             write_message_line(it_dies_message);
         }
@@ -377,26 +271,26 @@ apply_damage:
 
 /* Finish poisoning an item: unless the item already carries the
    variant's effect kind, attach it (kind, class, and type words from the
-   33-byte master variant entry) plus a linked kind-0x1c marker naming
-   the variant. */
-int finish_item_poisoning(struct poison_item_owner far *owner,
-                          struct poison_item_record far *item)
+   33-byte master variant entry) plus a linked marker naming the variant. */
+int finish_item_poisoning(qmajik_pool_record far *owner,
+                          qmajik_effect_record far *item)
 {
-    struct effect_record far *first;
-    struct effect_record far *second;
+    qmajik_effect_record far *poison_effect;
+    qmajik_effect_record far *variant_marker;
     register unsigned int kind;
 
-    kind = item->kind & 0x7fff;
-    if (find_record_by_kind(owner->effects,
+    kind = item->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK;
+    if (find_record_by_kind(owner->contents,
                              item_definitions[kind].effect_kind) != 0)
         return 0;
 
-    first = attach_item_effect(owner, item_definitions[kind].effect_kind,
-                                0, item->amount,
+    poison_effect = attach_item_effect(owner, item_definitions[kind].effect_kind,
+                                0, item->magnitude,
                                 item_definitions[kind].effect_class,
                                 item_definitions[kind].effect_type);
-    first->enabled = 1;
-    second = create_effect_record(0x1c, 0, 1, kind, 0);
-    link_effect_records(first, second);
+    poison_effect->flags = POISON_RECORD_ENABLED;
+    variant_marker = create_effect_record(
+        POISON_VARIANT_MARKER_EFFECT, 0, POISON_RECORD_ENABLED, kind, 0);
+    link_effect_records(poison_effect, variant_marker);
     return 1;
 }

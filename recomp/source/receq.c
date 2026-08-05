@@ -1,33 +1,6 @@
 /* Record and effect-chain equality test recovered from MAJIK.EXE. */
 
-/* Effect record on an item's chain: the shared header words. */
-struct effect_record {
-    struct effect_record far *next;
-    struct effect_record far *previous;
-    int kind;                   /* +0x08: record kind, the find-by-kind key */
-    int handler;                /* +0x0a: handler table index */
-    int flags;                  /* +0x0c */
-    int tag;                    /* +0x0e: second identifier */
-    int strength;               /* +0x10 */
-    int magnitude;              /* +0x12 */
-};
-
-/* Item record view of the fields the comparison reads. */
-struct comparable_record {
-    struct comparable_record far *next;
-    struct comparable_record far *previous;
-    unsigned int level;         /* +0x08 */
-    unsigned char quality;      /* +0x0a */
-    unsigned char appearance;   /* +0x0b */
-    unsigned char grade;        /* +0x0c */
-    unsigned char row;
-    unsigned char column;
-    unsigned char variant;      /* +0x0f */
-    int flags;                  /* +0x10 */
-    unsigned char kind;         /* +0x12 */
-    unsigned char item_class;   /* +0x13 */
-    struct effect_record far *effects;  /* +0x14: the item's effect chain */
-};
+#include "items.h"
 
 extern void far *find_record_by_kind();
 
@@ -37,27 +10,28 @@ extern void far *find_record_by_kind();
    must find a same-kind effect on the second agreeing in handler,
    flags, tag, and strength -- an enchantment (kind 4) must match its
    magnitude too. invadd.c calls this through inventory_items_match. */
-int items_do_not_stack(struct comparable_record far *first,
-                          struct comparable_record far *second)
+int items_do_not_stack(qmajik_item far *candidate,
+                       qmajik_item far *existing)
 {
-    struct effect_record far *effect;
-    struct effect_record far *matching;
+    qmajik_pool_record far *effect;
+    qmajik_pool_record far *matching;
 
-    if (first->appearance == second->appearance &&
-        first->item_class == second->item_class &&
-        first->variant == second->variant &&
-        first->flags == second->flags &&
-        first->kind == second->kind) {
-        effect = first->effects;
+    if (candidate->appearance == existing->appearance &&
+        candidate->item_class == existing->item_class &&
+        candidate->variant == existing->variant &&
+        candidate->flags == existing->flags &&
+        candidate->kind == existing->kind) {
+        effect = candidate->effects;
         while (effect != 0) {
-            if (effect->kind != 10) {
-                matching = find_record_by_kind(second->effects, effect->kind);
+            if (effect->kind != QMAJIK_EFFECT_QUANTITY) {
+                matching = find_record_by_kind(existing->effects, effect->kind);
                 if (matching == 0 ||
                     effect->handler != matching->handler ||
                     effect->flags != matching->flags ||
                     effect->tag != matching->tag ||
                     effect->strength != matching->strength ||
-                    (effect->kind == 4 && effect->magnitude != matching->magnitude))
+                    (effect->kind == QMAJIK_EFFECT_ENCHANTMENT &&
+                     effect->magnitude != matching->magnitude))
                     return 1;
             }
             if (effect != 0)

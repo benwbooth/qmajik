@@ -37,9 +37,9 @@ struct special_actor {
     void far *owner;                /* +0x0c */
     void far *quarry;               /* +0x10 */
     void far *stats;                /* +0x14 */
-    void far *spare_pointer_a;      /* +0x18 cleared on reuse; no reader recovered */
+    void far *inventory;      /* +0x18 carried-item chain */
     void far *slots;                /* +0x1c */
-    void far *spare_pointer_b;      /* +0x20 cleared on reuse; no reader recovered */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];      /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;               /* +0x24 */
     char variant;                   /* +0x26 */
     char kind_index;                /* +0x27 */
@@ -51,25 +51,13 @@ struct special_actor {
 };
 
 /* Grid entry (catalog 9): word indexes into the list tables. */
-struct special_map_cell {
-    unsigned int floor_list;        /* +0x00 indexes the floor lists (0x4_0ACA) */
-    unsigned int creature;          /* +0x02 indexes the creature lists (0x4_0ACE) */
-    unsigned int record_list;       /* +0x04 indexes the record lists (0x4_0AD2) */
-    unsigned int terrain;           /* +0x06 the position's kind word */
-};
+typedef qmajik_index_cell special_map_row[QMAJIK_MAP_COLUMNS];
 
-typedef struct special_map_cell special_map_row[50];
-
-struct special_display_cell {
-    unsigned char glyph;
-    unsigned char flags;            /* bit 2 marks the square seen */
-};
-
-typedef struct special_display_cell special_display_row[50];
+typedef struct qmajik_display_cell special_display_row[QMAJIK_MAP_COLUMNS];
 
 /* Game-state view (catalog 11). */
 struct special_shared_state {
-    char game_state_head[0x108];
+    char game_state_head[QMAJIK_GRID_POINTER_OFFSET];
     special_map_row far *map;               /* +0x108 grid pointer */
     char view_and_event_state[0x2f];        /* +0x10c view corner, clock, events ... */
     special_display_row far *display;       /* +0x13b glyph/attribute grid */
@@ -84,13 +72,13 @@ typedef special_object_pointer far *special_object_table;
    catalog's class-table anchor 0x4_4C67 sits ten bytes past this
    reference. */
 #define special_class_tables \
-    ((struct special_kind_entry far * far *)(&nd003a + 16765U))
+    ((struct special_kind_entry far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 /* Two adjacent eleven-byte kind entries in the factory data
    (0x4_4A21 and 0x4_4A2C). */
 #define first_special_kind \
-    (*(struct special_kind_entry far *)(&nd003a + 16193U))
+    (*(struct special_kind_entry far *)(&item_definition_data + 16193U))
 #define second_special_kind \
-    (*(struct special_kind_entry far *)(&nd003a + 16204U))
+    (*(struct special_kind_entry far *)(&item_definition_data + 16204U))
 extern void far *make_record();
 extern void create_actor_attachment(struct special_actor far *actor,
                                     int selector);

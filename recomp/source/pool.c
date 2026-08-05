@@ -5,12 +5,12 @@ extern int report_cell_group_failure(char far *text);
 
 /* The arena head opens this unit's data block (image 0x4_C590,
    catalog 15): the bump pointer at +0, the bytes left at +4. */
-#ifdef QMAJIK_NATIVE_DATA_C1BBC
+#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define pool_next \
-    (*(char far * near *)((unsigned char near *)&nd007 + 0))
+    (*(char far * near *)((unsigned char near *)&item_command_data + 0))
 #define pool_remaining \
-    (*(unsigned near *)((unsigned char near *)&nd007 + 4))
-#define pool_out_of_memory ((char near *)&nd007 + 771)
+    (*(unsigned near *)((unsigned char near *)&item_command_data + 4))
+#define pool_out_of_memory ((char near *)&item_command_data + 771)
 #else
 char far *pool_next;
 unsigned pool_remaining;
@@ -23,7 +23,7 @@ char pool_out_of_memory[] = "out of memory";
 void far *allocate_from_pool(unsigned bytes)
 {
     register unsigned size;
-    void far *result;
+    void far *allocated_block;
 
     size = bytes;
     if ((size & 1) != 0)
@@ -34,8 +34,8 @@ void far *allocate_from_pool(unsigned bytes)
             report_cell_group_failure(pool_out_of_memory);
         pool_remaining = 0x1000;
     }
-    result = pool_next;
+    allocated_block = pool_next;
     pool_next += size;
     pool_remaining -= size;
-    return result;
+    return allocated_block;
 }

@@ -10,17 +10,17 @@ struct viewport_type {
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern int near text_colour;
-extern int near second_colour;
-extern int near third_colour;
-extern int near inner_colour;
+extern int near inner_border_colour;
+extern int near accent_border_colour;
+extern int near deep_border_colour;
 extern int near video_class;
 /* The four border colours live in the presentation context:
    TEXT/OUTER_COLOUR 0x522DD, SECOND_COLOUR 0x522E1, THIRD_COLOUR
    0x522ED, INNER_COLOUR 0x522DB. */
 #define outer_border_color text_colour
-#define inner_border_color second_colour
-#define accent_border_color third_colour
-#define deep_border_color inner_colour
+#define inner_border_color inner_border_colour
+#define accent_border_color accent_border_colour
+#define deep_border_color deep_border_colour
 #else
 int outer_border_color;
 int inner_border_color;

@@ -23,7 +23,7 @@ struct removal_actor {
     void far *stats;                    /* +0x14: 28-byte stats block */
     void far *inventory;                /* +0x18: pack chain */
     void far *equipment_slots;          /* +0x1c: sixteen slot pointers */
-    int spare_words[2];                 /* +0x20: cleared on reuse; no reader found */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];                 /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;                   /* +0x24: banked turn credit */
     unsigned char variant;              /* +0x26: variant template index */
     unsigned char kind_index;           /* +0x27: creature-kind index */
@@ -37,7 +37,7 @@ struct removal_actor {
 
 /* Head of the creature chain at game state +0x13f (catalog section 11). */
 #define actor_list \
-    (*(struct removal_actor far * far *)(QMAJIK_GAME_DATA_BASE + 319U))
+    (*(struct removal_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
 extern int remove_actor_from_cell();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern void far *find_record_by_kind();
@@ -46,8 +46,8 @@ extern int detach_and_free_effect();
 extern int write_message_line(char far *message);
 extern int remove_creature_at();
 
-#ifdef QMAJIK_NATIVE_DATA_C0F48
-#define missing_owner_record ((char near *)&nd004 + 17365)
+#ifdef QMAJIK_BESTIARY_DATA_OWNER
+#define missing_owner_record ((char near *)&bestiary_data + 17365)
 #else
 static char missing_owner_record[] =
     "actor owner record missing during removal";
@@ -64,7 +64,7 @@ int remove_parley_actor(struct removal_actor far *actor)
     struct removal_actor far *scan;
     struct removal_record far *record;
 
-    if ((actor->state_flags & 0x80) != 0)
+    if ((actor->state_flags & QMAJIK_CREATURE_GONE) != 0)
         return 0;
 
     remove_actor_from_cell(actor);

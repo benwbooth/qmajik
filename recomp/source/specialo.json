@@ -17,17 +17,17 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
           "mz_relocation": true,
           "public_offset": 28,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 264,
-          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
           "mz_relocation": false,
           "public_offset": 35,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16556,
@@ -45,73 +45,73 @@
         },
         {
           "executable_value_le": 16558,
-          "meaning": "linker-selected reference to _nd003a",
+          "meaning": "linker-selected reference to _item_definition_data",
           "mz_relocation": true,
           "public_offset": 107,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16777,
-          "meaning": "linker-selected reference to _nd003a",
+          "meaning": "linker-selected reference to _item_definition_data",
           "mz_relocation": false,
           "public_offset": 114,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16775,
-          "meaning": "linker-selected reference to _nd003a",
+          "meaning": "linker-selected reference to _item_definition_data",
           "mz_relocation": false,
           "public_offset": 119,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16203,
-          "meaning": "linker-selected reference to _nd003a",
+          "meaning": "linker-selected reference to _item_definition_data",
           "mz_relocation": false,
           "public_offset": 144,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16558,
-          "meaning": "linker-selected reference to _nd003a",
+          "meaning": "linker-selected reference to _item_definition_data",
           "mz_relocation": true,
           "public_offset": 147,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16558,
-          "meaning": "linker-selected reference to _nd003a",
+          "meaning": "linker-selected reference to _item_definition_data",
           "mz_relocation": true,
           "public_offset": 173,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16777,
-          "meaning": "linker-selected reference to _nd003a",
+          "meaning": "linker-selected reference to _item_definition_data",
           "mz_relocation": false,
           "public_offset": 180,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16775,
-          "meaning": "linker-selected reference to _nd003a",
+          "meaning": "linker-selected reference to _item_definition_data",
           "mz_relocation": false,
           "public_offset": 185,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16214,
-          "meaning": "linker-selected reference to _nd003a",
+          "meaning": "linker-selected reference to _item_definition_data",
           "mz_relocation": false,
           "public_offset": 210,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16558,
-          "meaning": "linker-selected reference to _nd003a",
+          "meaning": "linker-selected reference to _item_definition_data",
           "mz_relocation": true,
           "public_offset": 213,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 1716,
@@ -218,17 +218,17 @@
         },
         {
           "executable_value_le": 16471,
-          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
           "mz_relocation": true,
           "public_offset": 479,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 315,
-          "meaning": "linker-selected reference to _c041k1_data_prefix",
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
           "mz_relocation": false,
           "public_offset": 486,
-          "target_name": "_c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 501752305,

@@ -1,93 +1,31 @@
+#include "itemgen.h"
 #include "gstate.h"
 /* Item-factory helpers recovered from MAJIK.EXE (factory block 0x0_D010).
-   The "actor" records this module builds are item records; their effect
+   This module builds item records; their effect
    chains carry the enchantments, properties and bonuses. */
 
-/* Pool record view in prepare_record field order (recomp/NAMING.md):
-   kind +0x08, handler +0x0a, flags +0x0c, tag +0x0e, strength +0x10,
-   magnitude +0x12. */
-struct actor_value_node {
-    struct actor_value_node far *next;
-    struct actor_value_node far *previous;
-    int kind;
-    int handler;
-    int flags;
-    int tag;
-    int strength;
-    int magnitude;
-};
-
 /* Item record under construction (recomp/NAMING.md item family). */
-struct actor_record {
-    struct actor_record far *next;
-    struct actor_record far *previous;
-    unsigned int level;         /* +0x08: the clamped level the factory fills */
-    unsigned char quality;      /* +0x0a: grade/10 + 2 plus a level roll */
-    unsigned char appearance;   /* +0x0b: copied from the descriptor */
-    unsigned char grade;        /* +0x0c: copied from the descriptor */
-    unsigned char row;          /* +0x0d */
-    unsigned char column;       /* +0x0e */
-    unsigned char variant;      /* +0x0f: variant within the kind's descriptor table */
-    unsigned int flags;         /* +0x10: 1 next fastened on, 8 flag-eight,
-                                   0x10 in-pile, 0x100/0x200 bonus families */
-    unsigned char kind;         /* +0x12: kind within the class table */
-    unsigned char item_class;   /* +0x13: which class table */
-    struct actor_value_node far *effects;       /* +0x14: the item's effect chain */
-};
-
 /* 33-byte variant descriptor (catalog 7). */
-struct actor_definition {
-    char far *name;             /* +0x00: display name */
-    int dice_count;             /* +0x04 */
-    int dice_faces;             /* +0x06 */
-    int dice_base;              /* +0x08: armour/bonus dice */
-    char undecoded[8];          /* +0x0a */
-    unsigned char rank;         /* +0x12: lowest level the variant appears at */
-    unsigned char grade;        /* +0x13 */
-    unsigned char appearance;   /* +0x14 */
-    unsigned int far *enchantments;     /* +0x15: paired enchantment indices, zero-ended */
-    unsigned int far *properties;       /* +0x19: property-index groups, zero-ended */
-    unsigned int categories;    /* +0x1d: 0x400 may be blessed */
-    unsigned int flags;         /* +0x1f: 0x200 armour dice, 0x400 withholds
-                                   flag-eight, 0x800 quantity dice */
-};
-
 /* Eleven-byte kind entry from a class table (catalog 7). */
-struct actor_variant_group {
-    unsigned char glyph;        /* +0x00: a zero glyph byte ends the kind table */
-    char name[4];               /* +0x01: far pointer to the kind's name */
-    struct actor_definition far *descriptors;   /* +0x05 */
-    int rank_flags;             /* +0x09: passed as the descriptor-count bound */
-};
-
 /* Ten-byte property entry (catalog 7, table at 0x4_1156): a template for
    the effect record a property attaches. */
-struct generation_template {
-    unsigned int kind;          /* +0x00: top bit 0x8000 = magnitude is the item's
-                                   level and the low bits index the master table */
-    unsigned int into_handler;  /* +0x02 */
-    int into_tag;               /* +0x04 */
-    int magnitude;              /* +0x06 */
-    unsigned int chain;         /* +0x08: next property in the chain, or zero */
-};
-
-#ifdef QMAJIK_NATIVE_DATA_C0D
-#define actor_category_groups ((struct actor_variant_group far * near *)((unsigned char near *)&nd003 + 16775))
-#define generation_templates (*(struct generation_template near (*)[1])((unsigned char near *)&nd003 + 1654))
+#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
+#define factory_class_tables ((qmajik_item_kind far * near *)((unsigned char near *)&item_factory_data_base + QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
+#define generation_templates (*(qmajik_generation_template near (*)[1])((unsigned char near *)&item_factory_data_base + QMAJIK_FACTORY_PROPERTY_TABLE_OFFSET))
 #else
-struct actor_variant_group far *actor_category_groups[1];
-struct generation_template generation_templates[1];
+qmajik_item_kind far *factory_class_tables[1];
+qmajik_generation_template generation_templates[1];
 #endif
 
 #ifndef QMAJIK_PARTYALL_TAIL_ONLY
 
 /* Attach one effect record to the item's chain, filling the header in
    prepare_record order (kind/strength/magnitude/tag/handler). */
-void attach_item_effect(struct actor_record far *item, int kind,
-                      int strength, int magnitude, int tag,
+void attach_item_effect(qmajik_item far *item, qmajik_effect_kind kind,
+                      int strength, int magnitude, qmajik_effect_tag tag,
                       int handler)
 {
-    struct actor_value_node far *record;
+    qmajik_factory_effect_record far *record;
 
     record = allocate_pool_record();
     record->kind = kind;
@@ -104,14 +42,14 @@ void attach_item_effect(struct actor_record far *item, int kind,
 }
 
 /* Kept because the original binary carries it; always returns zero. */
-int unused_actor_generation_helper(int unused)
+int no_op_item_factory_callback(int callback_context)
 {
     return 0;
 }
 
 /* Count the leading descriptors whose rank is within the level, bounded
    by the kind entry's own limit. */
-int count_entries_within_rank(struct actor_definition far *descriptors,
+int count_entries_within_rank(qmajik_item_variant far *descriptors,
                             int level, int maximum)
 {
     int count;
@@ -124,21 +62,21 @@ int count_entries_within_rank(struct actor_definition far *descriptors,
 }
 
 /* Count the index pairs in the descriptor's zero-ended enchantment list. */
-int count_paired_entries(struct actor_definition far *descriptor,
-                            int unused_level)
+int count_paired_entries(qmajik_item_variant far *descriptor,
+                         int generation_level)
 {
-    int far *value;
+    int far *list_cursor;
     int count;
 
     if (descriptor->enchantments == 0)
         return 0;
-    value = descriptor->enchantments;
+    list_cursor = descriptor->enchantments;
     count = 0;
-    while (*value != 0) {
-        ++value;
+    while (*list_cursor != 0) {
+        ++list_cursor;
         ++count;
-        if (*value == 0)
-            ++value;
+        if (*list_cursor == 0)
+            ++list_cursor;
     }
     return count;
 }
@@ -147,9 +85,9 @@ int count_paired_entries(struct actor_definition far *descriptor,
 int count_table_entries(int category)
 {
     int count;
-    struct actor_variant_group far *entry;
+    qmajik_item_kind far *entry;
 
-    entry = actor_category_groups[category];
+    entry = factory_class_tables[category];
     count = 0;
     while (entry->glyph != 0) {
         ++entry;
@@ -160,55 +98,55 @@ int count_table_entries(int category)
 
 /* Count the property groups whose first property's magnitude is within
    the level; each group is a zero-ended run of property indices. */
-int count_groups_within_rank(struct actor_definition far *descriptor,
+int count_groups_within_rank(qmajik_item_variant far *descriptor,
                        int maximum_level)
 {
-    int far *value;
-    struct generation_template far *property;
+    int far *list_cursor;
+    qmajik_generation_template far *property;
     int count;
 
     if (descriptor->properties == 0)
         return 0;
-    value = descriptor->properties;
-    if (*value == 0)
+    list_cursor = descriptor->properties;
+    if (*list_cursor == 0)
         return 0;
     count = 0;
-    while (*value != 0) {
-        property = generation_templates + *value;
+    while (*list_cursor != 0) {
+        property = generation_templates + *list_cursor;
         if (property->magnitude > maximum_level)
             break;
         ++count;
-        while (*value != 0)
-            ++value;
-        ++value;
+        while (*list_cursor != 0)
+            ++list_cursor;
+        ++list_cursor;
     }
     return count;
 }
 
 /* Return the word offset of the wanted property group within the
    descriptor's property list. */
-int position_of_group(struct actor_definition far *descriptor,
+int position_of_group(qmajik_item_variant far *descriptor,
                        int wanted_group)
 {
-    int far *value;
+    int far *list_cursor;
     int offset;
     int group;
 
     if (descriptor->properties != 0) {
-        value = descriptor->properties;
-        if (*value != 0) {
+        list_cursor = descriptor->properties;
+        if (*list_cursor != 0) {
             offset = 0;
             group = 1;
-            while (*value != 0) {
+            while (*list_cursor != 0) {
                 if (group == wanted_group)
                     return offset;
-                while (*value != 0) {
+                while (*list_cursor != 0) {
                     ++offset;
-                    ++value;
+                    ++list_cursor;
                 }
                 ++offset;
                 ++group;
-                ++value;
+                ++list_cursor;
             }
         }
     }
@@ -219,54 +157,16 @@ int position_of_group(struct actor_definition far *descriptor,
 
 /* Randomized item stocking and pile construction from MAJIK.EXE. */
 
-struct population_record;
-struct actor_record;
-
-/* Item record view (same layout as actor_record above). */
-struct population_actor {
-    struct population_actor far *next;
-    struct population_actor far *previous;
-    unsigned int level;         /* +0x08 */
-    unsigned char quality;      /* +0x0a */
-    unsigned char appearance;   /* +0x0b */
-    unsigned char grade;        /* +0x0c */
-    unsigned char row;          /* +0x0d */
-    unsigned char column;       /* +0x0e */
-    unsigned char variant;      /* +0x0f */
-    unsigned int flags;         /* +0x10: 0x10 marks a pile member */
-    unsigned char kind;         /* +0x12 */
-    unsigned char item_class;   /* +0x13 */
-    struct population_record far *effects;      /* +0x14 */
-};
-
-/* 33-byte variant descriptor; only the flag word is read. */
-struct population_definition {
-    char name_dice_and_pointers[0x1f];
-    unsigned int flags;         /* +0x1f: 0x8000 lets the item anchor a pile */
-};
-
-/* Eleven-byte kind entry from a class table. */
-struct population_group {
-    unsigned char glyph;
-    char name[4];
-    struct population_definition far *descriptors;      /* +0x05 */
-    int rank_flags;             /* +0x09 */
-};
-
-struct population_record {
-    char bytes[1];
-};
-
-#ifdef QMAJIK_NATIVE_DATA_C0D
-#define population_groups ((struct population_group far * near *)((unsigned char near *)&nd003 + 16775))
+#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
+#define population_class_tables ((qmajik_item_kind far * near *)((unsigned char near *)&item_factory_data_base + QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
 #else
-struct population_group far *population_groups[1];
+qmajik_item_kind far *population_class_tables[1];
 #endif
 #define current_generation_level \
-    (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
+    (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
 extern int count_table_entries(int category);
-extern struct actor_record far *manufacture_item(
+extern qmajik_item far *manufacture_item(
     int item_class, int kind, int variant_index, int level,
     int enchantment_index, int property_group);
 
@@ -279,120 +179,136 @@ extern struct actor_record far *manufacture_item(
    (kind 0x55, tag 0x413, glyph 0xfa or rarely 0xdb); pile-anchoring
    descriptors (flag 0x8000) start a pile of d4 + level/5 - 1 buried
    (flag 0x10) followers fastened behind the anchor. */
-int populate_generated_actors(int level)
+int populate_generated_items(int level)
 {
     int attempts;
     int kind;
     int pile_remaining;
     int threshold;
-    struct population_actor far *current;
-    struct population_actor far *anchor;
-    struct population_definition far *descriptor;
-    struct population_group far *kind_entry;
+    qmajik_item far *item;
+    qmajik_item far *pile_anchor;
+    qmajik_item_variant far *descriptor;
+    qmajik_item_kind far *kind_entry;
     unsigned long record;
     register int item_class;
-    register int value;
+    register int stock_choice;
 
-    anchor = 0;
+    pile_anchor = 0;
     pile_remaining = 0;
 
-    if (current_generation_level < 5)
-        threshold = 15;
-    else if (current_generation_level < 15)
-        threshold = 30;
-    else if (current_generation_level < 30)
-        threshold = 50;
+    if (current_generation_level < QMAJIK_STOCK_FIRST_DEPTH_BAND)
+        threshold = QMAJIK_STOCK_FIRST_COMMON_CHANCE;
+    else if (current_generation_level < QMAJIK_STOCK_SECOND_DEPTH_BAND)
+        threshold = QMAJIK_STOCK_SECOND_COMMON_CHANCE;
+    else if (current_generation_level < QMAJIK_STOCK_THIRD_DEPTH_BAND)
+        threshold = QMAJIK_STOCK_THIRD_COMMON_CHANCE;
     else
-        threshold = 75;
+        threshold = QMAJIK_STOCK_DEEPEST_COMMON_CHANCE;
 
-    for (attempts = 0; attempts < level * 8 + 10; ++attempts) {
-        if (attempts > 40)
+    for (attempts = 0;
+         attempts < level * QMAJIK_STOCK_ITEMS_PER_LEVEL +
+                    QMAJIK_STOCK_BASE_ITEMS;
+         ++attempts) {
+        if (attempts > QMAJIK_STOCK_MAXIMUM_ITEMS)
             return 0;
 
-        if (random_below(100) < threshold) {
-            if (random_below(100) < 75)
-                item_class = 1;
-            else if (random_below(100) < 51)
-                item_class = 2;
+        if (random_below(QMAJIK_PERCENT_ROLL_FACES) < threshold) {
+            if (random_below(QMAJIK_PERCENT_ROLL_FACES) <
+                    QMAJIK_STOCK_PRIMARY_CLASS_CHANCE)
+                item_class = QMAJIK_STOCK_PRIMARY_ITEM_CLASS;
+            else if (random_below(QMAJIK_PERCENT_ROLL_FACES) <
+                     QMAJIK_STOCK_SECONDARY_CLASS_CHANCE)
+                item_class = QMAJIK_STOCK_SECONDARY_ITEM_CLASS;
             else
-                item_class = 3;
+                item_class = QMAJIK_STOCK_TERTIARY_ITEM_CLASS;
         } else {
-            value = random_below(6) + 2;
-            if (value == 3)
-                item_class = 1;
+            stock_choice = random_below(QMAJIK_STOCK_ALTERNATE_CLASS_ROLL_FACES) +
+                QMAJIK_STOCK_ALTERNATE_CLASS_BASE;
+            if (stock_choice == QMAJIK_STOCK_ALTERNATE_PRIMARY_RESULT)
+                item_class = QMAJIK_STOCK_PRIMARY_ITEM_CLASS;
             else
-                item_class = value;
+                item_class = stock_choice;
         }
 
         kind = random_below(count_table_entries(item_class)) - 1;
-        if (current_generation_level < 6 &&
-            random_below(50) < 3) {
-            item_class = 4;
-            kind = 13;
-        } else if (current_generation_level < 6 &&
-                   random_below(50) < 3) {
-            item_class = 1;
-            kind = 18;
+        if (current_generation_level < QMAJIK_STOCK_SPECIAL_LEVEL_LIMIT &&
+            random_below(QMAJIK_STOCK_SPECIAL_ROLL_FACES) <
+                QMAJIK_STOCK_SPECIAL_ROLL_UNDER) {
+            item_class = QMAJIK_STOCK_EARLY_SPECIAL_ITEM_CLASS;
+            kind = QMAJIK_STOCK_EARLY_SPECIAL_KIND;
+        } else if (current_generation_level <
+                       QMAJIK_STOCK_SPECIAL_LEVEL_LIMIT &&
+                   random_below(QMAJIK_STOCK_SPECIAL_ROLL_FACES) <
+                       QMAJIK_STOCK_SPECIAL_ROLL_UNDER) {
+            item_class = QMAJIK_STOCK_PRIMARY_ITEM_CLASS;
+            kind = QMAJIK_STOCK_EARLY_PRIMARY_KIND;
         }
 
-        current = manufacture_item(
-            item_class, kind, -1,
-            random_below(8) + (level * 3) / 5 - 4,
-            -1, -1);
+        item = manufacture_item(
+            item_class, kind, QMAJIK_RANDOM_CHOICE,
+            random_below(QMAJIK_STOCK_ITEM_LEVEL_ROLL_FACES) +
+                (level * QMAJIK_STOCK_ITEM_LEVEL_MULTIPLIER) /
+                    QMAJIK_STOCK_ITEM_LEVEL_DIVISOR -
+                QMAJIK_STOCK_ITEM_LEVEL_ADJUSTMENT,
+            QMAJIK_RANDOM_CHOICE, QMAJIK_RANDOM_CHOICE);
 
-        if (current == 0) {
+        if (item == 0) {
             --attempts;
             goto next_attempt;
         }
 
-        if (anchor == 0)
-            goto first_actor;
+        if (pile_anchor == 0)
+            goto first_item;
 
-        kind_entry = population_groups[current->item_class] + current->kind;
-        descriptor = kind_entry->descriptors + current->variant;
-        if (current->appearance >= anchor->appearance)
-            goto place_actor;
-        if ((descriptor->flags & 0x8000) != 0)
-            goto place_actor;
-        if (item_class == 8)
-            goto place_actor;
+        kind_entry = population_class_tables[item->item_class] + item->kind;
+        descriptor = kind_entry->variants + item->variant;
+        if (item->appearance >= pile_anchor->appearance)
+            goto place_item;
+        if ((descriptor->flags & QMAJIK_DESCRIPTOR_ANCHORS_PILE) != 0)
+            goto place_item;
+        if (item_class == QMAJIK_STOCK_NEVER_BURY_ITEM_CLASS)
+            goto place_item;
 
-        /* bury the item in the anchor's pile */
+        /* bury the item in the pile_anchor's pile */
         --pile_remaining;
-        current->row = anchor->row;
-        current->column = anchor->column;
-        current->previous = anchor;
-        current->next = anchor->next;
-        current->flags |= 0x10;
-        if (current->next != 0)
-            current->next->previous = current;
-        anchor->next = current;
+        item->row = pile_anchor->row;
+        item->column = pile_anchor->column;
+        item->previous = pile_anchor;
+        item->next = pile_anchor->next;
+        item->flags |= QMAJIK_ITEM_IN_PILE;
+        if (item->next != 0)
+            item->next->previous = item;
+        pile_anchor->next = item;
         if (pile_remaining != 0)
-            goto check_leader;
-        anchor = 0;
+            goto check_pile_anchor;
+        pile_anchor = 0;
         goto next_attempt;
 
-first_actor:
-        if (random_below(100) < current_generation_level) {
-            if (random_below(20) < 11)
-                value = 0xfa;
+first_item:
+        if (random_below(QMAJIK_PERCENT_ROLL_FACES) <
+                current_generation_level) {
+            if (random_below(QMAJIK_STOCK_CONCEAL_ROLL_FACES) <
+                    QMAJIK_STOCK_CONCEAL_RUBBLE_UNDER)
+                stock_choice = QMAJIK_RUBBLE_GLYPH;
             else
-                value = 0xdb;
-            record = make_record(0x55, 0, value, 0x413, 0);
-            insert_node_after(current->effects, record);
+                stock_choice = QMAJIK_WALL_GLYPH;
+            record = make_record(QMAJIK_EFFECT_CONCEALED_ITEM, 0, stock_choice,
+                                 QMAJIK_TAG_CONCEALED_ITEM, 0);
+            insert_node_after(item->effects, record);
         }
 
-place_actor:
-        place_on_map(0, 0, current);
+place_item:
+        place_on_map(0, 0, item);
 
-check_leader:
-        if (anchor == 0) {
-            kind_entry = population_groups[current->item_class] + current->kind;
-            descriptor = kind_entry->descriptors + current->variant;
-            if ((descriptor->flags & 0x8000) != 0) {
-                pile_remaining = random_below(4) + level / 5 - 1;
+check_pile_anchor:
+        if (pile_anchor == 0) {
+            kind_entry = population_class_tables[item->item_class] + item->kind;
+            descriptor = kind_entry->variants + item->variant;
+            if ((descriptor->flags & QMAJIK_DESCRIPTOR_ANCHORS_PILE) != 0) {
+                pile_remaining = random_below(QMAJIK_STOCK_PILE_ROLL_FACES) +
+                    level / QMAJIK_STOCK_PILE_LEVEL_DIVISOR - 1;
                 if (pile_remaining != 0)
-                    anchor = current;
+                    pile_anchor = item;
             }
         }
 
@@ -414,16 +330,19 @@ int drop_hoard(int level, int count, int row, int column)
     register int item_class;
     register int index;
 
-    if (count > 8)
-        count = 1;
+    if (count > QMAJIK_HOARD_COLLAPSE_OVER)
+        count = QMAJIK_HOARD_COLLAPSED_COUNT;
 
     for (index = 0; index < count; index++) {
         do {
-            item_class = random_below(8) - 1;
-        } while (item_class > 4 && item_class != 7);
+            item_class = random_below(QMAJIK_HOARD_CLASS_ROLL_FACES) - 1;
+        } while (item_class > QMAJIK_HOARD_COMMON_CLASS_MAXIMUM &&
+                 item_class != QMAJIK_HOARD_COIN_CLASS);
 
         kind = random_below(count_table_entries(item_class)) - 1;
-        item = manufacture_item(item_class, kind, -1, level, -1, -1);
+        item = manufacture_item(item_class, kind, QMAJIK_RANDOM_CHOICE, level,
+                                QMAJIK_RANDOM_CHOICE,
+                                QMAJIK_RANDOM_CHOICE);
         if (item == 0)
             index--;
         else
@@ -438,65 +357,31 @@ int drop_hoard(int level, int count, int row, int column)
 
 
 
-/* Master variant table entry (stride 33, table at 0x4_CA50). */
-struct generation_definition {
-    char undecoded_a[2];
-    unsigned char generation_level;     /* +0x02: level band the entry belongs to */
-    char undecoded_b[8];
-    int strength;               /* +0x0b: copied into the record's strength word */
-    int handler;                /* +0x0d: the variant's handler number */
-    char undecoded_c[18];
-};
-
-
-/* Sixteen-byte enchantment entry (catalog 7, factory data +0x0a). */
-struct item_definition {
-    int magnitude;              /* +0x00: stored as the effect's magnitude */
-    char undecoded[6];
-    int dice_count;             /* +0x08 */
-    int dice_faces;             /* +0x0a */
-    int dice_base;              /* +0x0c: the quality bonus dice */
-    char undecoded_tail[2];
-};
-
-
-/* Effect record view; only the magnitude is touched (curse inversion). */
-struct actor_effect {
-    char record_head[0x12];
-    unsigned int magnitude;     /* +0x12 */
-};
-
-/* Effect record view; bit 1 of the flag word chains properties onward. */
-struct generation_record {
-    struct generation_record far *next;
-    struct generation_record far *previous;
-    char kind_and_handler[4];   /* +0x08 kind, +0x0a handler */
-    unsigned int flags;         /* +0x0c */
-};
-
 extern unsigned char master_variant_table_end;
 #define generation_definitions \
-    ((struct generation_definition far *)(&master_variant_table_end - 4257U))
-#ifdef QMAJIK_NATIVE_DATA_C0D
-#define generation_item_definitions (*(struct item_definition near (*)[1])((unsigned char near *)&nd003 + 10))
+    ((qmajik_generation_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
+#define generation_item_definitions (*(qmajik_enchantment_definition near (*)[1])((unsigned char near *)&item_factory_data_base + QMAJIK_FACTORY_ENCHANTMENT_TABLE_OFFSET))
 #else
-struct item_definition generation_item_definitions[1];
+qmajik_enchantment_definition generation_item_definitions[1];
 #endif
 
 extern int count_table_entries(int item_class);
-extern int count_entries_within_rank(struct actor_definition far *descriptors,
+extern int count_entries_within_rank(qmajik_item_variant far *descriptors,
                                    int level, int count);
-extern int count_paired_entries(struct actor_definition far *descriptor,
+extern int count_paired_entries(qmajik_item_variant far *descriptor,
                                    int level);
-extern int count_groups_within_rank(struct actor_definition far *descriptor,
+extern int count_groups_within_rank(qmajik_item_variant far *descriptor,
                               int level);
-extern int position_of_group(struct actor_definition far *descriptor,
+extern int position_of_group(qmajik_item_variant far *descriptor,
                               int choice);
-extern void attach_item_effect(struct actor_record far *item, int kind,
-                             int strength, int magnitude, int tag,
+extern void attach_item_effect(qmajik_item far *item,
+                             qmajik_effect_kind kind,
+                             int strength, int magnitude,
+                             qmajik_effect_tag tag,
                              int handler);
-extern int attach_generation_record(struct generation_record far * far *records,
-                                    struct generation_record far *record,
+extern int attach_generation_record(qmajik_generation_record far * far *records,
+                                    qmajik_generation_record far *record,
                                     unsigned int mode);
 
 #ifndef QMAJIK_PARTYALL_TAIL_ONLY
@@ -512,145 +397,170 @@ extern int attach_generation_record(struct generation_record far * far *records,
    bonuses (kinds 0x99/0x9a, tags 0x408/0x409), and finally a property
    group whose templates attach chained effect records; a kind-0x80
    inversion mark turns the bonuses negative (cursed). */
-struct actor_record far *manufacture_item(
+qmajik_item far *manufacture_item(
     int item_class, int kind, int variant_index, int level,
     int enchantment_index, int property_group)
 {
-    struct actor_definition far *descriptor;
-    struct actor_definition far *descriptors;
-    struct actor_record far *current;
-    struct actor_record far *root;
-    struct item_definition far *enchantment;
-    struct generation_template far *property;
-    struct actor_effect far *effect;
-    struct actor_variant_group far *kind_table;
+    qmajik_item_variant far *descriptor;
+    qmajik_item_variant far *descriptors;
+    qmajik_item far *item;
+    qmajik_item far *item_chain;
+    qmajik_enchantment_definition far *enchantment;
+    qmajik_generation_template far *property;
+    qmajik_effect_magnitude_view far *effect;
+    qmajik_item_kind far *kind_table;
     unsigned int far *choice;
     unsigned int far *list;
     int flagged;
-    int parameter;
-    register int value;
-    register int actor_level;
+    int descriptor_limit;
+    register int factory_amount;
+    register int item_level;
 
-    actor_level = level;
-    actor_level = actor_level > 30 ? 30 : actor_level;
-    actor_level = actor_level < 1 ? 1 : actor_level;
+    item_level = level;
+    item_level = item_level > QMAJIK_FACTORY_MAXIMUM_LEVEL
+        ? QMAJIK_FACTORY_MAXIMUM_LEVEL : item_level;
+    item_level = item_level < QMAJIK_FACTORY_MINIMUM_LEVEL
+        ? QMAJIK_FACTORY_MINIMUM_LEVEL : item_level;
 
-    kind_table = actor_category_groups[item_class];
-    if (kind == -1)
+    kind_table = factory_class_tables[item_class];
+    if (kind == QMAJIK_RANDOM_CHOICE)
         kind = random_below(count_table_entries(item_class)) - 1;
 
-    descriptors = kind_table[kind].descriptors;
+    descriptors = kind_table[kind].variants;
     if (variant_index < 0) {
-        parameter = kind_table[kind].rank_flags;
-        value = count_entries_within_rank(descriptors, actor_level,
-                                        parameter);
-        if (value < 1)
+        descriptor_limit = kind_table[kind].rank_flags;
+        factory_amount = count_entries_within_rank(descriptors, item_level,
+                                        descriptor_limit);
+        if (factory_amount < 1)
             return 0;
-        variant_index = random_below(value) - 1;
+        variant_index = random_below(factory_amount) - 1;
     }
 
     descriptor = descriptors + variant_index;
-    root = 0;
+    item_chain = 0;
 
     while (descriptor != 0) {
-        current = allocate_item_record();
-        if (root == 0) {
-            root = current;
+        item = allocate_item_record();
+        if (item_chain == 0) {
+            item_chain = item;
         } else {
-            root->flags |= 1;
-            current->previous = root;
-            current->next = root->next;
-            if (current->next != 0) {
-                current->flags |= 1;
-                current->next->previous = current;
+            item_chain->flags |= QMAJIK_ITEM_CHAINED;
+            item->previous = item_chain;
+            item->next = item_chain->next;
+            if (item->next != 0) {
+                item->flags |= QMAJIK_ITEM_CHAINED;
+                item->next->previous = item;
             }
-            root->next = current;
+            item_chain->next = item;
         }
 
-        current->level = actor_level;
-        current->appearance = descriptor->appearance;
-        current->grade = descriptor->grade;
-        current->variant = (unsigned char)variant_index;
-        current->item_class = (unsigned char)item_class;
-        current->kind = (unsigned char)kind;
+        item->level = item_level;
+        item->appearance = descriptor->appearance;
+        item->grade = descriptor->grade;
+        item->variant = (unsigned char)variant_index;
+        item->item_class = (unsigned char)item_class;
+        item->kind = (unsigned char)kind;
 
-        if ((descriptor->flags & 0x200) != 0) {
-            flagged = roll_dice_total(descriptor->dice_base,
-                                       descriptor->dice_count,
-                                       descriptor->dice_faces);
-            attach_item_effect(current, 0x40a, 0, flagged, 0x40a, 0);
+        if ((descriptor->flags & QMAJIK_DESCRIPTOR_HAS_ARMOUR_DICE) != 0) {
+            flagged = roll_dice_total(descriptor->primary_dice_base,
+                                       descriptor->primary_dice_count,
+                                       descriptor->primary_dice_faces);
+            attach_item_effect(item, QMAJIK_EFFECT_ARMOUR, 0, flagged,
+                               QMAJIK_TAG_ARMOUR_OR_POWER, 0);
         }
 
         if (enchantment_index < 0) {
-            value = count_paired_entries(descriptor, actor_level);
-            enchantment_index = value != 0
-                ? (random_below(value) - 1) * 2
+            factory_amount = count_paired_entries(descriptor, item_level);
+            enchantment_index = factory_amount != 0
+                ? (random_below(factory_amount) - 1) *
+                    QMAJIK_FACTORY_ENCHANTMENT_PAIR_WORDS
                 : 0;
         }
 
         if (descriptor->grade != 0)
-            current->quality = descriptor->grade / 10 + 2;
+            item->quality = descriptor->grade /
+                QMAJIK_FACTORY_GRADE_PER_QUALITY +
+                QMAJIK_FACTORY_QUALITY_BASE;
         else
-            current->quality = 10;
-        current->quality += random_below(current->level);
+            item->quality = QMAJIK_FACTORY_PLAIN_QUALITY;
+        item->quality += random_below(item->level);
 
         if (descriptor->enchantments != 0) {
             choice = descriptor->enchantments;
             choice = choice + enchantment_index;
             enchantment = generation_item_definitions + *choice;
-            current->quality += roll_dice_total(enchantment->dice_base,
+            item->quality += roll_dice_total(enchantment->dice_base,
                                                  enchantment->dice_count,
                                                  enchantment->dice_faces);
-            attach_item_effect(current, 4, 0, enchantment->magnitude, 0, 0);
+            attach_item_effect(item, QMAJIK_EFFECT_ENCHANTMENT, 0,
+                               enchantment->magnitude, 0, 0);
         }
 
-        if ((descriptor->flags & 0x800) != 0) {
+        if ((descriptor->flags & QMAJIK_DESCRIPTOR_HAS_QUANTITY_DICE) != 0) {
             flagged = roll_dice_total(0,
-                                       descriptor->flags & 0xff,
-                                       4);
-            attach_item_effect(current, 10, 0, flagged, 0, 0);
+                descriptor->flags & QMAJIK_FACTORY_QUANTITY_DICE_MASK,
+                QMAJIK_FACTORY_QUANTITY_ROLL_FACES);
+            attach_item_effect(item, QMAJIK_EFFECT_QUANTITY, 0, flagged,
+                               0, 0);
         }
 
-        if ((descriptor->flags & 0x400) == 0)
-            current->flags |= 8;
+        if ((descriptor->flags &
+                QMAJIK_DESCRIPTOR_WITHHOLDS_APPRAISAL) == 0)
+            item->flags |= QMAJIK_ITEM_APPRAISED;
 
-        if (item_class < 4 || item_class > 6) {
-            if ((descriptor->flags & 0x200) != 0 &&
-                random_below(20) < 14) {
-                current->flags |= 0x200;
-                if (actor_level < 3)
-                    value = 0;
+        if (item_class < QMAJIK_FACTORY_EXCLUDED_CLASS_LOW ||
+            item_class > QMAJIK_FACTORY_EXCLUDED_CLASS_HIGH) {
+            if ((descriptor->flags &
+                    QMAJIK_DESCRIPTOR_HAS_ARMOUR_DICE) != 0 &&
+                random_below(QMAJIK_FACTORY_BONUS_ROLL_FACES) <
+                    QMAJIK_FACTORY_BONUS_ROLL_UNDER) {
+                item->flags |= QMAJIK_ITEM_CURSED;
+                if (item_level < QMAJIK_FACTORY_BONUS_MINIMUM_LEVEL)
+                    factory_amount = 0;
                 else
-                    value = random_below(actor_level / 4);
-                attach_item_effect(current, 0x9b, 0, value, 0x40a, 0);
-                if (random_below(20) < 11)
+                    factory_amount = random_below(
+                        item_level / QMAJIK_FACTORY_POWER_LEVEL_DIVISOR);
+                attach_item_effect(item, QMAJIK_EFFECT_POWER_BONUS, 0,
+                                   factory_amount, QMAJIK_TAG_ARMOUR_OR_POWER, 0);
+                if (random_below(QMAJIK_FACTORY_BONUS_ROLL_FACES) <
+                        QMAJIK_FACTORY_CHAIN_STOPS_UNDER)
                     break;
             }
 
-            if ((descriptor->categories & 0x400) != 0 &&
-                random_below(20) < 14) {
-                current->flags |= 0x100;
-                if (actor_level < 3)
-                    value = 0;
+            if ((descriptor->categories &
+                    QMAJIK_DESCRIPTOR_MAY_BE_BLESSED) != 0 &&
+                random_below(QMAJIK_FACTORY_BONUS_ROLL_FACES) <
+                    QMAJIK_FACTORY_BONUS_ROLL_UNDER) {
+                item->flags |= QMAJIK_ITEM_BLESSED;
+                if (item_level < QMAJIK_FACTORY_BONUS_MINIMUM_LEVEL)
+                    factory_amount = 0;
                 else
-                    value = (random_below(3) + actor_level / 3) * 2;
-                attach_item_effect(current, 0x99, 0, value, 0x408, 0);
+                    factory_amount = (random_below(
+                                 QMAJIK_FACTORY_BLESSED_ROLL_FACES) +
+                             item_level /
+                                 QMAJIK_FACTORY_BLESSED_LEVEL_DIVISOR) *
+                        QMAJIK_FACTORY_TO_HIT_MULTIPLIER;
+                attach_item_effect(item, QMAJIK_EFFECT_TO_HIT_BONUS, 0,
+                                   factory_amount, QMAJIK_TAG_TO_HIT_BONUS, 0);
 
-                if (actor_level < 3)
-                    value = 0;
+                if (item_level < QMAJIK_FACTORY_BONUS_MINIMUM_LEVEL)
+                    factory_amount = 0;
                 else
-                    value = random_below(actor_level / 3);
-                attach_item_effect(current, 0x9a, 0, value, 0x409, 0);
-                if (random_below(20) < 11)
+                    factory_amount = random_below(
+                        item_level / QMAJIK_FACTORY_BLESSED_LEVEL_DIVISOR);
+                attach_item_effect(item, QMAJIK_EFFECT_DAMAGE_BONUS, 0,
+                                   factory_amount, QMAJIK_TAG_DAMAGE_BONUS, 0);
+                if (random_below(QMAJIK_FACTORY_BONUS_ROLL_FACES) <
+                        QMAJIK_FACTORY_CHAIN_STOPS_UNDER)
                     break;
             }
 
             if (property_group < 0) {
-                value = count_groups_within_rank(descriptor, actor_level);
-                if (value == 0)
+                factory_amount = count_groups_within_rank(descriptor, item_level);
+                if (factory_amount == 0)
                     break;
-                value = random_below(value);
-                property_group = position_of_group(descriptor, value);
+                factory_amount = random_below(factory_amount);
+                property_group = position_of_group(descriptor, factory_amount);
             }
 
             list = descriptor->properties;
@@ -658,23 +568,25 @@ struct actor_record far *manufacture_item(
             while (*list != 0) {
                 property = generation_templates + *list;
                 while (property != 0) {
-                    flagged = property->kind & 0x8000;
-                    effect = (struct actor_effect far *)make_record(
+                    flagged = property->kind & QMAJIK_MASTER_VARIANT_MARK;
+                    effect = (qmajik_effect_magnitude_view far *)make_record(
                         property->kind,
                         flagged ? generation_definitions[
-                            property->kind & 0x7fff].strength : 0,
-                        flagged ? actor_level : property->magnitude,
+                            property->kind &
+                                QMAJIK_MASTER_VARIANT_INDEX_MASK].strength : 0,
+                        flagged ? item_level : property->magnitude,
                         property->into_tag,
                         property->into_handler);
                     if (property->chain != 0) {
                         attach_generation_record(
-                            (struct generation_record far * far *)&current->effects,
-                            (struct generation_record far *)effect, 1);
+                            (qmajik_generation_record far * far *)&item->effects,
+                            (qmajik_generation_record far *)effect,
+                            QMAJIK_RECORD_RUN_CONTINUES);
                         property = generation_templates + property->chain;
                     } else {
                         attach_generation_record(
-                            (struct generation_record far * far *)&current->effects,
-                            (struct generation_record far *)effect, 0);
+                            (qmajik_generation_record far * far *)&item->effects,
+                            (qmajik_generation_record far *)effect, 0);
                         property = 0;
                     }
                 }
@@ -686,46 +598,35 @@ struct actor_record far *manufacture_item(
     }
 
     /* a kind-0x80 inversion mark makes the attached bonuses negative */
-    if ((current->flags & 0x200) != 0) {
-        if (find_record_by_kind(current->effects, 0x80) == 0)
+    if ((item->flags & QMAJIK_ITEM_CURSED) != 0) {
+        if (find_record_by_kind(item->effects,
+                                QMAJIK_EFFECT_CURSE_INVERSION) == 0)
             goto finished;
-        effect = find_record_by_kind(current->effects, 0x9b);
+        effect = find_record_by_kind(item->effects,
+                                     QMAJIK_EFFECT_POWER_BONUS);
     } else {
-        if ((current->flags & 0x100) == 0)
+        if ((item->flags & QMAJIK_ITEM_BLESSED) == 0)
             goto finished;
-        if (find_record_by_kind(current->effects, 0x80) == 0)
+        if (find_record_by_kind(item->effects,
+                                QMAJIK_EFFECT_CURSE_INVERSION) == 0)
             goto finished;
-        effect = find_record_by_kind(current->effects, 0x99);
+        effect = find_record_by_kind(item->effects,
+                                     QMAJIK_EFFECT_TO_HIT_BONUS);
         if (effect != 0)
             effect->magnitude *= -1;
-        effect = find_record_by_kind(current->effects, 0x9a);
+        effect = find_record_by_kind(item->effects,
+                                     QMAJIK_EFFECT_DAMAGE_BONUS);
     }
     if (effect != 0)
         effect->magnitude *= -1;
 
 finished:
-    return root;
+    return item_chain;
 }
 
 #endif
 
 /* Item record view for the spellbook builder. */
-struct generated_actor {
-    struct generated_actor far *next;
-    struct generated_actor far *previous;
-    unsigned int level;         /* +0x08 */
-    unsigned char quality;      /* +0x0a */
-    unsigned char appearance;   /* +0x0b */
-    unsigned char grade;        /* +0x0c */
-    unsigned char row;          /* +0x0d */
-    unsigned char column;       /* +0x0e */
-    unsigned char variant;      /* +0x0f */
-    unsigned int flags;         /* +0x10 */
-    unsigned char kind;         /* +0x12 */
-    unsigned char item_class;   /* +0x13 */
-    void far *effects;          /* +0x14 */
-};
-
 extern int divine_spells[];
 extern int arcane_spells[];
 #define generation_list_one ((int far *)divine_spells)
@@ -735,11 +636,11 @@ extern int arcane_spells[];
 
 /* Append a record to the tail of the item's effect chain; mode bit 1
    marks the record as chained to the one that follows. */
-int attach_generation_record(struct generation_record far * far *head,
-                             struct generation_record far *record,
+int attach_generation_record(qmajik_generation_record far * far *head,
+                             qmajik_generation_record far *record,
                              unsigned int flags)
 {
-    struct generation_record far *cursor;
+    qmajik_generation_record far *cursor;
 
     cursor = *head;
     record->flags |= flags;
@@ -756,40 +657,20 @@ int attach_generation_record(struct generation_record far * far *head,
 
 #endif
 
-/* Eleven-byte kind entry; the win check compares entries by address only. */
-struct item_variant {
-    char bytes[11];
-};
-
-/* Item record view: descriptor coordinates plus the fastening flag. */
-struct chained_record {
-    struct chained_record far *next;
-    char previous_and_level[6]; /* +0x04 previous link, +0x08 level */
-    unsigned char quality;      /* +0x0a */
-    unsigned char appearance;   /* +0x0b */
-    unsigned char grade;        /* +0x0c */
-    unsigned char row;          /* +0x0d */
-    unsigned char column;       /* +0x0e */
-    unsigned char variant;      /* +0x0f */
-    unsigned int flags;         /* +0x10: bit 1 fastens the next item on */
-    unsigned char kind;         /* +0x12 */
-    unsigned char item_class;   /* +0x13 */
-};
-
-#ifdef QMAJIK_NATIVE_DATA_C0D
-#define variant_groups ((struct item_variant far * near *)((unsigned char near *)&nd003 + 16775))
-#define first_chain_variant (*(struct item_variant near *)((unsigned char near *)&nd003 + 15917))
-#define following_chain_variant (*(struct item_variant near *)((unsigned char near *)&nd003 + 16720))
+#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
+#define gem_class_tables ((qmajik_item_kind far * near *)((unsigned char near *)&item_factory_data_base + QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
+#define gem_chain_anchor_kind (*(qmajik_item_kind near *)((unsigned char near *)&item_factory_data_base + QMAJIK_GEM_CHAIN_ANCHOR_OFFSET))
+#define gem_chain_follower_kind (*(qmajik_item_kind near *)((unsigned char near *)&item_factory_data_base + QMAJIK_GEM_CHAIN_FOLLOWER_OFFSET))
 #else
-struct item_variant far *variant_groups[1];
-struct item_variant first_chain_variant;
-struct item_variant following_chain_variant;
+qmajik_item_kind far *gem_class_tables[1];
+qmajik_item_kind gem_chain_anchor_kind;
+qmajik_item_kind gem_chain_follower_kind;
 #endif
 
-#ifdef QMAJIK_NATIVE_DATA_C0D
-#define chain_complete_message_one ((char far *)((char near *)&nd003 + 20985))
-#define chain_complete_message_two ((char far *)((char near *)&nd003 + 21018))
-#define chain_complete_message_three ((char far *)((char near *)&nd003 + 21038))
+#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
+#define chain_complete_message_one ((char far *)((char near *)&item_factory_data_base + QMAJIK_GEM_CHAIN_MESSAGE_ONE_OFFSET))
+#define chain_complete_message_two ((char far *)((char near *)&item_factory_data_base + QMAJIK_GEM_CHAIN_MESSAGE_TWO_OFFSET))
+#define chain_complete_message_three ((char far *)((char near *)&item_factory_data_base + QMAJIK_GEM_CHAIN_MESSAGE_THREE_OFFSET))
 #else
 char chain_complete_message_one[] = "you have collected all the gems!";
 char chain_complete_message_two[] = "you are a winner!!!";
@@ -802,33 +683,33 @@ char chain_complete_message_three[] = "please retire this character";
    seven, with exactly thirteen items of the second special kind (again
    variant seven) fastened behind it; success prints the three victory
    messages.  The caller's actor far pointer arrives as two unused words. */
-int check_gem_win_condition(int unused_actor_offset,
-                                int unused_actor_segment,
-                                struct chained_record far *record)
+int check_gem_win_condition(int actor_offset,
+                            int actor_segment,
+                            qmajik_item far *record)
 {
-    struct chained_record far *cursor;
+    qmajik_item far *cursor;
     register int gems;
 
     gems = 0;
-    if (variant_groups[record->item_class] + record->kind !=
-            &first_chain_variant ||
-        record->variant != 7)
+    if (gem_class_tables[record->item_class] + record->kind !=
+            &gem_chain_anchor_kind ||
+        record->variant != QMAJIK_GEM_CHAIN_REQUIRED_VARIANT)
         goto invalid_chain;
 
-    if ((record->flags & 1) != 0)
+    if ((record->flags & QMAJIK_ITEM_CHAINED) != 0)
         cursor = record->next;
     else
         goto clear_cursor;
     goto test_cursor;
 
 scan_cursor:
-    if (variant_groups[cursor->item_class] + cursor->kind !=
-            &following_chain_variant ||
-        cursor->variant != 7)
+    if (gem_class_tables[cursor->item_class] + cursor->kind !=
+            &gem_chain_follower_kind ||
+        cursor->variant != QMAJIK_GEM_CHAIN_REQUIRED_VARIANT)
         goto invalid_chain;
 
     gems++;
-    if (gems != 13)
+    if (gems != QMAJIK_GEM_CHAIN_REQUIRED_FOLLOWERS)
         goto advance_cursor;
     write_message_line(chain_complete_message_one);
     write_message_line(chain_complete_message_two);
@@ -838,7 +719,7 @@ invalid_chain:
     return 0;
 
 advance_cursor:
-    if ((cursor->flags & 1) == 0)
+    if ((cursor->flags & QMAJIK_ITEM_CHAINED) == 0)
         goto clear_cursor;
     cursor = cursor->next;
     goto test_cursor;
@@ -863,42 +744,53 @@ test_cursor:
    books with spells from the divine/arcane lists at even odds, each as
    a master-table property record (kind | 0x8000, strength and handler
    from the master entry, tag 0x464, magnitude = the level count). */
-struct generated_actor far *manufacture_spell_library(unsigned int flags,
+qmajik_item far *manufacture_spell_library(unsigned int flags,
                                                     int levels)
 {
-    struct generated_actor far *root;
-    struct generated_actor far *current;
+    qmajik_item far *item_chain;
+    qmajik_item far *item;
     unsigned long record;
     register int index;
     register int level;
 
-    root = manufacture_item(1, 11, 0, 1, -1, -1);
-    root->flags |= 1;
-    root->flags |= flags << 6;
-    record = make_record(0x94, 0,
-                                (flags & 1) != 0 ? 7 : 8,
+    item_chain = manufacture_item(
+        QMAJIK_SPELLBOOK_ITEM_CLASS, QMAJIK_SPELLBOOK_ITEM_KIND,
+        QMAJIK_SPELLBOOK_ANCHOR_VARIANT, QMAJIK_SPELLBOOK_ITEM_LEVEL,
+        QMAJIK_RANDOM_CHOICE, QMAJIK_RANDOM_CHOICE);
+    item_chain->flags |= QMAJIK_ITEM_CHAINED;
+    item_chain->flags |= flags << QMAJIK_SPELLBOOK_TRADITION_SHIFT;
+    record = make_record(QMAJIK_EFFECT_ITEM_NAME_OVERRIDE, 0,
+                                (flags & QMAJIK_SPELLBOOK_DIVINE) != 0
+                                    ? QMAJIK_SPELLBOOK_DIVINE_TITLE
+                                    : QMAJIK_SPELLBOOK_ARCANE_TITLE,
                                 0, 0);
-    attach_generation_record(&root->effects, record, 0);
+    attach_generation_record(&item_chain->effects, record, 0);
 
-    for (level = 8; level > 0; --level) {
-        current = manufacture_item(1, 11, 3, 1, -1, -1);
-        record = make_record(0x94, 0, level - 1, 0, 0);
-        attach_generation_record(&current->effects, record, 0);
+    for (level = QMAJIK_SPELLBOOK_TITLE_FOLLOWERS;
+         level > 0; --level) {
+        item = manufacture_item(
+            QMAJIK_SPELLBOOK_ITEM_CLASS, QMAJIK_SPELLBOOK_ITEM_KIND,
+            QMAJIK_SPELLBOOK_FOLLOWER_VARIANT,
+            QMAJIK_SPELLBOOK_ITEM_LEVEL, QMAJIK_RANDOM_CHOICE,
+            QMAJIK_RANDOM_CHOICE);
+        record = make_record(QMAJIK_EFFECT_ITEM_NAME_OVERRIDE, 0,
+                             level - 1, 0, 0);
+        attach_generation_record(&item->effects, record, 0);
 
-        current->next = root->next;
-        root->next = current;
-        if (current->next != 0) {
-            current->flags |= 1;
-            current->next->previous = current;
+        item->next = item_chain->next;
+        item_chain->next = item;
+        if (item->next != 0) {
+            item->flags |= QMAJIK_ITEM_CHAINED;
+            item->next->previous = item;
         }
     }
 
-    current = root->next;
-    if (levels > 7)
-        levels = 7;
+    item = item_chain->next;
+    if (levels > QMAJIK_SPELLBOOK_MAXIMUM_LEVELS)
+        levels = QMAJIK_SPELLBOOK_MAXIMUM_LEVELS;
 
     for (level = 0; level < levels; ++level) {
-        if ((flags & 1) != 0) {
+        if ((flags & QMAJIK_SPELLBOOK_DIVINE) != 0) {
             index = 0;
             while ((unsigned int)generation_definitions[
                        generation_list_one[index]].generation_level !=
@@ -907,20 +799,22 @@ struct generated_actor far *manufacture_spell_library(unsigned int flags,
 
             goto check_one_definition;
 one_definition:
-                if (random_below(100) > 50) {
+                if (random_below(QMAJIK_PERCENT_ROLL_FACES) >
+                        QMAJIK_SPELLBOOK_SELECTION_THRESHOLD) {
                     record = make_record(
-                        generation_list_one[index] | 0x8000,
+                        generation_list_one[index] | QMAJIK_MASTER_VARIANT_MARK,
                         generation_definitions[
                             generation_list_one[index]].strength,
-                        levels, 0x464,
+                        levels, QMAJIK_TAG_SPELL_LIBRARY,
                         generation_definitions[
                             generation_list_one[index]].handler);
                     attach_generation_record(
-                        (struct generation_record far * far *)&current->effects,
-                        (struct generation_record far *)record, 0);
+                        (qmajik_generation_record far * far *)&item->effects,
+                        (qmajik_generation_record far *)record, 0);
                 }
                 ++index;
-                if (generation_list_one[index] == 0xff)
+                if (generation_list_one[index] ==
+                        QMAJIK_MASTER_VARIANT_LIST_END)
                     goto one_done;
 check_one_definition:
             if ((unsigned int)generation_definitions[
@@ -931,7 +825,7 @@ one_done:
             ;
         }
 
-        if ((flags & 2) != 0) {
+        if ((flags & QMAJIK_SPELLBOOK_ARCANE) != 0) {
             index = 0;
             while ((unsigned int)generation_definitions[
                        generation_list_two[index]].generation_level !=
@@ -940,20 +834,22 @@ one_done:
 
             goto check_two_definition;
 two_definition:
-                if (random_below(100) > 50) {
+                if (random_below(QMAJIK_PERCENT_ROLL_FACES) >
+                        QMAJIK_SPELLBOOK_SELECTION_THRESHOLD) {
                     record = make_record(
-                        generation_list_two[index] | 0x8000,
+                        generation_list_two[index] | QMAJIK_MASTER_VARIANT_MARK,
                         generation_definitions[
                             generation_list_two[index]].strength,
-                        levels, 0x464,
+                        levels, QMAJIK_TAG_SPELL_LIBRARY,
                         generation_definitions[
                             generation_list_two[index]].handler);
                     attach_generation_record(
-                        (struct generation_record far * far *)&current->effects,
-                        (struct generation_record far *)record, 0);
+                        (qmajik_generation_record far * far *)&item->effects,
+                        (qmajik_generation_record far *)record, 0);
                 }
                 ++index;
-                if (generation_list_two[index] == 0xff)
+                if (generation_list_two[index] ==
+                        QMAJIK_MASTER_VARIANT_LIST_END)
                     goto two_done;
 check_two_definition:
             if ((unsigned int)generation_definitions[
@@ -963,9 +859,9 @@ check_two_definition:
 two_done:
             ;
         }
-        current = current->next;
+        item = item->next;
     }
-    return root;
+    return item_chain;
 }
 
 #endif

@@ -1,11 +1,12 @@
+#include "qconst.h"
 #include "gstate.h"
 /* Original actor-navigation translation unit, recovered from
    MAJIK.EXE: umbrella that #includes the rest/jump/track/retreat
    fragments, then the parley/wound/steal/follow/wear/flight half, in
    the executable's exact emission order.  Fragment include order and
-   the data definitions in d2844.c are load-bearing. */
+   the data definitions in navdata.c are load-bearing. */
 
-#define QMAJIK_C2844_SHARED_DATA 1
+#define QMAJIK_NAVIGATION_SHARED_DATA 1
 #define QMAJIK_NAV_TRANSLATION_UNIT
 
 extern void far *find_record_by_kind();
@@ -34,33 +35,19 @@ extern char far *describe_related_owner();
 #undef effect_record
 #undef actor_status
 
-#define linked_target confused_linked_target
-#define target_links confused_target_links
-#define actor_record confused_actor_record
-#define shared_actor_state_record confused_shared_actor_state_record
-#define behavior_actor confused_behavior_actor
 #include "alconf.c"
-#undef behavior_actor
-#undef shared_actor_state_record
-#undef actor_record
-#undef target_links
-#undef linked_target
 
 #include "jump.c"
 
 #undef QMAJIK_SEGMENT
-#define QMAJIK_SEGMENT 0x2844
-#include "moreact.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_NAVIGATION
+#include "actutil.c"
 #undef QMAJIK_SEGMENT
 
-#define actor_record navigation_actor_record
-#define shared_navigation_state_record navigation_shared_state_record
 #include "navigate.c"
-#undef shared_navigation_state_record
-#undef actor_record
 
-#define QMAJIK_SEGMENT 0x2844
-#include "puremore.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_NAVIGATION
+#include "recutil.c"
 #undef QMAJIK_SEGMENT
 
 #include "track.c"
@@ -87,7 +74,7 @@ extern char far *describe_related_owner();
 #undef shared_navigation_state
 
 extern unsigned char floor_list_table;
-extern unsigned char nd003a;
+extern unsigned char item_definition_data;
 extern unsigned char video_class;
 extern unsigned char master_variant_table_end;
 extern char near shared_message_buffer[];
@@ -110,10 +97,10 @@ extern int sprintf();
 extern int write_message_line();
 extern int play_sound_effect();
 
-#define QMAJIK_C284_TRANSLATION_UNIT 1
-#include "wr2844.c"
-#include "actionh.c"
-#include "d2844.c"
+#define QMAJIK_NAVIGATION_TRANSLATION_UNIT 1
+#include "recdelta.c"
+#include "talkcmd.c"
+#include "navdata.c"
 #include "wound.c"
 #include "steal.c"
 #include "follow.c"

@@ -1,3 +1,4 @@
+#include "effects.h"
 #include "gstate.h"
 /* Bounded radial action application recovered from MAJIK.EXE. */
 
@@ -10,44 +11,21 @@ struct area_action {
 
 /* Master variant-table entry, 33 bytes (image 0x4CA50; catalog 7);
    only the flag word is read here. */
-struct area_definition {
-    unsigned char before_divisor[3];      /* +0x00 small constants; no reader recovered here */
-    unsigned char amount_divisor;         /* +0x03 scales a record's magnitude down */
-    unsigned char glyph;                  /* +0x04 glyph drawn while the effect travels */
-    char far *name;                       /* +0x05 the variant's display name */
-    unsigned int flags;                   /* +0x09 flag word; 0x10 = marks cross kind-3 squares */
-    unsigned int strength;                /* +0x0b master strength word */
-    int handler;                          /* +0x0d handler-table index (table at 0x4E121) */
-    int on_lying_handler;                 /* +0x0f handler run on what lies at the square */
-    int on_creature_handler;              /* +0x11 handler run on the creature at the square */
-    int always_handler;                   /* +0x13 handler always run for the square */
-    int effect_kind;                      /* +0x15 kind of the per-square record a spread updates */
-    unsigned int clear_mask;              /* +0x17 expiry clear mask */
-    char before_gone_text[2];             /* +0x19 no reader recovered */
-    char far *gone_text;                  /* +0x1b expiry message */
-    char entry_tail[2];                   /* +0x1f no reader recovered */
-};
-
 /* Screen/terrain grid cell: glyph plus attribute bits; bit 2 is the
    scratch mark the boundary pass leaves and this pass consumes. */
-struct area_display_cell {
-    unsigned char glyph;
-    unsigned char flags;
-};
-
-typedef struct area_display_cell area_display_row[50];
+typedef struct qmajik_display_cell area_display_row[QMAJIK_MAP_COLUMNS];
 
 /* Game-state block view (DGROUP, flat 0x40570; catalog 11). */
 struct area_shared_state {
-    char before_display[0x13b];           /* game state up to the screen grid — unread here */
+    char before_display[QMAJIK_TERRAIN_POINTER_OFFSET];           /* game state up to the screen grid — unread here */
     area_display_row far *display;        /* +0x13b screen/terrain grid pointer */
 };
 
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
-#define area_definitions ((struct area_definition near *)QMAJIK_TYPE_BYTES)
+#define area_definitions ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
 #else
-struct area_definition area_definitions[177];
+qmajik_action_definition area_definitions[177];
 #endif
 
 #define area_shared \
@@ -93,10 +71,10 @@ int apply_bounded_area(struct area_action far *action, int radius,
     maximum_column = center_column + radius;
     maximum_column = clamp_area_column(maximum_column);
 
-    if (radius > 4 && (action->definition & 0x7fff) > 5)
+    if (radius > 4 && (action->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK) > 5)
         radius = 5;
 
-    if ((area_definitions[action->definition & 0x7fff].flags & 0x10) == 0)
+    if ((area_definitions[action->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK].flags & 0x10) == 0)
         draw_boundary = 0;
     else
         draw_boundary = 1;
@@ -129,7 +107,7 @@ int apply_bounded_area(struct area_action far *action, int radius,
                     apply_area_cell(scan_row, center_column - distance,
                                     action);
                     area_shared.display[scan_row]
-                        [center_column - distance].flags &= 0xfd;
+                        [center_column - distance].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
                 if (center_column + distance <= maximum_column &&
                     (area_shared.display[scan_row]
@@ -137,7 +115,7 @@ int apply_bounded_area(struct area_action far *action, int radius,
                     apply_area_cell(scan_row, center_column + distance,
                                     action);
                     area_shared.display[scan_row]
-                        [center_column + distance].flags &= 0xfd;
+                        [center_column + distance].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
             }
             scan_row++;
@@ -153,7 +131,7 @@ int apply_bounded_area(struct area_action far *action, int radius,
                     apply_area_cell(center_row - distance, scan_column,
                                     action);
                     area_shared.display[center_row - distance]
-                        [scan_column].flags &= 0xfd;
+                        [scan_column].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
                 if (center_row + distance <= maximum_row &&
                     (area_shared.display[center_row + distance]
@@ -161,7 +139,7 @@ int apply_bounded_area(struct area_action far *action, int radius,
                     apply_area_cell(center_row + distance, scan_column,
                                     action);
                     area_shared.display[center_row + distance]
-                        [scan_column].flags &= 0xfd;
+                        [scan_column].flags &= QMAJIK_CLEAR_BYTE_BIT_1_MASK;
                 }
             }
             scan_column++;

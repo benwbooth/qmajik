@@ -10,7 +10,7 @@ struct packed_picture {
     void far *bits;
 };
 
-#ifdef QMAJIK_C362_TRANSLATION_UNIT
+#ifdef QMAJIK_DISPLAY_TRANSLATION_UNIT
 /* In the umbrella TU the table overlays the glyph layer table five
    bytes into the tile-set name buffer (gfxinit.c). */
 #define picture_records \
@@ -31,14 +31,14 @@ extern int read();
 extern int close(int handle);
 extern void far *farmalloc(long bytes);
 extern int printf(char far *message, ...);
-extern void settextstyle(int first, int second, int third);
-extern void outtextxy(int first, int second, char far *message);
+extern void settextstyle(int font, int direction, int size);
+extern void outtextxy(int x, int y, char far *message);
 extern unsigned int read_key_code(void);
 extern void closegraph(void);
 extern void restorecrtmode(void);
 extern void exit(int status);
 
-#ifdef QMAJIK_C362_TRANSLATION_UNIT
+#ifdef QMAJIK_DISPLAY_TRANSLATION_UNIT
 #define picture_name_format name_format
 #else
 static char picture_name_format[] = "%s";

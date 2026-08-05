@@ -3,7 +3,7 @@
 
 /* Partial view of the 28-byte creature stats block (recomp/NAMING.md). */
 struct transformation_stats {
-    unsigned char stat_copy[6];         /* +0x00 working copies of the six stats */
+    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];         /* +0x00 working copies of the six stats */
     unsigned char strength;             /* +0x06 first base stat */
     unsigned char other_base_stats[5];  /* +0x07 the remaining base stats */
     unsigned char to_hit;               /* +0x0c seventh stat, to-hit in combat */
@@ -40,7 +40,7 @@ struct transformation_record {
 
 /* Game-state block view: the level, the creature list and the hero. */
 struct transformation_shared_state {
-    char before_dungeon_level[0x120];   /* the game-state block head — unread here */
+    char before_dungeon_level[QMAJIK_DUNGEON_LEVEL_OFFSET];   /* the game-state block head — unread here */
     int dungeon_level;                  /* +0x120 the change gets likelier with depth */
     char before_creatures[0x1d];        /* +0x122 through the screen grid — unread here */
     struct transformation_actor far *creatures; /* +0x13f head of the creature list */

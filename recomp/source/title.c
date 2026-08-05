@@ -23,7 +23,7 @@ extern void draw_title_text(int color, char far *text);
 #endif
 extern void moveto(int x, int y);
 extern int bioskey(int mode);
-extern int play_sound_effect(int event);
+extern int play_sound_effect(qmajik_sound_effect event);
 extern unsigned int read_key_code(void);
 
 static char video_mode_line[] = "VGA STD 640x480";
@@ -65,7 +65,7 @@ int show_title_information(void)
     draw_title_text(title_text_color, continue_line);
 
     while (bioskey(1) == 0)
-        play_sound_effect(18);
+        play_sound_effect(QMAJIK_SOUND_PATTERN_NOISE);
     read_key_code();
     return 0;
 }

@@ -24,9 +24,9 @@ extern void apply_bounded_area();
 extern void apply_cell_silence();
 extern void apply_conditional_damage();
 extern void apply_current_action_pair();
-extern void apply_current_record_one();
-extern void apply_current_record_two();
-extern void apply_current_record_zero();
+extern void dispatch_acting_item_success();
+extern void dispatch_acting_item_success_alt();
+extern void dispatch_acting_item_failure();
 extern void apply_definition_effect();
 extern void apply_definition_spell();
 extern void apply_effect408();
@@ -41,7 +41,7 @@ extern void apply_fleeing_if_vulnerable();
 extern void apply_guarded_effect();
 extern void apply_healing_or_pain();
 extern void apply_item_vitality_drain();
-extern void apply_kind_80_action();
+extern void attach_scheduled_item_effect();
 extern void apply_light();
 extern void apply_noxious_gas();
 extern void apply_pair_at_actor_position();
@@ -98,7 +98,7 @@ extern void execute_position_callbacks();
 extern void execute_selected_action();
 extern void feed_actor();
 extern void finish_item_poisoning();
-extern void generate_field429();
+extern void create_map_field();
 extern void generate_map_field();
 extern void halve_target_record();
 extern void inspect_current_cell();
@@ -2016,7 +2016,7 @@ struct nd008_layout nd008 = {
     (void far *)(apply_fear),
     (void far *)(create_poison_effects),
     (void far *)(generate_map_field),
-    (void far *)(generate_field429),
+    (void far *)(create_map_field),
     (void far *)(apply_escalating_wound),
     (void far *)(update_actor_smoke_damage),
     (void far *)(resolve_weapon_impact),
@@ -2046,7 +2046,7 @@ struct nd008_layout nd008 = {
     (void far *)(process_collision_effect),
     (void far *)(halve_target_record),
     (void far *)(apply_actor_resource_drain),
-    (void far *)(apply_kind_80_action),
+    (void far *)(attach_scheduled_item_effect),
     (void far *)(apply_guarded_effect),
     (void far *)(update_map_display_cell),
     (void far *)(refresh_empty_mapchar),
@@ -2074,7 +2074,7 @@ struct nd008_layout nd008 = {
     (void far *)(move_selected_object),
     (void far *)(apply_item_vitality_drain),
     (void far *)(activate_level_item),
-    (void far *)(apply_current_record_zero),
+    (void far *)(dispatch_acting_item_failure),
     (void far *)(apply_escalating_combat_effect),
     (void far *)(update_actor_tracking),
     (void far *)(apply_conditional_damage),
@@ -2126,13 +2126,13 @@ struct nd008_layout nd008 = {
     (void far *)(apply_actor_effect),
     (void far *)(show_fatal_message_three),
     (void far *)(show_generic_fatal_message),
-    (void far *)(apply_current_record_one),
+    (void far *)(dispatch_acting_item_success),
     (void far *)(apply_current_action_pair),
     (void far *)(drain_positioned_actor),
     (void far *)(apply_two_operations),
     (void far *)(apply_web_to_actor),
     (void far *)(record_value_plus),
-    (void far *)(apply_current_record_two),
+    (void far *)(dispatch_acting_item_success_alt),
     (void far *)(apply_entity_pending_command),
     (void far *)(clear_food_abuse),
     (void far *)(apply_actor_action),

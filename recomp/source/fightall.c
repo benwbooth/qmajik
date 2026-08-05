@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Original combat, collision, and map-cell translation unit. */
 
 /*
@@ -10,18 +11,18 @@
  */
 #define QMAJIK_COMBAT_TRANSLATION_UNIT
 
-extern char impact_suffix_one[];
-extern char impact_suffix_two[];
-extern char impact_suffix_three[];
-extern char impact_suffix_four[];
-extern char impact_suffix_five[];
+extern char impact_ears_suffix[];
+extern char impact_eyes_suffix[];
+extern char impact_nose_suffix[];
+extern char impact_mouth_suffix[];
+extern char impact_orifices_suffix[];
 
-char far *impact_suffixes[5] = {
-    impact_suffix_one,
-    impact_suffix_two,
-    impact_suffix_three,
-    impact_suffix_four,
-    impact_suffix_five
+char far *impact_orifice_suffixes[QMAJIK_IMPACT_ORIFICE_COUNT] = {
+    impact_ears_suffix,
+    impact_eyes_suffix,
+    impact_nose_suffix,
+    impact_mouth_suffix,
+    impact_orifices_suffix
 };
 
 #define QMAJIK_IMPACT_TABLE_DEFINED
@@ -47,7 +48,7 @@ char far *impact_suffixes[5] = {
 #undef destroy_impacted_source
 #undef impact_source
 #define handle_negative_source_value remove_actor_record
-#include "halve.c"
+#include "effhalve.c"
 #undef handle_negative_source_value
 
 #define actor_record damage_actor_record
@@ -93,11 +94,7 @@ char far *impact_suffixes[5] = {
 #undef effect_is_resisted
 #undef actor_record
 
-#define actor_record action80_actor_record
-#define value_record action80_value_record
-#include "act80.c"
-#undef value_record
-#undef actor_record
+#include "itemaura.c"
 
 #define allocated_words combat_allocated_words
 #define guarded_record combat_guarded_record
@@ -105,8 +102,8 @@ char far *impact_suffixes[5] = {
 #define target_detail combat_target_detail
 #define targeted_record combat_targeted_record
 #define value_record combat_value_record
-#define QMAJIK_SEGMENT 0x2bd6
-#include "wrappers.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_COMBAT
+#include "recops.c"
 #undef QMAJIK_SEGMENT
 #undef value_record
 #undef targeted_record
@@ -115,7 +112,7 @@ char far *impact_suffixes[5] = {
 #undef guarded_record
 #undef allocated_words
 
-#include "gapdec.c"
+#include "effhalf.c"
 #include "decay.c"
 #include "drift.c"
 
@@ -129,7 +126,6 @@ char far *impact_suffixes[5] = {
 #define calculate_impact_mitigation count_effect_amount
 #define impact_subject_prefix actor_prefix
 #include "impact.c"
-#undef current_actor
 #undef impact_subject_prefix
 #undef calculate_impact_mitigation
 #undef impact_source
@@ -147,9 +143,9 @@ char far *impact_suffixes[5] = {
 #undef actor_stats
 #undef actor_record
 
-#include "gapjoin.c"
+#include "chnjoin.c"
 #include "fieldgen.c"
-#include "fld429.c"
+#include "mapfield.c"
 
 #define actor_record minimum_actor_record
 #include "actmin.c"
@@ -161,9 +157,9 @@ char far *impact_suffixes[5] = {
 #undef effect_record
 #undef actor_record
 
-#define effect406_actor_value total_actor_effect
-#include "efx406.c"
-#undef effect406_actor_value
+#define fling_actor_effect_total total_actor_effect
+#include "flingfx.c"
+#undef fling_actor_effect_total
 
 #define actor_record hazard_actor_record
 #define effect_record hazard_effect_record
@@ -186,13 +182,13 @@ char far *impact_suffixes[5] = {
 
 #define map_cell leaf_map_cell
 #define map_row leaf_map_row
-#define QMAJIK_SEGMENT 0x2bd6
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_COMBAT
 #include "mapleaf.c"
 #undef QMAJIK_SEGMENT
 #undef map_row
 #undef map_cell
 
-#define mapchar_special_cell map_neighborhood_is_three
+#define mapchar_special_cell map_neighborhood_is_walled
 #include "mapchar.c"
 #undef mapchar_special_cell
 
@@ -210,7 +206,7 @@ char far *impact_suffixes[5] = {
 #undef choose_age_displacement
 #undef age_resistance
 
-#define create_move_effect create_effect406
+#define create_move_effect start_item_flight
 #define move_actor_minimum_value pace_after_effects
 #include "objmove.c"
 #undef move_actor_minimum_value

@@ -1,135 +1,129 @@
 #include "gstate.h"
 /* Class-object allocation and template-driven statistic setup from MAJIK.EXE. */
 
-/* The 28-byte creature stats block (recomp/NAMING.md).  The eight-entry
-   base array carries the six base stats plus to-hit (+0x0c) and damage
-   (+0x0d); the six working copies at +0x00 are filled from it. */
-struct statistic_record {
-    unsigned char stat_copy[6];         /* +0x00: working copies of the six stats */
-    unsigned char stat_base[8];         /* +0x06: six base stats, then to-hit, damage */
-    int maximum_hit_points;             /* +0x0e */
-    int hit_points;                     /* +0x10: current hit points */
-    unsigned char morale;               /* +0x12: morale/mana pair, rolled 4 + level d4 */
-    unsigned char mana;                 /* +0x13: the panel's Mana line */
-    unsigned long experience;           /* +0x14 */
-    unsigned char pace_now;             /* +0x18: working pace */
-    unsigned char pace;                 /* +0x19: pace trait */
-    unsigned char stealth;              /* +0x1a: stealth trait */
-    unsigned char armour_base;          /* +0x1b: the panel's armour line */
+enum class_stat_index {
+    CLASS_STAT_STRENGTH = 0,
+    CLASS_STAT_AGILITY,
+    CLASS_STAT_CONSTITUTION,
+    CLASS_STAT_INTELLIGENCE,
+    CLASS_STAT_WISDOM,
+    CLASS_STAT_CHARISMA,
+    CLASS_STAT_TO_HIT,
+    CLASS_STAT_DAMAGE,
+    CLASS_STAT_SLOT_COUNT
 };
 
-/* Full creature-record view (49 bytes; recomp/NAMING.md).  The effects
-   pointer at +0x08 is cleared here one word at a time. */
-struct class_object {
-    struct class_object far *next;      /* +0x00 */
-    struct class_object far *previous;  /* +0x04 */
-    int effects_offset;                 /* +0x08: low word of the effect-chain pointer */
-    int effects_segment;                /* +0x0a: high word of the effect-chain pointer */
-    struct class_object far *leader;    /* +0x0c: who it follows */
-    void far *quarry;                   /* +0x10: what it has fixed on */
-    struct statistic_record far *statistics; /* +0x14: the stats block above */
-    void far *inventory;                /* +0x18: pack chain */
-    void far *equipment_slots;          /* +0x1c: sixteen slot pointers */
-    int spare_words[2];                 /* +0x20: cleared on reuse; no reader found */
-    int stored_moves;                   /* +0x24: banked turn credit */
-    unsigned char variant;              /* +0x26: variant template index */
-    unsigned char kind_index;           /* +0x27: creature-kind index */
-    unsigned char level;                /* +0x28 */
-    unsigned char armour;               /* +0x29 */
-    unsigned char shield;               /* +0x2a */
-    unsigned char row;                  /* +0x2b: the square it stands on */
-    unsigned char column;               /* +0x2c */
-    unsigned char state_flags;          /* +0x2d: 0x20 = hidden, 0x40 = sees hidden, 8 = through walls */
-    unsigned char glyph;                /* +0x2e */
-    unsigned char temperament;          /* +0x2f: chase-ladder rank */
-    unsigned char modes;                /* +0x30: second flags byte, copied minus bit 4 */
+enum class_data_layout {
+    CLASS_GROUPS_OFFSET = 12612,
+    CLASS_FIRST_ATTRIBUTE_TABLE_OFFSET = 12882,
+    CLASS_SECOND_ATTRIBUTE_TABLE_OFFSET = 12978,
+    CLASS_THIRD_ATTRIBUTE_TABLE_OFFSET = 13074,
+    CLASS_FOURTH_ATTRIBUTE_TABLE_OFFSET = 13170,
+    CLASS_FIFTH_ATTRIBUTE_TABLE_OFFSET = 13266,
+    CLASS_SIXTH_ATTRIBUTE_TABLE_OFFSET = 13362,
+    CLASS_SEVENTH_ATTRIBUTE_TABLE_OFFSET = 13458,
+    CLASS_EIGHTH_ATTRIBUTE_TABLE_OFFSET = 13554
 };
 
-/* Fifty-byte creature template (recomp/NAMING-catalog.md section 5). */
-struct class_definition {
-    char far *name;                     /* +0x00: name list */
-    void far *form_names;               /* +0x04: per-form name-index table */
-    int hit_dice_count;                 /* +0x08 */
-    int hit_dice_faces;                 /* +0x0a */
-    int hit_dice_base;                  /* +0x0c */
-    unsigned long experience;           /* +0x0e */
-    unsigned char glyph;                /* +0x12 */
-    unsigned char armour;               /* +0x13 */
-    unsigned char shield;               /* +0x14 */
-    unsigned char base_level;           /* +0x15 */
-    unsigned char pace;                 /* +0x16 */
-    unsigned char strength;             /* +0x17: stats in the template's odd order */
-    unsigned char intelligence;         /* +0x18 */
-    unsigned char agility;              /* +0x19 */
-    unsigned char wisdom;               /* +0x1a */
-    unsigned char constitution;         /* +0x1b */
-    unsigned char sixth_stat;           /* +0x1c: sixth stat, identity undetermined */
-    unsigned char to_hit;               /* +0x1d */
-    unsigned char damage;               /* +0x1e */
-    unsigned char armour_base;          /* +0x1f */
-    unsigned char stealth_base;         /* +0x20 */
-    unsigned char modes;                /* +0x21 */
-    int first_grants;                   /* +0x22: one flag word per grant table */
-    int second_grants;                  /* +0x24 */
-    int third_grants;                   /* +0x26 */
-    int fourth_grants;                  /* +0x28 */
-    int fifth_grants;                   /* +0x2a */
-    int sixth_grants;                   /* +0x2c */
-    int traits;                         /* +0x2e: 1 = levelled, 4 = equipped, plus grant bits 11..15 */
-    int flags;                          /* +0x30: extras in 0xc00, rank in 0xf000, plus grant bits 0..5 */
+enum class_generation_rule {
+    CLASS_MINIMUM_LEVEL = 1,
+    CLASS_GENERATION_LEVEL_DIVISOR = 3,
+    CLASS_LEVEL_VARIATION_ROLL = 4,
+    CLASS_NONLEVELLED_LEVEL_ROLL = 5,
+    CLASS_LEVEL_SCALING_DIVISOR = 10,
+    CLASS_DEFENCE_SCALING_DIVISOR = 4,
+    CLASS_STAT_SCALING_DIVISOR = 5,
+    CLASS_HERO_KIND_INDEX = 0,
+    CLASS_HERO_EXPERIENCE_PER_LEVEL = 250,
+    CLASS_HERO_FIRST_POWER_LEVEL = 10,
+    CLASS_HERO_SEE_HIDDEN_LEVEL = 16,
+    CLASS_HERO_SECOND_POWER_LEVEL = 20,
+    CLASS_HERO_THIRD_POWER_LEVEL = 25,
+    CLASS_SHALLOW_DEPTH_LIMIT = 20,
+    CLASS_MIDDLE_DEPTH_LIMIT = 50,
+    CLASS_DEEP_DEPTH_LIMIT = 70,
+    CLASS_SHALLOW_PACE_ROLL = 3,
+    CLASS_SHALLOW_PACE_BASE = 3,
+    CLASS_MIDDLE_PACE_ROLL = 2,
+    CLASS_MIDDLE_PACE_BASE = 2,
+    CLASS_DEEP_PACE_ROLL = 2,
+    CLASS_MORALE_BASE = 4,
+    CLASS_MORALE_DIE_FACES = 4,
+    CLASS_GRANT_TABLE_BITS = 16,
+    CLASS_FIRST_GRANT_BIT = 1,
+    CLASS_TRAIT_GRANT_FIRST_INDEX = 11,
+    CLASS_TRAIT_GRANT_EXCLUDED_INDEX = 12,
+    CLASS_FLAGS_GRANT_BITS = 6
 };
 
-/* Twelve-byte bestiary kind entry (nd004+0x3144). */
-struct class_group {
-    struct class_definition far *definitions; /* +0x00: the kind's templates */
-    int template_count;                 /* +0x04 */
-    unsigned char undecoded_a[6];       /* +0x06: not yet decoded */
+enum class_temperament_rule {
+    CLASS_RANDOM_TEMPERAMENT_RANK = 9,
+    CLASS_TIMID_TEMPERAMENT_RANK = 10,
+    CLASS_RANDOM_TEMPERAMENT_ROLL = 9,
+    CLASS_TIMID_DISCARDED_ROLL = 3,
+    CLASS_TIMID_TEST_ROLL = 10,
+    CLASS_TIMID_TEST_LIMIT = 6,
+    CLASS_TIMID_TEMPERAMENT = 0,
+    CLASS_WARY_TEMPERAMENT = 6
 };
 
-/* Six-byte grant entry: an effect template of kind/handler/tag words
-   (sixteen per table, one table per template flag word). */
-struct attribute_definition {
-    int kind;                           /* +0x00: effect kind */
-    int handler;                        /* +0x02: handler-table index */
-    int tag;                            /* +0x04: second identifier */
+enum class_innate_effect_kind {
+    CLASS_FORM_EFFECT = 28,
+    CLASS_HERO_FIRST_POWER_EFFECT = 80,
+    CLASS_HERO_SECOND_POWER_EFFECT = 65,
+    CLASS_HERO_THIRD_POWER_EFFECT = 9
 };
 
-#ifdef QMAJIK_NATIVE_DATA_C0F48
-#define class_groups (*(struct class_group near (*)[1])((unsigned char near *)&nd004 + 12612))
-#define first_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 12882))
-#define second_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 12978))
-#define third_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13074))
-#define fourth_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13170))
-#define fifth_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13266))
-#define sixth_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13362))
-#define seventh_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13458))
-#define eighth_attribute_table (*(struct attribute_definition near (*)[1])((unsigned char near *)&nd004 + 13554))
+/* These are masks rather than quantities, so hexadecimal preserves their
+   bit layout.  The rank mask needs U because it does not fit Turbo C's
+   16-bit signed int, matching the type of the original 0xf000 literal. */
+#define CLASS_EXTRA_COPY_MASK 0x0c00
+#define CLASS_EXTRA_COPY_SHIFT 10
+#define CLASS_TEMPERAMENT_RANK_MASK 0xf000U
+#define CLASS_TEMPERAMENT_RANK_SHIFT 12
+#define CLASS_LEVELLED_TRAIT 0x0001
+#define CLASS_EQUIPPED_TRAIT 0x0004
+#define CLASS_THIRD_GRANT_SEES_HIDDEN 0x0008
+#define CLASS_THIRD_GRANT_HIDDEN 0x0010
+#define CLASS_FOURTH_GRANT_THROUGH_WALLS 0x1000
+#define CLASS_TRAIT_GRANT_FIRST_BIT 0x0800
+
+#ifdef QMAJIK_BESTIARY_DATA_OWNER
+#define class_groups (*(qmajik_actor_kind near (*)[1])((unsigned char near *)&bestiary_data + CLASS_GROUPS_OFFSET))
+#define first_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_FIRST_ATTRIBUTE_TABLE_OFFSET))
+#define second_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_SECOND_ATTRIBUTE_TABLE_OFFSET))
+#define third_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_THIRD_ATTRIBUTE_TABLE_OFFSET))
+#define fourth_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_FOURTH_ATTRIBUTE_TABLE_OFFSET))
+#define fifth_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_FIFTH_ATTRIBUTE_TABLE_OFFSET))
+#define sixth_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_SIXTH_ATTRIBUTE_TABLE_OFFSET))
+#define seventh_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_SEVENTH_ATTRIBUTE_TABLE_OFFSET))
+#define eighth_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_EIGHTH_ATTRIBUTE_TABLE_OFFSET))
 #else
-struct class_group class_groups[1];
-struct attribute_definition first_attribute_table[1];
-struct attribute_definition second_attribute_table[1];
-struct attribute_definition third_attribute_table[1];
-struct attribute_definition fourth_attribute_table[1];
-struct attribute_definition fifth_attribute_table[1];
-struct attribute_definition sixth_attribute_table[1];
-struct attribute_definition seventh_attribute_table[1];
-struct attribute_definition eighth_attribute_table[1];
+qmajik_actor_kind class_groups[1];
+qmajik_actor_grant first_attribute_table[1];
+qmajik_actor_grant second_attribute_table[1];
+qmajik_actor_grant third_attribute_table[1];
+qmajik_actor_grant fourth_attribute_table[1];
+qmajik_actor_grant fifth_attribute_table[1];
+qmajik_actor_grant sixth_attribute_table[1];
+qmajik_actor_grant seventh_attribute_table[1];
+qmajik_actor_grant eighth_attribute_table[1];
 #endif
 
 /* The dungeon level driving generation (game state +0x120). */
 #define current_generation_level \
-    (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
+    (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
 extern int random_below(int limit);
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
 extern int count_class_definitions(int kind_index, int level);
-extern int count_class_forms(struct class_definition far *definition,
+extern int count_class_forms(qmajik_actor_template far *definition,
                              int level);
 #endif
-extern struct class_object far *allocate_creature_record(void);
+extern qmajik_actor far *allocate_creature_record(void);
 /* Fills the prepare_record slots: kind to +0x08, strength to +0x10,
    magnitude to +0x12, tag to +0x0e, handler to +0x0a. */
-extern void prepend_effect_record(struct class_object far *object, int kind,
+extern void prepend_effect_record(qmajik_actor far *object, int kind,
                              int strength, int magnitude, int tag,
                              int handler);
 /* Argument order follows the template's hit-dice fields (catalog
@@ -138,309 +132,378 @@ extern int roll_dice_total(int base, int count, int faces);
 extern void far *allocate_equipment_slots(void);
 extern int initialize_creature_extras();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-extern void add_class_attribute(struct class_object far *object,
-                                struct attribute_definition far *definition,
+extern void add_class_attribute(qmajik_actor far *object,
+                                qmajik_actor_grant far *definition,
                                 int level);
 #endif
 
 /* The creature factory.  Negative arguments are rolled: kind d22-1,
    variant among those the level allows, form among the template's name
    forms.  Makes one creature plus the extra copies the template flags
-   ask for (bits 0xc00), links them into a band behind the first, and
+   ask for, links them into a band behind the first, and
    fills each from the fifty-byte template.  Temperament comes from the
    flags' rank nibble (rank 9 rolls d9-1; rank 10 is mostly timid, else
    wary, after a discarded d3).  Levelled kinds (trait bit 1) scale
-   dice, pace, and stats with level; kind 0 instead earns 250 experience
-   a level, gains innate effects 0x50/0x41/9 and see-hidden past levels
-   10/16/20/25, and paces by depth band (catalog section 18).  Morale is
+   dice, pace, and stats with level; the hero kind instead earns bonus
+   experience, gains three innate powers and see-hidden at named level
+   thresholds, and paces by depth band (catalog section 18).  Morale is
    4 + level d4.  Equipped kinds (trait bit 4) get a slot bundle and an
    outfit, and every set bit in the six grant words (plus the usable
    bits of traits and flags) attaches its table's effect template. */
-struct class_object far *create_creature(kind_index, variant, form, level)
+qmajik_actor far *create_creature(kind_index, variant, form, level)
 int kind_index;
 int variant;
 int form;
 int level;
 {
-    struct class_definition far *definitions;
-    struct class_definition far *definition;
-    struct class_object far *current;
-    struct class_object far *root;
-    int copies;
+    qmajik_actor_template far *definitions;
+    qmajik_actor_template far *definition;
+    qmajik_actor far *current_creature;
+    qmajik_actor far *pack_leader;
+    int remaining_copies;
     int levelled_pace;
-    unsigned char rank;
-    register unsigned int index;
-    register unsigned int bit;
+    unsigned char temperament_rank;
+    register unsigned int table_index;
+    register unsigned int grant_bit;
 
-    level = level < 1 ? current_generation_level / 3 + 1 : level;
-    level = level > 30 ? 30 : level;
+    level = level < CLASS_MINIMUM_LEVEL
+        ? current_generation_level / CLASS_GENERATION_LEVEL_DIVISOR +
+              CLASS_MINIMUM_LEVEL
+        : level;
+    level = level > QMAJIK_FACTORY_MAXIMUM_LEVEL
+        ? QMAJIK_FACTORY_MAXIMUM_LEVEL
+        : level;
 
     if (kind_index < 0)
-        kind_index = random_below(22) - 1;
+        kind_index = random_below(QMAJIK_CREATURE_KIND_COUNT) - 1;
 
-    definitions = class_groups[kind_index].definitions;
+    definitions = class_groups[kind_index].variants;
     if (variant < 0) {
-        index = count_class_definitions(kind_index, level);
-        if (index != 0)
-            variant = random_below(index) - 1;
+        table_index = count_class_definitions(kind_index, level);
+        if (table_index != 0)
+            variant = random_below(table_index) - 1;
         else
             return 0;
     }
     definition = definitions + variant;
 
-    root = current = 0;
-    for (copies = (definition->flags & 0xc00) >> 10;
-         copies >= 0; --copies) {
-        current = allocate_creature_record();
-        if (root == 0) {
-            root = current;
-            current->leader = 0;
-            current->next = 0;
-            current->previous = 0;
+    pack_leader = current_creature = 0;
+    for (remaining_copies =
+             (definition->flags & CLASS_EXTRA_COPY_MASK) >>
+                 CLASS_EXTRA_COPY_SHIFT;
+         remaining_copies >= 0; --remaining_copies) {
+        current_creature = allocate_creature_record();
+        if (pack_leader == 0) {
+            pack_leader = current_creature;
+            current_creature->leader = 0;
+            current_creature->next = 0;
+            current_creature->previous = 0;
         } else {
-            current->next = root->next;
-            current->previous = root;
-            current->next->previous = current;
-            root->next = current;
+            current_creature->next = pack_leader->next;
+            current_creature->previous = pack_leader;
+            current_creature->next->previous = current_creature;
+            pack_leader->next = current_creature;
         }
 
-        current->modes = definition->modes & 0xfb;
-        current->effects_segment = 0;
-        current->effects_offset = 0;
-        current->kind_index = (unsigned char)kind_index;
-        current->variant = (unsigned char)variant;
-        current->quarry = 0;
-        current->glyph = definition->glyph;
+        current_creature->modes =
+            definition->modes & QMAJIK_CLEAR_BYTE_BIT_2_MASK;
+        ((unsigned int far *)&current_creature->effects)[1] = 0;
+        ((unsigned int far *)&current_creature->effects)[0] = 0;
+        current_creature->kind_index = (unsigned char)kind_index;
+        current_creature->variant = (unsigned char)variant;
+        current_creature->quarry = 0;
+        current_creature->glyph = definition->glyph;
 
-        rank = (definition->flags & 0xf000) >> 12;
-        if (rank == 10) {
-            rank = (unsigned char)(random_below(3) - 1);
-            if (random_below(10) < 6)
-                current->temperament = 0;
+        temperament_rank =
+            (definition->flags & CLASS_TEMPERAMENT_RANK_MASK) >>
+                CLASS_TEMPERAMENT_RANK_SHIFT;
+        if (temperament_rank == CLASS_TIMID_TEMPERAMENT_RANK) {
+            temperament_rank = (unsigned char)
+                (random_below(CLASS_TIMID_DISCARDED_ROLL) - 1);
+            if (random_below(CLASS_TIMID_TEST_ROLL) <
+                    CLASS_TIMID_TEST_LIMIT)
+                current_creature->temperament = CLASS_TIMID_TEMPERAMENT;
             else
-                current->temperament = 6;
+                current_creature->temperament = CLASS_WARY_TEMPERAMENT;
         } else {
-            if (rank != 9)
-                current->temperament = rank;
+            if (temperament_rank != CLASS_RANDOM_TEMPERAMENT_RANK)
+                current_creature->temperament = temperament_rank;
             else
-                current->temperament =
-                    (unsigned char)(random_below(9) - 1);
+                current_creature->temperament = (unsigned char)
+                    (random_below(CLASS_RANDOM_TEMPERAMENT_ROLL) - 1);
         }
 
-        if (definition->form_names != 0) {
+        if (definition->form_name_indices != 0) {
             if (form < 0) {
-                index = count_class_forms(definition, level);
-                form = index == 0 ? 0 : random_below(index) - 1;
+                table_index = count_class_forms(definition, level);
+                form = table_index == 0
+                    ? 0
+                    : random_below(table_index) - 1;
             }
-            prepend_effect_record(current, 0x1c, 0, form, 0, 0);
+            prepend_effect_record(current_creature, CLASS_FORM_EFFECT,
+                                  0, form, 0, 0);
         }
 
-        levelled_pace = 1;
-        if ((definition->traits & 1) != 0) {
-            if (current->kind_index != 0)
-                current->level =
-                    (unsigned char)(random_below(4) + level - 1);
+        levelled_pace = CLASS_MINIMUM_LEVEL;
+        if ((definition->traits & CLASS_LEVELLED_TRAIT) != 0) {
+            if (current_creature->kind_index != CLASS_HERO_KIND_INDEX)
+                current_creature->level = (unsigned char)
+                    (random_below(CLASS_LEVEL_VARIATION_ROLL) + level - 1);
             else
-                current->level = (unsigned char)level;
-            current->level = current->level > 30 ? 30 : current->level;
+                current_creature->level = (unsigned char)level;
+            current_creature->level =
+                current_creature->level > QMAJIK_FACTORY_MAXIMUM_LEVEL
+                    ? QMAJIK_FACTORY_MAXIMUM_LEVEL
+                    : current_creature->level;
 
-            current->armour =
+            current_creature->armour =
                 definition->armour +
                 (definition->armour *
-                 (current->level / 10)) / 4;
-            current->shield =
+                 (current_creature->level / CLASS_LEVEL_SCALING_DIVISOR)) /
+                    CLASS_DEFENCE_SCALING_DIVISOR;
+            current_creature->shield =
                 definition->shield +
                 (definition->shield *
-                 (current->level / 10)) / 4;
-            current->statistics->maximum_hit_points =
+                 (current_creature->level / CLASS_LEVEL_SCALING_DIVISOR)) /
+                    CLASS_DEFENCE_SCALING_DIVISOR;
+            current_creature->stats->maximum_hit_points =
                 roll_dice_total(definition->hit_dice_base,
                                 definition->hit_dice_count +
-                                    current->level / 10,
+                                    current_creature->level /
+                                        CLASS_LEVEL_SCALING_DIVISOR,
                                 definition->hit_dice_faces);
-            current->statistics->hit_points =
-                current->statistics->maximum_hit_points;
-            current->statistics->experience = definition->experience;
+            current_creature->stats->hit_points =
+                current_creature->stats->maximum_hit_points;
+            current_creature->stats->experience = definition->experience;
 
-            if (current->kind_index != 0) {
-                levelled_pace = definition->pace - current->level / 10;
-                current->statistics->pace =
-                    levelled_pace < 1 ? 1 : (unsigned char)levelled_pace;
+            if (current_creature->kind_index != CLASS_HERO_KIND_INDEX) {
+                levelled_pace = definition->pace -
+                    current_creature->level / CLASS_LEVEL_SCALING_DIVISOR;
+                current_creature->stats->pace =
+                    levelled_pace < CLASS_MINIMUM_LEVEL
+                        ? CLASS_MINIMUM_LEVEL
+                        : (unsigned char)levelled_pace;
             } else {
-                current->statistics->experience =
-                    definition->experience + current->level * 250;
-                if (current->level > 10)
-                    prepend_effect_record(current, 0x50, 0,
-                                     current->level, 0, 0);
-                if (current->level > 16)
-                    current->state_flags |= 0x40;
-                if (current->level > 20)
-                    prepend_effect_record(current, 0x41, 0,
-                                     current->level, 0, 0);
-                if (current->level > 25)
-                    prepend_effect_record(current, 9, 0,
-                                     current->level, 0, 0);
+                current_creature->stats->experience =
+                    definition->experience + current_creature->level *
+                        CLASS_HERO_EXPERIENCE_PER_LEVEL;
+                if (current_creature->level > CLASS_HERO_FIRST_POWER_LEVEL)
+                    prepend_effect_record(
+                        current_creature, CLASS_HERO_FIRST_POWER_EFFECT, 0,
+                        current_creature->level, 0, 0);
+                if (current_creature->level > CLASS_HERO_SEE_HIDDEN_LEVEL)
+                    current_creature->state_flags |=
+                        QMAJIK_CREATURE_SEES_HIDDEN;
+                if (current_creature->level > CLASS_HERO_SECOND_POWER_LEVEL)
+                    prepend_effect_record(
+                        current_creature, CLASS_HERO_SECOND_POWER_EFFECT, 0,
+                        current_creature->level, 0, 0);
+                if (current_creature->level > CLASS_HERO_THIRD_POWER_LEVEL)
+                    prepend_effect_record(
+                        current_creature, CLASS_HERO_THIRD_POWER_EFFECT, 0,
+                        current_creature->level, 0, 0);
 
-                if (current_generation_level < 20)
-                    current->statistics->pace = definition->pace;
-                else if (current_generation_level < 50)
-                    current->statistics->pace =
-                        (unsigned char)(random_below(3) + 3);
-                else if (current_generation_level < 70)
-                    current->statistics->pace =
-                        (unsigned char)(random_below(2) + 2);
+                if (current_generation_level < CLASS_SHALLOW_DEPTH_LIMIT)
+                    current_creature->stats->pace = definition->pace;
+                else if (current_generation_level < CLASS_MIDDLE_DEPTH_LIMIT)
+                    current_creature->stats->pace = (unsigned char)
+                        (random_below(CLASS_SHALLOW_PACE_ROLL) +
+                         CLASS_SHALLOW_PACE_BASE);
+                else if (current_generation_level < CLASS_DEEP_DEPTH_LIMIT)
+                    current_creature->stats->pace = (unsigned char)
+                        (random_below(CLASS_MIDDLE_PACE_ROLL) +
+                         CLASS_MIDDLE_PACE_BASE);
                 else
-                    current->statistics->pace =
-                        (unsigned char)random_below(2);
+                    current_creature->stats->pace = (unsigned char)
+                        random_below(CLASS_DEEP_PACE_ROLL);
             }
 
-            current->statistics->pace_now =
-                current->statistics->pace;
-            current->statistics->stealth =
-                definition->stealth_base + current->level;
-            current->statistics->armour_base = definition->armour_base;
-            current->statistics->stat_base[0] =
-                definition->strength + current->level / 5;
-            current->statistics->stat_base[1] =
-                definition->agility + current->level / 5;
-            current->statistics->stat_base[2] =
-                definition->constitution + current->level / 5;
-            current->statistics->stat_base[3] =
-                definition->intelligence + current->level / 5;
-            current->statistics->stat_base[4] =
-                definition->wisdom + current->level / 5;
-            current->statistics->stat_base[5] =
-                definition->sixth_stat + current->level / 5;
-            current->statistics->stat_base[6] =
-                definition->to_hit + current->level;
-            current->statistics->stat_base[7] =
-                definition->damage + current->level / 5;
+            current_creature->stats->working_pace =
+                current_creature->stats->pace;
+            current_creature->stats->stealth =
+                definition->stealth_base + current_creature->level;
+            current_creature->stats->armour_base =
+                definition->armour_base;
+            current_creature->stats->base_stats[CLASS_STAT_STRENGTH] =
+                definition->strength + current_creature->level /
+                    CLASS_STAT_SCALING_DIVISOR;
+            current_creature->stats->base_stats[CLASS_STAT_AGILITY] =
+                definition->agility + current_creature->level /
+                    CLASS_STAT_SCALING_DIVISOR;
+            current_creature->stats->base_stats[CLASS_STAT_CONSTITUTION] =
+                definition->constitution + current_creature->level /
+                    CLASS_STAT_SCALING_DIVISOR;
+            current_creature->stats->base_stats[CLASS_STAT_INTELLIGENCE] =
+                definition->intelligence + current_creature->level /
+                    CLASS_STAT_SCALING_DIVISOR;
+            current_creature->stats->base_stats[CLASS_STAT_WISDOM] =
+                definition->wisdom + current_creature->level /
+                    CLASS_STAT_SCALING_DIVISOR;
+            current_creature->stats->base_stats[CLASS_STAT_CHARISMA] =
+                definition->charisma + current_creature->level /
+                    CLASS_STAT_SCALING_DIVISOR;
+            current_creature->stats->to_hit =
+                definition->to_hit + current_creature->level;
+            current_creature->stats->damage =
+                definition->damage + current_creature->level /
+                    CLASS_STAT_SCALING_DIVISOR;
         } else {
-            current->level = (unsigned char)(random_below(5) +
-                                             definition->base_level - 1);
-            current->level = current->level > 30 ? 30 : current->level;
-            current->armour = definition->armour;
-            current->shield = definition->shield;
-            current->statistics->maximum_hit_points =
+            current_creature->level = (unsigned char)
+                (random_below(CLASS_NONLEVELLED_LEVEL_ROLL) +
+                 definition->base_level - 1);
+            current_creature->level =
+                current_creature->level > QMAJIK_FACTORY_MAXIMUM_LEVEL
+                    ? QMAJIK_FACTORY_MAXIMUM_LEVEL
+                    : current_creature->level;
+            current_creature->armour = definition->armour;
+            current_creature->shield = definition->shield;
+            current_creature->stats->maximum_hit_points =
                 roll_dice_total(definition->hit_dice_base,
                                 definition->hit_dice_count,
                                 definition->hit_dice_faces);
-            current->statistics->hit_points =
-                current->statistics->maximum_hit_points;
-            current->statistics->experience = definition->experience;
-            current->statistics->pace = definition->pace;
-            current->statistics->pace_now =
-                current->statistics->pace;
-            current->statistics->stealth = definition->stealth_base;
-            current->statistics->armour_base = definition->armour_base;
-            current->statistics->stat_base[0] = definition->strength;
-            current->statistics->stat_base[1] = definition->agility;
-            current->statistics->stat_base[2] = definition->constitution;
-            current->statistics->stat_base[3] = definition->intelligence;
-            current->statistics->stat_base[4] = definition->wisdom;
-            current->statistics->stat_base[5] = definition->sixth_stat;
-            current->statistics->stat_base[6] = definition->to_hit;
-            current->statistics->stat_base[7] = definition->damage;
+            current_creature->stats->hit_points =
+                current_creature->stats->maximum_hit_points;
+            current_creature->stats->experience = definition->experience;
+            current_creature->stats->pace = definition->pace;
+            current_creature->stats->working_pace =
+                current_creature->stats->pace;
+            current_creature->stats->stealth = definition->stealth_base;
+            current_creature->stats->armour_base =
+                definition->armour_base;
+            current_creature->stats->base_stats[CLASS_STAT_STRENGTH] =
+                definition->strength;
+            current_creature->stats->base_stats[CLASS_STAT_AGILITY] =
+                definition->agility;
+            current_creature->stats->base_stats[CLASS_STAT_CONSTITUTION] =
+                definition->constitution;
+            current_creature->stats->base_stats[CLASS_STAT_INTELLIGENCE] =
+                definition->intelligence;
+            current_creature->stats->base_stats[CLASS_STAT_WISDOM] =
+                definition->wisdom;
+            current_creature->stats->base_stats[CLASS_STAT_CHARISMA] =
+                definition->charisma;
+            current_creature->stats->to_hit =
+                definition->to_hit;
+            current_creature->stats->damage =
+                definition->damage;
         }
 
-        current->statistics->stat_copy[0] = current->statistics->stat_base[0];
-        current->statistics->stat_copy[1] = current->statistics->stat_base[1];
-        current->statistics->stat_copy[2] = current->statistics->stat_base[2];
-        current->statistics->stat_copy[3] = current->statistics->stat_base[3];
-        current->statistics->stat_copy[4] = current->statistics->stat_base[4];
-        current->statistics->stat_copy[5] = current->statistics->stat_base[5];
+        current_creature->stats->working_stats[CLASS_STAT_STRENGTH] =
+            current_creature->stats->base_stats[CLASS_STAT_STRENGTH];
+        current_creature->stats->working_stats[CLASS_STAT_AGILITY] =
+            current_creature->stats->base_stats[CLASS_STAT_AGILITY];
+        current_creature->stats->working_stats[CLASS_STAT_CONSTITUTION] =
+            current_creature->stats->base_stats[CLASS_STAT_CONSTITUTION];
+        current_creature->stats->working_stats[CLASS_STAT_INTELLIGENCE] =
+            current_creature->stats->base_stats[CLASS_STAT_INTELLIGENCE];
+        current_creature->stats->working_stats[CLASS_STAT_WISDOM] =
+            current_creature->stats->base_stats[CLASS_STAT_WISDOM];
+        current_creature->stats->working_stats[CLASS_STAT_CHARISMA] =
+            current_creature->stats->base_stats[CLASS_STAT_CHARISMA];
 
-        current->statistics->morale =
-            (unsigned char)roll_dice_total(4, level, 4);
-        current->statistics->mana =
-            current->statistics->morale;
+        current_creature->stats->maximum_mana = (unsigned char)
+            roll_dice_total(CLASS_MORALE_BASE, level,
+                            CLASS_MORALE_DIE_FACES);
+        current_creature->stats->mana =
+            current_creature->stats->maximum_mana;
 
-        if ((definition->traits & 4) != 0) {
-            current->equipment_slots = allocate_equipment_slots();
-            initialize_creature_extras(current, level);
+        if ((definition->traits & CLASS_EQUIPPED_TRAIT) != 0) {
+            current_creature->equipment_slots = allocate_equipment_slots();
+            initialize_creature_extras(current_creature, level);
         }
 
-        bit = 1;
-        for (index = 0; index < 16; ++index) {
-            if ((definition->first_grants & bit) != 0)
-                add_class_attribute(current,
-                                    first_attribute_table + index,
-                                    current->level);
-            bit <<= 1;
+        grant_bit = CLASS_FIRST_GRANT_BIT;
+        for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
+             ++table_index) {
+            if ((definition->grant_flags[0] & grant_bit) != 0)
+                add_class_attribute(current_creature,
+                                    first_attribute_table + table_index,
+                                    current_creature->level);
+            grant_bit <<= 1;
         }
 
-        bit = 1;
-        for (index = 0; index < 16; ++index) {
-            if ((definition->second_grants & bit) != 0)
-                add_class_attribute(current,
-                                    second_attribute_table + index,
-                                    current->level);
-            bit <<= 1;
+        grant_bit = CLASS_FIRST_GRANT_BIT;
+        for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
+             ++table_index) {
+            if ((definition->grant_flags[1] & grant_bit) != 0)
+                add_class_attribute(current_creature,
+                                    second_attribute_table + table_index,
+                                    current_creature->level);
+            grant_bit <<= 1;
         }
 
-        bit = 1;
-        for (index = 0; index < 16; ++index) {
-            if ((definition->third_grants & bit) != 0) {
-                if (bit == 8)
-                    current->state_flags |= 0x40;
-                else if (bit == 0x10)
-                    current->state_flags |= 0x20;
+        grant_bit = CLASS_FIRST_GRANT_BIT;
+        for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
+             ++table_index) {
+            if ((definition->grant_flags[2] & grant_bit) != 0) {
+                if (grant_bit == CLASS_THIRD_GRANT_SEES_HIDDEN)
+                    current_creature->state_flags |=
+                        QMAJIK_CREATURE_SEES_HIDDEN;
+                else if (grant_bit == CLASS_THIRD_GRANT_HIDDEN)
+                    current_creature->state_flags |= QMAJIK_CREATURE_HIDDEN;
                 else
-                    add_class_attribute(current,
-                                        third_attribute_table + index,
-                                        current->level);
+                    add_class_attribute(current_creature,
+                                        third_attribute_table + table_index,
+                                        current_creature->level);
             }
-            bit <<= 1;
+            grant_bit <<= 1;
         }
 
-        bit = 1;
-        for (index = 0; index < 16; ++index) {
-            if ((definition->fourth_grants & bit) != 0) {
-                if (bit != 0x1000)
-                    add_class_attribute(current,
-                                        fourth_attribute_table + index,
-                                        current->level);
+        grant_bit = CLASS_FIRST_GRANT_BIT;
+        for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
+             ++table_index) {
+            if ((definition->grant_flags[3] & grant_bit) != 0) {
+                if (grant_bit != CLASS_FOURTH_GRANT_THROUGH_WALLS)
+                    add_class_attribute(current_creature,
+                                        fourth_attribute_table + table_index,
+                                        current_creature->level);
                 else
-                    current->state_flags |= 8;
+                    current_creature->state_flags |=
+                        QMAJIK_CREATURE_SEES_THROUGH_WALLS;
             }
-            bit <<= 1;
+            grant_bit <<= 1;
         }
 
-        bit = 1;
-        for (index = 0; index < 16; ++index) {
-            if ((definition->fifth_grants & bit) != 0)
-                add_class_attribute(current,
-                                    fifth_attribute_table + index,
-                                    current->level);
-            bit <<= 1;
+        grant_bit = CLASS_FIRST_GRANT_BIT;
+        for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
+             ++table_index) {
+            if ((definition->grant_flags[4] & grant_bit) != 0)
+                add_class_attribute(current_creature,
+                                    fifth_attribute_table + table_index,
+                                    current_creature->level);
+            grant_bit <<= 1;
         }
 
-        bit = 1;
-        for (index = 0; index < 16; ++index) {
-            if ((definition->sixth_grants & bit) != 0)
-                add_class_attribute(current,
-                                    sixth_attribute_table + index,
-                                    current->level);
-            bit <<= 1;
+        grant_bit = CLASS_FIRST_GRANT_BIT;
+        for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
+             ++table_index) {
+            if ((definition->grant_flags[5] & grant_bit) != 0)
+                add_class_attribute(current_creature,
+                                    sixth_attribute_table + table_index,
+                                    current_creature->level);
+            grant_bit <<= 1;
         }
 
-        bit = 0x800;
-        for (index = 11; index < 16; ++index) {
-            if (index != 12 &&
-                (definition->traits & bit) != 0)
-                add_class_attribute(current,
-                                    seventh_attribute_table + index,
-                                    current->level);
-            bit <<= 1;
+        grant_bit = CLASS_TRAIT_GRANT_FIRST_BIT;
+        for (table_index = CLASS_TRAIT_GRANT_FIRST_INDEX;
+             table_index < CLASS_GRANT_TABLE_BITS; ++table_index) {
+            if (table_index != CLASS_TRAIT_GRANT_EXCLUDED_INDEX &&
+                (definition->traits & grant_bit) != 0)
+                add_class_attribute(current_creature,
+                                    seventh_attribute_table + table_index,
+                                    current_creature->level);
+            grant_bit <<= 1;
         }
 
-        bit = 1;
-        for (index = 0; index < 6; ++index) {
-            if ((definition->flags & bit) != 0)
-                add_class_attribute(current,
-                                    eighth_attribute_table + index,
-                                    current->level);
-            bit <<= 1;
+        grant_bit = CLASS_FIRST_GRANT_BIT;
+        for (table_index = 0; table_index < CLASS_FLAGS_GRANT_BITS;
+             ++table_index) {
+            if ((definition->flags & grant_bit) != 0)
+                add_class_attribute(current_creature,
+                                    eighth_attribute_table + table_index,
+                                    current_creature->level);
+            grant_bit <<= 1;
         }
     }
-    return root;
+    return pack_leader;
 }

@@ -6,18 +6,19 @@ struct source_node {
     struct source_node far *previous;
 };
 
-#ifndef QMAJIK_M34_STATE_DEFINED
+#ifndef QMAJIK_PARLEY_BUFFER_STATE_DEFINED
 struct source_node far *first_source_head;
-struct source_node far *source_records[25];
+struct source_node far *source_records[QMAJIK_PARTY_SLOT_COUNT];
 struct source_node far *second_source_head;
 #endif
 
 /* Head of the holders/event list (0x4_06A1, catalog 11). */
 #define holders_head \
-    (*(struct source_node far * far *)(QMAJIK_GAME_DATA_BASE + 305U))
+    (*(struct source_node far * far *)(QMAJIK_GAME_DATA_BASE + \
+                                      QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 /* Head of the live-creature chain (0x4_06AF, catalog 11). */
 #define creature_chain_head \
-    (*(char far *)(QMAJIK_GAME_DATA_BASE + 319U))
+    (*(char far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
 extern void detach_actor_from_cell(void far *record);
 extern int gather_square_records();
 extern void place_cell_payload();

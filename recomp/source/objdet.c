@@ -25,19 +25,10 @@ struct object_cell {
 };
 
 struct object_row {
-    struct object_cell cells[50];
+    struct object_cell cells[QMAJIK_MAP_COLUMNS];
 };
 
 /* Screen/terrain grid cell: glyph plus change/seen bits. */
-struct display_cell {
-    unsigned char glyph;
-    unsigned char flags;                /* bit 1 marks the square changed */
-};
-
-struct display_row {
-    struct display_cell cells[50];
-};
-
 /* 33-byte item variant descriptor; only the flags word is used. */
 struct object_subtype {
     char before_flags[31];              /* +0x00 dice, value, name fields */
@@ -47,7 +38,7 @@ struct object_subtype {
 
 /* Eleven-byte kind entry from a class table (catalog 7). */
 struct object_definition {
-    char undecoded_head[5];             /* +0x00 not yet decoded */
+    char kind_header[5];             /* +0x00: fields before the variant-table pointer */
     struct object_subtype far *subtypes; /* +0x05 the kind's variant table */
     char rank_flags[2];                 /* +0x09 */
 };
@@ -57,21 +48,21 @@ struct object_category {
     struct object_definition far *definitions;
 };
 
-extern unsigned char nd003a;
+extern unsigned char item_definition_data;
 /* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
 #define object_display \
-    (*(struct display_row far * far *)(QMAJIK_GAME_DATA_BASE + 315U))
+    (*(qmajik_display_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define object_grid \
-    (*(struct object_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+    (*(struct object_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 #ifdef QMAJIK_NATIVE_DATA_CELL
 /* The floor-list table at 0x4_0ACA (catalog 9). */
-#define object_groups (*(struct object_node far * far * near *)((unsigned char near *)&nd002 + 10))
+#define object_groups (*(struct object_node far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
 #else
 struct object_node far * far *object_groups;
 #endif
 #define object_categories \
-    ((struct object_category far *)(&nd003a + 16765U))
+    ((struct object_category far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 
 extern int run_tag_items(void far *node, int flags);
 extern int report_cell_group_failure(char far *message);
@@ -93,7 +84,7 @@ int detach_object_chain(struct object_node far *record)
     struct object_definition far *definition;
 
     object_display[record->row].cells[record->column].flags |= 1;
-    run_tag_items(record, 0x3ee);
+    run_tag_items(record, QMAJIK_TAG_DEPARTURE);
     cursor = object_groups[
         object_grid[record->row].cells[record->column].floor_list];
     if (cursor == 0)
@@ -114,7 +105,7 @@ int detach_object_chain(struct object_node far *record)
         definition = object_categories[record->object_class].definitions +
                      record->kind;
         subtype = definition->subtypes + record->variant;
-        if ((subtype->flags & 0x8000) != 0) {
+        if ((subtype->flags & QMAJIK_DESCRIPTOR_EFFECTS_STOP) != 0) {
             while (cursor->next != 0) {
                 if ((cursor->next->flags & 0x10) == 0)
                     break;

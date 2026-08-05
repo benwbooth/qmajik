@@ -1,35 +1,25 @@
+#include "gstate.h"
 /* Per-level world and display initialization recovered from MAJIK.EXE (MAJIK+0x4657). */
 
-/* Creature record view; only the hero's square is read here. */
-struct actor_record {
-    struct actor_record far *next;
-    struct actor_record far *previous;
-    void far *effects;               /* +0x08 */
-    unsigned int flags_word;         /* +0x0c */
-    unsigned int tag;                /* +0x0e */
-    void far *quarry;                /* +0x10 */
-    void far *stats;                 /* +0x14 */
-    int cleared_on_reuse[2];         /* +0x18: cleared by the pool; no reader recovered */
-    void far *slots;                 /* +0x1c */
-    void far *pending_action;        /* +0x20 */
-    int stored_moves;                /* +0x24 */
-    unsigned char variant;           /* +0x26 */
-    unsigned char kind_index;        /* +0x27 */
-    unsigned char level;             /* +0x28 */
-    unsigned char armour;            /* +0x29 */
-    unsigned char shield;            /* +0x2a */
-    unsigned char row;               /* +0x2b: the square it stands on */
-    unsigned char column;            /* +0x2c */
+enum qmajik_level_view_rule {
+    QMAJIK_LEVEL_VIEW_ROW_MARGIN = 12,
+    QMAJIK_LEVEL_VIEW_COLUMN_MARGIN = 8,
+    QMAJIK_LEVEL_REDRAW_MODE = 1
 };
 
-#ifdef QMAJIK_NATIVE_DATA_C041
-#define current_actor (*(struct actor_record far * near *)QMAJIK_ND000_ADDRESS(323))
-#define display_updates_enabled (*(int near *)QMAJIK_ND000_ADDRESS(108))
-#define level_scroll_margin (*(int near *)QMAJIK_ND000_ADDRESS(284))
-#define level_view_top (*(int near *)QMAJIK_ND000_ADDRESS(276))
-#define level_view_left (*(int near *)QMAJIK_ND000_ADDRESS(278))
+#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
+#define current_actor \
+    (*(qmajik_actor far * near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_HERO_POINTER_OFFSET))
+#define display_updates_enabled \
+    (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_MAP_SHOWING_OFFSET))
+#define level_scroll_margin \
+    (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_SCROLL_MARGIN_OFFSET))
+#define level_view_top \
+    (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_VIEW_TOP_OFFSET))
+#define level_view_left \
+    (*(int near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_VIEW_LEFT_OFFSET))
 #else
-struct actor_record far *current_actor;  /* 0x406B3: the hero */
+qmajik_actor far *current_actor;  /* 0x406B3: the hero */
 int display_updates_enabled;   /* 0x405DC: zero while the dungeon view is off screen */
 int level_scroll_margin;       /* 0x4068C: view edge margin */
 int level_view_top;            /* 0x40684: first map row the view shows */
@@ -70,12 +60,13 @@ int initialize_level(void)
     draw_dungeon_level_heading();
     write_message_line(deep_dungeon_message);
 
-    level_scroll_margin = 4;
-    level_view_top = current_actor->row - 12;
+    level_scroll_margin = QMAJIK_INITIAL_SCROLL_MARGIN;
+    level_view_top = current_actor->row - QMAJIK_LEVEL_VIEW_ROW_MARGIN;
     level_view_top = clamp_panel_column(level_view_top);
-    level_view_left = current_actor->column - 8;
+    level_view_left = current_actor->column - QMAJIK_LEVEL_VIEW_COLUMN_MARGIN;
     level_view_left = clamp_panel_row(level_view_left);
-    redraw_map_viewport(level_view_top, level_view_left, 1);
+    redraw_map_viewport(level_view_top, level_view_left,
+                        QMAJIK_LEVEL_REDRAW_MODE);
     ensure_level_events();
     refresh_actor_view_edges(current_actor);
     display_updates_enabled = saved_display_updates;

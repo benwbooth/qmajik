@@ -27,7 +27,7 @@
       "image_offset": 212538,
       "expected_fixups": [
         {"public_offset": 9, "executable_value_le": 20795, "mz_relocation": true, "meaning": "module data-segment base"},
-        {"public_offset": 45, "executable_value_le": 863962814, "mz_relocation": true, "target_name": "_release_item_chain", "meaning": "far node-chain release call"},
+        {"public_offset": 45, "executable_value_le": 863962814, "mz_relocation": true, "meaning": "same-module item-chain release call"},
         {"public_offset": 63, "executable_value_le": 454, "mz_relocation": false, "meaning": "saved-bundle count offset"},
         {"public_offset": 70, "executable_value_le": 454, "mz_relocation": false, "meaning": "saved-bundle count offset"},
         {"public_offset": 80, "executable_value_le": 454, "mz_relocation": false, "meaning": "saved-bundle count offset"},

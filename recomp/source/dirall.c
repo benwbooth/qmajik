@@ -2,4 +2,4 @@
 
 #define QMAJIK_DIRECTION_TRANSLATION_UNIT
 #include "direct.c"
-#include "gapdir.c"
+#include "diraway.c"

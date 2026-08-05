@@ -1,9 +1,43 @@
 /* Graphics metric and backing-buffer setup recovered from MAJIK.EXE. */
 
+enum graph_buffer_layout {
+    GRAPH_BUFFER_OPTIONS_AND_REMAP_BYTES = 292,
+    GRAPH_BUFFER_LAYER_TABLE_BYTES = 2109,
+    GRAPH_BUFFER_VIDEO_AND_TILE_BYTES = 26,
+    GRAPH_BUFFER_REGION_SQUARE_BYTES = 2,
+    GRAPH_BUFFER_COLOUR_METRIC_BYTES = 14,
+    GRAPH_BUFFER_CLEARED_COLOUR_BYTES = 4
+};
+
+enum graph_buffer_rule {
+    GRAPH_BUFFER_CGA_COLOUR_MODE = 4,
+    GRAPH_BUFFER_NORMAL_MODE = 0,
+    GRAPH_BUFFER_TEXT_LEFT = 0,
+    GRAPH_BUFFER_TEXT_CENTRED = 2,
+    GRAPH_BUFFER_SCALE_UNIT = 1,
+    GRAPH_BUFFER_DEFAULT_FONT = 0,
+    GRAPH_BUFFER_HORIZONTAL_TEXT = 0,
+    GRAPH_BUFFER_DEFAULT_TEXT_SIZE = 0,
+    GRAPH_BUFFER_TALL_FRAME_NUMERATOR = 18,
+    GRAPH_BUFFER_TALL_FRAME_DENOMINATOR = 48,
+    GRAPH_BUFFER_WIDE_FRAME_NUMERATOR = 17,
+    GRAPH_BUFFER_WIDE_FRAME_DENOMINATOR = 114,
+    GRAPH_BUFFER_CELL_MAX_COORDINATE = 9,
+    GRAPH_BUFFER_CELL_INSET = 1,
+    GRAPH_BUFFER_CHARACTER_HEIGHT_DIVISOR = 2,
+    GRAPH_BUFFER_MESSAGE_TOP_PADDING = 5,
+    GRAPH_BUFFER_REGION_COLUMNS = 30,
+    GRAPH_BUFFER_MESSAGE_LINES = 5,
+    GRAPH_BUFFER_REGION_BOTTOM_ADJUSTMENT = 1,
+    GRAPH_BUFFER_FIXED_CELL_PIXELS = 9,
+    GRAPH_BUFFER_HEIGHT_SAMPLE_OFFSET = 22,
+    GRAPH_BUFFER_WIDTH_SAMPLE_OFFSET = 2
+};
+
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
-extern void far * near first_local_pointer;
-extern void far * near second_local_pointer;
-extern void far * near third_local_pointer;
+extern void far * near mode_run_image;
+extern void far * near mode_region_image;
+extern void far * near mode_cell_wipe_image;
 extern int near viewport_left;
 extern int near viewport_top;
 extern int near viewport_right;
@@ -17,8 +51,10 @@ extern char near cga_driver_name[];
 /* The original reuses characters already present in the title/driver
    text: continue_line+22 is the final 'E' of the HIT-ANY-KEY line and
    cga_driver_name+2 the 'A' of "CGA". */
-#define graph_height_sample (continue_line + 22)
-#define graph_width_sample (cga_driver_name + 2)
+#define graph_height_sample \
+    (continue_line + GRAPH_BUFFER_HEIGHT_SAMPLE_OFFSET)
+#define graph_width_sample \
+    (cga_driver_name + GRAPH_BUFFER_WIDTH_SAMPLE_OFFSET)
 #else
 /*
  * Standalone stand-in for the c362 display-setup data segment (base
@@ -28,31 +64,31 @@ extern char near cga_driver_name[];
  * copies at each other's offsets relative to the TU layout.
  */
 struct graph_buffer_state {
-    char options_and_glyph_remap[0x124];
+    char options_and_glyph_remap[GRAPH_BUFFER_OPTIONS_AND_REMAP_BYTES];
     void far *wipe_tile;
     int view_left;
     int view_top;
     int view_right;
     int view_bottom;
-    char picture_and_layer_table[0x83d];
+    char picture_and_layer_table[GRAPH_BUFFER_LAYER_TABLE_BYTES];
     void far *region_buffer;
-    char video_class_and_tiles[0x1a];
+    char video_class_and_tiles[GRAPH_BUFFER_VIDEO_AND_TILE_BYTES];
     int step_down;
-    char region_squares[2];
+    char region_squares[GRAPH_BUFFER_REGION_SQUARE_BYTES];
     void far *wipe_image;
     int message_x;
-    char char_width_and_colours[0x0e];
+    char char_width_and_colours[GRAPH_BUFFER_COLOUR_METRIC_BYTES];
     int step_across;
-    char spare_colour_bytes[4];
+    char cleared_colour_words[GRAPH_BUFFER_CLEARED_COLOUR_BYTES];
     int char_height;
 };
 
 struct graph_buffer_state graph_buffer_state = {0};
 static char graph_height_sample[] = "E";
 static char graph_width_sample[] = "A";
-#define first_local_pointer graph_buffer_state.wipe_tile
-#define second_local_pointer graph_buffer_state.region_buffer
-#define third_local_pointer graph_buffer_state.wipe_image
+#define mode_run_image graph_buffer_state.wipe_tile
+#define mode_region_image graph_buffer_state.region_buffer
+#define mode_cell_wipe_image graph_buffer_state.wipe_image
 #define viewport_left graph_buffer_state.view_left
 #define viewport_top graph_buffer_state.view_top
 #define viewport_right graph_buffer_state.view_right
@@ -89,46 +125,61 @@ int initialize_graph_backing_buffers(void)
 {
     int bitmap_size;
 
-    setgraphmode(4);
-    viewport_left = 0x12;
-    viewport_right = 0x30;
-    settextjustify(0, 2);
-    setusercharsize(1, 1, 1, 1);
-    settextstyle(0, 0, 0);
+    setgraphmode(GRAPH_BUFFER_CGA_COLOUR_MODE);
+    viewport_left = GRAPH_BUFFER_TALL_FRAME_NUMERATOR;
+    viewport_right = GRAPH_BUFFER_TALL_FRAME_DENOMINATOR;
+    settextjustify(GRAPH_BUFFER_TEXT_LEFT, GRAPH_BUFFER_TEXT_CENTRED);
+    setusercharsize(GRAPH_BUFFER_SCALE_UNIT, GRAPH_BUFFER_SCALE_UNIT,
+                    GRAPH_BUFFER_SCALE_UNIT, GRAPH_BUFFER_SCALE_UNIT);
+    settextstyle(GRAPH_BUFFER_DEFAULT_FONT, GRAPH_BUFFER_HORIZONTAL_TEXT,
+                 GRAPH_BUFFER_DEFAULT_TEXT_SIZE);
     setusercharsize(
         viewport_left, viewport_right, viewport_top, viewport_bottom);
-    settextstyle(0, 0, 0);
+    settextstyle(GRAPH_BUFFER_DEFAULT_FONT, GRAPH_BUFFER_HORIZONTAL_TEXT,
+                 GRAPH_BUFFER_DEFAULT_TEXT_SIZE);
 
     step_down = textheight(graph_height_sample) + 1;
     step_across = textwidth(graph_width_sample) + 1;
     char_height = step_down;
     message_x = step_across;
 
-    bitmap_size = imagesize(0, 0, 9, 9);
-    third_local_pointer = malloc(bitmap_size);
+    bitmap_size = imagesize(0, 0, GRAPH_BUFFER_CELL_MAX_COORDINATE,
+                            GRAPH_BUFFER_CELL_MAX_COORDINATE);
+    mode_cell_wipe_image = malloc(bitmap_size);
     bitmap_size = imagesize(
-        0, 0, message_x, char_height / 2 + 5);
-    first_local_pointer = malloc(bitmap_size);
-    getimage(1, 1, 9, 9,
-             third_local_pointer);
+        0, 0, message_x,
+        char_height / GRAPH_BUFFER_CHARACTER_HEIGHT_DIVISOR +
+            GRAPH_BUFFER_MESSAGE_TOP_PADDING);
+    mode_run_image = malloc(bitmap_size);
+    getimage(GRAPH_BUFFER_CELL_INSET, GRAPH_BUFFER_CELL_INSET,
+             GRAPH_BUFFER_CELL_MAX_COORDINATE,
+             GRAPH_BUFFER_CELL_MAX_COORDINATE,
+             mode_cell_wipe_image);
     getimage(
-        1, 1, message_x, char_height / 2 + 5,
-        first_local_pointer);
+        GRAPH_BUFFER_CELL_INSET, GRAPH_BUFFER_CELL_INSET, message_x,
+        char_height / GRAPH_BUFFER_CHARACTER_HEIGHT_DIVISOR +
+            GRAPH_BUFFER_MESSAGE_TOP_PADDING,
+        mode_run_image);
     bitmap_size = imagesize(
-        0, 0, message_x * 30,
-        (char_height / 2 + 5) * 5 - 1);
-    second_local_pointer = farmalloc((long)bitmap_size);
+        0, 0, message_x * GRAPH_BUFFER_REGION_COLUMNS,
+        (char_height / GRAPH_BUFFER_CHARACTER_HEIGHT_DIVISOR +
+         GRAPH_BUFFER_MESSAGE_TOP_PADDING) * GRAPH_BUFFER_MESSAGE_LINES -
+            GRAPH_BUFFER_REGION_BOTTOM_ADJUSTMENT);
+    mode_region_image = farmalloc((long)bitmap_size);
 
-    setgraphmode(0);
-    viewport_left = 0x11;
-    viewport_right = 0x72;
-    settextjustify(0, 2);
-    setusercharsize(1, 1, 1, 1);
-    settextstyle(0, 0, 0);
+    setgraphmode(GRAPH_BUFFER_NORMAL_MODE);
+    viewport_left = GRAPH_BUFFER_WIDE_FRAME_NUMERATOR;
+    viewport_right = GRAPH_BUFFER_WIDE_FRAME_DENOMINATOR;
+    settextjustify(GRAPH_BUFFER_TEXT_LEFT, GRAPH_BUFFER_TEXT_CENTRED);
+    setusercharsize(GRAPH_BUFFER_SCALE_UNIT, GRAPH_BUFFER_SCALE_UNIT,
+                    GRAPH_BUFFER_SCALE_UNIT, GRAPH_BUFFER_SCALE_UNIT);
+    settextstyle(GRAPH_BUFFER_DEFAULT_FONT, GRAPH_BUFFER_HORIZONTAL_TEXT,
+                 GRAPH_BUFFER_DEFAULT_TEXT_SIZE);
     setusercharsize(
         viewport_left, viewport_right, viewport_top, viewport_bottom);
-    settextstyle(0, 0, 0);
-    step_down = 9;
-    step_across = 9;
+    settextstyle(GRAPH_BUFFER_DEFAULT_FONT, GRAPH_BUFFER_HORIZONTAL_TEXT,
+                 GRAPH_BUFFER_DEFAULT_TEXT_SIZE);
+    step_down = GRAPH_BUFFER_FIXED_CELL_PIXELS;
+    step_across = GRAPH_BUFFER_FIXED_CELL_PIXELS;
     return 0;
 }

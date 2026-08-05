@@ -34,19 +34,10 @@ struct drift_cell {
 };
 
 struct drift_row {
-    struct drift_cell cells[50];
+    struct drift_cell cells[QMAJIK_MAP_COLUMNS];
 };
 
 /* One screen cell: glyph plus change/seen flag bits. */
-struct drift_display_cell {
-    unsigned char glyph;
-    unsigned char flags;                /* bit 1: changed, redraw pass picks it up */
-};
-
-struct drift_display_row {
-    struct drift_display_cell cells[50];
-};
-
 /*
  * View of the game-state block at DS 4057 (flat 0x40570); offsets follow
  * recomp/NAMING-catalog.md section 11.  The grid pointer at +0x108 and the
@@ -57,31 +48,31 @@ struct drift_shared_state {
     unsigned int chosen_glyph;          /* +0x0a: chosen rubble-glyph word */
     int view_width;                     /* +0x0c */
     int view_height;                    /* +0x0e */
-    int column_steps[10];               /* +0x10: per-direction column deltas (0x40580) */
-    int row_steps[10];                  /* +0x24: per-direction row deltas (0x40594) */
-    unsigned char undecoded_a[0x28];    /* +0x38: not yet decoded */
+    int column_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];               /* +0x10: per-direction column deltas (0x40580) */
+    int row_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];                  /* +0x24: per-direction row deltas (0x40594) */
+    unsigned char direction_table_tail[QMAJIK_DIRECTION_PAIR_BYTES]; /* +0x38: remaining direction/path tables */
     unsigned char output_glyph;         /* +0x60: one-character string glyphs are drawn through */
-    unsigned char undecoded_b[0x0b];    /* +0x61: not yet decoded */
+    unsigned char glyph_help_prefix[11];   /* +0x61: glyph terminator and help-table prefix */
     int map_showing;                    /* +0x6c: zero until the dungeon view is on screen */
-    unsigned char undecoded_c[0x92];    /* +0x6e: message and glyph strings */
+    unsigned char help_and_message_storage[QMAJIK_HELP_MESSAGE_STORAGE_BYTES]; /* +0x6e: help pointers and message/glyph strings */
     void far *run_image;                /* +0x100 */
     void far *region_buffer;            /* +0x104 */
     struct drift_row far *grid;         /* +0x108: the 100x50 grid of 8-byte squares */
-    unsigned char undecoded_d[4];       /* +0x10c: not yet decoded */
+    void far *reserved_runtime_pointer;       /* +0x10c: mapped pointer slot; no reader recovered */
     void far *wipe_image;               /* +0x110: saved square image */
     int view_top;                       /* +0x114: map corner the view shows */
     int view_left;                      /* +0x116 */
-    unsigned char undecoded_e[6];       /* +0x118: not yet decoded */
+    unsigned char view_transition_state[QMAJIK_VIEW_TRANSITION_STATE_BYTES]; /* +0x118: view transition words through scroll margin */
     int game_clock;                     /* +0x11e: the turn counter */
     int dungeon_level;                  /* +0x120 */
-    unsigned char undecoded_f[7];       /* +0x122: not yet decoded */
+    unsigned char event_allocator_state[QMAJIK_EVENT_ALLOCATOR_STATE_BYTES]; /* +0x122: event free-list head and allocator state */
     int shown_top;                      /* +0x129: last-drawn corner */
     int shown_left;                     /* +0x12b */
-    unsigned char undecoded_g[4];       /* +0x12d: not yet decoded */
+    unsigned char event_queue_prefix[QMAJIK_EVENT_QUEUE_STATE_BYTES];   /* +0x12d: state immediately before the event-queue head */
     void far *holders;                  /* +0x131: event queue / holder list head */
     void far *acting_creature;          /* +0x135: the creature whose turn is running */
     int message_line;                   /* +0x139: which message line is next */
-    struct drift_display_row far *display; /* +0x13b: the screen cell grid */
+    qmajik_display_grid_row far *display; /* +0x13b: the screen cell grid */
 };
 
 /* "dcl"/"dcl2": leftover debug markers for a missing position child. */
@@ -90,11 +81,11 @@ static char drift_missing_new_position[] = "dcl2";
 
 #define shared_drift_state \
     (*(struct drift_shared_state far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char nd000a;
-/* The per-direction step tables (0x40580/0x40594), the same pair misc.c
+extern unsigned char movement_and_startup_data;
+/* The per-direction step tables (0x40580/0x40594), the same pair gameutil.c
    reaches as direction_columns/direction_rows. */
-#define drift_column_delta ((int far *)(&nd000a - 20))
-#define drift_row_delta ((int far *)(&nd000a))
+#define drift_column_delta ((int far *)(&movement_and_startup_data - 20))
+#define drift_row_delta ((int far *)(&movement_and_startup_data))
 extern int random_below();
 extern void far * find_record_by_kind();
 extern int unlink_cell_link();
@@ -119,7 +110,7 @@ int update_decaying_record(struct drift_record far *record)
     register int row;
     register int column;
 
-    if (record->flags == 0x80)
+    if (record->flags == QMAJIK_RECORD_FREED)
         return 1;
     if (random_below(20) >= 2) {
         record->magnitude = record->magnitude - record->magnitude / 3 - 1;
@@ -130,7 +121,7 @@ int update_decaying_record(struct drift_record far *record)
         }
 
         row = position->packed_position >> 8;
-        column = position->packed_position & 0xff;
+        column = position->packed_position & QMAJIK_LOW_BYTE_MASK;
         if (record->magnitude < 2) {
             unlink_cell_link(record, row, column);
             free_record_chain(record);
@@ -141,7 +132,7 @@ int update_decaying_record(struct drift_record far *record)
         if (random_below(20) < 15) {
             do {
                 direction = random_below(9);
-            } while (direction == 5);
+            } while (direction == QMAJIK_DIRECTION_CENTER);
             new_row = drift_row_delta[direction] + row;
             new_column = drift_column_delta[direction] + column;
             if (position_in_bounds(new_row, new_column) != 0) {

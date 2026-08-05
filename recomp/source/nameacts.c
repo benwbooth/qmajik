@@ -1,88 +1,64 @@
 #include "gstate.h"
+#include "menus.h"
 /* Monster and item naming keyboard helpers recovered from MAJIK.EXE. */
 
-/* Record header view of the given-name record (kind 0x95): the
-   magnitude indexes the forty 40-byte name slots. */
-struct naming_record {
-    struct naming_record far *next;
-    struct naming_record far *previous;
-    int kind;                   /* +0x08: 0x95 on a given-name record */
-    unsigned int handler;       /* +0x0a */
-    unsigned int flags;         /* +0x0c */
-    unsigned int tag;           /* +0x0e */
-    unsigned int strength;      /* +0x10 */
-    int name_index;             /* +0x12: magnitude - which name slot holds the name */
+enum naming_storage_rule {
+    NAMING_NAME_SLOT_COUNT = 40,
+    NAMING_NAME_BYTES = 40,
+    NAMING_NAME_LAST_CHARACTER = 39,
+    NAMING_GIVEN_NAME_RECORD_KIND = QMAJIK_EFFECT_CREATURE_NAME
 };
 
-/* Item record (recomp/NAMING.md item family). */
-struct naming_item {
-    struct naming_item far *next;
-    struct naming_item far *previous;
-    int level;                  /* +0x08 */
-    unsigned char quality;      /* +0x0a */
-    unsigned char appearance;   /* +0x0b */
-    unsigned char grade;        /* +0x0c */
-    unsigned char row;          /* +0x0d */
-    unsigned char column;       /* +0x0e */
-    unsigned char variant;      /* +0x0f */
-    unsigned int flags;         /* +0x10: bit 0 groups followers */
-    unsigned char kind;         /* +0x12 */
-    unsigned char item_class;   /* +0x13 */
-    struct naming_record far *effects;  /* +0x14: the item's effect chain */
+#define NAMING_ACTOR_LIST_POINTER_OFFSET 4U
+#define NAMING_NAME_STORAGE_OFFSET 16944U
+
+enum naming_message_offset {
+    NAMING_ABORTED_TEXT_OFFSET = 370,
+    NAMING_NOTHING_CHOSEN_TEXT_OFFSET = 596,
+    NAMING_FULL_TEXT_OFFSET = 2703,
+    NAMING_NO_MONSTER_TEXT_OFFSET = 2738,
+    NAMING_CHANGE_PROMPT_OFFSET = 2756,
+    NAMING_NAME_PROMPT_OFFSET = 2795,
+    NAMING_CHANGING_MONSTER_TEXT_OFFSET = 2807,
+    NAMING_ITEM_LOCATION_PROMPT_OFFSET = 2831,
+    NAMING_NO_ITEM_TEXT_OFFSET = 2876,
+    NAMING_ITEM_PROMPT_OFFSET = 2890,
+    NAMING_NO_EQUIPMENT_TEXT_OFFSET = 2902,
+    NAMING_CHANGING_ITEM_TEXT_OFFSET = 2923
 };
 
-/* Creature record (catalog 3). */
-struct naming_actor {
-    struct naming_actor far *next;      /* +0x00 */
-    struct naming_actor far *previous;  /* +0x04 */
-    struct naming_record far *effects;  /* +0x08: its effect chain */
-    unsigned int flags;                 /* +0x0c */
-    unsigned int tag;                   /* +0x0e */
-    void far *quarry;                   /* +0x10 */
-    void far *stats;                    /* +0x14 */
-    void far *pack;                     /* +0x18: pack chain */
-    void far *hands;                    /* +0x1c: equipment-slot pointers */
-    void far *pending_cast;             /* +0x20: spell event being cast (actionc.c) */
-    int stored_moves;                   /* +0x24: banked turn credit */
-    unsigned char variant;              /* +0x26 */
-    unsigned char kind_index;           /* +0x27 */
-    unsigned char level;                /* +0x28 */
-    unsigned char armour;               /* +0x29 */
-    unsigned char shield;               /* +0x2a */
-    unsigned char row;                  /* +0x2b */
-    unsigned char column;               /* +0x2c */
+enum naming_choice_key {
+    NAMING_CHANGE_KEY = 'c',
+    NAMING_DELETE_KEY = 'd',
+    NAMING_FLOOR_KEY = 'f',
+    NAMING_EQUIPMENT_KEY = 'e'
 };
 
-/* One 8-byte grid entry (catalog 9). */
-struct naming_map_cell {
-    unsigned int object_list;
-    unsigned int actor_list;
-    unsigned int field_list;
-    unsigned int terrain_definition;
+struct naming_target_input {
+    int row;
+    int column;
+    int typed_length;
 };
 
-typedef struct naming_map_cell naming_map_row[50];
-
-/* Game-state block at DS 4057 (catalog 11). */
-struct naming_shared_state {
-    char game_state_head[0x108];        /* DGROUP prefix, steps, glyphs, images */
-    naming_map_row far *map;            /* +0x108: the 100x50 grid */
-};
-
-#define glyph_shared \
-    (*(struct naming_shared_state *)QMAJIK_GAME_DATA_BASE)
-typedef struct naming_actor far * far *naming_actor_table;
-typedef struct naming_item far * far *naming_item_table;
+#define naming_map \
+    (*(qmajik_index_row far * far *) \
+         (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+typedef qmajik_actor far * far *naming_actor_table;
+typedef qmajik_item far * far *naming_item_table;
 extern unsigned char floor_list_table;
-#define glyph_actor_lists \
-    (*(naming_actor_table *)(&floor_list_table + 4U))
-#define special_object_lists \
+#define cell_actor_lists \
+    (*(naming_actor_table *) \
+         (&floor_list_table + NAMING_ACTOR_LIST_POINTER_OFFSET))
+#define cell_item_lists \
     (*(naming_item_table *)&floor_list_table)
-extern unsigned char nd003a;
-#define name_slots ((char far * far *)(&nd003a + 16944U))
+extern unsigned char item_definition_data;
+#define name_slots \
+    ((char far * far *)(&item_definition_data + NAMING_NAME_STORAGE_OFFSET))
 extern int menu_list_count;
-extern unsigned char far nd005;
-#define menu_list_count (*(int far *)(&nd005 + 3780))
+extern unsigned char far menu_display_data;
+#define menu_list_count \
+    (*(int far *) \
+         (&menu_display_data + QMAJIK_MENU_ENTRY_COUNT_OFFSET))
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
@@ -100,19 +76,24 @@ extern int add_text_list_entry(void far *object, char far *suffix);
 extern void far *select_menu_list_record(char far *prompt, int silent);
 extern void draw_actor_inventory();
 
-#ifdef QMAJIK_NATIVE_DATA_C172
-#define naming_aborted ((char near *)370)
-#define naming_nothing_chosen ((char near *)596)
-#define naming_full ((char near *)2703)
-#define naming_no_monster ((char near *)2738)
-#define naming_change_prompt ((char near *)2756)
-#define naming_what_name ((char near *)2795)
-#define naming_changing_monster ((char near *)2807)
-#define naming_item_location ((char near *)2831)
-#define naming_no_item ((char near *)2876)
-#define naming_what_item ((char near *)2890)
-#define naming_no_equipment ((char near *)2902)
-#define naming_changing_item ((char near *)2923)
+#ifdef QMAJIK_COMMAND_DATA_OWNER
+#define naming_aborted ((char near *)NAMING_ABORTED_TEXT_OFFSET)
+#define naming_nothing_chosen \
+    ((char near *)NAMING_NOTHING_CHOSEN_TEXT_OFFSET)
+#define naming_full ((char near *)NAMING_FULL_TEXT_OFFSET)
+#define naming_no_monster ((char near *)NAMING_NO_MONSTER_TEXT_OFFSET)
+#define naming_change_prompt ((char near *)NAMING_CHANGE_PROMPT_OFFSET)
+#define naming_what_name ((char near *)NAMING_NAME_PROMPT_OFFSET)
+#define naming_changing_monster \
+    ((char near *)NAMING_CHANGING_MONSTER_TEXT_OFFSET)
+#define naming_item_location \
+    ((char near *)NAMING_ITEM_LOCATION_PROMPT_OFFSET)
+#define naming_no_item ((char near *)NAMING_NO_ITEM_TEXT_OFFSET)
+#define naming_what_item ((char near *)NAMING_ITEM_PROMPT_OFFSET)
+#define naming_no_equipment \
+    ((char near *)NAMING_NO_EQUIPMENT_TEXT_OFFSET)
+#define naming_changing_item \
+    ((char near *)NAMING_CHANGING_ITEM_TEXT_OFFSET)
 #else
 static char naming_aborted[] = "aborted";
 static char naming_nothing_chosen[] = "nothing chosen";
@@ -131,197 +112,206 @@ static char naming_changing_item[] = "changing item's name";
 #endif
 
 /* Name (or rename, or forget) the monster on a picked square. Names
-   live in forty 40-byte slots (nd003a+16944); a kind-0x95 record on
+   live in forty 40-byte slots (item_definition_data+16944); a kind-0x95 record on
    the monster carries its slot index. An already-named monster offers
    (c)hange or (d)elete first. */
-int action_n_name_monster(struct naming_actor far *actor)
+int action_n_name_monster(qmajik_actor far *actor)
 {
-    char far *chosen_name;
-    struct naming_actor far *monster;
-    struct naming_record far *record;
+    char far *destination_name;
+    qmajik_actor far *target_monster;
+    qmajik_pool_record far *name_record;
     int far *row_pointer;
     int far *column_pointer;
-    int coordinates[3];             /* row, column, then the typed length */
-    register int free_index;
-    register int key;
+    struct naming_target_input target_input;
+    register int available_name_slot;
+    register int choice_key;
 
-    free_index = 0;
-    while (free_index < 40) {
-        if (name_slots[free_index][0] == 0)
+    available_name_slot = 0;
+    while (available_name_slot < NAMING_NAME_SLOT_COUNT) {
+        if (name_slots[available_name_slot][0] == 0)
             break;
-        ++free_index;
+        ++available_name_slot;
     }
-    if (free_index == 40) {
+    if (available_name_slot == NAMING_NAME_SLOT_COUNT) {
         write_message_line(naming_full);
-        goto failed;
+        goto monster_naming_failed;
     }
 
-    coordinates[0] = 0;
-    coordinates[1] = 0;
-    row_pointer = &coordinates[0];
-    column_pointer = &coordinates[1];
+    target_input.row = 0;
+    target_input.column = 0;
+    row_pointer = &target_input.row;
+    column_pointer = &target_input.column;
     if (pick_map_target(actor, row_pointer, column_pointer) == 0) {
         write_message_line(naming_aborted);
-        goto failed;
+        goto monster_naming_failed;
     }
 
-    monster = glyph_actor_lists[
-        glyph_shared.map[*row_pointer][*column_pointer].actor_list];
-    if (monster == 0) {
+    target_monster = cell_actor_lists[
+        naming_map[*row_pointer][*column_pointer].creature];
+    if (target_monster == 0) {
         write_message_line(naming_no_monster);
-        goto failed;
+        goto monster_naming_failed;
     }
 
-    record = (struct naming_record far *)find_record_by_kind(
-        monster->effects, 0x95);
-    if (record != 0) {
-        key = 'f';
-        while (key != 'c' && key != 'd' && key != 27) {
+    name_record = (qmajik_pool_record far *)find_record_by_kind(
+        target_monster->effects, NAMING_GIVEN_NAME_RECORD_KIND);
+    if (name_record != 0) {
+        choice_key = NAMING_FLOOR_KEY;
+        while (choice_key != NAMING_CHANGE_KEY &&
+               choice_key != NAMING_DELETE_KEY &&
+               choice_key != QMAJIK_KEY_ESCAPE) {
             write_message_line(naming_change_prompt);
-            key = read_and_echo_key();
+            choice_key = read_and_echo_key();
         }
-        if (key == 27)
-            goto failed;
-        if (key == 'd') {
-            clear_bytes(name_slots[record->name_index], 40);
-            detach_and_free_effect(monster, record);
-            goto succeeded;
+        if (choice_key == QMAJIK_KEY_ESCAPE)
+            goto monster_naming_failed;
+        if (choice_key == NAMING_DELETE_KEY) {
+            clear_bytes(name_slots[name_record->magnitude],
+                        NAMING_NAME_BYTES);
+            detach_and_free_effect(target_monster, name_record);
+            goto monster_naming_succeeded;
         }
     }
 
     write_message_line(naming_what_name);
     read_text_input(message_buffer);
-    coordinates[2] = strlen(message_buffer);
-    if (coordinates[2] != 0)
+    target_input.typed_length = strlen(message_buffer);
+    if (target_input.typed_length != 0)
         goto have_monster_name;
-failed:
+monster_naming_failed:
     return 0;
 
 have_monster_name:
-    message_buffer[39] = 0;
+    message_buffer[NAMING_NAME_LAST_CHARACTER] = 0;
 
-    if (record != 0) {
+    if (name_record != 0) {
         write_message_line(naming_changing_monster);
-        clear_bytes(name_slots[record->name_index], 40);
-        chosen_name = name_slots[record->name_index];
+        clear_bytes(name_slots[name_record->magnitude], NAMING_NAME_BYTES);
+        destination_name = name_slots[name_record->magnitude];
     } else {
-        chosen_name = name_slots[free_index];
-        record = (struct naming_record far *)make_record(
-            0x95, 0, free_index, 0, 0);
-        attach_generation_record(&monster->effects, record, 0);
+        destination_name = name_slots[available_name_slot];
+        name_record = (qmajik_pool_record far *)make_record(
+            NAMING_GIVEN_NAME_RECORD_KIND, 0, available_name_slot, 0, 0);
+        attach_generation_record(&target_monster->effects, name_record, 0);
     }
-    strcpy(chosen_name, message_buffer);
+    strcpy(destination_name, message_buffer);
 
-succeeded:
+monster_naming_succeeded:
     return 1;
 }
 
 /* Name (or rename, or forget) an item chosen from the floor pile
    underfoot or from the worn equipment; the same forty name slots
    and kind-0x95 record scheme as monster naming. */
-int action_n_name_item(struct naming_actor far *actor)
+int action_n_name_item(qmajik_actor far *actor)
 {
-    char far *chosen_name;
-    struct naming_item far *item;
-    struct naming_record far *record;
-    int length;
-    register int key;
-    register int free_index;
+    char far *destination_name;
+    qmajik_item far *target_item;
+    qmajik_pool_record far *name_record;
+    int typed_name_length;
+    register int choice_key;
+    register int available_name_slot;
 
-    free_index = 0;
-    while (free_index < 40) {
-        if (name_slots[free_index][0] == 0)
+    available_name_slot = 0;
+    while (available_name_slot < NAMING_NAME_SLOT_COUNT) {
+        if (name_slots[available_name_slot][0] == 0)
             break;
-        ++free_index;
+        ++available_name_slot;
     }
-    if (free_index == 40) {
+    if (available_name_slot == NAMING_NAME_SLOT_COUNT) {
         write_message_line(naming_full);
-        goto failed;
+        goto item_naming_failed;
     }
 
-    key = 0;
-    while (key != 'f' && key != 'e' && key != 27) {
+    choice_key = 0;
+    while (choice_key != NAMING_FLOOR_KEY &&
+           choice_key != NAMING_EQUIPMENT_KEY &&
+           choice_key != QMAJIK_KEY_ESCAPE) {
         write_message_line(naming_item_location);
-        key = getch();
+        choice_key = getch();
     }
-    if (key == 27)
-        goto failed;
+    if (choice_key == QMAJIK_KEY_ESCAPE)
+        goto item_naming_failed;
 
-    if (key == 'f') {
-        item = special_object_lists[
-            glyph_shared.map[actor->row][actor->column].object_list];
-        if (item == 0) {
+    if (choice_key == NAMING_FLOOR_KEY) {
+        target_item = cell_item_lists[
+            naming_map[actor->row][actor->column].floor_list];
+        if (target_item == 0) {
             write_message_line(naming_no_item);
-            goto failed;
+            goto item_naming_failed;
         }
         clear_screen_entries();
-        while (item != 0) {
-            add_text_list_entry(item, 0);
-            while ((item->flags & 1) != 0)
-                item = item->next;
-            item = item->next;
+        while (target_item != 0) {
+            add_text_list_entry(target_item, 0);
+            while ((target_item->flags & QMAJIK_RECORD_RUN_CONTINUES) != 0)
+                target_item = target_item->next;
+            target_item = target_item->next;
         }
-        item = select_menu_list_record(naming_what_item, 0);
-        if (item == 0) {
+        target_item = select_menu_list_record(naming_what_item, 0);
+        if (target_item == 0) {
             write_message_line(naming_nothing_chosen);
-            goto failed;
+            goto item_naming_failed;
         }
     }
 
-    if (key == 'e') {
+    if (choice_key == NAMING_EQUIPMENT_KEY) {
         clear_screen_entries();
         draw_actor_inventory(actor, 0);
-        item = select_menu_list_record(naming_what_item, 0);
+        target_item = select_menu_list_record(naming_what_item, 0);
         if (menu_list_count == 0) {
             write_message_line(naming_no_equipment);
-            goto failed;
+            goto item_naming_failed;
         }
-        if (item == 0)
-            goto failed;
+        if (target_item == 0)
+            goto item_naming_failed;
     }
 
-    record = (struct naming_record far *)find_record_by_kind(
-        item->effects, 0x95);
-    if (record != 0) {
-        key = 'f';
-        while (key != 'c' && key != 'd' && key != 27) {
+    name_record = (qmajik_pool_record far *)find_record_by_kind(
+        target_item->effects, NAMING_GIVEN_NAME_RECORD_KIND);
+    if (name_record != 0) {
+        choice_key = NAMING_FLOOR_KEY;
+        while (choice_key != NAMING_CHANGE_KEY &&
+               choice_key != NAMING_DELETE_KEY &&
+               choice_key != QMAJIK_KEY_ESCAPE) {
             write_message_line(naming_change_prompt);
-            key = read_and_echo_key();
+            choice_key = read_and_echo_key();
         }
-        if (key == 27)
-            goto failed;
-        if (key == 'd') {
-            clear_bytes(name_slots[record->name_index], 40);
-            detach_and_free_object_run(item, record);
-            goto succeeded;
+        if (choice_key == QMAJIK_KEY_ESCAPE)
+            goto item_naming_failed;
+        if (choice_key == NAMING_DELETE_KEY) {
+            clear_bytes(name_slots[name_record->magnitude],
+                        NAMING_NAME_BYTES);
+            detach_and_free_object_run(target_item, name_record);
+            goto item_naming_succeeded;
         }
     }
 
     write_message_line(naming_what_name);
     read_text_input(message_buffer);
-    length = strlen(message_buffer);
-    if (length != 0)
+    typed_name_length = strlen(message_buffer);
+    if (typed_name_length != 0)
         goto have_item_name;
-failed:
+item_naming_failed:
     return 0;
 
 have_item_name:
-    message_buffer[39] = 0;
+    message_buffer[NAMING_NAME_LAST_CHARACTER] = 0;
 
-    if (record != 0) {
+    if (name_record != 0) {
         write_message_line(naming_changing_item);
-        clear_bytes(name_slots[record->name_index], 40);
-        chosen_name = name_slots[record->name_index];
+        clear_bytes(name_slots[name_record->magnitude], NAMING_NAME_BYTES);
+        destination_name = name_slots[name_record->magnitude];
     } else {
-        chosen_name = name_slots[free_index];
-        record = (struct naming_record far *)make_record(
-            0x95, 0, free_index, 0, 0);
-        attach_generation_record(&item->effects, record, 0);
+        destination_name = name_slots[available_name_slot];
+        name_record = (qmajik_pool_record far *)make_record(
+            NAMING_GIVEN_NAME_RECORD_KIND, 0, available_name_slot, 0, 0);
+        attach_generation_record(&target_item->effects, name_record, 0);
     }
-    strcpy(chosen_name, message_buffer);
+    strcpy(destination_name, message_buffer);
 
-succeeded:
+item_naming_succeeded:
     return 1;
 }
 
 #undef menu_list_count
+#undef naming_map

@@ -1,110 +1,53 @@
+#include "items.h"
 /* Inventory-chain insertion and merge recovered from MAJIK.EXE. */
 
-/* Pool record view of the kind-10 quantity effect: the count lives in
-   the magnitude word at +0x12. */
-struct inv_record {
-    struct inv_record far *next;
-    struct inv_record far *previous;
-    unsigned int kind;          /* +0x08: record kind, the find-by-kind key */
-    unsigned int handler;       /* +0x0a */
-    unsigned int flags;         /* +0x0c */
-    unsigned int tag;           /* +0x0e */
-    unsigned int strength;      /* +0x10 */
-    int amount;                 /* +0x12: magnitude -- the quantity carried */
+enum inventory_insert_rule {
+    INVENTORY_INITIAL_STACK_QUANTITY = 2,
+    INVENTORY_IMPLICIT_ITEM_QUANTITY = 1,
+    INVENTORY_MAXIMUM_CHAIN_INDEX = 49
 };
 
-/* Item record (recomp/NAMING.md item family). */
-struct inv_item {
-    struct inv_item far *next;
-    struct inv_item far *previous;
-    unsigned int level;         /* +0x08 */
-    unsigned char quality;      /* +0x0a */
-    unsigned char appearance;   /* +0x0b */
-    unsigned char grade;        /* +0x0c */
-    unsigned char row;
-    unsigned char column;
-    unsigned char variant;      /* +0x0f */
-    unsigned int flags;         /* +0x10: 0x1 next item fastened on, 0x10 buried in a pile */
-    unsigned char kind;         /* +0x12 */
-    unsigned char item_class;   /* +0x13 */
-    struct inv_record far *effects;     /* +0x14: the item's effect chain */
-};
-
-/* Partial view of a creature record (recomp/NAMING.md). */
-struct inv_actor {
-    struct inv_actor far *next;
-    struct inv_actor far *previous;
-    void far *effects;          /* +0x08 */
-    void far *active_state;     /* +0x0c */
-    void far *quarry;           /* +0x10 */
-    void far *stats;            /* +0x14 */
-    struct inv_item far *pack;  /* +0x18: carried-inventory chain */
-    void far *slots;            /* +0x1c: equipment-slot pointers */
-    unsigned char spare_bytes[4];       /* +0x20 */
-    int action_count;           /* +0x24 */
-    unsigned char variant;      /* +0x26 */
-    unsigned char kind_index;   /* +0x27 */
-    unsigned char level;        /* +0x28 */
-    unsigned char armour;       /* +0x29 */
-    unsigned char shield;       /* +0x2a */
-    unsigned char row;
-    unsigned char column;
-};
-
-/* 33-byte variant descriptor (catalog 7): flag 0x1000 at +0x1f lets
-   like items merge into one counted stack. */
-struct inv_descriptor {
-    unsigned char dice_and_pointer_fields[0x1d];
-    unsigned int categories;    /* +0x1d */
-    unsigned int flags;         /* +0x1f */
-};
-
+/* QMAJIK_DESCRIPTOR_STACKS lets matching items merge into one stack. */
 /* Eleven-byte kind entry from a class table (catalog 7). */
-struct inv_kind_entry {
-    unsigned char undecoded[5];
-    struct inv_descriptor far *descriptors;     /* +0x05 */
-    unsigned int rank_flags;    /* +0x09 */
-};
-
-extern unsigned char nd003a;
+extern unsigned char item_definition_data;
 #define inv_variant_groups \
-    ((struct inv_kind_entry far * far *)(&nd003a + 16765U))
+    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #ifndef QMAJIK_MENU_TRANSLATION_UNIT
-extern int inventory_items_match(struct inv_item far *incoming,
-                                 struct inv_item far *existing);
+extern int inventory_items_match(qmajik_item far *incoming,
+                                 qmajik_item far *existing);
 #endif
 extern void far *find_record_by_kind();
-extern struct inv_record far *attach_item_effect(
-    struct inv_item far *owner, int kind, int strength, int magnitude,
+extern qmajik_pool_record far *attach_item_effect(
+    qmajik_item far *owner, int kind, int strength, int magnitude,
     int tag, int handler);
 extern int release_item_chain();
 extern int write_message_line(char far *message);
 extern int run_tag_items();
 extern void add_object_chain_to_cell(int actor_row, int actor_column,
-                                    struct inv_item far *item);
+                                     qmajik_item far *item);
 extern int detach_and_free_object_run();
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
-#define inventory_overflow_message ((char near *)&nd005 + 6126)
+#define inventory_overflow_message ((char near *)&menu_display_data + 6126)
 #else
 static char inventory_overflow_message[] = "inventory overflow";
 #endif
 
 /* Put an item (with everything fastened to it) into the actor's pack.
-   A stackable item (descriptor flag 0x1000) merges into a matching
-   stack's kind-10 quantity instead; past 49 pack entries the item falls
-   to the floor with an overflow message. Once packed, any kind-0x8010
-   or 0x8011 effects are stripped. Tag 0x3ee runs the departure. */
+   A stackable item merges into a matching stack's quantity effect;
+   past the maximum pack index the item falls to the floor with an
+   overflow message. Once packed, light and darkness effects are
+   stripped. The departure tag runs when ownership changes. */
 int insert_inventory_chain(actor, item)
-struct inv_actor far *actor;
-struct inv_item far *item;
+qmajik_actor far *actor;
+qmajik_item far *item;
 {
-    struct inv_item far *tail;
-    struct inv_item far *scan;
-    struct inv_record far *existing_quantity;
-    struct inv_record far *source_quantity;
-    struct inv_descriptor far *descriptor;
-    struct inv_kind_entry far *kind_entry;
+    qmajik_item far *tail;
+    qmajik_item far *scan;
+    qmajik_pool_record far *existing_quantity;
+    qmajik_pool_record far *source_quantity;
+    qmajik_item_variant far *descriptor;
+    qmajik_item_kind far *kind_entry;
     register int count;
 
     item->row = actor->row;
@@ -114,33 +57,39 @@ struct inv_item far *item;
         tail = tail->next;
 
     kind_entry = inv_variant_groups[item->item_class] + item->kind;
-    descriptor = kind_entry->descriptors + item->variant;
-    if ((descriptor->flags & 0x1000) != 0) {
-        scan = actor->pack;
+    descriptor = kind_entry->variants + item->variant;
+    if ((descriptor->flags & QMAJIK_DESCRIPTOR_STACKS) != 0) {
+        scan = actor->inventory;
         while (scan != 0) {
             if (inventory_items_match(item, scan) != 0) {
-                while (scan != 0 && (scan->flags & 1) != 0)
+                while (scan != 0 &&
+                       (scan->flags & QMAJIK_ITEM_CHAINED) != 0)
                     scan = scan->next;
                 if (scan != 0)
                     scan = scan->next;
             }
             else {
                 if ((existing_quantity = find_record_by_kind(
-                         scan->effects, 10)) == 0) {
+                         scan->effects, QMAJIK_EFFECT_QUANTITY)) == 0) {
                     if ((source_quantity = find_record_by_kind(
-                             item->effects, 10)) == 0)
+                             item->effects, QMAJIK_EFFECT_QUANTITY)) == 0)
                         existing_quantity = attach_item_effect(
-                            scan, 10, 0, 2, 0, 0);
+                            scan, QMAJIK_EFFECT_QUANTITY, 0,
+                            INVENTORY_INITIAL_STACK_QUANTITY, 0, 0);
                     else
                         existing_quantity = attach_item_effect(
-                            scan, 10, 0, source_quantity->amount + 1, 0, 0);
+                            scan, QMAJIK_EFFECT_QUANTITY, 0,
+                            source_quantity->magnitude +
+                                INVENTORY_IMPLICIT_ITEM_QUANTITY,
+                            0, 0);
                 }
                 else {
                     if ((source_quantity = find_record_by_kind(
-                             item->effects, 10)) == 0)
-                        existing_quantity->amount++;
+                             item->effects, QMAJIK_EFFECT_QUANTITY)) == 0)
+                        existing_quantity->magnitude++;
                     else
-                        existing_quantity->amount += source_quantity->amount;
+                        existing_quantity->magnitude +=
+                            source_quantity->magnitude;
                 }
                 release_item_chain(item);
                 goto inventory_finished;
@@ -149,15 +98,16 @@ struct inv_item far *item;
     }
 
     count = 0;
-    scan = actor->pack;
+    scan = actor->inventory;
     while (scan != 0) {
-        if (count > 49) {
+        if (count > INVENTORY_MAXIMUM_CHAIN_INDEX) {
             write_message_line(inventory_overflow_message);
-            run_tag_items(item, 0x3ee);
+            run_tag_items(item, QMAJIK_TAG_DEPARTURE);
             add_object_chain_to_cell(actor->row, actor->column, item);
             return 1;
         }
-        while ((scan->flags & 1) != 0 || (scan->flags & 0x10) != 0) {
+        while ((scan->flags & QMAJIK_ITEM_CHAINED) != 0 ||
+               (scan->flags & QMAJIK_ITEM_IN_PILE) != 0) {
             scan = scan->next;
             if (scan == 0)
                 break;
@@ -167,19 +117,19 @@ struct inv_item far *item;
             scan = scan->next;
     }
 
-    if (actor->pack != 0) {
-        actor->pack->previous = tail;
-        tail->next = actor->pack;
+    if (actor->inventory != 0) {
+        actor->inventory->previous = tail;
+        tail->next = actor->inventory;
     }
-    run_tag_items(item, 0x3ee);
-    actor->pack = item;
+    run_tag_items(item, QMAJIK_TAG_DEPARTURE);
+    actor->inventory = item;
     item->row = 0;
     item->column = 0;
     for (;;) {
         if ((existing_quantity = find_record_by_kind(
-                 item->effects, 0x8010)) == 0) {
+                 item->effects, QMAJIK_ITEM_LIGHT_EFFECT)) == 0) {
             if ((existing_quantity = find_record_by_kind(
-                     item->effects, 0x8011)) == 0)
+                     item->effects, QMAJIK_ITEM_DARKNESS_EFFECT)) == 0)
                 goto inventory_finished;
         }
         detach_and_free_object_run(item, existing_quantity);

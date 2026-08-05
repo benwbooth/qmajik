@@ -1,14 +1,15 @@
+#include "maptypes.h"
 /* Direction-sensitive scrolling-view adjustment recovered from MAJIK.EXE (MAJIK+0x570A). */
 
-/* One 8-byte grid entry; only the creature-list slot is read here. */
-struct viewport_cell {
-    unsigned int floor_list;
-    unsigned int creature_list;
-    unsigned int record_list;
-    unsigned int terrain;
+enum viewport_scroll_rule {
+    VIEWPORT_CENTER_DIVISOR = 2,
+    VIEWPORT_REDRAW_MODE = 0,
+    VIEWPORT_REDRAWN = 1,
+    VIEWPORT_UNCHANGED = 0
 };
 
-typedef struct viewport_cell viewport_row_cells[50];
+/* One 8-byte grid entry; only the creature-list slot is read here. */
+typedef qmajik_index_cell viewport_row_cells[QMAJIK_MAP_COLUMNS];
 
 /* Creature record view; only its square matters here. */
 struct viewport_actor {
@@ -19,7 +20,8 @@ struct viewport_actor {
     unsigned int tag;                /* +0x0e */
     void far *quarry;                /* +0x10 */
     void far *stats;                 /* +0x14 */
-    int cleared_on_reuse[2];         /* +0x18: cleared by the pool; no reader recovered */
+    int cleared_on_reuse[QMAJIK_ALLOCATOR_CLEARED_WORDS];
+                                      /* +0x18: allocator-cleared words */
     void far *slots;                 /* +0x1c */
     void far *pending_action;        /* +0x20 */
     int stored_moves;                /* +0x24 */
@@ -32,14 +34,14 @@ struct viewport_actor {
     unsigned char column;            /* +0x2c */
 };
 
-#ifdef QMAJIK_NATIVE_DATA_C041
-#define viewport_column_span (*(int near *)QMAJIK_ND000_ADDRESS(12))
-#define viewport_row_span (*(int near *)QMAJIK_ND000_ADDRESS(14))
-#define viewport_cells (*(viewport_row_cells far * near *)QMAJIK_ND000_ADDRESS(264))
-#define viewport_row (*(int near *)QMAJIK_ND000_ADDRESS(276))
-#define viewport_column (*(int near *)QMAJIK_ND000_ADDRESS(278))
-#define previous_viewport_row (*(int near *)QMAJIK_ND000_ADDRESS(297))
-#define previous_viewport_column (*(int near *)QMAJIK_ND000_ADDRESS(299))
+#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
+#define viewport_column_span (*(int near *)QMAJIK_GAME_DATA_ADDRESS(12))
+#define viewport_row_span (*(int near *)QMAJIK_GAME_DATA_ADDRESS(14))
+#define viewport_cells (*(viewport_row_cells far * near *)QMAJIK_GAME_DATA_ADDRESS(264))
+#define viewport_row (*(int near *)QMAJIK_GAME_DATA_ADDRESS(276))
+#define viewport_column (*(int near *)QMAJIK_GAME_DATA_ADDRESS(278))
+#define previous_viewport_row (*(int near *)QMAJIK_GAME_DATA_ADDRESS(297))
+#define previous_viewport_column (*(int near *)QMAJIK_GAME_DATA_ADDRESS(299))
 #else
 int viewport_column_span;        /* 0x4057C: columns the view shows (16) */
 int viewport_row_span;           /* 0x4057E: rows the view shows (24) */
@@ -50,10 +52,10 @@ int previous_viewport_row;       /* 0x40699: last-drawn view corner */
 int previous_viewport_column;    /* 0x4069B */
 #endif
 
-/* The creature-list table at image 0x40ACE (a public in ND002A.C). */
+/* The creature-list table at image 0x40ACE (a public in CELLDATA.C). */
 extern struct viewport_actor far * far *creature_list_table;
 #ifdef QMAJIK_VIEW_TRANSLATION_UNIT
-/* leaves.c's clamp_panel_row caps at 34 (50 - 16 columns) and
+/* coreutil.c's clamp_panel_row caps at 34 (50 - 16 columns) and
    clamp_panel_column at 76 (100 - 24 rows): the names are swapped
    there, so the aliases straighten them. */
 #define clamp_viewport_column clamp_panel_row
@@ -68,22 +70,26 @@ extern int clamp_viewport_row(int row);
    it left the view. Answers 1 when the view was redrawn. The style
    argument is never read. */
 int adjust_scrolling_view(int row, int column, register int direction,
-                          register int margin, unsigned char style)
+                          register int margin,
+                          unsigned char display_style)
 {
     int column_near_edge;
     int column_far_edge;
     int row_far_edge;
     int row_near_edge;
-    struct viewport_actor far *creature;
+    struct viewport_actor far *focus_creature;
 
-    creature = creature_list_table[
-        viewport_cells[row][column].creature_list];
-    if (record_is_in_view(creature) == 0) {
-        viewport_row = creature->row - 12;
-        viewport_column = creature->column - 8;
+    focus_creature = creature_list_table[
+        viewport_cells[row][column].creature];
+    if (record_is_in_view(focus_creature) == 0) {
+        viewport_row =
+            focus_creature->row - QMAJIK_VIEW_ROWS / VIEWPORT_CENTER_DIVISOR;
+        viewport_column =
+            focus_creature->column -
+            QMAJIK_VIEW_COLUMNS / VIEWPORT_CENTER_DIVISOR;
         viewport_column = clamp_viewport_column(viewport_column);
         viewport_row = clamp_viewport_row(viewport_row);
-        goto redraw;
+        goto redraw_viewport;
     }
 
     column_near_edge = viewport_column + margin;
@@ -92,47 +98,57 @@ int adjust_scrolling_view(int row, int column, register int direction,
     row_near_edge = viewport_row + margin;
 
     if (column >= column_far_edge &&
-        (direction == 0x150 || direction == 0x14f ||
-         direction == 0x151)) {
+        (direction == QMAJIK_KEY_DOWN || direction == QMAJIK_KEY_END ||
+         direction == QMAJIK_KEY_PAGE_DOWN)) {
         viewport_column =
-            viewport_column + viewport_column_span - margin * 3;
+            viewport_column + viewport_column_span -
+            margin * QMAJIK_SCROLL_STEP;
         viewport_column =
-            50 - viewport_column_span / 2 < viewport_column
-                ? 50 - viewport_column_span / 2
+            QMAJIK_MAP_COLUMNS -
+                        viewport_column_span / VIEWPORT_CENTER_DIVISOR <
+                    viewport_column
+                ? QMAJIK_MAP_COLUMNS -
+                      viewport_column_span / VIEWPORT_CENTER_DIVISOR
                 : viewport_column;
         if (previous_viewport_column != viewport_column)
-            goto redraw;
+            goto redraw_viewport;
     }
     if (column <= column_near_edge &&
-        (direction == 0x148 || direction == 0x147 ||
-         direction == 0x149)) {
-        viewport_column = margin * 3 +
+        (direction == QMAJIK_KEY_UP || direction == QMAJIK_KEY_HOME ||
+         direction == QMAJIK_KEY_PAGE_UP)) {
+        viewport_column = margin * QMAJIK_SCROLL_STEP +
                           (viewport_column - viewport_column_span);
         viewport_column = clamp_viewport_column(viewport_column);
         if (previous_viewport_column != viewport_column)
-            goto redraw;
+            goto redraw_viewport;
     }
     if (row >= row_far_edge &&
-        (direction == 0x149 || direction == 0x14d ||
-         direction == 0x151)) {
-        viewport_row = viewport_row + viewport_row_span - margin * 3;
+        (direction == QMAJIK_KEY_PAGE_UP ||
+         direction == QMAJIK_KEY_RIGHT ||
+         direction == QMAJIK_KEY_PAGE_DOWN)) {
+        viewport_row = viewport_row + viewport_row_span -
+                       margin * QMAJIK_SCROLL_STEP;
         viewport_row =
-            100 - viewport_row_span / 2 < viewport_row
-                ? 100 - viewport_row_span / 2
+            QMAJIK_MAP_ROWS - viewport_row_span / VIEWPORT_CENTER_DIVISOR <
+                    viewport_row
+                ? QMAJIK_MAP_ROWS -
+                      viewport_row_span / VIEWPORT_CENTER_DIVISOR
                 : viewport_row;
         if (previous_viewport_row != viewport_row)
-            goto redraw;
+            goto redraw_viewport;
     }
     if (row <= row_near_edge &&
-        (direction == 0x14b || direction == 0x147 ||
-         direction == 0x14f)) {
-        viewport_row = margin * 3 + (viewport_row - viewport_row_span);
+        (direction == QMAJIK_KEY_LEFT || direction == QMAJIK_KEY_HOME ||
+         direction == QMAJIK_KEY_END)) {
+        viewport_row = margin * QMAJIK_SCROLL_STEP +
+                       (viewport_row - viewport_row_span);
         viewport_row = clamp_viewport_row(viewport_row);
         if (previous_viewport_row != viewport_row) {
-redraw:
-            redraw_map_viewport(viewport_row, viewport_column, 0);
-            return 1;
+redraw_viewport:
+            redraw_map_viewport(viewport_row, viewport_column,
+                                VIEWPORT_REDRAW_MODE);
+            return VIEWPORT_REDRAWN;
         }
     }
-    return 0;
+    return VIEWPORT_UNCHANGED;
 }

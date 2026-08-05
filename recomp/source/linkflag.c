@@ -1,16 +1,11 @@
 /* Flagged-node append object split from the recovered list-helper catch-all. */
+#include "records.h"
 
-struct flagged_node {
-    struct flagged_node far *next;
-    struct flagged_node far *previous;
-    char unused[4];
-    unsigned flags;
-};
-
-int append_flagged_node(struct flagged_node far * far *head,
-                        struct flagged_node far *record, unsigned flags)
+int append_flagged_node(qmajik_effect_record far * far *head,
+                        qmajik_effect_record far *record,
+                        unsigned int flags)
 {
-    struct flagged_node far *cursor;
+    qmajik_effect_record far *cursor;
 
     cursor = *head;
     record->flags |= flags;

@@ -1,14 +1,14 @@
 /* Direction index from a row/column delta, recovered from MAJIK.EXE (MAJIK+0x4B4D). */
 
-int __abs__(int value);
+int __abs__(int operand);
 
-#ifdef QMAJIK_NATIVE_DATA_C041
+#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
 /* The per-direction step tables at image 0x40580 / 0x40594. */
-#define direction_columns (*(int near (*)[10])QMAJIK_ND000_ADDRESS(16))
-#define direction_rows (*(int near (*)[10])QMAJIK_ND000_ADDRESS(36))
+#define direction_columns (*(int near (*)[10])QMAJIK_GAME_DATA_ADDRESS(16))
+#define direction_rows (*(int near (*)[10])QMAJIK_GAME_DATA_ADDRESS(36))
 #else
-int direction_columns[10];
-int direction_rows[10];
+int direction_columns[QMAJIK_DIRECTION_TABLE_ENTRIES];
+int direction_rows[QMAJIK_DIRECTION_TABLE_ENTRIES];
 #endif
 
 /* Returns the keypad-style direction (1..9, never 5) whose row and

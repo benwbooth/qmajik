@@ -1,0 +1,332 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 22192,
+      "public": "_clamp_panel_row"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 22237,
+      "public": "_clamp_panel_column"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16558,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 54737,
+      "public": "_clear_bytes"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19621,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 134039,
+      "public": "_clamp_map_row"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19621,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 134084,
+      "public": "_clamp_map_column"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 118872,
+      "public": "_strcpy"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 118922,
+      "public": "_strcat"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 138372,
+      "public": "_record_value_plus"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 118986,
+      "public": "_strlen"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 119019,
+      "public": "_text_different"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16543,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 38996,
+      "public": "_position_in_bounds"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16556,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 18,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 25,
+          "target_name": "_gameinit_data_prefix"
+        }
+      ],
+      "image_offset": 47488,
+      "public": "_mark_square"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20697,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 210787,
+      "public": "_clear_other_flags"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 7
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 31,
+          "target_name": "_random_below"
+        }
+      ],
+      "image_offset": 22819,
+      "public": "_roll_dice_total"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20884,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _sound",
+          "mz_relocation": true,
+          "public_offset": 17,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _delay",
+          "mz_relocation": true,
+          "public_offset": 26,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _nosound",
+          "mz_relocation": true,
+          "public_offset": 44,
+          "target_name": "_nosound"
+        }
+      ],
+      "image_offset": 229112,
+      "public": "_play_tone_sweep"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20884,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _sound",
+          "mz_relocation": true,
+          "public_offset": 18,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _delay",
+          "mz_relocation": true,
+          "public_offset": 27,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _sound",
+          "mz_relocation": true,
+          "public_offset": 36,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _delay",
+          "mz_relocation": true,
+          "public_offset": 45,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _nosound",
+          "mz_relocation": true,
+          "public_offset": 57,
+          "target_name": "_nosound"
+        }
+      ],
+      "image_offset": 229166,
+      "public": "_play_alternating_tones"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16558,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 19,
+          "target_name": "_random_below"
+        }
+      ],
+      "image_offset": 57039,
+      "public": "_randomize_text"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 310050827,
+          "meaning": "linker-selected reference to _unlink_and_recycle_record",
+          "mz_relocation": true,
+          "public_offset": 46,
+          "target_name": "_unlink_and_recycle_record"
+        }
+      ],
+      "image_offset": 144436,
+      "public": "_decay_record"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 27489,
+      "public": "_pointer_flag_mask"
+    }
+  ],
+  "schema": 1,
+  "source": "coreutil.c"
+}

@@ -4,19 +4,8 @@
 /* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
    is read here. The map_cell/map_row tags are renamed per-fragment by
    mapall.c's clear_area_* defines. */
-struct map_cell {
-    int floor_slot;    /* +0x00: indexes the floor list table at 0x40ACA */
-    int creature_slot; /* +0x02: indexes the creature list table at 0x40ACE */
-    int room_slot;     /* +0x04: indexes the record list table at 0x40AD2 */
-    int terrain;       /* +0x06: square kind (2 marked, 3 walled, 6 plain, 8 carved) */
-};
-
-struct map_row {
-    struct map_cell cells[50];
-};
-
 #define map_grid \
-    (*(struct map_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 extern int rand(void);
 extern int random_below(int upper);
 extern int position_in_bounds(int row, int column);
@@ -50,7 +39,7 @@ int carve_room(int row, int column)
         for (scan_column = minimum_column;
              scan_column <= maximum_column; ++scan_column) {
             if (position_in_bounds(scan_row, scan_column) != 0) {
-                if (map_grid[scan_row].cells[scan_column].terrain == 2)
+                if (map_grid[scan_row].cells[scan_column].terrain == QMAJIK_TERRAIN_OCCUPIED)
                     found_occupied = 1;
                 reset_square(scan_row, scan_column, 0);
             }

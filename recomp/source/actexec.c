@@ -1,9 +1,10 @@
+#include "effects.h"
 #include "gstate.h"
 /* Actor-selected action execution recovered from MAJIK.EXE. */
 
 /* Stats-block view (catalog 4); only the fourth base stat is read. */
 struct action_auxiliary {
-    unsigned char stat_copy[6];           /* +0x00 working copies of the six stats */
+    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];           /* +0x00 working copies of the six stats */
     unsigned char stat_base[3];           /* +0x06 the first three base stats */
     unsigned char fourth_stat_base;       /* +0x09 fourth base stat; feeds the strength formula */
 };
@@ -16,9 +17,9 @@ struct action_actor {
     void far *owner;                      /* +0x0c */
     void far *quarry;                     /* +0x10 what it has fixed on */
     struct action_auxiliary far *auxiliary; /* +0x14 28-byte stats/kind block */
-    void far *spare_pointer_a;            /* +0x18 cleared on reuse; no reader recovered */
+    void far *inventory;            /* +0x18 carried-item chain */
     void far *slots;                      /* +0x1c sixteen equipment-slot pointers */
-    void far *spare_pointer_b;            /* +0x20 cleared on reuse; no reader recovered */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];            /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;                     /* +0x24 action cost banked instead of acting */
     unsigned char variant;                /* +0x26 variant template it was made from */
     unsigned char kind_index;             /* +0x27 creature-kind index */
@@ -44,30 +45,12 @@ struct action_item {
 
 /* Head of the master variant-table entry (33 bytes, image 0x4CA50;
    catalog 7); the divisor and the travelling glyph are read here. */
-struct action_definition {
-    unsigned char before_divisor[3];      /* +0x00 small constants; no reader recovered here */
-    unsigned char amount_divisor;         /* +0x03 scales the amount into a radius */
-    unsigned char glyph;                  /* +0x04 glyph drawn while the effect travels */
-    char far *name;                       /* +0x05 the variant's display name */
-    unsigned int flags;                   /* +0x09 flag word */
-    unsigned int strength;                /* +0x0b master strength word */
-    int handler;                          /* +0x0d handler-table index (table at 0x4E121) */
-    int on_lying_handler;                 /* +0x0f handler run on what lies at the square */
-    int on_creature_handler;              /* +0x11 handler run on the creature at the square */
-    int always_handler;                   /* +0x13 handler always run for the square */
-    int effect_kind;                      /* +0x15 kind of the per-square record a spread updates */
-    unsigned int clear_mask;              /* +0x17 expiry clear mask */
-    char before_gone_text[2];             /* +0x19 no reader recovered */
-    char far *gone_text;                  /* +0x1b expiry message */
-    char entry_tail[2];                   /* +0x1f no reader recovered */
-};
-
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
-#define action_definitions ((struct action_definition near *)QMAJIK_TYPE_BYTES)
+#define action_definitions ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
 #define action_aborted_message ((char near *)9713)
 #else
-struct action_definition action_definitions[128] = { { { 0 }, 1, 0 } };
+qmajik_action_definition action_definitions[128] = { { { 0 }, 1, 0 } };
 static char action_aborted_message[] = "aborted";
 #endif
 
@@ -83,7 +66,7 @@ int action_destination_column;
 
 /* The hero pointer at game-state +0x143 (catalog 11). */
 #define action_focus_actor \
-    (*(struct action_actor far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
+    (*(struct action_actor far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 extern int resolve_record_position();
 extern int total_actor_effect();
 extern int walk_visible_coordinate_line();
@@ -129,11 +112,11 @@ int execute_selected_action(struct action_actor far *actor,
     }
 
     adjusted_stat = total_actor_effect(
-        actor, 0x41b, actor->auxiliary->fourth_stat_base);
+        actor, QMAJIK_TAG_INTELLIGENCE, actor->auxiliary->fourth_stat_base);
     strength = adjusted_stat * 10 + actor->level * 5;
     strength = strength < 10 ? 10 : strength;
     glyph =
-        action_definitions[item->definition & 0x7fff].glyph;
+        action_definitions[item->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK].glyph;
 
     actor_row = actor->row;
     destination_row = *row_address;
@@ -161,7 +144,7 @@ int execute_selected_action(struct action_actor far *actor,
     while (item != 0) {
         item_amount =
             item->amount /
-            action_definitions[item->definition & 0x7fff].amount_divisor;
+            action_definitions[item->definition & QMAJIK_MASTER_VARIANT_INDEX_MASK].amount_divisor;
         apply_action_item(item, item_amount, actor_row, actor_column);
         if ((item->flags & 2) == 0)
             break;

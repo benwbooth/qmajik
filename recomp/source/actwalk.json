@@ -46,14 +46,14 @@
           "meaning": "linker-selected reference to _action_kinds",
           "mz_relocation": true,
           "public_offset": 45,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16775,
           "meaning": "linker-selected reference to _action_kinds",
           "mz_relocation": false,
           "public_offset": 52,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         }
       ],
       "image_offset": 29683,

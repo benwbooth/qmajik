@@ -6,8 +6,8 @@ extern int write_message_line(char far *message);
 
 /* "fnc1" - the placement search's leftover debug marker (catalog
    section 10, GIVING_UP_TEXT). */
-#ifdef QMAJIK_NATIVE_DATA_C0F48
-#define findspot_failure_message ((char near *)&nd004 + 16866)
+#ifdef QMAJIK_BESTIARY_DATA_OWNER
+#define findspot_failure_message ((char near *)&bestiary_data + 16866)
 #else
 #define findspot_failure_message "fnc1"
 #endif

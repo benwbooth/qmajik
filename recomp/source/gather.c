@@ -12,7 +12,7 @@ struct gathered_item {
 /* Creature record view: the carried pack at +0x18 and the sixteen
    equipment-slot pointers at +0x1c. */
 struct gathered_owner {
-    char record_head[0x18];
+    char record_header[QMAJIK_OWNER_RECORD_BYTES];
     struct gathered_item far *pack;             /* +0x18 */
     struct gathered_item far * far *slots;      /* +0x1c */
 };
@@ -31,7 +31,7 @@ volatile int column;
 struct gathered_result far * far *output;
 struct gathered_owner far *owner;
 {
-    struct gathered_result far *result;
+    struct gathered_result far *taken_record;
     struct gathered_item far *item;
     struct gathered_item far * far *slot;
     register int index;
@@ -40,30 +40,30 @@ struct gathered_owner far *owner;
         goto owner_result_check;
 owner_result_body:
             if (*output != 0) {
-                result->previous = *output;
-                result->previous->next = result;
+                taken_record->previous = *output;
+                taken_record->previous->next = taken_record;
             }
-            *output = result;
+            *output = taken_record;
 owner_result_check:
-        result = take_holder_of_creature(row, column, owner);
-        if (result != 0)
+        taken_record = take_holder_of_creature(row, column, owner);
+        if (taken_record != 0)
             goto owner_result_body;
 
         if (owner->slots != 0) {
             slot = owner->slots;
-            for (index = 0; index < 16; ++index) {
+            for (index = 0; index < QMAJIK_EQUIPMENT_SLOT_COUNT; ++index) {
                 item = *slot;
                 while (item != 0) {
                     goto slot_result_check;
 slot_result_body:
                         if (*output != 0) {
-                            result->previous = *output;
-                            result->previous->next = result;
+                            taken_record->previous = *output;
+                            taken_record->previous->next = taken_record;
                         }
-                        *output = result;
+                        *output = taken_record;
 slot_result_check:
-                    result = take_holder_of_item(row, column, item);
-                    if (result != 0)
+                    taken_record = take_holder_of_item(row, column, item);
+                    if (taken_record != 0)
                         goto slot_result_body;
                     item = item->next;
                 }
@@ -76,13 +76,13 @@ slot_result_check:
             goto loose_result_check;
 loose_result_body:
                 if (*output != 0) {
-                    result->previous = *output;
-                    result->previous->next = result;
+                    taken_record->previous = *output;
+                    taken_record->previous->next = taken_record;
                 }
-                *output = result;
+                *output = taken_record;
 loose_result_check:
-            result = take_holder_of_item(row, column, item);
-            if (result != 0)
+            taken_record = take_holder_of_item(row, column, item);
+            if (taken_record != 0)
                 goto loose_result_body;
             item = item->next;
         }

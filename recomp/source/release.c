@@ -1,29 +1,29 @@
-/* Pointer-bundle and pooled-chain release paths recovered from MAJIK.EXE. */
+#include "poolmem.h"
+/* Equipment-bundle and item-chain release paths recovered from MAJIK.EXE. */
 
-void far *saved_bundles[100];
-int saved_bundle_count;
-char saved_bundle_overflow_message[] = "fe1";
-
-extern void release_node_chain(void far *node);
-extern void release_failure(char far *message);
-extern void far *allocate_memory(unsigned bytes);
+extern int release_item_chain(qmajik_item far *item);
+extern int report_cell_group_failure(char far *message);
+extern void far *allocate_from_pool(unsigned bytes);
 
 char pointer_bundle_allocation_message[] = "pointer bundle allocation failed";
 
+/* Return a cleared sixteen-slot equipment bundle, reusing the saved-bundle
+   stack before allocating another 64-byte block. */
 void far * far *allocate_equipment_slots(void)
 {
-    void far * far *result;
+    void far * far *allocated_bundle;
     void far * far *bundle;
 
     if (saved_bundle_count != 0) {
-        result = (void far * far *)saved_bundles[saved_bundle_count];
+        allocated_bundle = (void far * far *)saved_bundles[saved_bundle_count];
         saved_bundles[saved_bundle_count] = 0;
         --saved_bundle_count;
     } else {
-        if ((result = (void far * far *)allocate_memory(64)) == 0)
-            release_failure(pointer_bundle_allocation_message);
+        if ((allocated_bundle = (void far * far *)allocate_from_pool(
+                QMAJIK_EQUIPMENT_BUNDLE_BYTES)) == 0)
+            report_cell_group_failure(pointer_bundle_allocation_message);
     }
-    bundle = result;
+    bundle = allocated_bundle;
     bundle[0] = 0;
     bundle[1] = 0;
     bundle[2] = 0;
@@ -40,9 +40,11 @@ void far * far *allocate_equipment_slots(void)
     bundle[13] = 0;
     bundle[14] = 0;
     bundle[15] = 0;
-    return result;
+    return allocated_bundle;
 }
 
+/* Release every item chain in an equipment bundle, then retain the bundle
+   itself in the bounded reuse stack. */
 int release_pointer_bundle(void far * far *bundle)
 {
     register int index;
@@ -50,45 +52,35 @@ int release_pointer_bundle(void far * far *bundle)
 
     if (bundle != 0) {
         cursor = bundle;
-        for (index = 0; index < 16; ++index) {
-            release_node_chain(*cursor);
+        for (index = 0; index < QMAJIK_EQUIPMENT_SLOT_COUNT; ++index) {
+            release_item_chain(*cursor);
             ++cursor;
         }
-        if (saved_bundle_count < 99) {
+        if (saved_bundle_count < QMAJIK_SAVED_BUNDLE_LAST_INDEX) {
             ++saved_bundle_count;
             saved_bundles[saved_bundle_count] = bundle;
         } else {
-            release_failure(saved_bundle_overflow_message);
+            report_cell_group_failure(saved_bundle_overflow_message);
         }
     }
     return 0;
 }
 
-struct pooled_node {
-    struct pooled_node far *next;
-    struct pooled_node far *previous;
-    char unused_8[8];
-    int status;
-    char unused_18[2];
-    void far *payload;
-};
+extern int free_record_chain(void far *record);
 
-struct pooled_node far *released_item_head;
-int released_item_count;
-
-extern void recycle_node_payload(void far *payload);
-
-int release_item_chain(struct pooled_node far *node)
+/* Recycle each item's effect chain, mark the item freed, and push it onto
+   the reusable item-record list. */
+int release_item_chain(qmajik_item far *node)
 {
-    struct pooled_node far *next;
+    qmajik_item far *next;
 
-    if (node->status == 0x80)
+    if (node->flags == QMAJIK_RECORD_FREED)
         return 0;
     while (node != 0) {
         next = node->next;
-        recycle_node_payload(node->payload);
-        node->payload = 0;
-        node->status = 0x80;
+        free_record_chain(node->effects);
+        node->effects = 0;
+        node->flags = QMAJIK_RECORD_FREED;
         node->next = released_item_head;
         if (released_item_head != 0)
             released_item_head->previous = node;

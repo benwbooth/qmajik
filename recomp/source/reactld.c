@@ -4,7 +4,7 @@ extern char far shared_message_buffer[];
 extern int sprintf(char far *destination, char far *format, ...);
 extern int strcat(char far *buffer, char far *fragment);
 extern char far *getdrivername(void);
-extern int text_different(char far *first, char far *second);
+extern int text_different(char far *left, char far *right);
 extern int open();
 extern unsigned int filelength(int handle);
 extern void far *farmalloc(long bytes);

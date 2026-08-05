@@ -27,21 +27,21 @@
           "meaning": "linker-selected reference to _effect_buffers",
           "mz_relocation": true,
           "public_offset": 62,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16956,
           "meaning": "linker-selected reference to _effect_buffers",
           "mz_relocation": false,
           "public_offset": 69,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _effect_buffers",
           "mz_relocation": false,
           "public_offset": 74,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 218170817,
@@ -69,21 +69,21 @@
           "meaning": "linker-selected reference to _effect_buffers",
           "mz_relocation": true,
           "public_offset": 198,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16956,
           "meaning": "linker-selected reference to _effect_buffers",
           "mz_relocation": false,
           "public_offset": 205,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _effect_buffers",
           "mz_relocation": false,
           "public_offset": 210,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 218170817,
@@ -111,21 +111,21 @@
           "meaning": "linker-selected reference to _effect_buffers",
           "mz_relocation": true,
           "public_offset": 350,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16956,
           "meaning": "linker-selected reference to _effect_buffers",
           "mz_relocation": false,
           "public_offset": 357,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16954,
           "meaning": "linker-selected reference to _effect_buffers",
           "mz_relocation": false,
           "public_offset": 362,
-          "target_name": "_nd003a"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 218170817,

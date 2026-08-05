@@ -44,16 +44,16 @@ extern int draw_game_text();
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
 #define redraw_screen_cells \
-    (*(int near (*)[24][20])((unsigned char near *)&nd005 + 3782))
+    (*(int near (*)[QMAJIK_SCREEN_CELL_COLUMNS][QMAJIK_SCREEN_CELL_ROWS])((unsigned char near *)&menu_display_data + 3782))
 #else
-int redraw_screen_cells[24][20];
+int redraw_screen_cells[QMAJIK_SCREEN_CELL_COLUMNS][QMAJIK_SCREEN_CELL_ROWS];
 #endif
 
 /* Restore the map squares a menu page covered. Video class 2 rebuilds
    the whole view instead (handing refresh_creature_panel the hero pointer
    packed as a long); otherwise each saved cell -- glyph in the low
    byte, colour in the high -- is wiped and redrawn from the copy that
-   viewport.c parked at nd005+3782. Map rows run across the screen, so
+   viewport.c parked at menu_display_data+3782. Map rows run across the screen, so
    the outer loop steps screen rows and the inner one the 24 columns. */
 int redraw_screen_rows(int rows)
 {
@@ -75,12 +75,12 @@ int redraw_screen_rows(int rows)
                             shared_position_state.view_left, 1);
     } else {
         for (row = 0; row < rows; ++row) {
-            for (column = 0; column < 24; ++column) {
+            for (column = 0; column < QMAJIK_SCREEN_CELL_COLUMNS; ++column) {
                 putimage((column + 1) * step_across,
                                   (row + 1) * step_down,
                                   screen_image, 0);
                 if ((output_glyph =
-                         *(unsigned char *)&redraw_screen_cells[column][row] & 0xff)
+                         *(unsigned char *)&redraw_screen_cells[column][row] & QMAJIK_LOW_BYTE_MASK)
                     != ' ') {
                     moveto((column + 1) * step_across,
                            (row + 1) * step_down);

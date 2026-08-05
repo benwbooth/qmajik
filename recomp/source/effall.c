@@ -15,7 +15,7 @@
 #undef effect_record
 #undef compact_position
 
-#define QMAJIK_PART 1
+#define QMAJIK_PART QMAJIK_PART_PRIMARY
 #include "posexec.c"
 #undef QMAJIK_PART
 
@@ -24,7 +24,7 @@
 #undef item_screen
 #undef item_shared
 
-#define QMAJIK_PART 2
+#define QMAJIK_PART QMAJIK_PART_SECONDARY
 #include "posexec.c"
 #undef QMAJIK_PART
 #undef position_actor_groups
@@ -55,17 +55,9 @@
 #undef terrain_table
 #undef hero
 
-#define value_record effect_leaf_value_record
-#define map_cell effect_leaf_map_cell
-#define map_row effect_leaf_map_row
-#define flag_record effect_leaf_flag_record
-#define QMAJIK_SEGMENT 0x1de8
-#include "leaves.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_TYPE_SYSTEM
+#include "coreutil.c"
 #undef QMAJIK_SEGMENT
-#undef flag_record
-#undef map_row
-#undef map_cell
-#undef value_record
 
 #define actor_record view_edge_actor_record
 #include "viewedge.c"

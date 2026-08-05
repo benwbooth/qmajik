@@ -4,6 +4,4 @@
 #include "notice.c"
 #include "actorsee.c"
 #include "pathchk.c"
-#define actor_record actprep_actor_record
 #include "actprep.c"
-#undef actor_record

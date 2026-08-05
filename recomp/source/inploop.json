@@ -750,87 +750,87 @@
         },
         {
           "executable_value_le": 388055961,
-          "meaning": "linker-selected reference to _action_n",
+          "meaning": "linker-selected reference to _name_target",
           "mz_relocation": true,
           "public_offset": 922,
-          "target_name": "_action_n"
+          "target_name": "_name_target"
         },
         {
           "executable_value_le": 388051553,
-          "meaning": "linker-selected reference to _action_p",
+          "meaning": "linker-selected reference to _pick_up_item",
           "mz_relocation": true,
           "public_offset": 940,
-          "target_name": "_action_p"
+          "target_name": "_pick_up_item"
         },
         {
           "executable_value_le": 310057043,
-          "meaning": "linker-selected reference to _action_t",
+          "meaning": "linker-selected reference to _throw_item",
           "mz_relocation": true,
           "public_offset": 958,
-          "target_name": "_action_t"
+          "target_name": "_throw_item"
         },
         {
           "executable_value_le": 310059798,
-          "meaning": "linker-selected reference to _action_r_upper",
+          "meaning": "linker-selected reference to _read_scroll",
           "mz_relocation": true,
           "public_offset": 976,
-          "target_name": "_action_r_upper"
+          "target_name": "_read_scroll"
         },
         {
           "executable_value_le": 388044199,
-          "meaning": "linker-selected reference to _action_e_upper",
+          "meaning": "linker-selected reference to _eat_item",
           "mz_relocation": true,
           "public_offset": 994,
-          "target_name": "_action_e_upper"
+          "target_name": "_eat_item"
         },
         {
           "executable_value_le": 388044871,
-          "meaning": "linker-selected reference to _action_b",
+          "meaning": "linker-selected reference to _bash_direction",
           "mz_relocation": true,
           "public_offset": 1012,
-          "target_name": "_action_b"
+          "target_name": "_bash_direction"
         },
         {
           "executable_value_le": 388046330,
-          "meaning": "linker-selected reference to _action_k",
+          "meaning": "linker-selected reference to _kick_direction",
           "mz_relocation": true,
           "public_offset": 1030,
-          "target_name": "_action_k"
+          "target_name": "_kick_direction"
         },
         {
           "executable_value_le": 388050776,
-          "meaning": "linker-selected reference to _action_j",
+          "meaning": "linker-selected reference to _jump_actor",
           "mz_relocation": true,
           "public_offset": 1048,
-          "target_name": "_action_j"
+          "target_name": "_jump_actor"
         },
         {
           "executable_value_le": 465314090,
-          "meaning": "linker-selected reference to _action_i_upper",
+          "meaning": "linker-selected reference to _invoke_item_or_ability",
           "mz_relocation": true,
           "public_offset": 1066,
-          "target_name": "_action_i_upper"
+          "target_name": "_invoke_item_or_ability"
         },
         {
           "executable_value_le": 310060943,
-          "meaning": "linker-selected reference to _action_w",
+          "meaning": "linker-selected reference to _wear_item",
           "mz_relocation": true,
           "public_offset": 1084,
-          "target_name": "_action_w"
+          "target_name": "_wear_item"
         },
         {
           "executable_value_le": 465311078,
-          "meaning": "linker-selected reference to _action_w_upper",
+          "meaning": "linker-selected reference to _appraise_actor",
           "mz_relocation": true,
           "public_offset": 1102,
-          "target_name": "_action_w_upper"
+          "target_name": "_appraise_actor"
         },
         {
           "executable_value_le": 310062537,
-          "meaning": "linker-selected reference to _action_t_upper",
+          "meaning": "linker-selected reference to _take_off_item",
           "mz_relocation": true,
           "public_offset": 1120,
-          "target_name": "_action_t_upper"
+          "target_name": "_take_off_item"
         },
         {
           "executable_value_le": 625740982,
@@ -841,38 +841,38 @@
         },
         {
           "executable_value_le": 310059460,
-          "meaning": "linker-selected reference to _action_z",
+          "meaning": "linker-selected reference to _zap_held_wand",
           "mz_relocation": true,
           "public_offset": 1156,
-          "target_name": "_action_z"
+          "target_name": "_zap_held_wand"
         },
         {
           "executable_value_le": 388041206,
-          "meaning": "linker-selected reference to _action_o",
+          "meaning": "linker-selected reference to _operate_adjacent_object",
           "mz_relocation": true,
           "public_offset": 1174,
-          "target_name": "_action_o"
+          "target_name": "_operate_adjacent_object"
         },
         {
           "executable_value_le": 465312591,
-          "meaning": "linker-selected reference to _action_q",
+          "meaning": "linker-selected reference to _quaff_item",
           "mz_relocation": true,
           "public_offset": 1192,
-          "target_name": "_action_q"
+          "target_name": "_quaff_item"
         },
         {
           "executable_value_le": 310064420,
-          "meaning": "linker-selected reference to _action_i",
+          "meaning": "linker-selected reference to _list_pack",
           "mz_relocation": true,
           "public_offset": 1210,
-          "target_name": "_action_i"
+          "target_name": "_list_pack"
         },
         {
           "executable_value_le": 310064597,
-          "meaning": "linker-selected reference to _action_p_upper",
+          "meaning": "linker-selected reference to _stow_held_item",
           "mz_relocation": true,
           "public_offset": 1226,
-          "target_name": "_action_p_upper"
+          "target_name": "_stow_held_item"
         },
         {
           "executable_value_le": 1081,
@@ -910,80 +910,80 @@
         },
         {
           "executable_value_le": 388039000,
-          "meaning": "linker-selected reference to _action_c",
+          "meaning": "linker-selected reference to _cast_spell",
           "mz_relocation": true,
           "public_offset": 1336,
-          "target_name": "_action_c"
+          "target_name": "_cast_spell"
         },
         {
           "executable_value_le": 986188153,
-          "meaning": "linker-selected reference to _action_c_upper",
+          "meaning": "linker-selected reference to _pray_or_sacrifice",
           "mz_relocation": true,
           "public_offset": 1354,
-          "target_name": "_action_c_upper"
+          "target_name": "_pray_or_sacrifice"
         },
         {
           "executable_value_le": 388042008,
-          "meaning": "linker-selected reference to _action_s",
+          "meaning": "linker-selected reference to _search_surroundings",
           "mz_relocation": true,
           "public_offset": 1372,
-          "target_name": "_action_s"
+          "target_name": "_search_surroundings"
         },
         {
           "executable_value_le": 388047508,
-          "meaning": "linker-selected reference to _action_x",
+          "meaning": "linker-selected reference to _examine_map_cell",
           "mz_relocation": true,
           "public_offset": 1389,
-          "target_name": "_action_x"
+          "target_name": "_examine_map_cell"
         },
         {
           "executable_value_le": 947131647,
-          "meaning": "linker-selected reference to _action_s_upper",
+          "meaning": "linker-selected reference to _show_monster_status",
           "mz_relocation": true,
           "public_offset": 1407,
-          "target_name": "_action_s_upper"
+          "target_name": "_show_monster_status"
         },
         {
           "executable_value_le": 908397244,
-          "meaning": "linker-selected reference to _action_o_upper",
+          "meaning": "linker-selected reference to _open_options_menu",
           "mz_relocation": true,
           "public_offset": 1417,
-          "target_name": "_action_o_upper"
+          "target_name": "_open_options_menu"
         },
         {
           "executable_value_le": 947133232,
-          "meaning": "linker-selected reference to _action_g",
+          "meaning": "linker-selected reference to _get_item_from_pack",
           "mz_relocation": true,
           "public_offset": 1431,
-          "target_name": "_action_g"
+          "target_name": "_get_item_from_pack"
         },
         {
           "executable_value_le": 310069771,
-          "meaning": "linker-selected reference to _action_e",
+          "meaning": "linker-selected reference to _list_equipment",
           "mz_relocation": true,
           "public_offset": 1448,
-          "target_name": "_action_e"
+          "target_name": "_list_equipment"
         },
         {
           "executable_value_le": 310067581,
-          "meaning": "linker-selected reference to _action_d",
+          "meaning": "linker-selected reference to _drop_item",
           "mz_relocation": true,
           "public_offset": 1464,
-          "target_name": "_action_d"
+          "target_name": "_drop_item"
         },
         {
           "executable_value_le": 388050041,
-          "meaning": "linker-selected reference to _action_d_upper",
+          "meaning": "linker-selected reference to _disarm_trap",
           "mz_relocation": true,
           "public_offset": 1481,
-          "target_name": "_action_d_upper"
+          "target_name": "_disarm_trap"
         },
         {
           "executable_value_le": 675548818,
-          "meaning": "linker-selected reference to _action_h",
+          "meaning": "linker-selected reference to _parley_with_monster",
           "mz_relocation": true,
           "public_offset": 1502,
-          "target_name": "_action_h"
+          "target_name": "_parley_with_monster"
         },
         {
           "executable_value_le": 24008,

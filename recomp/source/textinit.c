@@ -4,22 +4,31 @@
 #ifndef QMAJIK_TEXTINIT_COMMON
 #define QMAJIK_TEXTINIT_COMMON
 
-/*
- * The game-state image pointers this file swaps (offsets from
- * QMAJIK_GAME_DATA_BASE, flat 0x40570): the run image / wipe tile at
- * +0x100, the region buffer at +0x104, and the cell wipe image at
- * +0x110; +0x108 holds the grid pointer, which is left alone.
- */
-struct shared_display_state_record {
-    char head_of_game_state[0x100];
-    void far *run_image;
-    void far *region_image;
-    char grid_pointer_area[8];
-    void far *cell_wipe_image;
+enum text_layout_rule {
+    TEXT_LAYOUT_CGA_COLOUR_CLASS = 2,
+    TEXT_LAYOUT_NORMAL_GRAPH_MODE = 0,
+    TEXT_LAYOUT_ALTERNATE_GRAPH_MODE = 4,
+    TEXT_LAYOUT_NORMAL_LINE_LIMIT = 35,
+    TEXT_LAYOUT_ALTERNATE_LINE_LIMIT = 60,
+    TEXT_LAYOUT_NORMAL_FRAME_NUMERATOR = 17,
+    TEXT_LAYOUT_NORMAL_FRAME_DENOMINATOR = 114,
+    TEXT_LAYOUT_ALTERNATE_FRAME_NUMERATOR = 18,
+    TEXT_LAYOUT_ALTERNATE_FRAME_DENOMINATOR = 48,
+    TEXT_LAYOUT_LEFT_JUSTIFIED = 0,
+    TEXT_LAYOUT_VERTICALLY_CENTRED = 2,
+    TEXT_LAYOUT_SCALE_UNIT = 1,
+    TEXT_LAYOUT_DEFAULT_FONT = 0,
+    TEXT_LAYOUT_HORIZONTAL_TEXT = 0,
+    TEXT_LAYOUT_DEFAULT_TEXT_SIZE = 0,
+    TEXT_LAYOUT_FIXED_CELL_PIXELS = 9,
+    TEXT_LAYOUT_NORMAL_REGION_SQUARES = 35,
+    TEXT_LAYOUT_NORMAL_RUN_LIMIT = 78,
+    TEXT_LAYOUT_ALTERNATE_REGION_SQUARES = 30,
+    TEXT_LAYOUT_ALTERNATE_RUN_LIMIT = 53,
+    TEXT_LAYOUT_HEIGHT_SAMPLE_OFFSET = 22,
+    TEXT_LAYOUT_WIDTH_SAMPLE_OFFSET = 2
 };
 
-#define shared_display_state \
-    (*(struct shared_display_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern void setgraphmode(int mode);
 extern void settextjustify(int horizontal, int vertical);
 extern void settextstyle(int font, int direction, int size);
@@ -33,21 +42,17 @@ extern void draw_layered_viewport_border(void);
 #endif
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
-/* Aliases the recovered bodies use for the gfxinit.c publics:
-   graphics_mode is the video class; message_line_limit the message
-   line limit; the numerator/denominator pairs are the view frame fed
-   to setusercharsize; text_metric_one/two the character height and
-   message x; text_marker_one..four the cell step down, step across,
-   region squares, and run limit. */
+/* Semantic aliases for the gfxinit.c display globals shared by both
+   mode-switch bodies. */
 extern int near video_class;
 extern int near message_line_limit;
-extern void far * near first_local_pointer;
-extern void far * near second_local_pointer;
+extern void far * near mode_run_image;
+extern void far * near mode_region_image;
 extern int near viewport_left;
 extern int near viewport_top;
 extern int near viewport_right;
 extern int near viewport_bottom;
-extern void far * near third_local_pointer;
+extern void far * near mode_cell_wipe_image;
 extern int near char_height;
 extern int near message_x;
 extern int near step_down;
@@ -55,42 +60,44 @@ extern int near step_across;
 extern int near region_squares;
 extern int near run_limit;
 extern char near cga_driver_name[];
-#define graphics_mode video_class
-#define first_numerator viewport_left
-#define second_numerator viewport_top
-#define first_denominator viewport_right
-#define second_denominator viewport_bottom
-#define text_metric_one char_height
-#define text_metric_two message_x
-#define text_marker_one step_down
-#define text_marker_two step_across
-#define text_marker_three region_squares
-#define text_marker_four run_limit
-#define text_height_sample (continue_line + 22)
-#define text_width_sample (cga_driver_name + 2)
+#define layout_video_class video_class
+#define view_frame_left viewport_left
+#define view_frame_top viewport_top
+#define view_frame_right viewport_right
+#define view_frame_bottom viewport_bottom
+#define layout_character_height char_height
+#define layout_message_x message_x
+#define layout_step_down step_down
+#define layout_step_across step_across
+#define layout_region_squares region_squares
+#define layout_run_limit run_limit
+#define text_height_sample \
+    (continue_line + TEXT_LAYOUT_HEIGHT_SAMPLE_OFFSET)
+#define text_width_sample \
+    (cga_driver_name + TEXT_LAYOUT_WIDTH_SAMPLE_OFFSET)
 #else
-int graphics_mode;
+int layout_video_class;
 int message_line_limit;
-void far *first_local_pointer;
-void far *second_local_pointer;
-int first_numerator;
-int second_numerator;
-int first_denominator;
-int second_denominator;
-void far *third_local_pointer;
-int text_metric_one;
-int text_metric_two;
-int text_marker_one;
-int text_marker_two;
-int text_marker_three;
-int text_marker_four;
+void far *mode_run_image;
+void far *mode_region_image;
+int view_frame_left;
+int view_frame_top;
+int view_frame_right;
+int view_frame_bottom;
+void far *mode_cell_wipe_image;
+int layout_character_height;
+int layout_message_x;
+int layout_step_down;
+int layout_step_across;
+int layout_region_squares;
+int layout_run_limit;
 char text_height_sample[] = "E";
 char text_width_sample[] = "A";
 #endif
 
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /*
  * When the video class is CGA colour, switch the text layout to graph
  * mode 0 (320x200 colour): 35-character lines, fixed 9x9 cell,
@@ -99,43 +106,46 @@ char text_width_sample[] = "A";
  */
 int initialize_graphics_text_layout(void)
 {
-    void far *temporary;
+    void far *image_to_swap;
 
-    if (graphics_mode == 2) {
-        setgraphmode(0);
-        message_line_limit = 0x23;
-        first_numerator = 0x11;
-        first_denominator = 0x72;
-        settextjustify(0, 2);
-        setusercharsize(1, 1, 1, 1);
-        settextstyle(0, 0, 0);
-        setusercharsize(first_numerator, first_denominator,
-                        second_numerator, second_denominator);
-        text_marker_one = 9;
-        text_marker_two = 9;
-        text_metric_one = textheight(text_height_sample) + 1;
-        text_metric_two = textwidth(text_width_sample) + 1;
+    if (layout_video_class == TEXT_LAYOUT_CGA_COLOUR_CLASS) {
+        setgraphmode(TEXT_LAYOUT_NORMAL_GRAPH_MODE);
+        message_line_limit = TEXT_LAYOUT_NORMAL_LINE_LIMIT;
+        view_frame_left = TEXT_LAYOUT_NORMAL_FRAME_NUMERATOR;
+        view_frame_right = TEXT_LAYOUT_NORMAL_FRAME_DENOMINATOR;
+        settextjustify(TEXT_LAYOUT_LEFT_JUSTIFIED,
+                       TEXT_LAYOUT_VERTICALLY_CENTRED);
+        setusercharsize(TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT,
+                        TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT);
+        settextstyle(TEXT_LAYOUT_DEFAULT_FONT, TEXT_LAYOUT_HORIZONTAL_TEXT,
+                     TEXT_LAYOUT_DEFAULT_TEXT_SIZE);
+        setusercharsize(view_frame_left, view_frame_right,
+                        view_frame_top, view_frame_bottom);
+        layout_step_down = TEXT_LAYOUT_FIXED_CELL_PIXELS;
+        layout_step_across = TEXT_LAYOUT_FIXED_CELL_PIXELS;
+        layout_character_height = textheight(text_height_sample) + 1;
+        layout_message_x = textwidth(text_width_sample) + 1;
 
-        temporary = shared_display_state.cell_wipe_image;
-        shared_display_state.cell_wipe_image = third_local_pointer;
-        third_local_pointer = temporary;
+        image_to_swap = shared_game_state.view_wipe_image;
+        shared_game_state.view_wipe_image = mode_cell_wipe_image;
+        mode_cell_wipe_image = image_to_swap;
 
-        temporary = shared_display_state.run_image;
-        shared_display_state.run_image = first_local_pointer;
-        first_local_pointer = temporary;
+        image_to_swap = shared_game_state.view_run_image;
+        shared_game_state.view_run_image = mode_run_image;
+        mode_run_image = image_to_swap;
 
-        temporary = shared_display_state.region_image;
-        shared_display_state.region_image = second_local_pointer;
-        second_local_pointer = temporary;
+        image_to_swap = shared_game_state.view_region_buffer;
+        shared_game_state.view_region_buffer = mode_region_image;
+        mode_region_image = image_to_swap;
 
-        text_marker_three = 0x23;
-        text_marker_four = 0x4e;
+        layout_region_squares = TEXT_LAYOUT_NORMAL_REGION_SQUARES;
+        layout_run_limit = TEXT_LAYOUT_NORMAL_RUN_LIMIT;
     }
     return 0;
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
+#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /*
  * The reverse switch: back to graph mode 4 (640x200), 60-character
  * lines, cell measured from the sample letters, the image sets
@@ -144,37 +154,40 @@ int initialize_graphics_text_layout(void)
  */
 int initialize_alternate_text_layout(void)
 {
-    void far *temporary;
+    void far *image_to_swap;
 
-    if (graphics_mode == 2) {
-        setgraphmode(4);
-        message_line_limit = 0x3c;
-        first_numerator = 0x12;
-        first_denominator = 0x30;
-        settextjustify(0, 2);
-        setusercharsize(1, 1, 1, 1);
-        settextstyle(0, 0, 0);
-        setusercharsize(first_numerator, first_denominator,
-                        second_numerator, second_denominator);
-        text_marker_one = textheight(text_height_sample) + 1;
-        text_marker_two = textwidth(text_width_sample) + 1;
-        text_metric_one = text_marker_one;
-        text_metric_two = text_marker_two;
+    if (layout_video_class == TEXT_LAYOUT_CGA_COLOUR_CLASS) {
+        setgraphmode(TEXT_LAYOUT_ALTERNATE_GRAPH_MODE);
+        message_line_limit = TEXT_LAYOUT_ALTERNATE_LINE_LIMIT;
+        view_frame_left = TEXT_LAYOUT_ALTERNATE_FRAME_NUMERATOR;
+        view_frame_right = TEXT_LAYOUT_ALTERNATE_FRAME_DENOMINATOR;
+        settextjustify(TEXT_LAYOUT_LEFT_JUSTIFIED,
+                       TEXT_LAYOUT_VERTICALLY_CENTRED);
+        setusercharsize(TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT,
+                        TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT);
+        settextstyle(TEXT_LAYOUT_DEFAULT_FONT, TEXT_LAYOUT_HORIZONTAL_TEXT,
+                     TEXT_LAYOUT_DEFAULT_TEXT_SIZE);
+        setusercharsize(view_frame_left, view_frame_right,
+                        view_frame_top, view_frame_bottom);
+        layout_step_down = textheight(text_height_sample) + 1;
+        layout_step_across = textwidth(text_width_sample) + 1;
+        layout_character_height = layout_step_down;
+        layout_message_x = layout_step_across;
 
-        temporary = shared_display_state.cell_wipe_image;
-        shared_display_state.cell_wipe_image = third_local_pointer;
-        third_local_pointer = temporary;
+        image_to_swap = shared_game_state.view_wipe_image;
+        shared_game_state.view_wipe_image = mode_cell_wipe_image;
+        mode_cell_wipe_image = image_to_swap;
 
-        temporary = shared_display_state.run_image;
-        shared_display_state.run_image = first_local_pointer;
-        first_local_pointer = temporary;
+        image_to_swap = shared_game_state.view_run_image;
+        shared_game_state.view_run_image = mode_run_image;
+        mode_run_image = image_to_swap;
 
-        temporary = shared_display_state.region_image;
-        shared_display_state.region_image = second_local_pointer;
-        second_local_pointer = temporary;
+        image_to_swap = shared_game_state.view_region_buffer;
+        shared_game_state.view_region_buffer = mode_region_image;
+        mode_region_image = image_to_swap;
 
-        text_marker_three = 0x1e;
-        text_marker_four = 0x35;
+        layout_region_squares = TEXT_LAYOUT_ALTERNATE_REGION_SQUARES;
+        layout_run_limit = TEXT_LAYOUT_ALTERNATE_RUN_LIMIT;
         draw_layered_viewport_border();
     }
     return 0;

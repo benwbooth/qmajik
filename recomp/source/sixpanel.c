@@ -16,7 +16,7 @@ extern void closegraph(void);
 extern void restorecrtmode(void);
 extern void exit(int mode);
 
-#ifndef QMAJIK_C38740_DATA_OWNER
+#ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
 char panel_line_one[] = "QUICK MAJIK IS OVER";
 char panel_line_two[] = "thanks for playing QUICK MAJIK";
 char panel_line_three[] = "by NEUROSPORT";

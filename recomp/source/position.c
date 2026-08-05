@@ -13,7 +13,7 @@ struct position_record {
     void far *stats;            /* +0x14 */
     void far *pack;             /* +0x18 */
     void far *slots;            /* +0x1c */
-    unsigned char spare_bytes[4];       /* +0x20 */
+    unsigned char allocator_cleared_bytes[4];       /* +0x20 allocator-cleared bytes; no gameplay reader recovered */
     int action_count;           /* +0x24 */
     unsigned char variant;      /* +0x26 */
     unsigned char kind_index;   /* +0x27 */
@@ -27,7 +27,7 @@ struct position_record {
 
 /* The hero pointer at DGROUP+0x143 (0x4_06B3). */
 #define active_record \
-    (*(void far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
+    (*(void far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 extern int pick_map_target(struct position_record far *record,
                                     unsigned far *row,
                                     unsigned far *column);

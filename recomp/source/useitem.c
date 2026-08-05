@@ -10,12 +10,63 @@
 #include <stdlib.h>
 #undef atol
 
-typedef unsigned char byte;
 typedef int (far *item_handler)();
 typedef int (far *pending_handler)();
 
+enum item_action_layout {
+    ITEM_ACTION_RECORD_KIND_OFFSET = 8,
+    ITEM_ACTION_RECORD_HANDLER_OFFSET = 10,
+    ITEM_ACTION_RECORD_SUBJECT_OFFSET = 14,
+    ITEM_ACTION_RECORD_FLAGS_OFFSET = 16,
+    ITEM_ACTION_RECORD_MAGNITUDE_OFFSET = 18,
+    ITEM_ACTION_RECORD_CONTENTS_OFFSET = 20,
+    ITEM_ACTION_COMMAND_OFFSET = 32,
+    ITEM_ACTION_STORED_MOVES_OFFSET = 36,
+    ITEM_ACTION_ACTOR_ROW_OFFSET = 43,
+    ITEM_ACTION_ACTOR_COLUMN_OFFSET = 44,
+    ITEM_ACTION_ACTOR_STATE_OFFSET = 45,
+    ITEM_ACTION_ACTOR_GLYPH_OFFSET = 46,
+    ITEM_ACTION_ACTOR_MODES_OFFSET = 48,
+    ITEM_ACTION_OBJECT_ROW_OFFSET = 13,
+    ITEM_ACTION_OBJECT_COLUMN_OFFSET = 14,
+    ITEM_ACTION_OBJECT_FLAGS_OFFSET = 16,
+    ITEM_ACTION_COMMAND_MAGNITUDE_OFFSET = 26,
+    ITEM_ACTION_VARIANT_NAME_OFFSET = 5,
+    ITEM_ACTION_ACTOR_HANDLER_OFFSET = 17,
+    ITEM_ACTION_OBJECT_HANDLER_OFFSET = 15,
+    ITEM_ACTION_EMPTY_CELL_HANDLER_OFFSET = 19
+};
+
+enum item_action_grid_part {
+    ITEM_ACTION_FLOOR_GRID_PART = 0,
+    ITEM_ACTION_ACTOR_GRID_PART = 2
+};
+
+enum item_action_rule {
+    ITEM_ACTION_ADJACENT_DISTANCE = 1,
+    ITEM_ACTION_ESCAPE_KEY = 27,
+    ITEM_ACTION_TARGETING_MODE = 4,
+    ITEM_ACTION_RECORD_HUNTING_STATE = 1,
+    ITEM_ACTION_MENU_COUNT_OFFSET = 3780,
+    ITEM_ACTION_PENDING_COMMAND_MESSAGE_OFFSET = 455,
+    ITEM_ACTION_PENDING_SUBJECT_MESSAGE_OFFSET = 460,
+    ITEM_ACTION_INVALID_ACTOR_MESSAGE = 9695,
+    ITEM_ACTION_CURRENT_ACTOR_MESSAGE = 9701,
+    ITEM_ACTION_SELECTION_FAILED_MESSAGE = 9713,
+    ITEM_ACTION_INVALID_TARGET_MESSAGE = 9721,
+    ITEM_ACTION_BLOCKED_MESSAGE = 9745,
+    ITEM_ACTION_MISSING_HANDLER_MESSAGE = 9797,
+    ITEM_ACTION_NO_OBJECT_MESSAGE = 9843,
+    ITEM_ACTION_ALLOCATION_MESSAGE = 9866,
+    ITEM_ACTION_CLONE_MESSAGE = 9871
+};
+
+#define ITEM_ACTIONS_BLOCKED_MODE 0x20
+#define QMAJIK_PENDING_COMMAND_SEGMENT 0x1721
+#define QMAJIK_ITEM_ACTION_SEGMENT 0x1de8
+
 #define BYTE_AT(pointer, offset) \
-    (*(byte far *)((char far *)(pointer) + (offset)))
+    (*(unsigned char far *)((char far *)(pointer) + (offset)))
 #define WORD_AT(pointer, offset) \
     (*(int far *)((char far *)(pointer) + (offset)))
 #define FAR_AT(pointer, offset) \
@@ -25,38 +76,40 @@ typedef int (far *pending_handler)();
 /* Word of the 33-byte master variant entry (table at 0x4CA50). */
 #define DEF_WORD(index, offset) \
     (*(int near *)((char near *)dispatch_item_definitions + \
-                   (unsigned)(index) * 0x21U + (offset)))
+                   (unsigned)(index) * QMAJIK_ITEM_VARIANT_BYTES + (offset)))
 /* List head stored for the square's slot: grid entry part 0 = floor
    list, part 2 = creature list (row stride 400, entry 8 bytes). */
 #define CELL_ADDRESS(table, row, column, part) \
     LONG_AT((table), (unsigned)WORD_AT( \
-        (char far *)world_grid + (unsigned)(row) * 400U + \
-        (unsigned)(column) * 8U, (part)) * 4U)
+        (char far *)world_grid + (unsigned)(row) * QMAJIK_GRID_ROW_BYTES + \
+        (unsigned)(column) * QMAJIK_GRID_ENTRY_BYTES, (part)) * \
+            QMAJIK_FAR_POINTER_BYTES)
 #define CELL_POINTER(table, row, column, part) \
     FAR_AT((table), (unsigned)WORD_AT( \
-        (char far *)world_grid + (unsigned)(row) * 400U + \
-        (unsigned)(column) * 8U, (part)) * 4U)
+        (char far *)world_grid + (unsigned)(row) * QMAJIK_GRID_ROW_BYTES + \
+        (unsigned)(column) * QMAJIK_GRID_ENTRY_BYTES, (part)) * \
+            QMAJIK_FAR_POINTER_BYTES)
 
 extern int object_selection_state;
-extern unsigned char far nd005;
-#define object_selection_state (*(int far *)(&nd005 + 3780))
+extern unsigned char far menu_display_data;
+#define object_selection_state (*(int far *)(&menu_display_data + ITEM_ACTION_MENU_COUNT_OFFSET))
 
 extern unsigned char floor_list_table;
 /* The hero pointer (DGROUP+0x143, 0x406B3). */
 #define current_actor \
-    (*(char far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
+    (*(char far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 /* The 100x50 grid pointer (DGROUP+0x108, 0x40678). */
 #define world_grid \
-    (*(char far * near *)(QMAJIK_GAME_DATA_BASE + 264U))
+    (*(char far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 /* Floor-list table pointer (0x40ACA) and creature-list table pointer
    (0x40ACE). */
 #define map_object_heads (*(char far * near *)&floor_list_table)
 #define map_actor_heads \
-    (*(char far * near *)(&floor_list_table + 4U))
+    (*(char far * near *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 
 extern int write_message_line(char far *message);
-extern int adjust_scrolling_view(int x, int y, int first, int second,
-                                 byte style);
+extern int adjust_scrolling_view(int row, int column, int direction,
+                                 int mode, unsigned char glyph);
 extern int resolve_record_position();
 extern int pace_after_effects(void far *actor);
 extern int clear_screen_entries(void);
@@ -100,7 +153,7 @@ struct pending_command {
     struct pending_subject far *subject;   /* +0x0e the item the command applies */
     int record_magnitude;                  /* +0x12 the record's own magnitude; unread here */
     void far *contents;                    /* +0x14 list hanging beneath the record */
-    int spare_word;                        /* +0x18 no reader recovered here */
+    int command_state_word;                /* +0x18 queued-command extension word */
     int magnitude;                         /* +0x1a magnitude the handler runs with */
 };
 
@@ -119,36 +172,36 @@ struct pending_subject {
 
 /* Game-state block view; only the hero pointer is read. */
 struct pending_shared_state {
-    char before_hero[0x143];             /* view metrics, clock, acting creature */
+    char before_hero[QMAJIK_HERO_POINTER_OFFSET];             /* view metrics, clock, acting creature */
     struct pending_entity far *hero;     /* +0x143 the hero pointer (0x406B3) */
 };
 
 extern unsigned char master_variant_table_end;
 #define pending_hero \
     (*(struct pending_entity far * far *) \
-         (QMAJIK_GAME_DATA_BASE + 323U))
+         (QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 /* The master variant table at 0x4CA50 (stride 0x21; +5 holds the
    variant's display-name pointer) and the handler table at 0x4E121. */
 #define pending_definitions \
-    ((char far *)(&master_variant_table_end - 4257U))
+    ((char far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define pending_handlers \
-    ((pending_handler far *)(&master_variant_table_end + 1584U))
+    ((pending_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 extern void report_cell_group_failure(char far *message);
 extern int refresh_actor_view_edges();
-extern int play_sound_effect(int effect);
+extern int play_sound_effect(qmajik_sound_effect effect);
 extern void refresh_creature_panel(struct pending_entity far *focus);
 extern int set_record_state(void far *record, int mode);
 extern int free_event(void far *record);
 
 union pending_pointer {
-    unsigned long value;
+    unsigned long address;
     char far *pointer;
 };
 
-#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x1721
-#ifdef QMAJIK_NATIVE_DATA_C172
-#define pending_missing_command ((char near *)&nd006 + 455)
-#define pending_missing_subject ((char near *)&nd006 + 460)
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_PENDING_COMMAND_SEGMENT
+#ifdef QMAJIK_COMMAND_DATA_OWNER
+#define pending_missing_command ((char near *)&command_message_data + ITEM_ACTION_PENDING_COMMAND_MESSAGE_OFFSET)
+#define pending_missing_subject ((char near *)&command_message_data + ITEM_ACTION_PENDING_SUBJECT_MESSAGE_OFFSET)
 #else
 char pending_missing_command[] = "cII1";
 char pending_missing_subject[] = "cII2";
@@ -164,29 +217,36 @@ int apply_entity_pending_command(struct pending_entity far *entity)
     union pending_pointer command;
     register int saved_magnitude;
 
-    if ((command.value = LONG_AT(entity, 0x20)) == 0)
+    if ((command.address = LONG_AT(entity, ITEM_ACTION_COMMAND_OFFSET)) == 0)
         report_cell_group_failure(pending_missing_command);
 
-    if ((subject.value = LONG_AT(command.pointer, 0x0e)) == 0)
+    if ((subject.address = LONG_AT(
+             command.pointer, ITEM_ACTION_RECORD_SUBJECT_OFFSET)) == 0)
         report_cell_group_failure(pending_missing_subject);
 
-    saved_magnitude = WORD_AT(subject.pointer, 0x12);
-    if (WORD_AT(subject.pointer, 0x0a) != 0) {
+    saved_magnitude = WORD_AT(subject.pointer,
+                              ITEM_ACTION_RECORD_MAGNITUDE_OFFSET);
+    if (WORD_AT(subject.pointer, ITEM_ACTION_RECORD_HANDLER_OFFSET) != 0) {
         refresh_actor_view_edges(pending_hero);
-        play_sound_effect(8);
+        play_sound_effect(QMAJIK_SOUND_SWEEP_DOUBLE);
         write_message_line(*(char far * far *)(pending_definitions +
-            (unsigned)(WORD_AT(subject.pointer, 8) & 0x7fff) *
-                0x21U + 5));
-        WORD_AT(subject.pointer, 0x12) = WORD_AT(command.pointer, 0x1a);
-        pending_handlers[WORD_AT(subject.pointer, 0x0a)](
+            (unsigned)(WORD_AT(subject.pointer,
+                               ITEM_ACTION_RECORD_KIND_OFFSET) &
+                       QMAJIK_MASTER_VARIANT_INDEX_MASK) *
+                QMAJIK_ITEM_VARIANT_BYTES + ITEM_ACTION_VARIANT_NAME_OFFSET));
+        WORD_AT(subject.pointer, ITEM_ACTION_RECORD_MAGNITUDE_OFFSET) =
+            WORD_AT(command.pointer, ITEM_ACTION_COMMAND_MAGNITUDE_OFFSET);
+        pending_handlers[WORD_AT(subject.pointer,
+                                 ITEM_ACTION_RECORD_HANDLER_OFFSET)](
             entity, subject.pointer);
-        WORD_AT(subject.pointer, 0x12) = saved_magnitude;
+        WORD_AT(subject.pointer, ITEM_ACTION_RECORD_MAGNITUDE_OFFSET) =
+            saved_magnitude;
     }
 
-    if ((entity->state_flags & 0x80) == 0) {
+    if ((entity->state_flags & QMAJIK_CREATURE_GONE) == 0) {
         refresh_creature_panel(pending_hero);
         entity->stored_moves++;
-        set_record_state(entity, 1);
+        set_record_state(entity, ITEM_ACTION_RECORD_HUNTING_STATE);
         entity->command = 0;
         free_event((struct pending_command far *)command.pointer);
     }
@@ -194,22 +254,22 @@ int apply_entity_pending_command(struct pending_entity far *entity)
 }
 #endif
 
-#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == 0x1de8
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_ITEM_ACTION_SEGMENT
 #ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #define dispatch_item_definitions ((char near *)QMAJIK_TYPE_BYTES)
-#define dispatch_item_handlers ((item_handler near *)(QMAJIK_TYPE_BYTES + 5841))
-#define invalid_actor_message ((char near *)9695)
-#define current_actor_message ((char near *)9701)
-#define invalid_target_message ((char near *)9721)
-#define retry_action_message ((char near *)9701)
-#define selection_failed_message ((char near *)9713)
-#define blocked_action_message ((char near *)9745)
-#define missing_action_message ((char near *)9797)
-#define no_object_message ((char near *)9843)
-#define allocation_message ((char near *)9866)
-#define clone_message ((char near *)9871)
-#define selection_prompt ((char near *)9701)
+#define dispatch_item_handlers ((item_handler near *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
+#define invalid_actor_message ((char near *)ITEM_ACTION_INVALID_ACTOR_MESSAGE)
+#define current_actor_message ((char near *)ITEM_ACTION_CURRENT_ACTOR_MESSAGE)
+#define invalid_target_message ((char near *)ITEM_ACTION_INVALID_TARGET_MESSAGE)
+#define retry_action_message ((char near *)ITEM_ACTION_CURRENT_ACTOR_MESSAGE)
+#define selection_failed_message ((char near *)ITEM_ACTION_SELECTION_FAILED_MESSAGE)
+#define blocked_action_message ((char near *)ITEM_ACTION_BLOCKED_MESSAGE)
+#define missing_action_message ((char near *)ITEM_ACTION_MISSING_HANDLER_MESSAGE)
+#define no_object_message ((char near *)ITEM_ACTION_NO_OBJECT_MESSAGE)
+#define allocation_message ((char near *)ITEM_ACTION_ALLOCATION_MESSAGE)
+#define clone_message ((char near *)ITEM_ACTION_CLONE_MESSAGE)
+#define selection_prompt ((char near *)ITEM_ACTION_CURRENT_ACTOR_MESSAGE)
 #else
 char dispatch_item_definitions[1];
 item_handler dispatch_item_handlers[1];
@@ -260,14 +320,14 @@ int dispatch_item_action(char far *actor, char far *item)
     int column;
     int action;
     register int variant_index;
-    register int result;
+    register int handler_result;
 
     if (actor == 0) {
         write_message_line(invalid_actor_message);
         goto failed;
     }
 
-    result = 0;
+    handler_result = 0;
 choose_target:
     if (actor == current_actor)
         write_message_line(current_actor_message);
@@ -276,8 +336,10 @@ choose_target:
     row_address = &row;
     column_address = &column;
     if (actor == current_actor)
-        adjust_scrolling_view(BYTE_AT(actor, 0x2b), BYTE_AT(actor, 0x2c),
-                              0, 4, BYTE_AT(actor, 0x2e));
+        adjust_scrolling_view(BYTE_AT(actor, ITEM_ACTION_ACTOR_ROW_OFFSET),
+                              BYTE_AT(actor, ITEM_ACTION_ACTOR_COLUMN_OFFSET),
+                              0, ITEM_ACTION_TARGETING_MODE,
+                              BYTE_AT(actor, ITEM_ACTION_ACTOR_GLYPH_OFFSET));
     if (!resolve_record_position(actor, row_address, column_address)) {
         if (actor != current_actor)
             goto failed;
@@ -287,65 +349,88 @@ selection_failure:
     }
 
     if (actor != current_actor) {
-        if (abs(row - BYTE_AT(actor, 0x2b)) > 1) {
+        if (abs(row - BYTE_AT(actor, ITEM_ACTION_ACTOR_ROW_OFFSET)) >
+                ITEM_ACTION_ADJACENT_DISTANCE) {
             write_message_line(invalid_target_message);
             goto failed;
         }
-        if (abs(column - BYTE_AT(actor, 0x2c)) > 1) {
+        if (abs(column - BYTE_AT(actor, ITEM_ACTION_ACTOR_COLUMN_OFFSET)) >
+                ITEM_ACTION_ADJACENT_DISTANCE) {
             write_message_line(invalid_target_message);
             goto failed;
         }
     }
-    if (abs(row - BYTE_AT(actor, 0x2b)) > 1)
+    if (abs(row - BYTE_AT(actor, ITEM_ACTION_ACTOR_ROW_OFFSET)) >
+            ITEM_ACTION_ADJACENT_DISTANCE)
         goto choose_target;
-    if (abs(column - BYTE_AT(actor, 0x2c)) > 1)
+    if (abs(column - BYTE_AT(actor, ITEM_ACTION_ACTOR_COLUMN_OFFSET)) >
+            ITEM_ACTION_ADJACENT_DISTANCE)
         goto choose_target;
 
-    variant_index = WORD_AT(item, 8) & 0x7fff;
-    if (DEF_WORD(variant_index, 0x11) != 0) {
-        if ((cell_actor = CELL_ADDRESS(map_actor_heads, row, column, 2)) == 0)
+    variant_index = WORD_AT(item, ITEM_ACTION_RECORD_KIND_OFFSET) &
+        QMAJIK_MASTER_VARIANT_INDEX_MASK;
+    if (DEF_WORD(variant_index, ITEM_ACTION_ACTOR_HANDLER_OFFSET) != 0) {
+        if ((cell_actor = CELL_ADDRESS(map_actor_heads, row, column,
+                                       ITEM_ACTION_ACTOR_GRID_PART)) == 0)
             goto no_actor_handler;
-        result = dispatch_item_handlers[DEF_WORD(variant_index, 0x11)](cell_actor, item);
+        handler_result = dispatch_item_handlers[
+            DEF_WORD(variant_index, ITEM_ACTION_ACTOR_HANDLER_OFFSET)](
+                cell_actor, item);
         if (actor == current_actor)
             goto succeeded;
-        if (result != 0)
-            WORD_AT(actor, 0x24) += pace_after_effects(actor);
+        if (handler_result != 0)
+            WORD_AT(actor, ITEM_ACTION_STORED_MOVES_OFFSET) +=
+                pace_after_effects(actor);
         goto return_result;
     }
 
 no_actor_handler:
-    if (DEF_WORD(variant_index, 0x0f) != 0) {
+    if (DEF_WORD(variant_index, ITEM_ACTION_OBJECT_HANDLER_OFFSET) != 0) {
       if (actor != current_actor) {
         if ((cell_object = (char far *)CELL_ADDRESS(
-                 map_object_heads, row, column, 0)) != 0)
-            result = dispatch_item_handlers[DEF_WORD(variant_index, 0x0f)](cell_object, item);
-        else if (DEF_WORD(variant_index, 0x13) != 0)
-            result = dispatch_item_handlers[DEF_WORD(variant_index, 0x13)](item, row, column);
-        if (result == 0)
+                 map_object_heads, row, column,
+                 ITEM_ACTION_FLOOR_GRID_PART)) != 0)
+            handler_result = dispatch_item_handlers[
+                DEF_WORD(variant_index, ITEM_ACTION_OBJECT_HANDLER_OFFSET)](
+                    cell_object, item);
+        else if (DEF_WORD(variant_index,
+                          ITEM_ACTION_EMPTY_CELL_HANDLER_OFFSET) != 0)
+            handler_result = dispatch_item_handlers[
+                DEF_WORD(variant_index,
+                         ITEM_ACTION_EMPTY_CELL_HANDLER_OFFSET)](
+                    item, row, column);
+        if (handler_result == 0)
             goto failed;
         goto charge_turn;
       } else {
         action = 0;
-        if ((cell_actor = CELL_ADDRESS(map_actor_heads, row, column, 2)) !=
+        if ((cell_actor = CELL_ADDRESS(map_actor_heads, row, column,
+                                       ITEM_ACTION_ACTOR_GRID_PART)) !=
             (long)current_actor)
-            action = 0x66;
+            action = 'f';
 
 prompt_action:
-        while (action != 0x66 && action != 0x65) {
+        while (action != 'f' && action != 'e') {
             write_message_line(blocked_action_message);
             action = getch();
-            if (action == 0x1b)
+            if (action == ITEM_ACTION_ESCAPE_KEY)
                 goto failed;
         }
 
-        if (action == 0x66) {
-            if (BYTE_AT(actor, 0x30) & 0x20)
+        if (action == 'f') {
+            if (BYTE_AT(actor, ITEM_ACTION_ACTOR_MODES_OFFSET) &
+                    ITEM_ACTIONS_BLOCKED_MODE)
                 goto blocked;
-            cell_object = CELL_POINTER(map_object_heads, row, column, 0);
+            cell_object = CELL_POINTER(map_object_heads, row, column,
+                                       ITEM_ACTION_FLOOR_GRID_PART);
             if (cell_object == 0) {
-                if (DEF_WORD(variant_index, 0x13) != 0)
-                    result = dispatch_item_handlers[DEF_WORD(variant_index, 0x13)](item, row, column);
-                if (result != 0)
+                if (DEF_WORD(variant_index,
+                             ITEM_ACTION_EMPTY_CELL_HANDLER_OFFSET) != 0)
+                    handler_result = dispatch_item_handlers[
+                        DEF_WORD(variant_index,
+                                 ITEM_ACTION_EMPTY_CELL_HANDLER_OFFSET)](
+                            item, row, column);
+                if (handler_result != 0)
                     goto failed;
                 goto no_object;
             }
@@ -353,19 +438,25 @@ prompt_action:
             if (count_link_groups((struct flagged_link far *)cell_object) != 1) {
                 clear_screen_entries();
                 while (cell_object != 0) {
-                    if (!(WORD_AT(cell_object, 0x10) & 0x10)) {
+                    if (!(WORD_AT(cell_object, ITEM_ACTION_OBJECT_FLAGS_OFFSET) &
+                          QMAJIK_ITEM_IN_PILE)) {
                         if (find_record_by_kind(
-                                *(long far *)((char far *)cell_object + 0x14),
-                                0x55) == 0)
+                                *(long far *)((char far *)cell_object +
+                                    ITEM_ACTION_RECORD_CONTENTS_OFFSET),
+                                QMAJIK_EFFECT_CONCEALED_ITEM) == 0)
                             add_text_list_entry(cell_object, (char far *)0);
                     }
-                    while (cell_object != 0 && (WORD_AT(cell_object, 0x10) & 1))
+                    while (cell_object != 0 &&
+                           (WORD_AT(cell_object,
+                                    ITEM_ACTION_OBJECT_FLAGS_OFFSET) &
+                            QMAJIK_ITEM_CHAINED))
                         cell_object = FAR_AT(cell_object, 0);
                     if (cell_object != 0)
                         cell_object = FAR_AT(cell_object, 0);
                 }
                 if (object_selection_state == 0 &&
-                    DEF_WORD(variant_index, 0x13) == 0)
+                    DEF_WORD(variant_index,
+                             ITEM_ACTION_EMPTY_CELL_HANDLER_OFFSET) == 0)
                     goto no_object;
                 goto acquire_object;
 no_object:
@@ -378,9 +469,11 @@ acquire_object:
                     goto failed;
                 }
             }
-            result = dispatch_item_handlers[DEF_WORD(variant_index, 0x0f)](cell_object, item);
+            handler_result = dispatch_item_handlers[
+                DEF_WORD(variant_index, ITEM_ACTION_OBJECT_HANDLER_OFFSET)](
+                    cell_object, item);
 return_result:
-            return result;
+            return handler_result;
         }
 
         clear_screen_entries();
@@ -389,34 +482,46 @@ return_result:
         if (object_selection_state == 0) {
             write_message_line(clone_message);
         } else if (cell_object == 0) {
-            if (DEF_WORD(variant_index, 0x13) != 0)
-                result = dispatch_item_handlers[DEF_WORD(variant_index, 0x13)](item, row, column);
-            if (result != 0)
+            if (DEF_WORD(variant_index,
+                         ITEM_ACTION_EMPTY_CELL_HANDLER_OFFSET) != 0)
+                handler_result = dispatch_item_handlers[
+                    DEF_WORD(variant_index,
+                             ITEM_ACTION_EMPTY_CELL_HANDLER_OFFSET)](
+                        item, row, column);
+            if (handler_result != 0)
                 goto failed;
             goto selection_failure;
         } else {
-            BYTE_AT(cell_object, 0x0d) = BYTE_AT(cell_actor, 0x2b);
-            BYTE_AT(cell_object, 0x0e) = BYTE_AT(cell_actor, 0x2c);
-            result = dispatch_item_handlers[DEF_WORD(variant_index, 0x0f)](cell_object, item);
+            BYTE_AT(cell_object, ITEM_ACTION_OBJECT_ROW_OFFSET) =
+                BYTE_AT(cell_actor, ITEM_ACTION_ACTOR_ROW_OFFSET);
+            BYTE_AT(cell_object, ITEM_ACTION_OBJECT_COLUMN_OFFSET) =
+                BYTE_AT(cell_actor, ITEM_ACTION_ACTOR_COLUMN_OFFSET);
+            handler_result = dispatch_item_handlers[
+                DEF_WORD(variant_index, ITEM_ACTION_OBJECT_HANDLER_OFFSET)](
+                    cell_object, item);
             goto succeeded;
         }
         goto failed;
       }
     }
 
-    if ((BYTE_AT(actor, 0x30) & 0x20) && actor == current_actor) {
+    if ((BYTE_AT(actor, ITEM_ACTION_ACTOR_MODES_OFFSET) &
+         ITEM_ACTIONS_BLOCKED_MODE) && actor == current_actor) {
 blocked:
         write_message_line(missing_action_message);
 failed:
         return 0;
     }
-    if (DEF_WORD(variant_index, 0x13) != 0)
-        dispatch_item_handlers[DEF_WORD(variant_index, 0x13)](item, row, column);
+    if (DEF_WORD(variant_index, ITEM_ACTION_EMPTY_CELL_HANDLER_OFFSET) != 0)
+        dispatch_item_handlers[
+            DEF_WORD(variant_index, ITEM_ACTION_EMPTY_CELL_HANDLER_OFFSET)](
+                item, row, column);
     if (actor == current_actor)
         goto succeeded;
 
 charge_turn:
-    WORD_AT(actor, 0x24) += pace_after_effects(actor);
+    WORD_AT(actor, ITEM_ACTION_STORED_MOVES_OFFSET) +=
+        pace_after_effects(actor);
 succeeded:
     return 1;
 }

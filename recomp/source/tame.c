@@ -1,58 +1,16 @@
 #include "gstate.h"
 /* Monster taming and standoff scheduling recovered from MAJIK.EXE. */
 
-/* Created-record view; the flags word at +0x0c is never touched here. */
-struct tame_record {
-    struct tame_record far *next;
-    struct tame_record far *previous;
-    int kind;                   /* +0x08 record kind */
-    int handler;                /* +0x0a handler number */
-    unsigned int flags;         /* +0x0c flags word the event pump reads */
+enum tame_rule {
+    TAME_STANDOFF_MINIMUM = 1,
+    TAME_STANDOFF_MAXIMUM = 10,
+    TAME_FOLLOWER_DURATION = 400,
+    TAME_POSITIVE_LEVEL_DELAY_SCALE = 1000,
+    TAME_POSITIVE_LEVEL_DELAY_BASE = 30,
+    TAME_NEGATIVE_LEVEL_DELAY_SCALE = 30,
+    TAME_EVENT_DELAY_BASE = 1
 };
 
-/* Creature record (49 bytes, catalog 3). */
-struct tame_actor {
-    struct tame_actor far *next;
-    struct tame_actor far *previous;
-    void far *effects;              /* +0x08 the creature's effect chain */
-    struct tame_actor far *owner;   /* +0x0c the creature it is tamed to */
-    struct tame_actor far *quarry;  /* +0x10 what it will attack */
-    void far *stats;                /* +0x14 stats/kind block */
-    void far *spare_pointer_a;      /* +0x18 cleared on reuse; no reader recovered */
-    void far *slots;                /* +0x1c equipment-slot pointers */
-    void far *spare_pointer_b;      /* +0x20 cleared on reuse; no reader recovered */
-    int stored_moves;               /* +0x24 banked turn credit */
-    unsigned char variant;          /* +0x26 */
-    unsigned char kind_index;       /* +0x27 */
-    unsigned char level;            /* +0x28 the taming delay scales on the level gap */
-    char armour;                    /* +0x29 */
-    char shield;                    /* +0x2a */
-    unsigned char row;              /* +0x2b */
-    unsigned char column;           /* +0x2c */
-    char state_flags;               /* +0x2d */
-    char glyph;                     /* +0x2e */
-    char temperament;               /* +0x2f */
-    unsigned char modes;            /* +0x30 bit 0x02 makes it shrug taming off */
-};
-
-struct tame_display_cell {
-    unsigned char glyph;
-    unsigned char flags;            /* bit 1 marks the square changed */
-};
-
-typedef struct tame_display_cell tame_display_row[50];
-
-/* Game-state view (catalog 11). */
-struct tame_shared_state {
-    char game_state_head[0x135];
-    struct tame_actor far *acting_creature;  /* +0x135 the taming creature */
-    int message_line;                        /* +0x139 */
-    tame_display_row far *display;           /* +0x13b glyph/attribute grid */
-    void far *creature_list;                 /* +0x13f live-creature chain head */
-    struct tame_actor far *hero;             /* +0x143 the hero pointer */
-};
-
-#define tame_shared (*(struct tame_shared_state *)QMAJIK_GAME_DATA_BASE)
 extern char far shared_message_buffer[];
 #define tame_message_buffer shared_message_buffer
 extern void read_text_input(char far *buffer);
@@ -70,59 +28,67 @@ static char tamed_message[] = "it is tamed";
 static char standoff_prompt[] =
     "enter standoff distance  <= 10 steps ";
 
-/* Tame a monster to the acting creature: give it the kind-0x58
-   standing order (handler 0x94, tag 0x414, magnitude = the prompted
-   standoff distance, clamped 1..10) and a kind-0x59 bond record (tag
-   0x3fe, handler 0x76, magnitude 400), then schedule the handler-0x93
+/* Tame a monster to the acting creature: give it a standing-order effect
+   whose magnitude is the prompted standoff distance, plus a follower-duration
+   record, then schedule the release handler
    event after a delay that grows with the tamer's level advantage.
    Creator arguments run (owner,) kind, strength, magnitude, tag,
    handler. */
 int tame_monster(monster)
-struct tame_actor far *monster;
+qmajik_actor far *monster;
 {
-    struct tame_record far *order;
-    struct tame_record far *bond;
+    qmajik_effect_record far *order;
+    qmajik_effect_record far *bond;
     register int distance;
 
     if (monster == 0) {
         write_message_line(no_monster_message);
         return 0;
     }
-    if (tame_shared.acting_creature == monster) {
+    if (shared_game_state.focus_actor == monster) {
         write_message_line(tame_self_message);
         return 1;
     }
-    if (monster->owner != 0) {
+    if (monster->leader != 0) {
         write_message_line(already_tamed_message);
         return 1;
     }
-    if ((monster->modes & 2) != 0) {
+    if ((monster->modes & QMAJIK_CREATURE_REJECTS_RECRUITING) != 0) {
         write_message_line(tame_no_effect_message);
         return 1;
     }
 
-    monster->owner = tame_shared.acting_creature;
+    monster->leader = shared_game_state.focus_actor;
     monster->quarry = 0;
-    if (tame_shared.acting_creature == tame_shared.hero)
+    if (shared_game_state.focus_actor == shared_game_state.hero)
         write_message_line(tamed_message);
     write_message_line(standoff_prompt);
     read_text_input(tame_message_buffer);
     distance = atol(tame_message_buffer);
-    distance = distance <= 0 ? 1 : distance;
-    distance = distance > 10 ? 10 : distance;
+    distance = distance <= 0 ? TAME_STANDOFF_MINIMUM : distance;
+    distance = distance > TAME_STANDOFF_MAXIMUM
+        ? TAME_STANDOFF_MAXIMUM : distance;
 
     order = prepend_effect_record(
-        monster, 0x58, 0, distance, 0x414, 0x94);
-    bond = (struct tame_record far *)make_record(0x59, 0, 400, 0x3fe, 0x76);
+        monster, QMAJIK_EFFECT_TAMED_ORDER, 0, distance,
+        QMAJIK_TAG_ACTION_PHASE, QMAJIK_HANDLER_FOLLOWER_POSITION);
+    bond = (qmajik_effect_record far *)make_record(
+        QMAJIK_EFFECT_FOLLOWER_DURATION, 0, TAME_FOLLOWER_DURATION,
+        QMAJIK_TAG_PRE_ACTION_PHASE, QMAJIK_HANDLER_FOLLOWER_DURATION);
     insert_node_after(order, bond);
 
     /* distance is reused as the event delay from here on. */
-    distance = tame_shared.acting_creature->level - monster->level;
-    distance = distance >= 0 ? distance * 1000 + 30 : distance * -30;
+    distance = shared_game_state.focus_actor->level - monster->level;
+    distance = distance >= 0
+        ? distance * TAME_POSITIVE_LEVEL_DELAY_SCALE +
+              TAME_POSITIVE_LEVEL_DELAY_BASE
+        : distance * -TAME_NEGATIVE_LEVEL_DELAY_SCALE;
     create_event_record(0, monster, 0, 0, order,
-                        distance + 1, 0x93, 0);
+                        distance + TAME_EVENT_DELAY_BASE,
+                        QMAJIK_HANDLER_RELEASE_BOUND_ACTOR, 0);
     monster->quarry = 0;
-    set_record_state(monster, 1);
-    tame_shared.display[monster->row][monster->column].flags |= 1;
+    set_record_state(monster, QMAJIK_STATE_START_HUNTING);
+    shared_game_state.screen_cells[monster->row][monster->column].flags |=
+        QMAJIK_TERRAIN_CHANGED;
     return 1;
 }

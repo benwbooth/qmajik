@@ -5,15 +5,6 @@ struct blink_actor;
 
 /* One drawn character cell: glyph plus its seen/changed flag byte
    (catalog section 10; CHANGED_BIT is 1). */
-struct blink_cell {
-    unsigned char glyph;
-    unsigned char flags;
-};
-
-struct blink_row {
-    struct blink_cell cells[50];
-};
-
 /*
  * Partial view of the game-state block at the DGROUP base (flat 0x40570);
  * offsets and names follow recomp/NAMING-catalog.md section 11.
@@ -23,33 +14,33 @@ struct blink_shared_state {
     unsigned int chosen_rubble_glyph;   /* +0x0a: the chosen rubble glyph as a word */
     int view_width;                     /* +0x0c: map-view squares across */
     int view_height;                    /* +0x0e: map-view squares down */
-    int column_steps[10];               /* +0x10: per-direction column deltas */
-    int row_steps[10];                  /* +0x24: per-direction row deltas */
-    int direction_pairs[20];            /* +0x38: direction-walk word pairs (see gridcalc.c) */
+    int column_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];               /* +0x10: per-direction column deltas */
+    int row_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];                  /* +0x24: per-direction row deltas */
+    int direction_pairs[QMAJIK_DIRECTION_PAIR_WORDS];            /* +0x38: direction-walk word pairs (see gridcalc.c) */
     unsigned char glyph_echo;           /* +0x60: one-character string glyphs are drawn through */
     unsigned char glyph_echo_end;       /* +0x61: its terminator */
-    int spare_view_words[5];            /* +0x62: role unrecorded */
+    int glyph_help_prefix_words[5];            /* +0x62: ten-byte help-table prefix after the glyph word */
     int map_showing;                    /* +0x6c: zero until the dungeon view is on screen */
-    char far *state_texts[36];          /* +0x6e: far pointers into the state string block */
-    int spare_text_word;                /* +0xfe: role unrecorded */
+    char far *help_and_message_pointers[36];          /* +0x6e: help pointers and message-string storage */
+    int help_and_message_tail_word;                /* +0xfe: final word in the help/message storage region */
     void far *run_image;                /* +0x100: run image / wipe tile */
     void far *region_buffer;            /* +0x104 */
     void far *grid;                     /* +0x108: the 100x50 grid of 8-byte entries */
-    void far *spare_pointer;            /* +0x10c: role unrecorded */
+    void far *reserved_runtime_pointer;     /* +0x10c: mapped pointer slot; no reader recovered */
     long wipe_image;                    /* +0x110: saved square image the view is repaired with */
     int view_top;                       /* +0x114: map corner the view shows */
     int view_left;                      /* +0x116 */
-    char spare_clock_bytes[6];          /* +0x118: role unrecorded */
+    char view_transition_state[QMAJIK_VIEW_TRANSITION_STATE_BYTES];   /* +0x118: view transition words through scroll margin */
     int game_clock;                     /* +0x11e: the turn counter */
     int dungeon_level;                  /* +0x120 */
-    char spare_level_bytes[7];          /* +0x122: role unrecorded */
+    char event_allocator_state[QMAJIK_EVENT_ALLOCATOR_STATE_BYTES];   /* +0x122: event free-list head and allocator state */
     int shown_top;                      /* +0x129: last-drawn view corner */
     int shown_left;                     /* +0x12b */
-    char spare_shown_bytes[4];          /* +0x12d: role unrecorded */
+    char event_queue_prefix[QMAJIK_EVENT_QUEUE_STATE_BYTES];      /* +0x12d: state immediately before the event-queue head */
     void far *event_queue;              /* +0x131: event/holder list head */
     void far *focus_actor;              /* +0x135: actor the running action applies to */
     int message_line;                   /* +0x139: which message line is next */
-    struct blink_row far *screen_cells; /* +0x13b: the drawn character grid */
+    qmajik_display_grid_row far *screen_cells; /* +0x13b: the drawn character grid */
     long creatures_alive;               /* +0x13f */
     struct blink_actor far *hero;       /* +0x143: the hero (player) pointer */
 };

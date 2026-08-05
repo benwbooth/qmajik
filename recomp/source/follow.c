@@ -2,30 +2,6 @@
 /* Noise-driven waking and retargeting recovered from MAJIK.EXE. */
 
 /* Partial view of a creature record (catalog section 3). */
-struct follow_actor {
-    struct follow_actor far *next;      /* +0x00: pool-record chain */
-    struct follow_actor far *previous;  /* +0x04 */
-    void far *effects;                  /* +0x08: the creature's effect chain */
-    struct follow_actor far *owner;     /* +0x0c: the creature it serves, when recruited */
-    struct follow_actor far *quarry;    /* +0x10: what it has fixed on */
-    void far *stats;                    /* +0x14: the 28-byte stats block */
-    void far *inventory;                /* +0x18: carried-item list */
-    void far *slots;                    /* +0x1c: sixteen equipment-slot pointers */
-    void far *slots_spare;              /* +0x20: cleared on reuse; no reader recovered */
-    int stored_moves;                   /* +0x24: banked turn credit */
-    unsigned char variant;              /* +0x26: variant template index */
-    unsigned char kind_index;           /* +0x27: creature-kind index */
-    unsigned char level;                /* +0x28 */
-    unsigned char armour;               /* +0x29 */
-    unsigned char shield;               /* +0x2a */
-    unsigned char row;                  /* +0x2b: the square it stands on */
-    unsigned char column;               /* +0x2c */
-    unsigned char state_flags;          /* +0x2d: bit 2 = asleep/banked */
-    unsigned char glyph;                /* +0x2e */
-    unsigned char temperament;          /* +0x2f */
-    unsigned char modes;                /* +0x30: bit 1 = never notices */
-};
-
 /* Grid entry, 8 bytes per map square (catalog section 9). */
 struct follow_cell {
     unsigned int floor_list;    /* +0x00: indexes the floor lists (0x4_0ACA) */
@@ -34,21 +10,21 @@ struct follow_cell {
     unsigned int terrain;       /* +0x06: the position's kind word */
 };
 
-typedef struct follow_cell follow_row[50];
+typedef struct follow_cell follow_row[QMAJIK_MAP_COLUMNS];
 
 /* Game-state view (catalog section 11). */
 struct follow_shared_state {
-    char game_state_head[0x108];
+    char game_state_head[QMAJIK_GRID_POINTER_OFFSET];
     follow_row far *map;                /* +0x108: grid pointer (0x4_0678) */
     char view_and_event_state[0x29];    /* +0x10c: view corner, clock, event queue ... */
-    struct follow_actor far *acting_creature; /* +0x135: the creature whose turn is running */
+    qmajik_actor far *acting_creature; /* +0x135: the creature whose turn is running */
     int message_line;                   /* +0x139: which message line is next (0x4_06A9) */
     void far *screen_grid;              /* +0x13b: glyph/attribute grid pointer (0x4_06AB) */
     void far *creature_list;            /* +0x13f: live-creature chain head (0x4_06AF) */
-    struct follow_actor far *hero;      /* +0x143: the hero pointer (0x4_06B3) */
+    qmajik_actor far *hero;      /* +0x143: the hero pointer (0x4_06B3) */
 };
 
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #define follow_shared \
     (*(struct follow_shared_state far *)QMAJIK_GAME_DATA_BASE)
 /* +8 is the record/field list table at 0x4_0AD2 (catalog section 9). */
@@ -63,7 +39,7 @@ extern char far follow_message_buffer[];
 
 static char active_follow_prefix[] = "you hear a ";
 static char active_follow_suffix[] = " bellow!";
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #define actor_follow_prefix ((char near *)293)
 #else
 static char actor_follow_prefix[] = "the ";
@@ -79,9 +55,9 @@ static char actor_follow_suffix[] = " wakes up!!";
    picks up the acting creature's quarry - or fixes on the hero when
    the hero made the noise.  The acting creature banks a third of its
    action cost for the disturbance. */
-int wake_on_noise(struct follow_actor far *actor)
+int wake_on_noise(qmajik_actor far *actor)
 {
-    if (follow_shared.acting_creature->owner != 0 ||
+    if (follow_shared.acting_creature->leader != 0 ||
         random_below(20) < 11)
         return 0;
 
@@ -92,7 +68,7 @@ int wake_on_noise(struct follow_actor far *actor)
 
     if (follow_shared.hero == actor &&
         follow_shared.acting_creature != follow_shared.hero) {
-        play_sound_effect(0x10);
+        play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
         strcpy(follow_message_buffer, active_follow_prefix);
         strcat(follow_message_buffer,
                describe_related_owner(follow_shared.acting_creature));
@@ -118,7 +94,7 @@ int wake_on_noise(struct follow_actor far *actor)
 
     if ((actor->modes & 1) == 0 &&
         follow_shared.hero != actor &&
-        actor->owner != follow_shared.hero &&
+        actor->leader != follow_shared.hero &&
         follow_shared.acting_creature->quarry != actor) {
         if (follow_shared.acting_creature != follow_shared.hero)
             actor->quarry = follow_shared.acting_creature->quarry;
@@ -134,7 +110,7 @@ int wake_on_noise(struct follow_actor far *actor)
     return 1;
 }
 
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #undef follow_message_buffer
 #undef follow_field_groups
 #undef follow_shared

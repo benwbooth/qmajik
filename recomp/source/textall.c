@@ -4,7 +4,7 @@
 
 #include "splash.c"
 #include "reactld.c"
-#include "actionou.c"
+#include "options.c"
 #include "drawtext.c"
 #include "drawbox.c"
 #include "waitui.c"
@@ -12,14 +12,14 @@
 #include "sound.c"
 #include "noise.c"
 
-#define QMAJIK_SEGMENT 0x3625
-#include "leaves.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_DISPLAY
+#include "coreutil.c"
 #undef QMAJIK_SEGMENT
 
-#define QMAJIK_PART 2
+#define QMAJIK_PART QMAJIK_PART_SECONDARY
 #include "textinit.c"
 #undef QMAJIK_PART
-#define QMAJIK_PART 1
+#define QMAJIK_PART QMAJIK_PART_PRIMARY
 #include "textinit.c"
 #undef QMAJIK_PART
 

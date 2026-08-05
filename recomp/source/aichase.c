@@ -1,7 +1,7 @@
 #include "gstate.h"
 /* Tamed-follower pursuit and standoff-keeping recovered from MAJIK.EXE. */
 
-extern int __abs__(int value);
+extern int __abs__(int operand);
 
 /* Creature record view (catalog 3). */
 struct chase_actor {
@@ -11,9 +11,9 @@ struct chase_actor {
     struct chase_actor far *owner;      /* +0x0c the creature it is tamed to */
     struct chase_actor far *quarry;     /* +0x10 what it has fixed on */
     void far *stats;                    /* +0x14 stats/kind block */
-    void far *spare_pointer_a;          /* +0x18 cleared on reuse; no reader recovered */
+    void far *inventory;          /* +0x18 carried-item chain */
     void far *slots;                    /* +0x1c */
-    void far *spare_pointer_b;          /* +0x20 cleared on reuse; no reader recovered */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];          /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;                   /* +0x24 */
     unsigned char variant;              /* +0x26 */
     unsigned char kind_index;           /* +0x27 */
@@ -50,17 +50,6 @@ struct chase_order {
 };
 
 /* Grid entry (catalog 9): word indexes into the list tables. */
-struct chase_cell {
-    int floor_list;                     /* +0x00 indexes the floor lists (0x4_0ACA) */
-    int creature;                       /* +0x02 indexes the creature lists (0x4_0ACE) */
-    int record_list;                    /* +0x04 indexes the record lists (0x4_0AD2) */
-    int terrain;                        /* +0x06 the position's kind word */
-};
-
-struct chase_row {
-    struct chase_cell cells[50];
-};
-
 extern int object_ai_turn();
 #ifdef QMAJIK_FREE_ACTOR_TRANSLATION_UNIT
 #define release_strayed_follower(actor, order)                              \
@@ -79,9 +68,9 @@ extern int direction_from_delta(int row_difference,
                                 int column_difference);
 
 #define current_actor \
-    (*(struct chase_actor far * far *)(QMAJIK_GAME_DATA_BASE + 323U))
+    (*(struct chase_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 #define chase_grid \
-    (*(struct chase_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 typedef struct chase_actor far *chase_actor_pointer;
 typedef chase_actor_pointer far *chase_actor_table;
 extern unsigned char floor_list_table;
@@ -126,7 +115,7 @@ int tamed_follower_turn(struct chase_actor far *actor,
         if ((actor->state_flags & 1) != 0) {
                 if ((selected = actor->quarry) != 0) {
                     object_ai_turn(actor);
-                    if ((selected->state_flags & 0x80) != 0)
+                    if ((selected->state_flags & QMAJIK_CREATURE_GONE) != 0)
                         actor->quarry = 0;
                     if (actor->quarry != 0)
                         goto finished;

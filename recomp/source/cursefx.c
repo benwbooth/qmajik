@@ -1,52 +1,46 @@
+#include "records.h"
 /* Three-record curse-effect construction recovered from MAJIK.EXE. */
 
-/* The triggering effect; only its magnitude word at +0x12 is read. */
-struct source_record {
-    struct source_record far *next;
-    struct source_record far *previous;
-    int kind;
-    int handler;
-    int flags;
-    int tag;
-    int strength;
-    int magnitude;              /* +0x12 curse strength */
+enum curse_construction_rule {
+    QMAJIK_CURSE_MARK_HANDLER = 125,
+    QMAJIK_CURSE_STRENGTH_DIVISOR = 5,
+    QMAJIK_CURSE_SEEING_MULTIPLIER = 5,
+    QMAJIK_CURSE_PENALTY_BASE = 1
 };
 
 /* Created-record view up to the flags word the event pump reads. */
-struct effect_record {
-    struct effect_record far *next;
-    struct effect_record far *previous;
-    int kind;
-    int handler;
-    int flags;                  /* +0x0c set to 1 on all three records */
-};
-
-extern struct effect_record far *prepend_contents_record(
+extern qmajik_pool_record far *prepend_contents_record(
     void far *owner, int kind, int zero, int amount, int type,
     int class_value);
 extern void far *make_record();
 extern int insert_node_after();
 
-/* Build a curse on the owner: a kind-0x80 curse mark (catalog 8, tag
-   0x3ec, handler 0x7d) at the head of its chain, then two negative
-   trait modifiers chained after it -- tag 0x406 at -(magnitude/5)-1 and
-   tag 0x410 (the stealth trait, catalog 4) at -magnitude-1, spelled
+/* Build a curse on the owner: a curse mark at the head of its chain,
+   then negative strength and seeing modifiers chained after it, spelled
    magnitude * -5 / 5 - 1 exactly as recovered. Creator arguments run
    (owner,) kind, strength, magnitude, tag, handler. */
-int create_curse_effects(void far *owner, struct source_record far *source)
+int create_curse_effects(void far *owner,
+                         qmajik_effect_record far *source)
 {
-    struct effect_record far *second;
-    struct effect_record far *first;
+    qmajik_pool_record far *middle_effect;
+    qmajik_pool_record far *outer_effect;
 
-    first = prepend_contents_record(owner, 0x80, 0, source->magnitude, 0x3ec,
-                              0x7d);
-    first->flags = 1;
-    second = (struct effect_record far *)make_record(
-        0x80, 0, source->magnitude * -1 / 5 - 1, 0x406, 0);
-    insert_node_after(first, second);
-    second->flags = 1;
-    first = (struct effect_record far *)make_record(
-        0x80, 0, source->magnitude * -5 / 5 - 1, 0x410, 0);
-    insert_node_after(second, first);
+    outer_effect = prepend_contents_record(
+        owner, QMAJIK_EFFECT_ACTOR_CURSE, 0, source->magnitude,
+        QMAJIK_TAG_ON_PICK_UP, QMAJIK_CURSE_MARK_HANDLER);
+    outer_effect->flags = QMAJIK_RECORD_RUN_CONTINUES;
+    middle_effect = (qmajik_pool_record far *)make_record(
+        QMAJIK_EFFECT_ACTOR_CURSE, 0,
+        source->magnitude * -1 / QMAJIK_CURSE_STRENGTH_DIVISOR -
+            QMAJIK_CURSE_PENALTY_BASE,
+        QMAJIK_TAG_STRENGTH, QMAJIK_HANDLER_NONE);
+    insert_node_after(outer_effect, middle_effect);
+    middle_effect->flags = QMAJIK_RECORD_RUN_CONTINUES;
+    outer_effect = (qmajik_pool_record far *)make_record(
+        QMAJIK_EFFECT_ACTOR_CURSE, 0,
+        source->magnitude * -QMAJIK_CURSE_SEEING_MULTIPLIER /
+            QMAJIK_CURSE_STRENGTH_DIVISOR - QMAJIK_CURSE_PENALTY_BASE,
+        QMAJIK_TAG_SEEING, QMAJIK_HANDLER_NONE);
+    insert_node_after(middle_effect, outer_effect);
     return 0;
 }

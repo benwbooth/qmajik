@@ -1,9 +1,5 @@
+#include "poolmem.h"
 /* Equipment-slot pointer-bundle allocator recovered from MAJIK.EXE. */
-
-#ifndef QMAJIK_C337_STATE_DEFINED
-void far *saved_bundles[100];
-int saved_bundle_count;
-#endif
 static char pointer_bundle_allocation_message[] = "get_equip1";
 char saved_bundle_overflow_message[] = "fe1";
 
@@ -13,18 +9,19 @@ char saved_bundle_overflow_message[] = "fe1";
    ("get_equip1" on exhaustion). */
 void far * far *allocate_equipment_slots(void)
 {
-    void far * far *result;
+    void far * far *allocated_bundle;
     void far * far *bundle;
 
     if (saved_bundle_count != 0) {
-        result = (void far * far *)saved_bundles[saved_bundle_count];
+        allocated_bundle = (void far * far *)saved_bundles[saved_bundle_count];
         saved_bundles[saved_bundle_count] = 0;
         --saved_bundle_count;
     } else {
-        if ((result = (void far * far *)allocate_from_pool(64)) == 0)
+        if ((allocated_bundle = (void far * far *)allocate_from_pool(
+                QMAJIK_EQUIPMENT_BUNDLE_BYTES)) == 0)
             report_cell_group_failure(pointer_bundle_allocation_message);
     }
-    bundle = result;
+    bundle = allocated_bundle;
     bundle[0] = 0;
     bundle[1] = 0;
     bundle[2] = 0;
@@ -41,5 +38,5 @@ void far * far *allocate_equipment_slots(void)
     bundle[13] = 0;
     bundle[14] = 0;
     bundle[15] = 0;
-    return result;
+    return allocated_bundle;
 }

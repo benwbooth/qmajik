@@ -2,14 +2,14 @@
 
 extern int random_below(int limit);
 extern int record_count_for_kind(int kind);
-extern void far *create_random_record(int kind, int value, int minus_one,
+extern void far *create_random_record(int kind, int variant_index, int minus_one,
                                       int class_value, int minus_one2,
                                       int minus_one3);
 extern void place_random_record(int row, int column, void far *record);
 
 int drop_hoard(int class_value, int count, int row, int column)
 {
-    int value;
+    int variant_index;
     void far *record;
     register int kind;
     register int index;
@@ -22,8 +22,9 @@ int drop_hoard(int class_value, int count, int row, int column)
             kind = random_below(8) - 1;
         } while (kind > 4 && kind != 7);
 
-        value = random_below(record_count_for_kind(kind)) - 1;
-        record = create_random_record(kind, value, -1, class_value, -1, -1);
+        variant_index = random_below(record_count_for_kind(kind)) - 1;
+        record = create_random_record(
+            kind, variant_index, -1, class_value, -1, -1);
         if (record == 0)
             index--;
         else

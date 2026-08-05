@@ -1,6 +1,6 @@
 /* Obstacle-aware line-of-sight walk recovered from MAJIK.EXE (CAN_SEE, MAJIK+0x52F8). */
 
-extern int __abs__(int value);
+extern int __abs__(int operand);
 
 /* Creature record, 49 bytes (recomp/NAMING.md). The walk reads the
    state-flag bit 8 (sees through walls) and the modes bit 0x80 (cannot
@@ -13,7 +13,7 @@ struct path_actor {
     unsigned int tag;                /* +0x0e */
     void far *quarry;                /* +0x10: what it has fixed on */
     void far *stats;                 /* +0x14: 28-byte stats block */
-    int cleared_on_reuse[2];         /* +0x18: cleared by the pool; no reader recovered */
+    int cleared_on_reuse[QMAJIK_ALLOCATOR_CLEARED_WORDS];         /* +0x18: cleared by the pool; no reader recovered */
     void far *slots;                 /* +0x1c: sixteen equipment-slot pointers */
     void far *pending_action;        /* +0x20: record run in place of a turn */
     int stored_moves;                /* +0x24: the tick this creature acts on */
@@ -53,7 +53,7 @@ struct path_cell {
     int terrain;
 };
 
-typedef struct path_cell path_row[50];
+typedef struct path_cell path_row[QMAJIK_MAP_COLUMNS];
 
 /* Partial view of the game-state block at flat 0x40570 (recomp/NAMING.md);
    only the grid pointer at +0x108 is read here. */
@@ -62,9 +62,9 @@ struct path_shared_state {
     int chosen_rubble_glyph;           /* 0x4057A */
     int view_columns;                  /* 0x4057C: columns the view shows (16) */
     int view_rows;                     /* 0x4057E: rows the view shows (24) */
-    int column_steps[10];              /* 0x40580: per-direction column steps */
-    int row_steps[10];                 /* 0x40594: per-direction row steps */
-    char direction_pairs[40];          /* 0x405A8: rest of nd000a's direction words */
+    int column_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];              /* 0x40580: per-direction column steps */
+    int row_steps[QMAJIK_DIRECTION_TABLE_ENTRIES];                 /* 0x40594: per-direction row steps */
+    char direction_pairs[QMAJIK_DIRECTION_PAIR_BYTES];          /* 0x405A8: rest of movement_and_startup_data's direction words */
     unsigned char glyph_text;          /* 0x405D0: one-character glyph draw string */
     char help_and_messages[0x9f];      /* 0x405D1: help-entry pointers and strings */
     void far *run_image;               /* 0x40670 */
@@ -72,8 +72,8 @@ struct path_shared_state {
     path_row far *grid;                /* 0x40678: the 100x50 grid */
 };
 
-#ifdef QMAJIK_NATIVE_DATA_C041
-#define path_shared (*(struct path_shared_state near *)QMAJIK_ND000_ADDRESS(0))
+#ifdef QMAJIK_GAME_INITIALIZATION_DATA_LAYOUT
+#define path_shared (*(struct path_shared_state near *)QMAJIK_GAME_DATA_ADDRESS(0))
 #else
 struct path_shared_state path_shared;
 #endif
@@ -122,7 +122,7 @@ int can_see_coordinate(struct path_actor far *actor,
     if (position_in_bounds(row, column) == 0 ||
         __abs__(target_row - row) > 12 ||
         __abs__(target_column - column) > 12 ||
-        (actor->modes & 0x80) != 0)
+        (actor->modes & QMAJIK_CREATURE_CANNOT_SEE) != 0)
         return 0;
 
     threshold = effective_seeing(actor);
@@ -182,14 +182,14 @@ int can_see_coordinate(struct path_actor far *actor,
 
         square_records =
             path_field_lists[path_shared.grid[row][column].record_list];
-        if (find_record_by_kind(square_records, 0x45c) != 0 &&
+        if (find_record_by_kind(square_records, QMAJIK_EFFECT_BLOCKS_CELL) != 0 &&
             ignores_obstacles == 0)
             goto path_blocked;
 
         floor_record =
             path_object_lists[path_shared.grid[row][column].floor_list];
         while (floor_record != 0) {
-            if (find_record_by_kind(floor_record->contents, 0x45c) != 0 &&
+            if (find_record_by_kind(floor_record->contents, QMAJIK_EFFECT_BLOCKS_CELL) != 0 &&
                 find_record_by_kind(floor_record->contents, 0x55) == 0 &&
                 ignores_obstacles == 0)
                 goto path_blocked;

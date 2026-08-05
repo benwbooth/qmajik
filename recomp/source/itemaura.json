@@ -1,0 +1,39 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 218173818,
+          "meaning": "linker-selected reference to _attach_item_effect",
+          "mz_relocation": true,
+          "public_offset": 51,
+          "target_name": "_attach_item_effect"
+        },
+        {
+          "executable_value_le": 69019358,
+          "meaning": "linker-selected reference to _create_event_record",
+          "mz_relocation": true,
+          "public_offset": 94,
+          "target_name": "_create_event_record"
+        }
+      ],
+      "image_offset": 183785,
+      "public": "_attach_scheduled_item_effect"
+    }
+  ],
+  "schema": 1,
+  "source": "itemaura.c"
+}

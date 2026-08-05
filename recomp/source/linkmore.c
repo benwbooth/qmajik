@@ -1,9 +1,5 @@
-struct node {
-    struct node far *next;
-    struct node far *previous;
-};
-
-int insert_node_after(struct node far *position, struct node far *record)
+#include "records.h"
+int insert_node_after(qmajik_link_node far *position, qmajik_link_node far *record)
 {
     record->previous = position;
     record->next = position->next;
@@ -13,7 +9,7 @@ int insert_node_after(struct node far *position, struct node far *record)
     return 0;
 }
 
-int prepend_node(struct node far * far *head, struct node far *record)
+int prepend_node(qmajik_link_node far * far *head, qmajik_link_node far *record)
 {
     record->next = *head;
     record->previous = 0;
@@ -23,7 +19,7 @@ int prepend_node(struct node far * far *head, struct node far *record)
     return 0;
 }
 
-int unlink_node_from(struct node far * far *head, struct node far *record)
+int unlink_node_from(qmajik_link_node far * far *head, qmajik_link_node far *record)
 {
     if (*head == record)
         *head = record->next;
@@ -36,7 +32,7 @@ int unlink_node_from(struct node far * far *head, struct node far *record)
     return 0;
 }
 
-int unlink_node(struct node far *record)
+int unlink_node(qmajik_link_node far *record)
 {
     if (record->previous != 0)
         record->previous->next = record->next;
@@ -47,9 +43,9 @@ int unlink_node(struct node far *record)
     return 0;
 }
 
-extern struct node far *node_head;
+extern qmajik_link_node far *node_head;
 
-int unlink_headed_node(struct node far *record)
+int unlink_headed_node(qmajik_link_node far *record)
 {
     if (record->previous != 0)
         record->previous->next = record->next;
@@ -62,8 +58,8 @@ int unlink_headed_node(struct node far *record)
     return 0;
 }
 
-int unlink_node_from_tail_order(struct node far * far *head,
-                                struct node far *record)
+int unlink_node_from_tail_order(qmajik_link_node far * far *head,
+                                qmajik_link_node far *record)
 {
     if (record->previous != 0)
         record->previous->next = record->next;
@@ -76,17 +72,11 @@ int unlink_node_from_tail_order(struct node far * far *head,
     return 0;
 }
 
-struct flagged_node {
-    struct flagged_node far *next;
-    struct flagged_node far *previous;
-    char unused[4];
-    unsigned flags;
-};
-
-int append_flagged_node(struct flagged_node far * far *head,
-                        struct flagged_node far *record, unsigned flags)
+int append_flagged_node(qmajik_effect_record far * far *head,
+                        qmajik_effect_record far *record,
+                        unsigned int flags)
 {
-    struct flagged_node far *cursor;
+    qmajik_effect_record far *cursor;
 
     cursor = *head;
     record->flags |= flags;
@@ -104,7 +94,7 @@ int append_flagged_node(struct flagged_node far * far *head,
 struct recycle_node {
     struct recycle_node far *next;
     struct recycle_node far *previous;
-    char unused[4];
+    char kind_and_handler[4];
     int status;
 };
 

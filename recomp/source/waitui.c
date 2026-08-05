@@ -1,7 +1,7 @@
 /* Modal wait loop recovered from MAJIK.EXE. */
 
 extern void cleardevice(void);
-extern int play_sound_effect(int mode);
+extern int play_sound_effect(qmajik_sound_effect mode);
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 #else
 extern void show_splash_art(int state);
@@ -18,10 +18,10 @@ extern unsigned int read_key_code(void);
 int run_modal_wait(void)
 {
     cleardevice();
-    play_sound_effect(0x0d);
+    play_sound_effect(QMAJIK_SOUND_PAIRS_DESCENDING);
     show_splash_art(0);
     while (bioskey(1) == 0)
-        play_sound_effect(0x12);
+        play_sound_effect(QMAJIK_SOUND_PATTERN_NOISE);
     read_key_code();
     return 0;
 }

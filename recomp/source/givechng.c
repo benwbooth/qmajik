@@ -3,13 +3,18 @@
 /* Effect record view; the magnitude holds the coin count. */
 struct change_record {
     struct change_record far *next;
-    char record_middle[0x0e];   /* +0x04 previous, then kind/handler/flags/tag/strength */
-    int magnitude;              /* +0x12 */
+    struct change_record far *previous;
+    int kind;
+    int handler_index;
+    int flags;
+    int tag;
+    int strength;
+    int magnitude;
 };
 
 /* Item record view; only the effect chain is touched. */
 struct change_item {
-    char record_head[0x14];
+    char record_header[QMAJIK_POOL_RECORD_BYTES];
     struct change_record far *effects;  /* +0x14 */
 };
 
@@ -33,21 +38,24 @@ int give_parley_change(struct change_actor far *actor, int amount)
     register int denomination;
     register int count;
 
-    denomination = 1000;
-    denomination_variant = 3;
+    denomination = QMAJIK_COIN_HIGHEST_DENOMINATION;
+    denomination_variant = QMAJIK_COIN_HIGHEST_VARIANT;
     index = 0;
-    while (index < 4) {
+    while (index < QMAJIK_COIN_DENOMINATION_COUNT) {
         count = amount / denomination;
         if (count != 0) {
             item = manufacture_item(
-                7, 2, denomination_variant, 1, -1, -1);
-            record = find_record_by_kind(item->effects, 10);
+                QMAJIK_COIN_ITEM_CLASS, QMAJIK_COIN_ITEM_KIND,
+                denomination_variant, QMAJIK_COIN_ITEM_LEVEL,
+                QMAJIK_RANDOM_CHOICE, QMAJIK_RANDOM_CHOICE);
+            record = find_record_by_kind(
+                item->effects, QMAJIK_EFFECT_QUANTITY);
             if (record != 0)
                 record->magnitude = count;
             insert_inventory_chain(actor, item);
         }
         amount -= count * denomination;
-        denomination /= 10;
+        denomination /= QMAJIK_COIN_DENOMINATION_DIVISOR;
         --denomination_variant;
         ++index;
     }

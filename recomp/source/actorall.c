@@ -43,7 +43,7 @@
 #undef add_class_attribute
 #undef count_class_forms
 #undef count_class_definitions
-#include "advance.c"
+#include "levelup.c"
 #define refresh_death_actor advance_actor_level
 #define death_actor_name describe_related_owner
 #include "actdeath.c"
@@ -52,14 +52,7 @@
 #undef death_actor_name
 #undef refresh_death_actor
 
-#define effect_record purge_effect_record
-#define carried_record purge_carried_record
-#define actor_record purge_actor_record
 #include "purgefx.c"
-#undef effect_buffers
-#undef actor_record
-#undef carried_record
-#undef effect_record
 
 #define remove_actor_from_cell release_name_slots
 #include "actrmv.c"
@@ -76,9 +69,9 @@
 #define filter_node value_filter_node
 #define filter_record value_filter_record
 #define filter_result value_filter_result
-#define QMAJIK_SEGMENT 0x0f48
-#define QMAJIK_PART 1
-#include "puremore.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_ACTOR_SYSTEM
+#define QMAJIK_PART QMAJIK_PART_PRIMARY
+#include "recutil.c"
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
 #undef filter_result
@@ -92,7 +85,7 @@
 #undef band_record
 #undef band_detail
 
-#include "gapband.c"
+#include "statband.c"
 #include "objai.c"
 #undef ai_handlers
 #undef ai_feature_groups
@@ -108,9 +101,9 @@
 #define filter_node collected_filter_node
 #define filter_record collected_filter_record
 #define filter_result collected_filter_result
-#define QMAJIK_SEGMENT 0x0f48
-#define QMAJIK_PART 2
-#include "puremore.c"
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_ACTOR_SYSTEM
+#define QMAJIK_PART QMAJIK_PART_SECONDARY
+#include "recutil.c"
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
 #undef filter_result
@@ -131,7 +124,7 @@
 #define map_cell entity_map_cell
 #define map_row entity_map_row
 #define allocate_entity create_creature
-#include "entities.c"
+#include "creatmap.c"
 #undef middle_slots
 #undef entity_state
 #undef allocate_entity
@@ -143,7 +136,7 @@
 #undef focus_state
 #undef actor_record
 
-#define QMAJIK_SEGMENT 0x0f48
+#define QMAJIK_SEGMENT QMAJIK_SEGMENT_ACTOR_SYSTEM
 #define create_spawn_actor create_creature
 #define prepare_spawn_coordinates find_open_position
 #include "spawnact.c"

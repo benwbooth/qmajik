@@ -5,29 +5,18 @@
 #define QMAJIK_MAPCELL_COMMON
 
 /* Grid entry (8 bytes per map square, recomp/NAMING.md). */
-struct map_object_cell {
-    int floor_list;                     /* +0x00 floor-list table index */
-    int creature;                       /* +0x02 creature-list table index */
-    int record_list;                    /* +0x04 record-list table index */
-    int terrain;                        /* +0x06 the position's kind word */
-};
-
-struct map_object_row {
-    struct map_object_cell cells[50];
-};
-
 struct object_slot {
     void far *object;
 };
 
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define map_object_grid \
-    (*(struct map_object_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 #ifdef QMAJIK_NATIVE_DATA_CELL
 /* Floor 0x4_0ACA, creature 0x4_0ACE, record 0x4_0AD2 list tables. */
-#define object_slots (*(struct object_slot far * near *)((unsigned char near *)&nd002 + 10))
-#define middle_slots (*(struct object_slot far * near *)((unsigned char near *)&nd002 + 14))
-#define link_slots (*(struct object_slot far * near *)((unsigned char near *)&nd002 + 18))
+#define object_slots (*(struct object_slot far * near *)((unsigned char near *)&cell_list_data_base + 10))
+#define middle_slots (*(struct object_slot far * near *)((unsigned char near *)&cell_list_data_base + 14))
+#define link_slots (*(struct object_slot far * near *)((unsigned char near *)&cell_list_data_base + 18))
 #else
 struct object_slot far *object_slots;
 struct object_slot far *middle_slots;
@@ -39,14 +28,14 @@ extern int release_item_chain(void far *object);
 
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clear a square back to plain terrain (6), releasing any floor chain
    first; solid squares (2) keep their terrain word. */
 int reset_square(int row, int column)
 {
     if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
         remove_cell_object(row, column);
-    if (map_object_grid[row].cells[column].terrain != 2)
+    if (map_object_grid[row].cells[column].terrain != QMAJIK_TERRAIN_OCCUPIED)
         map_object_grid[row].cells[column].terrain = 6;
     return 0;
 }
@@ -61,7 +50,7 @@ int set_square_kind(int row, int column, int state)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
+#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Release a square's floor chain back to the item/owner pool and free
    its floor-table slot. */
 int remove_cell_object(int row, int column)
@@ -78,7 +67,7 @@ int remove_cell_object(int row, int column)
 
 extern int free_record_chain();
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == 3
+#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Recycle a square's record chain back to the pool and free its
    record-table slot. */
 int remove_map_cell_link(int row, int column)

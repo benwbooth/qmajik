@@ -420,78 +420,78 @@
           "public_offset": 726,
           "executable_value_le": 16471,
           "mz_relocation": true,
-          "target_name": "_c041k1_data_prefix",
-          "meaning": "linker-selected reference to _c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "linker-selected reference to _gameinit_data_prefix"
         },
         {
           "public_offset": 733,
           "executable_value_le": 325,
           "mz_relocation": false,
-          "target_name": "_c041k1_data_prefix",
-          "meaning": "linker-selected reference to _c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "linker-selected reference to _gameinit_data_prefix"
         },
         {
           "public_offset": 737,
           "executable_value_le": 323,
           "mz_relocation": false,
-          "target_name": "_c041k1_data_prefix",
-          "meaning": "linker-selected reference to _c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "linker-selected reference to _gameinit_data_prefix"
         },
         {
           "public_offset": 740,
           "executable_value_le": 16471,
           "mz_relocation": true,
-          "target_name": "_c041k1_data_prefix",
-          "meaning": "linker-selected reference to _c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "linker-selected reference to _gameinit_data_prefix"
         },
         {
           "public_offset": 746,
           "executable_value_le": 323,
           "mz_relocation": false,
-          "target_name": "_c041k1_data_prefix",
-          "meaning": "linker-selected reference to _c041k1_data_prefix"
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "linker-selected reference to _gameinit_data_prefix"
         },
         {
           "public_offset": 749,
           "executable_value_le": 20845,
           "mz_relocation": true,
-          "target_name": "_m34_source_slots",
-          "meaning": "linker-selected reference to _m34_source_slots"
+          "target_name": "_parley_party_slots",
+          "meaning": "linker-selected reference to _parley_party_slots"
         },
         {
           "public_offset": 756,
           "executable_value_le": 426,
           "mz_relocation": false,
-          "target_name": "_m34_source_slots",
-          "meaning": "linker-selected reference to _m34_source_slots"
+          "target_name": "_parley_party_slots",
+          "meaning": "linker-selected reference to _parley_party_slots"
         },
         {
           "public_offset": 760,
           "executable_value_le": 424,
           "mz_relocation": false,
-          "target_name": "_m34_source_slots",
-          "meaning": "linker-selected reference to _m34_source_slots"
+          "target_name": "_parley_party_slots",
+          "meaning": "linker-selected reference to _parley_party_slots"
         },
         {
           "public_offset": 763,
           "executable_value_le": 20845,
           "mz_relocation": true,
-          "target_name": "_m34_source_slots",
-          "meaning": "linker-selected reference to _m34_source_slots"
+          "target_name": "_parley_party_slots",
+          "meaning": "linker-selected reference to _parley_party_slots"
         },
         {
           "public_offset": 770,
           "executable_value_le": 430,
           "mz_relocation": false,
-          "target_name": "_m34_source_slots",
-          "meaning": "linker-selected reference to _m34_source_slots"
+          "target_name": "_parley_party_slots",
+          "meaning": "linker-selected reference to _parley_party_slots"
         },
         {
           "public_offset": 777,
           "executable_value_le": 428,
           "mz_relocation": false,
-          "target_name": "_m34_source_slots",
-          "meaning": "linker-selected reference to _m34_source_slots"
+          "target_name": "_parley_party_slots",
+          "meaning": "linker-selected reference to _parley_party_slots"
         },
         {
           "public_offset": 782,

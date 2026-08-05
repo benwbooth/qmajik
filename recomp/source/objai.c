@@ -3,127 +3,85 @@
 
 #include <stdlib.h>
 
-/* Pool-record view of an AI action: an effect on the creature's own
-   chain whose handler word picks the routine and whose strength word
-   (+0x10) holds the situation bits the filter matches. */
-struct ai_action {
-    struct ai_action far *next;         /* +0x00 */
-    struct ai_action far *previous;     /* +0x04 */
-    unsigned kind;                      /* +0x08: effect kind */
-    int handler;                        /* +0x0a: index into the handler table below */
-    unsigned int flags;                 /* +0x0c: attach flags */
-    unsigned int tag;                   /* +0x0e: second identifier */
-    unsigned situations;                /* +0x10: bitmask of situations the action suits */
+typedef unsigned long ai_floor_item_address;
+
+enum ai_action_rule {
+    AI_FILTER_RESULT_COUNT = 21,
+    AI_FILTER_RESULTS_OFFSET = 13764,
+    AI_FIRST_MISSING_MESSAGE_OFFSET = 17369,
+    AI_SECOND_MISSING_MESSAGE_OFFSET = 17373,
+    AI_THIRD_MISSING_MESSAGE_OFFSET = 17377,
+    AI_PICKUP_ROLL = 20,
+    AI_PICKUP_LIMIT = 11,
+    AI_PICKUP_APPEARANCE_LIMIT = 50,
+    AI_LOW_INTELLIGENCE_LIMIT = 10,
+    AI_LOW_INTELLIGENCE_DISTANCE = 25,
+    AI_MIDDLE_INTELLIGENCE_LIMIT = 15,
+    AI_MIDDLE_INTELLIGENCE_DISTANCE = 50,
+    AI_DISTANCE_FARTHER_THAN = 5,
+    AI_DISTANCE_ADJACENT_BELOW = 2,
+    AI_PERCENT_ROLL = 100,
+    AI_REVEAL_ROLL_OVER = 80,
+    AI_PRIMARY_STRATEGY_PERCENT = 75,
+    AI_FIRST_PRIMARY_BAND = 0,
+    AI_SECOND_PRIMARY_BAND = 1,
+    AI_THIRD_PRIMARY_BAND = 2,
+    AI_FIRST_FLEEING_BAND = 3,
+    AI_SECOND_FLEEING_BAND = 4
 };
 
-/* Head of the 28-byte stats block: the working copies of the first four
-   stats; only the intelligence copy at +0x03 is read here. */
-struct ai_definition {
-    unsigned char strength;             /* +0x00: working stat copies */
-    unsigned char agility;              /* +0x01 */
-    unsigned char constitution;         /* +0x02 */
-    unsigned char intelligence;         /* +0x03: bounds how far it keeps chasing */
-};
-
-/* Full creature-record view (49 bytes; recomp/NAMING.md). */
-struct ai_actor {
-    struct ai_actor far *next;          /* +0x00 */
-    struct ai_actor far *previous;      /* +0x04 */
-    struct ai_action far *effects;      /* +0x08: its effect chain; the actions live on it */
-    void far *leader;                   /* +0x0c: who it follows */
-    struct ai_actor far *quarry;        /* +0x10: what it has fixed on */
-    struct ai_definition far *stats;    /* +0x14: the stats block above */
-    void far *inventory;                /* +0x18: pack chain */
-    void far *equipment_slots;          /* +0x1c: sixteen slot pointers; null = cannot carry */
-    int spare_words[2];                 /* +0x20: cleared on reuse; no reader found */
-    int stored_moves;                   /* +0x24: banked turn credit */
-    unsigned char variant;              /* +0x26: variant template index */
-    unsigned char kind_index;           /* +0x27: creature-kind index */
-    unsigned char level;                /* +0x28 */
-    unsigned char armour;               /* +0x29 */
-    unsigned char shield;               /* +0x2a */
-    unsigned char row;                  /* +0x2b: the square it stands on */
-    unsigned char column;               /* +0x2c */
-    unsigned char state_flags;          /* +0x2d: 2 = asleep/banked, 0x80 = no longer there */
-    unsigned char glyph;                /* +0x2e */
-    unsigned char temperament;          /* +0x2f: chase-ladder rank */
-    unsigned char modes;                /* +0x30: 0x10/0x20 block picking things up */
-};
-
-/* Item-record view of something lying on a square's floor list. */
-struct ai_feature {
-    void far *next;                     /* +0x00 */
-    void far *previous;                 /* +0x04 */
-    int level;                          /* +0x08 */
-    unsigned char quality;              /* +0x0a */
-    unsigned char appearance;           /* +0x0b: only codes under 50 get picked up */
-    unsigned char grade;                /* +0x0c */
-    unsigned char row;                  /* +0x0d */
-    unsigned char column;               /* +0x0e */
-    unsigned char variant;              /* +0x0f */
-    unsigned int flags;                 /* +0x10 */
-    unsigned char kind;                 /* +0x12 */
-    unsigned char class_index;          /* +0x13 */
-    void far *effects;                  /* +0x14: the item's effect chain */
-};
-
-/* Eight-byte grid square (recomp/NAMING.md); only the floor-list slot
-   at +0x00 is read here. */
-struct ai_cell {
-    int floor_slot;                     /* +0x00: indexes the floor-list table (0x40ACA) */
-    int creature_slot;                  /* +0x02: indexes the creature-list table (0x40ACE) */
-    int record_slot;                    /* +0x04: indexes the record-list table (0x40AD2) */
-    int terrain;                        /* +0x06: the square's kind word */
-};
-
-struct ai_row {
-    struct ai_cell cells[50];
-};
+#define AI_SITUATION_TARGET_VISIBLE 0x0001
+#define AI_SITUATION_TARGET_FAR 0x0004
+#define AI_SITUATION_TARGET_ADJACENT 0x0008
+#define AI_SITUATION_FLEEING 0x0040
+#define AI_SITUATION_TARGET_NOT_VISIBLE 0x0080
+#define AI_SITUATION_TARGET_MIDDLE_DISTANCE 0x0800
+#define AI_CLEAR_TARGET_NOT_VISIBLE_MASK 0xff7fU
 
 /* One slot of the candidate table the action filter fills. */
 struct ai_result {
-    struct ai_action far *action;
+    qmajik_pool_record far *action;
     int used;                           /* set once the action failed this turn */
 };
 
-typedef int (far *ai_handler)(struct ai_actor far *actor,
-                              struct ai_action far *action);
+typedef int (far *ai_handler)(qmajik_actor far *actor,
+                              qmajik_pool_record far *action);
 
 extern unsigned char floor_list_table;
 extern unsigned char master_variant_table_end;
 #define ai_grid \
-    (*(struct ai_row far * far *)(QMAJIK_GAME_DATA_BASE + 264U))
+    ((qmajik_map_grid_row far *)shared_game_state.grid)
 /* The floor-list table at 0x40ACA (catalog section 9). */
 #define ai_feature_groups \
     (*(volatile unsigned long far * far *)&floor_list_table)
-#ifdef QMAJIK_NATIVE_DATA_C0F48
-#define ai_filter_results (*(struct ai_result near (*)[21])((unsigned char near *)&nd004 + 13764))
+#ifdef QMAJIK_BESTIARY_DATA_OWNER
+#define ai_filter_results (*(struct ai_result near (*)[AI_FILTER_RESULT_COUNT])((unsigned char near *)&bestiary_data + AI_FILTER_RESULTS_OFFSET))
 #else
-struct ai_result ai_filter_results[21];
+struct ai_result ai_filter_results[AI_FILTER_RESULT_COUNT];
 #endif
 #define ai_handlers \
-    ((ai_handler far *)(&master_variant_table_end + 1584U))
+    ((ai_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
-extern void update_actor_awareness(struct ai_actor far *actor);
+extern void update_actor_awareness(qmajik_actor far *actor);
 extern int random_below(int maximum);
 extern void far *find_record_by_kind();
-extern void detach_object_chain(struct ai_feature far *feature);
+extern void detach_object_chain(qmajik_item far *feature);
 extern int insert_inventory_chain();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-extern int value_band(struct ai_actor far *actor);
+extern int value_band(qmajik_actor far *actor);
 #endif
 extern long find_visible_actor();
 #ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-extern int collect_filter_nodes(struct ai_actor far *actor, unsigned mask);
+extern int collect_filter_nodes(qmajik_actor far *actor, unsigned mask);
 #endif
 extern int write_message_line(char far *message);
 extern int pace_after_effects();
-extern void update_actor_rest(struct ai_actor far *actor);
+extern void update_actor_rest(qmajik_actor far *actor);
 
-#ifdef QMAJIK_NATIVE_DATA_C0F48
-#define first_missing_action_message ((char near *)&nd004 + 17369)
-#define second_missing_action_message ((char near *)&nd004 + 17373)
-#define third_missing_action_message ((char near *)&nd004 + 17377)
+#ifdef QMAJIK_BESTIARY_DATA_OWNER
+#define first_missing_action_message ((char near *)&bestiary_data + AI_FIRST_MISSING_MESSAGE_OFFSET)
+#define second_missing_action_message ((char near *)&bestiary_data + AI_SECOND_MISSING_MESSAGE_OFFSET)
+#define third_missing_action_message ((char near *)&bestiary_data + AI_THIRD_MISSING_MESSAGE_OFFSET)
 #else
 char first_missing_action_message[] = "mm1";
 char second_missing_action_message[] = "mm2";
@@ -143,40 +101,42 @@ char third_missing_action_message[] = "mm3";
    chosen candidates until one acts.  A candidate with no handler only
    prints its mm1/mm2/mm3 marker.  When nothing acts, or the actor is
    done, its pace cost or rest is banked. */
-int object_ai_turn(struct ai_actor far *actor)
+int object_ai_turn(qmajik_actor far *actor)
 {
-    int band;
-    int slot;
+    int value_band_index;
+    int candidate_slot;
     int distance;
     int acted;
     int attempts;
-    struct ai_action far *action;
-    unsigned long floor_item;
-    register unsigned mask;
-    register int count;
+    qmajik_pool_record far *action;
+    ai_floor_item_address floor_item;
+    register unsigned situation_mask;
+    register int candidate_count;
 
-    if ((actor->state_flags & 2) != 0)
+    if ((actor->state_flags & QMAJIK_CREATURE_ASLEEP) != 0)
         goto regenerate;
 
     acted = 0;
-    if (actor->quarry != 0 && (actor->quarry->state_flags & 0x80) != 0)
+    if (actor->quarry != 0 && (actor->quarry->state_flags & QMAJIK_CREATURE_GONE) != 0)
         update_actor_awareness(actor);
 
-    if (random_below(20) < 11 && actor->equipment_slots != 0) {
+    if (random_below(AI_PICKUP_ROLL) < AI_PICKUP_LIMIT &&
+        actor->equipment_slots != 0) {
         if ((floor_item = ai_feature_groups[
-                ai_grid[actor->row].cells[actor->column].floor_slot]) != 0 &&
-            ((struct ai_feature far *)floor_item)->appearance < 50 &&
+                ai_grid[actor->row].cells[actor->column].floor_list]) != 0 &&
+            ((qmajik_item far *)floor_item)->appearance <
+                AI_PICKUP_APPEARANCE_LIMIT &&
             find_record_by_kind(
-                ((struct ai_feature far *)floor_item)->effects,
-                0x55) == 0 &&
+                ((qmajik_item far *)floor_item)->effects,
+                QMAJIK_EFFECT_CONCEALED_ITEM) == 0 &&
             find_record_by_kind(
-                ((struct ai_feature far *)floor_item)->effects,
-                0x56) == 0 &&
-            (actor->modes & 0x20) == 0 &&
-            (actor->modes & 0x10) == 0) {
-            detach_object_chain((struct ai_feature far *)floor_item);
+                ((qmajik_item far *)floor_item)->effects,
+                QMAJIK_EFFECT_HAZARD) == 0 &&
+            (actor->modes & QMAJIK_CREATURE_LEVITATED) == 0 &&
+            (actor->modes & QMAJIK_CREATURE_FLYING) == 0) {
+            detach_object_chain((qmajik_item far *)floor_item);
             insert_inventory_chain(
-                actor, (struct ai_feature far *)floor_item);
+                actor, (qmajik_item far *)floor_item);
         }
     }
 
@@ -184,113 +144,120 @@ int object_ai_turn(struct ai_actor far *actor)
     if (distance < abs(actor->column - actor->quarry->column))
         distance = abs(actor->column - actor->quarry->column);
 
-    band = value_band(actor);
+    value_band_index = value_band(actor);
     if (actor->quarry == 0)
         goto no_target;
 
-    if (actor->stats->intelligence <= 10 && distance > 25)
+    if (actor->stats->working_stats[QMAJIK_INTELLIGENCE_BASE_STAT_INDEX] <=
+            AI_LOW_INTELLIGENCE_LIMIT &&
+        distance > AI_LOW_INTELLIGENCE_DISTANCE)
         goto regenerate;
-    if (actor->stats->intelligence <= 15 && distance > 50)
+    if (actor->stats->working_stats[QMAJIK_INTELLIGENCE_BASE_STAT_INDEX] <=
+            AI_MIDDLE_INTELLIGENCE_LIMIT &&
+        distance > AI_MIDDLE_INTELLIGENCE_DISTANCE)
         goto regenerate;
 
     attempts = 0;
-    switch (band) {
-    case 0:
-    case 1:
-    case 2:
+    switch (value_band_index) {
+    case AI_FIRST_PRIMARY_BAND:
+    case AI_SECOND_PRIMARY_BAND:
+    case AI_THIRD_PRIMARY_BAND:
 first_strategy:
-        mask = find_visible_actor(
+        situation_mask = find_visible_actor(
             actor->row, actor->column,
             actor->quarry->row, actor->quarry->column) != 0
-            ? 1 : 0x80;
-        if (distance > 5)
-            mask |= 4;
-        else if (distance < 2)
-            mask |= 8;
+            ? AI_SITUATION_TARGET_VISIBLE
+            : AI_SITUATION_TARGET_NOT_VISIBLE;
+        if (distance > AI_DISTANCE_FARTHER_THAN)
+            situation_mask |= AI_SITUATION_TARGET_FAR;
+        else if (distance < AI_DISTANCE_ADJACENT_BELOW)
+            situation_mask |= AI_SITUATION_TARGET_ADJACENT;
         else
-            mask |= 0x800;
-        if ((mask & 8) != 0 && random_below(100) > 80 &&
-            (mask & 0x80) != 0) {
-            mask |= 1;
-            mask &= 0xff7f;
+            situation_mask |= AI_SITUATION_TARGET_MIDDLE_DISTANCE;
+        if ((situation_mask & AI_SITUATION_TARGET_ADJACENT) != 0 &&
+            random_below(AI_PERCENT_ROLL) > AI_REVEAL_ROLL_OVER &&
+            (situation_mask & AI_SITUATION_TARGET_NOT_VISIBLE) != 0) {
+            situation_mask |= AI_SITUATION_TARGET_VISIBLE;
+            situation_mask &= AI_CLEAR_TARGET_NOT_VISIBLE_MASK;
         }
 
-        count = collect_filter_nodes(actor, mask);
+        candidate_count = collect_filter_nodes(actor, situation_mask);
         attempts = 0;
 first_retry:
-        if (count == 0)
+        if (candidate_count == 0)
             goto no_candidates;
-        slot = random_below(count) - 1;
-        if (ai_filter_results[slot].used != 0)
+        candidate_slot = random_below(candidate_count) - 1;
+        if (ai_filter_results[candidate_slot].used != 0)
             goto first_retry;
-        action = ai_filter_results[slot].action;
+        action = ai_filter_results[candidate_slot].action;
         if (action->handler != 0)
             acted = ai_handlers[action->handler](actor, action);
         else
             write_message_line(first_missing_action_message);
-        if (acted != 0 || count == 1)
+        if (acted != 0 || candidate_count == 1)
             goto cleanup;
-        ai_filter_results[slot].used = 1;
+        ai_filter_results[candidate_slot].used = 1;
         ++attempts;
-        if (attempts == count)
+        if (attempts == candidate_count)
             goto cleanup;
         goto first_retry;
 
-    case 3:
-    case 4:
-        if (random_below(100) >= 75)
+    case AI_FIRST_FLEEING_BAND:
+    case AI_SECOND_FLEEING_BAND:
+        if (random_below(AI_PERCENT_ROLL) >= AI_PRIMARY_STRATEGY_PERCENT)
             goto first_strategy;
-        mask = 0x40;
-        if (distance > 5)
-            mask |= 4;
-        else if (distance < 2)
-            mask |= 8;
+        situation_mask = AI_SITUATION_FLEEING;
+        if (distance > AI_DISTANCE_FARTHER_THAN)
+            situation_mask |= AI_SITUATION_TARGET_FAR;
+        else if (distance < AI_DISTANCE_ADJACENT_BELOW)
+            situation_mask |= AI_SITUATION_TARGET_ADJACENT;
         else
-            mask |= 0x800;
+            situation_mask |= AI_SITUATION_TARGET_MIDDLE_DISTANCE;
 
-        count = collect_filter_nodes(actor, mask);
+        candidate_count = collect_filter_nodes(actor, situation_mask);
         attempts = 0;
 second_retry:
-        if (count == 0)
+        if (candidate_count == 0)
             goto no_candidates;
-        slot = random_below(count) - 1;
-        if (ai_filter_results[slot].used != 0)
+        candidate_slot = random_below(candidate_count) - 1;
+        if (ai_filter_results[candidate_slot].used != 0)
             goto second_retry;
-        action = ai_filter_results[slot].action;
+        action = ai_filter_results[candidate_slot].action;
         if (action->handler != 0)
             acted = ai_handlers[action->handler](actor, action);
         else
             write_message_line(second_missing_action_message);
-        if (acted != 0 || count == 1)
+        if (acted != 0 || candidate_count == 1)
             goto cleanup;
-        ai_filter_results[slot].used = 1;
+        ai_filter_results[candidate_slot].used = 1;
         ++attempts;
-        if (attempts == count)
+        if (attempts == candidate_count)
             goto cleanup;
         goto second_retry;
     }
     goto cleanup;
 
 no_target:
-    if (band == 3 || band == 4) {
-        mask = 0x40;
-        if (distance > 5)
-            mask |= 4;
-        else if (distance < 2)
-            mask |= 8;
+    if (value_band_index == AI_FIRST_FLEEING_BAND ||
+        value_band_index == AI_SECOND_FLEEING_BAND) {
+        situation_mask = AI_SITUATION_FLEEING;
+        if (distance > AI_DISTANCE_FARTHER_THAN)
+            situation_mask |= AI_SITUATION_TARGET_FAR;
+        else if (distance < AI_DISTANCE_ADJACENT_BELOW)
+            situation_mask |= AI_SITUATION_TARGET_ADJACENT;
         else
-            mask |= 0x800;
+            situation_mask |= AI_SITUATION_TARGET_MIDDLE_DISTANCE;
     } else {
-        mask = 0x8000;
+        situation_mask = QMAJIK_AI_IDLE_DECISION;
     }
 
     attempts = 0;
-    count = collect_filter_nodes(actor, mask);
+    candidate_count = collect_filter_nodes(actor, situation_mask);
 third_retry:
-    if (count == 0)
+    if (candidate_count == 0)
         goto no_candidates;
-    slot = random_below(count) - 1;
-    if (ai_filter_results[slot].used == 0)
+    candidate_slot = random_below(candidate_count) - 1;
+    if (ai_filter_results[candidate_slot].used == 0)
         goto third_action;
     goto third_retry;
 
@@ -299,16 +266,16 @@ no_candidates:
     return 1;
 
 third_action:
-    action = ai_filter_results[slot].action;
+    action = ai_filter_results[candidate_slot].action;
     if (action->handler != 0)
         acted = ai_handlers[action->handler](actor, action);
     else
         write_message_line(third_missing_action_message);
-    if (acted != 0 || count == 1)
+    if (acted != 0 || candidate_count == 1)
         goto cleanup;
-    ai_filter_results[slot].used = 1;
+    ai_filter_results[candidate_slot].used = 1;
     ++attempts;
-    if (attempts != count)
+    if (attempts != candidate_count)
         goto third_retry;
     goto cleanup;
 

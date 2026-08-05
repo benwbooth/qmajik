@@ -15,9 +15,10 @@
    pixel steps live in the display setup block (catalog 12). */
 extern unsigned char video_class;
 #define hero \
-    (*(struct creature far * near *)(QMAJIK_GAME_DATA_BASE + 323U))
+    (*(qmajik_actor far * near *) \
+         (QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 #define terrain_table \
-    (*(byte far * near *)(QMAJIK_GAME_DATA_BASE + 315U))
+    (*(unsigned char far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
 #define view_top (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
 #define view_left (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
 #define step_across (*(int far *)(&video_class + 26U))
@@ -34,25 +35,18 @@ extern void putimage(int x, int y, void far *image, int operation);
 extern int draw_game_text_at(int color, int x, int y, char far *text);
 extern int cell_transmits_sight(int row, int column);
 
-#define BLANK_CHAR 0x20
-#define WALL_CHAR  0xdb
-#define CHANGED_BIT 0x01
-#define SEES_THROUGH_WALLS 0x08
-#define CANNOT_SEE 0x80
+enum sight_ray_shape {
+    SIGHT_RAY_DIAGONAL = 1,
+    SIGHT_RAY_VERTICAL = 2,
+    SIGHT_RAY_HORIZONTAL = 4,
+    SIGHT_RAY_MOSTLY_VERTICAL = 8,
+    SIGHT_RAY_MOSTLY_HORIZONTAL = 16
+};
 
-#define DIAGONAL         0x01
-#define VERTICAL         0x02
-#define HORIZONTAL       0x04
-#define MOSTLY_VERTICAL  0x08
-#define MOSTLY_HORIZONTAL 0x10
+#define SQUARE (terrain_table + row * QMAJIK_TERRAIN_ROW_BYTES + \
+                column * QMAJIK_TERRAIN_CELL_BYTES)
 
-#define TERRAIN_ROW_BYTES 100
-#define SQUARE_BYTES 2
-
-#define SQUARE (terrain_table + row * TERRAIN_ROW_BYTES + \
-                column * SQUARE_BYTES)
-
-extern int __abs__(int value);
+extern int __abs__(int operand);
 
 #define WIPE_SQUARE()                                                       \
     putimage((row - view_top + 1) * step_across,                           \
@@ -61,13 +55,13 @@ extern int __abs__(int value);
 #define KEEP_SQUARE_CURRENT()                                               \
     do {                                                                    \
         known = SQUARE[0];                                                  \
-        if (noticed && known == BLANK_CHAR)                                  \
-            SQUARE[1] |= CHANGED_BIT;                                       \
-        if (SQUARE[1] & CHANGED_BIT) {                                      \
+        if (noticed && known == ' ')                                         \
+            SQUARE[1] |= QMAJIK_TERRAIN_CHANGED;                            \
+        if (SQUARE[1] & QMAJIK_TERRAIN_CHANGED) {                           \
             if (noticed) {                                                   \
                 glyph = map_cell_glyph(row, column);                        \
                 if (position_is_in_view(row, column)) {                     \
-                    if (glyph != BLANK_CHAR) {                              \
+                    if (glyph != ' ') {                                     \
                         parked_glyph = glyph;                               \
                         if (known != glyph) {                               \
                             WIPE_SQUARE();                                  \
@@ -77,30 +71,30 @@ extern int __abs__(int value);
                                 &parked_glyph);                              \
                             SQUARE[0] = glyph;                              \
                         }                                                   \
-                        SQUARE[1] &= ~CHANGED_BIT;                          \
+                        SQUARE[1] &= ~QMAJIK_TERRAIN_CHANGED;               \
                     } else {                                                \
                         WIPE_SQUARE();                                      \
                     }                                                       \
                 } else {                                                    \
                     SQUARE[0] = glyph;                                      \
-                    SQUARE[1] &= ~CHANGED_BIT;                              \
+                    SQUARE[1] &= ~QMAJIK_TERRAIN_CHANGED;                   \
                 }                                                           \
             } else {                                                        \
                 if (position_is_in_view(row, column)) {                     \
-                    if (known != WALL_CHAR)                                 \
+                    if (known != QMAJIK_WALL_GLYPH)                         \
                         WIPE_SQUARE();                                      \
-                    SQUARE[1] &= ~CHANGED_BIT;                              \
+                    SQUARE[1] &= ~QMAJIK_TERRAIN_CHANGED;                   \
                 }                                                           \
-                if (known != WALL_CHAR)                                     \
-                    SQUARE[0] = BLANK_CHAR;                                 \
+                if (known != QMAJIK_WALL_GLYPH)                             \
+                    SQUARE[0] = ' ';                                        \
                 noticed = 1;                                                 \
             }                                                               \
         }                                                                   \
         if (!noticed) {                                                      \
             known = SQUARE[0];                                              \
-            if (known != BLANK_CHAR && known != WALL_CHAR &&                \
+            if (known != ' ' && known != QMAJIK_WALL_GLYPH &&              \
                 position_is_in_view(row, column)) {                         \
-                SQUARE[0] = BLANK_CHAR;                                     \
+                SQUARE[0] = ' ';                                            \
                 WIPE_SQUARE();                                              \
             }                                                               \
         }                                                                   \
@@ -132,12 +126,12 @@ int keep_sight_line_current(int row, int column,
     int notice_threshold;
 
     through_walls = blind = 0;
-    if (hero->flags & SEES_THROUGH_WALLS)
+    if (hero->state_flags & QMAJIK_CREATURE_SEES_THROUGH_WALLS)
         through_walls = 1;
-    if (hero->other_flags & CANNOT_SEE)
+    if (hero->modes & QMAJIK_CREATURE_CANNOT_SEE)
         blind = 1;
     notice_threshold = effective_seeing(hero);
-    notice_threshold = 100 - notice_threshold;
+    notice_threshold = QMAJIK_PERCENT_ROLL_FACES - notice_threshold;
 
     noticed = 0;
     if (noticing_roll(row, column) > notice_threshold && !blind)
@@ -152,35 +146,35 @@ int keep_sight_line_current(int row, int column,
     step_column = down > 0 ? 1 : -1;
     cross = down * row * -1 + across * column;
     if (across_abs == down_abs)
-        shape = DIAGONAL;
+        shape = SIGHT_RAY_DIAGONAL;
     if (down_abs > across_abs)
-        shape = MOSTLY_VERTICAL;
+        shape = SIGHT_RAY_MOSTLY_VERTICAL;
     if (across_abs > down_abs)
-        shape = MOSTLY_HORIZONTAL;
+        shape = SIGHT_RAY_MOSTLY_HORIZONTAL;
     if (across_abs == 0)
-        shape = VERTICAL;
+        shape = SIGHT_RAY_VERTICAL;
     if (down_abs == 0)
-        shape = HORIZONTAL;
+        shape = SIGHT_RAY_HORIZONTAL;
     across_abs = across;
     down_abs = down;
 
     while (across != 0 || down != 0) {
         switch (shape) {
-        case DIAGONAL:
+        case SIGHT_RAY_DIAGONAL:
             row += step_row;
             column += step_column;
             break;
-        case VERTICAL:
+        case SIGHT_RAY_VERTICAL:
             column += step_column;
             break;
-        case HORIZONTAL:
+        case SIGHT_RAY_HORIZONTAL:
             row += step_row;
             break;
-        case MOSTLY_VERTICAL:
+        case SIGHT_RAY_MOSTLY_VERTICAL:
             column += step_column;
             row = (cross - across_abs * column) / (down_abs * -1);
             break;
-        case MOSTLY_HORIZONTAL:
+        case SIGHT_RAY_MOSTLY_HORIZONTAL:
             row += step_row;
             column = (down_abs * row + cross) / across_abs;
             break;

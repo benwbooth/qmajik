@@ -12,7 +12,7 @@ struct direction_actor {
     void far *stats;                        /* +0x14: 28-byte stats block */
     void far *pack;                         /* +0x18: pack chain */
     void far *hands;                        /* +0x1c: equipment-slot pointers */
-    void far *pending_cast;                 /* +0x20: spell event being cast (actionc.c) */
+    void far *pending_cast;                 /* +0x20: spell event being cast (castcmd.c) */
     int stored_moves;                       /* +0x24: banked turn credit */
     unsigned char variant;                  /* +0x26 */
     unsigned char kind_index;               /* +0x27 */
@@ -26,7 +26,7 @@ struct direction_actor {
 /* +0x143: the hero far pointer (0x4_06B3). */
 #define current_actor \
     (*(struct direction_actor far * far *) \
-         (QMAJIK_GAME_DATA_BASE + 323U))
+         (QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 /* +0x114/+0x116: the map corner the view shows (0x4_0684/0x4_0686). */
 #define viewport_row (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
 #define viewport_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
@@ -37,10 +37,10 @@ extern int direction_from_delta(int row_delta, int column_delta);
 extern void gotoxy(int row, int column);
 extern int read_key_code(void);
 
-#ifdef QMAJIK_NATIVE_DATA_C172
-#define direction_cancel_message ((char near *)&nd006 + 370)
-#define direction_prompt_message ((char near *)&nd006 + 465)
-#define direction_invalid_message ((char near *)&nd006 + 482)
+#ifdef QMAJIK_COMMAND_DATA_OWNER
+#define direction_cancel_message ((char near *)&command_message_data + 370)
+#define direction_prompt_message ((char near *)&command_message_data + 465)
+#define direction_invalid_message ((char near *)&command_message_data + 482)
 #else
 char direction_cancel_message[] = "aborted";
 char direction_prompt_message[] = "which direction?";

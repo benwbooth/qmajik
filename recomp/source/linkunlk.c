@@ -1,12 +1,8 @@
+#include "records.h"
 /* Plain unlink object split from the recovered list-helper catch-all. */
 
-struct node {
-    struct node far *next;
-    struct node far *previous;
-};
-
 /* Unlink a record from its doubly linked list and clear both links. */
-int unlink_node(struct node far *record)
+int unlink_node(qmajik_link_node far *record)
 {
     if (record->previous != 0)
         record->previous->next = record->next;

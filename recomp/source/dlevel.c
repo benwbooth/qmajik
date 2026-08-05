@@ -1,41 +1,28 @@
 #include "gstate.h"
+#include "display.h"
 /* Dungeon-level heading renderer recovered from MAJIK.EXE. */
 
-/* Game-state block view (catalog 11): the view height in squares at
-   +0x0e and the dungeon level at +0x120. */
-struct shared_panel_record {
-    char before_view_height[0x0e];
-    int view_height;            /* +0x0e: the panel column starts past it */
-    char between_height_and_level[0x110];
-    int dungeon_level;          /* +0x120: "DunLev %d" */
-};
-
-/* Display setup block view (video_class - 0x971 = 0x5_1940, catalog 12). */
-struct display_constants_record {
-    char before_panel_gap[0x0e];
-    int panel_gap;              /* +0x0e (0x5_194E): squares between view and panel */
-    char setup_middle[0x97b];
-    unsigned int step_across;   /* +0x98b (0x5_22CB): square's pixel step across */
-    char colour_words[0x10];
-    int text_color;             /* +0x99d (0x5_22DD) */
-    char more_colour_words[0x0a];
-    int char_height;            /* +0x9a9 (0x5_22E9) */
+enum dungeon_heading_layout {
+    DUNGEON_HEADING_IMAGE_RUN_LENGTH = 1,
+    DUNGEON_HEADING_FIRST_LEVEL = 1,
+    DUNGEON_HEADING_SEWER_LEVEL = 2,
+    DUNGEON_HEADING_HEIGHT_DIVISOR = 2,
+    DUNGEON_HEADING_BASELINE_OFFSET = 5
 };
 
 extern unsigned char video_class;
 extern char far shared_message_buffer[];
-#define shared_panel \
-    (*(struct shared_panel_record far *)QMAJIK_GAME_DATA_BASE)
+#define shared_panel shared_game_state
 #define display_constants                                      \
-    (*(struct display_constants_record far *)                  \
-          ((unsigned char far *)&video_class - 2417U))
+    (*(qmajik_display_runtime far *)                            \
+          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 #define message_buffer shared_message_buffer
 extern void draw_image_run(int column, int count);
 extern void moveto(int x, int y);
 extern void sprintf(char far *destination, char far *format, ...);
 extern void draw_game_text(int color, char far *message);
 
-#ifndef QMAJIK_C38740_DATA_OWNER
+#ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
 static char royal_city_text[] = "Royal City";
 static char city_sewers_text[] = "City Sewers";
 static char dungeon_level_format[] = "DunLev %d";
@@ -46,21 +33,24 @@ static char dungeon_level_format[] = "DunLev %d";
    the view height, scaled by the square step across. */
 int draw_dungeon_level_heading(void)
 {
-    draw_image_run(shared_panel.view_height +
+    draw_image_run(shared_panel.view_rows +
                          display_constants.panel_gap,
-                     1);
-    moveto((shared_panel.view_height +
+                     DUNGEON_HEADING_IMAGE_RUN_LENGTH);
+    moveto((shared_panel.view_rows +
                           display_constants.panel_gap) *
-                             display_constants.step_across,
-                         display_constants.char_height / 2 + 5);
-    if (shared_panel.dungeon_level == 1) {
-        draw_game_text(display_constants.text_color, royal_city_text);
-    } else if (shared_panel.dungeon_level == 2) {
-        draw_game_text(display_constants.text_color, city_sewers_text);
+                             display_constants.cell_width,
+                         display_constants.character_height /
+                             DUNGEON_HEADING_HEIGHT_DIVISOR +
+                         DUNGEON_HEADING_BASELINE_OFFSET);
+    if (shared_panel.dungeon_level == DUNGEON_HEADING_FIRST_LEVEL) {
+        draw_game_text(display_constants.text_colour, royal_city_text);
+    } else if (shared_panel.dungeon_level ==
+               DUNGEON_HEADING_SEWER_LEVEL) {
+        draw_game_text(display_constants.text_colour, city_sewers_text);
     } else {
         sprintf(message_buffer, dungeon_level_format,
                 shared_panel.dungeon_level);
-        draw_game_text(display_constants.text_color, message_buffer);
+        draw_game_text(display_constants.text_colour, message_buffer);
     }
     return 0;
 }

@@ -1,3 +1,4 @@
+#include "items.h"
 /* Monster wear and take-off actions recovered from MAJIK.EXE. */
 
 /* Bare 20-byte pool record (catalog section 1): an item's effect chain. */
@@ -13,30 +14,14 @@ struct slave_record {
 };
 
 /* Item record (catalog section 6). */
-struct slave_item {
-    struct slave_item far *next;    /* +0x00 */
-    struct slave_item far *previous;/* +0x04 */
-    int level;                      /* +0x08: the clamped level the factory fills */
-    unsigned char quality;          /* +0x0a */
-    unsigned char appearance;       /* +0x0b */
-    unsigned char grade;            /* +0x0c */
-    unsigned char row;              /* +0x0d: the square it lies on */
-    unsigned char column;           /* +0x0e */
-    unsigned char variant;          /* +0x0f: variant within the kind's descriptors */
-    unsigned int flags;             /* +0x10: bit 1 links a fastened chain */
-    unsigned char kind;             /* +0x12: kind within the class table */
-    unsigned char class;            /* +0x13: which class table */
-    struct slave_record far *effects; /* +0x14: the item's effect chain */
-};
-
 /* The sixteen equipment-slot pointers hanging at creature+0x1c. */
 struct slave_equipment {
-    struct slave_item far *slots[16];
+    qmajik_item far *slots[QMAJIK_EQUIPMENT_SLOT_COUNT];
 };
 
 /* Stats-block view (catalog section 4); nothing in it is read here. */
 struct slave_stats {
-    unsigned char stat_copy[6];     /* +0x00: working copies of the six base stats */
+    unsigned char stat_copy[QMAJIK_BASE_STAT_COUNT];     /* +0x00: working copies of the six base stats */
     unsigned char first_base_stat;  /* +0x06: stats_base[0] */
     unsigned char resistance;       /* +0x07: stats_base[1] */
 };
@@ -49,9 +34,9 @@ struct slave_actor {
     void far *owner;                /* +0x0c: the creature it serves, when recruited */
     void far *quarry;               /* +0x10: what it has fixed on */
     struct slave_stats far *stats;  /* +0x14: the 28-byte stats block */
-    struct slave_item far *inventory; /* +0x18: carried-item list */
+    qmajik_item far *inventory; /* +0x18: carried-item list */
     struct slave_equipment far *equipment; /* +0x1c: the equipment-slot block */
-    void far *slots_spare;          /* +0x20: cleared on reuse; no reader recovered */
+    int allocator_cleared_words[QMAJIK_ALLOCATOR_CLEARED_WORDS];          /* +0x20 allocator-cleared words; no gameplay reader recovered */
     int stored_moves;               /* +0x24: banked turn credit */
     unsigned char variant;          /* +0x26: variant template index */
     unsigned char kind_index;       /* +0x27: creature-kind index */
@@ -67,68 +52,47 @@ struct slave_actor {
 };
 
 /* Item variant descriptor, 33 bytes (catalog section 7). */
-struct slave_descriptor {
-    char descriptor_head[4];        /* leading fields the catalog leaves unnamed */
-    int armour_count;               /* +0x04: armour dice count */
-    int armour_faces;               /* +0x06 */
-    int armour_base;                /* +0x08 */
-    char detail_fields[8];          /* +0x0a: fields between the dice and the rank */
-    unsigned char rank;             /* +0x12: entry rank */
-    unsigned char grade;            /* +0x13 */
-    unsigned char appearance;       /* +0x14 */
-    void far *enchantments;         /* +0x15: enchantment list, or null */
-    void far *properties;           /* +0x19: property list; a zero word ends it */
-    unsigned int categories;        /* +0x1d: bit 0x100 = wearing it claims slot 1 */
-    unsigned int descriptor_flags;  /* +0x1f: bit 0x4000 = fastens onto a worn item
-                                       (the catalog's listed-when-contained bit) */
-};
-
 /* Item kind entry, 11 bytes (catalog section 7). */
-struct slave_definition {
-    char kind_head[5];                          /* leading kind-entry fields */
-    struct slave_descriptor far *descriptors;   /* +0x05: the kind's variant descriptors */
-    unsigned int rank_flags;                    /* +0x09: kind rank flags */
-};
-
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
-/* Per-class kind-table pointers (nd003a+16765; the class-tables region
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
+/* Per-class kind-table pointers (item_definition_data+16765; the class-tables region
    the catalog places at 0x4_4C67, section 7). */
 #define definition_groups \
-    ((struct slave_definition far * far *)(&nd003a + 16765U))
+    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #define message_buffer ((char far *)shared_message_buffer)
 #else
-extern struct slave_definition far * far definition_groups[];
+extern qmajik_item_kind far * far definition_groups[];
 extern char far message_buffer[];
 #endif
 extern int far menu_list_count;
-extern unsigned char far nd005;
-/* How many entries the last inventory menu drew (nd005+0xEC4). */
-#define menu_list_count (*(int far *)(&nd005 + 3780))
+extern unsigned char far menu_display_data;
+/* How many entries the last inventory menu drew (menu_display_data+0xEC4). */
+#define menu_list_count (*(int far *)(&menu_display_data + 3780))
 
 extern int clear_screen_entries(void);
 extern int draw_actor_inventory(struct slave_actor far *actor,
                                 unsigned int display_mask);
-extern struct slave_item far *select_menu_list_record(
+extern qmajik_item far *select_menu_list_record(
     char far *prompt, int silent);
 extern int select_pin_anchor_slot(struct slave_actor far *actor);
 extern int find_free_equipment_slot(struct slave_actor far *actor,
-                                    struct slave_item far *item);
+                                    qmajik_item far *item);
 extern int random_below(int upper);
 extern int place_current_linked_target(struct slave_actor far *actor);
 extern int run_tag_items(void far *item, int wanted_kind);
-extern int show_generic_fatal_message(int first, int second);
-extern char far *format_item_display_name(struct slave_item far *item);
-extern int walk_mutating_effects(struct slave_item far *item,
+extern int show_cursed_item_message(int item_context,
+                                    int removal_mode);
+extern char far *format_item_display_name(qmajik_item far *item);
+extern int walk_mutating_effects(qmajik_item far *item,
                                  int wanted_kind);
 extern int refresh_actor_item(struct slave_actor far *actor,
-                              struct slave_item far *item);
+                              qmajik_item far *item);
 
 int wear_selected_item(struct slave_actor far *actor,
-                       struct slave_item far *selected);
+                       qmajik_item far *selected);
 int detach_selected_item(struct slave_actor far *actor,
-                         struct slave_item far *selected);
+                         qmajik_item far *selected);
 int takeoff_selected_item(struct slave_actor far *actor,
-                          struct slave_item far *selected);
+                          qmajik_item far *selected);
 
 static char monster_cannot_wear[] =
     "the monster is unable to wear things";
@@ -141,7 +105,7 @@ static char nothing_worn[] = "not wearing anything";
 static char takeoff_prompt[] = "Take off what?";
 static char nothing_to_fast[] = "there is nothing to fasten it to!";
 static char no_place_to_put[] = "no place to put it";
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 /* The "the " string inside the game-state block (DGROUP offset 293). */
 #define article ((char near *)293)
 #else
@@ -157,7 +121,7 @@ static char takes_off[] = " takes off the";
    wear_selected_item. */
 int action_w_for_actor(struct slave_actor far *actor)
 {
-    struct slave_item far *selected;
+    qmajik_item far *selected;
 
     if (actor->equipment == 0) {
         write_message_line(monster_cannot_wear);
@@ -168,7 +132,7 @@ int action_w_for_actor(struct slave_actor far *actor)
         return 0;
     }
     clear_screen_entries();
-    selected = notify_matching_items(actor, 0x3ff, 0x4000);
+    selected = notify_matching_items(actor, QMAJIK_ITEM_LOCATION_MASK, 0x4000);
     if (selected == 0) {
         write_message_line(nothing_chosen);
         return 0;
@@ -180,7 +144,7 @@ int action_w_for_actor(struct slave_actor far *actor)
    picks what takeoff_selected_item removes. */
 int action_t_for_actor(struct slave_actor far *actor)
 {
-    struct slave_item far *selected;
+    qmajik_item far *selected;
 
     if (actor->equipment == 0) {
         write_message_line(monster_cannot_wear);
@@ -191,7 +155,7 @@ int action_t_for_actor(struct slave_actor far *actor)
         return 0;
     }
     clear_screen_entries();
-    draw_actor_inventory(actor, 0x3ff);
+    draw_actor_inventory(actor, QMAJIK_ITEM_LOCATION_MASK);
     if (menu_list_count == 0) {
         write_message_line(nothing_worn);
         return 0;
@@ -211,18 +175,18 @@ int action_t_for_actor(struct slave_actor far *actor)
    pack.  Kind 0x3eb lets a held item veto its removal; kind 0x3e9
    fires the worn item's on-wear effects. */
 int wear_selected_item(struct slave_actor far *actor,
-                       struct slave_item far *selected)
+                       qmajik_item far *selected)
 {
-    struct slave_item far * far *equipment_cursor;
-    struct slave_item far *chain_cursor;
-    struct slave_descriptor far *descriptor;
-    struct slave_definition far *definition;
+    qmajik_item far * far *equipment_cursor;
+    qmajik_item far *chain_cursor;
+    qmajik_item_variant far *descriptor;
+    qmajik_item_kind far *definition;
     register int index;
 
     equipment_cursor = actor->equipment->slots;
-    definition = &definition_groups[selected->class][selected->kind];
-    descriptor = &definition->descriptors[selected->variant];
-    if ((descriptor->descriptor_flags & 0x4000) == 0)
+    definition = &definition_groups[selected->item_class][selected->kind];
+    descriptor = &definition->variants[selected->variant];
+    if ((descriptor->flags & 0x4000) == 0)
         goto regular_item;
 
     if ((index = select_pin_anchor_slot(actor)) < 0) {
@@ -258,7 +222,7 @@ regular_item_selected:
     if ((descriptor->categories & 0x100) != 0) {
         if (actor->equipment->slots[1] != 0) {
             if (run_tag_items(
-                    actor->equipment->slots[1], 0x3eb) != 0)
+                    actor->equipment->slots[1], QMAJIK_TAG_FASTENED_ITEM) != 0)
                 goto finished;
             insert_inventory_chain(actor, actor->equipment->slots[1]);
             strcpy(message_buffer, (char far *)article);
@@ -283,9 +247,9 @@ equipped:
     strcat(message_buffer, describe_related_owner(actor));
     strcat(message_buffer, puts_on);
     strcat(message_buffer, format_item_display_name(selected));
-    play_sound_effect(0);
+    play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
     write_message_line(message_buffer);
-    walk_mutating_effects(selected, 0x3e9);
+    walk_mutating_effects(selected, QMAJIK_TAG_ON_WEAR);
 
 finished:
     actor->stored_moves += pace_after_effects(actor);
@@ -297,7 +261,7 @@ succeeded:
    item in hand slot 0 or 1 may veto (kind 0x3eb) - a veto still costs
    the turn.  Returns non-zero when the caller must stop. */
 int detach_selected_item(struct slave_actor far *actor,
-                         struct slave_item far *selected)
+                         qmajik_item far *selected)
 {
     if (actor->equipment->slots[0] != selected &&
         actor->equipment->slots[1] != selected) {
@@ -305,13 +269,13 @@ int detach_selected_item(struct slave_actor far *actor,
         goto zero_return;
     }
     if (actor->equipment->slots[0] == selected) {
-        if (run_tag_items(selected, 0x3eb) != 0)
+        if (run_tag_items(selected, QMAJIK_TAG_FASTENED_ITEM) != 0)
             goto finished;
         actor->equipment->slots[0] = 0;
     }
     if (actor->equipment->slots[1] != selected)
         goto zero_return;
-    if (run_tag_items(selected, 0x3eb) == 0)
+    if (run_tag_items(selected, QMAJIK_TAG_FASTENED_ITEM) == 0)
         goto clear_secondary;
 
 finished:
@@ -330,20 +294,20 @@ zero_return:
    chain, clearing the link bits.  Either way the item returns to the
    pack with a message. */
 int takeoff_selected_item(struct slave_actor far *actor,
-                          struct slave_item far *selected)
+                          qmajik_item far *selected)
 {
-    struct slave_item far * far *equipment_cursor;
-    struct slave_item far *chain_cursor;
-    struct slave_descriptor far *descriptor;
-    struct slave_definition far *definition;
+    qmajik_item far * far *equipment_cursor;
+    qmajik_item far *chain_cursor;
+    qmajik_item_variant far *descriptor;
+    qmajik_item_kind far *definition;
     register int index;
 
-    definition = &definition_groups[selected->class][selected->kind];
-    descriptor = &definition->descriptors[selected->variant];
+    definition = &definition_groups[selected->item_class][selected->kind];
+    descriptor = &definition->variants[selected->variant];
     chain_cursor = selected;
     chain_cursor->row = actor->row;
     chain_cursor->column = actor->column;
-    if ((descriptor->descriptor_flags & 0x4000) == 0) {
+    if ((descriptor->flags & 0x4000) == 0) {
         while (chain_cursor != 0) {
             chain_cursor->row = actor->row;
             chain_cursor->column = actor->column;
@@ -352,20 +316,20 @@ int takeoff_selected_item(struct slave_actor far *actor,
             else
                 chain_cursor = 0;
         }
-        if (run_tag_items(selected, 0x3ea) != 0)
+        if (run_tag_items(selected, QMAJIK_TAG_ON_TAKE_OFF) != 0)
             goto finished;
     }
 
     equipment_cursor = actor->equipment->slots;
-    definition = &definition_groups[selected->class][selected->kind];
-    descriptor = &definition->descriptors[selected->variant];
-    if ((descriptor->descriptor_flags & 0x4000) != 0) {
-        if (any_effect_handles(selected->effects, 0x3ea,
+    definition = &definition_groups[selected->item_class][selected->kind];
+    descriptor = &definition->variants[selected->variant];
+    if ((descriptor->flags & 0x4000) != 0) {
+        if (any_effect_handles(selected->effects, QMAJIK_TAG_ON_TAKE_OFF,
                                selected) != 0)
             goto finished;
         if ((selected->flags & 1) == 0)
-            selected->previous->flags &= 0xfffe;
-        selected->flags &= 0xfffe;
+            selected->previous->flags &= QMAJIK_CLEAR_WORD_BIT_0_MASK;
+        selected->flags &= QMAJIK_CLEAR_WORD_BIT_0_MASK;
         selected->previous->next = selected->next;
         if (selected->next != 0)
             selected->next->previous = selected->previous;
@@ -384,7 +348,7 @@ int takeoff_selected_item(struct slave_actor far *actor,
     strcat(message_buffer, describe_related_owner(actor));
     strcat(message_buffer, takes_off);
     strcat(message_buffer, format_item_display_name(selected));
-    play_sound_effect(0);
+    play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
     write_message_line(message_buffer);
 
 finished:
@@ -393,7 +357,7 @@ finished:
 }
 
 #undef menu_list_count
-#ifdef QMAJIK_C284_TRANSLATION_UNIT
+#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #undef message_buffer
 #undef definition_groups
 #endif

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "source": "statband.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_intelligence_shortfall_band",
+      "image_offset": 71554,
+      "expected_fixups": [
+        {
+          "public_offset": 7,
+          "executable_value_le": 17877,
+          "mz_relocation": true,
+          "meaning": "module data-segment base"
+        }
+      ]
+    }
+  ]
+}

@@ -1,60 +1,47 @@
 #include "gstate.h"
+#include "effects.h"
+#include "menus.h"
 /* Keyed actor-selection menu recovered from MAJIK.EXE. */
 
-/* Pool record view: the kind word's top bit says the low fifteen bits
-   index the master variant table. */
-struct selection_actor {
-    struct selection_actor far *next;
-    struct selection_actor far *previous;
-    unsigned int kind;          /* +0x08 */
-};
-
-/* One 64-byte menu slot: the selection key (the label's first
-   character) and the record it stands for. */
-struct selection_entry {
-    char key;
-    char label_tail[59];
-    struct selection_actor far *actor;
-};
-
-/* One 33-byte master-variant-table entry (0x4_CA50, catalog 7): the
-   name pointer at +0x05 and the number the detail format prints. */
-struct selection_definition {
-    unsigned char opening;      /* +0x00 */
-    unsigned char detail;       /* +0x01: printed as "%s (%d)" after the name */
-    unsigned char undecoded[2]; /* +0x02 */
-    unsigned char glyph;        /* +0x04 */
-    char far *name;             /* +0x05 */
-    unsigned char handler_fields[24];   /* +0x09: expiry flags, strength, handler,
-                                           run tags (catalog 7) */
-};
-
 #ifdef QMAJIK_NATIVE_DATA_MENU
-#define selection_count (*(int near *)((unsigned char near *)&nd005 + 3780))
+#define selection_count \
+    (*(int near *)((unsigned char near *)&menu_display_data + \
+                   QMAJIK_MENU_ENTRY_COUNT_OFFSET))
 #define selection_labels \
-    (*(char far * near (*)[1])((unsigned char near *)&nd005 + 3570))
+    (*(char far * near (*)[1]) \
+         ((unsigned char near *)&menu_display_data + \
+          QMAJIK_MENU_LABEL_DATA_OFFSET))
 #define selection_entries \
-    (*(struct selection_entry near (*)[1])((unsigned char near *)&nd005 + 178))
+    (*(qmajik_menu_entry near (*)[1]) \
+         ((unsigned char near *)&menu_display_data + \
+          QMAJIK_MENU_ENTRY_DATA_OFFSET))
 #else
 int selection_count;
 char far *selection_labels[1];
-struct selection_entry selection_entries[1];
+qmajik_menu_entry selection_entries[1];
 #endif
 extern unsigned char video_class;
 extern unsigned char master_variant_table_end;
 extern char far shared_message_buffer[];
 /* The master variant table, anchored on the public behind it. */
 #define selection_definitions \
-    ((struct selection_definition far *)(&master_variant_table_end - 4257U))
+    ((qmajik_action_definition far *) \
+         (&master_variant_table_end - \
+          QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+#define SELECTION_DEFINITION_DETAIL(definition) \
+    ((definition)->definition_parameters[QMAJIK_ACTION_DETAIL_PARAMETER_INDEX])
 /* Display-block words (catalog 12): step across, text colour, step
    down, char height. */
-#define selection_x (*(int far *)(&video_class + 26U))
-#define selection_color (*(int far *)(&video_class + 44U))
-#define selection_y_base (*(int far *)(&video_class + 50U))
-#define selection_y_step (*(int far *)(&video_class + 56U))
+#define selection_screen \
+    (*(qmajik_display_runtime far *) \
+         ((unsigned char far *)&video_class - \
+          QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
+#define selection_x selection_screen.cell_width
+#define selection_color selection_screen.text_colour
+#define selection_y_base selection_screen.cell_height
+#define selection_y_step selection_screen.character_height
 /* DGROUP+0x60: the one-character string the key echo draws through. */
-#define selection_key_echo \
-    (*(char far *)(QMAJIK_GAME_DATA_BASE + 96U))
+#define selection_key_echo shared_game_state.glyph_echo.bytes[0]
 #define selection_message shared_message_buffer
 
 extern int strcpy(char far *destination, char far *source);
@@ -72,12 +59,28 @@ extern int moveto(int x, int y);
 extern int sprintf(char far *destination,
                                  char far *format, ...);
 
+enum ability_selection_rule {
+    QMAJIK_SELECTION_COMPACT_ENTRY_LIMIT = 15,
+    QMAJIK_SELECTION_FULL_PAGE_LIMIT = 16,
+    QMAJIK_SELECTION_ROW_PADDING = 5,
+    QMAJIK_SELECTION_OPEN_OFFSET = 5085,
+    QMAJIK_SELECTION_SEPARATOR_OFFSET = 5088,
+    QMAJIK_SELECTION_ENTRY_FORMAT_OFFSET = 5101,
+    QMAJIK_SELECTION_CLOSE_OFFSET = 5142,
+    QMAJIK_SELECTION_DETAIL_FORMAT_OFFSET = 5150
+};
+
 #ifdef QMAJIK_NATIVE_DATA_MENU
-#define selection_open ((char near *)&nd005 + 5085)
-#define selection_separator ((char near *)&nd005 + 5088)
-#define selection_close ((char near *)&nd005 + 5142)
-#define selection_entry_format ((char near *)&nd005 + 5101)
-#define selection_detail_format ((char near *)&nd005 + 5150)
+#define selection_open \
+    ((char near *)&menu_display_data + QMAJIK_SELECTION_OPEN_OFFSET)
+#define selection_separator \
+    ((char near *)&menu_display_data + QMAJIK_SELECTION_SEPARATOR_OFFSET)
+#define selection_close \
+    ((char near *)&menu_display_data + QMAJIK_SELECTION_CLOSE_OFFSET)
+#define selection_entry_format \
+    ((char near *)&menu_display_data + QMAJIK_SELECTION_ENTRY_FORMAT_OFFSET)
+#define selection_detail_format \
+    ((char near *)&menu_display_data + QMAJIK_SELECTION_DETAIL_FORMAT_OFFSET)
 #else
 char selection_open[] = " [";
 char selection_separator[] = " - ";
@@ -91,12 +94,12 @@ char selection_detail_format[1] = {0};
    the top bit set also print the master-variant name, with its detail
    number when show_details asks ("%s (%d)"). Answers the picked entry's
    record, or null. */
-struct selection_actor far *select_ability_from_menu(
+qmajik_pool_record far *select_ability_from_menu(
     char far *prompt, int show_details)
 {
     int displayed;
     int page_limit;
-    struct selection_actor far *result;
+    qmajik_pool_record far *selected_actor;
     char key;
     register int index;
     register int search;
@@ -116,7 +119,8 @@ struct selection_actor far *select_ability_from_menu(
     key = read_key_code();
     selection_key_echo = key;
     draw_game_text(selection_color, &selection_key_echo);
-    page_limit = selection_count > 15 ? 16 : selection_count + 1;
+    page_limit = selection_count > QMAJIK_SELECTION_COMPACT_ENTRY_LIMIT
+        ? QMAJIK_SELECTION_FULL_PAGE_LIMIT : selection_count + 1;
 
     while (key == '?') {
         begin_selection_page(page_limit);
@@ -127,29 +131,31 @@ struct selection_actor far *select_ability_from_menu(
             moveto(
                 selection_x,
                 selection_y_base +
-                    (selection_y_step / 2 + 5) * (index + 1));
+                    (selection_y_step / 2 + QMAJIK_SELECTION_ROW_PADDING) *
+                        (index + 1));
             sprintf(
                 selection_message, selection_entry_format,
                 (char far *)&selection_entries[index]);
             draw_game_text(selection_color, selection_message);
 
-            if (selection_entries[index].actor != 0) {
-                result = selection_entries[index].actor;
-                if ((result->kind & 0x8000) != 0) {
+            if (selection_entries[index].target.record != 0) {
+                selected_actor = selection_entries[index].target.record;
+                if ((selected_actor->kind & QMAJIK_MASTER_VARIANT_MARK) != 0) {
                     if (show_details != 0) {
                         sprintf(
                             selection_message, selection_detail_format,
                             selection_definitions[
-                                result->kind & 0x7fff]
+                                selected_actor->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
                                 .name,
-                            selection_definitions[
-                                result->kind & 0x7fff]
-                                .detail);
+                            SELECTION_DEFINITION_DETAIL(
+                                &selection_definitions[
+                                    selected_actor->kind &
+                                    QMAJIK_MASTER_VARIANT_INDEX_MASK]));
                     } else {
                         sprintf(
                             selection_message, selection_entry_format,
                             selection_definitions[
-                                result->kind & 0x7fff]
+                                selected_actor->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
                                 .name);
                     }
                     draw_game_text(selection_color, selection_message);
@@ -170,17 +176,17 @@ struct selection_actor far *select_ability_from_menu(
         draw_game_text(selection_color, &selection_key_echo);
     }
 
-    result = 0;
+    selected_actor = 0;
     for (search = 0; search < selection_count; ++search) {
-        if (selection_entries[search].key == key) {
-            result = selection_entries[search].actor;
+        if (selection_entries[search].text[0] == key) {
+            selected_actor = selection_entries[search].target.record;
             break;
         }
     }
 
     if (displayed == 1)
         finish_selection_page(page_limit);
-    return result;
+    return selected_actor;
 }
 
 #ifdef QMAJIK_NATIVE_DATA_MENU
@@ -202,3 +208,5 @@ struct selection_actor far *select_ability_from_menu(
 #undef selection_color
 #undef selection_x
 #undef selection_definitions
+#undef SELECTION_DEFINITION_DETAIL
+#undef selection_screen

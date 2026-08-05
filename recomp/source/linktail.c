@@ -1,14 +1,10 @@
+#include "records.h"
 /* Doubly-linked list unlink recovered from MAJIK.EXE. */
-
-struct node {
-    struct node far *next;
-    struct node far *previous;
-};
 
 /* Unlink a record from a doubly-linked list, fixing the head when the
    record led it, and clear both of the record's links. */
-int unlink_node_from_tail_order(struct node far * far *head,
-                                struct node far *record)
+int unlink_node_from_tail_order(qmajik_link_node far * far *head,
+                                qmajik_link_node far *record)
 {
     if (record->previous != 0)
         record->previous->next = record->next;

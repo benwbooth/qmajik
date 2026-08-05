@@ -42,7 +42,7 @@ Address conventions: 0x4_0AD2-style values are flat load-image offsets
 - +0x08 CREATURE_CONTENTS — the creature's effect list.
 - +0x10 CREATURE_QUARRY — far pointer to what it has fixed on; empty = has not noticed anything yet.
 - +0x14 CREATURE_STATS / HOLDER_KIND / CREATURE_KIND — far pointer to its twenty-eight-byte stats/kind block.
-- +0x18 pack — the carried-inventory chain (objsel.c/actionq.c read it) [src].
+- +0x18 pack — the carried-inventory chain (objsel.c/quaff.c read it) [src].
 - +0x1C HOLDER_SLOTS — far pointer to sixteen slot pointers (equipment; SLOT_COUNT 16, 4 bytes each), null where empty.
 - +0x24 STORED_MOVES — "the turn credit a banked creature accumulates instead of acting".
 - +0x26 CREATURE_VARIANT — which variant template it was made from.
@@ -80,7 +80,7 @@ Address conventions: 0x4_0AD2-style values are flat load-image offsets
 ## 6. Item record fields
 
 - +0x08 ITEM_LEVEL — the clamped level the factory fills.
-- +0x0A ITEM_QUALITY (0 = plain default); +0x0B ITEM_APPEARANCE — read by actionp.c/itemhit.c as bulk/size (pickup limit, damage scale, breakage) [src]; +0x0C ITEM_GRADE — copied from the descriptor.
+- +0x0A ITEM_QUALITY (0 = plain default); +0x0B ITEM_APPEARANCE — read by pickup.c/itemhit.c as bulk/size (pickup limit, damage scale, breakage) [src]; +0x0C ITEM_GRADE — copied from the descriptor.
 - +0x0D ITEM_ROW / THING_ROW; +0x0E ITEM_COLUMN / THING_COLUMN — the square it lies on.
 - +0x0F ITEM_VARIANT — variant within the kind's thirty-three-byte table.
 - +0x10 ITEM_FLAGS — bits: 0x10 ITEM_IN_PILE, 8 ITEM_FLAG_EIGHT, 0x100 ITEM_BLESSED, 0x200 ITEM_CURSED.

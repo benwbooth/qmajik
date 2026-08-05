@@ -1,47 +1,18 @@
+#include "items.h"
 /* Linked object-record cloning recovered from MAJIK.EXE. */
 
-/* Effect record hanging from an item's +0x14 chain: the shared header
-   words, all copied verbatim into the clone. */
-struct detail_record {
-    struct detail_record far *next;
-    struct detail_record far *previous;
-    int kind;                   /* +0x08: record kind */
-    int handler;                /* +0x0a: handler table index */
-    int flags;                  /* +0x0c */
-    int tag;                    /* +0x0e: second identifier */
-    int strength;               /* +0x10 */
-    int magnitude;              /* +0x12 */
-};
-
-/* Item record (recomp/NAMING.md item family). */
-struct object_record {
-    struct object_record far *next;
-    struct object_record far *previous;
-    int level;                  /* +0x08 */
-    unsigned char quality;      /* +0x0a */
-    unsigned char appearance;   /* +0x0b */
-    unsigned char grade;        /* +0x0c */
-    unsigned char row;          /* +0x0d */
-    unsigned char column;       /* +0x0e */
-    unsigned char variant;      /* +0x0f */
-    int flags;                  /* +0x10 */
-    unsigned char kind;         /* +0x12 */
-    unsigned char item_class;   /* +0x13 */
-    struct detail_record far *effects;  /* +0x14: the item's effect chain */
-};
-
-extern struct object_record far *allocate_item_record(void);
-extern struct detail_record far *allocate_pool_record(void);
+extern qmajik_item far *allocate_item_record(void);
+extern qmajik_pool_record far *allocate_pool_record(void);
 
 /* Duplicate an item record and its whole effect chain. Every item field
    is copied; the copied effects are prepended one by one, so the clone's
    chain comes out in reverse order. The clone starts unlinked. */
 void far *clone_object_record(source)
-struct object_record far *source;
+qmajik_item far *source;
 {
-    struct object_record far *copy;
-    struct detail_record far *source_detail;
-    struct detail_record far *copy_detail;
+    qmajik_item far *copy;
+    qmajik_pool_record far *source_detail;
+    qmajik_pool_record far *copy_detail;
 
     copy = allocate_item_record();
     copy->next = 0;

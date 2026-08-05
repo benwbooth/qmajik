@@ -6,11 +6,11 @@
 
 extern int mark_square();
 extern int set_square_kind();
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + 288U))
+#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == 1
+#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Flood the whole 100x50 grid open: mark_square marks every square
    occupied floor (kind 2); its extra argument is ignored by the
    callee. */
@@ -26,7 +26,7 @@ int clear_all_cells(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == 2
+#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Wall the border (MAJIK+0x097C6; the shims' wall_the_border, the
    mapall TU's set_map_border_walls): write the carved-wall kind (8)
    along all four edges. The dungeon level rides along as an extra
@@ -37,11 +37,13 @@ int wall_the_border(void)
 
     for (index = 0; index < 100; ++index) {
         set_square_kind(index, 0, 8, current_level);
-        set_square_kind(index, 49, 8, current_level);
+        set_square_kind(index, QMAJIK_LAST_MAP_COLUMN,
+                        QMAJIK_TERRAIN_WALL, current_level);
     }
     for (index = 0; index < 50; ++index) {
         set_square_kind(0, index, 8, current_level);
-        set_square_kind(99, index, 8, current_level);
+        set_square_kind(QMAJIK_LAST_MAP_ROW, index,
+                        QMAJIK_TERRAIN_WALL, current_level);
     }
     return 0;
 }

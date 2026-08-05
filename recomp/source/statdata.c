@@ -4,9 +4,9 @@ struct stat_data_layout {
     char pain_message[29];
     char player_better_message[16];
     char monster_better_message[16];
-    char effect408_player_message[16];
+    char blessing_player_message[16];
     char shared_actor_prefix[5];
-    char effect408_actor_suffix[12];
+    char blessing_actor_suffix[12];
     char intoxication_first_message[19];
     char intoxication_seen_suffix[15];
     char intoxication_second_message[15];
@@ -59,7 +59,7 @@ struct stat_data_layout {
     char visible_effect_suffix[11];
     char silenced_message[18];
     char muffled_spell_message[26];
-    char feel_protected_message[19];   /* moreact.c knows it by its old public name feel_protected_message */
+    char feel_protected_message[19];   /* actutil.c knows it by its old public name feel_protected_message */
     char protection_player_message[18];
     char protection_suffix[14];
     char first_linked_effect_message[20];

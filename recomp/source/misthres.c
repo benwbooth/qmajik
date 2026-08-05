@@ -1,4 +1,4 @@
 #define QMAJIK_OMIT_VIEW_PREDICATES
 #define QMAJIK_OMIT_MODE_SELECTION
 #define QMAJIK_OMIT_POSITION_OFFSET
-#include "misc.c"
+#include "gameutil.c"
