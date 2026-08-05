@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Random PC-speaker noise effect recovered from MAJIK.EXE. */
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT

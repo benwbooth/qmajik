@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Splash-screen artwork dispatcher recovered from MAJIK.EXE. */
 
 enum splash_picture {

@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Direction index from a row/column delta, recovered from MAJIK.EXE (MAJIK+0x4B4D). */
 
 int __abs__(int operand);

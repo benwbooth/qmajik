@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Leaving-record effect dispatch recovered from MAJIK.EXE (MAJIK+0x6FBA). */
 
 /*

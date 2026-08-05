@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Spellbook selection from the pack chain, recovered from MAJIK.EXE. */
 
 /* Item record (recomp/NAMING.md item family). */

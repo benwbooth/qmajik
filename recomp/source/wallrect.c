@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Write the fixed walled rectangle used by map generation. */
 
 extern int set_square_kind();

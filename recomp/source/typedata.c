@@ -689,7 +689,8 @@ extern int add_cell_light();
 extern int add_high_level_value();
 extern int add_low_level_value();
 extern int add_scaled_charge();
-extern int adjust_scrolling_view();
+extern int adjust_scrolling_view(int row, int column, int direction, int mode,
+                                 unsigned char glyph);
 extern int deity_favor_tick();
 extern int apply_action_at_position();
 extern int apply_actor_action();

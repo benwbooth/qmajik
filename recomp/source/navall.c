@@ -1,5 +1,6 @@
 #include "qconst.h"
 #include "gstate.h"
+#include "legacyio.h"
 /* Original actor-navigation translation unit, recovered from
    MAJIK.EXE: umbrella that #includes the rest/jump/track/retreat
    fragments, then the parley/wound/steal/follow/wear/flight half, in
@@ -93,7 +94,6 @@ extern int can_see_coordinate();
 extern int set_record_state();
 extern int strcpy();
 extern int strcat();
-extern int sprintf();
 extern int write_message_line();
 extern int play_sound_effect();
 

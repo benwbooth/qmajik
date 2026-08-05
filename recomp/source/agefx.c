@@ -31,6 +31,7 @@ typedef int age_grip_force;
 typedef int age_resistance_percent;
 
 extern unsigned char master_variant_table_end;
+extern char spellcast_interrupted[];
 /* Where the current area effect was centred (master_variant_table_end+2368/2370,
    flat 0x4E431/0x4E433); victims are flung directly away from it. */
 #define blast_origin_row \

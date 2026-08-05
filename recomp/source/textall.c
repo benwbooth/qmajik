@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Original splash, text, title, sound, and layout translation unit. */
 
 #define QMAJIK_TEXT_TRANSLATION_UNIT

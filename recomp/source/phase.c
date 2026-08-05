@@ -6,6 +6,8 @@
 #define phase_screen                                                \
     (*(qmajik_display_runtime far *)                                 \
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
+/* Linker anchor for the byte-addressed display-runtime block. */
+extern unsigned char video_class;
 extern int random_below(int upper);
 
 static char phase_message[] = "you phase away";

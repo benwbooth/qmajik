@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Phase turn loop recovered from MAJIK.EXE (MAJIK+0x4747). */
 
 /* Creature stats/kind block, 28 bytes at creature+0x14 (recomp/NAMING.md). */

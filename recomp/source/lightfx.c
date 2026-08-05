@@ -1,5 +1,6 @@
 #include "gstate.h"
 #include "effects.h"
+#include "legacyio.h"
 /* Definition-driven light effect recovered from MAJIK.EXE. */
 
 enum light_effect_rule {
@@ -28,7 +29,6 @@ extern void link_light_records(qmajik_pool_record far *record,
 #endif
 extern int position_is_in_view(int row, int column);
 extern int can_see_coordinate();
-extern int sprintf();
 extern int write_message_line();
 extern void apply_effect_at_compact_position(qmajik_item far *position,
                                qmajik_pool_record far *record);

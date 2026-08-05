@@ -49,6 +49,9 @@ struct viewdraw_state viewdraw_state;
 #define viewdraw_step_down \
     (*(int far *)((unsigned char far *)&video_class + 50U))
 
+/* Linker anchor for the byte-addressed display-runtime block. */
+extern unsigned char video_class;
+
 /* REDRAW_VIEW (MAJIK+0x59E6): draws the view whose top-left map square
    is (source_row_start, source_column_start), erasing with the wipe
    image and skipping squares whose glyph the last-drawn corner already

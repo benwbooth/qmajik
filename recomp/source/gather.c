@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Nearby-result collection into an intrusive list recovered from MAJIK.EXE. */
 
 struct gathered_result {

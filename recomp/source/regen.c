@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "legacyio.h"
 /* Focus-actor regeneration and feedback recovered from MAJIK.EXE. */
 
 /* Partial view of the 28-byte stats block at creature+0x14 (catalog
@@ -77,7 +78,6 @@ struct regeneration_shared_state {
 extern long find_visible_actor();
 extern int random_below();
 extern char far *describe_related_owner();
-extern int sprintf();
 extern int strcat();
 extern int write_message_line();
 

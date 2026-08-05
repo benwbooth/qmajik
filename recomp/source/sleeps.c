@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "legacyio.h"
 /* Nightfall/morning sleep transition pass recovered from MAJIK.EXE. */
 
 enum sleep_transition_rule {
@@ -9,7 +10,6 @@ extern long find_visible_actor(int first_row, int first_column,
 extern char far *describe_related_owner();
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
-extern int sprintf();
 extern int write_message_line();
 extern void set_record_state();
 

@@ -1,4 +1,4 @@
-#include "items.h"
+#include "actors.h"
 /* Inventory-chain insertion and merge recovered from MAJIK.EXE. */
 
 enum inventory_insert_rule {

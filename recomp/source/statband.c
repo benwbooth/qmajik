@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Classify a creature's intelligence shortfall against its quarry. */
 
 /* Partial view of the 28-byte creature stats block (recomp/NAMING.md),

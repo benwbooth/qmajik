@@ -1,4 +1,4 @@
-#include "items.h"
+#include "actors.h"
 /* Creature equipment and innate effects recovered from MAJIK.EXE. */
 
 enum creature_extra_rule {

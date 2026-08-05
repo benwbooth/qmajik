@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Visible-quarry map blink wrapper recovered from MAJIK.EXE. */
 
 /* Creature-record view of the quarry: its square, state and glyph. */

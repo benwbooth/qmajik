@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Fixed-width text padding and the shared far-buffer allocator. */
 
 #ifndef QMAJIK_PARLEY_BUFFER_STATE_DEFINED

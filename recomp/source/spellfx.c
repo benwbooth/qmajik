@@ -1,5 +1,6 @@
 #include "gstate.h"
 #include "effects.h"
+#include "legacyio.h"
 /* Definition-driven spell effect and feedback recovered from MAJIK.EXE. */
 
 enum spell_effect_rule {
@@ -26,7 +27,6 @@ extern int pace_after_effects();
 extern void far *prepend_effect_record();
 extern int create_event_record();
 extern char far *describe_related_owner();
-extern int sprintf();
 
 #ifndef QMAJIK_NATIVE_DATA_STAT
 char spell_message_buffer[157];

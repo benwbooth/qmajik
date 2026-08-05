@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "legacyio.h"
 /* Full-moon creature transformation recovered from MAJIK.EXE. */
 
 /* Partial view of the 28-byte creature stats block (recomp/NAMING.md). */
@@ -56,7 +57,6 @@ extern int random_below(int limit);
 extern long find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
 extern char far *describe_related_owner();
-extern int sprintf();
 extern int write_message_line();
 extern void prepend_effect_record();
 extern void set_record_state();

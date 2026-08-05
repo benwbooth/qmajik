@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "legacyio.h"
 /* Special map-object activation recovered from MAJIK.EXE. */
 
 /* An eleven-byte item kind entry (catalog 7); only its address is
@@ -66,6 +67,9 @@ struct special_shared_state {
 #define special_shared (*(struct special_shared_state far *)QMAJIK_GAME_DATA_BASE)
 typedef struct special_object far *special_object_pointer;
 typedef special_object_pointer far *special_object_table;
+extern unsigned char floor_list_table;
+extern unsigned char item_definition_data;
+extern char far shared_message_buffer[];
 #define special_object_lists \
     (*(special_object_table *)&floor_list_table)
 /* Per-class kind-entry tables inside the item factory data; the
@@ -89,7 +93,6 @@ extern void cure_poison(struct special_actor far *actor,
 extern void execute_cell_position_callbacks(
     int row, int column, struct generated_effect far *effect);
 extern char far *format_item_display_name();
-extern int sprintf();
 #define special_message_buffer shared_message_buffer
 
 static char insufficient_message[] = "Woweee!";

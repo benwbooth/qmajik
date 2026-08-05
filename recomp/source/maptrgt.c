@@ -6,6 +6,8 @@
 #define display_setup                                             \
     (*(qmajik_display_runtime far *)                               \
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
+/* Linker anchor for the byte-addressed display-runtime block. */
+extern unsigned char video_class;
 extern void detach_party_for_transit(void);
 
 static char choose_target_message[] = "teleport group to where?";

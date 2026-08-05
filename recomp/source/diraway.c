@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Choose a walkable direction away from a target (MAJIK+0x4BE1). */
 
 /* Creature record view; only its square matters here. */

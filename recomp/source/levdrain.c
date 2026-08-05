@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "legacyio.h"
 /* Experience-level draining and player-stat loss recovered from MAJIK.EXE. */
 
 enum level_drain_rule {
@@ -91,7 +92,6 @@ extern char far shared_message_buffer[];
 
 extern int play_sound_effect();
 extern char far *describe_related_owner();
-extern int sprintf();
 extern int write_message_line();
 extern int resolve_actor_attack(struct drain_actor far *actor,
                                 struct drain_actor far *target);

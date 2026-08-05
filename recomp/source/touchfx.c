@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Touch-effect record construction recovered from MAJIK.EXE. */
 
 /*

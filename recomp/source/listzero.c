@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Clear the three per-square record-list lookup tables. */
 
 #ifdef QMAJIK_NATIVE_DATA_CELL

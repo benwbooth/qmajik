@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Creature noticing-the-hero check recovered from MAJIK.EXE (MAJIK+0x4C8B). */
 
 enum actor_awareness_data_offset {

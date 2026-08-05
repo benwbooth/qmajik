@@ -1,5 +1,6 @@
 #include "qconst.h"
 #include "gstate.h"
+#include "legacyio.h"
 /* Original item, effect, projectile, and line-movement translation unit. */
 
 #define QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
@@ -16,7 +17,6 @@ extern char far shared_message_buffer[];
 extern int write_message_line();
 extern int strcpy();
 extern int strcat();
-extern int sprintf();
 extern int play_sound_effect();
 extern void far *find_record_by_kind();
 extern int random_below();

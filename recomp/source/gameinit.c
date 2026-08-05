@@ -160,7 +160,11 @@ long gameinit_hero;               /* 0x406B3 */
    head; brings up graphics and the title; then builds level 75 and
    spins the game loop -- events due this tick, the phase turns, the
    calendar. */
+#ifdef __clang__
+int main(void)
+#else
 void main(void)
+#endif
 {
     int update_result;
     register int row;

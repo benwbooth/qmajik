@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Blocking key reader recovered from MAJIK.EXE (READ_KEY, MAJIK+0x072E4). */
 
 extern unsigned bioskey(int command);

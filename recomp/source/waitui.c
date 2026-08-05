@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Modal wait loop recovered from MAJIK.EXE. */
 
 extern void cleardevice(void);

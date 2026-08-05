@@ -1,3 +1,4 @@
+#include "actors.h"
 /* Actor jump command. Recovered from MAJIK.EXE. */
 
 enum jump_command_data_layout {

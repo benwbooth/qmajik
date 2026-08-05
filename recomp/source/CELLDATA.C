@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Per-square record-list anchors recovered from MAJIK.EXE. */
 /* The four serialized bytes preserve the historical data prefix. */
 typedef struct cell_list_data_layout cell_list_data_layout;

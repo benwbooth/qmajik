@@ -4,6 +4,7 @@
 
 extern unsigned char floor_list_table;
 extern unsigned char master_variant_table_end;
+extern char far shared_message_buffer[];
 #define effect_actor_groups \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
 #define effect_definitions \

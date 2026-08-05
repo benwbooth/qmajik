@@ -1,3 +1,4 @@
+#include "qconst.h"
 #include "records.h"
 /* Three-record curse-effect construction recovered from MAJIK.EXE. */
 

@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Stat-scaled item flight recovered from MAJIK.EXE. */
 
 /*

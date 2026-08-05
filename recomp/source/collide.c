@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Blast knock-back of a lying item recovered from MAJIK.EXE. */
 
 /*

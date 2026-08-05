@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "legacyio.h"
 #include "effects.h"
 /* Focused-actor lingering-status message recovered from MAJIK.EXE. */
 
@@ -8,7 +9,6 @@ enum lingering_status_rule {
 };
 extern unsigned char master_variant_table[];
 extern int random_below();
-extern int sprintf();
 extern int write_message_line();
 extern int update_actor_rest();
 

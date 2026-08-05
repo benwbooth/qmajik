@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* PC-speaker sound-effect dispatcher recovered from MAJIK.EXE. */
 
 enum sound_sequence_rule {

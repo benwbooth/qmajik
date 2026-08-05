@@ -24,6 +24,9 @@ enum help_screen_layout {
 #include "majik.h"
 #endif
 
+/* Linker anchor for the byte-addressed display-runtime block. */
+extern unsigned char video_class;
+
 /* Presentation-context metrics (recomp/NAMING-catalog.md section 12). */
 #define help_step_down \
     (*(int far *)((unsigned char far *)&video_class + \

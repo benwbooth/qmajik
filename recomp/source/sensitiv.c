@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "legacyio.h"
 /* Sensitivity-effect creation recovered from MAJIK.EXE. */
 
 /* The applying item effect; its kind indexes the master variant table
@@ -25,7 +26,6 @@ struct source_item {
 extern unsigned char master_variant_table[];
 extern void far *prepend_effect_record();
 extern int create_event_record();
-extern int sprintf();
 extern int write_message_line();
 
 #ifndef QMAJIK_NATIVE_DATA_STAT

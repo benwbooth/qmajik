@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Title/information screen recovered from MAJIK.EXE. */
 
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT

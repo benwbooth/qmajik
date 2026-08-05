@@ -1,3 +1,4 @@
+#include "qconst.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x05E06 (0C2D:1C36).
  *
@@ -78,6 +79,8 @@ enum input_game_data_offset {
 #define second_cursor_delay \
     (*(int far *)((unsigned char far *)&video_class - INPUT_SECOND_CURSOR_DELAY_BACK_OFFSET))
 
+/* Linker anchor for the byte-addressed display-runtime block. */
+extern unsigned char video_class;
 extern int random_below(int limit);
 extern int pace_after_effects();     /* the creature's pace/speed */
 extern int write_message_line(char far *message);

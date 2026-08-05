@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Obstacle-aware line-of-sight walk recovered from MAJIK.EXE (CAN_SEE, MAJIK+0x52F8). */
 
 extern int __abs__(int operand);

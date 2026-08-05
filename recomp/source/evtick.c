@@ -110,6 +110,10 @@ extern char far *map_actor_heads;
 #define creatures (*(char far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
 /* The game clock (turn counter) at DGROUP+0x11e (flat 0x4_068E). */
 #define game_clock (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GAME_CLOCK_OFFSET))
+/* spawn.c supplies this alias in the historical aggregate. */
+#ifndef dungeon_level
+#define dungeon_level shared_game_state.dungeon_level
+#endif
 
 extern int random_below(int limit);
 extern void play_sound_effect(qmajik_sound_effect amount);

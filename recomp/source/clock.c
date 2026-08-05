@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "legacyio.h"
 /* Calendar-clock cascade recovered from MAJIK.EXE. */
 
 #ifndef QMAJIK_CLOCK_DECLARATIONS
@@ -33,7 +34,6 @@ extern int put_matching_actors_to_sleep(void);
     (*(qmajik_game_state_record near *)QMAJIK_GAME_DATA_BASE)
 extern char far shared_message_buffer[];
 #define tell_time_buffer shared_message_buffer
-extern int sprintf(char far *destination, char far *format, ...);
 extern void play_sound_effect(qmajik_sound_effect effect);
 
 #endif

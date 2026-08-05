@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Unlink a complete run of fastened items from its containing list. */
 
 /* Item record view (recomp/NAMING.md item family): the walk keys on the

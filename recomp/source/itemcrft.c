@@ -15,6 +15,7 @@ enum gem_weaving_rule {
 extern unsigned char master_variant_table_end;
 extern unsigned char item_definition_data;
 extern unsigned char far menu_display_data;
+extern char far shared_message_buffer[];
 #define craft_definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #define craft_gem_variants ((char far *)(&item_definition_data + 12816U))

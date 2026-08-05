@@ -416,7 +416,8 @@ extern int position_in_bounds();
 extern int cell_accepts_object();
 extern void place_cell_payload();
 extern int record_is_in_view();
-extern int adjust_scrolling_view();
+extern int adjust_scrolling_view(int row, int column, int direction, int mode,
+                                 unsigned char glyph);
 extern int refresh_actor_view_edges();
 
 #include "relact.c"

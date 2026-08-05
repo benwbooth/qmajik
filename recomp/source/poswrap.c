@@ -17,6 +17,15 @@ extern qmajik_action_definition master_variant_table[];
 extern int apply_bounded_area();
 extern int spread_map_effect();
 
+/* A far source pointer occupies two argument words in Turbo C.  These
+   wrappers deliberately pass those words separately; cast away the host
+   compiler's knowledge of the K&R definition when analyzing an aggregate. */
+#ifdef __clang__
+#define call_spread_map_effect ((int (*)())spread_map_effect)
+#else
+#define call_spread_map_effect spread_map_effect
+#endif
+
 /* Spread the effect around the item's square with radius amount over
    the variant's divisor, plus one. */
 int apply_effect_at_compact_position(qmajik_item far *position,
@@ -38,8 +47,8 @@ int apply_effect_at_compact_position(qmajik_item far *position,
 int apply_pair_at_actor_position(qmajik_actor far *actor,
                                  int record_offset, int record_segment)
 {
-    spread_map_effect(record_offset, record_segment,
-                      actor->row, actor->column);
+    call_spread_map_effect(record_offset, record_segment,
+                           actor->row, actor->column);
     return 1;
 }
 
@@ -63,7 +72,7 @@ int apply_effect_at_actor_position(qmajik_actor far *actor,
 int apply_pair_at_compact_position(qmajik_item far *position,
                                    int record_offset, int record_segment)
 {
-    spread_map_effect(record_offset, record_segment,
-                      position->row, position->column);
+    call_spread_map_effect(record_offset, record_segment,
+                           position->row, position->column);
     return 0;
 }

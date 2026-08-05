@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Actor advancement and randomized stat growth recovered from MAJIK.EXE. */
 
 enum advancement_rule {

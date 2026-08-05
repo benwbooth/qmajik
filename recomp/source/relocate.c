@@ -68,6 +68,8 @@ typedef struct qmajik_display_cell relocate_row[QMAJIK_MAP_COLUMNS];
 #define relocate_cell_height \
     (*(int far *)((unsigned char far *)&video_class + 50U))
 
+/* Linker anchor for the byte-addressed display-runtime block. */
+extern unsigned char video_class;
 extern void far *find_record_by_kind(void far *records, int kind);
 extern int read_key_code(void);
 extern void pick_map_target(struct relocate_actor far *actor,

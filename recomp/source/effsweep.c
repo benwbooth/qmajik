@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Related-record selection and application recovered from MAJIK.EXE. */
 
 /* Full creature-record view (recomp/NAMING.md).  The effect-chain

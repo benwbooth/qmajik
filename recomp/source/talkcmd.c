@@ -1,5 +1,6 @@
 #include "items.h"
 #include "gstate.h"
+#include "legacyio.h"
 /* Monster parley command. Recovered from MAJIK.EXE. */
 /* 'h' parley command (talk to a monster) recovered from MAJIK.EXE. */
 
@@ -272,7 +273,6 @@ extern int copy_visible_terrain(int window);
 extern int clear_screen_rows(int window);
 extern int redraw_screen_rows(int window);
 extern int moveto(int x, int y);
-extern int sprintf();
 extern int draw_game_text(int color, char far *message);
 extern int show_splash_art(int color);
 extern unsigned int read_key_code(void);

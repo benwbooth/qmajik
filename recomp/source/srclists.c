@@ -24,6 +24,17 @@ extern int gather_square_records();
 extern void place_cell_payload();
 extern int place_near_actor();
 
+/* The historical calls pass far pointers as the offset/segment words used by
+   the K&R callees.  A host pointer is one argument, so hide the included
+   definitions' parameter counts only during editor analysis. */
+#ifdef __clang__
+#define call_gather_square_records ((int (*)())gather_square_records)
+#define call_place_near_actor ((int (*)())place_near_actor)
+#else
+#define call_gather_square_records gather_square_records
+#define call_place_near_actor place_near_actor
+#endif
+
 /* Empty the collected party slots into the transit lists: each record
    is unlinked from the live-creature chain, detached from its square,
    pushed onto second_source_head, and its holder records are drained
@@ -43,7 +54,7 @@ int detach_party_for_transit(void)
         unlink_node_from(&creature_chain_head, record);
         detach_actor_from_cell(record);
         prepend_node(&second_source_head, record);
-        gather_square_records(&holders_head, &first_source_head, record);
+        call_gather_square_records(&holders_head, &first_source_head, record);
         record = source_records[index++];
     }
     return 0;
@@ -65,7 +76,7 @@ int replant_party(int row, int column)
     goto append_record;
 
 link_record:
-    place_near_actor(source_records[0], record);
+    call_place_near_actor(source_records[0], record);
 
 append_record:
     prepend_node(&creature_chain_head, record);

@@ -39,8 +39,10 @@ Hard rules for every edit
    semantic names to every byte.
 7. After every coherent batch, rebuild every affected umbrella with
    `tools/verify_exact.sh`; periodically run the complete nineteen-unit
-   gate. A batch is accepted only when the rebuilt executable remains
-   byte-identical to the original.
+   gate. Run `tools/verify_source_syntax.sh` to parse every recovered C
+   fragment independently with the editor's C89 compatibility settings.
+   A batch is accepted only when both checks pass and the rebuilt executable
+   remains byte-identical to the original.
 8. **Source filenames are semantic and DOS 8.3-compatible.** Keep the
    basename at eight characters or fewer because the Turbo C round-trip
    rejects longer source names. Preserve recovered segment addresses in

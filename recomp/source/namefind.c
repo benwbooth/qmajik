@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* First-letter lookup in the name-template table. */
 
 extern char far * far command_text[];

@@ -1,4 +1,5 @@
 #include "gstate.h"
+#include "legacyio.h"
 /* Tamed-follower pursuit and standoff-keeping recovered from MAJIK.EXE. */
 
 extern int __abs__(int operand);
@@ -62,7 +63,6 @@ extern void release_strayed_follower(struct chase_actor far *actor,
 extern long find_visible_actor(int first_row, int first_column,
                                int second_row, int second_column);
 extern char far *describe_related_owner(struct chase_actor far *actor);
-extern int sprintf();
 extern int refresh_actor_view_edges();
 extern int direction_from_delta(int row_difference,
                                 int column_difference);

@@ -1,5 +1,6 @@
 #include "gstate.h"
 #include "effects.h"
+#include "legacyio.h"
 /* Temperament-gated creature detection and quarry linking recovered from MAJIK.EXE. */
 
 #define shared_actor_state shared_game_state
@@ -10,7 +11,6 @@ extern unsigned char master_variant_table_end;
     ((qmajik_action_definition far *) \
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 extern char far *describe_related_owner();
-extern int sprintf();
 extern int write_message_line();
 extern int position_is_in_view(int row, int column);
 extern int place_map_glyph(unsigned char glyph, int row, int column);

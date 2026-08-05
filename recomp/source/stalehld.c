@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Remove holders whose referenced records have been released. */
 
 /* Held plain record: the header flags word 0x80 marks it freed. */

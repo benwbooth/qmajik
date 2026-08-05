@@ -1,3 +1,4 @@
+#include "qconst.h"
 /* Parley coin-change construction recovered from MAJIK.EXE. */
 
 /* Effect record view; the magnitude holds the coin count. */
