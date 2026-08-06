@@ -8,16 +8,6 @@ enum menu_list_layout {
     MENU_LIST_LAST_KEY_STATE_OFFSET = 96
 };
 
-enum menu_list_text_offset {
-    MENU_LIST_OPEN_TEXT_OFFSET = 5085,
-    MENU_LIST_PROMPT_TEXT_OFFSET = 5086,
-    MENU_LIST_SEPARATOR_TEXT_OFFSET = 5088,
-    MENU_LIST_CLOSE_TEXT_OFFSET = 5092,
-    MENU_LIST_ENTRY_FORMAT_OFFSET = 5101,
-    MENU_LIST_MORE_TEXT_OFFSET = 5104,
-    MENU_LIST_PAGE_CLOSE_TEXT_OFFSET = 5134
-};
-
 enum menu_list_rule {
     MENU_LIST_PAGE_ENTRIES = 14,
     MENU_LIST_PAGING_THRESHOLD = 15,
@@ -59,21 +49,6 @@ extern char far shared_message_buffer[];
                             MENU_LIST_LAST_KEY_STATE_OFFSET))
 
 
-#define menu_list_open \
-    ((char near *)&menu_display_data + MENU_LIST_OPEN_TEXT_OFFSET)
-#define menu_list_separator \
-    ((char near *)&menu_display_data + MENU_LIST_SEPARATOR_TEXT_OFFSET)
-#define menu_list_close \
-    ((char near *)&menu_display_data + MENU_LIST_CLOSE_TEXT_OFFSET)
-#define menu_list_page_close \
-    ((char near *)&menu_display_data + MENU_LIST_PAGE_CLOSE_TEXT_OFFSET)
-#define menu_list_more \
-    ((char near *)&menu_display_data + MENU_LIST_MORE_TEXT_OFFSET)
-#define menu_list_prompt \
-    ((char near *)&menu_display_data + MENU_LIST_PROMPT_TEXT_OFFSET)
-#define menu_list_entry_format \
-    ((char near *)&menu_display_data + MENU_LIST_ENTRY_FORMAT_OFFSET)
-
 /* Show the "[a - x]" prompt for the current menu list and read the pick.
    '?' opens the full page view (fourteen entries a page, SPACE and '-'
    turn pages, entries clipped to fifty-six characters); the key echoes
@@ -99,12 +74,12 @@ void far *select_menu_list_record(char far *prompt,
     full_page_opened = 0;
     if (open_full_page_immediately == 0) {
         strcpy(menu_list_buffer, prompt);
-        strcat(menu_list_buffer, menu_list_open);
+        strcat(menu_list_buffer, menu_display_data.menu_list_open_text);
         strcat(menu_list_buffer, menu_list_names[0]);
-        strcat(menu_list_buffer, menu_list_separator);
+        strcat(menu_list_buffer, menu_display_data.menu_list_separator_text);
         strcat(menu_list_buffer,
                     menu_list_names[menu_list_count - 1]);
-        strcat(menu_list_buffer, menu_list_close);
+        strcat(menu_list_buffer, menu_display_data.menu_list_close_text);
         write_message_line(menu_list_buffer);
         key = (unsigned char)read_key_code();
         menu_list_last_key = key;
@@ -138,7 +113,7 @@ void far *select_menu_list_record(char far *prompt,
                  MENU_LIST_LINE_TOP_PADDING) * line++ +
                     menu_list_screen.cell_height);
             sprintf(menu_list_buffer,
-                             menu_list_entry_format,
+                             menu_display_data.menu_list_entry_format,
                              &menu_list_entries[index].text[0]);
             text_width = strlen(menu_list_buffer);
             draw_game_text(menu_list_screen.text_colour,
@@ -146,7 +121,7 @@ void far *select_menu_list_record(char far *prompt,
             if (menu_list_entries[index].target.record == 0)
                 break;
             sprintf(
-                menu_list_buffer, menu_list_entry_format,
+                menu_list_buffer, menu_display_data.menu_list_entry_format,
                 format_item_display_name(
                     menu_list_entries[index].target.record));
             text_width += strlen(menu_list_buffer);
@@ -160,13 +135,15 @@ void far *select_menu_list_record(char far *prompt,
         }
 
         strcpy(menu_list_buffer, prompt);
-        strcat(menu_list_buffer, menu_list_prompt);
+        /* The full-page form omits the leading space from " [". */
+        strcat(menu_list_buffer,
+               menu_display_data.menu_list_open_text + 1);
         strcat(menu_list_buffer, menu_list_names[first_index]);
-        strcat(menu_list_buffer, menu_list_separator);
+        strcat(menu_list_buffer, menu_display_data.menu_list_separator_text);
         strcat(menu_list_buffer, menu_list_names[last_index]);
         if (menu_list_count > MENU_LIST_PAGING_THRESHOLD)
-            strcat(menu_list_buffer, menu_list_more);
-        strcat(menu_list_buffer, menu_list_page_close);
+            strcat(menu_list_buffer, menu_display_data.menu_list_more_text);
+        strcat(menu_list_buffer, menu_display_data.menu_list_page_close_text);
         write_message_line(menu_list_buffer);
         key = (unsigned char)read_and_echo_key();
         menu_list_last_key = key;
@@ -218,13 +195,6 @@ void far *select_menu_list_record(char far *prompt,
     return selected_record;
 }
 
-#undef menu_list_entry_format
-#undef menu_list_prompt
-#undef menu_list_more
-#undef menu_list_page_close
-#undef menu_list_close
-#undef menu_list_separator
-#undef menu_list_open
 #undef menu_list_entries
 #undef menu_list_names
 #undef menu_list_count
