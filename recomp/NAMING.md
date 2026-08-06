@@ -19,7 +19,7 @@ Hard rules for every edit
    `python3 tools/crlfize.py recomp/source/<file> ...` (idempotent).
 2. **Keep public names and linker manifests synchronized.** A public or
    extern symbol may be renamed only when every declaration, caller,
-   `recomp/source/*.json` entry, and `recomp/program.json` reference is
+   `recomp/manifests/*.json` entry, and `recomp/program.json` reference is
    updated in the same exact-build batch.
 3. **Grep before renaming.** Fragments are `#include`d into umbrella TUs,
    so identifiers can be shared across files. Before renaming anything,

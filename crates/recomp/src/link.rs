@@ -3,7 +3,7 @@
 use crate::census::{
     census_manifest, effective_source_compiler_flags, ProgramCensusManifest, ProgramCensusReport,
 };
-use crate::compiler::compile_turbo_c;
+use crate::compiler::{compile_turbo_c, object_path};
 use crate::extract_omf_library_module;
 use crate::object::{compare_public, parse_omf_object, ComparedFixup, OmfObject};
 use crate::omf_link::{normalize_link_object, opaque_code_gap, slice_code_public, FixupAlias};
@@ -1352,14 +1352,6 @@ fn merge_alias_plans(
             }
         }
     }
-}
-
-fn object_path(source: &Path) -> Result<PathBuf, String> {
-    let stem = source
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .ok_or_else(|| format!("source has no UTF-8 stem: {}", source.display()))?;
-    Ok(source.with_file_name(format!("{}.OBJ", stem.to_ascii_uppercase())))
 }
 
 fn is_dos_83_component(component: &str) -> bool {

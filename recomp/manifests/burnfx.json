@@ -1,0 +1,99 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20353,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 1390,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 105
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
+          "public_offset": 109,
+          "target_name": "_write_message_line"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 143,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 163,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 170,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 174,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 1412,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 188
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
+          "public_offset": 192,
+          "target_name": "_write_message_line"
+        },
+        {
+          "executable_value_le": 1432,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 202
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
+          "public_offset": 206,
+          "target_name": "_write_message_line"
+        },
+        {
+          "executable_value_le": 256383563,
+          "meaning": "linker-selected reference to _destroy_actor",
+          "mz_relocation": true,
+          "public_offset": 233,
+          "target_name": "_destroy_actor"
+        }
+      ],
+      "image_offset": 162545,
+      "public": "_apply_conditional_damage"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/burnfx.c"
+}

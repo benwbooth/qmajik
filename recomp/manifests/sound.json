@@ -1,0 +1,1119 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20884,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 24,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 12
+        },
+        {
+          "executable_value_le": 4721,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 38
+        },
+        {
+          "executable_value_le": 4763,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 40
+        },
+        {
+          "executable_value_le": 4896,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 42
+        },
+        {
+          "executable_value_le": 5000,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 44
+        },
+        {
+          "executable_value_le": 5064,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 46
+        },
+        {
+          "executable_value_le": 5148,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 48
+        },
+        {
+          "executable_value_le": 5194,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 50
+        },
+        {
+          "executable_value_le": 5238,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 52
+        },
+        {
+          "executable_value_le": 5282,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 54
+        },
+        {
+          "executable_value_le": 5377,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 56
+        },
+        {
+          "executable_value_le": 5428,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 58
+        },
+        {
+          "executable_value_le": 5600,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 60
+        },
+        {
+          "executable_value_le": 5623,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 62
+        },
+        {
+          "executable_value_le": 5675,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 64
+        },
+        {
+          "executable_value_le": 5717,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 66
+        },
+        {
+          "executable_value_le": 5768,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 68
+        },
+        {
+          "executable_value_le": 6011,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 70
+        },
+        {
+          "executable_value_le": 6116,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 72
+        },
+        {
+          "executable_value_le": 6202,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 74
+        },
+        {
+          "executable_value_le": 6286,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 76
+        },
+        {
+          "executable_value_le": 6549,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 78
+        },
+        {
+          "executable_value_le": 6602,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 80
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 95,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 115,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 135,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 147,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 165,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 185,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 205,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 228,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 243,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 263,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 283,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 309,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 336,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 352,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 367,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 396,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 411,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 431,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 451,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 472,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _start_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 488,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 498,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 526,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401886,
+          "meaning": "linker-selected reference to _play_two_tone",
+          "mz_relocation": true,
+          "public_offset": 547,
+          "target_name": "_play_alternating_tones"
+        },
+        {
+          "executable_value_le": 908401886,
+          "meaning": "linker-selected reference to _play_two_tone",
+          "mz_relocation": true,
+          "public_offset": 578,
+          "target_name": "_play_alternating_tones"
+        },
+        {
+          "executable_value_le": 908401886,
+          "meaning": "linker-selected reference to _play_two_tone",
+          "mz_relocation": true,
+          "public_offset": 618,
+          "target_name": "_play_alternating_tones"
+        },
+        {
+          "executable_value_le": 908401886,
+          "meaning": "linker-selected reference to _play_two_tone",
+          "mz_relocation": true,
+          "public_offset": 642,
+          "target_name": "_play_alternating_tones"
+        },
+        {
+          "executable_value_le": 908401832,
+          "meaning": "linker-selected reference to _play_frequency_sweep",
+          "mz_relocation": true,
+          "public_offset": 666,
+          "target_name": "_play_tone_sweep"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 686,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401832,
+          "meaning": "linker-selected reference to _play_frequency_sweep",
+          "mz_relocation": true,
+          "public_offset": 713,
+          "target_name": "_play_tone_sweep"
+        },
+        {
+          "executable_value_le": 908401832,
+          "meaning": "linker-selected reference to _play_frequency_sweep",
+          "mz_relocation": true,
+          "public_offset": 737,
+          "target_name": "_play_tone_sweep"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 760,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 780,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 800,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 812,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 822,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _start_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 838,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 848,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _stop_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 860,
+          "target_name": "_nosound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 869,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 879,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _start_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 895,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 905,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 932,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 947,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _start_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 962,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 972,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 28,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 985
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 999,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _start_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 1014,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 28,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1027
+        },
+        {
+          "executable_value_le": 908401886,
+          "meaning": "linker-selected reference to _play_two_tone",
+          "mz_relocation": true,
+          "public_offset": 1053,
+          "target_name": "_play_alternating_tones"
+        },
+        {
+          "executable_value_le": 908401886,
+          "meaning": "linker-selected reference to _play_two_tone",
+          "mz_relocation": true,
+          "public_offset": 1077,
+          "target_name": "_play_alternating_tones"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1100,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 1112,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1130,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 1142,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1160,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 1172,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1190,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 1202,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1224,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 1240,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1255,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 1273,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _start_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 1288,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 28,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 1301
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1320,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1347,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _raw_random",
+          "mz_relocation": true,
+          "public_offset": 1363,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1378,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401886,
+          "meaning": "linker-selected reference to _play_two_tone",
+          "mz_relocation": true,
+          "public_offset": 1412,
+          "target_name": "_play_alternating_tones"
+        },
+        {
+          "executable_value_le": 908401832,
+          "meaning": "linker-selected reference to _play_frequency_sweep",
+          "mz_relocation": true,
+          "public_offset": 1449,
+          "target_name": "_play_tone_sweep"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 1461,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401832,
+          "meaning": "linker-selected reference to _play_frequency_sweep",
+          "mz_relocation": true,
+          "public_offset": 1480,
+          "target_name": "_play_tone_sweep"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 1492,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401832,
+          "meaning": "linker-selected reference to _play_frequency_sweep",
+          "mz_relocation": true,
+          "public_offset": 1511,
+          "target_name": "_play_tone_sweep"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1531,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _stop_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 1539,
+          "target_name": "_nosound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 1548,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1563,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _stop_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 1571,
+          "target_name": "_nosound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 1580,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1595,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1621,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1644,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1664,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1684,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1704,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1071513615,
+          "meaning": "linker-selected reference to _sound_key_pressed",
+          "mz_relocation": true,
+          "public_offset": 1716,
+          "target_name": "_bioskey"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1741,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1761,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1781,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1071513615,
+          "meaning": "linker-selected reference to _sound_key_pressed",
+          "mz_relocation": true,
+          "public_offset": 1793,
+          "target_name": "_bioskey"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1818,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1838,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1858,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1885,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1905,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1937,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _stop_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 1945,
+          "target_name": "_nosound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 1954,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1972,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 1995,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2018,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2041,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1071513615,
+          "meaning": "linker-selected reference to _sound_key_pressed",
+          "mz_relocation": true,
+          "public_offset": 2053,
+          "target_name": "_bioskey"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2081,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _stop_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 2089,
+          "target_name": "_nosound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 2098,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2116,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2139,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2162,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2185,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1071513615,
+          "meaning": "linker-selected reference to _sound_key_pressed",
+          "mz_relocation": true,
+          "public_offset": 2197,
+          "target_name": "_bioskey"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2225,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _stop_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 2233,
+          "target_name": "_nosound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 2242,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2260,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2283,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2306,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1071513615,
+          "meaning": "linker-selected reference to _sound_key_pressed",
+          "mz_relocation": true,
+          "public_offset": 2318,
+          "target_name": "_bioskey"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2346,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _stop_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 2354,
+          "target_name": "_nosound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 2363,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2381,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2404,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2427,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1071513615,
+          "meaning": "linker-selected reference to _sound_key_pressed",
+          "mz_relocation": true,
+          "public_offset": 2439,
+          "target_name": "_bioskey"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2467,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _stop_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 2475,
+          "target_name": "_nosound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _sound_delay",
+          "mz_relocation": true,
+          "public_offset": 2484,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2502,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2525,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2548,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 908401766,
+          "meaning": "linker-selected reference to _play_random_noise",
+          "mz_relocation": true,
+          "public_offset": 2571,
+          "target_name": "_play_random_noise"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _stop_sound_tone",
+          "mz_relocation": true,
+          "public_offset": 2579,
+          "target_name": "_nosound"
+        }
+      ],
+      "image_offset": 226457,
+      "public": "_play_sound_effect"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/sound.c"
+}

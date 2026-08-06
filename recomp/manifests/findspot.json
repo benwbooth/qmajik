@@ -1,0 +1,80 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 17877,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 183835498,
+          "meaning": "linker-selected reference to _position_is_available",
+          "mz_relocation": true,
+          "public_offset": 27,
+          "target_name": "_cell_accepts_object"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 50,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 72,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 105,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 127,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 183835498,
+          "meaning": "linker-selected reference to _position_is_available",
+          "mz_relocation": true,
+          "public_offset": 162,
+          "target_name": "_cell_accepts_object"
+        },
+        {
+          "executable_value_le": 16866,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 204
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
+          "public_offset": 208,
+          "target_name": "_write_message_line"
+        }
+      ],
+      "image_offset": 64291,
+      "public": "_find_open_position"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/findspot.c"
+}

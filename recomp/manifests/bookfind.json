@@ -1,0 +1,60 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19361,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _item_definition_data",
+          "mz_relocation": true,
+          "public_offset": 54,
+          "target_name": "_item_definition_data"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _item_definition_data",
+          "mz_relocation": false,
+          "public_offset": 61,
+          "target_name": "_item_definition_data"
+        },
+        {
+          "executable_value_le": 10384,
+          "meaning": "linker-selected reference to _item_definition_data",
+          "mz_relocation": false,
+          "public_offset": 92,
+          "target_name": "_item_definition_data"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _item_definition_data",
+          "mz_relocation": true,
+          "public_offset": 95,
+          "target_name": "_item_definition_data"
+        },
+        {
+          "executable_value_le": 310051019,
+          "meaning": "linker-selected reference to _add_text_list_entry",
+          "mz_relocation": true,
+          "public_offset": 124,
+          "target_name": "_add_text_list_entry"
+        }
+      ],
+      "image_offset": 94749,
+      "public": "_list_pack_spellbooks"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/bookfind.c"
+}

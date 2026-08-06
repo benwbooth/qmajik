@@ -1,0 +1,88 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20353,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": true,
+          "public_offset": 41,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 23,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": false,
+          "public_offset": 49,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": true,
+          "public_offset": 63,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 25,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": false,
+          "public_offset": 70,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": true,
+          "public_offset": 95,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 25,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": false,
+          "public_offset": 103,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": true,
+          "public_offset": 117,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 25,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": false,
+          "public_offset": 124,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 153638,
+          "meaning": "linker-selected reference to _apply_type_matched_effect",
+          "mz_relocation": false,
+          "public_offset": 147,
+          "target_name": "_apply_type_matched_effect"
+        }
+      ],
+      "image_offset": 154179,
+      "public": "_apply_effect_if_type_matches"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/typegate.c"
+}

@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE_ROOT = ROOT / "recomp" / "source"
+MANIFEST_ROOT = ROOT / "recomp" / "manifests"
 PROGRAM = ROOT / "recomp" / "program.json"
 ABI_MANIFEST = ROOT / "recomp" / "function-api-abi.json"
 
@@ -353,7 +354,7 @@ def definition_owners(definitions: dict[str, list[Definition]]) -> dict[str, str
         for entry in entries:
             manifest = entry.source.stem
             if manifest not in metadata_cache:
-                metadata_path = SOURCE_ROOT / f"{manifest}.json"
+                metadata_path = MANIFEST_ROOT / f"{manifest}.json"
                 function_offsets: dict[str, list[int]] = collections.defaultdict(list)
                 if metadata_path.exists():
                     data = json.loads(metadata_path.read_text())

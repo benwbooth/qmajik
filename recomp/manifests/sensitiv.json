@@ -1,0 +1,127 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": true,
+          "public_offset": 49,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 21,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": false,
+          "public_offset": 56,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 69018913,
+          "meaning": "linker-selected reference to _prepend_effect_record",
+          "mz_relocation": true,
+          "public_offset": 65,
+          "target_name": "_prepend_effect_record"
+        },
+        {
+          "executable_value_le": 69019358,
+          "meaning": "linker-selected reference to _create_event_record",
+          "mz_relocation": true,
+          "public_offset": 105,
+          "target_name": "_create_event_record"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 113,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 120,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 124,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": true,
+          "public_offset": 146,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 29,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": false,
+          "public_offset": 153,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 27,
+          "meaning": "linker-selected reference to _master_variant_table",
+          "mz_relocation": false,
+          "public_offset": 158,
+          "target_name": "_master_variant_table"
+        },
+        {
+          "executable_value_le": 1098,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 162
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 167
+        },
+        {
+          "executable_value_le": 1061814339,
+          "meaning": "linker-selected reference to _sprintf",
+          "mz_relocation": true,
+          "public_offset": 171,
+          "target_name": "_sprintf"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 180
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
+          "public_offset": 184,
+          "target_name": "_write_message_line"
+        }
+      ],
+      "image_offset": 145750,
+      "public": "_create_sensitivity"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/sensitiv.c"
+}

@@ -1,0 +1,215 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 122561396,
+          "meaning": "linker-selected reference to _path_start_is_valid",
+          "mz_relocation": true,
+          "public_offset": 36,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 888733701,
+          "meaning": "linker-selected reference to _path_actor_visibility",
+          "mz_relocation": true,
+          "public_offset": 103,
+          "target_name": "_effective_seeing"
+        },
+        {
+          "executable_value_le": 565386288,
+          "meaning": "linker-selected reference to _path_target_roll",
+          "mz_relocation": true,
+          "public_offset": 128,
+          "target_name": "_noticing_roll"
+        },
+        {
+          "executable_value_le": 4744,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 350
+        },
+        {
+          "executable_value_le": 4776,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 352
+        },
+        {
+          "executable_value_le": 4779,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 354
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 356
+        },
+        {
+          "executable_value_le": 4784,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 358
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 360
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 362
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 364
+        },
+        {
+          "executable_value_le": 4789,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 366
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 368
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 370
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 372
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 374
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 376
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 378
+        },
+        {
+          "executable_value_le": 4840,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 380
+        },
+        {
+          "executable_value_le": 4823,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 382
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 473
+        },
+        {
+          "executable_value_le": 16556,
+          "meaning": "linker-selected reference to _path_field_lists",
+          "mz_relocation": true,
+          "public_offset": 496,
+          "target_name": "_floor_list_table"
+        },
+        {
+          "executable_value_le": 18,
+          "meaning": "linker-selected reference to _path_field_lists",
+          "mz_relocation": false,
+          "public_offset": 503,
+          "target_name": "_floor_list_table"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_path_record",
+          "mz_relocation": true,
+          "public_offset": 525,
+          "target_name": "_find_record_by_kind"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 554
+        },
+        {
+          "executable_value_le": 16556,
+          "meaning": "linker-selected reference to _path_object_lists",
+          "mz_relocation": true,
+          "public_offset": 576,
+          "target_name": "_floor_list_table"
+        },
+        {
+          "executable_value_le": 10,
+          "meaning": "linker-selected reference to _path_object_lists",
+          "mz_relocation": false,
+          "public_offset": 583,
+          "target_name": "_floor_list_table"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_path_record",
+          "mz_relocation": true,
+          "public_offset": 614,
+          "target_name": "_find_record_by_kind"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_path_record",
+          "mz_relocation": true,
+          "public_offset": 641,
+          "target_name": "_find_record_by_kind"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 687
+        }
+      ],
+      "image_offset": 21240,
+      "public": "_can_see_coordinate"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/pathchk.c"
+}

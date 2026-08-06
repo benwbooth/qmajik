@@ -1,0 +1,100 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16556,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _list_grid",
+          "mz_relocation": true,
+          "public_offset": 167,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _list_grid",
+          "mz_relocation": false,
+          "public_offset": 174,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 18,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 198
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _list_grid",
+          "mz_relocation": true,
+          "public_offset": 239,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _list_grid",
+          "mz_relocation": false,
+          "public_offset": 246,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 18,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 270
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _list_grid",
+          "mz_relocation": true,
+          "public_offset": 303,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _list_grid",
+          "mz_relocation": false,
+          "public_offset": 310,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 863962983,
+          "meaning": "linker-selected reference to _release_chain_record",
+          "mz_relocation": true,
+          "public_offset": 364,
+          "target_name": "_free_record_chain"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _dirty_grid",
+          "mz_relocation": true,
+          "public_offset": 378,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _dirty_grid",
+          "mz_relocation": false,
+          "public_offset": 385,
+          "target_name": "_gameinit_data_prefix"
+        }
+      ],
+      "image_offset": 44884,
+      "public": "_remove_cell_link"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/cellrm.c"
+}

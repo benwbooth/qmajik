@@ -1,0 +1,235 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16543,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 31315,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": false,
+          "public_offset": 38,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 31315,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": false,
+          "public_offset": 52,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": true,
+          "public_offset": 71,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": false,
+          "public_offset": 78,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": true,
+          "public_offset": 115,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": false,
+          "public_offset": 121,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 31315,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": false,
+          "public_offset": 133,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": true,
+          "public_offset": 139,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": false,
+          "public_offset": 146,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": true,
+          "public_offset": 164,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": false,
+          "public_offset": 170,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 31315,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": false,
+          "public_offset": 179,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": true,
+          "public_offset": 185,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": false,
+          "public_offset": 192,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": true,
+          "public_offset": 217,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": false,
+          "public_offset": 224,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 38996,
+          "meaning": "linker-selected reference to _trap_position_is_valid",
+          "mz_relocation": false,
+          "public_offset": 250,
+          "target_name": "_trap_position_is_valid"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": true,
+          "public_offset": 275,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": false,
+          "public_offset": 282,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16556,
+          "meaning": "linker-selected reference to _trap_record_groups",
+          "mz_relocation": true,
+          "public_offset": 305,
+          "target_name": "_floor_list_table"
+        },
+        {
+          "executable_value_le": 18,
+          "meaning": "linker-selected reference to _trap_record_groups",
+          "mz_relocation": false,
+          "public_offset": 312,
+          "target_name": "_floor_list_table"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_trap_record",
+          "mz_relocation": true,
+          "public_offset": 324,
+          "target_name": "_find_record_by_kind"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _allocate_trap_record",
+          "mz_relocation": true,
+          "public_offset": 352,
+          "target_name": "_make_record"
+        },
+        {
+          "executable_value_le": 183828894,
+          "meaning": "linker-selected reference to _place_trap_record",
+          "mz_relocation": true,
+          "public_offset": 370,
+          "target_name": "_add_node_chain_to_cell"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": true,
+          "public_offset": 378,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": false,
+          "public_offset": 384,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": true,
+          "public_offset": 408,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": false,
+          "public_offset": 414,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": true,
+          "public_offset": 440,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _trap_world",
+          "mz_relocation": false,
+          "public_offset": 446,
+          "target_name": "_gameinit_data_prefix"
+        }
+      ],
+      "image_offset": 40095,
+      "public": "_darken_rooms"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/trapgen.c"
+}

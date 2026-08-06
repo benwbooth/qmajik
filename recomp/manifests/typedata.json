@@ -1,0 +1,1092 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 1285888485,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 1285888500,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 38
+        },
+        {
+          "executable_value_le": 1285888513,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 71
+        },
+        {
+          "executable_value_le": 1285888526,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 104
+        },
+        {
+          "executable_value_le": 1285888542,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 137
+        },
+        {
+          "executable_value_le": 1285888556,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 170
+        },
+        {
+          "executable_value_le": 1285888570,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 203
+        },
+        {
+          "executable_value_le": 1285888577,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 225
+        },
+        {
+          "executable_value_le": 1285888585,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 236
+        },
+        {
+          "executable_value_le": 1285888592,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 258
+        },
+        {
+          "executable_value_le": 1285888599,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 269
+        },
+        {
+          "executable_value_le": 1285888612,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 291
+        },
+        {
+          "executable_value_le": 1285888617,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 302
+        },
+        {
+          "executable_value_le": 1285888631,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 324
+        },
+        {
+          "executable_value_le": 1285888636,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 335
+        },
+        {
+          "executable_value_le": 1285888650,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 357
+        },
+        {
+          "executable_value_le": 1285888662,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 368
+        },
+        {
+          "executable_value_le": 1285888677,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 390
+        },
+        {
+          "executable_value_le": 1285888685,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 401
+        },
+        {
+          "executable_value_le": 1285888702,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 434
+        },
+        {
+          "executable_value_le": 1285888717,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 467
+        },
+        {
+          "executable_value_le": 1285888731,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 500
+        },
+        {
+          "executable_value_le": 1285888743,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 533
+        },
+        {
+          "executable_value_le": 1285888759,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 566
+        },
+        {
+          "executable_value_le": 1285888776,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 599
+        },
+        {
+          "executable_value_le": 1285888785,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 632
+        },
+        {
+          "executable_value_le": 1285888792,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 665
+        },
+        {
+          "executable_value_le": 1285888800,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 687
+        },
+        {
+          "executable_value_le": 1285888807,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 698
+        },
+        {
+          "executable_value_le": 1285888817,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 720
+        },
+        {
+          "executable_value_le": 1285888826,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 731
+        },
+        {
+          "executable_value_le": 1285888842,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 753
+        },
+        {
+          "executable_value_le": 1285888849,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 764
+        },
+        {
+          "executable_value_le": 1285888861,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 786
+        },
+        {
+          "executable_value_le": 1285888871,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 797
+        },
+        {
+          "executable_value_le": 1285888885,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 819
+        },
+        {
+          "executable_value_le": 1285888893,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 830
+        },
+        {
+          "executable_value_le": 1285888908,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 863
+        },
+        {
+          "executable_value_le": 1285888921,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 896
+        },
+        {
+          "executable_value_le": 1285888932,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 929
+        },
+        {
+          "executable_value_le": 1285888948,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 962
+        },
+        {
+          "executable_value_le": 1285888956,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 984
+        },
+        {
+          "executable_value_le": 1285888965,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 995
+        },
+        {
+          "executable_value_le": 1285888980,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1017
+        },
+        {
+          "executable_value_le": 1285888997,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1028
+        },
+        {
+          "executable_value_le": 1285889003,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1050
+        },
+        {
+          "executable_value_le": 1285889011,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1061
+        },
+        {
+          "executable_value_le": 1285889024,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1094
+        },
+        {
+          "executable_value_le": 1285889036,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1127
+        },
+        {
+          "executable_value_le": 1285889048,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1160
+        },
+        {
+          "executable_value_le": 1285889061,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1193
+        },
+        {
+          "executable_value_le": 1285889074,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1226
+        },
+        {
+          "executable_value_le": 1285889080,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1259
+        },
+        {
+          "executable_value_le": 1285889091,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1292
+        },
+        {
+          "executable_value_le": 1285889101,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1314
+        },
+        {
+          "executable_value_le": 1285889111,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1325
+        },
+        {
+          "executable_value_le": 1285889135,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1347
+        },
+        {
+          "executable_value_le": 1285889144,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1358
+        },
+        {
+          "executable_value_le": 1285889167,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1380
+        },
+        {
+          "executable_value_le": 1285889171,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1391
+        },
+        {
+          "executable_value_le": 1285889183,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1424
+        },
+        {
+          "executable_value_le": 1285889191,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1457
+        },
+        {
+          "executable_value_le": 1285889201,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1490
+        },
+        {
+          "executable_value_le": 1285889217,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1512
+        },
+        {
+          "executable_value_le": 1285889226,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1523
+        },
+        {
+          "executable_value_le": 1285889235,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1545
+        },
+        {
+          "executable_value_le": 1285889244,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1556
+        },
+        {
+          "executable_value_le": 1285889250,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1589
+        },
+        {
+          "executable_value_le": 1285889257,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1622
+        },
+        {
+          "executable_value_le": 1285889263,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1655
+        },
+        {
+          "executable_value_le": 1285889271,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1688
+        },
+        {
+          "executable_value_le": 1285889279,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1721
+        },
+        {
+          "executable_value_le": 1285889288,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1754
+        },
+        {
+          "executable_value_le": 1285889302,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1787
+        },
+        {
+          "executable_value_le": 1285889317,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1820
+        },
+        {
+          "executable_value_le": 1285889331,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1853
+        },
+        {
+          "executable_value_le": 1285889345,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1886
+        },
+        {
+          "executable_value_le": 1285889364,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1919
+        },
+        {
+          "executable_value_le": 1285889372,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1941
+        },
+        {
+          "executable_value_le": 1285889377,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1952
+        },
+        {
+          "executable_value_le": 1285889385,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1974
+        },
+        {
+          "executable_value_le": 1285889390,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1985
+        },
+        {
+          "executable_value_le": 1285889402,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2018
+        },
+        {
+          "executable_value_le": 1285889417,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2051
+        },
+        {
+          "executable_value_le": 1285889432,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2084
+        },
+        {
+          "executable_value_le": 1285889452,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2117
+        },
+        {
+          "executable_value_le": 1285889467,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2150
+        },
+        {
+          "executable_value_le": 1285889481,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2172
+        },
+        {
+          "executable_value_le": 1285889491,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2183
+        },
+        {
+          "executable_value_le": 1285889506,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2205
+        },
+        {
+          "executable_value_le": 1285889528,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2216
+        },
+        {
+          "executable_value_le": 1285889547,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2249
+        },
+        {
+          "executable_value_le": 1285889566,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2282
+        },
+        {
+          "executable_value_le": 1285889581,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2315
+        },
+        {
+          "executable_value_le": 1285889101,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2337
+        },
+        {
+          "executable_value_le": 1285889596,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2348
+        },
+        {
+          "executable_value_le": 1285889602,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2370
+        },
+        {
+          "executable_value_le": 1285889609,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2381
+        },
+        {
+          "executable_value_le": 1285889622,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2414
+        },
+        {
+          "executable_value_le": 1285889634,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2447
+        },
+        {
+          "executable_value_le": 1285889646,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2480
+        },
+        {
+          "executable_value_le": 1285889657,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2513
+        },
+        {
+          "executable_value_le": 1285889670,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2535
+        },
+        {
+          "executable_value_le": 1285889686,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2546
+        },
+        {
+          "executable_value_le": 1285889705,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2579
+        },
+        {
+          "executable_value_le": 1285889719,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2612
+        },
+        {
+          "executable_value_le": 1285889729,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2645
+        },
+        {
+          "executable_value_le": 1285889745,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2678
+        },
+        {
+          "executable_value_le": 1285889756,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2711
+        },
+        {
+          "executable_value_le": 1285889772,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2744
+        },
+        {
+          "executable_value_le": 1285889788,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2777
+        },
+        {
+          "executable_value_le": 1285889798,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2810
+        },
+        {
+          "executable_value_le": 1285889803,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2832
+        },
+        {
+          "executable_value_le": 1285889812,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2843
+        },
+        {
+          "executable_value_le": 1285889826,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2876
+        },
+        {
+          "executable_value_le": 1285889836,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2898
+        },
+        {
+          "executable_value_le": 1285889844,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2909
+        },
+        {
+          "executable_value_le": 1285889860,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2942
+        },
+        {
+          "executable_value_le": 1285889867,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2975
+        },
+        {
+          "executable_value_le": 1285889872,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3008
+        },
+        {
+          "executable_value_le": 1285889877,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3041
+        },
+        {
+          "executable_value_le": 1285889883,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3074
+        },
+        {
+          "executable_value_le": 1285889889,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3107
+        },
+        {
+          "executable_value_le": 1285889895,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3140
+        },
+        {
+          "executable_value_le": 1285889904,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3173
+        },
+        {
+          "executable_value_le": 1285889920,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3206
+        },
+        {
+          "executable_value_le": 1285889935,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3239
+        },
+        {
+          "executable_value_le": 1285889944,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3272
+        },
+        {
+          "executable_value_le": 1285889957,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3294
+        },
+        {
+          "executable_value_le": 1285889972,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3305
+        },
+        {
+          "executable_value_le": 1285889985,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3327
+        },
+        {
+          "executable_value_le": 1285890000,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3338
+        },
+        {
+          "executable_value_le": 1285890018,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3360
+        },
+        {
+          "executable_value_le": 1285890038,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3371
+        },
+        {
+          "executable_value_le": 1285890051,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3393
+        },
+        {
+          "executable_value_le": 1285890062,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3404
+        },
+        {
+          "executable_value_le": 1285890076,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3426
+        },
+        {
+          "executable_value_le": 1285890082,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3437
+        },
+        {
+          "executable_value_le": 1285890093,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3470
+        },
+        {
+          "executable_value_le": 1285890100,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3492
+        },
+        {
+          "executable_value_le": 1285890105,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3503
+        },
+        {
+          "executable_value_le": 1285890115,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3525
+        },
+        {
+          "executable_value_le": 1285890122,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3536
+        },
+        {
+          "executable_value_le": 1285890133,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3558
+        },
+        {
+          "executable_value_le": 1285890140,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3569
+        },
+        {
+          "executable_value_le": 1285890154,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3591
+        },
+        {
+          "executable_value_le": 1285890166,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3602
+        },
+        {
+          "executable_value_le": 1285890174,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3624
+        },
+        {
+          "executable_value_le": 1285890179,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3635
+        },
+        {
+          "executable_value_le": 1285890193,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3657
+        },
+        {
+          "executable_value_le": 1285890200,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3668
+        },
+        {
+          "executable_value_le": 1285890210,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3690
+        },
+        {
+          "executable_value_le": 1285890215,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3701
+        },
+        {
+          "executable_value_le": 1285890225,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3723
+        },
+        {
+          "executable_value_le": 1285890230,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3734
+        },
+        {
+          "executable_value_le": 1285890240,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3756
+        },
+        {
+          "executable_value_le": 1285890245,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3767
+        },
+        {
+          "executable_value_le": 1285890257,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3789
+        },
+        {
+          "executable_value_le": 1285890264,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3800
+        },
+        {
+          "executable_value_le": 1285890275,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3822
+        },
+        {
+          "executable_value_le": 1285890282,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3833
+        },
+        {
+          "executable_value_le": 1285890297,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3855
+        },
+        {
+          "executable_value_le": 1285890305,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3866
+        },
+        {
+          "executable_value_le": 1285890316,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3888
+        },
+        {
+          "executable_value_le": 1285890322,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3899
+        },
+        {
+          "executable_value_le": 1285890332,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3921
+        },
+        {
+          "executable_value_le": 1285890337,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3932
+        },
+        {
+          "executable_value_le": 1285890349,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3965
+        },
+        {
+          "executable_value_le": 1285890365,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 3998
+        },
+        {
+          "executable_value_le": 1285890377,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 4031
+        },
+        {
+          "executable_value_le": 1285890388,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 4064
+        },
+        {
+          "executable_value_le": 1285890400,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 4097
+        },
+        {
+          "executable_value_le": 1285890411,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 4130
+        },
+        {
+          "executable_value_le": 1285890426,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 4163
+        },
+        {
+          "executable_value_le": 1285890440,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 4196
+        },
+        {
+          "executable_value_le": 1285890457,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 4218
+        },
+        {
+          "executable_value_le": 1285890476,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 4229
+        },
+        {
+          "executable_value_le": 1285890489,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 4251
+        }
+      ],
+      "image_offset": 313936,
+      "public": "_master_variant_table"
+    },
+    {
+      "expected_fixups": [],
+      "image_offset": 318193,
+      "public": "_master_variant_table_end"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/typedata.c"
+}

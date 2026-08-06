@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "source": "../source/heldrm.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_take_holder_of_record",
+      "image_offset": 214252,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": 20795, "mz_relocation": true, "meaning": "module data-segment base"},
+        {"public_offset": 60, "executable_value_le": 863964516, "mz_relocation": true, "target_name": "_unlink_node_from_tail_order", "meaning": "list unlink helper"}
+      ]
+    }
+  ]
+}

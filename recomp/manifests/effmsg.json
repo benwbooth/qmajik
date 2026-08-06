@@ -1,0 +1,150 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 86,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 93,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 98,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 69013800,
+          "meaning": "linker-selected reference to _can_see_coordinate",
+          "mz_relocation": true,
+          "public_offset": 101,
+          "target_name": "_can_see_coordinate"
+        },
+        {
+          "executable_value_le": 1143,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 125
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 130
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _strcpy",
+          "mz_relocation": true,
+          "public_offset": 134,
+          "target_name": "_strcpy"
+        },
+        {
+          "executable_value_le": 1162,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 154
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 159
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _strcpy",
+          "mz_relocation": true,
+          "public_offset": 163,
+          "target_name": "_strcpy"
+        },
+        {
+          "executable_value_le": 218170853,
+          "meaning": "linker-selected reference to _format_item_display_name",
+          "mz_relocation": true,
+          "public_offset": 177,
+          "target_name": "_format_item_display_name"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 187
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _strcat",
+          "mz_relocation": true,
+          "public_offset": 191,
+          "target_name": "_strcat"
+        },
+        {
+          "executable_value_le": 1184,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 200
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 205
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _strcat",
+          "mz_relocation": true,
+          "public_offset": 209,
+          "target_name": "_strcat"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 218
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
+          "public_offset": 222,
+          "target_name": "_write_message_line"
+        },
+        {
+          "executable_value_le": 69021162,
+          "meaning": "linker-selected reference to _run_leaving_handlers",
+          "mz_relocation": true,
+          "public_offset": 241,
+          "target_name": "_run_leaving_handlers"
+        }
+      ],
+      "image_offset": 146403,
+      "public": "_report_visible_effect"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/effmsg.c"
+}

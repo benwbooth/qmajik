@@ -1,0 +1,100 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16558,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        },
+        {
+          "executable_value_le": 16777,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 32
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 36
+        },
+        {
+          "executable_value_le": 15917,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 61
+        },
+        {
+          "executable_value_le": 16777,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 132
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 136
+        },
+        {
+          "executable_value_le": 16720,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 161
+        },
+        {
+          "executable_value_le": 20985,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 191
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 195,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 21018,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 203
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 207,
+          "target_name": "_display_message"
+        },
+        {
+          "executable_value_le": 21038,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 215
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 219,
+          "target_name": "_display_message"
+        }
+      ],
+      "image_offset": 61079,
+      "public": "_check_gem_win_condition"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/gemwin.c"
+}

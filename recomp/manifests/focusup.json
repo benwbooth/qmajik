@@ -1,0 +1,151 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 17877,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 74747,
+          "meaning": "linker-selected reference to _apply_update_values",
+          "mz_relocation": false,
+          "public_offset": 31,
+          "target_name": "_apply_update_values"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": true,
+          "public_offset": 39,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 311,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 46,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 50,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": true,
+          "public_offset": 53,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 60,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 67,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": true,
+          "public_offset": 72,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 311,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 79,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 84,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _pace_after_effects",
+          "mz_relocation": true,
+          "public_offset": 87,
+          "target_name": "_pace_after_effects"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": true,
+          "public_offset": 94,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 101,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 112,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": true,
+          "public_offset": 129,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 311,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 136,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 141,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 69020194,
+          "meaning": "linker-selected reference to _connect_actor_update",
+          "mz_relocation": true,
+          "public_offset": 144,
+          "target_name": "_detach_and_free_effect"
+        }
+      ],
+      "image_offset": 75464,
+      "public": "_update_focused_actor"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/focusup.c"
+}

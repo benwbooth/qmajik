@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "source": "../source/varfind.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_find_item_by_variant",
+      "image_offset": 26589,
+      "expected_fixups": [
+        {
+          "public_offset": 5,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "meaning": "module data-segment base"
+        }
+      ]
+    }
+  ]
+}

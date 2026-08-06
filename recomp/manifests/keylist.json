@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "source": "../source/keylist.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_take_holder_of_creature",
+      "image_offset": 214044,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": 20795, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 60, "executable_value_le": 863964516, "mz_relocation": true, "target_name": "_unlink_node_from_tail_order", "meaning": "far list-unlink call"}
+      ]
+    },
+    {
+      "public": "_take_holder_of_item",
+      "image_offset": 214148,
+      "expected_fixups": [
+        {"public_offset": 8, "executable_value_le": 20795, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 60, "executable_value_le": 863964516, "mz_relocation": true, "target_name": "_unlink_node_from_tail_order", "meaning": "far list-unlink call"}
+      ]
+    }
+  ]
+}

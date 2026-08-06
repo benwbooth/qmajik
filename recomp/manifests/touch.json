@@ -1,0 +1,114 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19621,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 310056874,
+          "meaning": "linker-selected reference to _resolve_record_position",
+          "mz_relocation": true,
+          "public_offset": 67,
+          "target_name": "_resolve_record_position"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": true,
+          "public_offset": 79,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 86,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 90,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 9713,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 104
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_message",
+          "mz_relocation": true,
+          "public_offset": 108,
+          "target_name": "_write_message_line"
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _total_actor_effect",
+          "mz_relocation": true,
+          "public_offset": 144,
+          "target_name": "_total_actor_effect"
+        },
+        {
+          "executable_value_le": 4,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 210
+        },
+        {
+          "executable_value_le": 501749425,
+          "meaning": "linker-selected reference to _perform_touch_trace",
+          "mz_relocation": true,
+          "public_offset": 304,
+          "target_name": "_trace_grid_effect"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": true,
+          "public_offset": 325,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 332,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_actor_state",
+          "mz_relocation": false,
+          "public_offset": 336,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _pace_after_effects",
+          "mz_relocation": true,
+          "public_offset": 354,
+          "target_name": "_pace_after_effects"
+        }
+      ],
+      "image_offset": 127923,
+      "public": "_begin_actor_touch"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/touch.c"
+}

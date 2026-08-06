@@ -1,0 +1,60 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20353,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 69019031,
+          "meaning": "linker-selected reference to _create_owned_effect",
+          "mz_relocation": true,
+          "public_offset": 41,
+          "target_name": "_prepend_contents_record"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _create_effect_record",
+          "mz_relocation": true,
+          "public_offset": 98,
+          "target_name": "_make_record"
+        },
+        {
+          "executable_value_le": 565379531,
+          "meaning": "linker-selected reference to _link_effect_records",
+          "mz_relocation": true,
+          "public_offset": 120,
+          "target_name": "_insert_node_after"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _create_effect_record",
+          "mz_relocation": true,
+          "public_offset": 171,
+          "target_name": "_make_record"
+        },
+        {
+          "executable_value_le": 565379531,
+          "meaning": "linker-selected reference to _link_effect_records",
+          "mz_relocation": true,
+          "public_offset": 193,
+          "target_name": "_insert_node_after"
+        }
+      ],
+      "image_offset": 153318,
+      "public": "_create_curse_effects"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/cursefx.c"
+}

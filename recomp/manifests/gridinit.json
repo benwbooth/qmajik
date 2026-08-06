@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "source": "../source/gridinit.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_clear_all_cells",
+      "image_offset": 38583,
+      "expected_fixups": [
+        {
+          "public_offset": 7,
+          "executable_value_le": 16543,
+          "mz_relocation": true,
+          "meaning": "game data-segment base"
+        },
+        {
+          "public_offset": 25,
+          "executable_value_le": 183831088,
+          "mz_relocation": true,
+          "target_name": "_mark_square",
+          "meaning": "far cell-clearing call"
+        }
+      ]
+    },
+    {
+      "public": "_wall_the_border",
+      "image_offset": 38854,
+      "expected_fixups": [
+        {
+          "public_offset": 6,
+          "executable_value_le": 16543,
+          "mz_relocation": true,
+          "meaning": "game data-segment base"
+        },
+        {
+          "public_offset": 15,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "current-level segment for the first left-edge write"
+        },
+        {
+          "public_offset": 22,
+          "executable_value_le": 288,
+          "mz_relocation": false,
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "current-level offset for the first left-edge write"
+        },
+        {
+          "public_offset": 33,
+          "executable_value_le": 183831294,
+          "mz_relocation": true,
+          "target_name": "_set_square_kind",
+          "meaning": "first left-edge far call"
+        },
+        {
+          "public_offset": 41,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "current-level segment for the right-edge write"
+        },
+        {
+          "public_offset": 48,
+          "executable_value_le": 288,
+          "mz_relocation": false,
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "current-level offset for the right-edge write"
+        },
+        {
+          "public_offset": 60,
+          "executable_value_le": 183831294,
+          "mz_relocation": true,
+          "target_name": "_set_square_kind",
+          "meaning": "right-edge far call"
+        },
+        {
+          "public_offset": 78,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "current-level segment for the top-edge write"
+        },
+        {
+          "public_offset": 85,
+          "executable_value_le": 288,
+          "mz_relocation": false,
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "current-level offset for the top-edge write"
+        },
+        {
+          "public_offset": 96,
+          "executable_value_le": 183831294,
+          "mz_relocation": true,
+          "target_name": "_set_square_kind",
+          "meaning": "top-edge far call"
+        },
+        {
+          "public_offset": 104,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "current-level segment for the bottom-edge write"
+        },
+        {
+          "public_offset": 111,
+          "executable_value_le": 288,
+          "mz_relocation": false,
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "current-level offset for the bottom-edge write"
+        },
+        {
+          "public_offset": 123,
+          "executable_value_le": 183831294,
+          "mz_relocation": true,
+          "target_name": "_set_square_kind",
+          "meaning": "bottom-edge far call"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "source": "../source/tenitems.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_place_ten_generated_items",
+      "image_offset": 40003,
+      "expected_fixups": [
+        {
+          "public_offset": 9,
+          "executable_value_le": 16543,
+          "mz_relocation": true,
+          "meaning": "module data-segment base"
+        },
+        {
+          "public_offset": 23,
+          "executable_value_le": 16471,
+          "mz_relocation": true,
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "current-level segment"
+        },
+        {
+          "public_offset": 30,
+          "executable_value_le": 288,
+          "mz_relocation": false,
+          "target_name": "_gameinit_data_prefix",
+          "meaning": "current-level offset"
+        },
+        {
+          "public_offset": 45,
+          "executable_value_le": 218175414,
+          "mz_relocation": true,
+          "target_name": "_manufacture_item",
+          "meaning": "generated-actor constructor"
+        },
+        {
+          "public_offset": 71,
+          "executable_value_le": 183836237,
+          "mz_relocation": true,
+          "target_name": "_place_on_map",
+          "meaning": "map-object placement"
+        }
+      ]
+    }
+  ]
+}

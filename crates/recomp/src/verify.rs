@@ -1,6 +1,6 @@
 //! Manifest-driven Turbo C recompilation checks.
 
-use crate::compiler::{compile_turbo_c_with_rewrites, AssemblyRewrite, CompileResult};
+use crate::compiler::{compile_turbo_c_with_rewrites, object_path, AssemblyRewrite, CompileResult};
 use crate::mz_load_image;
 use crate::mz_relocation_offsets;
 use crate::object::{compare_public, parse_omf_object, PublicComparison};
@@ -77,14 +77,6 @@ fn resolve(base: &Path, relative: &str) -> PathBuf {
     } else {
         base.join(path)
     }
-}
-
-fn object_path(source: &Path) -> Result<PathBuf, String> {
-    let stem = source
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .ok_or("manifest source has no UTF-8 stem")?;
-    Ok(source.with_file_name(format!("{}.OBJ", stem.to_ascii_uppercase())))
 }
 
 fn check_expectations(

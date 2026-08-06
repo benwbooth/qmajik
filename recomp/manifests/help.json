@@ -1,0 +1,380 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 908401953,
+          "meaning": "linker-selected reference to _initialize_alternate_text_layout",
+          "mz_relocation": true,
+          "public_offset": 11,
+          "target_name": "_initialize_alternate_text_layout"
+        },
+        {
+          "executable_value_le": 4253,
+          "meaning": "linker-selected reference to _cleardevice",
+          "mz_relocation": true,
+          "public_offset": 16,
+          "target_name": "_cleardevice"
+        },
+        {
+          "executable_value_le": 908398413,
+          "meaning": "linker-selected reference to _draw_layered_viewport_border",
+          "mz_relocation": true,
+          "public_offset": 21,
+          "target_name": "_draw_layered_viewport_border"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 26,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2467,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 33,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 36,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2451,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 42,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _moveto",
+          "mz_relocation": true,
+          "public_offset": 51,
+          "target_name": "_moveto"
+        },
+        {
+          "executable_value_le": 978,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 59
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 63,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2461,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 70,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_game_text",
+          "mz_relocation": true,
+          "public_offset": 73,
+          "target_name": "_draw_game_text"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 86,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 92,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 103,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 110,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 125,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2451,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 131,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _moveto",
+          "mz_relocation": true,
+          "public_offset": 140,
+          "target_name": "_moveto"
+        },
+        {
+          "executable_value_le": 112,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 154
+        },
+        {
+          "executable_value_le": 110,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 158
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 161,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2461,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 168,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_game_text",
+          "mz_relocation": true,
+          "public_offset": 171,
+          "target_name": "_draw_game_text"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 179,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 185,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 196,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 203,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 218,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2451,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 224,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _moveto",
+          "mz_relocation": true,
+          "public_offset": 232,
+          "target_name": "_moveto"
+        },
+        {
+          "executable_value_le": 112,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 247
+        },
+        {
+          "executable_value_le": 110,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 251
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 254,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2461,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 261,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_game_text",
+          "mz_relocation": true,
+          "public_offset": 264,
+          "target_name": "_draw_game_text"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 282,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2473,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 288,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": true,
+          "public_offset": 306,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2451,
+          "meaning": "linker-selected reference to _video_class",
+          "mz_relocation": false,
+          "public_offset": 312,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _moveto",
+          "mz_relocation": true,
+          "public_offset": 321,
+          "target_name": "_moveto"
+        },
+        {
+          "executable_value_le": 947127864,
+          "meaning": "linker-selected reference to _read_and_echo_key",
+          "mz_relocation": true,
+          "public_offset": 328,
+          "target_name": "_read_and_echo_key"
+        },
+        {
+          "executable_value_le": 908402280,
+          "meaning": "linker-selected reference to _initialize_graphics_text_layout",
+          "mz_relocation": true,
+          "public_offset": 333,
+          "target_name": "_initialize_graphics_text_layout"
+        },
+        {
+          "executable_value_le": 4253,
+          "meaning": "linker-selected reference to _cleardevice",
+          "mz_relocation": true,
+          "public_offset": 338,
+          "target_name": "_cleardevice"
+        },
+        {
+          "executable_value_le": 908398413,
+          "meaning": "linker-selected reference to _draw_layered_viewport_border",
+          "mz_relocation": true,
+          "public_offset": 343,
+          "target_name": "_draw_layered_viewport_border"
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 353
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 357
+        },
+        {
+          "executable_value_le": 23014,
+          "meaning": "linker-selected reference to _redraw_map_viewport",
+          "mz_relocation": false,
+          "public_offset": 359,
+          "target_name": "_redraw_map_viewport"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 368
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 372
+        },
+        {
+          "executable_value_le": 947126282,
+          "meaning": "linker-selected reference to _refresh_creature_panel",
+          "mz_relocation": true,
+          "public_offset": 375,
+          "target_name": "_refresh_creature_panel"
+        },
+        {
+          "executable_value_le": 947126361,
+          "meaning": "linker-selected reference to _draw_dungeon_level_heading",
+          "mz_relocation": true,
+          "public_offset": 382,
+          "target_name": "_draw_dungeon_level_heading"
+        }
+      ],
+      "image_offset": 23616,
+      "public": "_help_screen"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/help.c"
+}

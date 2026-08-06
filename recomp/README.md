@@ -1194,7 +1194,7 @@ modify a manifest containing any compiler-byte mismatch:
 
 ```sh
 cargo run -q -p qmajik-recomp -- bless \
-  --manifest recomp/source/msgutil.json \
+  --manifest recomp/manifests/msgutil.json \
   --toolchain recomp/toolchains/tc201
 ```
 

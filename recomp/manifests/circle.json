@@ -1,0 +1,263 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16543,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _circle_random",
+          "mz_relocation": true,
+          "public_offset": 15,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _circle_random",
+          "mz_relocation": true,
+          "public_offset": 31,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _circle_random",
+          "mz_relocation": true,
+          "public_offset": 50,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _circle_random",
+          "mz_relocation": true,
+          "public_offset": 71,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _circle_shared",
+          "mz_relocation": true,
+          "public_offset": 82,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _circle_shared",
+          "mz_relocation": false,
+          "public_offset": 89,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 122561396,
+          "meaning": "linker-selected reference to _circle_position_valid",
+          "mz_relocation": true,
+          "public_offset": 155,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _circle_shared",
+          "mz_relocation": true,
+          "public_offset": 176,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _circle_shared",
+          "mz_relocation": false,
+          "public_offset": 183,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 183831139,
+          "meaning": "linker-selected reference to _clear_circle_position",
+          "mz_relocation": true,
+          "public_offset": 228,
+          "target_name": "_reset_square"
+        },
+        {
+          "executable_value_le": 122561396,
+          "meaning": "linker-selected reference to _circle_position_valid",
+          "mz_relocation": true,
+          "public_offset": 248,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _circle_shared",
+          "mz_relocation": true,
+          "public_offset": 269,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _circle_shared",
+          "mz_relocation": false,
+          "public_offset": 276,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 183831139,
+          "meaning": "linker-selected reference to _clear_circle_position",
+          "mz_relocation": true,
+          "public_offset": 321,
+          "target_name": "_reset_square"
+        },
+        {
+          "executable_value_le": 122561396,
+          "meaning": "linker-selected reference to _circle_position_valid",
+          "mz_relocation": true,
+          "public_offset": 341,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _circle_shared",
+          "mz_relocation": true,
+          "public_offset": 362,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _circle_shared",
+          "mz_relocation": false,
+          "public_offset": 369,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 183831139,
+          "meaning": "linker-selected reference to _clear_circle_position",
+          "mz_relocation": true,
+          "public_offset": 414,
+          "target_name": "_reset_square"
+        },
+        {
+          "executable_value_le": 122561396,
+          "meaning": "linker-selected reference to _circle_position_valid",
+          "mz_relocation": true,
+          "public_offset": 434,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _circle_shared",
+          "mz_relocation": true,
+          "public_offset": 455,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _circle_shared",
+          "mz_relocation": false,
+          "public_offset": 462,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 183831139,
+          "meaning": "linker-selected reference to _clear_circle_position",
+          "mz_relocation": true,
+          "public_offset": 507,
+          "target_name": "_reset_square"
+        },
+        {
+          "executable_value_le": 122561396,
+          "meaning": "linker-selected reference to _circle_position_valid",
+          "mz_relocation": true,
+          "public_offset": 570,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _circle_random",
+          "mz_relocation": true,
+          "public_offset": 581,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 183831294,
+          "meaning": "linker-selected reference to _mark_circle_position",
+          "mz_relocation": true,
+          "public_offset": 616,
+          "target_name": "_set_square_kind"
+        },
+        {
+          "executable_value_le": 122561396,
+          "meaning": "linker-selected reference to _circle_position_valid",
+          "mz_relocation": true,
+          "public_offset": 636,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _circle_random",
+          "mz_relocation": true,
+          "public_offset": 647,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 183831294,
+          "meaning": "linker-selected reference to _mark_circle_position",
+          "mz_relocation": true,
+          "public_offset": 682,
+          "target_name": "_set_square_kind"
+        },
+        {
+          "executable_value_le": 122561396,
+          "meaning": "linker-selected reference to _circle_position_valid",
+          "mz_relocation": true,
+          "public_offset": 702,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _circle_random",
+          "mz_relocation": true,
+          "public_offset": 713,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 183831294,
+          "meaning": "linker-selected reference to _mark_circle_position",
+          "mz_relocation": true,
+          "public_offset": 748,
+          "target_name": "_set_square_kind"
+        },
+        {
+          "executable_value_le": 122561396,
+          "meaning": "linker-selected reference to _circle_position_valid",
+          "mz_relocation": true,
+          "public_offset": 768,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 1056899102,
+          "meaning": "linker-selected reference to _circle_random",
+          "mz_relocation": true,
+          "public_offset": 779,
+          "target_name": "_rand"
+        },
+        {
+          "executable_value_le": 183831294,
+          "meaning": "linker-selected reference to _mark_circle_position",
+          "mz_relocation": true,
+          "public_offset": 814,
+          "target_name": "_set_square_kind"
+        }
+      ],
+      "image_offset": 32867,
+      "public": "_blast_wide_circle"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/circle.c"
+}

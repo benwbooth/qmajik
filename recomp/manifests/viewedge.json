@@ -1,0 +1,81 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19621,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 134039,
+          "meaning": "linker-selected reference to _clamp_map_row",
+          "mz_relocation": false,
+          "public_offset": 30,
+          "target_name": "_clamp_map_row"
+        },
+        {
+          "executable_value_le": 134039,
+          "meaning": "linker-selected reference to _clamp_map_row",
+          "mz_relocation": false,
+          "public_offset": 54,
+          "target_name": "_clamp_map_row"
+        },
+        {
+          "executable_value_le": 134084,
+          "meaning": "linker-selected reference to _clamp_map_column",
+          "mz_relocation": false,
+          "public_offset": 78,
+          "target_name": "_clamp_map_column"
+        },
+        {
+          "executable_value_le": 134084,
+          "meaning": "linker-selected reference to _clamp_map_column",
+          "mz_relocation": false,
+          "public_offset": 102,
+          "target_name": "_clamp_map_column"
+        },
+        {
+          "executable_value_le": 131927,
+          "meaning": "linker-selected reference to _refresh_map_edge",
+          "mz_relocation": false,
+          "public_offset": 136,
+          "target_name": "_refresh_map_edge"
+        },
+        {
+          "executable_value_le": 131927,
+          "meaning": "linker-selected reference to _refresh_map_edge",
+          "mz_relocation": false,
+          "public_offset": 164,
+          "target_name": "_refresh_map_edge"
+        },
+        {
+          "executable_value_le": 131927,
+          "meaning": "linker-selected reference to _refresh_map_edge",
+          "mz_relocation": false,
+          "public_offset": 203,
+          "target_name": "_refresh_map_edge"
+        },
+        {
+          "executable_value_le": 131927,
+          "meaning": "linker-selected reference to _refresh_map_edge",
+          "mz_relocation": false,
+          "public_offset": 231,
+          "target_name": "_refresh_map_edge"
+        }
+      ],
+      "image_offset": 134129,
+      "public": "_refresh_actor_view_edges"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/viewedge.c"
+}

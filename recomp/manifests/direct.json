@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "source": "../source/direct.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": ["-mh", "-O", "-Z"],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_direction_from_delta",
+      "image_offset": 19277,
+      "expected_fixups": [
+        {"public_offset": 10, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
+        {"public_offset": 94, "executable_value_le": 36, "mz_relocation": false, "meaning": "near direction-row table"},
+        {"public_offset": 107, "executable_value_le": 16, "mz_relocation": false, "meaning": "near direction-column table"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,426 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19621,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 6028,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 217
+        },
+        {
+          "executable_value_le": 6060,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 219
+        },
+        {
+          "executable_value_le": 6069,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 221
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 223
+        },
+        {
+          "executable_value_le": 6080,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 225
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 227
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 229
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 231
+        },
+        {
+          "executable_value_le": 6091,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 233
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 235
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 237
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 239
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 241
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 243
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 245
+        },
+        {
+          "executable_value_le": 6160,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 247
+        },
+        {
+          "executable_value_le": 6134,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 249
+        },
+        {
+          "executable_value_le": 69016115,
+          "meaning": "linker-selected reference to _trace_cell_is_valid",
+          "mz_relocation": true,
+          "public_offset": 364,
+          "target_name": "_position_is_in_view"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": true,
+          "public_offset": 390,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 397,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 402,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 69013800,
+          "meaning": "linker-selected reference to _trace_cell_is_visible",
+          "mz_relocation": true,
+          "public_offset": 405,
+          "target_name": "_can_see_coordinate"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": true,
+          "public_offset": 435,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 278,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 442,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _trace_graphics",
+          "mz_relocation": true,
+          "public_offset": 446,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2467,
+          "meaning": "linker-selected reference to _trace_graphics",
+          "mz_relocation": false,
+          "public_offset": 453,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": true,
+          "public_offset": 463,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 276,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 470,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _trace_graphics",
+          "mz_relocation": true,
+          "public_offset": 474,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2443,
+          "meaning": "linker-selected reference to _trace_graphics",
+          "mz_relocation": false,
+          "public_offset": 481,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 4550,
+          "meaning": "linker-selected reference to _set_trace_draw_position",
+          "mz_relocation": true,
+          "public_offset": 485,
+          "target_name": "_moveto"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": true,
+          "public_offset": 495,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 96,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 501,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": true,
+          "public_offset": 504,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 96,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 508,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 20884,
+          "meaning": "linker-selected reference to _trace_graphics",
+          "mz_relocation": true,
+          "public_offset": 512,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 2457,
+          "meaning": "linker-selected reference to _trace_graphics",
+          "mz_relocation": false,
+          "public_offset": 519,
+          "target_name": "_video_class"
+        },
+        {
+          "executable_value_le": 908397900,
+          "meaning": "linker-selected reference to _draw_trace_character",
+          "mz_relocation": true,
+          "public_offset": 522,
+          "target_name": "_draw_game_text"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": true,
+          "public_offset": 545,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 552,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": true,
+          "public_offset": 586,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 315,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 593,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 17,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 628
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": true,
+          "public_offset": 645,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 652,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16556,
+          "meaning": "linker-selected reference to _trace_actor_table",
+          "mz_relocation": true,
+          "public_offset": 683,
+          "target_name": "_floor_list_table"
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected reference to _trace_actor_table",
+          "mz_relocation": false,
+          "public_offset": 690,
+          "target_name": "_floor_list_table"
+        },
+        {
+          "executable_value_le": 17,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 733
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 741
+        },
+        {
+          "executable_value_le": 15,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 761
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": true,
+          "public_offset": 778,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 785,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16556,
+          "meaning": "linker-selected reference to _trace_object_table",
+          "mz_relocation": true,
+          "public_offset": 815,
+          "target_name": "_floor_list_table"
+        },
+        {
+          "executable_value_le": 10,
+          "meaning": "linker-selected reference to _trace_object_table",
+          "mz_relocation": false,
+          "public_offset": 822,
+          "target_name": "_floor_list_table"
+        },
+        {
+          "executable_value_le": 15,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 865
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 873
+        },
+        {
+          "executable_value_le": 19,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 893
+        },
+        {
+          "executable_value_le": 19,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 928
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 936
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": true,
+          "public_offset": 962,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _trace_shared",
+          "mz_relocation": false,
+          "public_offset": 969,
+          "target_name": "_gameinit_data_prefix"
+        }
+      ],
+      "image_offset": 128305,
+      "public": "_trace_grid_effect"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/tracefx.c"
+}

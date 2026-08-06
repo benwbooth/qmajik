@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "source": "../source/noise.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_play_random_noise",
+      "image_offset": 229046,
+      "expected_fixups": [
+        {
+          "public_offset": 6,
+          "executable_value_le": 20884,
+          "mz_relocation": true,
+          "meaning": "game data-segment base"
+        },
+        {
+          "public_offset": 15,
+          "executable_value_le": 1056899102,
+          "mz_relocation": true,
+          "target_name": "_rand",
+          "meaning": "far raw-random call"
+        },
+        {
+          "public_offset": 36,
+          "executable_value_le": 1061552133,
+          "mz_relocation": true,
+          "target_name": "_sound",
+          "meaning": "far tone-start call"
+        },
+        {
+          "public_offset": 49,
+          "executable_value_le": 28,
+          "mz_relocation": false,
+          "meaning": "near duration-divisor offset"
+        },
+        {
+          "public_offset": 56,
+          "executable_value_le": 1061552184,
+          "mz_relocation": true,
+          "target_name": "_nosound",
+          "meaning": "far tone-stop call"
+        }
+      ]
+    }
+  ]
+}

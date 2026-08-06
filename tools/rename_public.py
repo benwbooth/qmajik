@@ -3,7 +3,7 @@
 
 A public rename must stay in step everywhere at once:
   - every C declaration/use in recomp/source/*.c|*.C|*.h
-  - the "_name" form in recomp/source/*.json (public / target_name)
+  - the "_name" form in recomp/manifests/*.json (public / target_name)
     and recomp/program.json
 The EXE stays byte-identical because TLINK resolves by name; only the
 map and OBJ symbol tables change. Verify with tools/verify_exact.sh
@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "recomp" / "source"
+MANIFESTS = ROOT / "recomp" / "manifests"
 
 IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -46,7 +47,7 @@ def main():
     force = "--force" in argv
     argv = [a for a in argv if a != "--force"]
     pairs = load_pairs(argv)
-    targets = sorted(SRC.glob("*.[cChH]")) + sorted(SRC.glob("*.json"))
+    targets = sorted(SRC.glob("*.[cChH]")) + sorted(MANIFESTS.glob("*.json"))
     targets.append(ROOT / "recomp" / "program.json")
     news = [n for _, n in pairs]
     # Comments legitimately cite canonical names ahead of the rename, so

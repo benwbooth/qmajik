@@ -650,7 +650,7 @@
       "image_offsets": [
         91190
       ],
-      "verification_manifest": "recomp/source/packpick.json"
+      "verification_manifest": "recomp/manifests/packpick.json"
     },
     {
       "module": "GAME_UNNAMED_ENCODED_TARGET",
@@ -666,7 +666,7 @@
       "image_offsets": [
         91868
       ],
-      "verification_manifest": "recomp/source/targdisp.json"
+      "verification_manifest": "recomp/manifests/targdisp.json"
     },
     {
       "module": "GAME_UNNAMED_EFFECT_VALUE",
@@ -675,7 +675,7 @@
       "image_offsets": [
         219294
       ],
-      "verification_manifest": "recomp/source/appraise.json"
+      "verification_manifest": "recomp/manifests/appraise.json"
     },
     {
       "module": "GAME_UNNAMED_AMOUNT_HALVING",
@@ -692,7 +692,7 @@
         183958,
         184046
       ],
-      "verification_manifest": "recomp/source/effhalf.json"
+      "verification_manifest": "recomp/manifests/effhalf.json"
     },
     {
       "module": "GAME_UNNAMED_CHAIN_SPLICING",
@@ -709,7 +709,7 @@
         187099,
         187224
       ],
-      "verification_manifest": "recomp/source/chnjoin.json"
+      "verification_manifest": "recomp/manifests/chnjoin.json"
     },
     {
       "module": "GAME_UNNAMED_WIDE_LINK_FILTER",
@@ -718,7 +718,7 @@
       "image_offsets": [
         214498
       ],
-      "verification_manifest": "recomp/source/stalehld.json"
+      "verification_manifest": "recomp/manifests/stalehld.json"
     },
     {
       "module": "GAME_UNNAMED_VALUE_BAND_SELECTOR",
@@ -727,7 +727,7 @@
       "image_offsets": [
         71554
       ],
-      "verification_manifest": "recomp/source/statband.json"
+      "verification_manifest": "recomp/manifests/statband.json"
     },
     {
       "module": "GAME_UNNAMED_KEYED_LIST_REMOVAL",
@@ -736,7 +736,7 @@
       "image_offsets": [
         214252
       ],
-      "verification_manifest": "recomp/source/heldrm.json"
+      "verification_manifest": "recomp/manifests/heldrm.json"
     },
     {
       "module": "GAME_UNNAMED_TEXT_AND_BUFFER",
@@ -746,7 +746,7 @@
         221634,
         221692
       ],
-      "verification_manifest": "recomp/source/bufalloc.json"
+      "verification_manifest": "recomp/manifests/bufalloc.json"
     },
     {
       "module": "GAME_UNNAMED_COMMAND_LOOKUP",
@@ -755,7 +755,7 @@
       "image_offsets": [
         220506
       ],
-      "verification_manifest": "recomp/source/namefind.json"
+      "verification_manifest": "recomp/manifests/namefind.json"
     },
     {
       "module": "GAME_UNNAMED_CONTINUE_PROMPT",
@@ -764,7 +764,7 @@
       "image_offsets": [
         22873
       ],
-      "verification_manifest": "recomp/source/contkey.json"
+      "verification_manifest": "recomp/manifests/contkey.json"
     },
     {
       "module": "GAME_UNNAMED_TEN_ACTOR_POPULATION",
@@ -780,7 +780,7 @@
       "image_offsets": [
         40003
       ],
-      "verification_manifest": "recomp/source/tenitems.json"
+      "verification_manifest": "recomp/manifests/tenitems.json"
     },
     {
       "module": "GAME_UNNAMED_CHAIN_UNLINK",
@@ -796,7 +796,7 @@
       "image_offsets": [
         88528
       ],
-      "verification_manifest": "recomp/source/fastunlk.json"
+      "verification_manifest": "recomp/manifests/fastunlk.json"
     },
     {
       "module": "GAME_UNNAMED_NODE_INSERT",
@@ -812,7 +812,7 @@
       "image_offsets": [
         138394
       ],
-      "verification_manifest": "recomp/source/effins.json"
+      "verification_manifest": "recomp/manifests/effins.json"
     },
     {
       "module": "GAME_UNNAMED_NODE_COUNT",
@@ -821,7 +821,7 @@
       "image_offsets": [
         120536
       ],
-      "verification_manifest": "recomp/source/reccount.json"
+      "verification_manifest": "recomp/manifests/reccount.json"
     },
     {
       "module": "GAME_UNNAMED_FAR_TABLE_CLEAR",
@@ -837,7 +837,7 @@
       "image_offsets": [
         51781
       ],
-      "verification_manifest": "recomp/source/listzero.json"
+      "verification_manifest": "recomp/manifests/listzero.json"
     },
     {
       "module": "GAME_UNNAMED_RECTANGLE_INITIALIZATION",
@@ -853,7 +853,7 @@
       "image_offsets": [
         42656
       ],
-      "verification_manifest": "recomp/source/wallrect.json"
+      "verification_manifest": "recomp/manifests/wallrect.json"
     },
     {
       "module": "GAME_UNNAMED_KIND_LOOKUP",
@@ -862,7 +862,7 @@
       "image_offsets": [
         26589
       ],
-      "verification_manifest": "recomp/source/varfind.json"
+      "verification_manifest": "recomp/manifests/varfind.json"
     },
     {
       "module": "GAME_TYPE_DEFINITION_DATA",
@@ -873,7 +873,7 @@
         313936,
         318193
       ],
-      "verification_manifest": "recomp/source/typedata.json"
+      "verification_manifest": "recomp/manifests/typedata.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_THROW_ITEM",
@@ -889,7 +889,7 @@
       "image_offsets": [
         81923
       ],
-      "verification_manifest": "recomp/source/throwcmd.json"
+      "verification_manifest": "recomp/manifests/throwcmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_WEAR_EQUIPMENT",
@@ -905,7 +905,7 @@
       "image_offsets": [
         85823
       ],
-      "verification_manifest": "recomp/source/wearcmd.json"
+      "verification_manifest": "recomp/manifests/wearcmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_DROP_ITEM",
@@ -921,7 +921,7 @@
       "image_offsets": [
         92461
       ],
-      "verification_manifest": "recomp/source/dropcmd.json"
+      "verification_manifest": "recomp/manifests/dropcmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_CAST_SPELL",
@@ -930,7 +930,7 @@
       "image_offsets": [
         95080
       ],
-      "verification_manifest": "recomp/source/castcmd.json"
+      "verification_manifest": "recomp/manifests/castcmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_BASH",
@@ -939,7 +939,7 @@
       "image_offsets": [
         100951
       ],
-      "verification_manifest": "recomp/source/bash.json"
+      "verification_manifest": "recomp/manifests/bash.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_KICK",
@@ -948,7 +948,7 @@
       "image_offsets": [
         102410
       ],
-      "verification_manifest": "recomp/source/kickcmd.json"
+      "verification_manifest": "recomp/manifests/kickcmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_EXAMINE",
@@ -957,7 +957,7 @@
       "image_offsets": [
         103588
       ],
-      "verification_manifest": "recomp/source/examine.json"
+      "verification_manifest": "recomp/manifests/examine.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_PICK_UP",
@@ -966,7 +966,7 @@
       "image_offsets": [
         107633
       ],
-      "verification_manifest": "recomp/source/pickup.json"
+      "verification_manifest": "recomp/manifests/pickup.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_PRAY_AND_SACRIFICE",
@@ -975,7 +975,7 @@
       "image_offsets": [
         243193
       ],
-      "verification_manifest": "recomp/source/praycmd.json"
+      "verification_manifest": "recomp/manifests/praycmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_COMMAND_TAMED_MONSTER",
@@ -984,7 +984,7 @@
       "image_offsets": [
         156022
       ],
-      "verification_manifest": "recomp/source/yellcmd.json"
+      "verification_manifest": "recomp/manifests/yellcmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_GET_FROM_PACK",
@@ -1000,7 +1000,7 @@
       "image_offsets": [
         238192
       ],
-      "verification_manifest": "recomp/source/getpack.json"
+      "verification_manifest": "recomp/manifests/getpack.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_PARLEY",
@@ -1010,7 +1010,7 @@
         168658,
         173622
       ],
-      "verification_manifest": "recomp/source/talkcmd.json"
+      "verification_manifest": "recomp/manifests/talkcmd.json"
     },
     {
       "module": "GAME_ACTOR_RELATIONSHIP_REMOVAL",
@@ -1019,7 +1019,7 @@
       "image_offsets": [
         71088
       ],
-      "verification_manifest": "recomp/source/actrmv.json"
+      "verification_manifest": "recomp/manifests/actrmv.json"
     },
     {
       "module": "GAME_PARLEY_COIN_CHANGE",
@@ -1028,7 +1028,7 @@
       "image_offsets": [
         219717
       ],
-      "verification_manifest": "recomp/source/givechng.json"
+      "verification_manifest": "recomp/manifests/givechng.json"
     },
     {
       "module": "GAME_ACTION_WEAR_AND_TAKE_OFF",
@@ -1041,7 +1041,7 @@
         178242,
         178483
       ],
-      "verification_manifest": "recomp/source/actslave.json"
+      "verification_manifest": "recomp/manifests/actslave.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_TAKE_OFF_EQUIPMENT",
@@ -1057,7 +1057,7 @@
       "image_offsets": [
         87417
       ],
-      "verification_manifest": "recomp/source/takeoff.json"
+      "verification_manifest": "recomp/manifests/takeoff.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_OPERATE_ADJACENT_OBJECT",
@@ -1066,7 +1066,7 @@
       "image_offsets": [
         97286
       ],
-      "verification_manifest": "recomp/source/operate.json"
+      "verification_manifest": "recomp/manifests/operate.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_JUMP",
@@ -1075,7 +1075,7 @@
       "image_offsets": [
         106856
       ],
-      "verification_manifest": "recomp/source/jumpcmd.json"
+      "verification_manifest": "recomp/manifests/jumpcmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_DISARM_TRAP",
@@ -1084,7 +1084,7 @@
       "image_offsets": [
         106121
       ],
-      "verification_manifest": "recomp/source/disarm.json"
+      "verification_manifest": "recomp/manifests/disarm.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_NAMING_HELPERS",
@@ -1094,7 +1094,7 @@
         112166,
         112802
       ],
-      "verification_manifest": "recomp/source/nameacts.json"
+      "verification_manifest": "recomp/manifests/nameacts.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_QUAFF",
@@ -1103,7 +1103,7 @@
       "image_offsets": [
         120591
       ],
-      "verification_manifest": "recomp/source/quaff.json"
+      "verification_manifest": "recomp/manifests/quaff.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_OPTIONS",
@@ -1119,7 +1119,7 @@
       "image_offsets": [
         224524
       ],
-      "verification_manifest": "recomp/source/options.json"
+      "verification_manifest": "recomp/manifests/options.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_READ",
@@ -1135,7 +1135,7 @@
       "image_offsets": [
         84678
       ],
-      "verification_manifest": "recomp/source/readcmd.json"
+      "verification_manifest": "recomp/manifests/readcmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_EAT",
@@ -1144,7 +1144,7 @@
       "image_offsets": [
         100279
       ],
-      "verification_manifest": "recomp/source/eatcmd.json"
+      "verification_manifest": "recomp/manifests/eatcmd.json"
     },
     {
       "module": "GAME_ACTOR_OBJECT_EXCHANGE",
@@ -1153,7 +1153,7 @@
       "image_offsets": [
         220579
       ],
-      "verification_manifest": "recomp/source/exchange.json"
+      "verification_manifest": "recomp/manifests/exchange.json"
     },
     {
       "module": "GAME_APPLICABLE_OBJECT_SELECTOR",
@@ -1162,7 +1162,7 @@
       "image_offsets": [
         113614
       ],
-      "verification_manifest": "recomp/source/objsel.json"
+      "verification_manifest": "recomp/manifests/objsel.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_PACK",
@@ -1178,7 +1178,7 @@
       "image_offsets": [
         89477
       ],
-      "verification_manifest": "recomp/source/packitem.json"
+      "verification_manifest": "recomp/manifests/packitem.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_MONSTER_STATUS",
@@ -1194,7 +1194,7 @@
       "image_offsets": [
         236607
       ],
-      "verification_manifest": "recomp/source/monstat.json"
+      "verification_manifest": "recomp/manifests/monstat.json"
     },
     {
       "module": "GAME_INNATE_INVOCATION",
@@ -1203,7 +1203,7 @@
       "image_offsets": [
         121475
       ],
-      "verification_manifest": "recomp/source/invoke.json"
+      "verification_manifest": "recomp/manifests/invoke.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_INVOKE",
@@ -1212,7 +1212,7 @@
       "image_offsets": [
         122090
       ],
-      "verification_manifest": "recomp/source/invkcmd.json"
+      "verification_manifest": "recomp/manifests/invkcmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_SEARCH",
@@ -1221,7 +1221,7 @@
       "image_offsets": [
         98088
       ],
-      "verification_manifest": "recomp/source/search.json"
+      "verification_manifest": "recomp/manifests/search.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_APPRAISE_ACTOR",
@@ -1230,7 +1230,7 @@
       "image_offsets": [
         119078
       ],
-      "verification_manifest": "recomp/source/actorval.json"
+      "verification_manifest": "recomp/manifests/actorval.json"
     },
     {
       "module": "GAME_EQUIPMENT_SLOT_SELECTORS",
@@ -1247,7 +1247,7 @@
         85395,
         85605
       ],
-      "verification_manifest": "recomp/source/handslot.json"
+      "verification_manifest": "recomp/manifests/handslot.json"
     },
     {
       "module": "GAME_IN_HAND_ITEM_SELECTOR",
@@ -1263,7 +1263,7 @@
       "image_offsets": [
         83827
       ],
-      "verification_manifest": "recomp/source/handpick.json"
+      "verification_manifest": "recomp/manifests/handpick.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_ZAP_ITEM",
@@ -1279,7 +1279,7 @@
       "image_offsets": [
         84340
       ],
-      "verification_manifest": "recomp/source/zapcmd.json"
+      "verification_manifest": "recomp/manifests/zapcmd.json"
     },
     {
       "module": "GAME_VISIBLE_TARGET_MAP_BLINK",
@@ -1288,7 +1288,7 @@
       "image_offsets": [
         179190
       ],
-      "verification_manifest": "recomp/source/targdraw.json"
+      "verification_manifest": "recomp/manifests/targdraw.json"
     },
     {
       "module": "GAME_CURRENT_ACTOR_VIEW_REDRAW",
@@ -1297,7 +1297,7 @@
       "image_offsets": [
         158604
       ],
-      "verification_manifest": "recomp/source/curdraw.json"
+      "verification_manifest": "recomp/manifests/curdraw.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_PACK_LIST",
@@ -1313,7 +1313,7 @@
       "image_offsets": [
         89300
       ],
-      "verification_manifest": "recomp/source/packlist.json"
+      "verification_manifest": "recomp/manifests/packlist.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_NAME_TARGET",
@@ -1322,7 +1322,7 @@
       "image_offsets": [
         112041
       ],
-      "verification_manifest": "recomp/source/namecmd.json"
+      "verification_manifest": "recomp/manifests/namecmd.json"
     },
     {
       "module": "GAME_KEYBOARD_ACTION_EQUIPMENT",
@@ -1338,7 +1338,7 @@
       "image_offsets": [
         94651
       ],
-      "verification_manifest": "recomp/source/equipls.json"
+      "verification_manifest": "recomp/manifests/equipls.json"
     },
     {
       "module": "GAME_KEYBOARD_HELP_SCREEN",
@@ -1347,7 +1347,7 @@
       "image_offsets": [
         23616
       ],
-      "verification_manifest": "recomp/source/help.json"
+      "verification_manifest": "recomp/manifests/help.json"
     },
     {
       "module": "GAME_INPUT_DIRECTION_PREPARATION",
@@ -1356,7 +1356,7 @@
       "image_offsets": [
         24008
       ],
-      "verification_manifest": "recomp/source/dirhelp.json"
+      "verification_manifest": "recomp/manifests/dirhelp.json"
     },
     {
       "module": "GRAPHC",
@@ -1380,7 +1380,7 @@
       "image_offsets": [
         131927
       ],
-      "verification_manifest": "recomp/source/sight.json"
+      "verification_manifest": "recomp/manifests/sight.json"
     },
     {
       "module": "GAME_PANEL_CLAMP_LEAVES",
@@ -1390,7 +1390,7 @@
         22192,
         22237
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_RANDOM_ROLL_LEAF",
@@ -1399,7 +1399,7 @@
       "image_offsets": [
         22819
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_POINTER_FLAG_LEAF",
@@ -1415,7 +1415,7 @@
         "-k"
       ],
       "compiler_flags_override_verification": true,
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_BOUNDS_LEAF",
@@ -1431,7 +1431,7 @@
       "image_offsets": [
         38996
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_CELL_STATE_LEAF",
@@ -1447,7 +1447,7 @@
       "image_offsets": [
         47488
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_BYTE_CLEAR_LEAF",
@@ -1464,7 +1464,7 @@
       "image_offsets": [
         54737
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_TEXT_RANDOMIZATION_LEAF",
@@ -1481,7 +1481,7 @@
       "image_offsets": [
         57039
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_TEXT_LEAVES",
@@ -1493,7 +1493,7 @@
         118986,
         119019
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_MAP_CLAMP_LEAVES",
@@ -1503,7 +1503,7 @@
         134039,
         134084
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_RECORD_VALUE_LEAF",
@@ -1519,7 +1519,7 @@
       "image_offsets": [
         138372
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_RECORD_DECAY_LEAF",
@@ -1535,7 +1535,7 @@
       "image_offsets": [
         144436
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_FLAG_CLEAR_LEAF",
@@ -1551,7 +1551,7 @@
       "image_offsets": [
         210787
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_TONE_LEAVES",
@@ -1568,7 +1568,7 @@
         229112,
         229166
       ],
-      "verification_manifest": "recomp/source/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil.json"
     },
     {
       "module": "GAME_INPUT",
@@ -1577,7 +1577,7 @@
       "image_offsets": [
         29412
       ],
-      "verification_manifest": "recomp/source/input.json"
+      "verification_manifest": "recomp/manifests/input.json"
     },
     {
       "module": "GAME_ACTION_WALK",
@@ -1588,7 +1588,7 @@
         29683,
         29886
       ],
-      "verification_manifest": "recomp/source/actwalk.json"
+      "verification_manifest": "recomp/manifests/actwalk.json"
     },
     {
       "module": "GAME_TERRAIN_GRID_CLEAR",
@@ -1597,7 +1597,7 @@
       "image_offsets": [
         22107
       ],
-      "verification_manifest": "recomp/source/map_leaves.json"
+      "verification_manifest": "recomp/manifests/map_leaves.json"
     },
     {
       "module": "GAME_TERRAIN_GRID_MARK",
@@ -1613,7 +1613,7 @@
         "-k"
       ],
       "compiler_flags_override_verification": true,
-      "verification_manifest": "recomp/source/chainmm.json"
+      "verification_manifest": "recomp/manifests/chainmm.json"
     },
     {
       "module": "GAME_MAP_NEIGHBOR_STATE_TEST",
@@ -1629,7 +1629,7 @@
       "image_offsets": [
         32302
       ],
-      "verification_manifest": "recomp/source/map_leaves.json"
+      "verification_manifest": "recomp/manifests/map_leaves.json"
     },
     {
       "module": "GAME_MAP_STATE_NORMALIZATION",
@@ -1646,7 +1646,7 @@
         38634,
         38743
       ],
-      "verification_manifest": "recomp/source/map_leaves.json"
+      "verification_manifest": "recomp/manifests/map_leaves.json"
     },
     {
       "module": "GAME_MAP_NEIGHBORHOOD_LEAF",
@@ -1662,7 +1662,7 @@
       "image_offsets": [
         190028
       ],
-      "verification_manifest": "recomp/source/map_leaves.json"
+      "verification_manifest": "recomp/manifests/map_leaves.json"
     },
     {
       "module": "GAME_LIST_LEAVES",
@@ -1672,7 +1672,7 @@
         26648,
         26723
       ],
-      "verification_manifest": "recomp/source/list_leaves.json"
+      "verification_manifest": "recomp/manifests/list_leaves.json"
     },
     {
       "module": "GAME_VIEW_PREDICATES",
@@ -1682,7 +1682,7 @@
         23473,
         23555
       ],
-      "verification_manifest": "recomp/source/gameutil.json"
+      "verification_manifest": "recomp/manifests/gameutil.json"
     },
     {
       "module": "GAME_POSITION_OFFSET",
@@ -1698,7 +1698,7 @@
       "image_offsets": [
         186596
       ],
-      "verification_manifest": "recomp/source/gameutil.json"
+      "verification_manifest": "recomp/manifests/gameutil.json"
     },
     {
       "module": "GAME_MODE_SELECTION",
@@ -1714,7 +1714,7 @@
       "image_offsets": [
         210697
       ],
-      "verification_manifest": "recomp/source/gameutil.json"
+      "verification_manifest": "recomp/manifests/gameutil.json"
     },
     {
       "module": "GAME_LEVEL_COUNTS",
@@ -1724,7 +1724,7 @@
         64127,
         64209
       ],
-      "verification_manifest": "recomp/source/tabcount.json"
+      "verification_manifest": "recomp/manifests/tabcount.json"
     },
     {
       "module": "GAME_LINK_GROUP_COUNT",
@@ -1733,7 +1733,7 @@
       "image_offsets": [
         122503
       ],
-      "verification_manifest": "recomp/source/tabcount.json"
+      "verification_manifest": "recomp/manifests/tabcount.json"
     },
     {
       "module": "GAME_LINK_PREPEND",
@@ -1742,7 +1742,7 @@
       "image_offsets": [
         26915
       ],
-      "verification_manifest": "recomp/source/links.json"
+      "verification_manifest": "recomp/manifests/links.json"
     },
     {
       "module": "GAME_WIDE_LINK_OPERATIONS",
@@ -1759,7 +1759,7 @@
         "-k"
       ],
       "compiler_flags_override_verification": true,
-      "verification_manifest": "recomp/source/links.json"
+      "verification_manifest": "recomp/manifests/links.json"
     },
     {
       "module": "GAME_HEAD_AWARE_UNLINK",
@@ -1775,7 +1775,7 @@
       "image_offsets": [
         88378
       ],
-      "verification_manifest": "recomp/source/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore.json"
     },
     {
       "module": "GAME_PLAIN_UNLINK",
@@ -1791,7 +1791,7 @@
       "image_offsets": [
         88689
       ],
-      "verification_manifest": "recomp/source/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore.json"
     },
     {
       "module": "GAME_NODE_INSERTION",
@@ -1807,7 +1807,7 @@
       "image_offsets": [
         138491
       ],
-      "verification_manifest": "recomp/source/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore.json"
     },
     {
       "module": "GAME_RECYCLE_NODE_CHAIN",
@@ -1816,7 +1816,7 @@
       "image_offsets": [
         212823
       ],
-      "verification_manifest": "recomp/source/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore.json"
     },
     {
       "module": "GAME_TAIL_ORDER_UNLINK",
@@ -1825,7 +1825,7 @@
       "image_offsets": [
         214356
       ],
-      "verification_manifest": "recomp/source/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore.json"
     },
     {
       "module": "GAME_MORE_LINKS_C34F90",
@@ -1835,7 +1835,7 @@
         221398,
         221492
       ],
-      "verification_manifest": "recomp/source/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore.json"
     },
     {
       "module": "GAME_WORD_RECORD_CONSTRUCTION",
@@ -1851,7 +1851,7 @@
       "image_offsets": [
         138281
       ],
-      "verification_manifest": "recomp/source/recops.json"
+      "verification_manifest": "recomp/manifests/recops.json"
     },
     {
       "module": "GAME_RECORD_EFFECT_CONSTRUCTION",
@@ -1867,7 +1867,7 @@
       "image_offsets": [
         148331
       ],
-      "verification_manifest": "recomp/source/recops.json"
+      "verification_manifest": "recomp/manifests/recops.json"
     },
     {
       "module": "GAME_CURRENT_RECORD_ONE_WRAPPER",
@@ -1876,7 +1876,7 @@
       "image_offsets": [
         151911
       ],
-      "verification_manifest": "recomp/source/recops.json"
+      "verification_manifest": "recomp/manifests/recops.json"
     },
     {
       "module": "GAME_CURRENT_RECORD_TWO_WRAPPER",
@@ -1885,7 +1885,7 @@
       "image_offsets": [
         153594
       ],
-      "verification_manifest": "recomp/source/recops.json"
+      "verification_manifest": "recomp/manifests/recops.json"
     },
     {
       "module": "GAME_RECORD_DELTA_WRAPPER",
@@ -1894,7 +1894,7 @@
       "image_offsets": [
         168597
       ],
-      "verification_manifest": "recomp/source/recops.json"
+      "verification_manifest": "recomp/manifests/recops.json"
     },
     {
       "module": "GAME_GUARDED_EFFECT_WRAPPER",
@@ -1910,7 +1910,7 @@
       "image_offsets": [
         183893
       ],
-      "verification_manifest": "recomp/source/recops.json"
+      "verification_manifest": "recomp/manifests/recops.json"
     },
     {
       "module": "GAME_CURRENT_RECORD_ZERO_WRAPPER",
@@ -1926,7 +1926,7 @@
       "image_offsets": [
         199537
       ],
-      "verification_manifest": "recomp/source/recops.json"
+      "verification_manifest": "recomp/manifests/recops.json"
     },
     {
       "module": "GAME_WRAPPERS_C34F90",
@@ -1935,7 +1935,7 @@
       "image_offsets": [
         216981
       ],
-      "verification_manifest": "recomp/source/recops.json"
+      "verification_manifest": "recomp/manifests/recops.json"
     },
     {
       "module": "GAME_RESET_WRAPPER",
@@ -1944,7 +1944,7 @@
       "image_offsets": [
         18198
       ],
-      "verification_manifest": "recomp/source/gamewrap.json"
+      "verification_manifest": "recomp/manifests/gamewrap.json"
     },
     {
       "module": "GAME_OPERATION_PAIR_WRAPPER",
@@ -1960,7 +1960,7 @@
       "image_offsets": [
         145949
       ],
-      "verification_manifest": "recomp/source/gamewrap.json"
+      "verification_manifest": "recomp/manifests/gamewrap.json"
     },
     {
       "module": "GAME_MODE_SIX_WRAPPER",
@@ -1969,7 +1969,7 @@
       "image_offsets": [
         158675
       ],
-      "verification_manifest": "recomp/source/gamewrap.json"
+      "verification_manifest": "recomp/manifests/gamewrap.json"
     },
     {
       "module": "GAME_CURRENT_ACTION_PAIR_WRAPPER",
@@ -1978,7 +1978,7 @@
       "image_offsets": [
         162021
       ],
-      "verification_manifest": "recomp/source/gamewrap.json"
+      "verification_manifest": "recomp/manifests/gamewrap.json"
     },
     {
       "module": "GAME_ACCUMULATED_VALUE_WRAPPER",
@@ -1994,7 +1994,7 @@
       "image_offsets": [
         199801
       ],
-      "verification_manifest": "recomp/source/gamewrap.json"
+      "verification_manifest": "recomp/manifests/gamewrap.json"
     },
     {
       "module": "GAME_GRID_NEIGHBOR_CALCULATIONS",
@@ -2004,7 +2004,7 @@
         123498,
         123669
       ],
-      "verification_manifest": "recomp/source/gridcalc.json"
+      "verification_manifest": "recomp/manifests/gridcalc.json"
     },
     {
       "module": "GAME_CELL_VALUE_CALCULATION",
@@ -2020,7 +2020,7 @@
       "image_offsets": [
         145248
       ],
-      "verification_manifest": "recomp/source/gridcalc.json"
+      "verification_manifest": "recomp/manifests/gridcalc.json"
     },
     {
       "module": "GAME_VIEWPORT_COPY",
@@ -2036,7 +2036,7 @@
       "image_offsets": [
         76214
       ],
-      "verification_manifest": "recomp/source/viewport.json"
+      "verification_manifest": "recomp/manifests/viewport.json"
     },
     {
       "module": "GAME_RECORD_DISPATCH",
@@ -2045,7 +2045,7 @@
       "image_offsets": [
         131859
       ],
-      "verification_manifest": "recomp/source/dispatch.json"
+      "verification_manifest": "recomp/manifests/dispatch.json"
     },
     {
       "module": "GAME_LEVEL_EFFECTS",
@@ -2054,7 +2054,7 @@
       "image_offsets": [
         240779
       ],
-      "verification_manifest": "recomp/source/spawn.json"
+      "verification_manifest": "recomp/manifests/spawn.json"
     },
     {
       "module": "GAME_CELL_LIST_UNLINK",
@@ -2070,7 +2070,7 @@
       "image_offsets": [
         47816
       ],
-      "verification_manifest": "recomp/source/listgrid.json"
+      "verification_manifest": "recomp/manifests/listgrid.json"
     },
     {
       "module": "GAME_DIRECTION_TRANSLATION_UNIT",
@@ -2080,7 +2080,7 @@
         19277,
         19425
       ],
-      "verification_manifest": "recomp/source/dirall.json"
+      "verification_manifest": "recomp/manifests/dirall.json"
     },
     {
       "module": "GAME_VALUE_BAND",
@@ -2089,7 +2089,7 @@
       "image_offsets": [
         71438
       ],
-      "verification_manifest": "recomp/source/recutil.json"
+      "verification_manifest": "recomp/manifests/recutil.json"
     },
     {
       "module": "GAME_FILTER_NODE_COLLECTION",
@@ -2098,7 +2098,7 @@
       "image_offsets": [
         73017
       ],
-      "verification_manifest": "recomp/source/recutil.json"
+      "verification_manifest": "recomp/manifests/recutil.json"
     },
     {
       "module": "GAME_NODE_MARK_CLEAR",
@@ -2114,7 +2114,7 @@
       "image_offsets": [
         167108
       ],
-      "verification_manifest": "recomp/source/recutil.json"
+      "verification_manifest": "recomp/manifests/recutil.json"
     },
     {
       "module": "GAME_GRID_CLEAR",
@@ -2130,7 +2130,7 @@
       "image_offsets": [
         38583
       ],
-      "verification_manifest": "recomp/source/gridinit.json"
+      "verification_manifest": "recomp/manifests/gridinit.json"
     },
     {
       "module": "GAME_GRID_BORDER",
@@ -2146,7 +2146,7 @@
       "image_offsets": [
         38854
       ],
-      "verification_manifest": "recomp/source/gridinit.json"
+      "verification_manifest": "recomp/manifests/gridinit.json"
     },
     {
       "module": "GAME_RANDOM_NOISE",
@@ -2162,7 +2162,7 @@
       "image_offsets": [
         229046
       ],
-      "verification_manifest": "recomp/source/noise.json"
+      "verification_manifest": "recomp/manifests/noise.json"
     },
     {
       "module": "GAME_MODE_FOUR_ACTION",
@@ -2171,7 +2171,7 @@
       "image_offsets": [
         111457
       ],
-      "verification_manifest": "recomp/source/actutil.json"
+      "verification_manifest": "recomp/manifests/actutil.json"
     },
     {
       "module": "GAME_LEVEL_VALUE_ACTIONS",
@@ -2188,7 +2188,7 @@
         147402,
         147482
       ],
-      "verification_manifest": "recomp/source/actutil.json"
+      "verification_manifest": "recomp/manifests/actutil.json"
     },
     {
       "module": "GAME_SELECTED_RECORD_ACTION",
@@ -2197,7 +2197,7 @@
       "image_offsets": [
         153525
       ],
-      "verification_manifest": "recomp/source/actutil.json"
+      "verification_manifest": "recomp/manifests/actutil.json"
     },
     {
       "module": "GAME_RANDOM_ACTION_SELECTION",
@@ -2213,7 +2213,7 @@
       "image_offsets": [
         166657
       ],
-      "verification_manifest": "recomp/source/actutil.json"
+      "verification_manifest": "recomp/manifests/actutil.json"
     },
     {
       "module": "GAME_ACTIVE_RECORD_VALUE_UPDATE",
@@ -2229,7 +2229,7 @@
       "image_offsets": [
         200685
       ],
-      "verification_manifest": "recomp/source/actutil.json"
+      "verification_manifest": "recomp/manifests/actutil.json"
     },
     {
       "module": "GAME_KEYED_LISTS",
@@ -2239,7 +2239,7 @@
         214044,
         214148
       ],
-      "verification_manifest": "recomp/source/keylist.json"
+      "verification_manifest": "recomp/manifests/keylist.json"
     },
     {
       "module": "GAME_RELATED_NODE_COLLECTION",
@@ -2248,7 +2248,7 @@
       "image_offsets": [
         219894
       ],
-      "verification_manifest": "recomp/source/partycol.json"
+      "verification_manifest": "recomp/manifests/partycol.json"
     },
     {
       "module": "GAME_UNREFERENCED_LIST_SWEEPS",
@@ -2260,7 +2260,7 @@
         213555,
         213855
       ],
-      "verification_manifest": "recomp/source/sweeps.json"
+      "verification_manifest": "recomp/manifests/sweeps.json"
     },
     {
       "module": "GAME_POOL_ALLOCATOR",
@@ -2269,7 +2269,7 @@
       "image_offsets": [
         118771
       ],
-      "verification_manifest": "recomp/source/pool.json"
+      "verification_manifest": "recomp/manifests/pool.json"
     },
     {
       "module": "GAME_SCALED_CHARGE_EFFECT",
@@ -2285,7 +2285,7 @@
       "image_offsets": [
         205251
       ],
-      "verification_manifest": "recomp/source/auraops.json"
+      "verification_manifest": "recomp/manifests/auraops.json"
     },
     {
       "module": "GAME_ELIGIBLE_EFFECT_CONSUMPTION",
@@ -2301,7 +2301,7 @@
       "image_offsets": [
         208249
       ],
-      "verification_manifest": "recomp/source/auraops.json"
+      "verification_manifest": "recomp/manifests/auraops.json"
     },
     {
       "module": "GAME_RECORD_POSITION",
@@ -2317,7 +2317,7 @@
       "image_offsets": [
         81754
       ],
-      "verification_manifest": "recomp/source/position.json"
+      "verification_manifest": "recomp/manifests/position.json"
     },
     {
       "module": "GAME_SCREEN_ENTRY_CLEAR",
@@ -2333,7 +2333,7 @@
       "image_offsets": [
         75814
       ],
-      "verification_manifest": "recomp/source/screenui.json"
+      "verification_manifest": "recomp/manifests/screenui.json"
     },
     {
       "module": "GAME_SCREEN_ROW_CLEAR",
@@ -2349,7 +2349,7 @@
       "image_offsets": [
         76090
       ],
-      "verification_manifest": "recomp/source/screenui.json"
+      "verification_manifest": "recomp/manifests/screenui.json"
     },
     {
       "module": "GAME_SCREEN_INITIALIZATION_C38740",
@@ -2365,7 +2365,7 @@
       "image_offsets": [
         231242
       ],
-      "verification_manifest": "recomp/source/screenui.json"
+      "verification_manifest": "recomp/manifests/screenui.json"
     },
     {
       "module": "GAME_RECORD_CLEANUP",
@@ -2374,7 +2374,7 @@
       "image_offsets": [
         75707
       ],
-      "verification_manifest": "recomp/source/cleanup.json"
+      "verification_manifest": "recomp/manifests/cleanup.json"
     },
     {
       "module": "GAME_RELATED_RECORDS",
@@ -2383,7 +2383,7 @@
       "image_offsets": [
         75621
       ],
-      "verification_manifest": "recomp/source/effsweep.json"
+      "verification_manifest": "recomp/manifests/effsweep.json"
     },
     {
       "module": "GAME_RECORD_HEAD_CREATION",
@@ -2393,7 +2393,7 @@
         26353,
         26471
       ],
-      "verification_manifest": "recomp/source/listnew.json"
+      "verification_manifest": "recomp/manifests/listnew.json"
     },
     {
       "module": "GAME_EVENT_RECORD_CREATION",
@@ -2402,7 +2402,7 @@
       "image_offsets": [
         26798
       ],
-      "verification_manifest": "recomp/source/eventnew.json"
+      "verification_manifest": "recomp/manifests/eventnew.json"
     },
     {
       "module": "GAME_EVENT_RECORD_ALLOCATION",
@@ -2411,7 +2411,7 @@
       "image_offsets": [
         27001
       ],
-      "verification_manifest": "recomp/source/eventnew.json"
+      "verification_manifest": "recomp/manifests/eventnew.json"
     },
     {
       "module": "GAME_MAP_CELL_STATE",
@@ -2428,7 +2428,7 @@
         47539,
         47694
       ],
-      "verification_manifest": "recomp/source/mapcell.json"
+      "verification_manifest": "recomp/manifests/mapcell.json"
     },
     {
       "module": "GAME_MAP_CELL_OBJECT_REMOVAL",
@@ -2444,7 +2444,7 @@
       "image_offsets": [
         50050
       ],
-      "verification_manifest": "recomp/source/mapcell.json"
+      "verification_manifest": "recomp/manifests/mapcell.json"
     },
     {
       "module": "GAME_MAP_CELL_LINK_REMOVAL",
@@ -2460,7 +2460,7 @@
       "image_offsets": [
         50402
       ],
-      "verification_manifest": "recomp/source/mapcell.json"
+      "verification_manifest": "recomp/manifests/mapcell.json"
     },
     {
       "module": "GAME_POINTER_BUNDLE_ALLOCATION",
@@ -2469,7 +2469,7 @@
       "image_offsets": [
         211988
       ],
-      "verification_manifest": "recomp/source/release.json"
+      "verification_manifest": "recomp/manifests/release.json"
     },
     {
       "module": "GAME_POINTER_AND_POOL_RELEASE",
@@ -2479,7 +2479,7 @@
         212538,
         212654
       ],
-      "verification_manifest": "recomp/source/release.json"
+      "verification_manifest": "recomp/manifests/release.json"
     },
     {
       "module": "GAME_COMMON_NODE_ALLOCATOR",
@@ -2488,7 +2488,7 @@
       "image_offsets": [
         210939
       ],
-      "verification_manifest": "recomp/source/nalloc.json"
+      "verification_manifest": "recomp/manifests/nalloc.json"
     },
     {
       "module": "GAME_24_BYTE_RECORD_ALLOCATOR",
@@ -2497,7 +2497,7 @@
       "image_offsets": [
         211762
       ],
-      "verification_manifest": "recomp/source/itempool.json"
+      "verification_manifest": "recomp/manifests/itempool.json"
     },
     {
       "module": "GAME_LARGE_RECORD_ALLOCATOR",
@@ -2506,7 +2506,7 @@
       "image_offsets": [
         211137
       ],
-      "verification_manifest": "recomp/source/bigalloc.json"
+      "verification_manifest": "recomp/manifests/bigalloc.json"
     },
     {
       "module": "GAME_LARGE_RECORD_RELEASE",
@@ -2515,7 +2515,7 @@
       "image_offsets": [
         212293
       ],
-      "verification_manifest": "recomp/source/lrelease.json"
+      "verification_manifest": "recomp/manifests/lrelease.json"
     },
     {
       "module": "GAME_LINE_PATH_MARKING",
@@ -2527,7 +2527,7 @@
         129663,
         129709
       ],
-      "verification_manifest": "recomp/source/trace.json"
+      "verification_manifest": "recomp/manifests/trace.json"
     },
     {
       "module": "GAME_CELL_NODE_INSERTION",
@@ -2545,7 +2545,7 @@
         45642,
         45692
       ],
-      "verification_manifest": "recomp/source/celladd.json"
+      "verification_manifest": "recomp/manifests/celladd.json"
     },
     {
       "module": "GAME_MESSAGE_UTILITIES",
@@ -2572,7 +2572,7 @@
         31411,
         31486
       ],
-      "verification_manifest": "recomp/source/msgutil.json"
+      "verification_manifest": "recomp/manifests/msgutil.json"
     },
     {
       "module": "GAME_FOG_WARNING",
@@ -2588,7 +2588,7 @@
       "image_offsets": [
         210821
       ],
-      "verification_manifest": "recomp/source/fogwarn.json"
+      "verification_manifest": "recomp/manifests/fogwarn.json"
     },
     {
       "module": "GAME_BLINDNESS_STATUS",
@@ -2597,7 +2597,7 @@
       "image_offsets": [
         162789
       ],
-      "verification_manifest": "recomp/source/blind.json"
+      "verification_manifest": "recomp/manifests/blind.json"
     },
     {
       "module": "GAME_FLIGHT_STATUS",
@@ -2607,7 +2607,7 @@
         179276,
         179412
       ],
-      "verification_manifest": "recomp/source/flight.json"
+      "verification_manifest": "recomp/manifests/flight.json"
     },
     {
       "module": "GAME_CORPSE_NAME_FORMATTING",
@@ -2618,7 +2618,7 @@
         63659,
         63929
       ],
-      "verification_manifest": "recomp/source/corpse.json"
+      "verification_manifest": "recomp/manifests/corpse.json"
     },
     {
       "module": "GAME_OPEN_POSITION_SEARCH",
@@ -2627,7 +2627,7 @@
       "image_offsets": [
         64291
       ],
-      "verification_manifest": "recomp/source/findspot.json"
+      "verification_manifest": "recomp/manifests/findspot.json"
     },
     {
       "module": "GAME_SPIRIT_REMOVAL",
@@ -2643,7 +2643,7 @@
       "image_offsets": [
         143848
       ],
-      "verification_manifest": "recomp/source/spirit.json"
+      "verification_manifest": "recomp/manifests/spirit.json"
     },
     {
       "module": "GAME_KIND_80_ACTION",
@@ -2659,7 +2659,7 @@
       "image_offsets": [
         183785
       ],
-      "verification_manifest": "recomp/source/itemaura.json"
+      "verification_manifest": "recomp/manifests/itemaura.json"
     },
     {
       "module": "GAME_FLAGGED_NODE_SELECTION",
@@ -2668,7 +2668,7 @@
       "image_offsets": [
         94953
       ],
-      "verification_manifest": "recomp/source/nodepick.json"
+      "verification_manifest": "recomp/manifests/nodepick.json"
     },
     {
       "module": "GAME_LINGERING_STATUS_MESSAGE",
@@ -2684,7 +2684,7 @@
       "image_offsets": [
         142114
       ],
-      "verification_manifest": "recomp/source/flinch.json"
+      "verification_manifest": "recomp/manifests/flinch.json"
     },
     {
       "module": "GAME_LEVEL_ITEM_ACTIVATION",
@@ -2700,7 +2700,7 @@
       "image_offsets": [
         199416
       ],
-      "verification_manifest": "recomp/source/leveluse.json"
+      "verification_manifest": "recomp/manifests/leveluse.json"
     },
     {
       "module": "GAME_CHARM_ESCAPE",
@@ -2716,7 +2716,7 @@
       "image_offsets": [
         143535
       ],
-      "verification_manifest": "recomp/source/charm.json"
+      "verification_manifest": "recomp/manifests/charm.json"
     },
     {
       "module": "GAME_STATIONARY_MOVEMENT",
@@ -2732,7 +2732,7 @@
       "image_offsets": [
         143672
       ],
-      "verification_manifest": "recomp/source/wander.json"
+      "verification_manifest": "recomp/manifests/wander.json"
     },
     {
       "module": "GAME_STATUS_AND_RUMOR_UI",
@@ -2759,7 +2759,7 @@
         233361,
         233450
       ],
-      "verification_manifest": "recomp/source/statusui.json"
+      "verification_manifest": "recomp/manifests/statusui.json"
     },
     {
       "module": "GAME_POSITION_DAMAGE",
@@ -2775,7 +2775,7 @@
       "image_offsets": [
         189269
       ],
-      "verification_manifest": "recomp/source/hazard.json"
+      "verification_manifest": "recomp/manifests/hazard.json"
     },
     {
       "module": "GAME_TIME_DATE_REPORT",
@@ -2784,7 +2784,7 @@
       "image_offsets": [
         246307
       ],
-      "verification_manifest": "recomp/source/clock.json"
+      "verification_manifest": "recomp/manifests/clock.json"
     },
     {
       "module": "GAME_TEXT_LIST_ENTRY",
@@ -2800,7 +2800,7 @@
       "image_offsets": [
         75899
       ],
-      "verification_manifest": "recomp/source/listtext.json"
+      "verification_manifest": "recomp/manifests/listtext.json"
     },
     {
       "module": "GAME_WALL_CELL_MARKING",
@@ -2816,7 +2816,7 @@
       "image_offsets": [
         205049
       ],
-      "verification_manifest": "recomp/source/cellmark.json"
+      "verification_manifest": "recomp/manifests/cellmark.json"
     },
     {
       "module": "GAME_FEAR_REDUCTION",
@@ -2834,7 +2834,7 @@
         150365,
         150616
       ],
-      "verification_manifest": "recomp/source/fear.json"
+      "verification_manifest": "recomp/manifests/fear.json"
     },
     {
       "module": "GAME_CURSE_REMOVAL",
@@ -2843,7 +2843,7 @@
       "image_offsets": [
         153145
       ],
-      "verification_manifest": "recomp/source/uncurse.json"
+      "verification_manifest": "recomp/manifests/uncurse.json"
     },
     {
       "module": "GAME_SPECIAL_ITEM_SELECTION",
@@ -2852,7 +2852,7 @@
       "image_offsets": [
         94749
       ],
-      "verification_manifest": "recomp/source/bookfind.json"
+      "verification_manifest": "recomp/manifests/bookfind.json"
     },
     {
       "module": "GAME_FOOD_EFFECT_CLEANUP",
@@ -2861,7 +2861,7 @@
       "image_offsets": [
         117441
       ],
-      "verification_manifest": "recomp/source/foodfx.json"
+      "verification_manifest": "recomp/manifests/foodfx.json"
     },
     {
       "module": "GAME_SENSITIVITY_EFFECT",
@@ -2877,7 +2877,7 @@
       "image_offsets": [
         145750
       ],
-      "verification_manifest": "recomp/source/sensitiv.json"
+      "verification_manifest": "recomp/manifests/sensitiv.json"
     },
     {
       "module": "GAME_CHAIN_RECORD_REMOVAL",
@@ -2893,7 +2893,7 @@
       "image_offsets": [
         28341
       ],
-      "verification_manifest": "recomp/source/unlink.json"
+      "verification_manifest": "recomp/manifests/unlink.json"
     },
     {
       "module": "GAME_CURSE_EFFECT_CONSTRUCTION",
@@ -2902,7 +2902,7 @@
       "image_offsets": [
         153318
       ],
-      "verification_manifest": "recomp/source/cursefx.json"
+      "verification_manifest": "recomp/manifests/cursefx.json"
     },
     {
       "module": "GAME_POSITION_RECORD_DECAY",
@@ -2918,7 +2918,7 @@
       "image_offsets": [
         184185
       ],
-      "verification_manifest": "recomp/source/decay.json"
+      "verification_manifest": "recomp/manifests/decay.json"
     },
     {
       "module": "GAME_TIMED_EFFECT_UPDATE",
@@ -2934,7 +2934,7 @@
       "image_offsets": [
         196865
       ],
-      "verification_manifest": "recomp/source/effecttm.json"
+      "verification_manifest": "recomp/manifests/effecttm.json"
     },
     {
       "module": "GAME_DUNGEON_LEVEL_HEADING",
@@ -2950,7 +2950,7 @@
       "image_offsets": [
         231321
       ],
-      "verification_manifest": "recomp/source/dlevel.json"
+      "verification_manifest": "recomp/manifests/dlevel.json"
     },
     {
       "module": "GAME_CONDITIONAL_ACTOR_DAMAGE",
@@ -2959,7 +2959,7 @@
       "image_offsets": [
         162545
       ],
-      "verification_manifest": "recomp/source/burnfx.json"
+      "verification_manifest": "recomp/manifests/burnfx.json"
     },
     {
       "module": "GAME_EFFECT_RESISTANCE_CHECK",
@@ -2975,7 +2975,7 @@
       "image_offsets": [
         138043
       ],
-      "verification_manifest": "recomp/source/resist.json"
+      "verification_manifest": "recomp/manifests/resist.json"
     },
     {
       "module": "GAME_LINKED_EFFECT_DISPATCH",
@@ -2984,7 +2984,7 @@
       "image_offsets": [
         217033
       ],
-      "verification_manifest": "recomp/source/dispatch.json"
+      "verification_manifest": "recomp/manifests/dispatch.json"
     },
     {
       "module": "GAME_RANDOM_RECORD_RELOCATION",
@@ -2993,7 +2993,7 @@
       "image_offsets": [
         151955
       ],
-      "verification_manifest": "recomp/source/relocate.json"
+      "verification_manifest": "recomp/manifests/relocate.json"
     },
     {
       "module": "GAME_INVENTORY_NODE_UNLINK",
@@ -3009,7 +3009,7 @@
       "image_offsets": [
         193812
       ],
-      "verification_manifest": "recomp/source/itemdrop.json"
+      "verification_manifest": "recomp/manifests/itemdrop.json"
     },
     {
       "module": "GAME_ACTOR_EFFECT_AMOUNT_TOTAL",
@@ -3025,7 +3025,7 @@
       "image_offsets": [
         184924
       ],
-      "verification_manifest": "recomp/source/countamt.json"
+      "verification_manifest": "recomp/manifests/countamt.json"
     },
     {
       "module": "GAME_MUTATING_EFFECT_WALK",
@@ -3041,7 +3041,7 @@
       "image_offsets": [
         202983
       ],
-      "verification_manifest": "recomp/source/effwalk.json"
+      "verification_manifest": "recomp/manifests/effwalk.json"
     },
     {
       "module": "GAME_FOUR_RECORD_ORIGIN_SPAWN",
@@ -3057,7 +3057,7 @@
       "image_offsets": [
         42713
       ],
-      "verification_manifest": "recomp/source/levelsup.json"
+      "verification_manifest": "recomp/manifests/levelsup.json"
     },
     {
       "module": "GAME_BOUND_ACTOR_RELEASE",
@@ -3066,7 +3066,7 @@
       "image_offsets": [
         154340
       ],
-      "verification_manifest": "recomp/source/freeact.json"
+      "verification_manifest": "recomp/manifests/freeact.json"
     },
     {
       "module": "GAME_RECORD_EFFECT_EQUALITY",
@@ -3082,7 +3082,7 @@
       "image_offsets": [
         90039
       ],
-      "verification_manifest": "recomp/source/receq.json"
+      "verification_manifest": "recomp/manifests/receq.json"
     },
     {
       "module": "GAME_ACTOR_HEALING_OR_PAIN",
@@ -3098,7 +3098,7 @@
       "image_offsets": [
         139073
       ],
-      "verification_manifest": "recomp/source/healhurt.json"
+      "verification_manifest": "recomp/manifests/healhurt.json"
     },
     {
       "module": "GAME_GLOBAL_SLEEP_TRANSITIONS",
@@ -3108,7 +3108,7 @@
         245797,
         246062
       ],
-      "verification_manifest": "recomp/source/sleeps.json"
+      "verification_manifest": "recomp/manifests/sleeps.json"
     },
     {
       "module": "GAME_SCALED_EFFECT_WRAPPERS",
@@ -3125,7 +3125,7 @@
         139363,
         139555
       ],
-      "verification_manifest": "recomp/source/lightdrp.json"
+      "verification_manifest": "recomp/manifests/lightdrp.json"
     },
     {
       "module": "GAME_POSITION_EFFECT_WRAPPERS",
@@ -3137,7 +3137,7 @@
         136411,
         136492
       ],
-      "verification_manifest": "recomp/source/poswrap.json"
+      "verification_manifest": "recomp/manifests/poswrap.json"
     },
     {
       "module": "GAME_ACTOR_MINIMUM_VALUE",
@@ -3153,7 +3153,7 @@
       "image_offsets": [
         188311
       ],
-      "verification_manifest": "recomp/source/actmin.json"
+      "verification_manifest": "recomp/manifests/actmin.json"
     },
     {
       "module": "GAME_ACTOR_STATE_PREPARATION",
@@ -3162,7 +3162,7 @@
       "image_offsets": [
         22009
       ],
-      "verification_manifest": "recomp/source/actprep.json"
+      "verification_manifest": "recomp/manifests/actprep.json"
     },
     {
       "module": "GAME_ACTOR_ATTACHMENT_CREATION",
@@ -3178,7 +3178,7 @@
       "image_offsets": [
         197998
       ],
-      "verification_manifest": "recomp/source/actatt.json"
+      "verification_manifest": "recomp/manifests/actatt.json"
     },
     {
       "module": "GAME_POSITIONED_TEMPORARY_RECORD",
@@ -3187,7 +3187,7 @@
       "image_offsets": [
         123004
       ],
-      "verification_manifest": "recomp/source/spawnpos.json"
+      "verification_manifest": "recomp/manifests/spawnpos.json"
     },
     {
       "module": "GAME_FOCUSED_ACTOR_UPDATE",
@@ -3196,13 +3196,13 @@
       "image_offsets": [
         75464
       ],
-      "verification_manifest": "recomp/source/focusup.json"
+      "verification_manifest": "recomp/manifests/focusup.json"
     },
     {
       "module": "GAME_RANDOM_RECORD_PLACEMENT",
       "source": "recomp/source/randrec.c",
       "role": "superseded_by_byte_exact_partyall_module",
-      "verification_manifest": "recomp/source/randrec.json"
+      "verification_manifest": "recomp/manifests/randrec.json"
     },
     {
       "module": "GAME_MODAL_WAIT_LOOP",
@@ -3218,7 +3218,7 @@
       "image_offsets": [
         226047
       ],
-      "verification_manifest": "recomp/source/waitui.json"
+      "verification_manifest": "recomp/manifests/waitui.json"
     },
     {
       "module": "GAME_CONDITIONAL_ACTOR_LINK",
@@ -3234,7 +3234,7 @@
       "image_offsets": [
         165381
       ],
-      "verification_manifest": "recomp/source/actlink.json"
+      "verification_manifest": "recomp/manifests/actlink.json"
     },
     {
       "module": "GAME_ITEM_POISONING",
@@ -3250,7 +3250,7 @@
       "image_offsets": [
         150068
       ],
-      "verification_manifest": "recomp/source/poison.json"
+      "verification_manifest": "recomp/manifests/poison.json"
     },
     {
       "module": "GAME_RECORD_HALVING",
@@ -3266,7 +3266,7 @@
       "image_offsets": [
         180517
       ],
-      "verification_manifest": "recomp/source/effhalve.json"
+      "verification_manifest": "recomp/manifests/effhalve.json"
     },
     {
       "module": "GAME_POSITIONED_RECORD_CHAIN",
@@ -3275,7 +3275,7 @@
       "image_offsets": [
         129842
       ],
-      "verification_manifest": "recomp/source/poschain.json"
+      "verification_manifest": "recomp/manifests/poschain.json"
     },
     {
       "module": "GAME_POISON_EFFECT_CONSTRUCTION",
@@ -3297,7 +3297,7 @@
         149849,
         150033
       ],
-      "verification_manifest": "recomp/source/poisonfx.json"
+      "verification_manifest": "recomp/manifests/poisonfx.json"
     },
     {
       "module": "GAME_CELL_INDEXED_OBJECT_UPDATE",
@@ -3313,7 +3313,7 @@
       "image_offsets": [
         50255
       ],
-      "verification_manifest": "recomp/source/cellobj.json"
+      "verification_manifest": "recomp/manifests/cellobj.json"
     },
     {
       "module": "GAME_RANDOM_MAP_PATHS",
@@ -3329,7 +3329,7 @@
       "image_offsets": [
         44396
       ],
-      "verification_manifest": "recomp/source/maprect.json"
+      "verification_manifest": "recomp/manifests/maprect.json"
     },
     {
       "module": "GAME_LEVEL_MAP_SELECTOR",
@@ -3345,7 +3345,7 @@
       "image_offsets": [
         44515
       ],
-      "verification_manifest": "recomp/source/mapsetup.json"
+      "verification_manifest": "recomp/manifests/mapsetup.json"
     },
     {
       "module": "GAME_RANDOM_MAP_CODE",
@@ -3361,7 +3361,7 @@
       "image_offsets": [
         44709
       ],
-      "verification_manifest": "recomp/source/mapcode.json"
+      "verification_manifest": "recomp/manifests/mapcode.json"
     },
     {
       "module": "GAME_TYPE_GATED_EFFECT",
@@ -3370,7 +3370,7 @@
       "image_offsets": [
         154179
       ],
-      "verification_manifest": "recomp/source/typematch.json"
+      "verification_manifest": "recomp/manifests/typematch.json"
     },
     {
       "module": "GAME_ACTOR_FLEEING_GATE",
@@ -3386,7 +3386,7 @@
       "image_offsets": [
         143356
       ],
-      "verification_manifest": "recomp/source/fleechk.json"
+      "verification_manifest": "recomp/manifests/fleechk.json"
     },
     {
       "module": "GAME_LEVEL_INITIALIZATION",
@@ -3395,7 +3395,7 @@
       "image_offsets": [
         18007
       ],
-      "verification_manifest": "recomp/source/levelini.json"
+      "verification_manifest": "recomp/manifests/levelini.json"
     },
     {
       "module": "GAME_CONDITIONAL_ACTION_CHAIN",
@@ -3411,7 +3411,7 @@
       "image_offsets": [
         28602
       ],
-      "verification_manifest": "recomp/source/actchain.json"
+      "verification_manifest": "recomp/manifests/actchain.json"
     },
     {
       "module": "GAME_SOURCE_LIST_REBUILD",
@@ -3421,7 +3421,7 @@
         220071,
         220242
       ],
-      "verification_manifest": "recomp/source/srclists.json"
+      "verification_manifest": "recomp/manifests/srclists.json"
     },
     {
       "module": "GAME_OPEN_DIRECTION_PREDICATE",
@@ -3430,7 +3430,7 @@
       "image_offsets": [
         123986
       ],
-      "verification_manifest": "recomp/source/openadj.json"
+      "verification_manifest": "recomp/manifests/openadj.json"
     },
     {
       "module": "GAME_ACTOR_EFFECT_CHAIN",
@@ -3439,7 +3439,7 @@
       "image_offsets": [
         137865
       ],
-      "verification_manifest": "recomp/source/acteff.json"
+      "verification_manifest": "recomp/manifests/acteff.json"
     },
     {
       "module": "GAME_SURROUNDING_MAP_FEATURES",
@@ -3455,7 +3455,7 @@
       "image_offsets": [
         35614
       ],
-      "verification_manifest": "recomp/source/mapfeat.json"
+      "verification_manifest": "recomp/manifests/mapfeat.json"
     },
     {
       "module": "GAME_FOCUSED_RANDOM_ACTIONS",
@@ -3465,7 +3465,7 @@
         74287,
         74532
       ],
-      "verification_manifest": "recomp/source/focusact.json"
+      "verification_manifest": "recomp/manifests/focusact.json"
     },
     {
       "module": "GAME_CELL_AMOUNT_UPDATES",
@@ -3482,7 +3482,7 @@
         146657,
         146852
       ],
-      "verification_manifest": "recomp/source/cellamt.json"
+      "verification_manifest": "recomp/manifests/cellamt.json"
     },
     {
       "module": "GAME_MAP_ENTITY_CREATION",
@@ -3492,7 +3492,7 @@
         73788,
         74059
       ],
-      "verification_manifest": "recomp/source/creatmap.json"
+      "verification_manifest": "recomp/manifests/creatmap.json"
     },
     {
       "module": "GAME_ACTOR_CELL_OBJECT_SCAN",
@@ -3508,7 +3508,7 @@
       "image_offsets": [
         199580
       ],
-      "verification_manifest": "recomp/source/cellscan.json"
+      "verification_manifest": "recomp/manifests/cellscan.json"
     },
     {
       "module": "GAME_TEXT_SYMBOL_DRAWING",
@@ -3525,7 +3525,7 @@
         225180,
         225445
       ],
-      "verification_manifest": "recomp/source/drawtext.json"
+      "verification_manifest": "recomp/manifests/drawtext.json"
     },
     {
       "module": "GAME_ACTOR_FLINCH_DISPLACEMENT",
@@ -3541,7 +3541,7 @@
       "image_offsets": [
         144494
       ],
-      "verification_manifest": "recomp/source/flnchawy.json"
+      "verification_manifest": "recomp/manifests/flnchawy.json"
     },
     {
       "module": "GAME_CELL_RECORD_AMOUNT_UPDATE",
@@ -3550,7 +3550,7 @@
       "image_offsets": [
         136057
       ],
-      "verification_manifest": "recomp/source/cellupd.json"
+      "verification_manifest": "recomp/manifests/cellupd.json"
     },
     {
       "module": "GAME_VISIBLE_EFFECT_MESSAGE",
@@ -3566,7 +3566,7 @@
       "image_offsets": [
         146403
       ],
-      "verification_manifest": "recomp/source/effmsg.json"
+      "verification_manifest": "recomp/manifests/effmsg.json"
     },
     {
       "module": "GAME_NAMED_TABLE_SELECTION",
@@ -3575,7 +3575,7 @@
       "image_offsets": [
         161543
       ],
-      "verification_manifest": "recomp/source/namesel.json"
+      "verification_manifest": "recomp/manifests/namesel.json"
     },
     {
       "module": "GAME_ITEM_VITALITY_DRAIN",
@@ -3584,7 +3584,7 @@
       "image_offsets": [
         161769
       ],
-      "verification_manifest": "recomp/source/itemdrn.json"
+      "verification_manifest": "recomp/manifests/itemdrn.json"
     },
     {
       "module": "GAME_RANGE_GATED_EFFECT",
@@ -3600,7 +3600,7 @@
       "image_offsets": [
         183527
       ],
-      "verification_manifest": "recomp/source/rangefx.json"
+      "verification_manifest": "recomp/manifests/rangefx.json"
     },
     {
       "module": "GAME_POSITIONED_ACTOR_DRAIN",
@@ -3616,7 +3616,7 @@
       "image_offsets": [
         148381
       ],
-      "verification_manifest": "recomp/source/objdrain.json"
+      "verification_manifest": "recomp/manifests/objdrain.json"
     },
     {
       "module": "GAME_TRIGGERED_CELL_TRANSITION",
@@ -3632,7 +3632,7 @@
       "image_offsets": [
         204783
       ],
-      "verification_manifest": "recomp/source/celltrig.json"
+      "verification_manifest": "recomp/manifests/celltrig.json"
     },
     {
       "module": "GAME_ALTERNATE_TEXT_LAYOUT",
@@ -3648,7 +3648,7 @@
       "image_offsets": [
         229233
       ],
-      "verification_manifest": "recomp/source/textinit.json"
+      "verification_manifest": "recomp/manifests/textinit.json"
     },
     {
       "module": "GAME_GRAPHICS_TEXT_LAYOUT",
@@ -3664,7 +3664,7 @@
       "image_offsets": [
         229560
       ],
-      "verification_manifest": "recomp/source/textinit.json"
+      "verification_manifest": "recomp/manifests/textinit.json"
     },
     {
       "module": "GAME_HELD_ITEM_DISPATCH",
@@ -3673,7 +3673,7 @@
       "image_offsets": [
         96628
       ],
-      "verification_manifest": "recomp/source/useitem.json"
+      "verification_manifest": "recomp/manifests/useitem.json"
     },
     {
       "module": "GAME_ACTOR_VIEW_EDGES",
@@ -3682,7 +3682,7 @@
       "image_offsets": [
         134129
       ],
-      "verification_manifest": "recomp/source/viewedge.json"
+      "verification_manifest": "recomp/manifests/viewedge.json"
     },
     {
       "module": "GAME_MAP_OBJECT_PLACEMENT",
@@ -3698,7 +3698,7 @@
       "image_offsets": [
         52637
       ],
-      "verification_manifest": "recomp/source/placeobj.json"
+      "verification_manifest": "recomp/manifests/placeobj.json"
     },
     {
       "module": "GAME_MAP_OBJECT_CLEANUP_PASS",
@@ -3714,7 +3714,7 @@
       "image_offsets": [
         38315
       ],
-      "verification_manifest": "recomp/source/gridfree.json"
+      "verification_manifest": "recomp/manifests/gridfree.json"
     },
     {
       "module": "GAME_CELL_OBJECT_ACCEPTANCE",
@@ -3730,7 +3730,7 @@
       "image_offsets": [
         51898
       ],
-      "verification_manifest": "recomp/source/cellpath.json"
+      "verification_manifest": "recomp/manifests/cellpath.json"
     },
     {
       "module": "GAME_CELL_SIGHT_TRANSMISSION",
@@ -3746,7 +3746,7 @@
       "image_offsets": [
         52230
       ],
-      "verification_manifest": "recomp/source/cellpath.json"
+      "verification_manifest": "recomp/manifests/cellpath.json"
     },
     {
       "module": "GAME_CELL_PAYLOAD_PLACEMENT",
@@ -3762,7 +3762,7 @@
       "image_offsets": [
         52931
       ],
-      "verification_manifest": "recomp/source/cellpath.json"
+      "verification_manifest": "recomp/manifests/cellpath.json"
     },
     {
       "module": "GAME_RECTANGULAR_MAP_FEATURES",
@@ -3781,7 +3781,7 @@
         43328,
         43733
       ],
-      "verification_manifest": "recomp/source/mapshape.json"
+      "verification_manifest": "recomp/manifests/mapshape.json"
     },
     {
       "module": "GAME_SMALL_MAP_FEATURE_SCATTER",
@@ -3797,7 +3797,7 @@
       "image_offsets": [
         44120
       ],
-      "verification_manifest": "recomp/source/mapscat.json"
+      "verification_manifest": "recomp/manifests/mapscat.json"
     },
     {
       "module": "GAME_TOTAL_ACTOR_EFFECT",
@@ -3813,7 +3813,7 @@
       "image_offsets": [
         188406
       ],
-      "verification_manifest": "recomp/source/efftotal.json"
+      "verification_manifest": "recomp/manifests/efftotal.json"
     },
     {
       "module": "GAME_LAYERED_VIEWPORT_BORDER",
@@ -3829,7 +3829,7 @@
       "image_offsets": [
         225693
       ],
-      "verification_manifest": "recomp/source/drawbox.json"
+      "verification_manifest": "recomp/manifests/drawbox.json"
     },
     {
       "module": "GAME_ACTOR_RECORD_REMOVAL",
@@ -3845,13 +3845,13 @@
       "image_offsets": [
         179563
       ],
-      "verification_manifest": "recomp/source/actorout.json"
+      "verification_manifest": "recomp/manifests/actorout.json"
     },
     {
       "module": "GAME_THIRTEEN_LINK_CHAIN_CHECK",
       "source": "recomp/source/gemwin.c",
       "role": "superseded_by_byte_exact_partyall_module",
-      "verification_manifest": "recomp/source/gemwin.json"
+      "verification_manifest": "recomp/manifests/gemwin.json"
     },
     {
       "module": "GAME_RANDOM_NEARBY_OBJECT_SEARCH",
@@ -3860,7 +3860,7 @@
       "image_offsets": [
         64530
       ],
-      "verification_manifest": "recomp/source/findobj.json"
+      "verification_manifest": "recomp/manifests/findobj.json"
     },
     {
       "module": "GAME_RANK_GATED_FOCUS_LINK",
@@ -3876,7 +3876,7 @@
       "image_offsets": [
         145428
       ],
-      "verification_manifest": "recomp/source/ranklink.json"
+      "verification_manifest": "recomp/manifests/ranklink.json"
     },
     {
       "module": "GAME_ACTOR_RESOURCE_RESTORATION",
@@ -3892,7 +3892,7 @@
       "image_offsets": [
         140528
       ],
-      "verification_manifest": "recomp/source/restore.json"
+      "verification_manifest": "recomp/manifests/restore.json"
     },
     {
       "module": "GAME_RANDOM_SINGLE_RECORD_SPAWN",
@@ -3908,7 +3908,7 @@
       "image_offsets": [
         210414
       ],
-      "verification_manifest": "recomp/source/spawnone.json"
+      "verification_manifest": "recomp/manifests/spawnone.json"
     },
     {
       "module": "GAME_DIRECTIONAL_FEAR_ACTION",
@@ -3924,7 +3924,7 @@
       "image_offsets": [
         143049
       ],
-      "verification_manifest": "recomp/source/scareact.json"
+      "verification_manifest": "recomp/manifests/scareact.json"
     },
     {
       "module": "GAME_LINKED_OBJECT_CLONE",
@@ -3940,7 +3940,7 @@
       "image_offsets": [
         91446
       ],
-      "verification_manifest": "recomp/source/cloneobj.json"
+      "verification_manifest": "recomp/manifests/cloneobj.json"
     },
     {
       "module": "GAME_PROBABILISTIC_ACTOR_DAMAGE",
@@ -3956,7 +3956,7 @@
       "image_offsets": [
         180664
       ],
-      "verification_manifest": "recomp/source/actordmg.json"
+      "verification_manifest": "recomp/manifests/actordmg.json"
     },
     {
       "module": "GAME_NEARBY_RECORD_PLACEMENT",
@@ -3965,7 +3965,7 @@
       "image_offsets": [
         218569
       ],
-      "verification_manifest": "recomp/source/nearpos.json"
+      "verification_manifest": "recomp/manifests/nearpos.json"
     },
     {
       "module": "GAME_TWO_PASS_MAP_AREA_TRANSFORM",
@@ -3981,7 +3981,7 @@
       "image_offsets": [
         39396
       ],
-      "verification_manifest": "recomp/source/maparea.json"
+      "verification_manifest": "recomp/manifests/maparea.json"
     },
     {
       "module": "GAME_CURRENT_ACTOR_LINKED_TARGET",
@@ -3990,7 +3990,7 @@
       "image_offsets": [
         116395
       ],
-      "verification_manifest": "recomp/source/actlink.json"
+      "verification_manifest": "recomp/manifests/actlink.json"
     },
     {
       "module": "GAME_ACTOR_LINK_TIER",
@@ -3999,7 +3999,7 @@
       "image_offsets": [
         218234
       ],
-      "verification_manifest": "recomp/source/linktier.json"
+      "verification_manifest": "recomp/manifests/linktier.json"
     },
     {
       "module": "GAME_REACTION_RESOURCE_LOAD",
@@ -4015,7 +4015,7 @@
       "image_offsets": [
         224228
       ],
-      "verification_manifest": "recomp/source/reactld.json"
+      "verification_manifest": "recomp/manifests/reactld.json"
     },
     {
       "module": "GAME_TOTAL_ACTOR_INVENTORY_VALUE",
@@ -4031,7 +4031,7 @@
       "image_offsets": [
         92104
       ],
-      "verification_manifest": "recomp/source/invtotal.json"
+      "verification_manifest": "recomp/manifests/invtotal.json"
     },
     {
       "module": "GAME_ACTOR_RESOURCE_DRAIN",
@@ -4047,7 +4047,7 @@
       "image_offsets": [
         180978
       ],
-      "verification_manifest": "recomp/source/actdrain.json"
+      "verification_manifest": "recomp/manifests/actdrain.json"
     },
     {
       "module": "GAME_ACTOR_LINKED_EFFECTS",
@@ -4063,7 +4063,7 @@
       "image_offsets": [
         147951
       ],
-      "verification_manifest": "recomp/source/linkfx.json"
+      "verification_manifest": "recomp/manifests/linkfx.json"
     },
     {
       "module": "GAME_MAP_DISPLAY_CELL_UPDATE",
@@ -4079,7 +4079,7 @@
       "image_offsets": [
         190525
       ],
-      "verification_manifest": "recomp/source/tileupd.json"
+      "verification_manifest": "recomp/manifests/tileupd.json"
     },
     {
       "module": "GAME_RANDOM_LINKED_RECORD_POPULATION",
@@ -4095,7 +4095,7 @@
       "image_offsets": [
         39693
       ],
-      "verification_manifest": "recomp/source/poprec.json"
+      "verification_manifest": "recomp/manifests/poprec.json"
     },
     {
       "module": "GAME_ACTOR_BOOST",
@@ -4111,7 +4111,7 @@
       "image_offsets": [
         204440
       ],
-      "verification_manifest": "recomp/source/actboost.json"
+      "verification_manifest": "recomp/manifests/actboost.json"
     },
     {
       "module": "GAME_SIX_LINE_PANEL",
@@ -4127,7 +4127,7 @@
       "image_offsets": [
         237811
       ],
-      "verification_manifest": "recomp/source/sixpanel.json"
+      "verification_manifest": "recomp/manifests/sixpanel.json"
     },
     {
       "module": "GAME_FOCUS_ACTOR_GLYPH_TRANSITIONS",
@@ -4138,7 +4138,7 @@
         159650,
         160021
       ],
-      "verification_manifest": "recomp/source/focusg.json"
+      "verification_manifest": "recomp/manifests/focusg.json"
     },
     {
       "module": "GAME_RANDOM_MAP_RECTANGLE_CARVE",
@@ -4154,7 +4154,7 @@
       "image_offsets": [
         32516
       ],
-      "verification_manifest": "recomp/source/mapcarve.json"
+      "verification_manifest": "recomp/manifests/mapcarve.json"
     },
     {
       "module": "GAME_CELL_SILENCE_EFFECT",
@@ -4170,7 +4170,7 @@
       "image_offsets": [
         147060
       ],
-      "verification_manifest": "recomp/source/silence.json"
+      "verification_manifest": "recomp/manifests/silence.json"
     },
     {
       "module": "GAME_ACTOR_MOVEMENT_UPDATE",
@@ -4179,7 +4179,7 @@
       "image_offsets": [
         155622
       ],
-      "verification_manifest": "recomp/source/actmove.json"
+      "verification_manifest": "recomp/manifests/actmove.json"
     },
     {
       "module": "GAME_ACTOR_DIRECTION_FALLBACKS",
@@ -4195,7 +4195,7 @@
       "image_offsets": [
         168222
       ],
-      "verification_manifest": "recomp/source/dirtry.json"
+      "verification_manifest": "recomp/manifests/dirtry.json"
     },
     {
       "module": "GAME_CALENDAR_CLOCK_CASCADE",
@@ -4204,7 +4204,7 @@
       "image_offsets": [
         244866
       ],
-      "verification_manifest": "recomp/source/clock.json"
+      "verification_manifest": "recomp/manifests/clock.json"
     },
     {
       "module": "GAME_ACTOR_NAVIGATION_SELECTION",
@@ -4220,7 +4220,7 @@
       "image_offsets": [
         166724
       ],
-      "verification_manifest": "recomp/source/navigate.json"
+      "verification_manifest": "recomp/manifests/navigate.json"
     },
     {
       "module": "GAME_TITLE_INFORMATION_SCREEN",
@@ -4236,7 +4236,7 @@
       "image_offsets": [
         226115
       ],
-      "verification_manifest": "recomp/source/title.json"
+      "verification_manifest": "recomp/manifests/title.json"
     },
     {
       "module": "GAME_ACTOR_REVIVAL_UPDATE",
@@ -4252,7 +4252,7 @@
       "image_offsets": [
         186723
       ],
-      "verification_manifest": "recomp/source/revive.json"
+      "verification_manifest": "recomp/manifests/revive.json"
     },
     {
       "module": "GAME_ACTOR_DIRECTED_WALK_UPDATE",
@@ -4261,7 +4261,7 @@
       "image_offsets": [
         123108
       ],
-      "verification_manifest": "recomp/source/dirwalk.json"
+      "verification_manifest": "recomp/manifests/dirwalk.json"
     },
     {
       "module": "GAME_ACTOR_FLEEING_UPDATE",
@@ -4277,7 +4277,7 @@
       "image_offsets": [
         142675
       ],
-      "verification_manifest": "recomp/source/flee.json"
+      "verification_manifest": "recomp/manifests/flee.json"
     },
     {
       "module": "GAME_ACTOR_SMOKE_DAMAGE_UPDATE",
@@ -4294,7 +4294,7 @@
         181317,
         181674
       ],
-      "verification_manifest": "recomp/source/smoke.json"
+      "verification_manifest": "recomp/manifests/smoke.json"
     },
     {
       "module": "GAME_ACTOR_EFFECT_95_PURGE",
@@ -4303,7 +4303,7 @@
       "image_offsets": [
         70668
       ],
-      "verification_manifest": "recomp/source/purgefx.json"
+      "verification_manifest": "recomp/manifests/purgefx.json"
     },
     {
       "module": "GAME_ACTOR_TOUCH_SETUP",
@@ -4313,7 +4313,7 @@
         127923,
         128223
       ],
-      "verification_manifest": "recomp/source/touch.json"
+      "verification_manifest": "recomp/manifests/touch.json"
     },
     {
       "module": "GAME_ACTOR_TOUCH_EFFECT_CONSTRUCTION",
@@ -4322,7 +4322,7 @@
       "image_offsets": [
         152777
       ],
-      "verification_manifest": "recomp/source/touchfx.json"
+      "verification_manifest": "recomp/manifests/touchfx.json"
     },
     {
       "module": "GAME_CELL_LINK_REMOVAL",
@@ -4331,7 +4331,7 @@
       "image_offsets": [
         44884
       ],
-      "verification_manifest": "recomp/source/cellrm.json"
+      "verification_manifest": "recomp/manifests/cellrm.json"
     },
     {
       "module": "GAME_RANDOM_MAP_AREA_CLEAR",
@@ -4347,7 +4347,7 @@
       "image_offsets": [
         34459
       ],
-      "verification_manifest": "recomp/source/clearea.json"
+      "verification_manifest": "recomp/manifests/clearea.json"
     },
     {
       "module": "GAME_ACTOR_WANDERING_UPDATE",
@@ -4356,7 +4356,7 @@
       "image_offsets": [
         119459
       ],
-      "verification_manifest": "recomp/source/wander.json"
+      "verification_manifest": "recomp/manifests/wander.json"
     },
     {
       "module": "GAME_ACTOR_REST_UPDATE",
@@ -4372,7 +4372,7 @@
       "image_offsets": [
         164936
       ],
-      "verification_manifest": "recomp/source/rest.json"
+      "verification_manifest": "recomp/manifests/rest.json"
     },
     {
       "module": "GAME_SCREEN_GRID_REDRAW",
@@ -4388,7 +4388,7 @@
       "image_offsets": [
         76404
       ],
-      "verification_manifest": "recomp/source/redraw.json"
+      "verification_manifest": "recomp/manifests/redraw.json"
     },
     {
       "module": "GAME_MATERIAL_REACTION",
@@ -4405,7 +4405,7 @@
       "image_offsets": [
         62246
       ],
-      "verification_manifest": "recomp/source/reaction.json"
+      "verification_manifest": "recomp/manifests/reaction.json"
     },
     {
       "module": "GAME_INVENTORY_DRAW",
@@ -4421,7 +4421,7 @@
       "image_offsets": [
         94282
       ],
-      "verification_manifest": "recomp/source/invdraw.json"
+      "verification_manifest": "recomp/manifests/invdraw.json"
     },
     {
       "module": "GAME_NOXIOUS_GAS",
@@ -4437,7 +4437,7 @@
       "image_offsets": [
         183142
       ],
-      "verification_manifest": "recomp/source/gas.json"
+      "verification_manifest": "recomp/manifests/gas.json"
     },
     {
       "module": "GAME_PACKED_GLYPH_DRAW",
@@ -4453,7 +4453,7 @@
       "image_offsets": [
         230849
       ],
-      "verification_manifest": "recomp/source/glyph.json"
+      "verification_manifest": "recomp/manifests/glyph.json"
     },
     {
       "module": "GAME_NEARBY_RESULT_GATHER",
@@ -4462,7 +4462,7 @@
       "image_offsets": [
         218868
       ],
-      "verification_manifest": "recomp/source/gather.json"
+      "verification_manifest": "recomp/manifests/gather.json"
     },
     {
       "module": "GAME_SEVEN_RECORD_SPAWN",
@@ -4478,7 +4478,7 @@
       "image_offsets": [
         39039
       ],
-      "verification_manifest": "recomp/source/roomloot.json"
+      "verification_manifest": "recomp/manifests/roomloot.json"
     },
     {
       "module": "GAME_RANDOM_INTOXICATION",
@@ -4494,7 +4494,7 @@
       "image_offsets": [
         140115
       ],
-      "verification_manifest": "recomp/source/intox.json"
+      "verification_manifest": "recomp/manifests/intox.json"
     },
     {
       "module": "GAME_EFFECT_408_APPLICATION",
@@ -4510,7 +4510,7 @@
       "image_offsets": [
         139747
       ],
-      "verification_manifest": "recomp/source/blessing.json"
+      "verification_manifest": "recomp/manifests/blessing.json"
     },
     {
       "module": "GAME_VISIBLE_ACTOR_REACTION",
@@ -4519,7 +4519,7 @@
       "image_offsets": [
         122585
       ],
-      "verification_manifest": "recomp/source/reactrnd.json"
+      "verification_manifest": "recomp/manifests/reactrnd.json"
     },
     {
       "module": "GAME_DEFINITION_PROTECTION_EFFECT",
@@ -4535,7 +4535,7 @@
       "image_offsets": [
         147562
       ],
-      "verification_manifest": "recomp/source/protect.json"
+      "verification_manifest": "recomp/manifests/protect.json"
     },
     {
       "module": "GAME_DEFINITION_LIGHT_EFFECT",
@@ -4551,7 +4551,7 @@
       "image_offsets": [
         146003
       ],
-      "verification_manifest": "recomp/source/lightfx.json"
+      "verification_manifest": "recomp/manifests/lightfx.json"
     },
     {
       "module": "GAME_EMPTY_CELL_ITEM_CREATION",
@@ -4567,7 +4567,7 @@
       "image_offsets": [
         201226
       ],
-      "verification_manifest": "recomp/source/cellmake.json"
+      "verification_manifest": "recomp/manifests/cellmake.json"
     },
     {
       "module": "GAME_ACTOR_CURSE_APPLICATION",
@@ -4583,7 +4583,7 @@
       "image_offsets": [
         140849
       ],
-      "verification_manifest": "recomp/source/curseapp.json"
+      "verification_manifest": "recomp/manifests/curseapp.json"
     },
     {
       "module": "GAME_DEFINITION_RECORD_SPLITTING",
@@ -4599,7 +4599,7 @@
       "image_offsets": [
         198988
       ],
-      "verification_manifest": "recomp/source/splitrec.json"
+      "verification_manifest": "recomp/manifests/splitrec.json"
     },
     {
       "module": "GAME_RANDOM_ACTOR_ARRIVAL",
@@ -4608,7 +4608,7 @@
       "image_offsets": [
         162065
       ],
-      "verification_manifest": "recomp/source/spawnact.json"
+      "verification_manifest": "recomp/manifests/spawnact.json"
     },
     {
       "module": "GAME_TERRAIN_CELL_POPULATION",
@@ -4625,7 +4625,7 @@
       "image_offsets": [
         53277
       ],
-      "verification_manifest": "recomp/source/terrfill.json"
+      "verification_manifest": "recomp/manifests/terrfill.json"
     },
     {
       "module": "GAME_FOCUS_ACTOR_REGENERATION",
@@ -4641,7 +4641,7 @@
       "image_offsets": [
         143945
       ],
-      "verification_manifest": "recomp/source/regen.json"
+      "verification_manifest": "recomp/manifests/regen.json"
     },
     {
       "module": "GAME_DEFINITION_SPELL_EFFECT",
@@ -4657,7 +4657,7 @@
       "image_offsets": [
         142243
       ],
-      "verification_manifest": "recomp/source/spellfx.json"
+      "verification_manifest": "recomp/manifests/spellfx.json"
     },
     {
       "module": "GAME_CONTINUING_PARALYZATION",
@@ -4673,7 +4673,7 @@
       "image_offsets": [
         141228
       ],
-      "verification_manifest": "recomp/source/paralyze.json"
+      "verification_manifest": "recomp/manifests/paralyze.json"
     },
     {
       "module": "GAME_ACTOR_PRAYER_AND_DEITY_FAVOR",
@@ -4682,7 +4682,7 @@
       "image_offsets": [
         244393
       ],
-      "verification_manifest": "recomp/source/deity.json"
+      "verification_manifest": "recomp/manifests/deity.json"
     },
     {
       "module": "GAME_ACTOR_RESISTANCE_FEEDBACK",
@@ -4698,7 +4698,7 @@
       "image_offsets": [
         141705
       ],
-      "verification_manifest": "recomp/source/resmsg.json"
+      "verification_manifest": "recomp/manifests/resmsg.json"
     },
     {
       "module": "GAME_MAP_POSITION_BLINK",
@@ -4714,7 +4714,7 @@
       "image_offsets": [
         138585
       ],
-      "verification_manifest": "recomp/source/blink.json"
+      "verification_manifest": "recomp/manifests/blink.json"
     },
     {
       "module": "GAME_EFFECT_0406_CREATION",
@@ -4730,7 +4730,7 @@
       "image_offsets": [
         188851
       ],
-      "verification_manifest": "recomp/source/flingfx.json"
+      "verification_manifest": "recomp/manifests/flingfx.json"
     },
     {
       "module": "GAME_DEFINITION_DRIVEN_MAP_FIELD",
@@ -4746,7 +4746,7 @@
       "image_offsets": [
         187349
       ],
-      "verification_manifest": "recomp/source/fieldgen.json"
+      "verification_manifest": "recomp/manifests/fieldgen.json"
     },
     {
       "module": "GAME_MAP_HAZARD_NEUTRALIZATION",
@@ -4762,7 +4762,7 @@
       "image_offsets": [
         198505
       ],
-      "verification_manifest": "recomp/source/hazclear.json"
+      "verification_manifest": "recomp/manifests/hazclear.json"
     },
     {
       "module": "GAME_FIELD_0429_GENERATION",
@@ -4778,7 +4778,7 @@
       "image_offsets": [
         187821
       ],
-      "verification_manifest": "recomp/source/mapfield.json"
+      "verification_manifest": "recomp/manifests/mapfield.json"
     },
     {
       "module": "GAME_WEB_TRAP_ACTOR_INTERACTION",
@@ -4794,7 +4794,7 @@
       "image_offsets": [
         200756
       ],
-      "verification_manifest": "recomp/source/webtrap.json"
+      "verification_manifest": "recomp/manifests/webtrap.json"
     },
     {
       "module": "GAME_RANDOM_ACTOR_TRANSFORMATION",
@@ -4803,7 +4803,7 @@
       "image_offsets": [
         245265
       ],
-      "verification_manifest": "recomp/source/transfrm.json"
+      "verification_manifest": "recomp/manifests/transfrm.json"
     },
     {
       "module": "GAME_HIDDEN_HAZARD_REVEAL",
@@ -4819,7 +4819,7 @@
       "image_offsets": [
         198094
       ],
-      "verification_manifest": "recomp/source/hazrevl.json"
+      "verification_manifest": "recomp/manifests/hazrevl.json"
     },
     {
       "module": "GAME_COLLISION_SCALED_ACTOR_EFFECT",
@@ -4835,7 +4835,7 @@
       "image_offsets": [
         186175
       ],
-      "verification_manifest": "recomp/source/collide.json"
+      "verification_manifest": "recomp/manifests/collide.json"
     },
     {
       "module": "GAME_EMPTY_MAP_GLYPH_RECONSTRUCTION",
@@ -4851,7 +4851,7 @@
       "image_offsets": [
         190115
       ],
-      "verification_manifest": "recomp/source/mapchar.json"
+      "verification_manifest": "recomp/manifests/mapchar.json"
     },
     {
       "module": "GAME_INVENTORY_ITEM_DROP",
@@ -4867,7 +4867,7 @@
       "image_offsets": [
         209421
       ],
-      "verification_manifest": "recomp/source/dropitem.json"
+      "verification_manifest": "recomp/manifests/dropitem.json"
     },
     {
       "module": "GAME_INTRUSIVE_ACTOR_NODE_UNLINK",
@@ -4883,7 +4883,7 @@
       "image_offsets": [
         88791
       ],
-      "verification_manifest": "recomp/source/unlink.json"
+      "verification_manifest": "recomp/manifests/unlink.json"
     },
     {
       "module": "GAME_SCROLLING_MAP_VIEWPORT_REDRAW",
@@ -4892,7 +4892,7 @@
       "image_offsets": [
         23014
       ],
-      "verification_manifest": "recomp/source/viewdraw.json"
+      "verification_manifest": "recomp/manifests/viewdraw.json"
     },
     {
       "module": "GAME_CHARGED_WAND_FLARE_AND_EXPLOSION",
@@ -4908,7 +4908,7 @@
       "image_offsets": [
         205397
       ],
-      "verification_manifest": "recomp/source/wandfx.json"
+      "verification_manifest": "recomp/manifests/wandfx.json"
     },
     {
       "module": "GAME_GRAPHICS_BACKING_BUFFER_SETUP",
@@ -4923,7 +4923,7 @@
       "image_offsets": [
         229882
       ],
-      "verification_manifest": "recomp/source/graphbuf.json"
+      "verification_manifest": "recomp/manifests/graphbuf.json"
     },
     {
       "module": "GAME_RANDOM_EXPANDING_MAP_PATHS",
@@ -4939,7 +4939,7 @@
       "image_offsets": [
         37808
       ],
-      "verification_manifest": "recomp/source/mapwalk.json"
+      "verification_manifest": "recomp/manifests/mapwalk.json"
     },
     {
       "module": "GAME_DECAYING_RECORD_MOVEMENT",
@@ -4955,7 +4955,7 @@
       "image_offsets": [
         184401
       ],
-      "verification_manifest": "recomp/source/drift.json"
+      "verification_manifest": "recomp/manifests/drift.json"
     },
     {
       "module": "GAME_ACTOR_SELECTED_ACTION_EXECUTION",
@@ -4964,7 +4964,7 @@
       "image_offsets": [
         136536
       ],
-      "verification_manifest": "recomp/source/actexec.json"
+      "verification_manifest": "recomp/manifests/actexec.json"
     },
     {
       "module": "GAME_DEFERRED_EVENT_CALLBACK_DISPATCH",
@@ -4980,7 +4980,7 @@
       "image_offsets": [
         28782
       ],
-      "verification_manifest": "recomp/source/eventdsp.json"
+      "verification_manifest": "recomp/manifests/eventdsp.json"
     },
     {
       "module": "GAME_DIRECTION_SENSITIVE_VIEW_SCROLL",
@@ -4989,7 +4989,7 @@
       "image_offsets": [
         22282
       ],
-      "verification_manifest": "recomp/source/viewpan.json"
+      "verification_manifest": "recomp/manifests/viewpan.json"
     },
     {
       "module": "GAME_DIRECTIONAL_MAP_WEDGE_PAINT",
@@ -5005,7 +5005,7 @@
       "image_offsets": [
         35786
       ],
-      "verification_manifest": "recomp/source/wedge.json"
+      "verification_manifest": "recomp/manifests/wedge.json"
     },
     {
       "module": "GAME_LEVEL_SCALED_TRAP_GENERATION",
@@ -5021,7 +5021,7 @@
       "image_offsets": [
         40095
       ],
-      "verification_manifest": "recomp/source/trapgen.json"
+      "verification_manifest": "recomp/manifests/trapgen.json"
     },
     {
       "module": "GAME_EQUIPPED_SHIELD_DAMAGE_INTERCEPTION",
@@ -5030,7 +5030,7 @@
       "image_offsets": [
         111530
       ],
-      "verification_manifest": "recomp/source/shield.json"
+      "verification_manifest": "recomp/manifests/shield.json"
     },
     {
       "module": "GAME_ITEM_DEFINITION_CALLBACK_EXECUTION",
@@ -5039,7 +5039,7 @@
       "image_offsets": [
         130636
       ],
-      "verification_manifest": "recomp/source/itemexec.json"
+      "verification_manifest": "recomp/manifests/itemexec.json"
     },
     {
       "module": "GAME_PACKED_PICTURE_RECORD_LOADING",
@@ -5055,7 +5055,7 @@
       "image_offsets": [
         230358
       ],
-      "verification_manifest": "recomp/source/picload.json"
+      "verification_manifest": "recomp/manifests/picload.json"
     },
     {
       "module": "GAME_ACTOR_COLLISION_RESOLUTION",
@@ -5071,7 +5071,7 @@
       "image_offsets": [
         189446
       ],
-      "verification_manifest": "recomp/source/actorcol.json"
+      "verification_manifest": "recomp/manifests/actorcol.json"
     },
     {
       "module": "GAME_POTION_EFFECT_ADJUSTMENT",
@@ -5087,7 +5087,7 @@
       "image_offsets": [
         209879
       ],
-      "verification_manifest": "recomp/source/potion.json"
+      "verification_manifest": "recomp/manifests/potion.json"
     },
     {
       "module": "GAME_MAP_FIELD_CREATION_AND_FIRE_REPLACEMENT",
@@ -5103,7 +5103,7 @@
       "image_offsets": [
         144717
       ],
-      "verification_manifest": "recomp/source/fieldnew.json"
+      "verification_manifest": "recomp/manifests/fieldnew.json"
     },
     {
       "module": "GAME_ACTOR_TELEPORT_AND_DISPLAY_REPAIR",
@@ -5112,7 +5112,7 @@
       "image_offsets": [
         158712
       ],
-      "verification_manifest": "recomp/source/teleport.json"
+      "verification_manifest": "recomp/manifests/teleport.json"
     },
     {
       "module": "GAME_MONSTER_TAMING_AND_STANDOFF_SCHEDULE",
@@ -5121,7 +5121,7 @@
       "image_offsets": [
         153638
       ],
-      "verification_manifest": "recomp/source/tame.json"
+      "verification_manifest": "recomp/manifests/tame.json"
     },
     {
       "module": "GAME_TWO_POTION_MIXING",
@@ -5130,7 +5130,7 @@
       "image_offsets": [
         162925
       ],
-      "verification_manifest": "recomp/source/mixpot.json"
+      "verification_manifest": "recomp/manifests/mixpot.json"
     },
     {
       "module": "GAME_CREATURE_EQUIPMENT_AND_INNATE_EFFECTS",
@@ -5139,7 +5139,7 @@
       "image_offsets": [
         73186
       ],
-      "verification_manifest": "recomp/source/creafx.json"
+      "verification_manifest": "recomp/manifests/creafx.json"
     },
     {
       "module": "GAME_IMPACT_DAMAGE_AND_VISIBLE_CELL_FLASH",
@@ -5155,7 +5155,7 @@
       "image_offsets": [
         179881
       ],
-      "verification_manifest": "recomp/source/hitflash.json"
+      "verification_manifest": "recomp/manifests/hitflash.json"
     },
     {
       "module": "GAME_RANDOM_ACTOR_PHASE_RELOCATION",
@@ -5164,7 +5164,7 @@
       "image_offsets": [
         152163
       ],
-      "verification_manifest": "recomp/source/phase.json"
+      "verification_manifest": "recomp/manifests/phase.json"
     },
     {
       "module": "GAME_ACTOR_EFFECT_CHAIN_REMOVAL_AND_STATE_REPAIR",
@@ -5180,7 +5180,7 @@
       "image_offsets": [
         27634
       ],
-      "verification_manifest": "recomp/source/remchain.json"
+      "verification_manifest": "recomp/manifests/remchain.json"
     },
     {
       "module": "GAME_MAP_CELL_DISPLAY_GLYPH_SELECTION",
@@ -5197,7 +5197,7 @@
       "image_offsets": [
         57087
       ],
-      "verification_manifest": "recomp/source/mapglyph.json"
+      "verification_manifest": "recomp/manifests/mapglyph.json"
     },
     {
       "module": "GAME_ACTOR_THEFT_RESOLUTION",
@@ -5206,7 +5206,7 @@
       "image_offsets": [
         175589
       ],
-      "verification_manifest": "recomp/source/steal.json"
+      "verification_manifest": "recomp/manifests/steal.json"
     },
     {
       "module": "GAME_ACTOR_TO_ACTOR_LINE_OF_SIGHT_SELECTION",
@@ -5215,7 +5215,7 @@
       "image_offsets": [
         20593
       ],
-      "verification_manifest": "recomp/source/actorsee.json"
+      "verification_manifest": "recomp/manifests/actorsee.json"
     },
     {
       "module": "GAME_OBJECT_SELECTION_AND_MOVEMENT_COMMAND",
@@ -5231,7 +5231,7 @@
       "image_offsets": [
         193127
       ],
-      "verification_manifest": "recomp/source/objmove.json"
+      "verification_manifest": "recomp/manifests/objmove.json"
     },
     {
       "module": "GAME_SPECIAL_MAP_OBJECT_ACTIVATION",
@@ -5240,7 +5240,7 @@
       "image_offsets": [
         163564
       ],
-      "verification_manifest": "recomp/source/specialo.json"
+      "verification_manifest": "recomp/manifests/specialo.json"
     },
     {
       "module": "GAME_POSITION_CALLBACK_EXECUTION",
@@ -5249,7 +5249,7 @@
       "image_offsets": [
         129976
       ],
-      "verification_manifest": "recomp/source/posexec.json"
+      "verification_manifest": "recomp/manifests/posexec.json"
     },
     {
       "module": "GAME_CELL_POSITION_CALLBACK_EXECUTION",
@@ -5258,7 +5258,7 @@
       "image_offsets": [
         131185
       ],
-      "verification_manifest": "recomp/source/posexec.json"
+      "verification_manifest": "recomp/manifests/posexec.json"
     },
     {
       "module": "GAME_LINKED_ACTOR_MOVEMENT_FALLBACK",
@@ -5267,7 +5267,7 @@
       "image_offsets": [
         119856
       ],
-      "verification_manifest": "recomp/source/linkmove.json"
+      "verification_manifest": "recomp/manifests/linkmove.json"
     },
     {
       "module": "GAME_BOUNDED_VISIBLE_COORDINATE_LINE_WALK",
@@ -5276,7 +5276,7 @@
       "image_offsets": [
         137077
       ],
-      "verification_manifest": "recomp/source/linewalk.json"
+      "verification_manifest": "recomp/manifests/linewalk.json"
     },
     {
       "module": "GAME_FOOD_CONSUMPTION_AND_HUNGER_UPDATE",
@@ -5285,7 +5285,7 @@
       "image_offsets": [
         116789
       ],
-      "verification_manifest": "recomp/source/feed.json"
+      "verification_manifest": "recomp/manifests/feed.json"
     },
     {
       "module": "GAME_RANDOMIZED_TERRAIN_CELL_SCATTER",
@@ -5301,7 +5301,7 @@
       "image_offsets": [
         36325
       ],
-      "verification_manifest": "recomp/source/cellscat.json"
+      "verification_manifest": "recomp/manifests/cellscat.json"
     },
     {
       "module": "GAME_CLOSE_OBJECT_AND_SPECIAL_EFFECT_CHAIN",
@@ -5310,7 +5310,7 @@
       "image_offsets": [
         99622
       ],
-      "verification_manifest": "recomp/source/closeobj.json"
+      "verification_manifest": "recomp/manifests/closeobj.json"
     },
     {
       "module": "GAME_PAGINATED_KEYED_OBJECT_MENU",
@@ -5319,7 +5319,7 @@
       "image_offsets": [
         114056
       ],
-      "verification_manifest": "recomp/source/menupick.json"
+      "verification_manifest": "recomp/manifests/menupick.json"
     },
     {
       "module": "GAME_ACTOR_POPULATION_AND_PLACEMENT",
@@ -5328,7 +5328,7 @@
       "image_offsets": [
         74747
       ],
-      "verification_manifest": "recomp/source/spawnact.json"
+      "verification_manifest": "recomp/manifests/spawnact.json"
     },
     {
       "module": "GAME_PLAYER_MAP_TARGETING_ACTION",
@@ -5337,7 +5337,7 @@
       "image_offsets": [
         164214
       ],
-      "verification_manifest": "recomp/source/maptrgt.json"
+      "verification_manifest": "recomp/manifests/maptrgt.json"
     },
     {
       "module": "GAME_WEAPON_IMPACT_AND_EQUIPMENT_DAMAGE",
@@ -5353,7 +5353,7 @@
       "image_offsets": [
         182460
       ],
-      "verification_manifest": "recomp/source/weapon.json"
+      "verification_manifest": "recomp/manifests/weapon.json"
     },
     {
       "module": "GAME_DAMAGE_AND_AGE_SCALED_DISPLACEMENT",
@@ -5369,7 +5369,7 @@
       "image_offsets": [
         192410
       ],
-      "verification_manifest": "recomp/source/agefx.json"
+      "verification_manifest": "recomp/manifests/agefx.json"
     },
     {
       "module": "GAME_OBSTACLE_AWARE_COORDINATE_PATH_CHECK",
@@ -5378,7 +5378,7 @@
       "image_offsets": [
         21240
       ],
-      "verification_manifest": "recomp/source/pathchk.json"
+      "verification_manifest": "recomp/manifests/pathchk.json"
     },
     {
       "module": "GAME_DEFINITION_DISPATCHED_ACTOR_ACTION_APPLICATION",
@@ -5387,7 +5387,7 @@
       "image_offsets": [
         127145
       ],
-      "verification_manifest": "recomp/source/actapply.json"
+      "verification_manifest": "recomp/manifests/actapply.json"
     },
     {
       "module": "GAME_ACTOR_FOLLOWING_AND_TARGET_LINK_REPAIR",
@@ -5396,7 +5396,7 @@
       "image_offsets": [
         176249
       ],
-      "verification_manifest": "recomp/source/follow.json"
+      "verification_manifest": "recomp/manifests/follow.json"
     },
     {
       "module": "GAME_RANDOMIZED_TERRAIN_PATH_GENERATION",
@@ -5412,7 +5412,7 @@
       "image_offsets": [
         31556
       ],
-      "verification_manifest": "recomp/source/pathgen.json"
+      "verification_manifest": "recomp/manifests/pathgen.json"
     },
     {
       "module": "GAME_OBJECT_DRIVEN_MAP_GLYPH_REFRESH",
@@ -5428,7 +5428,7 @@
       "image_offsets": [
         191680
       ],
-      "verification_manifest": "recomp/source/objglyph.json"
+      "verification_manifest": "recomp/manifests/objglyph.json"
     },
     {
       "module": "GAME_BOUNDED_RADIAL_ACTION_APPLICATION",
@@ -5437,7 +5437,7 @@
       "image_offsets": [
         134382
       ],
-      "verification_manifest": "recomp/source/areafx.json"
+      "verification_manifest": "recomp/manifests/areafx.json"
     },
     {
       "module": "GAME_INVENTORY_CHAIN_INSERTION_AND_MERGE",
@@ -5453,7 +5453,7 @@
       "image_offsets": [
         90341
       ],
-      "verification_manifest": "recomp/source/invadd.json"
+      "verification_manifest": "recomp/manifests/invadd.json"
     },
     {
       "module": "GAME_TWO_PASS_RADIAL_TERRAIN_UPDATE",
@@ -5469,7 +5469,7 @@
       "image_offsets": [
         33698
       ],
-      "verification_manifest": "recomp/source/radial.json"
+      "verification_manifest": "recomp/manifests/radial.json"
     },
     {
       "module": "GAME_TARGETED_ACTOR_INTERACTION_AND_FOLLOWUP",
@@ -5485,7 +5485,7 @@
       "image_offsets": [
         181680
       ],
-      "verification_manifest": "recomp/source/interact.json"
+      "verification_manifest": "recomp/manifests/interact.json"
     },
     {
       "module": "GAME_ACTOR_ADVANCEMENT_AND_RANDOMIZED_STAT_GROWTH",
@@ -5494,7 +5494,7 @@
       "image_offsets": [
         68516
       ],
-      "verification_manifest": "recomp/source/levelup.json"
+      "verification_manifest": "recomp/manifests/levelup.json"
     },
     {
       "module": "GAME_ELLIPTICAL_TERRAIN_CLEARING_AND_SPARSE_MARKING",
@@ -5510,7 +5510,7 @@
       "image_offsets": [
         34793
       ],
-      "verification_manifest": "recomp/source/ellipse.json"
+      "verification_manifest": "recomp/manifests/ellipse.json"
     },
     {
       "module": "GAME_OBJECT_CELL_GLYPH_SELECTION_AND_REDRAW",
@@ -5526,7 +5526,7 @@
       "image_offsets": [
         190852
       ],
-      "verification_manifest": "recomp/source/objcell.json"
+      "verification_manifest": "recomp/manifests/objcell.json"
     },
     {
       "module": "GAME_RANDOM_DIRECTIONAL_TERRAIN_WALK",
@@ -5542,7 +5542,7 @@
       "image_offsets": [
         36979
       ],
-      "verification_manifest": "recomp/source/mapwalk.json"
+      "verification_manifest": "recomp/manifests/mapwalk.json"
     },
     {
       "module": "GAME_VARIABLE_RADIUS_TERRAIN_CLEARING_AND_MARKING",
@@ -5558,7 +5558,7 @@
       "image_offsets": [
         32867
       ],
-      "verification_manifest": "recomp/source/circle.json"
+      "verification_manifest": "recomp/manifests/circle.json"
     },
     {
       "module": "GAME_SPLASH_SCREEN_ARTWORK_DISPATCH",
@@ -5574,7 +5574,7 @@
       "image_offsets": [
         223396
       ],
-      "verification_manifest": "recomp/source/splash.json"
+      "verification_manifest": "recomp/manifests/splash.json"
     },
     {
       "module": "GAME_DEFINITION_DRIVEN_ACTOR_EFFECT_APPLICATION",
@@ -5590,7 +5590,7 @@
       "image_offsets": [
         197095
       ],
-      "verification_manifest": "recomp/source/effapply.json"
+      "verification_manifest": "recomp/manifests/effapply.json"
     },
     {
       "module": "GAME_DIRECTIONAL_ACTOR_MOVEMENT_AND_COLLISION",
@@ -5606,7 +5606,7 @@
       "image_offsets": [
         80881
       ],
-      "verification_manifest": "recomp/source/actmove.json"
+      "verification_manifest": "recomp/manifests/actmove.json"
     },
     {
       "module": "GAME_ACTOR_GENERATION_POPULATION_AND_LAYERED_PARTY",
@@ -5634,7 +5634,7 @@
         60955,
         61079
       ],
-      "verification_manifest": "recomp/source/partyall.json"
+      "verification_manifest": "recomp/manifests/partyall.json"
     },
     {
       "module": "GAME_LAYERED_PARTY_GENERATION_TAIL",
@@ -5651,7 +5651,7 @@
       "image_offsets": [
         61359
       ],
-      "verification_manifest": "recomp/source/partyall.json"
+      "verification_manifest": "recomp/manifests/partyall.json"
     },
     {
       "module": "GAME_RELATED_OWNER_DESCRIPTION",
@@ -5661,7 +5661,7 @@
         62598,
         62687
       ],
-      "verification_manifest": "recomp/source/actdesc.json"
+      "verification_manifest": "recomp/manifests/actdesc.json"
     },
     {
       "module": "GAME_ACTOR_RELOCATION_AND_DISPLAY_REPAIR",
@@ -5670,7 +5670,7 @@
       "image_offsets": [
         151036
       ],
-      "verification_manifest": "recomp/source/relocate.json"
+      "verification_manifest": "recomp/manifests/relocate.json"
     },
     {
       "module": "GAME_DEFINITION_SCALED_MAP_EFFECT_SPREADING",
@@ -5679,7 +5679,7 @@
       "image_offsets": [
         135151
       ],
-      "verification_manifest": "recomp/source/efsprd.json"
+      "verification_manifest": "recomp/manifests/efsprd.json"
     },
     {
       "module": "GAME_ESCALATING_ACTOR_WOUND_HANDLING",
@@ -5688,7 +5688,7 @@
       "image_offsets": [
         174631
       ],
-      "verification_manifest": "recomp/source/wound.json"
+      "verification_manifest": "recomp/manifests/wound.json"
     },
     {
       "module": "GAME_ACTOR_TRACKING_STATUS_PROPAGATION",
@@ -5704,7 +5704,7 @@
       "image_offsets": [
         167247
       ],
-      "verification_manifest": "recomp/source/track.json"
+      "verification_manifest": "recomp/manifests/track.json"
     },
     {
       "module": "GAME_ACTOR_IMPACT_DAMAGE_AND_DISPLACEMENT",
@@ -5720,7 +5720,7 @@
       "image_offsets": [
         185192
       ],
-      "verification_manifest": "recomp/source/impact.json"
+      "verification_manifest": "recomp/manifests/impact.json"
     },
     {
       "module": "GAME_NEW_GAME_ACTOR_AND_STARTING_INVENTORY_SETUP",
@@ -5736,7 +5736,7 @@
       "image_offsets": [
         237016
       ],
-      "verification_manifest": "recomp/source/newgame.json"
+      "verification_manifest": "recomp/manifests/newgame.json"
     },
     {
       "module": "GAME_ESCALATING_COMBAT_EFFECT_AND_REINFORCEMENT",
@@ -5752,7 +5752,7 @@
       "image_offsets": [
         199848
       ],
-      "verification_manifest": "recomp/source/combatfx.json"
+      "verification_manifest": "recomp/manifests/combatfx.json"
     },
     {
       "module": "GAME_ACTOR_TO_ACTOR_ATTACK_RESOLUTION",
@@ -5761,7 +5761,7 @@
       "image_offsets": [
         217197
       ],
-      "verification_manifest": "recomp/source/attack.json"
+      "verification_manifest": "recomp/manifests/attack.json"
     },
     {
       "module": "GAME_DEFINITION_DRIVEN_ACTOR_EFFECT_DISPATCH",
@@ -5777,7 +5777,7 @@
       "image_offsets": [
         195637
       ],
-      "verification_manifest": "recomp/source/applydef.json"
+      "verification_manifest": "recomp/manifests/applydef.json"
     },
     {
       "module": "GAME_ACTOR_DIRECTION_SELECTION_AND_KEYPAD_INPUT",
@@ -5786,7 +5786,7 @@
       "image_offsets": [
         96936
       ],
-      "verification_manifest": "recomp/source/dirpick.json"
+      "verification_manifest": "recomp/manifests/dirpick.json"
     },
     {
       "module": "GAME_RANDOM_LEVEL_ACTOR_POPULATION",
@@ -5795,7 +5795,7 @@
       "image_offsets": [
         64798
       ],
-      "verification_manifest": "recomp/source/populate.json"
+      "verification_manifest": "recomp/manifests/populate.json"
     },
     {
       "module": "GAME_KEYED_ACTOR_SELECTION_MENU",
@@ -5811,7 +5811,7 @@
       "image_offsets": [
         77855
       ],
-      "verification_manifest": "recomp/source/selmenu.json"
+      "verification_manifest": "recomp/manifests/selmenu.json"
     },
     {
       "module": "GAME_MAP_CELL_OBJECT_CHAIN_DETACHMENT",
@@ -5827,7 +5827,7 @@
       "image_offsets": [
         48161
       ],
-      "verification_manifest": "recomp/source/objdet.json"
+      "verification_manifest": "recomp/manifests/objdet.json"
     },
     {
       "module": "GAME_MAP_CELL_ACTOR_DETACHMENT_AND_REDRAW",
@@ -5843,7 +5843,7 @@
       "image_offsets": [
         49099
       ],
-      "verification_manifest": "recomp/source/actdet.json"
+      "verification_manifest": "recomp/manifests/actdet.json"
     },
     {
       "module": "GAME_TARGETED_ACTOR_PURSUIT_AND_RETREAT",
@@ -5852,7 +5852,7 @@
       "image_offsets": [
         154645
       ],
-      "verification_manifest": "recomp/source/aichase.json"
+      "verification_manifest": "recomp/manifests/aichase.json"
     },
     {
       "module": "GAME_ACTOR_AWARENESS_AND_TARGET_SELECTION",
@@ -5861,7 +5861,7 @@
       "image_offsets": [
         19595
       ],
-      "verification_manifest": "recomp/source/notice.json"
+      "verification_manifest": "recomp/manifests/notice.json"
     },
     {
       "module": "GAME_GRID_LINE_ACTOR_MOVEMENT_AND_COLLISION",
@@ -5877,7 +5877,7 @@
       "image_offsets": [
         207249
       ],
-      "verification_manifest": "recomp/source/linemove.json"
+      "verification_manifest": "recomp/manifests/linemove.json"
     },
     {
       "module": "GAME_PHASE_TURN_AND_EFFECT_DISPATCH",
@@ -5886,7 +5886,7 @@
       "image_offsets": [
         18247
       ],
-      "verification_manifest": "recomp/source/phaseturn.json"
+      "verification_manifest": "recomp/manifests/phaseturn.json"
     },
     {
       "module": "GAME_PAGED_RECORD_SELECTION_LIST",
@@ -5902,7 +5902,7 @@
       "image_offsets": [
         76803
       ],
-      "verification_manifest": "recomp/source/menulist.json"
+      "verification_manifest": "recomp/manifests/menulist.json"
     },
     {
       "module": "GAME_YELLOW_FUNGUS_STATUS_PROGRESSION",
@@ -5911,7 +5911,7 @@
       "image_offsets": [
         117671
       ],
-      "verification_manifest": "recomp/source/fungus.json"
+      "verification_manifest": "recomp/manifests/fungus.json"
     },
     {
       "module": "GAME_LOCKED_OBJECT_OPENING",
@@ -5920,7 +5920,7 @@
       "image_offsets": [
         98481
       ],
-      "verification_manifest": "recomp/source/openlock.json"
+      "verification_manifest": "recomp/manifests/openlock.json"
     },
     {
       "module": "GAME_DIRECTIONAL_ADJACENT_CELL_TEST",
@@ -5936,7 +5936,7 @@
       "image_offsets": [
         50611
       ],
-      "verification_manifest": "recomp/source/adjacent.json"
+      "verification_manifest": "recomp/manifests/adjacent.json"
     },
     {
       "module": "GAME_MENU_DRIVEN_ITEM_TRANSFER",
@@ -5952,7 +5952,7 @@
       "image_offsets": [
         208362
       ],
-      "verification_manifest": "recomp/source/itemxfer.json"
+      "verification_manifest": "recomp/manifests/itemxfer.json"
     },
     {
       "module": "GAME_MENU_DRIVEN_ITEM_CRAFTING_AND_ATTACHMENT",
@@ -5968,7 +5968,7 @@
       "image_offsets": [
         201652
       ],
-      "verification_manifest": "recomp/source/itemcrft.json"
+      "verification_manifest": "recomp/manifests/itemcrft.json"
     },
     {
       "module": "GAME_ACTOR_DIRECTIONAL_JUMP_ACTION",
@@ -5984,7 +5984,7 @@
       "image_offsets": [
         165512
       ],
-      "verification_manifest": "recomp/source/jump.json"
+      "verification_manifest": "recomp/manifests/jump.json"
     },
     {
       "module": "GAME_CURRENT_CELL_OBJECT_INSPECTION",
@@ -6001,7 +6001,7 @@
       "image_offsets": [
         53702
       ],
-      "verification_manifest": "recomp/source/celllook.json"
+      "verification_manifest": "recomp/manifests/celllook.json"
     },
     {
       "module": "GAME_MAP_CELL_ACTOR_INSERTION_AND_DISPLAY",
@@ -6017,7 +6017,7 @@
       "image_offsets": [
         46200
       ],
-      "verification_manifest": "recomp/source/actoradd.json"
+      "verification_manifest": "recomp/manifests/actoradd.json"
     },
     {
       "module": "GAME_DIRECTIONAL_TERRAIN_PATH_SELECTION",
@@ -6026,7 +6026,7 @@
       "image_offsets": [
         124137
       ],
-      "verification_manifest": "recomp/source/dirpath.json"
+      "verification_manifest": "recomp/manifests/dirpath.json"
     },
     {
       "module": "GAME_DEFINITION_FILTERED_ITEM_NOTIFICATION",
@@ -6042,7 +6042,7 @@
       "image_offsets": [
         82931
       ],
-      "verification_manifest": "recomp/source/itemnote.json"
+      "verification_manifest": "recomp/manifests/itemnote.json"
     },
     {
       "module": "GAME_STORAGE_AND_SUBSYSTEM_INITIALIZATION",
@@ -6051,7 +6051,7 @@
       "image_offsets": [
         16851
       ],
-      "verification_manifest": "recomp/source/gameinit.json"
+      "verification_manifest": "recomp/manifests/gameinit.json"
     },
     {
       "module": "GAME_ACTOR_DEATH_REMOVAL_AND_REFERENCE_CLEANUP",
@@ -6060,7 +6060,7 @@
       "image_offsets": [
         69323
       ],
-      "verification_manifest": "recomp/source/actdeath.json"
+      "verification_manifest": "recomp/manifests/actdeath.json"
     },
     {
       "module": "GAME_ACTOR_ITEM_THROWING_AND_INVENTORY_DETACHMENT",
@@ -6069,7 +6069,7 @@
       "image_offsets": [
         109075
       ],
-      "verification_manifest": "recomp/source/throwitm.json"
+      "verification_manifest": "recomp/manifests/throwitm.json"
     },
     {
       "module": "GAME_THROWN_ITEM_IMPACT_DAMAGE_AND_BREAKAGE",
@@ -6078,7 +6078,7 @@
       "image_offsets": [
         110306
       ],
-      "verification_manifest": "recomp/source/itemhit.json"
+      "verification_manifest": "recomp/manifests/itemhit.json"
     },
     {
       "module": "GAME_DEFINITION_DRIVEN_STRIKE_DAMAGE_AND_ACTOR_CLEANUP",
@@ -6096,7 +6096,7 @@
         194911,
         194963
       ],
-      "verification_manifest": "recomp/source/strikdmg.json"
+      "verification_manifest": "recomp/manifests/strikdmg.json"
     },
     {
       "module": "GAME_ACTOR_TO_ACTOR_EFFECT_CASTING_AND_DAMAGE_RESOLUTION",
@@ -6112,7 +6112,7 @@
       "image_offsets": [
         203276
       ],
-      "verification_manifest": "recomp/source/actcast.json"
+      "verification_manifest": "recomp/manifests/actcast.json"
     },
     {
       "module": "GAME_EXPERIENCE_LEVEL_DRAIN_AND_PLAYER_STAT_LOSS",
@@ -6121,7 +6121,7 @@
       "image_offsets": [
         160392
       ],
-      "verification_manifest": "recomp/source/levdrain.json"
+      "verification_manifest": "recomp/manifests/levdrain.json"
     },
     {
       "module": "GAME_GRID_LINE_EFFECT_TRACING_AND_CALLBACK_DISPATCH",
@@ -6132,7 +6132,7 @@
         128503,
         129195
       ],
-      "verification_manifest": "recomp/source/tracefx.json"
+      "verification_manifest": "recomp/manifests/tracefx.json"
     },
     {
       "module": "GAME_GRAPHICS_DRIVER_RESOURCE_INITIALIZATION",
@@ -6148,7 +6148,7 @@
       "image_offsets": [
         221787
       ],
-      "verification_manifest": "recomp/source/gfxinit.json"
+      "verification_manifest": "recomp/manifests/gfxinit.json"
     },
     {
       "module": "GAME_TIMED_WORLD_EVENTS_AND_ACTOR_REPLENISHMENT",
@@ -6157,7 +6157,7 @@
       "image_offsets": [
         240986
       ],
-      "verification_manifest": "recomp/source/eventtick.json"
+      "verification_manifest": "recomp/manifests/eventtick.json"
     },
     {
       "module": "GAME_ITEM_TARGET_SELECTION_AND_ACTION_DISPATCH",
@@ -6166,7 +6166,7 @@
       "image_offsets": [
         125425
       ],
-      "verification_manifest": "recomp/source/useitem.json"
+      "verification_manifest": "recomp/manifests/useitem.json"
     },
     {
       "module": "GAME_PLAYER_KEYBOARD_INPUT_AND_ACTION_DISPATCH",
@@ -6175,7 +6175,7 @@
       "image_offsets": [
         24070
       ],
-      "verification_manifest": "recomp/source/inploop.json"
+      "verification_manifest": "recomp/manifests/inploop.json"
     },
     {
       "module": "GAME_LARGE_DUNGEON_LAYOUT_GENERATION",
@@ -6191,7 +6191,7 @@
       "image_offsets": [
         40567
       ],
-      "verification_manifest": "recomp/source/mapgen.json"
+      "verification_manifest": "recomp/manifests/mapgen.json"
     },
     {
       "module": "GAME_ITEM_DISPLAY_NAME_COMPOSITION",
@@ -6208,7 +6208,7 @@
       "image_offsets": [
         54773
       ],
-      "verification_manifest": "recomp/source/itemname.json"
+      "verification_manifest": "recomp/manifests/itemname.json"
     },
     {
       "module": "GAME_CLASS_OBJECT_ALLOCATION_AND_TEMPLATE_STATISTICS",
@@ -6217,7 +6217,7 @@
       "image_offsets": [
         65693
       ],
-      "verification_manifest": "recomp/source/classobj.json"
+      "verification_manifest": "recomp/manifests/classobj.json"
     },
     {
       "module": "GAME_PC_SPEAKER_SOUND_EFFECT_DISPATCH",
@@ -6233,7 +6233,7 @@
       "image_offsets": [
         226457
       ],
-      "verification_manifest": "recomp/source/sound.json"
+      "verification_manifest": "recomp/manifests/sound.json"
     },
     {
       "module": "GAME_INTERACTIVE_MAP_TARGET_CURSOR",
@@ -6242,7 +6242,7 @@
       "image_offsets": [
         114766
       ],
-      "verification_manifest": "recomp/source/targetpick.json"
+      "verification_manifest": "recomp/manifests/targetpick.json"
     },
     {
       "module": "GAME_MONSTER_PER_TURN_AI_ACTION_SELECTION",
@@ -6251,7 +6251,7 @@
       "image_offsets": [
         71727
       ],
-      "verification_manifest": "recomp/source/objai.json"
+      "verification_manifest": "recomp/manifests/objai.json"
     },
     {
       "module": "GAME_PROJECTILE_FLIGHT_ANIMATION_AND_IMPACT",
@@ -6267,7 +6267,7 @@
       "image_offsets": [
         205895
       ],
-      "verification_manifest": "recomp/source/projfly.json"
+      "verification_manifest": "recomp/manifests/projfly.json"
     },
     {
       "module": "GAME_OBJECT_STEP_COLLISION_AND_TERRAIN_HANDLING",
@@ -6283,7 +6283,7 @@
       "image_offsets": [
         78768
       ],
-      "verification_manifest": "recomp/source/step.json"
+      "verification_manifest": "recomp/manifests/step.json"
     },
     {
       "module": "GAME_MELEE_HIT_DAMAGE_WEAPONS_AND_REACTIONS",
@@ -6292,7 +6292,7 @@
       "image_offsets": [
         214675
       ],
-      "verification_manifest": "recomp/source/melee.json"
+      "verification_manifest": "recomp/manifests/melee.json"
     },
     {
       "module": "GAME_MONSTER_STATUS_SCREEN_AND_CONDITION_LIST",
@@ -6309,7 +6309,7 @@
         233529,
         236232
       ],
-      "verification_manifest": "recomp/source/status.json"
+      "verification_manifest": "recomp/manifests/status.json"
     }
   ]
 }

@@ -1,0 +1,197 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 4253,
+          "meaning": "linker-selected reference to _cleardevice",
+          "mz_relocation": true,
+          "public_offset": 10,
+          "target_name": "_cleardevice"
+        },
+        {
+          "executable_value_le": 4089,
+          "meaning": "linker-selected reference to _closegraph",
+          "mz_relocation": true,
+          "public_offset": 15,
+          "target_name": "_closegraph"
+        },
+        {
+          "executable_value_le": 4043,
+          "meaning": "linker-selected reference to _restorecrtmode",
+          "mz_relocation": true,
+          "public_offset": 20,
+          "target_name": "_restorecrtmode"
+        },
+        {
+          "executable_value_le": 355,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 26
+        },
+        {
+          "executable_value_le": 1036779527,
+          "meaning": "linker-selected reference to _printf",
+          "mz_relocation": true,
+          "public_offset": 30,
+          "target_name": "_printf"
+        },
+        {
+          "executable_value_le": 1009778710,
+          "meaning": "linker-selected reference to _exit",
+          "mz_relocation": true,
+          "public_offset": 41,
+          "target_name": "_exit"
+        }
+      ],
+      "image_offset": 18198,
+      "public": "_out_of_memory_exit"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20353,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _play_sound_effect",
+          "mz_relocation": true,
+          "public_offset": 14,
+          "target_name": "_play_sound_effect"
+        },
+        {
+          "executable_value_le": 929,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 21
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
+          "public_offset": 25,
+          "target_name": "_write_message_line"
+        }
+      ],
+      "image_offset": 158675,
+      "public": "_select_mode_six_and_show_text"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20353,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 16,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 311,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 23,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 28,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 625747025,
+          "meaning": "linker-selected reference to _spawn_timed_context_effect",
+          "mz_relocation": true,
+          "public_offset": 31,
+          "target_name": "_spawn_timed_context_effect"
+        }
+      ],
+      "image_offset": 162021,
+      "public": "_apply_current_action_pair"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 565387043,
+          "meaning": "linker-selected reference to _apply_light",
+          "mz_relocation": true,
+          "public_offset": 22,
+          "target_name": "_apply_light"
+        },
+        {
+          "executable_value_le": 69020901,
+          "meaning": "linker-selected reference to _detach_and_free_object_run",
+          "mz_relocation": true,
+          "public_offset": 42,
+          "target_name": "_detach_and_free_object_run"
+        }
+      ],
+      "image_offset": 145949,
+      "public": "_apply_two_operations"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20697,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 364,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 11
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
+          "public_offset": 15,
+          "target_name": "_write_message_line"
+        },
+        {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _pace_after_effects",
+          "mz_relocation": true,
+          "public_offset": 28,
+          "target_name": "_pace_after_effects"
+        }
+      ],
+      "image_offset": 199801,
+      "public": "_accumulate_record_value"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/gamewrap.c"
+}

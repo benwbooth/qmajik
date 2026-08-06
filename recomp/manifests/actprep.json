@@ -1,0 +1,53 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 19595,
+          "meaning": "linker-selected reference to _initialize_actor_state",
+          "mz_relocation": false,
+          "public_offset": 24,
+          "target_name": "_initialize_actor_state"
+        },
+        {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _pace_after_effects",
+          "mz_relocation": true,
+          "public_offset": 37,
+          "target_name": "_pace_after_effects"
+        },
+        {
+          "executable_value_le": 19595,
+          "meaning": "linker-selected reference to _initialize_actor_state",
+          "mz_relocation": false,
+          "public_offset": 71,
+          "target_name": "_initialize_actor_state"
+        },
+        {
+          "executable_value_le": 256385967,
+          "meaning": "linker-selected reference to _continue_actor_state",
+          "mz_relocation": true,
+          "public_offset": 84,
+          "target_name": "_object_ai_turn"
+        }
+      ],
+      "image_offset": 22009,
+      "public": "_creature_turn"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/actprep.c"
+}

@@ -7,7 +7,7 @@
 //! intentionally has no original-executable parameter or manifest dependency.
 
 use crate::census::{census_manifest, effective_source_compiler_flags, ProgramCensusManifest};
-use crate::compiler::compile_turbo_c;
+use crate::compiler::{compile_turbo_c, object_path};
 use crate::object::{compare_public, parse_omf_object, OmfObject, PublicComparison};
 use crate::{extract_omf_library_module, mz_load_image, mz_relocation_offsets};
 use serde::{Deserialize, Serialize};
@@ -208,14 +208,6 @@ fn decode_hex(value: &str) -> Result<Vec<u8>, String> {
 
 fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
-}
-
-fn object_path(source: &Path) -> Result<PathBuf, String> {
-    let stem = source
-        .file_stem()
-        .and_then(|value| value.to_str())
-        .ok_or_else(|| format!("{} has no UTF-8 file stem", source.display()))?;
-    Ok(source.with_file_name(format!("{}.OBJ", stem.to_ascii_uppercase())))
 }
 
 fn put_range(

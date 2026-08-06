@@ -1,0 +1,137 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16543,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 7
+        },
+        {
+          "executable_value_le": 38996,
+          "meaning": "linker-selected reference to _position_in_bounds",
+          "mz_relocation": false,
+          "public_offset": 29,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": true,
+          "public_offset": 47,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": false,
+          "public_offset": 54,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 183831294,
+          "meaning": "linker-selected reference to _mark_map_position",
+          "mz_relocation": true,
+          "public_offset": 85,
+          "target_name": "_set_square_kind"
+        },
+        {
+          "executable_value_le": 38996,
+          "meaning": "linker-selected reference to _position_in_bounds",
+          "mz_relocation": false,
+          "public_offset": 132,
+          "target_name": "_position_in_bounds"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": true,
+          "public_offset": 150,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": false,
+          "public_offset": 157,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 183831139,
+          "meaning": "linker-selected reference to _clear_map_position",
+          "mz_relocation": true,
+          "public_offset": 184,
+          "target_name": "_reset_square"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": true,
+          "public_offset": 214,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": false,
+          "public_offset": 221,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": true,
+          "public_offset": 233,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": false,
+          "public_offset": 240,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 218169357,
+          "meaning": "linker-selected reference to _place_room_boundary",
+          "mz_relocation": true,
+          "public_offset": 253,
+          "target_name": "_place_door"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": true,
+          "public_offset": 263,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "linker-selected reference to _shared_map_state",
+          "mz_relocation": false,
+          "public_offset": 270,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 218169357,
+          "meaning": "linker-selected reference to _place_room_boundary",
+          "mz_relocation": true,
+          "public_offset": 283,
+          "target_name": "_place_door"
+        }
+      ],
+      "image_offset": 39396,
+      "public": "_wall_enclosure"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/maparea.c"
+}

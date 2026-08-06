@@ -1,0 +1,37 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        }
+      ],
+      "image_offset": 187099,
+      "public": "_prepend_effect_chain"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        }
+      ],
+      "image_offset": 187224,
+      "public": "_prepend_contents_chain"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/chnjoin.c"
+}

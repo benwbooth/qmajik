@@ -1,0 +1,293 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 21181,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": true,
+          "public_offset": 14,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": false,
+          "public_offset": 21,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 64,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 30
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": true,
+          "public_offset": 33,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": false,
+          "public_offset": 40,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 64,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 50
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_deity_below",
+          "mz_relocation": true,
+          "public_offset": 59,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": true,
+          "public_offset": 75,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": false,
+          "public_offset": 82,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": true,
+          "public_offset": 92,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": false,
+          "public_offset": 99,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": true,
+          "public_offset": 109,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": false,
+          "public_offset": 116,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": true,
+          "public_offset": 126,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _shared_deity_state",
+          "mz_relocation": false,
+          "public_offset": 133,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _deity_position_difference",
+          "mz_relocation": true,
+          "public_offset": 143,
+          "target_name": "_find_visible_actor"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_deity_below",
+          "mz_relocation": true,
+          "public_offset": 162,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 678,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 177
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": true,
+          "public_offset": 181
+        },
+        {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _start_deity_message",
+          "mz_relocation": true,
+          "public_offset": 189,
+          "target_name": "_strcpy"
+        },
+        {
+          "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _deity_actor_name",
+          "mz_relocation": true,
+          "public_offset": 203,
+          "target_name": "_describe_related_owner"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": true,
+          "public_offset": 212
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_deity_message",
+          "mz_relocation": true,
+          "public_offset": 220,
+          "target_name": "_strcat"
+        },
+        {
+          "executable_value_le": 683,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 229
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": true,
+          "public_offset": 233
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_deity_message",
+          "mz_relocation": true,
+          "public_offset": 241,
+          "target_name": "_strcat"
+        },
+        {
+          "executable_value_le": 64,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 249
+        },
+        {
+          "executable_value_le": 10,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 260
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": true,
+          "public_offset": 273
+        },
+        {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_deity_message",
+          "mz_relocation": true,
+          "public_offset": 281,
+          "target_name": "_strcat"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": true,
+          "public_offset": 289
+        },
+        {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _show_deity_message",
+          "mz_relocation": true,
+          "public_offset": 297,
+          "target_name": "_write_message_line"
+        },
+        {
+          "executable_value_le": 64,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 379
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 390
+        },
+        {
+          "executable_value_le": 64,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 393
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 404
+        },
+        {
+          "executable_value_le": 64,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 415
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 426
+        },
+        {
+          "executable_value_le": 64,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 430
+        },
+        {
+          "executable_value_le": 14,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 442
+        },
+        {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _deity_actor_cost",
+          "mz_relocation": true,
+          "public_offset": 451,
+          "target_name": "_pace_after_effects"
+        }
+      ],
+      "image_offset": 244393,
+      "public": "_update_deity_prayer"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/deity.c"
+}

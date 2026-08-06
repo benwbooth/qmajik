@@ -1,0 +1,137 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20697,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _play_sound_effect",
+          "mz_relocation": true,
+          "public_offset": 19,
+          "target_name": "_play_sound_effect"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _master_variant_table_end",
+          "mz_relocation": true,
+          "public_offset": 49,
+          "target_name": "_master_variant_table_end"
+        },
+        {
+          "executable_value_le": 3,
+          "meaning": "linker-selected reference to _master_variant_table_end",
+          "mz_relocation": false,
+          "public_offset": 56,
+          "target_name": "_master_variant_table_end"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _make_record",
+          "mz_relocation": true,
+          "public_offset": 91,
+          "target_name": "_make_record"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _make_record",
+          "mz_relocation": true,
+          "public_offset": 129,
+          "target_name": "_make_record"
+        },
+        {
+          "executable_value_le": 565379321,
+          "meaning": "linker-selected reference to _make_record",
+          "mz_relocation": true,
+          "public_offset": 161,
+          "target_name": "_make_record"
+        },
+        {
+          "executable_value_le": 501755502,
+          "meaning": "linker-selected reference to _apply_bounded_area",
+          "mz_relocation": true,
+          "public_offset": 188,
+          "target_name": "_apply_bounded_area"
+        },
+        {
+          "executable_value_le": 501755502,
+          "meaning": "linker-selected reference to _apply_bounded_area",
+          "mz_relocation": true,
+          "public_offset": 245,
+          "target_name": "_apply_bounded_area"
+        },
+        {
+          "executable_value_le": 501755502,
+          "meaning": "linker-selected reference to _apply_bounded_area",
+          "mz_relocation": true,
+          "public_offset": 284,
+          "target_name": "_apply_bounded_area"
+        },
+        {
+          "executable_value_le": 501755502,
+          "meaning": "linker-selected reference to _apply_bounded_area",
+          "mz_relocation": true,
+          "public_offset": 329,
+          "target_name": "_apply_bounded_area"
+        },
+        {
+          "executable_value_le": 501755502,
+          "meaning": "linker-selected reference to _apply_bounded_area",
+          "mz_relocation": true,
+          "public_offset": 376,
+          "target_name": "_apply_bounded_area"
+        },
+        {
+          "executable_value_le": 863962983,
+          "meaning": "linker-selected reference to _free_record_chain",
+          "mz_relocation": true,
+          "public_offset": 390,
+          "target_name": "_free_record_chain"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 397,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 404,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 409,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 501755249,
+          "meaning": "linker-selected reference to _refresh_actor_view_edges",
+          "mz_relocation": true,
+          "public_offset": 412,
+          "target_name": "_refresh_actor_view_edges"
+        }
+      ],
+      "image_offset": 198988,
+      "public": "_split_source_records"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/splitrec.c"
+}

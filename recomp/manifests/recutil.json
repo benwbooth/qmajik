@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "source": "../source/recutil.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_value_band",
+      "image_offset": 71438,
+      "expected_fixups": [
+        {
+          "public_offset": 7,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "game data-segment base"
+        }
+      ]
+    },
+    {
+      "public": "_count_value_pairs",
+      "image_offset": 57945,
+      "expected_fixups": [
+        {
+          "public_offset": 9,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "game data-segment base"
+        }
+      ]
+    },
+    {
+      "public": "_count_rank_groups_within",
+      "image_offset": 58083,
+      "expected_fixups": [
+        {
+          "public_offset": 9,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "game data-segment base"
+        },
+        {
+          "public_offset": 66,
+          "executable_value_le": 1654,
+          "mz_relocation": false,
+          "meaning": "near sequence-kind table"
+        }
+      ]
+    },
+    {
+      "public": "_rank_group_offset",
+      "image_offset": 58205,
+      "expected_fixups": [
+        {
+          "public_offset": 10,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "game data-segment base"
+        }
+      ]
+    },
+    {
+      "public": "_clear_node_marks",
+      "image_offset": 167108,
+      "expected_fixups": [
+        {
+          "public_offset": 9,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "game data-segment base"
+        }
+      ]
+    },
+    {
+      "public": "_collect_filter_nodes",
+      "image_offset": 73017,
+      "expected_fixups": [
+        {
+          "public_offset": 10,
+          "executable_value_le": null,
+          "mz_relocation": true,
+          "meaning": "game data-segment base"
+        },
+        {
+          "public_offset": 76,
+          "executable_value_le": 13766,
+          "mz_relocation": false,
+          "meaning": "result node segment word"
+        },
+        {
+          "public_offset": 80,
+          "executable_value_le": 13764,
+          "mz_relocation": false,
+          "meaning": "result node offset word"
+        },
+        {
+          "public_offset": 93,
+          "executable_value_le": 13768,
+          "mz_relocation": false,
+          "meaning": "result value word"
+        },
+        {
+          "public_offset": 135,
+          "executable_value_le": 13766,
+          "mz_relocation": false,
+          "meaning": "terminating result node segment word"
+        },
+        {
+          "public_offset": 141,
+          "executable_value_le": 13764,
+          "mz_relocation": false,
+          "meaning": "terminating result node offset word"
+        },
+        {
+          "public_offset": 156,
+          "executable_value_le": 13768,
+          "mz_relocation": false,
+          "meaning": "terminating result value word"
+        }
+      ]
+    }
+  ]
+}

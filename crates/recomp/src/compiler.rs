@@ -50,12 +50,40 @@ fn dos_name(path: &Path) -> Result<String, String> {
     Ok(name.to_ascii_uppercase())
 }
 
-fn object_path(source: &Path) -> Result<PathBuf, String> {
+fn generated_object_path(source: &Path) -> Result<PathBuf, String> {
     let stem = source
         .file_stem()
         .and_then(|stem| stem.to_str())
         .ok_or("source path has no UTF-8 stem")?;
     Ok(source.with_file_name(format!("{}.OBJ", stem.to_ascii_uppercase())))
+}
+
+/// Return the persistent object path for a recovered source file.
+///
+/// Turbo C writes beside its input because DOSBox mounts the source directory
+/// as a drive. Recovered sources are special-cased so callers consistently use
+/// `recomp/objects`, while probes and other standalone sources retain the
+/// historical beside-source layout.
+pub fn object_path(source: &Path) -> Result<PathBuf, String> {
+    let generated = generated_object_path(source)?;
+    let source_directory = source.parent().ok_or("source has no parent directory")?;
+    let recomp_directory = source_directory.parent();
+    let is_recovered_source = source_directory
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name == "source")
+        && recomp_directory
+            .and_then(Path::file_name)
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name == "recomp");
+    if is_recovered_source {
+        Ok(recomp_directory
+            .expect("recovered source directory has a parent")
+            .join("objects")
+            .join(generated.file_name().expect("generated object has a name")))
+    } else {
+        Ok(generated)
+    }
 }
 
 fn assembly_path(source: &Path) -> Result<PathBuf, String> {
@@ -201,6 +229,7 @@ pub fn compile_turbo_c_with_rewrites(
     let source_directory = source.parent().ok_or("source has no parent directory")?;
     let source_name = dos_name(&source)?;
     let object = object_path(&source)?;
+    let generated_object = generated_object_path(&source)?;
     let assembly = assembly_path(&source)?;
     let log = source_directory.join("COMPILE.TXT");
     let assembler_log = source_directory.join("ASSEMBLE.TXT");
@@ -225,8 +254,13 @@ pub fn compile_turbo_c_with_rewrites(
     }
     validate_flags(flags)?;
 
+    if generated_object != object {
+        fs::create_dir_all(object.parent().expect("object has a parent directory"))
+            .map_err(|error| format!("cannot create object directory: {error}"))?;
+    }
+
     // Never accept a stale object after a failed compiler invocation.
-    for stale in [&object, &log, &assembler_log] {
+    for stale in [&object, &generated_object, &log, &assembler_log] {
         if stale.exists() {
             fs::remove_file(stale)
                 .map_err(|error| format!("cannot remove stale {}: {error}", stale.display()))?;
@@ -305,12 +339,21 @@ pub fn compile_turbo_c_with_rewrites(
         assembler_output = Some(output.replace('\r', ""));
         format!("{compiler_command}; {assembler_command}")
     };
-    if !object.is_file() {
+    if !generated_object.is_file() {
         return Err(format!(
             "Turbo C did not create {}\n{}",
-            object.display(),
+            generated_object.display(),
             compiler_output
         ));
+    }
+    if generated_object != object {
+        fs::rename(&generated_object, &object).map_err(|error| {
+            format!(
+                "cannot move generated object {} to {}: {error}",
+                generated_object.display(),
+                object.display()
+            )
+        })?;
     }
     let object_bytes = object
         .metadata()
@@ -358,5 +401,23 @@ mod tests {
         let error = apply_assembly_rewrite(&mut assembly, &putimage_rewrite()).unwrap_err();
         assert!(error.contains("expected one"));
         assert!(error.contains("found 2"));
+    }
+
+    #[test]
+    fn recovered_source_objects_use_the_object_directory() {
+        let source = Path::new("/tmp/qmajik/recomp/source/gameinit.c");
+        assert_eq!(
+            object_path(source).unwrap(),
+            Path::new("/tmp/qmajik/recomp/objects/GAMEINIT.OBJ")
+        );
+    }
+
+    #[test]
+    fn standalone_source_objects_remain_beside_the_source() {
+        let source = Path::new("/tmp/qmajik/recomp/probes/example.c");
+        assert_eq!(
+            object_path(source).unwrap(),
+            Path::new("/tmp/qmajik/recomp/probes/EXAMPLE.OBJ")
+        );
     }
 }
