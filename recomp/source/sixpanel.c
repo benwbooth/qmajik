@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "viewdata.h"
 /* Six-line game-over/exit panel recovered from MAJIK.EXE. */
 
 extern unsigned char video_class;
@@ -8,14 +9,6 @@ extern unsigned char video_class;
 #define panel_text_color (*(int far *)(&video_class + 44U))
 
 
-#ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
-char panel_line_one[] = "QUICK MAJIK IS OVER";
-char panel_line_two[] = "thanks for playing QUICK MAJIK";
-char panel_line_three[] = "by NEUROSPORT";
-char panel_line_four[] = "see readme.doc for details on how to";
-char panel_line_five[] = "order the advanced player version";
-char panel_line_six[] = "line six";
-#endif
 
 /* Draw the six farewell lines, wait for a key, shut the graphics mode
    down and leave the program with exit code 1. */

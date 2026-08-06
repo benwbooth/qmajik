@@ -1,9 +1,9 @@
 #include "qapi.h"
+#include "bestaddr.h"
 #include "gstate.h"
 /* Summon-monster name selection recovered from MAJIK.EXE. */
 
 #define named_selection_actor shared_game_state.focus_actor
-extern unsigned char bestiary_data;
 #define name_groups \
     ((qmajik_actor_kind far *) \
          ((unsigned char far *)&bestiary_data + \

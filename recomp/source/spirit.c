@@ -1,15 +1,11 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Spirit-removal action recovered from MAJIK.EXE. */
 
 struct spirit_entry;
 
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-static char spirit_removed_message[] =
-    "you see a dark cloud dissipate";
-static char spirit_missing_message[] = "no spirit is found";
-#endif
 
 /* Strip the actor's spirit effect when it has one - "you see
    a dark cloud dissipate" - or report that none is found. */

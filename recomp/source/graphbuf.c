@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "gfxdata.h"
 /* Graphics metric and backing-buffer setup recovered from MAJIK.EXE. */
 
 enum graph_buffer_layout {
@@ -35,7 +36,6 @@ enum graph_buffer_rule {
     GRAPH_BUFFER_WIDTH_SAMPLE_OFFSET = 2
 };
 
-#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern void far * near mode_run_image;
 extern void far * near mode_region_image;
 extern void far * near mode_cell_wipe_image;
@@ -53,52 +53,9 @@ extern char near cga_driver_name[];
    text: continue_line+22 is the final 'E' of the HIT-ANY-KEY line and
    cga_driver_name+2 the 'A' of "CGA". */
 #define graph_height_sample \
-    (continue_line + GRAPH_BUFFER_HEIGHT_SAMPLE_OFFSET)
+    (title_continue_line + GRAPH_BUFFER_HEIGHT_SAMPLE_OFFSET)
 #define graph_width_sample \
     (cga_driver_name + GRAPH_BUFFER_WIDTH_SAMPLE_OFFSET)
-#else
-/*
- * Standalone stand-in for the c362 display-setup data segment (base
- * flat 0x51940); the umbrella TU uses the real gfxinit.c variables
- * instead.  Fields are named for what the aliased code stores in
- * them; note the stand-in keeps the two cell metrics and their
- * copies at each other's offsets relative to the TU layout.
- */
-struct graph_buffer_state {
-    char options_and_glyph_remap[GRAPH_BUFFER_OPTIONS_AND_REMAP_BYTES];
-    void far *wipe_tile;
-    int view_left;
-    int view_top;
-    int view_right;
-    int view_bottom;
-    char picture_and_layer_table[GRAPH_BUFFER_LAYER_TABLE_BYTES];
-    void far *region_buffer;
-    char video_class_and_tiles[GRAPH_BUFFER_VIDEO_AND_TILE_BYTES];
-    int step_down;
-    char region_squares[GRAPH_BUFFER_REGION_SQUARE_BYTES];
-    void far *wipe_image;
-    int message_x;
-    char char_width_and_colours[GRAPH_BUFFER_COLOUR_METRIC_BYTES];
-    int step_across;
-    char cleared_colour_words[GRAPH_BUFFER_CLEARED_COLOUR_BYTES];
-    int char_height;
-};
-
-struct graph_buffer_state graph_buffer_state = {0};
-static char graph_height_sample[] = "E";
-static char graph_width_sample[] = "A";
-#define mode_run_image graph_buffer_state.wipe_tile
-#define mode_region_image graph_buffer_state.region_buffer
-#define mode_cell_wipe_image graph_buffer_state.wipe_image
-#define viewport_left graph_buffer_state.view_left
-#define viewport_top graph_buffer_state.view_top
-#define viewport_right graph_buffer_state.view_right
-#define viewport_bottom graph_buffer_state.view_bottom
-#define step_across graph_buffer_state.step_across
-#define step_down graph_buffer_state.step_down
-#define message_x graph_buffer_state.message_x
-#define char_height graph_buffer_state.char_height
-#endif
 
 
 /*

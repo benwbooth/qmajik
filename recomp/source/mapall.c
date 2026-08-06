@@ -11,11 +11,7 @@
  * on the left of the defines are fixed by the fragments' manifests.
  */
 
-#define QMAJIK_NATIVE_DATA_MAP 1
 #include "MAPRDATA.C"
-#define map_data_base map_runtime_data
-
-#define QMAJIK_MAP_TRANSLATION_UNIT
 
 #include "msgutil.c"
 

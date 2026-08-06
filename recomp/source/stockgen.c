@@ -1,12 +1,9 @@
 #include "qapi.h"
 #include "items.h"
+#include "factdata.h"
 /* Randomized dungeon-item stocking recovered from MAJIK.EXE. */
 
 typedef unsigned long stock_effect_address;
-
-qmajik_item_kind far *stock_class_tables[1];
-extern int far current_generation_level;
-
 
 /* Stock a dungeon level with depth-weighted random items.  A descriptor's
    pile flag may make an item the anchor for less-prominent followers, while
@@ -28,11 +25,11 @@ int populate_generated_items(int level)
     pile_anchor = 0;
     pile_remaining = 0;
 
-    if (current_generation_level < QMAJIK_STOCK_FIRST_DEPTH_BAND)
+    if (item_factory_level < QMAJIK_STOCK_FIRST_DEPTH_BAND)
         common_item_threshold = QMAJIK_STOCK_FIRST_COMMON_CHANCE;
-    else if (current_generation_level < QMAJIK_STOCK_SECOND_DEPTH_BAND)
+    else if (item_factory_level < QMAJIK_STOCK_SECOND_DEPTH_BAND)
         common_item_threshold = QMAJIK_STOCK_SECOND_COMMON_CHANCE;
-    else if (current_generation_level < QMAJIK_STOCK_THIRD_DEPTH_BAND)
+    else if (item_factory_level < QMAJIK_STOCK_THIRD_DEPTH_BAND)
         common_item_threshold = QMAJIK_STOCK_THIRD_COMMON_CHANCE;
     else
         common_item_threshold = QMAJIK_STOCK_DEEPEST_COMMON_CHANCE;
@@ -64,12 +61,12 @@ int populate_generated_items(int level)
         }
 
         kind = random_below(count_table_entries(item_class)) - 1;
-        if (current_generation_level < QMAJIK_STOCK_SPECIAL_LEVEL_LIMIT &&
+        if (item_factory_level < QMAJIK_STOCK_SPECIAL_LEVEL_LIMIT &&
             random_below(QMAJIK_STOCK_SPECIAL_ROLL_FACES) <
                 QMAJIK_STOCK_SPECIAL_ROLL_UNDER) {
             item_class = QMAJIK_STOCK_EARLY_SPECIAL_ITEM_CLASS;
             kind = QMAJIK_STOCK_EARLY_SPECIAL_KIND;
-        } else if (current_generation_level <
+        } else if (item_factory_level <
                        QMAJIK_STOCK_SPECIAL_LEVEL_LIMIT &&
                    random_below(QMAJIK_STOCK_SPECIAL_ROLL_FACES) <
                        QMAJIK_STOCK_SPECIAL_ROLL_UNDER) {
@@ -93,7 +90,7 @@ int populate_generated_items(int level)
         if (pile_anchor == 0)
             goto first_item;
 
-        kind_entry = stock_class_tables[item->item_class] + item->kind;
+        kind_entry = item_factory_class_tables[item->item_class] + item->kind;
         descriptor = kind_entry->variants + item->variant;
         if (item->appearance >= pile_anchor->appearance)
             goto place_item;
@@ -118,7 +115,7 @@ int populate_generated_items(int level)
 
 first_item:
         if (random_below(QMAJIK_PERCENT_ROLL_FACES) <
-                current_generation_level) {
+                item_factory_level) {
             if (random_below(QMAJIK_STOCK_CONCEAL_ROLL_FACES) <
                     QMAJIK_STOCK_CONCEAL_RUBBLE_UNDER)
                 stock_choice = QMAJIK_RUBBLE_GLYPH;
@@ -134,7 +131,7 @@ place_item:
 
 check_pile_anchor:
         if (pile_anchor == 0) {
-            kind_entry = stock_class_tables[item->item_class] + item->kind;
+            kind_entry = item_factory_class_tables[item->item_class] + item->kind;
             descriptor = kind_entry->variants + item->variant;
             if ((descriptor->flags & QMAJIK_DESCRIPTOR_ANCHORS_PILE) != 0) {
                 pile_remaining = random_below(

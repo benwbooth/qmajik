@@ -9,7 +9,6 @@ struct viewport_type {
     int clip;
 };
 
-#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern int near text_colour;
 extern int near inner_border_colour;
 extern int near accent_border_colour;
@@ -22,13 +21,6 @@ extern int near video_class;
 #define inner_border_color inner_border_colour
 #define accent_border_color accent_border_colour
 #define deep_border_color deep_border_colour
-#else
-int outer_border_color;
-int inner_border_color;
-int accent_border_color;
-int deep_border_color;
-int video_class;
-#endif
 
 
 /*

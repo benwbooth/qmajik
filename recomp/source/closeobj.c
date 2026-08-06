@@ -8,6 +8,11 @@ enum close_door_rule {
     CLOSE_DOOR_GUARD_MAGNITUDE = 206
 };
 
+enum close_object_message_offset {
+    CLOSE_OBJECT_MISSING_RECORD_MESSAGE_OFFSET = 877,
+    CLOSE_OBJECT_MESSAGE_PREFIX_OFFSET = 881
+};
+
 extern unsigned char item_definition_data;
 extern char far shared_message_buffer[];
 #define close_display \
@@ -27,13 +32,10 @@ extern char far shared_message_buffer[];
     (*(qmajik_item_kind far *) \
          (&item_definition_data + QMAJIK_DOOR_KIND_SIX_DATA_OFFSET))
 #define close_message_buffer shared_message_buffer
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define missing_close_record_message ((char near *)&command_message_data + 877)
-#define close_message_prefix ((char near *)&command_message_data + 881)
-#else
-static char missing_close_record_message[] = "cd1";
-static char close_message_prefix[] = "you close the";
-#endif
+#define missing_close_record_message \
+    QMAJIK_COMMAND_TEXT(CLOSE_OBJECT_MISSING_RECORD_MESSAGE_OFFSET)
+#define close_message_prefix \
+    QMAJIK_COMMAND_TEXT(CLOSE_OBJECT_MESSAGE_PREFIX_OFFSET)
 
 /* Replace an open-container marker with a closed marker. Door items also
    receive an operate handler, a cell blocker, and a concealment guard;

@@ -12,8 +12,6 @@ typedef qmajik_item flung_item;
 
 typedef qmajik_effect_record flight_effect;
 
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#endif
 
 /* Fling an item at a square (the move-object command's effect): momentum
    is the actor's tag-0x406 total on its first base stat, /6*100, divided

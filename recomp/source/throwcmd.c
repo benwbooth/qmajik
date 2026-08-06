@@ -1,29 +1,19 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "menus.h"
+#include "menudata.h"
 /* Item-throw command. Recovered from MAJIK.EXE. */
 /* T throw-item action recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_NATIVE_DATA_MENU
-extern unsigned char menu_display_data;
-#endif
 #define action_blocked_message \
     QMAJIK_MENU_ACTION_BLOCKED_NEAR(menu_display_data)
 
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define throw_aborted ((char near *)&menu_display_data + 5460)
 #define throw_twitch ((char near *)&menu_display_data + 5474)
 #define throw_succeeded ((char near *)&menu_display_data + 5492)
 #define throw_nothing ((char near *)&menu_display_data + 5502)
 #define throw_no_hands ((char near *)&menu_display_data + 5518)
-#else
-static char throw_aborted[] = "throw aborted";
-static char throw_twitch[] = "your hands twitch";
-static char throw_succeeded[] = "nice toss";
-static char throw_nothing[] = "Nothing thrown.";
-static char throw_no_hands[] = "You have no hands!";
-#endif
 
 /* t command: pick an item and a target square, split one off a stack
    when needed, then hand the flight to start_item_flight. Tag 0x3eb lets
@@ -128,13 +118,11 @@ failed:
     return 0;
 }
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #undef throw_no_hands
 #undef throw_nothing
 #undef throw_succeeded
 #undef throw_twitch
 #undef throw_aborted
 #undef action_blocked_message
-#endif
 
 #undef special_shared

@@ -16,13 +16,8 @@ extern unsigned char far menu_display_data;
     (*(char far * far *) \
          (&menu_display_data + QMAJIK_MENU_LEFT_HAND_LABEL_OFFSET))
 
-#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define no_applicable_objects ((char near *)&item_command_data + 42)
 #define applicable_object_prompt ((char near *)&item_command_data + 64)
-#else
-static char no_applicable_objects[] = "no applicable objects";
-static char applicable_object_prompt[] = "Which one: ";
-#endif
 
 /* List what the actor could apply -- the wielded items first, then
    every pack item not buried in a pile -- and put the choice to the

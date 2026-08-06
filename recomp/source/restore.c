@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "records.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Three-stage actor stat restoration recovered from MAJIK.EXE. */
 
 enum restoration_rule {
@@ -8,11 +9,6 @@ enum restoration_rule {
 };
 
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char restore_first_message[] = "you are faster";
-char restore_second_message[] = "you are stronger";
-char restore_third_message[] = "you are nimbler";
-#endif
 
 /* Spend amount/10 + 1 points of restoration: first strip any stat-drain
    effect, then lower the pace byte toward the working pace (faster),

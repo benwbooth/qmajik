@@ -39,33 +39,8 @@ int roll_dice_total();
 int run_modal_wait QMAJIK_CALL_PARAMS((void));
 int show_splash_art QMAJIK_CALL_PARAMS((int picture));
 int show_title_information QMAJIK_CALL_PARAMS((void));
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strlen QMAJIK_CALL_PARAMS((char far *text));
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-unsigned int strlen(const char far *text);
-#endif
-#endif
+#include "legstr.h"
+#include "leglen.h"
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int unlink_and_recycle_record(qmajik_pool_record far *record);
 int write_message_line(char far *text);

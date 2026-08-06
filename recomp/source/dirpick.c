@@ -2,6 +2,12 @@
 #include "gstate.h"
 /* Actor direction selection recovered from MAJIK.EXE. */
 
+enum direction_message_offset {
+    DIRECTION_CANCEL_MESSAGE_OFFSET = 370,
+    DIRECTION_PROMPT_MESSAGE_OFFSET = 465,
+    DIRECTION_INVALID_MESSAGE_OFFSET = 482
+};
+
 /* +0x143: the hero far pointer (0x4_06B3). */
 #define current_actor \
     (*(qmajik_actor far * far *) \
@@ -11,15 +17,12 @@
 #define viewport_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
 
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define direction_cancel_message ((char near *)&command_message_data + 370)
-#define direction_prompt_message ((char near *)&command_message_data + 465)
-#define direction_invalid_message ((char near *)&command_message_data + 482)
-#else
-char direction_cancel_message[] = "aborted";
-char direction_prompt_message[] = "which direction?";
-char direction_invalid_message[1] = {0};
-#endif
+#define direction_cancel_message \
+    QMAJIK_COMMAND_TEXT(DIRECTION_CANCEL_MESSAGE_OFFSET)
+#define direction_prompt_message \
+    QMAJIK_COMMAND_TEXT(DIRECTION_PROMPT_MESSAGE_OFFSET)
+#define direction_invalid_message \
+    QMAJIK_COMMAND_TEXT(DIRECTION_INVALID_MESSAGE_OFFSET)
 
 /* Pick a numpad-style direction (1..9, 5 excluded) for an action: a
    monster aims at its quarry (the original passes the row delta for

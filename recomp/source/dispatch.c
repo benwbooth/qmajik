@@ -19,14 +19,11 @@ extern unsigned char master_variant_table_end;
 typedef int (far *kind_handler)(void far *context,
                                 qmajik_pool_record far *node);
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #define kind_descriptors ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
-#define kind_handlers ((kind_handler near *)(QMAJIK_TYPE_BYTES + 5841))
-#else
-qmajik_action_definition kind_descriptors[1];
-kind_handler kind_handlers[1];
-#endif
+#define kind_handlers \
+    ((kind_handler near *)(QMAJIK_TYPE_BYTES + \
+                           QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
 #endif
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY

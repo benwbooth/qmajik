@@ -10,7 +10,6 @@ extern unsigned char far menu_display_data;
 #define menu_list_count \
     QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 
-#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define invoke_confused ((char near *)&item_command_data + 1027)
 #define invoke_prompt ((char near *)&item_command_data + 1120)
 #define invoke_ability_suffix ((char near *)&item_command_data + 1158)
@@ -18,15 +17,6 @@ extern unsigned char far menu_display_data;
 #define invoke_select_prompt ((char near *)&item_command_data + 1069)
 #define invoke_nothing_selected ((char near *)&item_command_data + 1195)
 #define invoke_missing_handler ((char near *)&item_command_data + 1211)
-#else
-static char invoke_confused[] = "too confused to invoke!";
-static char invoke_prompt[] = "Invoke (i)tem or (a)bility or <ESC>? ";
-static char invoke_ability_suffix[] = "intrinsic ability";
-static char invoke_nothing_available[] = "nothing to invoke!";
-static char invoke_select_prompt[] = "Invoke what? ";
-static char invoke_nothing_selected[] = "nothing invoked";
-static char invoke_missing_handler[] = "inv9";
-#endif
 
 /* The I command: invoke an (i)tem or an intrinsic (a)bility. A watched
    hero is scolded (modes bit 0x4); ESC backs out; 'i' defers to

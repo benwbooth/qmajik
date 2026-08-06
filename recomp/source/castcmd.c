@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "bestaddr.h"
 #include "gstate.h"
 #include "effects.h"
 #include "events.h"
@@ -13,6 +14,7 @@ enum spell_cast_layout {
 #define SPELL_CAST_MINIMUM_ACTION_BACK_OFFSET 462U
 
 enum spell_cast_message_offset {
+    SPELL_CAST_DEFAULT_OPTION_OFFSET = 0,
     SPELL_CAST_UNAVAILABLE_TEXT_OFFSET = 2,
     SPELL_CAST_DARK_TEXT_OFFSET = 21,
     SPELL_CAST_SWIMMING_WORDS_TEXT_OFFSET = 53,
@@ -49,7 +51,6 @@ enum spell_cast_rule {
 #define SPELL_CAST_SECOND_TRADITION_MASK 0x0010U
 #define SPELL_CAST_FIRST_BOOK_FLAG 0x0040U
 
-extern unsigned char bestiary_data;
 #define name_group_table_base \
     ((unsigned char far *)&bestiary_data + \
      SPELL_CAST_CLASS_GROUPS_DATA_OFFSET)
@@ -84,88 +85,55 @@ extern unsigned char far menu_display_data;
     (*(unsigned char far *)(&master_variant_table_end - \
                             SPELL_CAST_MINIMUM_ACTION_BACK_OFFSET))
 
-#ifdef QMAJIK_CAST_SELECTION_TRANSLATION_UNIT
 #define list_pack_spellbooks(actor)                                      \
     ((qmajik_item far *)list_pack_spellbooks(                            \
         (struct item_holder far *)(actor)))
 #define list_spellbook_pages(item)                                       \
     ((qmajik_item far *)list_spellbook_pages(                            \
         (struct flagged_node far *)(item)))
-#else
-#endif
-#ifndef QMAJIK_CAST_SELECTION_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
 #define default_spellcast_option \
-    (*(int near *)((unsigned char near *)&command_message_data + 0))
+    QMAJIK_COMMAND_WORD(SPELL_CAST_DEFAULT_OPTION_OFFSET)
 #define cast_unavailable \
-    ((char near *)&command_message_data + \
-     SPELL_CAST_UNAVAILABLE_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_UNAVAILABLE_TEXT_OFFSET)
 #define cast_too_dark \
-    ((char near *)&command_message_data + SPELL_CAST_DARK_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_DARK_TEXT_OFFSET)
 #define cast_words_swim \
-    ((char near *)&command_message_data + \
-     SPELL_CAST_SWIMMING_WORDS_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_SWIMMING_WORDS_TEXT_OFFSET)
 #define cast_blind \
-    ((char near *)&command_message_data + SPELL_CAST_BLIND_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_BLIND_TEXT_OFFSET)
 #define cast_flying \
-    ((char near *)&command_message_data + SPELL_CAST_FLYING_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_FLYING_TEXT_OFFSET)
 #define cast_confused \
-    ((char near *)&command_message_data + SPELL_CAST_CONFUSED_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_CONFUSED_TEXT_OFFSET)
 #define cast_no_book \
-    ((char near *)&command_message_data + SPELL_CAST_NO_BOOK_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_NO_BOOK_TEXT_OFFSET)
 #define cast_which_book \
-    ((char near *)&command_message_data + SPELL_CAST_BOOK_PROMPT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_BOOK_PROMPT_OFFSET)
 #define cast_none \
-    ((char near *)&command_message_data + SPELL_CAST_NONE_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_NONE_TEXT_OFFSET)
 #define cast_cannot_read \
-    ((char near *)&command_message_data + \
-     SPELL_CAST_UNREADABLE_BOOK_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_UNREADABLE_BOOK_TEXT_OFFSET)
 #define cast_no_pages \
-    ((char near *)&command_message_data + SPELL_CAST_NO_PAGES_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_NO_PAGES_TEXT_OFFSET)
 #define cast_which_page \
-    ((char near *)&command_message_data + SPELL_CAST_PAGE_PROMPT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_PAGE_PROMPT_OFFSET)
 #define cast_headache \
-    ((char near *)&command_message_data + SPELL_CAST_HEADACHE_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_HEADACHE_TEXT_OFFSET)
 #define cast_which_spell \
-    ((char near *)&command_message_data + SPELL_CAST_SPELL_PROMPT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_SPELL_PROMPT_OFFSET)
 #define cast_level_prompt \
-    ((char near *)&command_message_data + SPELL_CAST_LEVEL_PROMPT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_LEVEL_PROMPT_OFFSET)
 #define cast_level_too_high \
-    ((char near *)&command_message_data + SPELL_CAST_LEVEL_LIMIT_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_LEVEL_LIMIT_TEXT_OFFSET)
 #define cast_aborted \
-    ((char near *)&command_message_data + SPELL_CAST_ABORTED_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_ABORTED_TEXT_OFFSET)
 #define cast_not_enough_mana \
-    ((char near *)&command_message_data + SPELL_CAST_MANA_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_MANA_TEXT_OFFSET)
 #define cast_silence \
-    ((char near *)&command_message_data + SPELL_CAST_SILENCE_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_SILENCE_TEXT_OFFSET)
 #define cast_begin \
-    ((char near *)&command_message_data + SPELL_CAST_BEGIN_TEXT_OFFSET)
-#else
-int default_spellcast_option = 0;
-static char cast_unavailable[] = "can't cast spells!";
-static char cast_too_dark[] = "too dark to read the spellbook!";
-static char cast_words_swim[] = "the words swim around on the page";
-static char cast_blind[] = "can't cast a spell while blind!";
-static char cast_flying[] = "can't cast a spell while flying";
-static char cast_confused[] = "too confused to cast!";
-static char cast_no_book[] = "no spellbook in pack";
-static char cast_which_book[] = "which book?";
-static char cast_none[] = "none";
-static char cast_cannot_read[] = "can't read this spellbook!";
-static char cast_no_pages[] = "no pages in spellbook!";
-static char cast_which_page[] = "which page?";
-static char cast_headache[] = "the effort causes a headache";
-static char cast_which_spell[] = "which spell?";
-static char cast_level_prompt[] = "Cast at what level? [%d - %d]";
-static char cast_level_too_high[] = "level must be 30 or less";
-static char cast_aborted[] = "aborted";
-static char cast_not_enough_mana[] = "not enough mana!";
-static char cast_silence[] =
-    "no spell can be cast in the profound silence!";
-static char cast_begin[] = "begin casting";
-#endif
+    QMAJIK_COMMAND_TEXT(SPELL_CAST_BEGIN_TEXT_OFFSET)
 
 /* The 'c' command: cast from a spellbook. The class template's traits
    word must allow casting; light, sight, calm (no kind-0x89 confusion)

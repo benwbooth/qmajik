@@ -7,21 +7,11 @@
 /* Effect-record view (catalog 1); the magnitude word is the amount. */
 /* Master variant-table entry, 33 bytes (image 0x4CA50; catalog 7);
    only the amount divisor is read here. */
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
-#else
-extern qmajik_action_definition master_variant_table[];
-#define QMAJIK_TYPE_BYTES master_variant_table
-#endif
 
 /* The shared "where the chain landed" words at type bytes +6625/+6627. */
-#ifdef QMAJIK_TYPEDATA_INTERNAL
-#define positioned_row (*(int near *)6625)
-#define positioned_column (*(int near *)6627)
-#else
-static int positioned_row;
-static int positioned_column;
-#endif
+#define positioned_row (*(int near *)QMAJIK_TYPE_SHARED_ROW_OFFSET)
+#define positioned_column (*(int near *)QMAJIK_TYPE_SHARED_COLUMN_OFFSET)
 
 /* Apply every record of a chain at the position's square: each is
    spread over a radius of its amount divided by its variant's divisor;

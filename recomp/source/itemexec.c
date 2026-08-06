@@ -6,14 +6,11 @@
 
 typedef int (far *item_handler)();
 
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #define item_definitions ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
-#define item_handlers ((item_handler near *)(QMAJIK_TYPE_BYTES + 5841))
-#else
-qmajik_action_definition item_definitions[177];
-item_handler item_handlers[1];
-#endif
+#define item_handlers \
+    ((item_handler near *)(QMAJIK_TYPE_BYTES + \
+                           QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
 
 extern unsigned char floor_list_table;
 extern unsigned char video_class;

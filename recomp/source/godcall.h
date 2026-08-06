@@ -34,24 +34,7 @@ void far * remove_actor_record();
 int resolve_strike_damage();
 int run_tag_items();
 int set_record_state();
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
+#include "legstr.h"
 int transform_random_actors QMAJIK_CALL_PARAMS((void));
 int unlink_actor_node();
 int update_deity_prayer();

@@ -8,8 +8,6 @@ enum qmajik_effect_halving_rule {
     QMAJIK_QUALITY_DAMAGE_ROLL_LIMIT = 4
 };
 
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#endif
 
 /* Halve an effect on an item-family bearer; spent (half <= 2) it is
    detached and freed.  Otherwise the bearer's quality sometimes absorbs

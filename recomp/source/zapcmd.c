@@ -1,12 +1,12 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "menudata.h"
 /* Zap-item keyboard action recovered from MAJIK.EXE. */
 
 #define zap_hero \
     shared_game_state.hero
 
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define zap_nothing \
     (*(char far * near *)((unsigned char near *)&menu_display_data + \
                          QMAJIK_ZAP_NOTHING_POINTER_OFFSET))
@@ -21,17 +21,6 @@
     ((char near *)&menu_display_data + QMAJIK_ZAP_NO_CHARGES_MESSAGE_OFFSET)
 #define zap_empty \
     ((char near *)&menu_display_data + QMAJIK_ZAP_EMPTY_MESSAGE_OFFSET)
-#else
-static char zap_nothing_text[] = "Nothing chosen.";
-static char zap_blocked_text[] =
-    "Hey! NO horsing around near my stuff!";
-static char far *zap_nothing = zap_nothing_text;
-static char far *zap_blocked = zap_blocked_text;
-static char zap_no_hands[] = "You have no hands!";
-static char zap_confused[] = "too confused to zap!";
-static char zap_no_charges[] = "No charges on this puppy!";
-static char zap_empty[] = "Zero charges left!";
-#endif
 
 /* The z command selects a held wand, rejects confused or shop-restricted
    actors, consumes one charge, and runs the wand's zap-action chain. */

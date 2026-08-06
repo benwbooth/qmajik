@@ -1,20 +1,35 @@
 #ifndef QMAJIK_TYPEVIEW_H
 #define QMAJIK_TYPEVIEW_H
 
+#include "typedata.h"
+
 /* Near-data view of the original shared 0x4ca5 definition segment
    (flat 0x4CA50): the master variant table (33-byte entries) with the
    handler table at +0x16d1 (0x4E121), recovered from MAJIK.EXE. */
-#ifdef QMAJIK_TYPEDATA_INTERNAL
-#define QMAJIK_TYPE_BYTES ((unsigned char near *)master_variant_table)
-#else
-struct qmajik_type_data_layout {
-    char bytes[6625];      /* the definition tables themselves */
-    int shared_row;        /* +0x19e1 square pair kept behind the tables */
-    int shared_column;     /* +0x19e3 */
+enum qmajik_type_data_offset {
+    QMAJIK_TYPE_REACTION_POINTER_TABLE_OFFSET = 6553,
+    QMAJIK_TYPE_OPPOSITE_DIRECTION_TABLE_OFFSET = 6605,
+    QMAJIK_TYPE_SHARED_ROW_OFFSET = 6625,
+    QMAJIK_TYPE_SHARED_COLUMN_OFFSET = 6627,
+    QMAJIK_TYPE_REACTION_SCREAM_OFFSET = 9472,
+    QMAJIK_TYPE_REACTION_TWITCH_OFFSET = 9489,
+    QMAJIK_TYPE_REACTION_SPIN_OFFSET = 9509,
+    QMAJIK_TYPE_REACTION_JUMP_OFFSET = 9528,
+    QMAJIK_TYPE_REACTION_HISS_OFFSET = 9544,
+    QMAJIK_TYPE_REACTION_GROWL_OFFSET = 9552,
+    QMAJIK_TYPE_REACTION_RUN_OFFSET = 9560,
+    QMAJIK_TYPE_REACTION_SWAY_OFFSET = 9584,
+    QMAJIK_TYPE_REACTION_AGGRESSIVE_OFFSET = 9606,
+    QMAJIK_TYPE_REACTION_FLINCH_OFFSET = 9624,
+    QMAJIK_TYPE_REACTION_TANTRUM_OFFSET = 9634,
+    QMAJIK_TYPE_REACTION_MOAN_OFFSET = 9652,
+    QMAJIK_TYPE_REACTION_CHARGE_OFFSET = 9668,
+    QMAJIK_TYPE_REACTION_BLOCKED_MESSAGE_ADDRESS = 9677,
+    QMAJIK_TYPE_REACTION_DISTANT_MESSAGE_ADDRESS = 9687,
+    QMAJIK_TYPE_REACTION_NEAR_MESSAGE_ADDRESS = 9690,
+    QMAJIK_TYPE_ACTION_ABORTED_MESSAGE_ADDRESS = 9713
 };
 
-extern struct qmajik_type_data_layout near master_variant_table;
-#define QMAJIK_TYPE_BYTES (master_variant_table.bytes)
-#endif
+#define QMAJIK_TYPE_BYTES ((unsigned char near *)master_variant_table)
 
 #endif

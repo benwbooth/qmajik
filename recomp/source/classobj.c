@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "bestdata.h"
 /* Class-object allocation and template-driven statistic setup from MAJIK.EXE. */
 
 enum class_stat_index {
@@ -89,7 +90,6 @@ enum class_innate_effect_kind {
 #define CLASS_FOURTH_GRANT_THROUGH_WALLS 0x1000
 #define CLASS_TRAIT_GRANT_FIRST_BIT 0x0800
 
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define class_groups (*(qmajik_actor_kind near (*)[1])((unsigned char near *)&bestiary_data + CLASS_GROUPS_OFFSET))
 #define first_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_FIRST_ATTRIBUTE_TABLE_OFFSET))
 #define second_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_SECOND_ATTRIBUTE_TABLE_OFFSET))
@@ -99,30 +99,15 @@ enum class_innate_effect_kind {
 #define sixth_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_SIXTH_ATTRIBUTE_TABLE_OFFSET))
 #define seventh_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_SEVENTH_ATTRIBUTE_TABLE_OFFSET))
 #define eighth_attribute_table (*(qmajik_actor_grant near (*)[1])((unsigned char near *)&bestiary_data + CLASS_EIGHTH_ATTRIBUTE_TABLE_OFFSET))
-#else
-qmajik_actor_kind class_groups[1];
-qmajik_actor_grant first_attribute_table[1];
-qmajik_actor_grant second_attribute_table[1];
-qmajik_actor_grant third_attribute_table[1];
-qmajik_actor_grant fourth_attribute_table[1];
-qmajik_actor_grant fifth_attribute_table[1];
-qmajik_actor_grant sixth_attribute_table[1];
-qmajik_actor_grant seventh_attribute_table[1];
-qmajik_actor_grant eighth_attribute_table[1];
-#endif
 
 /* The dungeon level driving generation (game state +0x120). */
 #define current_generation_level \
     (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
 /* Fills the prepare_record slots: kind to +0x08, strength to +0x10,
    magnitude to +0x12, tag to +0x0e, handler to +0x0a. */
 /* Argument order follows the template's hit-dice fields (catalog
    section 5): base, then dice count, then faces. */
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
 
 /* The creature factory.  Negative arguments are rolled: kind d22-1,
    variant among those the level allows, form among the template's name

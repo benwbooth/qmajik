@@ -29,7 +29,6 @@ int resolve_actor_cast();
 int resolve_strike_damage();
 int reveal_hidden_hazard();
 int scan_actor_cell_objects QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
-int set_record_state();
 int spawn_random_single_record();
 int split_source_records();
 int transfer_selected_item();

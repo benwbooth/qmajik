@@ -1,16 +1,10 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "menus.h"
+#include "menudata.h"
 /* Screen/table initialization routines recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_SCREEN_COMMON
-#define QMAJIK_SCREEN_COMMON
-
-
-#endif
-
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define screen_entries \
     (*(qmajik_menu_entry near (*)[QMAJIK_MENU_SCREEN_CAPACITY]) \
          ((unsigned char near *)&menu_display_data + \
@@ -21,12 +15,6 @@
 #define screen_entry_count \
     QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 #define empty_text ((char near *)&menu_display_data + 5081)
-#else
-qmajik_menu_entry screen_entries[QMAJIK_MENU_SCREEN_CAPACITY];
-int screen_table_state;
-int screen_entry_count;
-char empty_text[] = "";
-#endif
 
 /* Empty the menu-slot table: blank each filled entry's text, drop its
    record, and reset both counters (the next-label counter at menu_display_data+3778
@@ -44,12 +32,10 @@ int clear_screen_entries(void)
     return 0;
 }
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #undef empty_text
 #undef screen_entry_count
 #undef screen_table_state
 #undef screen_entries
-#endif
 #endif
 
 

@@ -3,6 +3,18 @@
 /* Open-a-closed-object action (locks want a held key or picklock)
    recovered from MAJIK.EXE. */
 
+enum open_lock_message_offset {
+    OPEN_LOCK_MISSING_CLOSED_MESSAGE_OFFSET = 699,
+    OPEN_LOCK_CONCEALED_MESSAGE_OFFSET = 703,
+    OPEN_LOCK_LOCKED_MESSAGE_OFFSET = 717,
+    OPEN_LOCK_KEY_USED_MESSAGE_OFFSET = 730,
+    OPEN_LOCK_SUCCESS_MESSAGE_OFFSET = 759,
+    OPEN_LOCK_FAILURE_MESSAGE_OFFSET = 774,
+    OPEN_LOCK_PICK_USED_MESSAGE_OFFSET = 794,
+    OPEN_LOCK_WRONG_PROFESSION_MESSAGE_OFFSET = 828,
+    OPEN_LOCK_PLAYER_PREFIX_OFFSET = 864
+};
+
 enum lock_tool_variant {
     LOCK_TOOL_KEY_VARIANT = 0,
     LOCK_TOOL_PICK_VARIANT = 4
@@ -32,27 +44,23 @@ extern char far shared_message_buffer[];
 #define open_lock_message_buffer shared_message_buffer
 
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define open_lock_missing_closed ((char near *)&command_message_data + 699)
-#define open_lock_concealed ((char near *)&command_message_data + 703)
-#define open_lock_locked ((char near *)&command_message_data + 717)
-#define open_lock_key_used ((char near *)&command_message_data + 730)
-#define open_lock_pick_used ((char near *)&command_message_data + 794)
-#define open_lock_success ((char near *)&command_message_data + 759)
-#define open_lock_failure ((char near *)&command_message_data + 774)
-#define open_lock_wrong_profession ((char near *)&command_message_data + 828)
-#define open_lock_player_prefix ((char near *)&command_message_data + 864)
-#else
-char open_lock_missing_closed[] = "od1";
-char open_lock_concealed[] = "operate what?";
-char open_lock_locked[] = "it is locked";
-char open_lock_key_used[] = "you use the key in your hand";
-char open_lock_pick_used[] = "you use the picklock in your hand";
-char open_lock_success[] = "you unlock it!";
-char open_lock_failure[] = "it will not unlock!";
-char open_lock_wrong_profession[] = "not being a Thief, you have no luck";
-char open_lock_player_prefix[1] = {0};
-#endif
+#define open_lock_missing_closed \
+    QMAJIK_COMMAND_TEXT(OPEN_LOCK_MISSING_CLOSED_MESSAGE_OFFSET)
+#define open_lock_concealed \
+    QMAJIK_COMMAND_TEXT(OPEN_LOCK_CONCEALED_MESSAGE_OFFSET)
+#define open_lock_locked QMAJIK_COMMAND_TEXT(OPEN_LOCK_LOCKED_MESSAGE_OFFSET)
+#define open_lock_key_used \
+    QMAJIK_COMMAND_TEXT(OPEN_LOCK_KEY_USED_MESSAGE_OFFSET)
+#define open_lock_pick_used \
+    QMAJIK_COMMAND_TEXT(OPEN_LOCK_PICK_USED_MESSAGE_OFFSET)
+#define open_lock_success \
+    QMAJIK_COMMAND_TEXT(OPEN_LOCK_SUCCESS_MESSAGE_OFFSET)
+#define open_lock_failure \
+    QMAJIK_COMMAND_TEXT(OPEN_LOCK_FAILURE_MESSAGE_OFFSET)
+#define open_lock_wrong_profession \
+    QMAJIK_COMMAND_TEXT(OPEN_LOCK_WRONG_PROFESSION_MESSAGE_OFFSET)
+#define open_lock_player_prefix \
+    QMAJIK_COMMAND_TEXT(OPEN_LOCK_PLAYER_PREFIX_OFFSET)
 
 /* Open an adjacent closed object. A concealed object only earns
    "operate what?". A lock wants the tool kind in either hand: variant

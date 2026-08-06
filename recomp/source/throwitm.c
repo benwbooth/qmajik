@@ -2,6 +2,11 @@
 #include "gstate.h"
 /* Monster item-throwing at its quarry, recovered from MAJIK.EXE. */
 
+enum throw_item_message_offset {
+    THROW_ITEM_MISSING_MESSAGE_OFFSET = 2483,
+    THROW_ITEM_FORMAT_OFFSET = 2487
+};
+
 enum actor_throw_rule {
     ACTOR_THROW_MAXIMUM_DISTANCE = 10,
     ACTOR_THROW_SINGLE_ITEM = 1,
@@ -26,13 +31,9 @@ extern char far shared_message_buffer[];
 #define throwing_message_buffer shared_message_buffer
 
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define missing_throw_item_message ((char near *)&command_message_data + 2483)
-#define throwing_message_format ((char near *)&command_message_data + 2487)
-#else
-static char missing_throw_item_message[] = "mt1";
-static char throwing_message_format[] = "the %s throws a";
-#endif
+#define missing_throw_item_message \
+    QMAJIK_COMMAND_TEXT(THROW_ITEM_MISSING_MESSAGE_OFFSET)
+#define throwing_message_format QMAJIK_COMMAND_TEXT(THROW_ITEM_FORMAT_OFFSET)
 
 /* A monster's throw at its quarry, taken when the quarry is within
    ten rows and columns. The first throwable item (its kind entry

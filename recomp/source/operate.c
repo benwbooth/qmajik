@@ -3,6 +3,18 @@
 /* Adjacent-object operation command. Recovered from MAJIK.EXE. */
 /* Lowercase-O open/close-adjacent-object action recovered from MAJIK.EXE. */
 
+enum operate_message_offset {
+    OPERATE_QUESTION_OFFSET = 204,
+    OPERATE_FLYING_MESSAGE_OFFSET = 520,
+    OPERATE_MONSTER_MESSAGE_OFFSET = 555,
+    OPERATE_BOUNDS_MESSAGE_OFFSET = 582,
+    OPERATE_NOTHING_CHOSEN_MESSAGE_OFFSET = 596,
+    OPERATE_CLOSE_PREFIX_OFFSET = 611,
+    OPERATE_BAD_KEY_MESSAGE_OFFSET = 621,
+    OPERATE_OPEN_PREFIX_OFFSET = 641,
+    OPERATE_NOTHING_MESSAGE_OFFSET = 650
+};
+
 extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
@@ -18,33 +30,17 @@ extern char far shared_message_buffer[];
          (&floor_list_table + 4U))
 #define message_buffer shared_message_buffer
 
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifdef QMAJIK_ACTION2_TRANSLATION_UNIT
-#else
-#endif
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define operate_flying ((char near *)&command_message_data + 520)
-#define operate_monster ((char near *)&command_message_data + 555)
-#define operate_bounds ((char near *)&command_message_data + 582)
-#define operate_nothing_chosen ((char near *)&command_message_data + 596)
-#define operate_close ((char near *)&command_message_data + 611)
-#define operate_bad_key ((char near *)&command_message_data + 621)
-#define operate_question ((char near *)&command_message_data + 204)
-#define operate_open ((char near *)&command_message_data + 641)
-#define operate_nothing ((char near *)&command_message_data + 650)
-#else
-static char operate_flying[] = "can't operate things while flying!";
-static char operate_monster[] = "the monster is in the way!";
-static char operate_bounds[] = "out of bounds";
-static char operate_nothing_chosen[] = "nothing chosen";
-static char operate_close[] = "close the";
-static char operate_bad_key[] = "please enter y or n";
-static char operate_question[] = "?";
-static char operate_open[] = "open the";
-static char operate_nothing[] = "nothing to operate";
-#endif
+#define operate_flying QMAJIK_COMMAND_TEXT(OPERATE_FLYING_MESSAGE_OFFSET)
+#define operate_monster QMAJIK_COMMAND_TEXT(OPERATE_MONSTER_MESSAGE_OFFSET)
+#define operate_bounds QMAJIK_COMMAND_TEXT(OPERATE_BOUNDS_MESSAGE_OFFSET)
+#define operate_nothing_chosen \
+    QMAJIK_COMMAND_TEXT(OPERATE_NOTHING_CHOSEN_MESSAGE_OFFSET)
+#define operate_close QMAJIK_COMMAND_TEXT(OPERATE_CLOSE_PREFIX_OFFSET)
+#define operate_bad_key QMAJIK_COMMAND_TEXT(OPERATE_BAD_KEY_MESSAGE_OFFSET)
+#define operate_question QMAJIK_COMMAND_TEXT(OPERATE_QUESTION_OFFSET)
+#define operate_open QMAJIK_COMMAND_TEXT(OPERATE_OPEN_PREFIX_OFFSET)
+#define operate_nothing QMAJIK_COMMAND_TEXT(OPERATE_NOTHING_MESSAGE_OFFSET)
 
 /* The 'o' command: pick a direction, then walk the items on the chosen
    square offering to close whatever stands open (kind 0x53) or open

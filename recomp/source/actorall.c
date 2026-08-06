@@ -1,6 +1,5 @@
 /* Original actor creation, advancement, and population translation unit. */
 
-#define QMAJIK_ACTOR_TRANSLATION_UNIT
 
 #define map_cell description_map_cell
 #define map_row description_map_row

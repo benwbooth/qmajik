@@ -1,16 +1,9 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Actor splash reaction recovered from MAJIK.EXE. */
 
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char flinch_message_buffer[157];
-char flinch_message_prefix[] = "the ";
-char flinch_message_self[] = "you are splashed!";
-char flinch_message_suffix[] = " is splashed";
-char flinch_message_blocked[] =
-    "fortunately you can breathe water!";
-#endif
 
 /* Report the splash, then wound the actor with the source unless a
    water-breathing effect protects it. */

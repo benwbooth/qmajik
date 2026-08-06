@@ -1,17 +1,15 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
+#include "itemshr.h"
 /* Timed-effect countdown recovered from MAJIK.EXE. */
 
 /* Game-state block view; only the hero pointer is used. */
 #define actor_state_record \
     (*(qmajik_game_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern unsigned char master_variant_table[];
-#ifndef QMAJIK_MESSAGE_BUFFER_DECLARED
-extern char far message_buffer[];
-#endif
 
-static char no_longer_message[] = "you are no longer as ";
+char no_longer_message[] = "you are no longer as ";
 
 /* Count a timed effect down by the given amount.  While it still runs
    on the hero and its companion record is a hero effect (kind 0x49),
@@ -30,15 +28,15 @@ int update_timed_effect(qmajik_actor far *actor,
                 actor_state_record.hero == actor) {
                 if ((companion = effect->next) != 0 &&
                     companion->kind == QMAJIK_EFFECT_TIMED_HERO_MARKER) {
-                    strcpy(message_buffer, no_longer_message);
+                    strcpy(shared_message_buffer, no_longer_message);
                     strcat(
-                        message_buffer,
+                        shared_message_buffer,
                         *(char far * far *)(
                             master_variant_table +
                             companion->magnitude *
                                 QMAJIK_ACTION_DEFINITION_BYTES +
                             QMAJIK_ACTION_GONE_TEXT_OFFSET));
-                    write_message_line(message_buffer);
+                    write_message_line(shared_message_buffer);
                 }
             }
             if (effect->magnitude == 0)

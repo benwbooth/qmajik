@@ -34,11 +34,9 @@ SELECTOR_MACROS = {
     "QMAJIK_FAR_STRING_IMPLEMENTATION",
     "QMAJIK_GAMESTATE_H",
     "QMAJIK_GAME_DATA_BASE",
-    "QMAJIK_MOVE_TRANSLATION_UNIT",
     "QMAJIK_PART",
     "QMAJIK_SEGMENT",
     "QMAJIK_TURBO_CALL_HEADER",
-    "QMAJIK_TYPEDATA_EXTERNAL",
     "QMAJIK_TYPE_BYTES",
 }
 
@@ -47,7 +45,6 @@ INTENTIONAL_LAYOUT_EQUIVALENCE = {
         {
             "cell_list_data_layout",
             "interaction_record",
-            "object_slot",
             "counted_record",
             "record_slot",
             "reference_source_slot",
@@ -193,11 +190,7 @@ def structure_fields(body):
 
 
 def allowed_selector(name):
-    return (
-        name in SELECTOR_MACROS or
-        name.startswith("QMAJIK_OMIT_") or
-        name.endswith("_DATA_TYPE_DEFINED")
-    )
+    return name in SELECTOR_MACROS
 
 
 def drop_conditional_regions(text):

@@ -9,8 +9,6 @@ typedef qmajik_effect_record unsigned_amount_record;
 extern unsigned char floor_list_table;
 #define object_table \
     (*(void far * far * near *)(&floor_list_table + 8U))
-#ifndef QMAJIK_EFFECT_TRANSLATION_UNIT
-#endif
 
 /* Adjust the kind record hanging on a square's record list: find it
    (creating and attaching a fresh one when missing), add amount times

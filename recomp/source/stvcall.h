@@ -52,33 +52,8 @@ int setup_new_game QMAJIK_CALL_PARAMS((void));
 int show_monster_status QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 char far *show_random_rumor QMAJIK_CALL_PARAMS((void));
 int show_rumor_event();
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strlen QMAJIK_CALL_PARAMS((char far *text));
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-unsigned int strlen(const char far *text);
-#endif
-#endif
+#include "legstr.h"
+#include "leglen.h"
 int total_actor_effect();
 int unlink_actor_node();
 int walk_mutating_effects();

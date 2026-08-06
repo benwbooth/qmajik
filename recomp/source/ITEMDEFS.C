@@ -2,15 +2,9 @@
 /* This is a serialized data image, not executable logic: byte literals
    stay hexadecimal and stable ordinals distinguish payload runs from
    linker-relocated pointer slots without inventing unknown semantics. */
-#ifndef QMAJIK_ITEM_DEFINITION_DATA_LAYOUT_DECLARED
-#define QMAJIK_ITEM_DEFINITION_DATA_LAYOUT_DECLARED
 typedef struct item_definition_data_layout item_definition_data_layout;
 extern item_definition_data_layout item_definition_data;
-#ifndef QMAJIK_ITEM_NAME_DATA_TYPE_DEFINED
-#define QMAJIK_ITEM_NAME_DATA_TYPE_DEFINED
-typedef struct item_name_data_layout item_name_data_layout;
-#endif
-extern item_name_data_layout item_name_data;
+#include "itmnamed.h"
 struct item_definition_data_layout {
     unsigned char serialized_bytes_0000[6084];
     void far *relocated_pointer_0001;
@@ -1354,9 +1348,7 @@ struct item_definition_data_layout {
     void far *relocated_pointer_1339;
     unsigned char serialized_bytes_1340[124];
 };
-#endif
 
-#ifndef QMAJIK_ITEM_DEFINITION_DATA_EXTERN_ONLY
 item_definition_data_layout item_definition_data = {
     {
         0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00, 0x02, 0x00, 0x08, 0x00, 0x00, 0x00,
@@ -4559,4 +4551,3 @@ item_definition_data_layout item_definition_data = {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     },
 };
-#endif

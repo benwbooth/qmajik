@@ -16,9 +16,6 @@ typedef qmajik_effect_record decaying_record;
  * +0x13b is read here.
  */
 
-#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-#else
-#endif
 
 /* "rda": a leftover debug marker shown if the position child is missing. */
 static char missing_position_message[] = "rda";

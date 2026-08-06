@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "mapaddr.h"
 #include "gstate.h"
 /* Random level population recovered from MAJIK.EXE. */
 
@@ -38,7 +39,6 @@ typedef int creature_kind_index;
 typedef int creature_variant_index;
 typedef int creature_level;
 
-extern unsigned char map_runtime_data;
 /* The map builder's marked-level word (0x40A36): when set, stocking
    caps at twenty creatures instead of thirty (catalog section 5). */
 #define reduced_population \
@@ -49,8 +49,6 @@ extern unsigned char map_runtime_data;
     (*(qmajik_actor far * far *) \
          (QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
 
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
 
 /* Stocks a level with creatures: level*2+8 of them, capped at thirty
    (twenty on a marked level; catalog section 18).  Kinds roll d22-1

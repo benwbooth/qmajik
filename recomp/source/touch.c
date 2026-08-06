@@ -5,18 +5,11 @@
 
 /* Master variant-table entry, 33 bytes (image 0x4CA50; catalog 7);
    only the travelling glyph is read here. */
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #define target_kinds ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
-#else
-qmajik_action_definition target_kinds[1];
-#endif
 
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
-#define aborted_message ((char near *)9713)
-#else
-char aborted_message[] = "aborted";
-#endif
+#define aborted_message \
+    ((char near *)QMAJIK_TYPE_ACTION_ABORTED_MESSAGE_ADDRESS)
 
 /* Begin a touch action: resolve the target square, then trace the grid
    effect from the actor's square toward it with strength 10 * effect-

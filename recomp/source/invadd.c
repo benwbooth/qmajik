@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "actors.h"
+#include "menudata.h"
 /* Inventory-chain insertion and merge recovered from MAJIK.EXE. */
 
 enum inventory_insert_rule {
@@ -13,14 +14,8 @@ enum inventory_insert_rule {
 extern unsigned char item_definition_data;
 #define inv_variant_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
-#ifndef QMAJIK_MENU_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define inventory_overflow_message ((char near *)&menu_display_data + 6126)
-#else
-static char inventory_overflow_message[] = "inventory overflow";
-#endif
 
 /* Put an item (with everything fastened to it) into the actor's pack.
    A stackable item merges into a matching stack's quantity effect;

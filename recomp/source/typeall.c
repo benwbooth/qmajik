@@ -2,8 +2,6 @@
 #include "qconst.h"
 /* Historical C1DE8 path, action, and effect translation unit. */
 
-#define QMAJIK_TYPEDATA_INTERNAL
-
 #include "typedata.c"
 
 /*

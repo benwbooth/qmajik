@@ -1,19 +1,11 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Randomized intoxication/status changes recovered from MAJIK.EXE. */
 
 typedef qmajik_actor intoxication_actor;
 
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char intoxication_message_buffer[160];
-char intoxication_prefix[] = "the ";
-char intoxication_seen_suffix[] = " is stiffening";
-char intoxication_first_message[] = "you are stiffening";
-char intoxication_second_message[] = "you are slower";
-char intoxication_third_message[] = "you are weaker";
-char intoxication_fourth_message[] = "you are less agile";
-#endif
 
 /* With 11-in-20 odds the actor stiffens (reported when visible); then
    three further 11-in-20 rolls each degrade one trait - pace up (slower),

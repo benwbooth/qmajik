@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "menus.h"
+#include "menudata.h"
 /* Paged record-selection list recovered from MAJIK.EXE. */
 
 enum menu_list_layout {
@@ -34,9 +35,6 @@ enum menu_list_rule {
 
 typedef unsigned char menu_selection_key;
 
-#ifndef QMAJIK_NATIVE_DATA_MENU
-extern unsigned char menu_display_data;
-#endif
 
 #define menu_list_count \
     QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
@@ -60,10 +58,7 @@ extern char far shared_message_buffer[];
     (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + \
                             MENU_LIST_LAST_KEY_STATE_OFFSET))
 
-#ifndef QMAJIK_MENU_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define menu_list_open \
     ((char near *)&menu_display_data + MENU_LIST_OPEN_TEXT_OFFSET)
 #define menu_list_separator \
@@ -78,15 +73,6 @@ extern char far shared_message_buffer[];
     ((char near *)&menu_display_data + MENU_LIST_PROMPT_TEXT_OFFSET)
 #define menu_list_entry_format \
     ((char near *)&menu_display_data + MENU_LIST_ENTRY_FORMAT_OFFSET)
-#else
-char menu_list_open[] = " [";
-char menu_list_separator[] = " - ";
-char menu_list_close[1] = {0};
-#define menu_list_page_close menu_list_close
-char menu_list_more[] = ", <SPACE> next pg, - prev pg,";
-char menu_list_prompt[] = "[";
-char menu_list_entry_format[] = "%s";
-#endif
 
 /* Show the "[a - x]" prompt for the current menu list and read the pick.
    '?' opens the full page view (fourteen entries a page, SPACE and '-'
@@ -232,7 +218,6 @@ void far *select_menu_list_record(char far *prompt,
     return selected_record;
 }
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #undef menu_list_entry_format
 #undef menu_list_prompt
 #undef menu_list_more
@@ -243,7 +228,6 @@ void far *select_menu_list_record(char far *prompt,
 #undef menu_list_entries
 #undef menu_list_names
 #undef menu_list_count
-#endif
 
 #undef menu_list_last_key
 #undef menu_list_buffer

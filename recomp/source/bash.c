@@ -67,51 +67,29 @@ extern unsigned char floor_list_table;
     (*(qmajik_actor far * far * far *) \
          (&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
 #define bash_flying \
-    ((char near *)&command_message_data + BASH_FLYING_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(BASH_FLYING_MESSAGE_OFFSET)
 #define bash_levitated \
-    ((char near *)&command_message_data + BASH_LEVITATED_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(BASH_LEVITATED_MESSAGE_OFFSET)
 #define bash_target_with_shield \
-    ((char near *)&command_message_data + \
-     BASH_TARGET_WITH_SHIELD_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(BASH_TARGET_WITH_SHIELD_MESSAGE_OFFSET)
 #define bash_target \
-    ((char near *)&command_message_data + BASH_TARGET_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(BASH_TARGET_MESSAGE_OFFSET)
 #define bash_nothing \
-    ((char near *)&command_message_data + BASH_NOTHING_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(BASH_NOTHING_MESSAGE_OFFSET)
 #define bash_what \
-    ((char near *)&command_message_data + BASH_PROMPT_OFFSET)
+    QMAJIK_COMMAND_TEXT(BASH_PROMPT_OFFSET)
 #define bash_with_shield \
-    ((char near *)&command_message_data + BASH_WITH_SHIELD_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(BASH_WITH_SHIELD_MESSAGE_OFFSET)
 #define bash_ouch \
-    ((char near *)&command_message_data + BASH_OUCH_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(BASH_OUCH_MESSAGE_OFFSET)
 #define bash_self_death \
-    ((char near *)&command_message_data + BASH_SELF_DEATH_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(BASH_SELF_DEATH_MESSAGE_OFFSET)
 #define bash_explodes \
-    ((char near *)&command_message_data + BASH_EXPLODES_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(BASH_EXPLODES_MESSAGE_OFFSET)
 #define bash_break_lock \
-    ((char near *)&command_message_data + BASH_BREAK_LOCK_MESSAGE_OFFSET)
-#else
-static char bash_flying[] = "can't bash while flying!";
-static char bash_levitated[] = "can't bash while levitated!";
-static char bash_target_with_shield[] =
-    "you bash it with your shield!";
-static char bash_target[] = "you bash it!";
-static char bash_nothing[] = "nothing to bash";
-static char bash_what[] = "Bash what?";
-static char bash_with_shield[] = "you bash with your shield!";
-static char bash_ouch[] = "owwwwwwwch!";
-static char bash_self_death[] = "you bashed yourself to death";
-static char bash_explodes[] = "it explodes in your face!";
-static char bash_break_lock[] = "you break the lock!";
-#endif
+    QMAJIK_COMMAND_TEXT(BASH_BREAK_LOCK_MESSAGE_OFFSET)
 
 /* The 'B' command: bash the chosen direction. A creature there is
    attacked (d8 with an unbroken shield, else d4, with a 3-in-20 chance

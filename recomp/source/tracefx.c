@@ -7,16 +7,11 @@
 
 typedef int (far *trace_handler)();
 
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #define trace_definitions ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
 #define trace_handlers \
     ((trace_handler near *)(QMAJIK_TYPE_BYTES + \
                             QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
-#else
-qmajik_action_definition trace_definitions[1];
-trace_handler trace_handlers[1];
-#endif
 extern qmajik_display_runtime far trace_graphics;
 extern unsigned long far * far trace_object_table;
 extern unsigned long far * far trace_actor_table;

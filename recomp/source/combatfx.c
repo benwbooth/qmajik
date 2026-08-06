@@ -6,8 +6,6 @@ extern unsigned char floor_list_table;
 #define floor_record_heads \
     (*(qmajik_item far * far * far *)&floor_list_table)
 
-#ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
-#endif
 
 char pit_avoided_message[] = "you avoid a pit trap";
 char pit_fall_message[] = "you fall into a pit!";

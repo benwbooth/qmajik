@@ -28,17 +28,11 @@ enum map_text_draw_rule {
    flat 0x4057A); it picks which rubble tile stands in for 0xfa. */
 #define chosen_rubble_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
 
-#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern void far * near tile_images[MAP_TEXT_RUBBLE_TILE_COUNT + 1];
 extern int near text_colour;
 #define rubble_tiles tile_images
 #define wall_tile tile_images[MAP_TEXT_WALL_TILE_INDEX]
 #define graphics_text_color text_colour
-#else
-void far *rubble_tiles[MAP_TEXT_RUBBLE_TILE_COUNT];
-void far *wall_tile;
-int graphics_text_color;
-#endif
 
 /*
  * Draw a string at the current pen position.  A colour equal to the

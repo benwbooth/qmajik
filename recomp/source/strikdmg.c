@@ -1,6 +1,8 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
+#include "itemshr.h"
+#include "itemfar.h"
 /* Definition-driven strike damage and actor cleanup recovered from MAJIK.EXE. */
 
 enum strike_data_offset {
@@ -12,7 +14,6 @@ enum strike_data_offset {
 #define strike_roll_bonus(definition) \
     (*(int far *)((definition)->expiry_parameters))
 
-#ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
 #define strike_definitions \
     ((qmajik_action_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define strike_item_groups \
@@ -23,30 +24,12 @@ enum strike_data_offset {
 #define burstable_kind_variants \
     ((qmajik_item_variant far *)(&item_definition_data + \
                                  STRIKE_BURSTABLE_VARIANTS_OFFSET))
-#else
-extern qmajik_action_definition far strike_definitions[];
-extern qmajik_item_kind far *strike_item_groups[];
-extern qmajik_item_variant far burnable_kind_variants[];
-extern qmajik_item_variant far burstable_kind_variants[];
-#endif
-#ifndef strike_message_buffer
-extern char far strike_message_buffer[];
-#endif
-#ifdef QMAJIK_STRIKE_ITEM_TRANSLATION_UNIT
 #define unlink_strike_item(actor, item, status)                         \
     unlink_inventory_node((actor), (item), (status))
-#else
-#endif
 
-static char strike_message_prefix[] = "a";
-static char strike_player_suffix[] = " hits you!";
-static char strike_observer_separator[] = " hits the ";
-#ifndef strike_message_suffix
-static char strike_message_suffix[] = "!";
-#endif
-#ifndef strike_observer_prefix
-static char strike_observer_prefix[] = "the ";
-#endif
+char strike_message_prefix[] = "a";
+char strike_player_suffix[] = " hits you!";
+char strike_observer_separator[] = " hits the ";
 static char strike_player_resisted[] = "you resist the effect!";
 static char strike_observer_resisted[] = " resists the effect!";
 static char burned_item_status[] = "burned";
@@ -77,11 +60,11 @@ int resolve_strike_damage(qmajik_actor far *actor,
 
     if (shared_game_state.hero == actor) {
         play_sound_effect(QMAJIK_SOUND_CRACKLE_RISING);
-        strcpy(strike_message_buffer, strike_message_prefix);
-        strcat(strike_message_buffer,
+        strcpy(shared_message_buffer, strike_message_prefix);
+        strcat(shared_message_buffer,
                strike_definitions[definition].name);
-        strcat(strike_message_buffer, strike_player_suffix);
-        write_message_line(strike_message_buffer);
+        strcat(shared_message_buffer, strike_player_suffix);
+        write_message_line(shared_message_buffer);
         goto strike_message_done;
     }
     if (find_visible_actor(
@@ -89,13 +72,13 @@ int resolve_strike_damage(qmajik_actor far *actor,
                    shared_game_state.hero->column,
                    actor->row, actor->column) != 0) {
         play_sound_effect(QMAJIK_SOUND_CRACKLE_RISING);
-        strcpy(strike_message_buffer, strike_message_prefix);
-        strcat(strike_message_buffer,
+        strcpy(shared_message_buffer, strike_message_prefix);
+        strcat(shared_message_buffer,
                strike_definitions[definition].name);
-        strcat(strike_message_buffer, strike_observer_separator);
-        strcat(strike_message_buffer, describe_related_owner(actor));
-        strcat(strike_message_buffer, strike_message_suffix);
-        write_message_line(strike_message_buffer);
+        strcat(shared_message_buffer, strike_observer_separator);
+        strcat(shared_message_buffer, describe_related_owner(actor));
+        strcat(shared_message_buffer, strike_player_suffix + 9);
+        write_message_line(shared_message_buffer);
     }
 
     if (shared_game_state.focus_actor != actor && actor->leader == 0 &&
@@ -125,10 +108,10 @@ strike_message_done:
                        shared_game_state.hero->row,
                        shared_game_state.hero->column,
                        actor->row, actor->column) != 0) {
-            strcpy(strike_message_buffer, strike_observer_prefix);
-            strcat(strike_message_buffer, describe_related_owner(actor));
-            strcat(strike_message_buffer, strike_observer_resisted);
-            write_message_line(strike_message_buffer);
+            strcpy(shared_message_buffer, strike_observer_separator + 6);
+            strcat(shared_message_buffer, describe_related_owner(actor));
+            strcat(shared_message_buffer, strike_observer_resisted);
+            write_message_line(shared_message_buffer);
         }
     }
 
@@ -196,11 +179,9 @@ strike_message_done:
     return 0;
 }
 
-#ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
 #undef burstable_kind_variants
 #undef burnable_kind_variants
 #undef strike_item_groups
 #undef strike_definitions
-#endif
 
 #undef strike_roll_bonus

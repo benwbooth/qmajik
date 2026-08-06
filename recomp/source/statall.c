@@ -3,121 +3,8 @@
 #include "qconst.h"
 /* Original actor-status and map-effect translation unit. */
 
-#define QMAJIK_NATIVE_DATA_STAT 1
 #include "statdata.c"
 
-/* The original object shared one DATA contribution across these routines. */
-#define pain_message stat_data.pain_message
-#define player_better_message stat_data.player_better_message
-#define monster_better_message stat_data.monster_better_message
-#define blessing_player_message stat_data.blessing_player_message
-#define blessing_message_buffer shared_message_buffer
-#define blessing_actor_prefix stat_data.shared_actor_prefix
-#define blessing_actor_suffix stat_data.blessing_actor_suffix
-#define intoxication_message_buffer shared_message_buffer
-#define intoxication_prefix stat_data.shared_actor_prefix
-#define intoxication_first_message stat_data.intoxication_first_message
-#define intoxication_seen_suffix stat_data.intoxication_seen_suffix
-#define intoxication_second_message stat_data.intoxication_second_message
-#define intoxication_third_message stat_data.intoxication_third_message
-#define intoxication_fourth_message stat_data.intoxication_fourth_message
-#define restore_first_message stat_data.restore_first_message
-#define restore_second_message stat_data.restore_second_message
-#define restore_third_message stat_data.restore_third_message
-#define curseapp_player_message stat_data.curseapp_player_message
-#define curseapp_suffix stat_data.curseapp_suffix
-#define curseapp_message_buffer shared_message_buffer
-#define curseapp_prefix stat_data.shared_actor_prefix
-#define paralyzation_player_message stat_data.paralyzation_player_message
-#define paralyzation_actor_message stat_data.paralyzation_actor_message
-#define paralyzation_resist_player stat_data.paralyzation_resist_player
-#define paralyzation_resist_actor stat_data.paralyzation_resist_actor
-#define resistance_message_buffer shared_message_buffer
-#define resistance_prefix stat_data.shared_actor_prefix
-#define resistance_ignore_self stat_data.resistance_ignore_self
-#define resistance_ignore_actor stat_data.resistance_ignore_actor
-#define resistance_shudder_actor stat_data.resistance_shudder_actor
-#define resistance_spell_self stat_data.resistance_spell_self
-#define resistance_spell_actor stat_data.resistance_spell_actor
-#define lingering_status_message_buffer shared_message_buffer
-#define lingering_status_format stat_data.lingering_status_format
-#define spell_message_buffer shared_message_buffer
-#define spell_command_die stat_data.spell_command_die
-#define spell_command_give_up stat_data.spell_command_give_up
-#define spell_command_halt stat_data.spell_command_halt
-#define spell_interrupted_message stat_data.spell_interrupted_message
-#define spell_player_format stat_data.spell_player_format
-#define spell_actor_format stat_data.spell_actor_format
-#define flee_message_buffer shared_message_buffer
-#define regained_control_message stat_data.regained_control_message
-#define actor_prefix stat_data.shared_actor_prefix
-#define actor_regained_control_suffix stat_data.actor_regained_control_suffix
-#define still_running_message stat_data.still_running_message
-#define scare_action_message shared_message_buffer
-#define scare_action_prefix stat_data.shared_actor_prefix
-#define scare_action_self stat_data.scare_action_self
-#define scare_action_suffix stat_data.scare_action_suffix
-#define no_effect_message stat_data.no_effect_message
-#define fleeing_message stat_data.fleeing_message
-#define charmed_text stat_data.charmed_text
-#define confusion_message stat_data.confusion_message
-#define spirit_removed_message stat_data.spirit_removed_message
-#define spirit_missing_message stat_data.spirit_missing_message
-#define regeneration_message_buffer shared_message_buffer
-#define regeneration_actor_format stat_data.regeneration_actor_format
-#define regeneration_actor_suffix stat_data.regeneration_actor_suffix
-#define regeneration_player_message stat_data.regeneration_player_message
-#define flinch_message_buffer shared_message_buffer
-#define flinch_message_prefix stat_data.shared_actor_prefix
-#define flinch_message_self stat_data.flinch_message_self
-#define flinch_message_suffix stat_data.flinch_message_suffix
-#define flinch_message_blocked stat_data.flinch_message_blocked
-#define fire_extinguished_message stat_data.fire_extinguished_message
-#define rank_link_message shared_message_buffer
-#define rank_link_format stat_data.rank_link_format
-#define sensitivity_message_buffer shared_message_buffer
-#define sensitive_format stat_data.sensitive_format
-#define light_message_buffer shared_message_buffer
-#define light_message_format stat_data.light_message_format
-#define visible_effect_message shared_message_buffer
-#define visible_effect_prefix_one stat_data.visible_effect_prefix_one
-#define visible_effect_prefix_two stat_data.visible_effect_prefix_two
-#define visible_effect_suffix stat_data.visible_effect_suffix
-#define silenced_message stat_data.silenced_message
-#define muffled_spell_message stat_data.muffled_spell_message
-#define feel_protected_message stat_data.feel_protected_message
-#define protection_message_buffer shared_message_buffer
-#define protection_prefix stat_data.shared_actor_prefix
-#define protection_player_message stat_data.protection_player_message
-#define protection_suffix stat_data.protection_suffix
-#define first_linked_effect_message stat_data.first_linked_effect_message
-#define second_linked_effect_message stat_data.second_linked_effect_message
-#define linked_effects_complete_message stat_data.linked_effects_complete_message
-#define object_missing_message stat_data.object_missing_message
-#define object_self_message stat_data.object_self_message
-#define object_other_message stat_data.object_other_message
-#define poison_effect_message stat_data.poison_effect_message
-#define missing_object_message stat_data.missing_object_message
-#define you_are_poisoned_message stat_data.you_are_poisoned_message
-#define you_resist_poison_message stat_data.you_resist_poison_message
-#define it_resists_poison_message stat_data.it_resists_poison_message
-#define you_are_cured_message stat_data.you_are_cured_message
-#define it_is_cured_message stat_data.it_is_cured_message
-#define poison_reduced_message stat_data.poison_reduced_message
-#define still_poisoned_message stat_data.still_poisoned_message
-#define you_die_message stat_data.you_die_message
-#define it_dies_message stat_data.it_dies_message
-#define poisoned_item_message stat_data.poisoned_item_message
-#define no_fear_message stat_data.no_fear_message
-#define less_fear_message stat_data.less_fear_message
-#define player_subject stat_data.player_subject
-#define other_subject stat_data.other_subject
-#define resisted_running_message stat_data.resisted_running_message
-#define more_afraid_message stat_data.more_afraid_message
-#define courageous_message stat_data.courageous_message
-#define fear_message_buffer shared_message_buffer
-
-#define QMAJIK_STATUS_TRANSLATION_UNIT
 
 #define actor_record resist_actor_record
 #define effect_record resist_effect_record
@@ -203,7 +90,6 @@
 #include "resmsg.c"
 #undef actor_resists_effect
 
-#define message_buffer lingering_status_message_buffer
 #define actor_record flinch_actor_record
 #define effect_record flinch_effect_record
 #define shared_actor_state_record flinch_shared_actor_state_record
@@ -212,7 +98,6 @@
 #undef shared_actor_state_record
 #undef effect_record
 #undef actor_record
-#undef message_buffer
 
 #define handle_spoken_command handle_resistance_message
 #include "spellfx.c"
@@ -243,9 +128,7 @@
 #undef actor_record
 
 #include "charm.c"
-#define QMAJIK_MOVE_TRANSLATION_UNIT
 #include "wandconf.c"
-#undef QMAJIK_MOVE_TRANSLATION_UNIT
 
 #define actor_record spirit_actor_record
 #include "spirit.c"
@@ -286,9 +169,7 @@
 #undef source_effect
 #undef actor_record
 
-#define message_buffer sensitivity_message_buffer
 #include "sensitiv.c"
-#undef message_buffer
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_STATUS_EFFECTS
 #include "gamewrap.c"
 #undef QMAJIK_SEGMENT
@@ -381,20 +262,14 @@
 
 #define create_effect_record make_record
 #define link_effect_records insert_node_after
-#define poisoned_message poison_effect_message
 #include "poisonfx.c"
-#undef poisoned_message
 #undef link_effect_records
 #undef create_effect_record
 
-#define poisoned_message poisoned_item_message
 #include "poison.c"
-#undef poisoned_message
-#define message_buffer fear_message_buffer
 #define start_actor_fleeing create_directional_fear_action
 #include "fear.c"
 #undef start_actor_fleeing
-#undef message_buffer
 #undef shared_fear_state
 
 /* ---- next historical module of the C21B30 translation unit ---- */

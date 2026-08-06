@@ -12,14 +12,6 @@ enum range_effect_rule {
     RANGE_EFFECT_EVENT_CALLBACK = 110
 };
 
-#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-#else
-#endif
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#endif
-#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-#else
-#endif
 
 /* If the target's enchantment is in the accepted window and resistance
    fails, attach two copies of master effect 18 carrying the source force.

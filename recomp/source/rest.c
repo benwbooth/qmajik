@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "records.h"
 #include "gstate.h"
+#include "navdata.h"
 /* Actor rest/recovery update recovered from MAJIK.EXE. */
 
 enum actor_rest_rule {
@@ -12,12 +13,6 @@ enum actor_rest_rule {
     QMAJIK_REST_RECOVERY_ROLL_BELOW = 11,
     QMAJIK_REST_PACE_MULTIPLIER = 2
 };
-
-#ifdef QMAJIK_NAVIGATION_SHARED_DATA
-char less_tired_message[19];
-#else
-char less_tired_message[] = "you are less tired";
-#endif
 
 /* Per-turn rest tick.  When the actor is the hero an 11-in-20 roll
    regains hits and energy from the two recovery stats; any tiredness

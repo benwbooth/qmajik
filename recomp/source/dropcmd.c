@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "items.h"
 #include "gstate.h"
+#include "menudata.h"
 /* Item-drop command. Recovered from MAJIK.EXE. */
 /* D drop-item action recovered from MAJIK.EXE. */
 
@@ -17,7 +18,6 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define drop_remove_first ((char near *)&menu_display_data + 6097)
 #define drop_remove_suffix ((char near *)&menu_display_data + 6119)
 #define drop_no_hands ((char near *)&menu_display_data + 6176)
@@ -29,20 +29,6 @@ extern char far shared_message_buffer[];
 #define drop_prefix ((char near *)&menu_display_data + 6284)
 #define drop_put_prefix ((char near *)&menu_display_data + 4742)
 #define drop_twitch ((char near *)&menu_display_data + 5474)
-#else
-static char drop_remove_first[] = "You must take off the";
-static char drop_remove_suffix[] = " first";
-static char drop_no_hands[] =
-    "You cannot drop anything, having no hands!";
-static char drop_nothing[] = "nothing dropped";
-static char drop_amount_prompt[] = "How many? [0 - %d] ";
-static char drop_container_prefix[] = "put it in the";
-static char drop_container_join[] = " in the";
-static char drop_container_suffix[] = " (y/n/<ESC>)? ";
-static char drop_prefix[] = "you dropped";
-static char drop_put_prefix[] = "You put the";
-static char drop_twitch[] = "your hands twitch";
-#endif
 
 /* d command: pick an item, ask how many when it is a stack, offer any
    container on the square (an item whose descriptor carries flag 0x8000

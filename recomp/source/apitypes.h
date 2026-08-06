@@ -15,9 +15,15 @@
 #ifdef __clang__
 #define QMAJIK_CALL_PARAMS(parameters) parameters
 #define QMAJIK_RECORD_DELTA_RETURN int
+#define QMAJIK_MAIN_RETURN int
+#define QMAJIK_RETURN_ATTACHED_EFFECT(effect) return (effect)
+#define QMAJIK_RETURN_RECORD_DELTA(expression) return (expression)
 #else
 #define QMAJIK_CALL_PARAMS(parameters) ()
 #define QMAJIK_RECORD_DELTA_RETURN void
+#define QMAJIK_MAIN_RETURN void
+#define QMAJIK_RETURN_ATTACHED_EFFECT(effect)
+#define QMAJIK_RETURN_RECORD_DELTA(expression) (expression)
 #endif
 #define QMAJIK_ATTACH_EFFECT_RETURN qmajik_factory_effect_record far *
 

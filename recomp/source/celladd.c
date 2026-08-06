@@ -1,24 +1,20 @@
 #include "qapi.h"
+#include "mapaddr.h"
 #include "gstate.h"
+#include "celldata.h"
 /* Square record-list and floor-list attachment recovered from MAJIK.EXE. */
 
 /* Grid entry (8 bytes per map square, recomp/NAMING.md). */
 /* Screen/terrain grid cell: glyph plus change/seen bits. */
-extern unsigned char map_runtime_data;
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define grid_cells \
     (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 /* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
 #define map_marks \
     (*(qmajik_display_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
-#ifdef QMAJIK_NATIVE_DATA_CELL
 /* Record-list table 0x4_0AD2 and floor-list table 0x4_0ACA (catalog 9). */
-#define cell_node_groups (*(qmajik_link_node far * far * near *)((unsigned char near *)&cell_list_data_base + 18))
-#define cell_object_groups (*(qmajik_item far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
-#else
-qmajik_link_node far * far *cell_node_groups;
-qmajik_item far * far *cell_object_groups;
-#endif
+#define cell_node_groups QMAJIK_RECORD_LIST_TABLE(qmajik_link_node)
+#define cell_object_groups QMAJIK_FLOOR_LIST_TABLE(qmajik_item)
 /* Far pointers to the table-full messages, stored in map_runtime_data's data. */
 #define cell_group_error_message \
     (*(char far * far *)(&map_runtime_data + 34U))

@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
+#include "statdata.h"
 /* Definition-driven protection effect recovered from MAJIK.EXE. */
 
 enum protection_effect_rule {
@@ -17,15 +18,7 @@ extern unsigned char master_variant_table_end;
     ((qmajik_action_definition far *) \
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define shared_protection_state shared_game_state
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char protection_message_buffer[157];
-char protection_prefix[] = "the ";
-char protection_player_message[] = "you are protected";
-char protection_suffix[] = " is protected";
-#endif
 
 /* Protect the actor with paired to-hit penalty and resistance-bonus
    records. The pair expires after an amount-scaled delay; the actor's

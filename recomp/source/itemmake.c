@@ -1,10 +1,7 @@
 #include "qapi.h"
 #include "itemgen.h"
+#include "factdata.h"
 /* Item construction recovered from MAJIK.EXE. */
-
-extern qmajik_generation_definition far generation_definitions[];
-qmajik_enchantment_definition enchantment_definitions[1];
-
 
 qmajik_item far *manufacture_item(
     int item_class, int kind, int variant_index, int level,
@@ -31,7 +28,7 @@ qmajik_item far *manufacture_item(
     item_level = item_level < QMAJIK_FACTORY_MINIMUM_LEVEL
         ? QMAJIK_FACTORY_MINIMUM_LEVEL : item_level;
 
-    kind_table = factory_class_tables[item_class];
+    kind_table = item_factory_class_tables[item_class];
     if (kind == QMAJIK_RANDOM_CHOICE)
         kind = random_below(count_table_entries(item_class)) - 1;
 
@@ -100,7 +97,7 @@ qmajik_item far *manufacture_item(
         if (descriptor->enchantments != 0) {
             enchantment_choice = descriptor->enchantments;
             enchantment_choice = enchantment_choice + enchantment_index;
-            enchantment = enchantment_definitions + *enchantment_choice;
+            enchantment = item_enchantment_definitions + *enchantment_choice;
             item->quality += roll_dice_total(enchantment->dice_base,
                                                 enchantment->dice_count,
                                                 enchantment->dice_faces);
@@ -179,7 +176,7 @@ qmajik_item far *manufacture_item(
             property_list = descriptor->properties;
             property_list = property_list + property_group;
             while (*property_list != 0) {
-                property = generation_templates + *property_list;
+                property = item_property_templates + *property_list;
                 while (property != 0) {
                     rolled_or_master_mark =
                         property->kind & QMAJIK_MASTER_VARIANT_MARK;
@@ -187,7 +184,7 @@ qmajik_item far *manufacture_item(
                         create_generation_record(
                             property->kind,
                             rolled_or_master_mark
-                                ? generation_definitions[
+                                ? item_generation_definitions[
                                       property->kind &
                                       QMAJIK_MASTER_VARIANT_INDEX_MASK]
                                       .strength
@@ -200,7 +197,7 @@ qmajik_item far *manufacture_item(
                         attach_generation_record(
                             (qmajik_generation_record far * far *)&item->effects,
                             (qmajik_generation_record far *)effect, 1);
-                        property = generation_templates + property->chain;
+                        property = item_property_templates + property->chain;
                     } else {
                         attach_generation_record(
                             (qmajik_generation_record far * far *)&item->effects,

@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "records.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Spoiled-food drain on the square's occupant recovered from MAJIK.EXE. */
 
 enum spoiled_food_drain_rule {
@@ -13,11 +14,6 @@ extern unsigned char floor_list_table;
 #define creature_lists \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char object_missing_message[] = "sd1";
-char object_self_message[] = "you ate the spoiled food!";
-char object_other_message[] = "it ate the spoiled food!";
-#endif
 
 /* Make whoever stands on the square eat the spoiled food: report it,
    drain d10 hit points (dying below zero), and poison the eater when the

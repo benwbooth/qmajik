@@ -24,8 +24,6 @@ extern unsigned char floor_list_table;
    lying records. */
 #define move_object_lists \
     (*(movable_record far * far * far *)&floor_list_table)
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#endif
 
 static char message_what_object[] = "what object?";
 static char message_aborted[] = "aborted";

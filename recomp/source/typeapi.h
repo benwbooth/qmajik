@@ -16,7 +16,6 @@ int begin_actor_touch();
 int clamp_map_column QMAJIK_CALL_PARAMS((int map_column));
 int clamp_map_row QMAJIK_CALL_PARAMS((int map_row));
 int count_adjacent_kind_two QMAJIK_CALL_PARAMS((int row, int column));
-int count_link_groups QMAJIK_CALL_PARAMS((qmajik_item far *record));
 int create_actor_position_record();
 int dispatch_item_action(char far *actor, char far *item);
 int dispatch_kind_descriptor();

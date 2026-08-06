@@ -1,7 +1,5 @@
 /* Original actor path-selection and item-dispatch translation unit. */
 
-#define QMAJIK_PATH_TRANSLATION_UNIT
-#define QMAJIK_TYPEDATA_EXTERNAL
 
 #include "tablink.c"
 #include "reactrnd.c"

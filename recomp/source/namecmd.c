@@ -6,11 +6,7 @@
 typedef qmajik_actor action_n_actor;
 
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
 #define action_n_prompt ((char near *)2672)
-#else
-char action_n_prompt[] = "name (m)onster, (i)tem, <esc> ";
-#endif
 
 /* The 'n' command: ask whether to name a (m)onster or an (i)tem, run
    the chosen helper (nameacts.c), and charge one banked move when the

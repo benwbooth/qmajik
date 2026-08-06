@@ -4,6 +4,15 @@
 /* Thrown-item impact, damage, messaging, and breakage handling,
    recovered from MAJIK.EXE. */
 
+enum item_impact_message_offset {
+    OTHER_ACTOR_IMPACT_FORMAT_OFFSET = 2503,
+    PLAYER_IMPACT_FORMAT_OFFSET = 2519,
+    SHATTERED_IMPACT_MESSAGE_OFFSET = 2534,
+    INTERRUPTED_IMPACT_MESSAGE_OFFSET = 2549,
+    WAKING_IMPACT_FORMAT_OFFSET = 2574,
+    WAKING_IMPACT_SUFFIX_OFFSET = 2581
+};
+
 /* 33-byte variant descriptor (catalog 7) with the throw-damage dice
    at +0x0a and the flag word at +0x1f (0x100: roll the dice). */
 /* Eleven-byte kind entry from a class table (catalog 7). */
@@ -16,21 +25,15 @@ extern char far shared_message_buffer[];
 #define impact_message_buffer shared_message_buffer
 
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define other_actor_impact_format ((char near *)&command_message_data + 2503)
-#define player_impact_format ((char near *)&command_message_data + 2519)
-#define shattered_impact_message ((char near *)&command_message_data + 2534)
-#define interrupted_impact_message ((char near *)&command_message_data + 2549)
-#define waking_impact_format ((char near *)&command_message_data + 2574)
-#define waking_impact_suffix ((char near *)&command_message_data + 2581)
-#else
-static char other_actor_impact_format[] = "the%s hits the ";
-static char player_impact_format[] = "the%s hits you";
-static char shattered_impact_message[] = "it shatters!!!";
-static char interrupted_impact_message[] = "the spell is interrupted";
-static char waking_impact_format[] = "the %s";
-static char waking_impact_suffix[] = " wakes up";
-#endif
+#define other_actor_impact_format \
+    QMAJIK_COMMAND_TEXT(OTHER_ACTOR_IMPACT_FORMAT_OFFSET)
+#define player_impact_format QMAJIK_COMMAND_TEXT(PLAYER_IMPACT_FORMAT_OFFSET)
+#define shattered_impact_message \
+    QMAJIK_COMMAND_TEXT(SHATTERED_IMPACT_MESSAGE_OFFSET)
+#define interrupted_impact_message \
+    QMAJIK_COMMAND_TEXT(INTERRUPTED_IMPACT_MESSAGE_OFFSET)
+#define waking_impact_format QMAJIK_COMMAND_TEXT(WAKING_IMPACT_FORMAT_OFFSET)
+#define waking_impact_suffix QMAJIK_COMMAND_TEXT(WAKING_IMPACT_SUFFIX_OFFSET)
 
 /* Land a flying item on the actor's square. The victim rounds on the
    thrower (and stops never-noticing); a visible hit is announced. The

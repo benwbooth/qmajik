@@ -1,21 +1,11 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Actor resistance and audible-effect feedback recovered from MAJIK.EXE. */
 
 typedef qmajik_actor resistance_actor;
 
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char resistance_message_buffer[157];
-char resistance_prefix[] = "the ";
-char resistance_ignore_self[] = "you ignore it";
-char resistance_ignore_actor[] = " ignores the annoying sound";
-char resistance_shudder_actor[] = " shudders and continues on";
-char resistance_spell_self[] = "you resist the spell";
-char resistance_spell_actor[] = " resists the spell";
-#endif
 
 /* Deliver an audible effect's message and decide whether it is shrugged
    off: a 0x41b effect total past 13 ignores it outright; creature kind 3

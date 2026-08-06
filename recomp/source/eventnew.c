@@ -5,8 +5,6 @@
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 #define current_tick (*(int near *)QMAJIK_GAME_DATA_ADDRESS(286))
-#ifndef QMAJIK_CANONICAL_EVENT_DECLS
-#endif
 
 /* SCHEDULE_EVENT (MAJIK+0x68AE): builds an event due `delay` ticks from
    now and prepends it to the queue. A non-zero repeat period makes it

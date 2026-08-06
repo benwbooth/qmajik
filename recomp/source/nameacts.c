@@ -63,7 +63,6 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
 #define naming_aborted ((char near *)NAMING_ABORTED_TEXT_OFFSET)
 #define naming_nothing_chosen \
     ((char near *)NAMING_NOTHING_CHOSEN_TEXT_OFFSET)
@@ -81,22 +80,6 @@ extern char far shared_message_buffer[];
     ((char near *)NAMING_NO_EQUIPMENT_TEXT_OFFSET)
 #define naming_changing_item \
     ((char near *)NAMING_CHANGING_ITEM_TEXT_OFFSET)
-#else
-static char naming_aborted[] = "aborted";
-static char naming_nothing_chosen[] = "nothing chosen";
-static char naming_full[] = "you can't remember that many names";
-static char naming_no_monster[] = "no monster there!";
-static char naming_change_prompt[] =
-    "(c)hange name or (d)elete name, <esc> ";
-static char naming_what_name[] = "what name? ";
-static char naming_changing_monster[] = "changing monster's name";
-static char naming_item_location[] =
-    "name item on (f)loor or in your (e)quipment?";
-static char naming_no_item[] = "no item here!";
-static char naming_what_item[] = "name what? ";
-static char naming_no_equipment[] = "not wearing anything";
-static char naming_changing_item[] = "changing item's name";
-#endif
 
 /* Name (or rename, or forget) the monster on a picked square. Names
    live in forty 40-byte slots (item_definition_data+16944); a kind-0x95 record on

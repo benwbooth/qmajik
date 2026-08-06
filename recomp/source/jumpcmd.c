@@ -41,41 +41,21 @@ enum jump_command_rule {
 typedef int jump_power;
 typedef int actor_burden;
 
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
 #define jump_flying_message \
-    ((char near *)&command_message_data + JUMP_FLYING_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(JUMP_FLYING_MESSAGE_OFFSET)
 #define jump_levitated_message \
-    ((char near *)&command_message_data + JUMP_LEVITATED_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(JUMP_LEVITATED_MESSAGE_OFFSET)
 #define jump_whoosh_message \
-    ((char near *)&command_message_data + JUMP_WHOOSH_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(JUMP_WHOOSH_MESSAGE_OFFSET)
 #define jump_tired_message \
-    ((char near *)&command_message_data + JUMP_TIRED_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(JUMP_TIRED_MESSAGE_OFFSET)
 #define jump_heavy_message \
-    ((char near *)&command_message_data + JUMP_HEAVY_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(JUMP_HEAVY_MESSAGE_OFFSET)
 #define jump_short_message \
-    ((char near *)&command_message_data + JUMP_SHORT_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(JUMP_SHORT_MESSAGE_OFFSET)
 #define jump_far_message \
-    ((char near *)&command_message_data + JUMP_FAR_MESSAGE_OFFSET)
-#else
-static char jump_flying_message[] = "you are flying and can't jump";
-static char jump_levitated_message[] = "can't jump while levitated!";
-static char jump_whoosh_message[] = "Whoosh!!!";
-static char jump_tired_message[] = "you are tired, better wait";
-static char jump_heavy_message[] = "too heavy to jump!";
-static char jump_short_message[] = "you don't jump very far";
-static char jump_far_message[] = "you leap some distance!";
-#endif
+    QMAJIK_COMMAND_TEXT(JUMP_FAR_MESSAGE_OFFSET)
 
 /* The 'j' command: jump. A confused actor jumps in a random noncentral
    direction. Power is a third of the strength total, docked one or two

@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "maprdata.h"
 #include "gstate.h"
 /* Message-area helpers, dice, and record preparation recovered from MAJIK.EXE. */
 
@@ -169,42 +170,20 @@ struct map_message_state {
                                    /* words before message texts */
 };
 
-#ifdef QMAJIK_NATIVE_DATA_MAP
 #define wall_collision_text \
-    ((char near *)&map_data_base + MESSAGE_WALL_TEXT_OFFSET)
+    ((char near *)&map_runtime_data + MESSAGE_WALL_TEXT_OFFSET)
 #define closed_door_text \
-    ((char near *)&map_data_base + MESSAGE_DOOR_TEXT_OFFSET)
+    ((char near *)&map_runtime_data + MESSAGE_DOOR_TEXT_OFFSET)
 #define triggered_trap_text \
-    ((char near *)&map_data_base + MESSAGE_TRAP_TEXT_OFFSET)
+    ((char near *)&map_runtime_data + MESSAGE_TRAP_TEXT_OFFSET)
 #define cell_group_error_text \
-    ((char near *)&map_data_base + MESSAGE_CELL_GROUP_ERROR_OFFSET)
+    ((char near *)&map_runtime_data + MESSAGE_CELL_GROUP_ERROR_OFFSET)
 #define cell_object_group_error_text \
-    ((char near *)&map_data_base + MESSAGE_CELL_OBJECT_ERROR_OFFSET)
+    ((char near *)&map_runtime_data + MESSAGE_CELL_OBJECT_ERROR_OFFSET)
 #define misc_group_error_text \
-    ((char near *)&map_data_base + MESSAGE_MISC_GROUP_ERROR_OFFSET)
+    ((char near *)&map_runtime_data + MESSAGE_MISC_GROUP_ERROR_OFFSET)
 #define mapall_module_data \
-    (*(struct map_message_state near *)&map_data_base)
-#else
-char wall_collision_text[] = "You run into the wall!";
-char closed_door_text[] = "The door is closed!";
-char triggered_trap_text[] = "A trap went off!";
-char cell_group_error_text[] = "noMa";
-char cell_object_group_error_text[] = "noMi";
-char misc_group_error_text[] = "noMm";
-
-struct map_message_state mapall_module_data = {
-    {0, 2, 3, 6, 1, 5, 9, 4, 7, 8},
-    0,
-    wall_collision_text,
-    closed_door_text,
-    triggered_trap_text,
-    cell_group_error_text,
-    cell_object_group_error_text,
-    misc_group_error_text,
-    {5, 6, 9, 8, 3, 1, 7, 2, 1, 4},
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
-};
-#endif
+    (*(struct map_message_state near *)&map_runtime_data)
 
 /* Wipe all five message lines below the view with the wipe tile and
    rewind the message-line counter. */

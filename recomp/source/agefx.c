@@ -39,10 +39,6 @@ extern char spellcast_interrupted[];
     (*(int far *)(&master_variant_table_end + 2368U))
 #define blast_origin_column \
     (*(int far *)(&master_variant_table_end + 2370U))
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#endif
 
 static char focus_age_damage_message[] = "you are seized tightly!";
 #define initialized_age_actor_message focus_age_damage_message

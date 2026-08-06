@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "deities.h"
+#include "goddata.h"
 /* Creature prayer and deity-favor update recovered from MAJIK.EXE. */
 
 enum deity_prayer_layout {
@@ -15,39 +16,10 @@ enum deity_prayer_rule {
 };
 
 
-#ifndef QMAJIK_DEITY_DATA_OWNER
-char odin_name[] = "Odin";
-char zeus_name[] = "Zeus";
-char freya_name[] = "Freya";
-char crom_name[] = "Crom";
-char gaia_name[] = "Gaia";
-char frigga_name[] = "Frigga";
-char apollo_name[] = "Apollo";
-char mars_name[] = "Mars";
-char loki_name[] = "Loki";
-
-qmajik_deity deity_records[] = {
-    {odin_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {zeus_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {freya_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {crom_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {gaia_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {frigga_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {apollo_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {mars_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {loki_name, QMAJIK_INITIAL_DEITY_FAVOR}
-};
-
-int selected_deity;
-char deity_message_buffer[DEITY_MESSAGE_BUFFER_BYTES];
-char deity_message_prefix[] = "the ";
-char deity_message_suffix[] = " is praying to ";
-#else
 #define deity_records ((qmajik_deity near *)shared_deity_events)
 #define selected_deity shared_deity_selection
 extern char far shared_message_buffer[];
 #define deity_message_buffer shared_message_buffer
-#endif
 
 /* A non-hero creature's prayer: only creatures worshipping a deity
    other than the hero's pray, seven times in twenty.  When the hero

@@ -1,14 +1,10 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "parldata.h"
 /* Party carry-over between levels recovered from MAJIK.EXE. */
 
 typedef qmajik_link_node source_node;
 
-#ifndef QMAJIK_PARLEY_BUFFER_STATE_DEFINED
-qmajik_holder_record far *first_source_head;
-source_node far *source_records[QMAJIK_PARTY_SLOT_COUNT];
-source_node far *second_source_head;
-#endif
 
 /* Head of the holders/event list (0x4_06A1, catalog 11). */
 #define holders_head \
@@ -28,7 +24,7 @@ int detach_party_for_transit(void)
     register int index;
 
     index = 0;
-    record = source_records[index++];
+    record = parley_source_records[index++];
     second_source_head = 0;
     first_source_head = 0;
 
@@ -38,7 +34,7 @@ int detach_party_for_transit(void)
         prepend_node(&second_source_head, record);
         gather_square_records(&holders_head, &first_source_head,
                               (qmajik_actor far *)record);
-        record = source_records[index++];
+        record = parley_source_records[index++];
     }
     return 0;
 }
@@ -54,16 +50,16 @@ int replant_party(int row, int column)
     register int index;
 
     index = 0;
-    record = source_records[index++];
+    record = parley_source_records[index++];
     place_cell_payload(row, column, record);
     goto append_record;
 
 link_record:
-    place_near_actor((qmajik_actor far *)source_records[0], record);
+    place_near_actor((qmajik_actor far *)parley_source_records[0], record);
 
 append_record:
     prepend_node(&creature_chain_head, record);
-    record = source_records[index++];
+    record = parley_source_records[index++];
     if (record != 0)
         goto link_record;
 

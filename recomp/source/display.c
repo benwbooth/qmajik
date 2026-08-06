@@ -2,7 +2,6 @@
 #include "qconst.h"
 /* Display initialization, text, graphics buffers, and glyphs (C3625). */
 
-#define QMAJIK_DISPLAY_TRANSLATION_UNIT 1
 #include "gfxinit.c"
 #include "textall.c"
 #include "graphbuf.c"

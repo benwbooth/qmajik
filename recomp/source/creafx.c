@@ -1,5 +1,7 @@
 #include "qapi.h"
 #include "actors.h"
+#include "bestdata.h"
+#include "itemfar.h"
 /* Creature equipment and innate effects recovered from MAJIK.EXE. */
 
 enum creature_extra_rule {
@@ -19,28 +21,14 @@ enum creature_extra_rule {
 /* Thirty-three-byte item variant descriptor (catalog section 7); only
    the categories word at +0x1d is read here. */
 /* Eleven-byte item kind entry (catalog section 7). */
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define creature_definition_groups (*(qmajik_actor_kind near (*)[1])((unsigned char near *)&bestiary_data + 12612))
-#else
-qmajik_actor_kind creature_definition_groups[1];
-#endif
-#ifdef QMAJIK_ITEM_DEFINITION_DATA_EXTERNAL
 #define item_class_groups ((qmajik_item_kind far * far *)((unsigned char far *)&item_definition_data + 16765))
-#else
-extern qmajik_item_kind far *item_class_groups[];
-#endif
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
 
 /* Six bytes at bestiary_data+13464 - entry 1 of the seventh grant table - used
    as the effect template for trait-2 creatures ("crow feather" in the
    stand-alone fallback). */
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define special_definition \
     ((char near *)&bestiary_data + CREATURE_SPECIAL_GRANT_OFFSET)
-#else
-static char special_definition[] = "crow feather";
-#endif
 
 /* Outfits a fresh creature from its template's traits.  Trait bit 2
    attaches the special grant above and, 11 times in 20, hands it a

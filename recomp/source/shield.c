@@ -12,21 +12,12 @@ enum shield_block_rule {
 extern char far shared_message_buffer[];
 #define shield_message_buffer shared_message_buffer
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
 #define player_shield_prefix ((char near *)2591)
 #define actor_shield_prefix ((char near *)2604)
 #define shield_blocks ((char near *)2621)
 #define shield_deflects ((char near *)2629)
 #define shield_blow ((char near *)2639)
 #define broken_shield_message ((char near *)2649)
-#else
-static char player_shield_prefix[] = "your shield ";
-static char actor_shield_prefix[] = "the %s's shield ";
-static char shield_blocks[] = "blocks ";
-static char shield_deflects[] = "deflects ";
-static char shield_blow[] = "the blow!";
-static char broken_shield_message[] = "your shield is broken!";
-#endif
 
 /* Give a readied, unbroken shield (slot 3; no kind-0x8e marker) a
    chance to soften incoming damage: under twice the dexterity total

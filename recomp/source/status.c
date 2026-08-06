@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "bestaddr.h"
 #include "statusui.h"
 /* Full-screen monster status display and condition listing. */
 
@@ -41,7 +42,6 @@ struct status_descriptor {
 };
 
 extern unsigned char video_class;
-extern unsigned char bestiary_data;
 #define species_group_table_base \
     ((unsigned char far *)&bestiary_data + STATUS_SPECIES_GROUP_TABLE_OFFSET)
 extern unsigned char master_variant_table_end;

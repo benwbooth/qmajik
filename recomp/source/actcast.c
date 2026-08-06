@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
+#include "itemshr.h"
 /* Actor-to-actor effect casting and damage resolution recovered from MAJIK.EXE. */
 
 enum actor_cast_rule {
@@ -9,36 +10,14 @@ enum actor_cast_rule {
     ACTOR_CAST_TURN_BASE_COST = 1
 };
 
-#ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
 #define cast_definitions \
     ((qmajik_action_definition far *) \
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
-#else
-extern qmajik_action_definition far cast_definitions[];
-#endif
-#ifndef cast_message_buffer
-extern char far cast_message_buffer[];
-#endif
 
 
 static char self_target_debug[] = "ph1";
-#ifndef cast_actor_prefix
-static char cast_actor_prefix[] = "the ";
-#endif
-#ifndef cast_actor_suffix
-static char cast_actor_suffix[] = " ";
-#endif
 static char cast_hidden_prefix[] = "it ";
 static char cast_attempt_text[] = "tries to ";
-#ifndef cast_verb_suffix
-static char cast_verb_suffix[] = "s";
-#endif
-#ifndef cast_player_target
-static char cast_player_target[] = " you!";
-#endif
-#ifndef cast_other_target
-static char cast_other_target[] = " the ";
-#endif
 static char cast_interrupted_text[] = "the spellcast is interrupted";
 static char cast_no_hits_text[] = "no hits!";
 
@@ -84,11 +63,11 @@ int resolve_actor_cast(qmajik_actor far *actor,
              actor->state_flags & QMAJIK_CREATURE_HIDDEN) == 0 ||
         (cast_working_state != 0 &&
          (target->state_flags & QMAJIK_CREATURE_SEES_HIDDEN) != 0)) {
-        strcpy(cast_message_buffer, cast_actor_prefix);
-        strcat(cast_message_buffer, describe_related_owner(actor));
-        strcat(cast_message_buffer, cast_actor_suffix);
+        strcpy(shared_message_buffer, strike_observer_separator + 6);
+        strcat(shared_message_buffer, describe_related_owner(actor));
+        strcat(shared_message_buffer, strike_observer_separator + 9);
     } else {
-        strcpy(cast_message_buffer, cast_hidden_prefix);
+        strcpy(shared_message_buffer, cast_hidden_prefix);
     }
 
     damage = 0;
@@ -105,31 +84,31 @@ int resolve_actor_cast(qmajik_actor far *actor,
             interrupted = 1;
         }
         strcat(
-            cast_message_buffer,
+            shared_message_buffer,
             cast_definitions[source->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
                 .name);
-        strcat(cast_message_buffer, cast_verb_suffix);
+        strcat(shared_message_buffer, inventory_status_format + 22);
         damage = total_actor_effect(actor, QMAJIK_TAG_DAMAGE_BONUS,
                                     actor->stats->damage);
     } else {
-        strcat(cast_message_buffer, cast_attempt_text);
+        strcat(shared_message_buffer, cast_attempt_text);
         strcat(
-            cast_message_buffer,
+            shared_message_buffer,
             cast_definitions[source->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
                 .name);
     }
 
     if (shared_game_state.hero == target) {
-        strcat(cast_message_buffer, cast_player_target);
+        strcat(shared_message_buffer, strike_player_suffix + 5);
     } else {
-        strcat(cast_message_buffer, cast_other_target);
-        strcat(cast_message_buffer, describe_related_owner(target));
+        strcat(shared_message_buffer, strike_observer_separator + 5);
+        strcat(shared_message_buffer, describe_related_owner(target));
     }
 
     if (find_visible_actor(shared_game_state.hero->row,
                            shared_game_state.hero->column,
                            actor->row, actor->column) != 0)
-        write_message_line(cast_message_buffer);
+        write_message_line(shared_message_buffer);
 
     if (damage != 0) {
         damage = intercept_damage_with_shield(target, damage);
@@ -171,6 +150,4 @@ int resolve_actor_cast(qmajik_actor far *actor,
     return 1;
 }
 
-#ifdef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
 #undef cast_definitions
-#endif

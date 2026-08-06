@@ -1,11 +1,8 @@
 /* Serialized command-message data recovered from MAJIK.EXE. */
 /* Hexadecimal is retained here to expose the byte image; these are data
    bytes rather than numeric decisions made by executable code. */
-typedef struct command_message_data_layout command_message_data_layout;
-extern command_message_data_layout command_message_data;
-struct command_message_data_layout {
-    unsigned char serialized_bytes_0000[2944];
-};
+#include "cmddata.h"
+
 command_message_data_layout command_message_data = {
     {
         0x00, 0x00, 0x63, 0x61, 0x6e, 0x27, 0x74, 0x20, 0x63, 0x61, 0x73, 0x74, 0x20, 0x73, 0x70, 0x65,

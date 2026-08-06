@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "bestaddr.h"
 #include "gstate.h"
 /* Random visible-actor reaction recovered from MAJIK.EXE. */
 
@@ -13,7 +14,6 @@ struct reaction_actor_definition {
 
 extern struct reaction_actor_definition far reaction_actor_definitions[];
 
-extern unsigned char bestiary_data;
 #define reaction_definition_base \
     ((unsigned char far *)&bestiary_data + \
      QMAJIK_BESTIARY_KIND_TABLE_OFFSET - \
@@ -22,56 +22,43 @@ extern char far shared_message_buffer[];
 #define reaction_actor_definitions \
     ((struct reaction_actor_definition far *)reaction_definition_base)
 
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
-#define reaction_scream ((char far *)(QMAJIK_TYPE_BYTES + 9472))
-#define reaction_twitch ((char far *)(QMAJIK_TYPE_BYTES + 9489))
-#define reaction_spin ((char far *)(QMAJIK_TYPE_BYTES + 9509))
-#define reaction_jump ((char far *)(QMAJIK_TYPE_BYTES + 9528))
-#define reaction_hiss ((char far *)(QMAJIK_TYPE_BYTES + 9544))
-#define reaction_growl ((char far *)(QMAJIK_TYPE_BYTES + 9552))
-#define reaction_run ((char far *)(QMAJIK_TYPE_BYTES + 9560))
-#define reaction_sway ((char far *)(QMAJIK_TYPE_BYTES + 9584))
-#define reaction_aggressive ((char far *)(QMAJIK_TYPE_BYTES + 9606))
-#define reaction_flinch ((char far *)(QMAJIK_TYPE_BYTES + 9624))
-#define reaction_tantrum ((char far *)(QMAJIK_TYPE_BYTES + 9634))
-#define reaction_moan ((char far *)(QMAJIK_TYPE_BYTES + 9652))
-#define reaction_charge ((char far *)(QMAJIK_TYPE_BYTES + 9668))
-#define reaction_messages ((char far * near *)(QMAJIK_TYPE_BYTES + 6553))
-#define reaction_blocked_message ((char near *)9677)
-#define reaction_distant_message ((char near *)9687)
-#define reaction_near_message ((char near *)9690)
-#ifdef QMAJIK_TYPEDATA_INTERNAL
+#define reaction_scream \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_SCREAM_OFFSET))
+#define reaction_twitch \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_TWITCH_OFFSET))
+#define reaction_spin \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_SPIN_OFFSET))
+#define reaction_jump \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_JUMP_OFFSET))
+#define reaction_hiss \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_HISS_OFFSET))
+#define reaction_growl \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_GROWL_OFFSET))
+#define reaction_run \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_RUN_OFFSET))
+#define reaction_sway \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_SWAY_OFFSET))
+#define reaction_aggressive \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_AGGRESSIVE_OFFSET))
+#define reaction_flinch \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_FLINCH_OFFSET))
+#define reaction_tantrum \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_TANTRUM_OFFSET))
+#define reaction_moan \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_MOAN_OFFSET))
+#define reaction_charge \
+    ((char far *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_REACTION_CHARGE_OFFSET))
+#define reaction_messages \
+    ((char far * near *)(QMAJIK_TYPE_BYTES + \
+                         QMAJIK_TYPE_REACTION_POINTER_TABLE_OFFSET))
+#define reaction_blocked_message \
+    ((char near *)QMAJIK_TYPE_REACTION_BLOCKED_MESSAGE_ADDRESS)
+#define reaction_distant_message \
+    ((char near *)QMAJIK_TYPE_REACTION_DISTANT_MESSAGE_ADDRESS)
+#define reaction_near_message \
+    ((char near *)QMAJIK_TYPE_REACTION_NEAR_MESSAGE_ADDRESS)
 #define reaction_message_buffer shared_message_buffer
-#endif
-#else
-char reaction_scream[] = " screams in pain";
-char reaction_twitch[] = " jerks and twitches";
-char reaction_spin[] = " spins and shrieks";
-char reaction_jump[] = " jumps in anger";
-char reaction_hiss[] = " hisses";
-char reaction_growl[] = " growls";
-char reaction_run[] = " considers running away";
-char reaction_sway[] = " sways back and forth";
-char reaction_aggressive[] = " looks aggressive";
-char reaction_flinch[] = " flinches";
-char reaction_tantrum[] = " throws a tantrum";
-char reaction_moan[] = " moans in agony";
-char reaction_charge[] = " charges";
-char far *reaction_messages[] = {
-    reaction_scream, reaction_twitch, reaction_spin, reaction_jump,
-    reaction_hiss, reaction_growl, reaction_run, reaction_sway,
-    reaction_aggressive, reaction_flinch, reaction_tantrum,
-    reaction_moan, reaction_charge
-};
-char reaction_blocked_message[] = "The Human";
-char reaction_distant_message[] = "It";
-char reaction_near_message[] = "The ";
-#endif
-
-#if !defined(QMAJIK_TYPEDATA_EXTERNAL) || !defined(QMAJIK_TYPEDATA_INTERNAL)
-char reaction_message_buffer[157];
-#endif
 
 
 /* Report a random reaction of a creature the hero's sight path reaches

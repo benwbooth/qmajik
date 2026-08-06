@@ -67,48 +67,27 @@ extern unsigned char far menu_display_data;
     (*(char far * far *)(&menu_display_data + \
                          KICK_ACTION_BLOCKED_MENU_OFFSET))
 
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
 #define kick_flying \
-    ((char near *)&command_message_data + KICK_FLYING_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(KICK_FLYING_TEXT_OFFSET)
 #define kick_monster \
-    ((char near *)&command_message_data + KICK_MONSTER_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(KICK_MONSTER_TEXT_OFFSET)
 #define kick_off_balance \
-    ((char near *)&command_message_data + KICK_OFF_BALANCE_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(KICK_OFF_BALANCE_TEXT_OFFSET)
 #define kick_nothing \
-    ((char near *)&command_message_data + KICK_NOTHING_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(KICK_NOTHING_TEXT_OFFSET)
 #define kick_what \
-    ((char near *)&command_message_data + KICK_PROMPT_OFFSET)
+    QMAJIK_COMMAND_TEXT(KICK_PROMPT_OFFSET)
 #define kick_object \
-    ((char near *)&command_message_data + KICK_OBJECT_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(KICK_OBJECT_TEXT_OFFSET)
 #define kick_ouch \
-    ((char near *)&command_message_data + KICK_OUCH_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(KICK_OUCH_TEXT_OFFSET)
 #define kick_self_death \
-    ((char near *)&command_message_data + KICK_SELF_DEATH_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(KICK_SELF_DEATH_TEXT_OFFSET)
 #define kick_explodes \
-    ((char near *)&command_message_data + KICK_EXPLODES_TEXT_OFFSET)
+    QMAJIK_COMMAND_TEXT(KICK_EXPLODES_TEXT_OFFSET)
 #define kick_break_lock \
-    ((char near *)&command_message_data + KICK_BREAK_LOCK_TEXT_OFFSET)
-#else
-static char kick_flying[] = "you are flying and can't kick";
-static char kick_monster[] = "you kick the monster";
-static char kick_off_balance[] = "you are off balance";
-static char kick_nothing[] = "nothing to kick";
-static char kick_what[] = "Kick what?";
-static char kick_object[] = "you kick it!";
-static char kick_ouch[] = "Yoweeeee!";
-static char kick_self_death[] = "you kicked yourself to death";
-static char kick_explodes[] = "it explodes in your face!";
-static char kick_break_lock[] = "you break the lock!";
-#endif
+    QMAJIK_COMMAND_TEXT(KICK_BREAK_LOCK_TEXT_OFFSET)
 
 /* The 'K' command: kick the chosen direction. A creature there takes
    d4 and may die; otherwise a visible, uncontained object is chosen,

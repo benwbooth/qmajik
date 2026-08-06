@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "viewdata.h"
 #include "gstate.h"
 #include "display.h"
 /* Dungeon-level heading renderer recovered from MAJIK.EXE. */
@@ -19,11 +20,6 @@ extern char far shared_message_buffer[];
           ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 #define message_buffer shared_message_buffer
 
-#ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
-static char royal_city_text[] = "Royal City";
-static char city_sewers_text[] = "City Sewers";
-static char dungeon_level_format[] = "DunLev %d";
-#endif
 
 /* Draw the panel's first line: "Royal City" on level 1, "City Sewers"
    on level 2, "DunLev %d" below; the panel column sits one gap past

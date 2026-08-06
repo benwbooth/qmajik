@@ -24,7 +24,6 @@ int can_see_coordinate();
 int clear_bytes();
 int clear_terrain_grid();
 int count_effect_amount();
-int count_rank_entries_within QMAJIK_CALL_PARAMS((qmajik_item_variant far *record, int threshold, int maximum));
 int create_definition_field();
 int create_event_record(int repeat_period, void far *first_argument, void far *second_argument, void far *third_argument, int delay, int callback, int integer_argument);
 int create_record_effect();
@@ -78,7 +77,6 @@ int process_collision_effect();
 int process_target_interaction();
 int projectile_fly_to_target();
 int random_below();
-int record_is_in_view();
 int recycle_event();
 int refresh_actor_view_edges();
 int refresh_empty_mapchar();
@@ -94,24 +92,7 @@ int run_tag_holder();
 int run_tag_items();
 int set_record_state();
 int start_item_flight QMAJIK_CALL_PARAMS((qmajik_actor far *actor, qmajik_item far *item, register int target_row, register int target_column));
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
+#include "legstr.h"
 qmajik_holder_record far * take_holder_of_record();
 int total_actor_effect();
 int unlink_cell_link();
@@ -136,6 +117,5 @@ int move_actor_minimum_value();
 int moveto();
 int putimage();
 int read();
-void rectangle();
 
 #endif

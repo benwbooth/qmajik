@@ -8,10 +8,7 @@ extern unsigned char video_class;
 #define line_screen                                                \
     (*(qmajik_display_runtime far *)                                \
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-#ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
 #define refresh_line_actor_edges refresh_actor_view_edges
-#else
-#endif
 
 enum visible_line_rule {
     VISIBLE_LINE_STEP_COST = 10

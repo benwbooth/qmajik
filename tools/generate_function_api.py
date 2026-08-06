@@ -584,42 +584,10 @@ def write_header(path: pathlib.Path, title: str, declarations: list[str]) -> Non
 
 
 def render_game_prototype(name: str, prototype: str) -> str:
-    if name == "strcat":
-        return "\n".join([
-            "#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION",
-            prototype,
-            "#else",
-            "#ifdef __clang__",
-            "#include <string.h>",
-            "#else",
-            "char far *strcat(char far *destination, const char far *source);",
-            "#endif",
-            "#endif",
-        ])
-    if name == "strcpy":
-        return "\n".join([
-            "#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION",
-            prototype,
-            "#else",
-            "#ifdef __clang__",
-            "#include <string.h>",
-            "#else",
-            "char far *strcpy(char far *destination, const char far *source);",
-            "#endif",
-            "#endif",
-        ])
+    if name in {"strcat", "strcpy"}:
+        return '#include "legstr.h"'
     if name == "strlen":
-        return "\n".join([
-            "#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION",
-            prototype,
-            "#else",
-            "#ifdef __clang__",
-            "#include <string.h>",
-            "#else",
-            "unsigned int strlen(const char far *text);",
-            "#endif",
-            "#endif",
-        ])
+        return '#include "leglen.h"'
     return prototype
 
 
@@ -660,7 +628,7 @@ def generate_headers() -> set[pathlib.Path]:
 
     for unit in UNIT_ORDER:
         path = SOURCE_ROOT / UNIT_HEADERS[unit]
-        write_header(path, UNIT_TITLES[unit], sorted(by_unit[unit]))
+        write_header(path, UNIT_TITLES[unit], sorted(set(by_unit[unit])))
         generated.add(path)
 
     manifest = json.loads(ABI_MANIFEST.read_text()) \
@@ -725,6 +693,7 @@ def generate_headers() -> set[pathlib.Path]:
         call_declarations.extend(
             runtime_prototypes[name] for name in mentioned_runtime
         )
+        call_declarations = list(dict.fromkeys(call_declarations))
         call_path = SOURCE_ROOT / UNIT_CALL_HEADERS[unit]
         write_header(
             call_path,
@@ -753,9 +722,15 @@ def generate_headers() -> set[pathlib.Path]:
         "#ifdef __clang__",
         "#define QMAJIK_CALL_PARAMS(parameters) parameters",
         "#define QMAJIK_RECORD_DELTA_RETURN int",
+        "#define QMAJIK_MAIN_RETURN int",
+        "#define QMAJIK_RETURN_ATTACHED_EFFECT(effect) return (effect)",
+        "#define QMAJIK_RETURN_RECORD_DELTA(expression) return (expression)",
         "#else",
         "#define QMAJIK_CALL_PARAMS(parameters) ()",
         "#define QMAJIK_RECORD_DELTA_RETURN void",
+        "#define QMAJIK_MAIN_RETURN void",
+        "#define QMAJIK_RETURN_ATTACHED_EFFECT(effect)",
+        "#define QMAJIK_RETURN_RECORD_DELTA(expression) (expression)",
         "#endif",
         "#define QMAJIK_ATTACH_EFFECT_RETURN qmajik_factory_effect_record far *",
         "",
@@ -775,6 +750,8 @@ def generate_headers() -> set[pathlib.Path]:
     umbrella_lines = [
         f"#ifndef {guard}",
         f"#define {guard}",
+        "",
+        '#include "dataapi.h"',
         "",
         "/* One declaration owner per recovered function.  The subsystem",
         "   split follows the nineteen exact Turbo C link units.  Old-style",

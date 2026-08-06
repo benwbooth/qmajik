@@ -76,11 +76,8 @@ int remove_cell_link(int row, int column, qmajik_effect_record far *record)
 
 /* Original map-cell insertion, removal, and placement translation unit. */
 
-#define QMAJIK_NATIVE_DATA_CELL 1
 #include "CELLDATA.C"
-#define cell_list_data_base (*(struct cell_list_data_layout near *)((unsigned char near *)&cell_list_data - 6))
 
-#define QMAJIK_CELL_TRANSLATION_UNIT
 
 #include "celladd.c"
 #include "actoradd.c"

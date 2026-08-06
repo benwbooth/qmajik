@@ -10,14 +10,11 @@ typedef qmajik_effect_record apply_action;
 
 typedef int (far *apply_handler)();
 
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #define apply_definitions ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
-#define apply_handlers ((apply_handler near *)(QMAJIK_TYPE_BYTES + 5841))
-#else
-qmajik_action_definition apply_definitions[177];
-apply_handler apply_handlers[1];
-#endif
+#define apply_handlers \
+    ((apply_handler near *)(QMAJIK_TYPE_BYTES + \
+                            QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
 
 extern unsigned long far *apply_object_groups;
 extern unsigned long far *apply_actor_groups;
@@ -27,11 +24,8 @@ extern unsigned char floor_list_table;
 #define apply_actor_groups \
     (*(unsigned long far * near *)(&floor_list_table + 4U))
 
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
-#define unavailable_apply_message ((char near *)9713)
-#else
-static char unavailable_apply_message[] = "action unavailable";
-#endif
+#define unavailable_apply_message \
+    ((char near *)QMAJIK_TYPE_ACTION_ABORTED_MESSAGE_ADDRESS)
 
 /* Apply a definition-dispatched action: resolve the target square, walk
    the visible line toward it with strength 10 * effect-adjusted stat

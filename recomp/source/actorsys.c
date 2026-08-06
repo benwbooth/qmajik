@@ -2,11 +2,7 @@
 #include "qconst.h"
 /* Actor lifecycle and relationship systems (segment C0F48). */
 
-#define QMAJIK_BESTIARY_DATA_OWNER 1
 #include "BESTDATA.C"
-
-#define QMAJIK_ITEM_DEFINITION_DATA_EXTERNAL 1
-extern unsigned char item_definition_data;
 
 #include "actorall.c"
 

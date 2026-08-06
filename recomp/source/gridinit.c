@@ -2,12 +2,7 @@
 #include "gstate.h"
 /* Whole-grid flooding and border walling recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_GRIDINIT_COMMON
-#define QMAJIK_GRIDINIT_COMMON
-
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
-
-#endif
+#include "gridinit.h"
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Flood the whole 100x50 grid open: mark_square marks every square

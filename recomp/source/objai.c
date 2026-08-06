@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "bestdata.h"
 /* Monster per-turn action selection recovered from MAJIK.EXE. */
 
 #include <stdlib.h>
@@ -55,28 +56,14 @@ extern unsigned char master_variant_table_end;
 /* The floor-list table at 0x40ACA (catalog section 9). */
 #define ai_feature_groups \
     (*(volatile unsigned long far * far *)&floor_list_table)
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define ai_filter_results (*(struct ai_result near (*)[AI_FILTER_RESULT_COUNT])((unsigned char near *)&bestiary_data + AI_FILTER_RESULTS_OFFSET))
-#else
-struct ai_result ai_filter_results[AI_FILTER_RESULT_COUNT];
-#endif
 #define ai_handlers \
     ((ai_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define first_missing_action_message ((char near *)&bestiary_data + AI_FIRST_MISSING_MESSAGE_OFFSET)
 #define second_missing_action_message ((char near *)&bestiary_data + AI_SECOND_MISSING_MESSAGE_OFFSET)
 #define third_missing_action_message ((char near *)&bestiary_data + AI_THIRD_MISSING_MESSAGE_OFFSET)
-#else
-char first_missing_action_message[] = "mm1";
-char second_missing_action_message[] = "mm2";
-char third_missing_action_message[] = "mm3";
-#endif
 
 /* One monster turn.  A sleeping/banked creature (state flag 2) only
    regenerates.  A creature with equipment slots may pick up (11 in 20)

@@ -28,7 +28,6 @@ extern unsigned char item_definition_data;
 #define feeding_class_tables \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 
-#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define player_less_hungry ((char near *)&item_command_data + 179)
 #define actor_less_hungry ((char near *)&item_command_data + 199)
 #define player_chokes ((char near *)&item_command_data + 217)
@@ -40,19 +39,6 @@ extern unsigned char item_definition_data;
 #define actor_bloated ((char near *)&item_command_data + 366)
 #define player_stuffed ((char near *)&item_command_data + 380)
 #define actor_stuffed ((char near *)&item_command_data + 396)
-#else
-static char player_less_hungry[] = "you are less hungry";
-static char actor_less_hungry[] = "it is less hungry";
-static char player_chokes[] = "you choke over your food";
-static char actor_chokes[] = "it chokes over its food";
-static char heimlich_message[] = "Who's Heimlich...?";
-static char player_coughs[] = "you cough up the food";
-static char actor_coughs[] = "it coughs up the food";
-static char player_bloated[] = "you are bloated from self-indulgence";
-static char actor_bloated[] = "it is bloated";
-static char player_stuffed[] = "you are stuffed";
-static char actor_stuffed[] = "it is stuffed";
-#endif
 
 /* Handler: digest a bite. The food descriptor's nutrition raises the
    fullness of the eater's hunger record. Past 600 the eater

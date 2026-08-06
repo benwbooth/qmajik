@@ -8,13 +8,10 @@ enum linked_chase_rule {
     LINKED_CHASE_RIGHT_FIRST_COUNT = 51,
     LINKED_CHASE_DIRECTION_FACES = 9
 };
-#ifdef QMAJIK_MOVE_TRANSLATION_UNIT
 #define update_linked_actor_wandering(actor, action)                    \
     update_actor_wandering(                                             \
         (struct wandering_actor_record far *)(actor),                   \
         (struct wandering_action_record far *)(action))
-#else
-#endif
 
 /* Handler: one chase step toward the quarry. Already adjacent: the
    record is spent and a turn credit banked. Otherwise (the record is

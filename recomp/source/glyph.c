@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "display.h"
+#include "gfxdata.h"
 /* Three-plane packed glyph drawing recovered from MAJIK.EXE. */
 
 enum packed_glyph_layout {
@@ -19,7 +20,6 @@ enum packed_glyph_layout {
 #define PACKED_GLYPH_HIGH_BIT_MASK 0x80
 #define PACKED_GLYPH_ODD_BYTE_MASK 0x01
 
-#ifdef QMAJIK_DISPLAY_TRANSLATION_UNIT
 /*
  * TU view of the glyph layer table (LAYER_TABLE, 0x51A79): three
  * ten-byte layers per glyph kind, anchored five bytes into the
@@ -63,21 +63,6 @@ struct glyph_pointer_slot {
     (glyph_height_slots[(glyph)][(plane)].scalar)
 #define GLYPH_BITS(glyph, plane) \
     (glyph_bits_slots[(glyph)][(plane)].bits)
-#else
-unsigned char glyph_kind_remap[PACKED_GLYPH_KIND_COUNT];
-int glyph_plane_colors[PACKED_GLYPH_PLANE_COUNT];
-qmajik_packed_bitmap
-    glyph_planes[PACKED_GLYPH_KIND_COUNT][PACKED_GLYPH_PLANE_COUNT];
-int glyph_display_mode;
-#define GLYPH_ENABLED(glyph, plane) \
-    (glyph_planes[(glyph)][(plane)].byte_count)
-#define GLYPH_WIDTH(glyph, plane) \
-    (glyph_planes[(glyph)][(plane)].width)
-#define GLYPH_HEIGHT(glyph, plane) \
-    (glyph_planes[(glyph)][(plane)].height)
-#define GLYPH_BITS(glyph, plane) \
-    (glyph_planes[(glyph)][(plane)].bits)
-#endif
 
 /*
  * Draw one glyph at (current_x, y).  The character is first remapped

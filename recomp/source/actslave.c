@@ -1,20 +1,17 @@
 #include "qapi.h"
 #include "actors.h"
 #include "menus.h"
+#include "itemfar.h"
+#include "msgbuf.h"
 /* Monster wear and take-off actions recovered from MAJIK.EXE. */
 
 /* Item variant descriptor, 33 bytes (catalog section 7). */
 /* Item kind entry, 11 bytes (catalog section 7). */
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 /* Per-class kind-table pointers (item_definition_data+16765; the class-tables region
    the catalog places at 0x4_4C67, section 7). */
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #define message_buffer ((char far *)shared_message_buffer)
-#else
-extern qmajik_item_kind far * far definition_groups[];
-extern char far message_buffer[];
-#endif
 extern int far menu_list_count;
 extern unsigned char far menu_display_data;
 /* How many entries the last inventory menu drew (menu_display_data+0xEC4). */
@@ -39,12 +36,8 @@ static char nothing_worn[] = "not wearing anything";
 static char takeoff_prompt[] = "Take off what?";
 static char nothing_to_fast[] = "there is nothing to fasten it to!";
 static char no_place_to_put[] = "no place to put it";
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 /* The "the " string inside the game-state block (DGROUP offset 293). */
 #define article ((char near *)293)
-#else
-static char article[] = "the ";
-#endif
 static char puts_the[] = " puts the";
 static char in_pack[] = "in it's pack";
 static char puts_on[] = " puts on the";
@@ -292,7 +285,5 @@ finished:
 }
 
 #undef menu_list_count
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #undef message_buffer
 #undef definition_groups
-#endif

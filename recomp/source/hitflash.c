@@ -17,8 +17,6 @@ typedef qmajik_effect_record impact_effect;
  * wipe image, the view corner and the hero pointer are read here.
  */
 
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#endif
 
 extern unsigned char video_class;
 /* video_class is the video-class byte at flat 0x522B1; the words 26 and

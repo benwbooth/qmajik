@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "parldata.h"
 /* Party collection into the shared slot array recovered from MAJIK.EXE. */
 
 typedef qmajik_actor related_node;
@@ -9,9 +10,6 @@ typedef qmajik_actor related_node;
     (*(related_node far **)(QMAJIK_GAME_DATA_BASE + \
         QMAJIK_CREATURE_LIST_OFFSET))
 
-#ifndef QMAJIK_PARLEY_BUFFER_STATE_DEFINED
-related_node far *related_results[QMAJIK_PARTY_SLOT_COUNT];
-#endif
 
 /* Gather a creature and every live creature owned by it (its party)
    into the shared slot array - at most twenty-four - clearing each
@@ -22,13 +20,13 @@ int collect_party(related_node far *record)
     related_node far *node;
 
     count = 0;
-    related_results[count] = record;
+    parley_related_results[count] = record;
     ++count;
     record->quarry = 0L;
     node = first_creature;
     while (node != 0) {
         if (node->leader == record) {
-            related_results[count] = node;
+            parley_related_results[count] = node;
             ++count;
             node->quarry = 0L;
         }
@@ -36,6 +34,6 @@ int collect_party(related_node far *record)
             break;
         node = node->next;
     }
-    related_results[count] = 0;
+    parley_related_results[count] = 0;
     return count;
 }

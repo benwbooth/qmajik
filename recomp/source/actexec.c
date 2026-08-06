@@ -8,32 +8,22 @@ typedef qmajik_effect_record action_item;
 
 /* Head of the master variant-table entry (33 bytes, image 0x4CA50;
    catalog 7); the divisor and the travelling glyph are read here. */
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #define action_definitions ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
-#define action_aborted_message ((char near *)9713)
-#else
-qmajik_action_definition action_definitions[128] = { { { 0 }, 1, 0 } };
-static char action_aborted_message[] = "aborted";
-#endif
+#define action_aborted_message \
+    ((char near *)QMAJIK_TYPE_ACTION_ABORTED_MESSAGE_ADDRESS)
 
 /* The shared "where the action landed" words at type bytes
    +6625/+6627. */
-#ifdef QMAJIK_TYPEDATA_INTERNAL
-#define action_destination_row (*(int near *)6625)
-#define action_destination_column (*(int near *)6627)
-#else
-int action_destination_row;
-int action_destination_column;
-#endif
+#define action_destination_row \
+    (*(int near *)QMAJIK_TYPE_SHARED_ROW_OFFSET)
+#define action_destination_column \
+    (*(int near *)QMAJIK_TYPE_SHARED_COLUMN_OFFSET)
 
 /* The hero pointer at game-state +0x143 (catalog 11). */
 #define action_focus_actor \
     (*(qmajik_actor far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
-#ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
 #define apply_action_item apply_bounded_area
-#else
-#endif
 
 /* Execute a selected action: resolve the target square, walk the
    visible line toward it with strength 10 * effect-adjusted stat

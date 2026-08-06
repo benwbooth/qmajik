@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "actors.h"
+#include "bestdata.h"
 /* Actor advancement and randomized stat growth recovered from MAJIK.EXE. */
 
 enum advancement_rule {
@@ -13,13 +14,8 @@ enum advancement_rule {
     ADVANCEMENT_CONSTITUTION_MESSAGE_OFFSET = 17010
 };
 
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define advancement_requirements (*(unsigned long near (*)[QMAJIK_CREATURE_KIND_COUNT])((unsigned char near *)&bestiary_data + QMAJIK_EXPERIENCE_REQUIREMENTS_OFFSET))
-#else
-unsigned long advancement_requirements[QMAJIK_CREATURE_KIND_COUNT];
-#endif
 
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define advancement_heading ((char near *)&bestiary_data + ADVANCEMENT_HEADING_OFFSET)
 #define advancement_mana_message ((char near *)&bestiary_data + ADVANCEMENT_MANA_MESSAGE_OFFSET)
 #define advancement_strength_message ((char near *)&bestiary_data + ADVANCEMENT_STRENGTH_MESSAGE_OFFSET)
@@ -28,16 +24,6 @@ unsigned long advancement_requirements[QMAJIK_CREATURE_KIND_COUNT];
 #define advancement_agility_message ((char near *)&bestiary_data + ADVANCEMENT_AGILITY_MESSAGE_OFFSET)
 #define advancement_hit_point_message ((char near *)&bestiary_data + ADVANCEMENT_HIT_POINT_MESSAGE_OFFSET)
 #define advancement_constitution_message ((char near *)&bestiary_data + ADVANCEMENT_CONSTITUTION_MESSAGE_OFFSET)
-#else
-char advancement_heading[] = "advancement";
-char advancement_mana_message[] = "you get more mana!";
-char advancement_strength_message[] = "you feel stronger!";
-char advancement_intelligence_message[] = "you feel smarter!";
-char advancement_wisdom_message[] = "you feel wiser!";
-char advancement_agility_message[] = "you feel nimbler!";
-char advancement_hit_point_message[] = "ability";
-char advancement_constitution_message[] = "you feel sturdier";
-#endif
 
 /* Levels the actor up while its experience clears the threshold: the
    class's base requirement doubles for each level already held (each

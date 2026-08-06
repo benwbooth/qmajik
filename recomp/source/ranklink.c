@@ -2,6 +2,7 @@
 #include "gstate.h"
 #include "effects.h"
 #include "legacyio.h"
+#include "statdata.h"
 /* Temperament-gated creature detection and quarry linking recovered from MAJIK.EXE. */
 
 #define shared_actor_state shared_game_state
@@ -12,10 +13,6 @@ extern unsigned char master_variant_table_end;
     ((qmajik_action_definition far *) \
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char rank_link_message[157];
-char rank_link_format[] = "You detect the %s %s";
-#endif
 
 /* Detection sweep visitor: the wary and timid master effects accept
    creatures on opposite sides of their temperament thresholds. A detecting

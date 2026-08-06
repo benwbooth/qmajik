@@ -2,6 +2,7 @@
 #include "gstate.h"
 #include "effects.h"
 #include "legacyio.h"
+#include "statdata.h"
 /* Definition-driven light effect recovered from MAJIK.EXE. */
 
 enum light_effect_rule {
@@ -21,13 +22,7 @@ extern unsigned char master_variant_table_end;
     ((qmajik_action_definition far *) \
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define shared_light_state shared_game_state
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char light_message_buffer[157];
-char light_message_format[] = "you see the light %s";
-#endif
 
 /* Attach paired arrival/departure light effects to the placed item,
    report visible light, spread it at the square, and schedule expiry

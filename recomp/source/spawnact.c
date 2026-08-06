@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "bestdata.h"
 /* Actor population and placement recovered from MAJIK.EXE. */
 
 enum actor_spawn_rule {
@@ -29,14 +30,8 @@ extern char far shared_message_buffer[];
 #define spawn_terrain_definitions \
     (*(qmajik_actor far * far * far *) \
          (&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
 
 #define timed_effect_text_buffer shared_message_buffer
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 static char timed_effect_failed[] = "nothing arrives, WHEW!";
@@ -100,11 +95,7 @@ finished:
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define missing_spawn_terrain_message ((char near *)&bestiary_data + 17381)
-#else
-static char missing_spawn_terrain_message[] = "missing spawn terrain";
-#endif
 
 /* Stock creatures of a kind: a negative request derives the count from
    strength/6 up to the fifty-creature cap and, when the hero is acting,

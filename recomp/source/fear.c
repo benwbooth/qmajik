@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Fear application, resistance, and reduction recovered from MAJIK.EXE. */
 
 typedef qmajik_effect_owner fear_owner;
@@ -15,20 +16,7 @@ enum fear_rule {
     FEAR_FLEE_THRESHOLD = 75
 };
 
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-static char no_fear_message[] = "you are not afraid";
-static char less_fear_message[] = "you are less afraid";
-static char player_subject[] = "you are";
-static char other_subject[] = "it is";
-static char resisted_running_message[] =
-    " really scared, but resist running";
-static char more_afraid_message[] = " more afraid";
-static char courageous_message[] = "you feel courageous";
-static char message_buffer[160];
-#endif
 
 /* Consume the item's amount against the owner's fear records,
    removing exhausted ones, and report whether any fear remains. */
@@ -71,11 +59,11 @@ int resist_fear(fear_actor far *actor, int modifier)
             return 1;
 
         if (shared_game_state.hero == actor)
-            strcpy(message_buffer, player_subject);
+            strcpy(fear_message_buffer, player_subject);
         else
-            strcpy(message_buffer, other_subject);
-        strcat(message_buffer, resisted_running_message);
-        write_message_line(message_buffer);
+            strcpy(fear_message_buffer, other_subject);
+        strcat(fear_message_buffer, resisted_running_message);
+        write_message_line(fear_message_buffer);
         return 1;
     }
     return 0;
@@ -103,11 +91,11 @@ int apply_fear(fear_actor far *actor,
                               shared_game_state.hero->column,
                               actor->row, actor->column) != 0) {
             if (shared_game_state.hero == actor)
-                strcpy(message_buffer, player_subject);
+                strcpy(fear_message_buffer, player_subject);
             else
-                strcpy(message_buffer, other_subject);
-            strcat(message_buffer, more_afraid_message);
-            write_message_line(message_buffer);
+                strcpy(fear_message_buffer, other_subject);
+            strcat(fear_message_buffer, more_afraid_message);
+            write_message_line(fear_message_buffer);
         }
 
         total = count_effect_amount(actor, QMAJIK_EFFECT_FEAR);

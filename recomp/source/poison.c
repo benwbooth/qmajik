@@ -1,14 +1,9 @@
 #include "qapi.h"
 #include "items.h"
+#include "statdata.h"
 /* Item-poisoning action recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-static char poisoned_message[] =
-    "item is now poisoned, spoiled, and unholy ";
-#endif
 
 /* Poison the item outright: attach the poison and record effects, turn
    the treated effect into the poisoned-item status, run the poisoning
@@ -24,6 +19,6 @@ int poison_item(qmajik_item far *owner, qmajik_effect_record far *item)
                                QMAJIK_POISON_ITEM_COMPANION_EFFECT);
     if (item != 0)
         detach_and_free_object_run(owner, item);
-    write_message_line(poisoned_message);
+    write_message_line(poisoned_item_message);
     return 0;
 }

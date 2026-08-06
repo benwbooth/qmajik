@@ -2,11 +2,8 @@
 #include "gstate.h"
 /* Actor-direction fallback search recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_NAV_TRANSLATION_UNIT
 #define update_actor_state(actor)                                     \
     update_actor_rest((struct rest_actor_record far *)(actor))
-#else
-#endif
 
 /* Step ladder: try the wanted direction, then veer 45, 90 and 135
    degrees right and left of it in turn.  An actor boxed in on all

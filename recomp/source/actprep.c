@@ -2,11 +2,8 @@
 #include "gstate.h"
 /* Creature-turn entry recovered from MAJIK.EXE (MAJIK+0x55F9). */
 
-#ifdef QMAJIK_ACTOR_PREP_TRANSLATION_UNIT
 #define initialize_actor_state(actor) \
     update_actor_awareness((struct notice_actor far *)(actor))
-#else
-#endif
 
 /* The creature turn (MAJIK+0x55F9): a banked (asleep) creature only
    re-rolls its noticing check and banks its pace as turn credit;

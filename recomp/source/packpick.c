@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "actors.h"
+#include "menudata.h"
 /* Build and present a filtered carried-inventory menu. */
 
 extern unsigned char item_definition_data;
@@ -42,13 +43,9 @@ skip_object:
                 object = object->next;
         }
     }
-#ifdef QMAJIK_NATIVE_DATA_MENU
     return select_menu_list_record(
         (char near *)&menu_display_data + QMAJIK_IN_PACK_PROMPT_OFFSET,
         QMAJIK_MENU_REQUIRES_SELECTION);
-#else
-    return select_menu_list_record("In pack", QMAJIK_MENU_REQUIRES_SELECTION);
-#endif
 }
 
 #undef pack_definition_groups

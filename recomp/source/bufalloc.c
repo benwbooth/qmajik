@@ -1,13 +1,8 @@
 #include "qapi.h"
 #include "qconst.h"
+#include "parldata.h"
 /* Fixed-width text padding and the shared far-buffer allocator. */
 
-#ifndef QMAJIK_PARLEY_BUFFER_STATE_DEFINED
-void far *shared_far_buffer;
-unsigned int shared_far_buffer_size;
-void far *shared_far_buffer_cursor;
-int shared_far_buffer_ready;
-#endif
 
 
 /* Pad the string with spaces through one complete display line. */

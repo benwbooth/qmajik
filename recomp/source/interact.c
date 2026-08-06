@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "cmbdata.h"
 /* Melee swing at a creature's quarry recovered from MAJIK.EXE. */
 
 enum interaction_rule {
@@ -22,13 +23,8 @@ typedef qmajik_actor interaction_actor;
  */
 
 
-#ifndef interaction_message_buffer
 extern char far shared_message_buffer[];
 #define interaction_message_buffer shared_message_buffer
-#endif
-#ifndef interaction_prefix
-char interaction_prefix[] = "the ";
-#endif
 char interaction_first_suffix[] = " takes a swing at";
 char interaction_current_suffix[] = " you!";
 char interaction_other_prefix[] = " the ";
@@ -68,7 +64,7 @@ int process_target_interaction(interaction_actor far *actor,
             shared_game_state.hero->column,
             actor->row, actor->column) != 0) {
         strcpy(interaction_message_buffer,
-                                  interaction_prefix);
+                                  combat_actor_prefix);
         strcat(interaction_message_buffer,
                                    describe_related_owner(actor));
         strcat(interaction_message_buffer,
@@ -96,7 +92,7 @@ int process_target_interaction(interaction_actor far *actor,
                 shared_game_state.hero->column,
                 actor->row, actor->column) != 0) {
             strcpy(interaction_message_buffer,
-                                      interaction_prefix);
+                                      combat_actor_prefix);
             strcat(interaction_message_buffer,
                                        describe_related_owner(actor));
             strcat(interaction_message_buffer,

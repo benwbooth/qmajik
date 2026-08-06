@@ -1,28 +1,17 @@
 #include "qapi.h"
 #include "actors.h"
+#include "menudata.h"
 /* Move a held item into the pack. Recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define pack_article ((char near *)&menu_display_data + 4750)
 #define pack_no_hands ((char near *)&menu_display_data + 6049)
 #define pack_remove_prefix ((char near *)&menu_display_data + 6097)
 #define pack_remove_suffix ((char near *)&menu_display_data + 6119)
 #define pack_suffix (*(char far * near *)((unsigned char near *)&menu_display_data + 12))
 #define pack_nothing (*(char far * near *)((unsigned char near *)&menu_display_data + 16))
-#else
-static char pack_article[] = "the";
-static char pack_suffix_text[] = " goes in the pack.";
-static char pack_nothing_text[] = "Nothing chosen.";
-static char pack_no_hands[] =
-    "having no hands, you can't put items in a pack!";
-static char pack_remove_prefix[] = "You must take off the";
-static char pack_remove_suffix[] = " first";
-static char far *pack_suffix = pack_suffix_text;
-static char far *pack_nothing = pack_nothing_text;
-#endif
 
 /* P command: move an item held in a hand into the pack. A strapped item
    filling the left-hand and shield-arm slots must be taken off instead;

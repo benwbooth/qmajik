@@ -1,16 +1,8 @@
 #include "qapi.h"
 #include "items.h"
+#include "factdata.h"
 /* The win condition: thirteen gems chained on the touchstone, recovered
  * from MAJIK.EXE. */
-
-qmajik_item_kind far *item_class_kinds[1];
-qmajik_item_kind gem_chain_anchor_kind;
-qmajik_item_kind gem_chain_follower_kind;
-
-
-char gem_victory_message_one[] = "you have collected all the gems!";
-char gem_victory_message_two[] = "you are a winner!!!";
-char gem_victory_message_three[] = "please retire this character";
 
 /*
  * Judge whether the worn item wins the game: the item itself must be
@@ -26,8 +18,8 @@ int check_gem_win_condition(qmajik_actor far *unused_actor,
     register int follower_count;
 
     follower_count = 0;
-    if (item_class_kinds[item->item_class] + item->kind !=
-            &gem_chain_anchor_kind ||
+    if (item_factory_class_tables[item->item_class] + item->kind !=
+            &gem_anchor_kind ||
         item->variant != QMAJIK_GEM_CHAIN_REQUIRED_VARIANT)
         goto invalid_chain;
 
@@ -38,8 +30,8 @@ int check_gem_win_condition(qmajik_actor far *unused_actor,
     goto test_cursor;
 
 scan_cursor:
-    if (item_class_kinds[cursor->item_class] + cursor->kind !=
-            &gem_chain_follower_kind ||
+    if (item_factory_class_tables[cursor->item_class] + cursor->kind !=
+            &gem_follower_kind ||
         cursor->variant != QMAJIK_GEM_CHAIN_REQUIRED_VARIANT)
         goto invalid_chain;
 

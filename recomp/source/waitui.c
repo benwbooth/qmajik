@@ -2,9 +2,6 @@
 #include "qconst.h"
 /* Modal wait loop recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
-#else
-#endif
 
 /*
  * The title wait: clear the screen, play sound effect 13, redraw

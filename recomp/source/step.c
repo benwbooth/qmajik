@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "menudata.h"
 /* One-cell object movement, collision, and terrain handling. */
 
 enum step_rule {
@@ -39,7 +40,6 @@ extern unsigned char item_definition_data;
     (*(qmajik_item_kind far *)(&item_definition_data + STEP_DIGGING_TOOL_OFFSET))
 
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define collapse_focus_message ((char near *)&menu_display_data + 5158)
 #define collapse_seen_message ((char near *)&menu_display_data + 5187)
 #define push_wall_focus_message ((char near *)&menu_display_data + 5216)
@@ -49,17 +49,6 @@ extern unsigned char item_definition_data;
 #define dig_attempt_message ((char near *)&menu_display_data + 5357)
 #define dig_success_message ((char near *)&menu_display_data + 5392)
 #define dig_tired_message ((char near *)&menu_display_data + 5417)
-#else
-char collapse_focus_message[] = "you collapse under the load!";
-char collapse_seen_message[] = "it collapses under the load!";
-char push_wall_focus_message[] = "you push yourself off the wall";
-char push_wall_seen_message[] = "it pushes itself off the wall";
-char dangling_message[STEP_EMPTY_MESSAGE_BYTES];
-char interrupted_message[] = "the spellcast was interrupted";
-char dig_attempt_message[] = "you start digging through the wall";
-char dig_success_message[] = "you dig through the wall";
-char dig_tired_message[] = "digging is a tiring task, don't you think?";
-#endif
 
 /* Try to move a creature one square. In order: overload collapse (load
    above the scaled strength-effect total plus its fixed allowance);

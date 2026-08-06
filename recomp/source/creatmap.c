@@ -17,8 +17,6 @@ extern unsigned char floor_list_table;
 /* The creature-list table at 0x40ACE (catalog section 9). */
 #define middle_slots \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
 
 /* If the square holds no creature, makes the chained-cell creature kind
    (the umbrella unit binds allocate_entity to create_creature), starts it

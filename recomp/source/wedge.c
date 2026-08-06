@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "maprdata.h"
 #include "gstate.h"
 /* Bending corridor digger (segment sweeps that shrink as they go) recovered from MAJIK.EXE. */
 
@@ -9,11 +10,7 @@
 /* The corridor sub-direction table (0x409F0, the head of the mapall
    module's data): the direction each segment sweeps for a given digging
    direction. */
-#ifdef QMAJIK_NATIVE_DATA_MAP
-#define corridor_sweep_directions (*(int near (*)[10])((unsigned char near *)&map_data_base))
-#else
-int corridor_sweep_directions[10] = {0, 2, 3, 6, 1, 5, 9, 4, 7, 8};
-#endif
+#define corridor_sweep_directions (*(int near (*)[10])((unsigned char near *)&map_runtime_data))
 
 
 /* Dig a corridor (MAJIK+0x08BCA; the shims' dig_corridor, the mapall

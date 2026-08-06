@@ -1,14 +1,11 @@
 #include "qapi.h"
+#include "bestdata.h"
 /* Random open-position search recovered from MAJIK.EXE. */
 
 
 /* "fnc1" - the placement search's leftover debug marker (catalog
    section 10, GIVING_UP_TEXT). */
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define findspot_failure_message ((char near *)&bestiary_data + 16866)
-#else
-#define findspot_failure_message "fnc1"
-#endif
 
 /* Finds an open square near *row/*column, or answers 1 immediately when
    the given square accepts.  Throws darts inside a square reach that

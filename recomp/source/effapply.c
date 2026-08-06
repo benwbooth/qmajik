@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
+#include "itemshr.h"
 /* Definition-driven actor effect removal recovered from MAJIK.EXE. */
 
 extern unsigned char floor_list_table;
@@ -12,12 +13,6 @@ extern char far shared_message_buffer[];
     ((qmajik_action_definition far *)(&master_variant_table_end - \
                                       QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 
-#ifndef effect_no_longer
-char effect_no_longer[] = "you are no longer as ";
-#endif
-#ifndef effect_message_buffer
-char effect_message_buffer[536];
-#endif
 
 /* Unwind an applied definition from the creature standing on the
    source's square: countdown definitions (flag 2) pay the amount off
@@ -82,7 +77,7 @@ int apply_actor_effect(qmajik_item far *source,
             if (effect->magnitude == 0)
                 goto remove_effect;
             if (shared_game_state.hero == actor) {
-                strcpy(shared_message_buffer, effect_no_longer);
+                strcpy(shared_message_buffer, no_longer_message);
                 strcat(shared_message_buffer,
                        effect_definitions[definition].gone_text);
                 write_message_line(shared_message_buffer);

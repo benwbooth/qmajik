@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "bestdata.h"
 /* Actor removal and relationship cleanup recovered from MAJIK.EXE. */
 
 /* Contextual name for a canonical leader-bond effect. */
@@ -8,15 +9,8 @@ typedef qmajik_effect_record removal_record;
 /* Head of the creature chain at game state +0x13f (catalog section 11). */
 #define actor_list \
     (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define missing_owner_record ((char near *)&bestiary_data + 17365)
-#else
-static char missing_owner_record[] =
-    "actor owner record missing during removal";
-#endif
 
 /* Releases a creature without a death: remove_actor_from_cell (bound to
    release_name_slots in the umbrella unit) frees its name slots, then

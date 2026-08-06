@@ -22,7 +22,6 @@ int decay_position_record();
 int generate_map_field();
 int halve_target_record();
 int move_selected_object();
-int offset_position();
 int pace_after_effects();
 int prepend_contents_chain QMAJIK_CALL_PARAMS((qmajik_effect_container far *owner, qmajik_link_node far *chain));
 int prepend_effect_chain QMAJIK_CALL_PARAMS((qmajik_effect_container far *owner, qmajik_link_node far *chain));

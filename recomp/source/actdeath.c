@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "bestdata.h"
 /* Actor death, map removal, corpse creation, and reference cleanup. */
 
 enum actor_death_rule {
@@ -22,37 +23,19 @@ enum actor_death_rule {
 
 #define death_shared shared_game_state
 /* These two tables are populated by the recovered game-data initializer. */
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define death_definition_groups (*(qmajik_actor_kind near (*)[1])((unsigned char near *)&bestiary_data + 12612))
 #define death_phrases (*(char far * near (*)[DEATH_PHRASE_COUNT])((unsigned char near *)&bestiary_data + 13714))
-#else
-qmajik_actor_kind death_definition_groups[1];
-char far *death_phrases[DEATH_PHRASE_COUNT];
-#endif
 extern char far shared_message_buffer[];
 #define death_message_buffer shared_message_buffer
 
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-#endif
 /* Fills the prepare_record slots: kind to +0x08, strength to +0x10,
    magnitude to +0x12, tag to +0x0e, handler to +0x0a. */
 
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define dead_player_message ((char near *)&bestiary_data + 17272)
 #define escape_key_message ((char near *)&bestiary_data + 17309)
 #define pet_death_message ((char near *)&bestiary_data + 17327)
 #define death_prefix ((char near *)&bestiary_data + 17356)
 #define missing_record_message ((char near *)&bestiary_data + 17361)
-#else
-static char dead_player_message[] =
-    "you are dead, hit <esc> to exit game";
-static char escape_key_message[] = "press escape key!";
-static char pet_death_message[] = "some way to treat your pets!";
-static char death_prefix[] = "The ";
-static char missing_record_message[] = "km1";
-#endif
 
 /* Kills a creature.  The hero's death loops on escape; a leaderless kill
    pays its experience to the hero; the death of a pet (a creature with a

@@ -1,16 +1,13 @@
 #include "qapi.h"
 #include "actors.h"
+#include "menudata.h"
 /* In-hand item selector recovered from MAJIK.EXE. */
 
 extern unsigned char item_definition_data;
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define hand_prompt ((char near *)&menu_display_data + 5571)
-#else
-static char hand_prompt[] = "In hand: ";
-#endif
 
 /* Offer the items held in the hands, keeping only those whose descriptor
    categories overlap the mask (a zero mask passes everything). With one

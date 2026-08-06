@@ -1,19 +1,13 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "celldata.h"
 /* Map-object placement and random-position search recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_CELL_TRANSLATION_UNIT
 #define add_object_to_cell(row, column, object)                 \
     add_object_chain_to_cell(                                   \
         (row), (column), (struct cell_node far *)(object))
-#else
-#endif
-#ifdef QMAJIK_NATIVE_DATA_CELL
 /* The floor-list table at 0x4_0ACA (catalog 9). */
-#define place_object_table (*(qmajik_item far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
-#else
-qmajik_item far * far *place_object_table;
-#endif
+#define place_object_table QMAJIK_FLOOR_LIST_TABLE(qmajik_item)
 
 /* Put an item down at the given square, or — when none is named —
    at a random in-bounds open-floor square (terrain 2) free of

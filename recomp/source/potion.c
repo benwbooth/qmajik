@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "items.h"
 #include "effects.h"
+#include "itemshr.h"
 /* Definition-driven potion effect adjustment recovered from MAJIK.EXE. */
 
 enum potion_adjustment_rule {
@@ -14,17 +15,7 @@ enum potion_adjustment_rule {
 extern unsigned char master_variant_table_end;
 #define potion_definitions \
     ((qmajik_action_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
-#ifndef potion_message_buffer
-extern char far shared_message_buffer[];
-#define potion_message_buffer shared_message_buffer
-#endif
 
-#ifndef potion_is_text
-static char potion_is_text[] = " is ";
-#endif
-#ifndef potion_the_text
-static char potion_the_text[] = "the";
-#endif
 static char potion_no_effect[] = "nothing happens!";
 static char potion_fades[] = "it glows and fades!";
 
@@ -85,13 +76,13 @@ int apply_potion_effect(qmajik_item far *item,
 
     play_sound_effect(QMAJIK_SOUND_RISING_COMPLEX);
     if (amount != 0) {
-        strcpy(potion_message_buffer, potion_the_text);
-        strcat(potion_message_buffer, format_item_display_name(item));
-        strcat(potion_message_buffer, potion_is_text);
+        strcpy(shared_message_buffer, boost_prefix);
+        strcat(shared_message_buffer, format_item_display_name(item));
+        strcat(shared_message_buffer, apply_observer_suffix);
         strcat(
-            potion_message_buffer,
+            shared_message_buffer,
             potion_definitions[definition].gone_text);
-        write_message_line(potion_message_buffer);
+        write_message_line(shared_message_buffer);
         effect->magnitude += amount;
     } else {
         write_message_line(potion_fades);

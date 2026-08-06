@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "cmbdata.h"
 /* Explosive impact damage and shield-scaled throw recovered from MAJIK.EXE. */
 
 enum impact_rule {
@@ -31,9 +32,6 @@ typedef int impact_mitigation_percent;
 
 /* The hero far pointer at game-state +0x143 (flat 0x406B3). */
 #define impact_hero shared_game_state.hero
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#endif
-extern char far shared_message_buffer[];
 #define impact_message_buffer shared_message_buffer
 
 extern char impact_ears_suffix[];
@@ -42,24 +40,12 @@ extern char impact_nose_suffix[];
 extern char impact_mouth_suffix[];
 extern char impact_orifices_suffix[];
 
-#ifndef QMAJIK_IMPACT_TABLE_DEFINED
-char far *impact_orifice_suffixes[QMAJIK_IMPACT_ORIFICE_COUNT] = {
-    impact_ears_suffix,
-    impact_eyes_suffix,
-    impact_nose_suffix,
-    impact_mouth_suffix,
-    impact_orifices_suffix
-};
-#endif
 
 char impact_ears_suffix[] = "ears";
 char impact_eyes_suffix[] = "eyes";
 char impact_nose_suffix[] = "nose";
 char impact_mouth_suffix[] = "mouth";
 char impact_orifices_suffix[] = "orifices";
-#ifndef impact_subject_prefix
-char impact_subject_prefix[] = "the ";
-#endif
 char impact_initial_message[] = "blood spurts from ";
 char impact_player_message[] = "KA-BLAM!!";
 char impact_player_suffix[] = "your ";
@@ -115,7 +101,7 @@ int apply_actor_impact(qmajik_actor far *actor,
         write_message_line(impact_player_message);
         strcat(impact_message_buffer, impact_player_suffix);
     } else {
-        strcat(impact_message_buffer, impact_subject_prefix);
+        strcat(impact_message_buffer, combat_actor_prefix);
         strcat(impact_message_buffer,
                            describe_related_owner(actor));
         strcat(impact_message_buffer, impact_subject_suffix);

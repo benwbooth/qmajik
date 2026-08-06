@@ -17,7 +17,7 @@ QMAJIK_ATTACH_EFFECT_RETURN attach_item_effect();
 int attack_speed_tier();
 int cell_accepts_object();
 int cell_transmits_sight QMAJIK_CALL_PARAMS((int row, int column));
-int check_gem_win_condition();
+int check_gem_win_condition(qmajik_actor far *unused_actor, qmajik_item far *item);
 int choose_random_action(qmajik_actor far *actor, qmajik_pool_record far *unused_effect);
 int clear_screen_entries();
 int clear_screen_rows QMAJIK_CALL_PARAMS((int rows));
@@ -79,33 +79,8 @@ int show_cursed_item_message(int unused_context, int unused_code);
 int show_wall_collision_message(qmajik_actor far *unused_actor, long unused_movement_mode);
 int start_item_flight QMAJIK_CALL_PARAMS((qmajik_actor far *actor, qmajik_item far *item, register int target_row, register int target_column));
 int stow_held_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strlen QMAJIK_CALL_PARAMS((char far *text));
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-unsigned int strlen(const char far *text);
-#endif
-#endif
+#include "legstr.h"
+#include "leglen.h"
 int take_off_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int throw_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int total_actor_effect();
@@ -130,7 +105,6 @@ void draw_inventory_item();
 void far * finish_item_notifications();
 void finish_menu_list();
 void finish_selection_page();
-void free_object_run();
 int inventory_items_match();
 int moveto();
 void notify_item();

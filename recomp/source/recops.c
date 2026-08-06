@@ -12,14 +12,9 @@ typedef qmajik_actor positioned_record;
 QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
     positioned_record far *from, positioned_record far *to)
 {
-#ifdef __clang__
-    return direction_from_delta(
+    QMAJIK_RETURN_RECORD_DELTA(direction_from_delta(
         (unsigned)to->row - (unsigned)from->row,
-        (unsigned)to->column - (unsigned)from->column);
-#else
-    direction_from_delta((unsigned)to->row - (unsigned)from->row,
-                         (unsigned)to->column - (unsigned)from->column);
-#endif
+        (unsigned)to->column - (unsigned)from->column));
 }
 #endif
 

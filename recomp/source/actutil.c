@@ -1,5 +1,9 @@
 #include "qapi.h"
 #include "gstate.h"
+#if !defined(QMAJIK_SEGMENT) || \
+    QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
+#include "statdata.h"
+#endif
 /* Small action and selection routines recovered from MAJIK.EXE. */
 
 
@@ -85,9 +89,6 @@ int choose_random_action(qmajik_actor far *actor,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char feel_protected_message[] = "you feel protected";
-#endif
 
 enum protection_temperament_rule {
     PROTECTION_WARY_MINIMUM = 6,

@@ -4,6 +4,23 @@
 /* Floor-item pickup command. Recovered from MAJIK.EXE. */
 /* P pick-up action recovered from MAJIK.EXE. */
 
+enum pickup_message_offset {
+    PICKUP_ARTICLE_OFFSET = 617,
+    PICKUP_NO_HANDS_MESSAGE_OFFSET = 2191,
+    PICKUP_FLYING_MESSAGE_OFFSET = 2220,
+    PICKUP_LEVITATED_MESSAGE_OFFSET = 2257,
+    PICKUP_GROPE_MESSAGE_OFFSET = 2296,
+    PICKUP_NOTHING_HERE_MESSAGE_OFFSET = 2326,
+    PICKUP_PROMPT_OFFSET = 2351,
+    PICKUP_NOTHING_MESSAGE_OFFSET = 2365,
+    PICKUP_TOO_BIG_MESSAGE_OFFSET = 2380,
+    PICKUP_OUT_OF_CONTAINER_MESSAGE_OFFSET = 2394,
+    PICKUP_TWO_HANDS_SUFFIX_OFFSET = 2423,
+    PICKUP_PACK_PREFIX_OFFSET = 2443,
+    PICKUP_PACK_SUFFIX_OFFSET = 2455,
+    PICKUP_PREFIX_OFFSET = 2469
+};
+
 enum pickup_rule {
     PICKUP_HIDDEN_SEARCH_ROLL_FACES = 20,
     PICKUP_HIDDEN_SEARCH_FAILURE_LIMIT = 16,
@@ -33,38 +50,23 @@ extern unsigned char far menu_display_data;
 #define object_selection_state (*(int far *)(&menu_display_data + 24))
 
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define pickup_no_hands ((char near *)&command_message_data + 2191)
-#define pickup_flying ((char near *)&command_message_data + 2220)
-#define pickup_levitated ((char near *)&command_message_data + 2257)
-#define pickup_grope ((char near *)&command_message_data + 2296)
-#define pickup_nothing_here ((char near *)&command_message_data + 2326)
-#define pickup_prompt ((char near *)&command_message_data + 2351)
-#define pickup_nothing ((char near *)&command_message_data + 2365)
-#define pickup_too_big ((char near *)&command_message_data + 2380)
-#define pickup_out_of_container ((char near *)&command_message_data + 2394)
-#define pickup_article ((char near *)&command_message_data + 617)
-#define pickup_two_hands ((char near *)&command_message_data + 2423)
-#define pickup_pack_prefix ((char near *)&command_message_data + 2443)
-#define pickup_pack_suffix ((char near *)&command_message_data + 2455)
-#define pickup_prefix ((char near *)&command_message_data + 2469)
-#else
-static char pickup_no_hands[] = "can't pick up without hands!";
-static char pickup_flying[] = "can't touch the ground while flying!";
-static char pickup_levitated[] =
-    "can't touch the ground while levitated";
-static char pickup_grope[] = "you grope around on the floor";
-static char pickup_nothing_here[] = "nothing to pick up here!";
-static char pickup_prompt[] = "Pick up what?";
-static char pickup_nothing[] = "nothing picked";
-static char pickup_too_big[] = "It's too big!";
-static char pickup_out_of_container[] = "taking item out of container";
-static char pickup_article[] = "the";
-static char pickup_two_hands[] = " requires two hands";
-static char pickup_pack_prefix[] = "you put the";
-static char pickup_pack_suffix[] = " in your pack";
-static char pickup_prefix[] = "you pick up a";
-#endif
+#define pickup_no_hands QMAJIK_COMMAND_TEXT(PICKUP_NO_HANDS_MESSAGE_OFFSET)
+#define pickup_flying QMAJIK_COMMAND_TEXT(PICKUP_FLYING_MESSAGE_OFFSET)
+#define pickup_levitated \
+    QMAJIK_COMMAND_TEXT(PICKUP_LEVITATED_MESSAGE_OFFSET)
+#define pickup_grope QMAJIK_COMMAND_TEXT(PICKUP_GROPE_MESSAGE_OFFSET)
+#define pickup_nothing_here \
+    QMAJIK_COMMAND_TEXT(PICKUP_NOTHING_HERE_MESSAGE_OFFSET)
+#define pickup_prompt QMAJIK_COMMAND_TEXT(PICKUP_PROMPT_OFFSET)
+#define pickup_nothing QMAJIK_COMMAND_TEXT(PICKUP_NOTHING_MESSAGE_OFFSET)
+#define pickup_too_big QMAJIK_COMMAND_TEXT(PICKUP_TOO_BIG_MESSAGE_OFFSET)
+#define pickup_out_of_container \
+    QMAJIK_COMMAND_TEXT(PICKUP_OUT_OF_CONTAINER_MESSAGE_OFFSET)
+#define pickup_article QMAJIK_COMMAND_TEXT(PICKUP_ARTICLE_OFFSET)
+#define pickup_two_hands QMAJIK_COMMAND_TEXT(PICKUP_TWO_HANDS_SUFFIX_OFFSET)
+#define pickup_pack_prefix QMAJIK_COMMAND_TEXT(PICKUP_PACK_PREFIX_OFFSET)
+#define pickup_pack_suffix QMAJIK_COMMAND_TEXT(PICKUP_PACK_SUFFIX_OFFSET)
+#define pickup_prefix QMAJIK_COMMAND_TEXT(PICKUP_PREFIX_OFFSET)
 
 /* The 'p' command: pick something up off the actor's own square.
    Wants hands, ground contact, and a 4-in-20 fumble roll when the

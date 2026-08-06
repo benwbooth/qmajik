@@ -1,15 +1,12 @@
 #include "qapi.h"
 #include "effects.h"
 #include "items.h"
+#include "factdata.h"
 /* Starting spell-library construction recovered from MAJIK.EXE. */
 
 /* Master-variant entry used to fill each spell effect's strength and
    handler.  Only the named fields are read by this module. */
 typedef unsigned long spell_record_address;
-
-extern qmajik_action_definition far generation_definitions[];
-extern int divine_spells[];
-extern int arcane_spells[];
 
 /* Build nine chained spellbook items.  One title record labels the chain;
    each requested level then receives randomly selected divine and/or arcane
@@ -68,7 +65,7 @@ qmajik_item far *manufacture_spell_library(unsigned int traditions,
     for (level = 0; level < requested_levels; ++level) {
         if ((traditions & QMAJIK_SPELLBOOK_DIVINE) != 0) {
             spell_index = 0;
-            while ((unsigned int)generation_definitions[
+            while ((unsigned int)spell_action_definitions[
                        divine_spells[spell_index]].definition_parameters[
                            QMAJIK_ACTION_BOOK_DEPTH_PARAMETER_INDEX] !=
                    (unsigned int)level + 1)
@@ -81,10 +78,10 @@ add_divine_spell:
                     record = make_record(
                         divine_spells[spell_index] |
                             QMAJIK_MASTER_VARIANT_MARK,
-                        generation_definitions[
+                        spell_action_definitions[
                             divine_spells[spell_index]].strength,
                         requested_levels, QMAJIK_TAG_SPELL_LIBRARY,
-                        generation_definitions[
+                        spell_action_definitions[
                             divine_spells[spell_index]].handler);
                     attach_generation_record(
                         (qmajik_effect_record far * far *)&item->effects,
@@ -95,7 +92,7 @@ add_divine_spell:
                         QMAJIK_MASTER_VARIANT_LIST_END)
                     goto divine_done;
 check_divine_spell:
-            if ((unsigned int)generation_definitions[
+            if ((unsigned int)spell_action_definitions[
                     divine_spells[spell_index]].definition_parameters[
                         QMAJIK_ACTION_BOOK_DEPTH_PARAMETER_INDEX] ==
                 (unsigned int)level + 1)
@@ -106,7 +103,7 @@ divine_done:
 
         if ((traditions & QMAJIK_SPELLBOOK_ARCANE) != 0) {
             spell_index = 0;
-            while ((unsigned int)generation_definitions[
+            while ((unsigned int)spell_action_definitions[
                        arcane_spells[spell_index]].definition_parameters[
                            QMAJIK_ACTION_BOOK_DEPTH_PARAMETER_INDEX] !=
                    (unsigned int)level + 1)
@@ -119,10 +116,10 @@ add_arcane_spell:
                     record = make_record(
                         arcane_spells[spell_index] |
                             QMAJIK_MASTER_VARIANT_MARK,
-                        generation_definitions[
+                        spell_action_definitions[
                             arcane_spells[spell_index]].strength,
                         requested_levels, QMAJIK_TAG_SPELL_LIBRARY,
-                        generation_definitions[
+                        spell_action_definitions[
                             arcane_spells[spell_index]].handler);
                     attach_generation_record(
                         (qmajik_effect_record far * far *)&item->effects,
@@ -133,7 +130,7 @@ add_arcane_spell:
                         QMAJIK_MASTER_VARIANT_LIST_END)
                     goto arcane_done;
 check_arcane_spell:
-            if ((unsigned int)generation_definitions[
+            if ((unsigned int)spell_action_definitions[
                     arcane_spells[spell_index]].definition_parameters[
                         QMAJIK_ACTION_BOOK_DEPTH_PARAMETER_INDEX] ==
                 (unsigned int)level + 1)

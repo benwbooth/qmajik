@@ -15,22 +15,13 @@
  */
 
 #include "qconst.h"
-
-typedef struct master_variant_catalog_entry {
-    unsigned char entry_header[5];
-    char far *name;
-    unsigned char handlers_and_flags[18];
-    char far *secondary_text;
-    unsigned char entry_tail[2];
-} master_variant_catalog_entry;
-
-extern unsigned char master_variant_table_end;
+#include "typedata.h"
 
 #define CATALOG_TAIL_POINTER(offset) \
     ((char far *)(&master_variant_table_end + \
                   ((offset) - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET)))
 
-master_variant_catalog_entry \
+master_variant_catalog_entry near \
     master_variant_table[QMAJIK_MASTER_VARIANT_COUNT] = {
     {{0x01, 0x01, 0x01, 0x01, 0x00},
       CATALOG_TAIL_POINTER(0x19e5),
@@ -685,7 +676,7 @@ master_variant_catalog_entry \
  * relative and code pointers name the recovered handler functions.
  */
 
-unsigned char master_variant_table_end =
+unsigned char near master_variant_table_end =
     QMAJIK_MASTER_VARIANT_TRAILING_BYTE;
 typedef struct recovered_type_catalog {
     unsigned char catalog_bytes_0000[37];

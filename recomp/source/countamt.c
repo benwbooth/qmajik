@@ -2,9 +2,6 @@
 #include "actors.h"
 /* Kind-matched effect total over creature and equipment recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-#else
-#endif
 
 /* Sum the magnitudes of every kind-matched effect on the creature itself
    and on everything chained in its sixteen equipment slots, capped at 100.

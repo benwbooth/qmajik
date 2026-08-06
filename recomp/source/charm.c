@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Random charm escape recovered from MAJIK.EXE. */
 
 enum charm_escape_rule {
@@ -7,9 +8,6 @@ enum charm_escape_rule {
     CHARM_ESCAPE_ROLL_UNDER = 2
 };
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-static char charmed_text[] = "you are still charmed";
-#endif
 
 /* One-in-ten chance the charmed actor breaks free for a step: it walks
    one square in a random direction (5 is the no-move code and is

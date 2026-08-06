@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "legacyio.h"
+#include "statdata.h"
 /* Sensitivity-effect creation recovered from MAJIK.EXE. */
 
 /* Contextual name for the canonical effect supplying sensitivity. */
@@ -15,10 +16,6 @@ typedef qmajik_effect_record sensitivity_source;
     (*(qmajik_game_state_record far *)QMAJIK_GAME_DATA_BASE)
 extern unsigned char master_variant_table[];
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-static char message_buffer[1092] = {0};
-static char sensitive_format[] = "you are sensitive to %s";
-#endif
 
 enum sensitivity_definition_layout {
     SENSITIVITY_EFFECT_KIND_OFFSET = 21,
@@ -45,11 +42,11 @@ int create_sensitivity(void far *actor, sensitivity_source far *item)
                         QMAJIK_EFFECT_EXPIRY_CALLBACK, 0);
     if (current_actor_record.hero == actor) {
         sprintf(
-            message_buffer, sensitive_format,
+            sensitivity_message_buffer, sensitive_format,
             *(char far * far *)(master_variant_table +
                                 type * QMAJIK_ITEM_VARIANT_BYTES +
                                 SENSITIVITY_MESSAGE_OFFSET));
-        write_message_line(message_buffer);
+        write_message_line(sensitivity_message_buffer);
     }
     return 1;
 }

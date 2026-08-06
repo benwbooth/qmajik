@@ -1,6 +1,5 @@
 /* Original viewport, help, and player-input translation unit. */
 
-#define QMAJIK_VIEW_TRANSLATION_UNIT
 #include "panclamp.c"
 #undef map_row
 #undef map_cell

@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Actor fleeing update recovered from MAJIK.EXE. */
 
 enum flee_update_rule {
@@ -7,18 +8,7 @@ enum flee_update_rule {
     FLEE_RECOVERY_THRESHOLD = 4,
     FLEE_SCROLL_MODE = 4
 };
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char flee_message_buffer[160];
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-static char regained_control_message[] =
-    "you are more in control of your feet";
-static char actor_prefix[] = "the ";
-static char actor_regained_control_suffix[] =
-    " has regained control over it's feet";
-static char still_running_message[] = "you are still running away";
-#endif
 
 /* Run the actor one step along its flee direction; four times in ten it
    regains control (the action is removed and reported when visible),

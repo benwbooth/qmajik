@@ -3,14 +3,13 @@
 #include "qconst.h"
 #include "gstate.h"
 #include "legacyio.h"
+#include "gfxdata.h"
 /* Original actor-navigation translation unit, recovered from
    MAJIK.EXE: umbrella that #includes the rest/jump/track/retreat
    fragments, then the parley/wound/steal/follow/wear/flight half, in
    the executable's exact emission order.  Fragment include order and
    the data definitions in navdata.c are load-bearing. */
 
-#define QMAJIK_NAVIGATION_SHARED_DATA 1
-#define QMAJIK_NAV_TRANSLATION_UNIT
 
 
 
@@ -64,13 +63,11 @@
 
 extern unsigned char floor_list_table;
 extern unsigned char item_definition_data;
-extern unsigned char video_class;
 extern unsigned char master_variant_table_end;
 extern char near shared_message_buffer[];
 
 /* Common declarations whose callers use different recovered structure tags. */
 
-#define QMAJIK_NAVIGATION_TRANSLATION_UNIT 1
 #include "recdelta.c"
 #include "talkcmd.c"
 #include "navdata.c"

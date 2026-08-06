@@ -19,12 +19,9 @@ extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define action_callbacks \
     ((action_callback far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
-#ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
 #define finish_action_chain(owner, chain_head)                          \
     detach_and_free_object_run((qmajik_pool_record far *)(owner),       \
                                (qmajik_effect_record far *)(chain_head))
-#else
-#endif
 
 /* Runs the tag-0x3ee (leaving) handler of every record in a departing
    chain -- the counterpart of the tag 0x3f0 an arrival runs -- then

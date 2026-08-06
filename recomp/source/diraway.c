@@ -1,11 +1,8 @@
 #include "qapi.h"
 #include "actors.h"
+#include "gstate.h"
 /* Choose a walkable direction away from a target (MAJIK+0x4BE1). */
 
-#ifndef QMAJIK_DIRECTION_TRANSLATION_UNIT
-extern int direction_columns[QMAJIK_DIRECTION_TABLE_ENTRIES];
-extern int direction_rows[QMAJIK_DIRECTION_TABLE_ENTRIES];
-#endif
 
 /* Picks the direction pointing from the target toward the actor (that
    is, directly away from the target). While the square one step that
@@ -25,8 +22,9 @@ int choose_direction_away(qmajik_actor far *actor,
     column_delta = actor->column - target->column;
     direction = direction_from_delta(row_delta, column_delta);
     attempts = 0;
-    while (cell_accepts_object(actor->row + direction_rows[direction],
-                               actor->column + direction_columns[direction]) == 0
+    while (cell_accepts_object(
+               actor->row + shared_game_state.row_steps[direction],
+               actor->column + shared_game_state.column_steps[direction]) == 0
            && attempts < QMAJIK_DIRECTION_RETRY_LIMIT) {
         while ((direction = (rand() % QMAJIK_DIRECTION_ROLL_FACES) *
                              QMAJIK_DIRECTION_ROLL_MULTIPLIER +

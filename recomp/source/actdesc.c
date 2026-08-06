@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "bestdata.h"
 /* Actor/object description construction recovered from MAJIK.EXE. */
 
 enum actor_description_rule {
@@ -36,7 +37,6 @@ extern unsigned char item_definition_data;
     ((char far * far *)(&item_definition_data + 16944U))
 #define description_buffer ((char far *)(&item_definition_data + 17120U))
 
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define name_entries (*(struct name_entry near (*)[1])((unsigned char near *)&bestiary_data))
 #define category_indices (*(qmajik_actor_kind near (*)[1])((unsigned char near *)&bestiary_data + 12612))
 #define related_choices (*(void far * near (*)[ACTOR_DESC_CHOICE_COUNT])((unsigned char near *)&bestiary_data + 13590))
@@ -45,17 +45,6 @@ extern unsigned char item_definition_data;
 #define related_prefix_text ((char near *)&bestiary_data + 13889)
 #define related_separator_text ((char near *)&bestiary_data + 15186)
 #define secondary_actor_text ((char near *)&bestiary_data + 16855)
-#else
-struct name_entry name_entries[1] = {{0, 0}};
-qmajik_actor_kind category_indices[1];
-void far *related_choices[ACTOR_DESC_CHOICE_COUNT];
-
-char related_alert_text[] = "you see through the illusion!";
-char related_fallback_text[] = "townsperson";
-char related_prefix_text[] = "";
-char related_separator_text[] = " ";
-char secondary_actor_text[] = ", ";
-#endif
 
 /* Picks the phrase appended after the creature's name: a random one of
    the nine choices while it is disguised (effect kind 0x43d), otherwise

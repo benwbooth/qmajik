@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "deities.h"
+#include "goddata.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x3AD5A (42D8:00DA).
  *
@@ -107,22 +108,13 @@ extern char far *map_actor_heads;
 /* The game clock (turn counter) at DGROUP+0x11e (flat 0x4_068E). */
 #define game_clock (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GAME_CLOCK_OFFSET))
 /* spawn.c supplies this alias in the historical aggregate. */
-#ifndef dungeon_level
-#define dungeon_level shared_game_state.dungeon_level
-#endif
 
 extern char far shared_message_buffer[];
 #define event_output_buffer shared_message_buffer
 
-#ifndef QMAJIK_DEITY_DATA_OWNER
-extern struct timed_event timed_events[DEITY_COUNT];
-extern char far *event_damage_names[DEITY_MOOD_COUNT];
-extern int active_timed_event;
-#else
 #define timed_events ((struct timed_event near *)shared_deity_events)
 #define event_damage_names shared_deity_moods
 #define active_timed_event shared_deity_selection
-#endif
 
 /* One turn of the deity/world tick; see the header comment.  index
    doubles as the controlling deity's favor after the decay loop and
@@ -281,7 +273,8 @@ int deity_favor_tick(void)
                 QMAJIK_RANDOM_CREATURE_CHOICE,
                 QMAJIK_RANDOM_CREATURE_CHOICE,
                 QMAJIK_RANDOM_CREATURE_CHOICE,
-                dungeon_level / DEITY_CREATURE_LEVEL_DIVISOR +
+                shared_game_state.dungeon_level /
+                    DEITY_CREATURE_LEVEL_DIVISOR +
                     DEITY_CREATURE_LEVEL_BASE);
             if (new_actor != 0) {
                 QMAJIK_BYTE_AT(new_actor, DEITY_ACTOR_MODES_OFFSET) &= QMAJIK_CLEAR_BYTE_BIT_0_MASK;
@@ -312,7 +305,8 @@ int deity_favor_tick(void)
 
     active_timed_event = random_below(DEITY_COUNT) - 1;
     /* Past level two, top the creature list back up toward thirty. */
-    if (dungeon_level > DEITY_REPOPULATION_LEVEL_OVER) {
+    if (shared_game_state.dungeon_level >
+            DEITY_REPOPULATION_LEVEL_OVER) {
         new_actor = creatures;
         index = 0;
         while (new_actor != 0) {
@@ -326,7 +320,8 @@ int deity_favor_tick(void)
                     QMAJIK_RANDOM_CREATURE_CHOICE,
                     QMAJIK_RANDOM_CREATURE_CHOICE,
                     QMAJIK_RANDOM_CREATURE_CHOICE,
-                    dungeon_level / DEITY_CREATURE_LEVEL_DIVISOR +
+                    shared_game_state.dungeon_level /
+                        DEITY_CREATURE_LEVEL_DIVISOR +
                         DEITY_CREATURE_LEVEL_BASE);
                 if (new_actor != 0) {
                     QMAJIK_BYTE_AT(new_actor, DEITY_ACTOR_STATE_FLAGS_OFFSET) |=

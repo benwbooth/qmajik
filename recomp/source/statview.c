@@ -1,6 +1,7 @@
 #define QMAJIK_TURBO_CALL_HEADER "stvcall.h"
 #include "qapi.h"
 #include "statusui.h"
+#include "viewdata.h"
 /* Creature status panels, descriptions, and related commands (C38740). */
 
 
@@ -22,8 +23,6 @@ int refresh_creature_panel(void far *context)
  * intentional workspace reuse visible instead of manufacturing duplicate
  * per-helper state.
  */
-#define QMAJIK_STATUS_VIEW_DATA_OWNER 1
-
 /*
  * The original segment begins with one zero word that no recovered code
  * references; MAJIK.EXE keeps it at offset 0 ahead of the name table.
@@ -130,21 +129,21 @@ char rumor_buffer[90] = {0};
 
 /* Panel captions and formats (the FORMATS_BLOCK copies at 0x5_26A0,
    catalog 12); "EPS" prints the experience dword. */
-static char royal_city_text[] = "Royal City";
-static char city_sewers_text[] = "City Sewers";
-static char dungeon_level_format[] = "DunLev %d";
+char royal_city_text[] = "Royal City";
+char city_sewers_text[] = "City Sewers";
+char dungeon_level_format[] = "DunLev %d";
 
-static char hit_points_format[] = "HPS:%d";
-static char energy_points_format[] = "EPS:%lu";
-static char level_format[] = "LEV:%d";
-static char armor_format[] = "AC:%d";
-static char mana_format[] = "MANA:%d";
-static char time_format[] = "TIME:%u";
-static char no_rumors_text[] = "no rumors today";
-static char rumors_file_name[] = "rumors.h";
-static char read_mode[] = "r";
-static char unintelligible_text[] = "it is unintelligable";
-static char decoded_rumor_text[] = "you decode it, it says:";
+char hit_points_format[] = "HPS:%d";
+char energy_points_format[] = "EPS:%lu";
+char level_format[] = "LEV:%d";
+char armor_format[] = "AC:%d";
+char mana_format[] = "MANA:%d";
+char time_format[] = "TIME:%u";
+char no_rumors_text[] = "no rumors today";
+char rumors_file_name[] = "rumors.h";
+char read_mode[] = "r";
+char unintelligible_text[] = "it is unintelligable";
+char decoded_rumor_text[] = "you decode it, it says:";
 
 char status_name_strength[] = "strength";
 char status_name_dexterity[] = "dexterity";
@@ -173,8 +172,8 @@ char status_condition_label[] = "CONDITION: ";
 char status_wrapped_format[] = "%s,";
 char status_hungry[] = "hungry";
 
-static char status_action_no_monster[] = "can't see a monster there!";
-static char status_action_no_knowledge[] =
+char status_action_no_monster[] = "can't see a monster there!";
+char status_action_no_knowledge[] =
     "you don't have the Knowledge yet!";
 
 char newgame_first_line[] = "QUICK MAJIK";
@@ -189,24 +188,24 @@ char panel_line_four[] = "see readme.doc for details on how to";
 char panel_line_five[] = "order the advanced player version";
 char panel_line_six[] = "any key to exit";
 
-static char get_no_hands[] = "monster has no hands or is crippled";
-static char get_nothing_in_pack[] = "nothing in pack";
-static char get_while_flying[] =
+char get_no_hands[] = "monster has no hands or is crippled";
+char get_nothing_in_pack[] = "nothing in pack";
+char get_while_flying[] =
     "too hard to rummage in pack while flying ";
-static char get_prompt[] = "Get what from pack?";
-static char get_amount_prompt[] = "How many? [0 - %d] ";
-static char get_nothing_taken[] = "nothing taken";
-static char get_error_one[] = "gt1";
-static char get_error_two[] = "gt2";
-static char get_article[] = "the";
-static char get_two_hands[] = " requires two hands.";
-static char get_remove_prefix[] = "You will have to remove the";
-static char get_remove_suffix[] = " first";
-static char get_error_three[] = "gt3";
-static char get_which_hand[] = "Put in which hand? ";
-static char get_aborted[] = "aborted";
-static char get_taken_suffix[] = " is taken from the pack.";
-static char get_nothing_removed[] = "nothing removed";
+char get_prompt[] = "Get what from pack?";
+char get_amount_prompt[] = "How many? [0 - %d] ";
+char get_nothing_taken[] = "nothing taken";
+char get_error_one[] = "gt1";
+char get_error_two[] = "gt2";
+char get_article[] = "the";
+char get_two_hands[] = " requires two hands.";
+char get_remove_prefix[] = "You will have to remove the";
+char get_remove_suffix[] = " first";
+char get_error_three[] = "gt3";
+char get_which_hand[] = "Put in which hand? ";
+char get_aborted[] = "aborted";
+char get_taken_suffix[] = " is taken from the pack.";
+char get_nothing_removed[] = "nothing removed";
 
 #define shared_panel_record dungeon_level_panel_state
 #define display_constants_record dungeon_level_display_constants
@@ -224,9 +223,7 @@ static char get_nothing_removed[] = "nothing removed";
 #include "status.c"
 #undef status_record
 
-#define QMAJIK_STATUS_VIEW_TRANSLATION_UNIT
 #include "monstat.c"
-#undef QMAJIK_STATUS_VIEW_TRANSLATION_UNIT
 #include "newgame.c"
 #include "sixpanel.c"
 #include "getpack.c"

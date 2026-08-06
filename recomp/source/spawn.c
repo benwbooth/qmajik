@@ -8,7 +8,8 @@
     (*(qmajik_event_record far **)(QMAJIK_GAME_DATA_BASE + \
                                    QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 /* The dungeon level at DGROUP+0x120 (flat 0x4_0690). */
-#define dungeon_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
+#define spawn_dungeon_level \
+    (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
 /* Make sure the level's periodic kind-0x9b event is on the event
    queue, creating it with a period of 700 minus three per level when
@@ -24,12 +25,14 @@ int ensure_level_events(void)
             return 0;
         node = node->next;
     }
-    create_event_record(700 - dungeon_level * 3,
+    create_event_record(700 - spawn_dungeon_level * 3,
                         (void far *)0, (void far *)0, (void far *)0,
-                        700 - dungeon_level * 3, QMAJIK_EVENT_LEVEL_PERIODIC, 0);
-    if (dungeon_level > 50)
-        create_event_record(320 - dungeon_level * 3,
+                        700 - spawn_dungeon_level * 3,
+                        QMAJIK_EVENT_LEVEL_PERIODIC, 0);
+    if (spawn_dungeon_level > 50)
+        create_event_record(320 - spawn_dungeon_level * 3,
                             (void far *)0, (void far *)0, (void far *)0,
-                            320 - dungeon_level * 3, QMAJIK_EVENT_LEVEL_DEEP, 0);
+                            320 - spawn_dungeon_level * 3,
+                            QMAJIK_EVENT_LEVEL_DEEP, 0);
     return 0;
 }

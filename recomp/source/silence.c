@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Cell-applied silence effect recovered from MAJIK.EXE. */
 
 struct record_slot {
@@ -18,10 +19,6 @@ extern unsigned char floor_list_table;
 #define shared_record_tables \
     (*(struct shared_record_tables far *)(&floor_list_table - 10U))
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char silenced_message[] = "you are silenced!";
-char muffled_spell_message[] = "the spellcast is muffled!";
-#endif
 
 /* Silence the square: unless it already carries a silencing-field record,
    drop one holding the strength; a hero standing there is told,

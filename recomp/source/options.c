@@ -3,24 +3,19 @@
 /* Game-options command. Recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
-extern unsigned char command_message_data;
+enum option_data_offset {
+    OPTION_DEFAULT_SPELLCAST_OFFSET = 0
+};
 /* The option word at the head of the cast-command block (command_message_data,
    flat 0x4BA10). */
-#define default_spellcast_option (*(int far *)&command_message_data)
+#define default_spellcast_option \
+    QMAJIK_COMMAND_WORD(OPTION_DEFAULT_SPELLCAST_OFFSET)
 
-#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern unsigned int near option_flash_rate;
 extern int near option_dwell_rate;
 extern int near option_scroll_early;
 extern int near option_sound_enabled;
 extern int near option_pictures_enabled;
-#else
-unsigned int option_flash_rate = 2000;
-int option_dwell_rate = 2000;
-int option_scroll_early;
-int option_sound_enabled = 1;
-int option_pictures_enabled = 1;
-#endif
 
 static char option_message_prompt[] =
     "toggle message screen type? (y/n)";

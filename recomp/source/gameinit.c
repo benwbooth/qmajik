@@ -106,11 +106,7 @@ extern unsigned char video_class;
    head; brings up graphics and the title; then builds level 75 and
    spins the game loop -- events due this tick, the phase turns, the
    calendar. */
-#ifdef __clang__
-int main(void)
-#else
-void main(void)
-#endif
+QMAJIK_MAIN_RETURN main(void)
 {
     int update_result;
     register int row;
@@ -284,8 +280,6 @@ unsigned char view_and_list_data_prefix[2] = {'e', '1'};
 
 struct list_record;
 
-#define QMAJIK_CANONICAL_EVENT_DECLS 1
-
 #include "viewall.c"
 #include "listhead.c"
 #include "varfind.c"
@@ -308,7 +302,6 @@ struct list_record;
 
 unsigned char event_chain_data_prefix[2] = {0, 0};
 
-#define QMAJIK_CHAIN_TRANSLATION_UNIT
 #include "eventrm.c"
 #undef QMAJIK_PART
 #include "ptrmask.c"

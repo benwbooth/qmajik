@@ -2,17 +2,9 @@
 #include "qconst.h"
 /* Random PC-speaker noise effect recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 #define NOISE_RANDOM() ((unsigned)rand())
-#else
-#define NOISE_RANDOM() rand()
-#endif
-#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern unsigned int near machine_pace;
 #define tick_divisor machine_pace
-#else
-unsigned tick_divisor;
-#endif
 
 /*
  * Random speaker noise: duration/divisor samples drawn uniformly from

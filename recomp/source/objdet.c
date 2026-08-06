@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "celldata.h"
 /* Square floor-list item detachment recovered from MAJIK.EXE. */
 
 typedef qmajik_item object_node;
@@ -29,12 +30,8 @@ extern unsigned char item_definition_data;
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define object_grid \
     (*(struct object_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
-#ifdef QMAJIK_NATIVE_DATA_CELL
 /* The floor-list table at 0x4_0ACA (catalog 9). */
-#define object_groups (*(object_node far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
-#else
-object_node far * far *object_groups;
-#endif
+#define object_groups QMAJIK_FLOOR_LIST_TABLE(object_node)
 #define object_categories \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 

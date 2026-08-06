@@ -37,9 +37,6 @@ char craft_no_owner_message[] = "no pages in spellbook!";
 char craft_owner_prompt[] = "Which page?";
 char craft_item_prompt[] = "which spell?";
 char craft_destroyed_message[] = "the gem explodes into fine shards!";
-#ifndef craft_message_buffer
-char craft_message_buffer[1] = {0};
-#endif
 char craft_message_prefix[] = "adding";
 char craft_message_suffix[] = " to gem";
 char craft_bad_kind_message[] = "cannot weave this spell!";

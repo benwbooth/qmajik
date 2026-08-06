@@ -2,6 +2,7 @@
 #include "items.h"
 #include "gstate.h"
 #include "menus.h"
+#include "menudata.h"
 /* Equipment-wearing command. Recovered from MAJIK.EXE. */
 /* W wear-equipment action recovered from MAJIK.EXE. */
 
@@ -14,16 +15,12 @@ extern char far shared_message_buffer[];
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #define message_buffer shared_message_buffer
-#ifndef QMAJIK_NATIVE_DATA_MENU
-extern unsigned char menu_display_data;
-#endif
 #define menu_list_count QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 #define action_blocked_message \
     QMAJIK_MENU_ACTION_BLOCKED_NEAR(menu_display_data)
 #define action_nothing_selected_message \
     QMAJIK_MENU_NOTHING_SELECTED_NEAR(menu_display_data)
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define wear_no_pack ((char near *)&menu_display_data + 5795)
 #define wear_while_flying ((char near *)&menu_display_data + 5817)
 #define wear_nothing_to_fast ((char near *)&menu_display_data + 5850)
@@ -34,18 +31,6 @@ extern unsigned char menu_display_data;
 #define wear_pack_suffix \
     (*(char far * near *)((unsigned char near *)&menu_display_data + 12))
 #define wear_prefix ((char near *)&menu_display_data + 5936)
-#else
-static char wear_no_pack[] = "nothing in your pack!";
-static char wear_while_flying[] = "cannot wear things while flying!";
-static char wear_nothing_to_fast[] = "nothing to fasten it to!";
-static char wear_too_many_pins[] = "no room for more pins!";
-static char wear_remove_first[] = "remove the one you are wearing first!";
-static char wear_twitch[] = "your hands twitch";
-static char wear_article[] = "the";
-static char wear_pack_suffix_text[] = " goes in the pack.";
-static char wear_prefix[] = "You put on the";
-static char far *wear_pack_suffix = wear_pack_suffix_text;
-#endif
 
 /* W command: wear an item from the pack or a hand. A pin (descriptor
    flag 0x4000) is appended to the fastened chain of a worn item picked
@@ -217,7 +202,6 @@ succeeded:
     return 1;
 }
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #undef wear_prefix
 #undef wear_pack_suffix
 #undef wear_article
@@ -230,7 +214,6 @@ succeeded:
 #undef action_nothing_selected_message
 #undef action_blocked_message
 #undef menu_list_count
-#endif
 
 #undef message_buffer
 #undef definition_groups

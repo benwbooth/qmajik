@@ -2,25 +2,14 @@
 #include "gstate.h"
 /* Actor theft resolution recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 /* This call ABI carries the shared DGROUP buffer as a near offset. */
 extern char far shared_message_buffer[];
 #define theft_message_buffer shared_message_buffer
-#else
-extern char far theft_message_buffer[];
-#endif
 
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #define theft_actor_prefix ((char near *)293)
-#else
-char theft_message_buffer[157];
-#endif
 char theft_tug_message[] = "you feel a tug on your pack!";
 char theft_attempt_message[] = "you attempt to steal!";
 char theft_success_prefix[] = "you steal a";
-#ifndef QMAJIK_NAVIGATION_TRANSLATION_UNIT
-char theft_actor_prefix[] = "the ";
-#endif
 char theft_disappears_suffix[] = " disappears!!!";
 
 /* Resolve the acting thief's pickpocket attempt on the victim.  A roll
@@ -82,6 +71,4 @@ int resolve_actor_theft(qmajik_actor far *victim)
     return 1;
 }
 
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #undef theft_message_buffer
-#endif

@@ -22,9 +22,6 @@ enum help_screen_layout {
 #define HELP_TEXT_COLOUR_DISPLAY_OFFSET 44U
 #define HELP_CHAR_HEIGHT_DISPLAY_OFFSET 56U
 
-#ifndef QMAJIK_VIEW_TRANSLATION_UNIT
-#include "majik.h"
-#endif
 
 /* Linker anchor for the byte-addressed display-runtime block. */
 extern unsigned char video_class;
@@ -55,10 +52,6 @@ extern unsigned char video_class;
     (*(char far * near (*)[HELP_ENTRY_COUNT]) \
          QMAJIK_GAME_DATA_ADDRESS(HELP_ENTRIES_DATA_OFFSET))
 
-#ifndef QMAJIK_VIEW_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_VIEW_TRANSLATION_UNIT
-#endif
 
 /* Draws the two-column command summary over the play field, waits for a
    key, then rebuilds the map view and the panel. */

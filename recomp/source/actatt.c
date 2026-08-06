@@ -2,8 +2,6 @@
 #include "actors.h"
 /* Actor attachment creation recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
-#endif
 
 /* Build a bare effect record of the given kind whose magnitude is the
    creature's level, apply it to the creature (attach_record_to_actor is

@@ -2,9 +2,9 @@
 #include "gstate.h"
 #include "effects.h"
 #include "menus.h"
+#include "menudata.h"
 /* Keyed actor-selection menu recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define selection_count \
     QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 #define selection_labels \
@@ -15,11 +15,6 @@
     (*(qmajik_menu_entry near (*)[1]) \
          ((unsigned char near *)&menu_display_data + \
           QMAJIK_MENU_ENTRY_DATA_OFFSET))
-#else
-int selection_count;
-char far *selection_labels[1];
-qmajik_menu_entry selection_entries[1];
-#endif
 extern unsigned char video_class;
 extern unsigned char master_variant_table_end;
 extern char far shared_message_buffer[];
@@ -44,8 +39,6 @@ extern char far shared_message_buffer[];
 #define selection_key_echo shared_game_state.glyph_echo.bytes[0]
 #define selection_message shared_message_buffer
 
-#ifndef QMAJIK_MENU_TRANSLATION_UNIT
-#endif
 
 
 enum ability_selection_rule {
@@ -59,7 +52,6 @@ enum ability_selection_rule {
     QMAJIK_SELECTION_DETAIL_FORMAT_OFFSET = 5150
 };
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define selection_open \
     ((char near *)&menu_display_data + QMAJIK_SELECTION_OPEN_OFFSET)
 #define selection_separator \
@@ -70,13 +62,6 @@ enum ability_selection_rule {
     ((char near *)&menu_display_data + QMAJIK_SELECTION_ENTRY_FORMAT_OFFSET)
 #define selection_detail_format \
     ((char near *)&menu_display_data + QMAJIK_SELECTION_DETAIL_FORMAT_OFFSET)
-#else
-char selection_open[] = " [";
-char selection_separator[] = " - ";
-char selection_close[] = " ? esc]";
-char selection_entry_format[] = "%s";
-char selection_detail_format[1] = {0};
-#endif
 
 /* Show the "[a - x ? esc]" prompt for the current selection list and
    read the pick; '?' draws the full page. Entries whose record kind has
@@ -178,7 +163,6 @@ qmajik_pool_record far *select_ability_from_menu(
     return selected_actor;
 }
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #undef selection_detail_format
 #undef selection_entry_format
 #undef selection_close
@@ -187,7 +171,6 @@ qmajik_pool_record far *select_ability_from_menu(
 #undef selection_entries
 #undef selection_labels
 #undef selection_count
-#endif
 
 
 #undef selection_message

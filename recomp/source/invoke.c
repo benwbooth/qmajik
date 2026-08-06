@@ -24,21 +24,12 @@ extern unsigned char master_variant_table_end;
          QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
 
 
-#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define innate_confused ((char near *)&item_command_data + 1027)
 #define innate_none_available ((char near *)&item_command_data + 1051)
 #define innate_prompt ((char near *)&item_command_data + 1069)
 #define innate_none_selected ((char near *)&item_command_data + 1083)
 #define innate_not_enough_mana ((char near *)&item_command_data + 1099)
 #define innate_missing_handler ((char near *)&item_command_data + 1115)
-#else
-static char innate_confused[] = "too confused to invoke!";
-static char innate_none_available[] = "nothing to invoke";
-static char innate_prompt[] = "Invoke what? ";
-static char innate_none_selected[] = "Nothing invoked";
-static char innate_not_enough_mana[] = "not enuff mana!";
-static char innate_missing_handler[] = "inv1";
-#endif
 
 /* Invoke a carried item. A watched hero is scolded (modes bit 0x4), a
    confused one (kind-0x89 effect) refused. Every item in the sixteen

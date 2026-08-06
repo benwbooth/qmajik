@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "worlddef.h"
 #include "gstate.h"
 /* Current-cell object inspection recovered from MAJIK.EXE. */
 
@@ -15,16 +16,11 @@ extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
 #define look_creature_lists \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
-#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
 #define look_categories \
     ((qmajik_item_kind far * near *)((unsigned char near *) \
          &item_factory_data_base + QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
-#else
-qmajik_item_kind far *look_categories[1];
-#endif
 #define look_message_buffer shared_message_buffer
 
-#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
 #define throne_definition \
     (*(qmajik_item_kind near *)((unsigned char near *) \
          &item_factory_data_base + QMAJIK_THRONE_KIND_OFFSET))
@@ -41,15 +37,6 @@ qmajik_item_kind far *look_categories[1];
 #define throne_prompt \
     ((char far *)((char near *)&item_factory_data_base + \
                   QMAJIK_THRONE_PROMPT_OFFSET))
-#else
-qmajik_item_kind throne_definition;
-
-static char stumble_message[] = "You stumble over something";
-static char pile_message[] = "You see a pile of stuff";
-static char hover_prefix[] = "You hover over a";
-static char stand_prefix[] = "You stand on a";
-static char throne_prompt[] = "sit on the throne? (y/n)";
-#endif
 
 /* Describe what lies on the hero's square: count the unconcealed items,
    report a stumble when the square

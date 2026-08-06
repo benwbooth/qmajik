@@ -4,33 +4,7 @@
 #include "display.h"
 /* Positioned-record callback execution recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_POSEXEC_COMMON
-#define QMAJIK_POSEXEC_COMMON
-
-typedef int (far *position_handler)();
-
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
-#include "typeview.h"
-#define position_action_definitions \
-    ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
-#define position_handlers ((position_handler near *)(QMAJIK_TYPE_BYTES + 5841))
-#else
-qmajik_action_definition position_action_definitions[177];
-position_handler position_handlers[1];
-#endif
-
-extern unsigned char floor_list_table;
-extern unsigned char video_class;
-#define position_shared shared_game_state
-#define position_screen                                            \
-    (*(qmajik_display_runtime far *)                                \
-         ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-#define position_object_groups \
-    (*(void far * far * near *)&floor_list_table)
-#define position_actor_groups \
-    (*(void far * far * near *)(&floor_list_table + 4U))
-
-#endif
+#include "posexec.h"
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Run an action's handlers at a positioned record's own square: draw

@@ -1,8 +1,8 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "cmbdata.h"
 /* Acid-exposure tick with pack corrosion recovered from MAJIK.EXE. */
 
-extern char far shared_message_buffer[];
 #define weapon_message_buffer shared_message_buffer
 
 static char focus_hit_message[] = "the acid burns you";
@@ -10,9 +10,6 @@ static char focus_glance_message[] = "you are surrounded by acid";
 static char item_damage_prefix[] = "the";
 static char item_damage_suffix[] = " in your pack corrodes!";
 static char broken_item_reason[] = "crumbled";
-#ifndef remote_hit_prefix
-static char remote_hit_prefix[] = "the ";
-#endif
 static char remote_hit_suffix[] = " is burned by acid";
 
 /* One tick in acid: half the effect's magnitude, less the victim's
@@ -70,7 +67,7 @@ int resolve_weapon_impact(qmajik_actor far *actor,
         if (find_visible_actor(shared_game_state.hero->row,
                                shared_game_state.hero->column,
                                actor->row, actor->column) != 0) {
-            strcpy(weapon_message_buffer, remote_hit_prefix);
+            strcpy(weapon_message_buffer, combat_actor_prefix);
             strcat(weapon_message_buffer,
                                describe_related_owner(actor));
             strcat(weapon_message_buffer,

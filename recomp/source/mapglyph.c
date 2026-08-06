@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "worlddef.h"
 #include "gstate.h"
 /* Map-cell display glyph selection recovered from MAJIK.EXE. */
 
@@ -17,7 +18,6 @@ extern unsigned char floor_list_table;
 #define glyph_field_lists \
     (*(qmajik_pool_record far * far * far *)(&floor_list_table + 8U))
 
-#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
 #define glyph_definition_groups \
     (*(qmajik_item_kind far * near (*)[1]) \
          ((unsigned char near *)&item_factory_data_base + \
@@ -30,11 +30,6 @@ extern unsigned char floor_list_table;
     (*(unsigned char near *) \
          ((unsigned char near *)&item_factory_data_base + \
           QMAJIK_OBSCURED_GLYPH_OFFSET))
-#else
-qmajik_item_kind far *glyph_definition_groups[1];
-qmajik_item_kind terrain_glyph_definitions[1];
-unsigned char obscured_glyph;
-#endif
 
 /* Pick the glyph a map square shows: a confused hero sees a random glyph;
    a concealment effect on the square, creature, or an unburied item

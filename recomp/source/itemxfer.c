@@ -1,9 +1,10 @@
 #include "qapi.h"
+#include "bestaddr.h"
 #include "actors.h"
 #include "effects.h"
+#include "itemshr.h"
 /* Menu-driven spell transcription between spellbooks recovered from MAJIK.EXE. */
 
-extern unsigned char bestiary_data;
 #define name_group_table_base \
     ((unsigned char far *)&bestiary_data + QMAJIK_BESTIARY_KIND_TABLE_OFFSET)
 extern unsigned char master_variant_table_end;
@@ -19,21 +20,9 @@ extern unsigned char far menu_display_data;
 char transfer_first_source_missing[] = "no spellbook in pack";
 char transfer_source_prompt[] = "copy from which book?";
 char transfer_bad_target[] = "cannot read this spellbook!";
-#ifndef transfer_owner_missing
-char transfer_owner_missing[] = "no pages in spellbook!";
-#endif
 char transfer_owner_prompt[] = "which page?";
-#ifndef transfer_item_prompt
-char transfer_item_prompt[] = "which spell?";
-#endif
-#ifndef transfer_target_source_missing
-char transfer_target_source_missing[] = "no spellbook in pack";
-#endif
 char transfer_second_source_missing[] = "no spellbook to copy to";
 char transfer_target_prompt[] = "copy to which book?";
-#ifndef transfer_no_owner
-char transfer_no_owner[] = "none";
-#endif
 char transfer_same_target[] = "cannot copy a spell onto itself";
 char transfer_complete[] = "spell transcribed";
 char transfer_duplicate_kind[] = "cannot copy spell onto itself";
@@ -66,7 +55,7 @@ int transfer_selected_item(qmajik_actor far *actor,
     if (transfer_menu_count > 1)
         chosen = select_menu_list_record(transfer_source_prompt, 0);
     if (chosen == 0) {
-        write_message_line(transfer_no_owner);
+        write_message_line(craft_null_message);
         return 0;
     }
     if ((definition->traits & QMAJIK_ACTOR_TRAIT_DIVINE_LIBRARY) != 0) {
@@ -82,13 +71,13 @@ int transfer_selected_item(qmajik_actor far *actor,
     clear_screen_entries();
     source = list_spellbook_pages(chosen);
     if (transfer_menu_count == 0) {
-        write_message_line(transfer_owner_missing);
+        write_message_line(craft_no_owner_message);
         return 0;
     }
     if (transfer_menu_count > 1)
         source = select_menu_list_record(transfer_owner_prompt, 0);
     if (source == 0) {
-        write_message_line(transfer_no_owner);
+        write_message_line(craft_null_message);
         return 0;
     }
 
@@ -99,16 +88,16 @@ int transfer_selected_item(qmajik_actor far *actor,
             add_text_list_entry(item, (char far *)0);
         item = item->next;
     }
-    item = select_ability_from_menu(transfer_item_prompt, 0);
+    item = select_ability_from_menu(craft_item_prompt, 0);
     if (item == 0) {
-        write_message_line(transfer_no_owner);
+        write_message_line(craft_null_message);
         return 0;
     }
 
     clear_screen_entries();
     target = list_pack_spellbooks(actor);
     if (transfer_menu_count == 0) {
-        write_message_line(transfer_target_source_missing);
+        write_message_line(craft_no_source_message);
         return 0;
     }
     if (transfer_menu_count == 1) {
@@ -117,7 +106,7 @@ int transfer_selected_item(qmajik_actor far *actor,
     }
     target = select_menu_list_record(transfer_target_prompt, 0);
     if (target == 0) {
-        write_message_line(transfer_no_owner);
+        write_message_line(craft_null_message);
         return 0;
     }
     if ((definition->traits & QMAJIK_ACTOR_TRAIT_DIVINE_LIBRARY) != 0) {

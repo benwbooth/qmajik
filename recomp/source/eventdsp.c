@@ -12,14 +12,11 @@ extern unsigned char master_variant_table_end;
 #define event_callbacks \
     ((event_callback far *)(&master_variant_table_end + \
                             QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
-#ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
 #define classify_event_callback(event)                                  \
     pointer_flag_mask((struct pointer_flags far *)(event))
 #define unlink_deferred_event(head, event)                              \
     recycle_event((qmajik_event_record far * far *)(head),              \
                   (qmajik_event_record far *)(event))
-#else
-#endif
 
 #define event_missing_callback_error ((char near *)QMAJIK_GAME_DATA_ADDRESS(1147))
 

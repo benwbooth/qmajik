@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "legacyio.h"
+#include "statdata.h"
 /* Focus-actor regeneration and feedback recovered from MAJIK.EXE. */
 
 enum regeneration_rule {
@@ -11,12 +12,6 @@ enum regeneration_rule {
 };
 
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char regeneration_message_buffer[157];
-char regeneration_actor_format[] = "the %s ";
-char regeneration_actor_suffix[] = "regenerates!";
-char regeneration_player_message[] = "you regenerate";
-#endif
 
 /* Regenerate the focus actor by level/10 + 1 hit points, capped at its
    maximum; a wounded regenerator is reported six times in ten - "the <x>

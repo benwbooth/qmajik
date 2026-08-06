@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "menudata.h"
 /* Map-view snapshot before a menu page, recovered from MAJIK.EXE. */
 
 extern unsigned char video_class;
@@ -14,12 +15,8 @@ enum terrain_snapshot_rule {
 #define terrain_rows \
     (*(qmajik_display_grid_row far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define screen_cells \
     (*(int near (*)[QMAJIK_SCREEN_CELL_COLUMNS][QMAJIK_SCREEN_CELL_ROWS])((unsigned char near *)&menu_display_data + 3782))
-#else
-int screen_cells[QMAJIK_SCREEN_CELL_COLUMNS][QMAJIK_SCREEN_CELL_ROWS];
-#endif
 
 /* Copy the glyphs a menu page will cover into the save buffer at
    menu_display_data+3782, one word a square, for redraw_screen_rows to restore.

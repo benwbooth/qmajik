@@ -2,10 +2,7 @@
 #include "actors.h"
 /* Actor-centered map-edge refresh recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
 #define refresh_map_edge keep_sight_line_current
-#else
-#endif
 
 /* Refresh the actor's sight ring: run one sight ray from the actor to
    every edge square of the clamped 25-by-25 box around it (12 is the

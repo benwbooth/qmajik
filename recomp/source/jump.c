@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "navdata.h"
 /* Actor jump action recovered from MAJIK.EXE. */
 
 enum jump_layout {
@@ -46,22 +47,8 @@ extern unsigned char floor_list_table;
 /* +4 is the creature list table at 0x4_0ACE (catalog section 9). */
 #define jump_actor_groups \
     (*(jump_actor_table *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
-#ifndef QMAJIK_NAV_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_NAV_TRANSLATION_UNIT
-#endif
 extern char far shared_message_buffer[];
 #define jump_message_buffer shared_message_buffer
-
-#ifdef QMAJIK_NAVIGATION_SHARED_DATA
-char jump_prefix[JUMP_PREFIX_STORAGE_BYTES];
-char jump_towards_player[JUMP_TOWARDS_PLAYER_STORAGE_BYTES];
-char jump_suffix[JUMP_SUFFIX_STORAGE_BYTES];
-#else
-static char jump_prefix[] = "the ";
-static char jump_towards_player[] = " jumps towards you";
-static char jump_suffix[] = " jumps";
-#endif
 
 /* Make an actor jump toward its quarry, or in a random noncentral direction
    while confused.  Flying actors and actors in the second jump-suppressing

@@ -27,7 +27,6 @@ int select_pin_anchor_slot();
 int stow_held_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int take_off_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int throw_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
-int unlink_actor_node();
 int unlink_and_recycle_record(qmajik_pool_record far *record);
 int unlink_fastened_item_run QMAJIK_CALL_PARAMS((qmajik_item far *first_item));
 int unlink_headed_node();

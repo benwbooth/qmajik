@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Actor fleeing gate recovered from MAJIK.EXE. */
 
 enum fleeing_vulnerability_kind {
@@ -8,13 +9,7 @@ enum fleeing_vulnerability_kind {
     FLEEING_KIND_SIX = 6,
     FLEEING_KIND_NINE = 9
 };
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-static char no_effect_message[] = "it has no effect";
-static char fleeing_message[] = "it turns and runs!";
-#endif
 
 /* Scare the actor into fleeing when it is one of the vulnerable creature
    kinds (3, 5, 6, 9) and its level does not exceed the acting record's;

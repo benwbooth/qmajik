@@ -1,13 +1,10 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "cmbdata.h"
 /* Noxious-gas exposure tick recovered from MAJIK.EXE. */
 
-extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
-#ifndef gas_message_prefix
-char gas_message_prefix[] = "the ";
-#endif
 char player_choke_message[] = "the stink makes you choke";
 char player_fumes_message[] = "you are surrounded by noxious fumes";
 char actor_choke_suffix[] = " is gasping and choking";
@@ -41,7 +38,7 @@ int apply_noxious_gas(qmajik_actor far *actor,
                    shared_game_state.hero->row,
                    shared_game_state.hero->column,
                    actor->row, actor->column) != 0L) {
-        strcpy(message_buffer, gas_message_prefix);
+        strcpy(message_buffer, combat_actor_prefix);
         strcat(message_buffer, describe_related_owner(actor));
         strcat(message_buffer, actor_choke_suffix);
         write_message_line(message_buffer);

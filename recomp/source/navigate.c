@@ -5,9 +5,6 @@
 enum retreat_direction_rule {
     RETREAT_DIRECTION_UNSET = 0
 };
-#ifdef QMAJIK_NAV_TRANSLATION_UNIT
-#else
-#endif
 
 /* Pick a retreat direction.  With a quarry that can currently see the
    actor, prefer the first adjacent passable square the quarry cannot

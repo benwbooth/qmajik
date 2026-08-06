@@ -1,14 +1,9 @@
 #include "qapi.h"
 #include "records.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Visible item light/darkness expiry message and dispatch recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char visible_effect_message[64];
-char visible_effect_prefix_one[] = "the light from the";
-char visible_effect_prefix_two[] = "the darkness from the";
-char visible_effect_suffix[] = " goes out!";
-#endif
 
 /* When a placed item's light or darkness effect expires within the hero's
    sight, report "the light/

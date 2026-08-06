@@ -10,7 +10,6 @@
  * or calculate_impact_mitigation bind a fragment's extern helper to the
  * function that fills that role inside this unit.
  */
-#define QMAJIK_COMBAT_TRANSLATION_UNIT
 
 extern char impact_ears_suffix[];
 extern char impact_eyes_suffix[];
@@ -25,8 +24,6 @@ char far *impact_orifice_suffixes[QMAJIK_IMPACT_ORIFICE_COUNT] = {
     impact_mouth_suffix,
     impact_orifices_suffix
 };
-
-#define QMAJIK_IMPACT_TABLE_DEFINED
 
 #define actor_record removal_actor_record
 #define effect_record removal_effect_record
@@ -77,17 +74,11 @@ char far *impact_orifice_suffixes[QMAJIK_IMPACT_ORIFICE_COUNT] = {
 #undef effect_record
 #undef actor_record
 
-#define interaction_prefix actor_prefix
 #include "interact.c"
-#undef interaction_prefix
 
-#define remote_hit_prefix actor_prefix
 #include "weapon.c"
-#undef remote_hit_prefix
 
-#define gas_message_prefix actor_prefix
 #include "gas.c"
-#undef gas_message_prefix
 
 #define actor_record ranged_actor_record
 #define effect_is_resisted apply_visible_impact
@@ -125,9 +116,7 @@ char far *impact_orifice_suffixes[QMAJIK_IMPACT_ORIFICE_COUNT] = {
 
 #define impact_source actor_impact_source
 #define calculate_impact_mitigation count_effect_amount
-#define impact_subject_prefix actor_prefix
 #include "impact.c"
-#undef impact_subject_prefix
 #undef calculate_impact_mitigation
 #undef impact_source
 #define collision_underflow remove_actor_record

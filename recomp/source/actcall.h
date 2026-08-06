@@ -21,9 +21,7 @@ void far *choose_related_record QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
 int clear_bytes();
 int clear_node_marks QMAJIK_CALL_PARAMS((qmajik_actor far *record));
 int collect_filter_nodes QMAJIK_CALL_PARAMS((qmajik_effect_owner far *record, unsigned mask));
-int count_kind_entries QMAJIK_CALL_PARAMS((int group));
 int count_level_ids QMAJIK_CALL_PARAMS((struct id_container far *container, int level));
-int count_link_groups QMAJIK_CALL_PARAMS((qmajik_item far *record));
 int count_rank_groups_within QMAJIK_CALL_PARAMS((struct grouped_sequence_record far *record, int maximum_level));
 int count_templates_within_level QMAJIK_CALL_PARAMS((int group, int level));
 int count_value_pairs QMAJIK_CALL_PARAMS((struct sequence_record far *record));
@@ -70,24 +68,7 @@ int remove_parley_actor QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int roll_dice_total();
 int set_record_state();
 int spawn_timed_context_effect(qmajik_actor far *unused_actor, qmajik_item far *unused_item);
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
+#include "legstr.h"
 int update_actor_awareness QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int update_actor_rest();
 int update_focused_actor();
@@ -104,7 +85,6 @@ int count_class_definitions();
 int count_class_forms();
 void far * create_spawn_actor();
 void far * death_actor_name();
-void exit();
 int open();
 void prepare_spawn_coordinates();
 int read();

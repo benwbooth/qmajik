@@ -1,25 +1,17 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "msgbuf.h"
 /* Noise-driven waking and retargeting recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 /* +8 is the record/field list table at 0x4_0AD2 (catalog section 9). */
 #define follow_field_groups \
     (*(unsigned long far * far *)(&floor_list_table + 8U))
 #define follow_message_buffer ((char far *)shared_message_buffer)
-#else
-extern unsigned long far *follow_field_groups;
-extern char far follow_message_buffer[];
-#endif
 #define follow_map ((qmajik_index_row far *)shared_game_state.grid)
 
 static char active_follow_prefix[] = "you hear a ";
 static char active_follow_suffix[] = " bellow!";
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #define actor_follow_prefix ((char near *)293)
-#else
-static char actor_follow_prefix[] = "the ";
-#endif
 static char actor_follow_suffix[] = " wakes up!!";
 
 /* The acting creature's noise reaches this actor.  Only masterless
@@ -87,8 +79,6 @@ int wake_on_noise(qmajik_actor far *actor)
     return 1;
 }
 
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #undef follow_message_buffer
 #undef follow_field_groups
-#endif
 #undef follow_map

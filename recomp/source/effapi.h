@@ -40,7 +40,6 @@ int finish_item_poisoning();
 int handle_resistance_message QMAJIK_CALL_PARAMS((qmajik_actor far *actor, char far *effect_message));
 int insert_node_after();
 int noticing_roll QMAJIK_CALL_PARAMS((int row, int column));
-int object_confusion_effect_tick();
 int phase_actor_away();
 int poison_item();
 int possibly_escape_charm();

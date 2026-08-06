@@ -29,7 +29,6 @@ int clear_bytes();
 int clear_message_area();
 int clear_other_flags(qmajik_actor far *record, unsigned char mask);
 int clear_terrain_grid();
-int count_rank_entries_within QMAJIK_CALL_PARAMS((qmajik_item_variant far *record, int threshold, int maximum));
 int create_event_record(int repeat_period, void far *first_argument, void far *second_argument, void far *third_argument, int delay, int callback, int integer_argument);
 int creature_turn();
 int decay_record(qmajik_pool_record far *owner, qmajik_pool_record far *record);
@@ -69,6 +68,7 @@ int jump_actor QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int kick_direction QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int list_equipment QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int list_pack QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
+QMAJIK_MAIN_RETURN main QMAJIK_CALL_PARAMS((void));
 int map_has_opposite_open_neighbors QMAJIK_CALL_PARAMS((int row, int column));
 int map_neighborhood_is_walled QMAJIK_CALL_PARAMS((int row, int column));
 int mark_square(int row, int column, int ignored_level);
@@ -79,7 +79,6 @@ int normalize_map_state_six QMAJIK_CALL_PARAMS((void));
 int noticing_roll QMAJIK_CALL_PARAMS((int row, int column));
 int object_ai_turn();
 int object_attempt_step();
-int offset_position();
 int open_options_menu(void);
 int operate_adjacent_object QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 void out_of_memory_exit QMAJIK_CALL_PARAMS((void));
@@ -98,7 +97,6 @@ int prepare_direction QMAJIK_CALL_PARAMS((char far *actor, int scrambled));
 int prepare_record QMAJIK_CALL_PARAMS((int far *record, int kind, int strength, int magnitude, int tag, int handler));
 qmajik_effect_record far *prepend_contents_record QMAJIK_CALL_PARAMS((qmajik_effect_container far *owner, int kind, int strength, int magnitude, int tag, int handler));
 qmajik_effect_record far * prepend_effect_record();
-void prepend_owner_record QMAJIK_CALL_PARAMS((qmajik_pool_record far *owner, int kind, int strength, int magnitude, int tag, int handler));
 int quaff_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int random_below();
 int randomize_text QMAJIK_CALL_PARAMS((char far *text));
@@ -124,37 +122,11 @@ int set_record_state();
 int show_monster_status QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int spawn_timed_context_effect(qmajik_actor far *unused_actor, qmajik_item far *unused_item);
 int stow_held_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strlen QMAJIK_CALL_PARAMS((char far *text));
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-unsigned int strlen(const char far *text);
-#endif
-#endif
+#include "legstr.h"
+#include "leglen.h"
 int take_off_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int throw_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
-int unlink_actor_node();
 int unlink_and_recycle_record(qmajik_pool_record far *record);
 int update_actor_awareness QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int update_actor_directed_walk(qmajik_actor far *actor, qmajik_effect_record far *action);
@@ -167,7 +139,6 @@ int zap_held_wand QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int __abs__(int operand);
 int actor_is_animating();
 void far * allocate_game_storage();
-void far * allocate_owner_record();
 void animate_targeting();
 int apply_option_state();
 int apply_runtime_mode();

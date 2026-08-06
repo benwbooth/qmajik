@@ -129,18 +129,10 @@ enum sound_tone_rule {
 #define SOUND_PATTERN_MIDDLE_DURATION 36000
 #define SOUND_PATTERN_LONG_DURATION 60000
 
-#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern int near option_sound_enabled;
 extern unsigned int near machine_pace;
 #define sound_enabled option_sound_enabled
 #define sound_speed_divisor machine_pace
-#else
-int sound_enabled;
-/* Stands in for the pictures-option word that separates the sound
-   switch from the speed divisor in the umbrella TU's data layout. */
-char pictures_option_storage[SOUND_OPTION_GAP_BYTES];
-unsigned int sound_speed_divisor;
-#endif
 
 
 /*

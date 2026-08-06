@@ -2,6 +2,10 @@
 #include "items.h"
 #include "gstate.h"
 #include "legacyio.h"
+#include "navdata.h"
+#include "gfxdata.h"
+#include "itemfar.h"
+#include "msgbuf.h"
 /* Monster parley command. Recovered from MAJIK.EXE. */
 /* 'h' parley command (talk to a monster) recovered from MAJIK.EXE. */
 
@@ -145,7 +149,6 @@ struct parley_display_constants {
     int step_down;                    /* +0x9a3: pixel step down per square/menu row (0x5_22E3) */
 };
 
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 /* The spellbook's and the spellbook page's 11-byte kind entries inside
    the item factory data (item_definition_data = 0x4_0AE0). */
 #define spellbook_definition \
@@ -178,215 +181,10 @@ typedef parley_record far * far *parley_field_table;
     (*(struct parley_display_constants far *) \
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 #define message_buffer ((char far *)shared_message_buffer)
-#else
-extern qmajik_item_kind far spellbook_definition;
-extern qmajik_item_kind far spellbook_page_definition;
-extern qmajik_item_kind far * far definition_groups[];
-extern struct parley_spell_definition far spell_definitions[];
-extern qmajik_actor far * far *parley_actor_lists;
-extern parley_record far * far *parley_field_lists;
-extern struct parley_display_constants display_constants;
-extern char far message_buffer[];
-#endif
 
 #define parley_hands(actor) \
     ((qmajik_equipped_hands far *)(actor)->equipment_slots)
 
-
-#ifdef QMAJIK_NAVIGATION_SHARED_DATA
-/* These declarations reproduce the serialized C2844 DATA contribution.
-   Each width is the matching literal below including its terminating NUL;
-   the spell arrays are recovered ordered ID payloads, not control-flow
-   constants. */
-char parley_mood_prepared[19];
-char parley_mood_angry[6];
-char parley_mood_peeved[7];
-char parley_mood_unhappy[8];
-char parley_mood_irritated[10];
-char parley_mood_noncommittal[13];
-char parley_mood_more_pleased[13];
-char parley_mood_optimistic[11];
-char parley_mood_friendlier[11];
-char parley_mood_cooperative[12];
-char parley_mood_beneficiant[12];
-char parley_option_attack[17];
-char parley_option_give[23];
-char parley_option_wheedle[25];
-char parley_option_ripoff[22];
-char parley_option_information[24];
-char parley_option_buy[8];
-char parley_option_sell[9];
-char parley_option_credit[17];
-char parley_select[25];
-char parley_no_monster[16];
-char parley_self[28];
-char parley_too_far[31];
-char parley_refused[39];
-char parley_silence[30];
-char parley_angry[26];
-char parley_too_dumb[27];
-char parley_success[21];
-char parley_title[15];
-char parley_shopkeeper[14];
-char parley_mood_prefix[12];
-char parley_breaks_off[32];
-char parley_attacks[13];
-char parley_continue[25];
-char parley_prompt[32];
-char parley_change[20];
-char parley_information_refused[42];
-char parley_attack_failed[40];
-char parley_free_attack[22];
-char parley_steal_attempt[21];
-char parley_stole[21];
-char parley_nothing_to_steal[29];
-char parley_caught[33];
-char parley_seen[28];
-char parley_failed[9];
-char parley_nothing_to_give[16];
-char parley_nothing_chosen[23];
-char parley_thanks[21];
-char parley_master_thanks[41];
-char parley_help[34];
-char parley_join[34];
-char parley_ungrateful[49];
-char parley_ignored[24];
-char parley_warning[33];
-char parley_buy_what[10];
-char parley_not_stock[33];
-char parley_costs[12];
-char parley_pay[13];
-char parley_friend_price[39];
-char parley_not_enough_credit[39];
-char parley_no_credit_yet[32];
-char parley_sell_what[11];
-char parley_will_pay[12];
-char parley_sell_prompt[14];
-char parley_own_stock[27];
-char parley_business[43];
-char parley_credit_prefix[10];
-char parley_credit_suffix[28];
-char parley_no_credit[37];
-char parley_option_error[34];
-int divine_spells[PARLEY_SPELL_LIST_ENTRIES];
-int arcane_spells[PARLEY_SPELL_LIST_ENTRIES];
-char no_spellbook[32];
-char no_page[17];
-char already_has_spell[35];
-char endowed_spell[41];
-char give_spell_prefix[12];
-char trainer_disappears[14];
-#else
-char parley_mood_prepared[] = "prepared to attack";
-char parley_mood_angry[] = "angry";
-char parley_mood_peeved[] = "peeved";
-char parley_mood_unhappy[] = "unhappy";
-char parley_mood_irritated[] = "irritated";
-char parley_mood_noncommittal[] = "noncommittal";
-char parley_mood_more_pleased[] = "more pleased";
-char parley_mood_optimistic[] = "optimistic";
-char parley_mood_friendlier[] = "friendlier";
-char parley_mood_cooperative[] = "cooperative";
-char parley_mood_beneficiant[] = "beneficiant";
-
-char parley_option_attack[] = "a - sneak attack";
-char parley_option_give[] = "g - give item or coins";
-char parley_option_wheedle[] = "w - wheedle spare change";
-char parley_option_ripoff[] = "r - attempt to ripoff";
-char parley_option_information[] = "i - ask for information";
-char parley_option_buy[] = "b - buy";
-char parley_option_sell[] = "s - sell";
-char parley_option_credit[] = "c - credit check";
-
-static char parley_select[] = "select monster to parley";
-static char parley_no_monster[] = "no monster here";
-static char parley_self[] = "you cannot parley yourself!";
-static char parley_too_far[] = "monster too far away to parley";
-static char parley_refused[] =
-    "the monster sneers at you and attacks!";
-static char parley_silence[] = "he does not seem to hear you!";
-static char parley_angry[] = "this is an angry monster!";
-static char parley_too_dumb[] = "monster too dumb to parley";
-static char parley_success[] = "monster will parley!";
-static char parley_title[] = "PARLEY MONSTER";
-static char parley_shopkeeper[] = "ain't I cute?";
-static char parley_mood_prefix[] = "Monster is ";
-static char parley_breaks_off[] =
-    ". The monster breaks off parley";
-static char parley_attacks[] = " and attacks";
-static char parley_continue[] = "hit any key to continue!";
-static char parley_prompt[] = ". Select action or <esc> parley";
-static char parley_change[] = "here's your change!";
-static char parley_information_refused[] =
-    "it snarls, hummph..I've told you too much";
-static char parley_attack_failed[] =
-    "the attack fails! The monster is angry!";
-static char parley_free_attack[] = "you get a free attack";
-static char parley_steal_attempt[] = "you attempt to steal";
-static char parley_stole[] = "you steal something!";
-static char parley_nothing_to_steal[] =
-    "monster has nothing to steal";
-static char parley_caught[] = "but it caught you in the attempt";
-static char parley_seen[] = "it may have seen you try it";
-static char parley_failed[] = "you fail";
-static char parley_nothing_to_give[] = "nothing to give";
-static char parley_nothing_chosen[] = "nothing chosen to give";
-static char parley_thanks[] = "he mutters thanks...";
-static char parley_master_thanks[] =
-    "the monster and his master mutter thanks";
-static char parley_help[] = "the monster says he will help you";
-static char parley_join[] = "by joining your party for a while";
-static char parley_ungrateful[] =
-    "(pssst...he does not seem too terribly grateful)";
-static char parley_ignored[] = "the monster ignores you";
-static char parley_warning[] = "he tells you to stop bugging him";
-static char parley_buy_what[] = "buy what?";
-static char parley_not_stock[] =
-    "that item is not in my inventory";
-static char parley_costs[] = "that costs ";
-static char parley_pay[] = ". Pay? (y/n)";
-static char parley_friend_price[] =
-    "Ok Buddy, since you're my friend only ";
-static char parley_not_enough_credit[] =
-    "you do not have enough credit for this";
-static char parley_no_credit_yet[] =
-    "you have no credit with me yet!";
-static char parley_sell_what[] = "sell what?";
-static char parley_will_pay[] = "I will pay ";
-static char parley_sell_prompt[] = ". Sell? (y/n)";
-static char parley_own_stock[] = "I do not buy my own stock!";
-static char parley_business[] =
-    "thanks for your business, fine adventurer!";
-static char parley_credit_prefix[] = "you have ";
-static char parley_credit_suffix[] =
-    " gold pieces line of credit";
-static char parley_no_credit[] =
-    "you have no credit with me, you bum!";
-static char parley_option_error[] =
-    "you must enter the option letter!";
-
-static int divine_spells[] = {
-    3, 4, 2, 6, 7, 8, 9, 10, 11, 14, 20, 25, 26, 30, 31,
-    32, 34, 35, 29, 36, 37, 39, 40, 41, 45, 43, 44, 49, 50,
-    51, 52, 53, 58, 59, 66, 67, 68, 70, 72, 74, 76, 78, 86,
-    83, 84, 88, 255
-};
-
-static int arcane_spells[] = {
-    0, 1, 2, 3, 4, 5, 21, 22, 23, 24, 25, 26, 27, 28, 30,
-    31, 32, 33, 38, 39, 40, 41, 45, 46, 54, 55, 56, 57, 60,
-    64, 65, 66, 69, 70, 72, 76, 77, 78, 79, 80, 81, 82, 85,
-    86, 87, 88, 255
-};
-
-static char no_spellbook[] = "you have no spellbook, too bad!";
-static char no_page[] = "cannot find page";
-static char already_has_spell[] = "Sorry, you already have this spell";
-static char endowed_spell[] =
-    "he states, I endow you with a new spell!";
-static char give_spell_prefix[] = "I give you ";
-static char trainer_disappears[] = "he disappears";
-#endif
 
 int parley_spell_endowment(qmajik_actor far *teacher,
                            qmajik_actor far *student,
@@ -1120,7 +918,6 @@ missing_book:
 
 #undef parley_hands
 
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #undef message_buffer
 #undef display_constants
 #undef parley_field_lists
@@ -1130,4 +927,3 @@ missing_book:
 #undef definition_groups
 #undef spellbook_page_definition
 #undef spellbook_definition
-#endif

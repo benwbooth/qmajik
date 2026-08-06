@@ -1,23 +1,7 @@
 /* Item-command menu and message data recovered from MAJIK.EXE. */
 /* This is serialized data, so byte-image literals stay hexadecimal;
    pointer slots remain real linker fixups and carry stable ordinals. */
-typedef struct item_command_data_layout item_command_data_layout;
-extern item_command_data_layout item_command_data;
-struct item_command_data_layout {
-    unsigned char serialized_bytes_0000[6];
-    void far *relocated_pointer_0001;
-    unsigned char serialized_bytes_0002[2];
-    void far *relocated_pointer_0003;
-    unsigned char serialized_bytes_0004[2];
-    void far *relocated_pointer_0005;
-    unsigned char serialized_bytes_0006[2];
-    void far *relocated_pointer_0007;
-    unsigned char serialized_bytes_0008[2];
-    void far *relocated_pointer_0009;
-    unsigned char serialized_bytes_0010[2];
-    void far *relocated_pointer_0011;
-    unsigned char serialized_bytes_0012[1176];
-};
+#include "itcdata.h"
 item_command_data_layout item_command_data = {
     {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00,

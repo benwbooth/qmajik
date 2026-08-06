@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Actor healing or pain effect recovered from MAJIK.EXE. */
 
 enum healing_or_pain_rule {
@@ -13,11 +14,6 @@ enum healing_or_pain_rule {
     HEALING_RECOVERY_DIVISOR = 30
 };
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-static char pain_message[] = "the monster cringes in pain!";
-static char player_better_message[] = "you feel better";
-static char monster_better_message[] = "it feels better";
-#endif
 
 /* Healing harms creature kinds 3, 5, 6, and 9 (a d(amount/6+1)+6 roll of
    damage, dying below zero); everyone else regains max*amount/30 hit

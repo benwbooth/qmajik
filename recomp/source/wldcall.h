@@ -12,7 +12,7 @@ int apply_poison();
 int attach_generation_record();
 QMAJIK_ATTACH_EFFECT_RETURN attach_item_effect();
 int can_see_coordinate();
-int check_gem_win_condition();
+int check_gem_win_condition(qmajik_actor far *unused_actor, qmajik_item far *item);
 int clamp_map_column QMAJIK_CALL_PARAMS((int map_column));
 int clamp_map_row QMAJIK_CALL_PARAMS((int map_row));
 int clamp_panel_column QMAJIK_CALL_PARAMS((int panel_column));
@@ -52,40 +52,20 @@ int randomize_text QMAJIK_CALL_PARAMS((char far *text));
 int read_and_echo_key QMAJIK_CALL_PARAMS((void));
 int record_value_plus();
 int roll_dice_total();
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strlen QMAJIK_CALL_PARAMS((char far *text));
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-unsigned int strlen(const char far *text);
-#endif
-#endif
+#include "legstr.h"
+#include "leglen.h"
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int unlink_and_recycle_record(qmajik_pool_record far *record);
 int write_message_line(char far *text);
+unsigned long create_generation_record();
+void far * create_random_record();
 void delay();
+void display_message();
 char far *itoa(int value, char far *text, int radix);
 void nosound();
+void place_random_record();
 int read();
+int record_count_for_kind();
 void sound();
 int sprintf(char far *destination, const char far *format, ...);
 

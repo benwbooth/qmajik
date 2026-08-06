@@ -137,16 +137,16 @@ unsigned int machine_pace = 1U;
 /* Colours for the three glyph planes (LAYER_COLOURS, 0x5195E):
    15/4/1 on EGA/VGA, 3/2/1 in CGA colour, 1/1/1 in CGA mono.
    draw_packed_glyph reaches them through glyph_plane_colors. */
-static int glyph_primary_plane_colour =
+int glyph_primary_plane_colour =
     GRAPHICS_PRIMARY_PLANE_DEFAULT_COLOUR;
-static int glyph_secondary_plane_colour =
+int glyph_secondary_plane_colour =
     GRAPHICS_SECONDARY_PLANE_DEFAULT_COLOUR;
-static int glyph_tertiary_plane_colour =
+int glyph_tertiary_plane_colour =
     GRAPHICS_TERTIARY_PLANE_DEFAULT_COLOUR;
 /* Per-character remap into the packed glyph table (KIND_REMAP, 0x51964):
    256 bytes taking the game's sparse character codes to glyph indices;
    glyph.c reads it as glyph_kind_remap. */
-static unsigned char graphics_character_map[GRAPHICS_CHARACTER_MAP_ENTRIES] = {
+unsigned char graphics_character_map[GRAPHICS_CHARACTER_MAP_ENTRIES] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
@@ -184,7 +184,7 @@ static void far *loaded_picture = 0;
    (LAYER_TABLE, 0x51A79): seventy kinds times three ten-byte layers,
    filled by picload.c and read through the anchor macros in glyph.c.
    Both names denote the same buffer in the recovered code. */
-static char tile_set_name[GRAPHICS_TILE_SET_AND_LAYER_BYTES] = {0};
+char tile_set_name[GRAPHICS_TILE_SET_AND_LAYER_BYTES] = {0};
 #define tile_set_base tile_set_name
 
 /* Mode-local region buffer, swapped with GAME_DATA+0x104. */
@@ -221,7 +221,7 @@ static char graphics_error_suffix[] =
     "You must use CGA or VGA 640x480 or EGA HIRES\n";
 char cga_driver_name[] = "CGA";
 static char cga_colour_prompt[] = "turn on CGA color?(y/n)\n";
-static char name_format[] = "%s";
+char picture_name_format[] = "%s";
 char cga_tile_set[] = "cga";
 static char cga_hires_tile_set[] = "cgah";
 static char egavga_driver_name[] = "EGAVGA";
@@ -327,7 +327,7 @@ int initialize_graphics_resources(void)
             step_down = GRAPHICS_CGA_CELL_PIXELS;
             step_across = GRAPHICS_CGA_CELL_PIXELS;
             initialize_graph_backing_buffers();
-            sprintf(tile_set_name, name_format,
+            sprintf(tile_set_name, picture_name_format,
                     cga_tile_set);
             glyph_primary_plane_colour = GRAPHICS_CGA_PRIMARY_PLANE;
             glyph_secondary_plane_colour = GRAPHICS_CGA_SECONDARY_PLANE;
@@ -341,7 +341,7 @@ int initialize_graphics_resources(void)
             step_down = GRAPHICS_CGA_CELL_PIXELS;
             step_across = GRAPHICS_CGA_MONO_STEP_ACROSS;
             video_class = GRAPHICS_CGA_MONO_CLASS;
-            sprintf(tile_set_name, name_format,
+            sprintf(tile_set_name, picture_name_format,
                     cga_hires_tile_set);
             glyph_primary_plane_colour = GRAPHICS_MONO_PLANE;
             glyph_secondary_plane_colour = GRAPHICS_MONO_PLANE;
@@ -390,7 +390,7 @@ int initialize_graphics_resources(void)
             cleared_colour_word_one = 0;
             step_down = GRAPHICS_EGA_STEP_DOWN;
             step_across = GRAPHICS_EGA_VGA_STEP_ACROSS;
-            sprintf(tile_set_name, name_format,
+            sprintf(tile_set_name, picture_name_format,
                     ega_tile_set);
             load_packed_pictures();
         } else {
@@ -403,7 +403,7 @@ int initialize_graphics_resources(void)
             cleared_colour_word_one = 0;
             step_down = GRAPHICS_VGA_STEP_DOWN;
             step_across = GRAPHICS_EGA_VGA_STEP_ACROSS;
-            sprintf(tile_set_name, name_format,
+            sprintf(tile_set_name, picture_name_format,
                     vga_tile_set);
             load_packed_pictures();
         }
@@ -430,7 +430,7 @@ int initialize_graphics_resources(void)
     image_buffer_bytes = imagesize(GRAPHICS_IMAGE_ORIGIN,
                                    GRAPHICS_IMAGE_ORIGIN,
                                    step_across, step_down);
-    sprintf(tile_resource_path, name_format,
+    sprintf(tile_resource_path, picture_name_format,
             tile_set_base);
     strcat(tile_resource_path, tile_file_extension);
     /* Turbo C open flags: O_RDWR|O_BINARY, S_IREAD|S_IWRITE. */

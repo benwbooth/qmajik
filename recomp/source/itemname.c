@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "worlddef.h"
 #include "gstate.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x0D5F5 (1D01:05E5).
@@ -85,23 +86,15 @@ enum item_name_rule {
     (*(char far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 #define acting_creature (*(char far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
 
-#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
 #define item_display_name ((char far *)((char near *)&item_factory_data_base + ITEM_DISPLAY_NAME_OFFSET))
 #define item_override_names_a ((char far * near *)((unsigned char near *)&item_factory_data_base + ITEM_OVERRIDE_NAMES_OFFSET))
 #define item_override_names_b ((char far * near *)((unsigned char near *)&item_factory_data_base + ITEM_OVERRIDE_NAMES_OFFSET))
 #define item_class_groups ((char far * near *)((unsigned char near *)&item_factory_data_base + ITEM_CLASS_GROUPS_OFFSET))
-#else
-char item_display_name[] = "";
-char far *item_override_names_a[1];
-char far *item_override_names_b[1];
-char far *item_class_groups[1];
-#endif
 extern unsigned char master_variant_table_end;
 /* Master variant table at 0x4_CA50 (stride 33); +0x05 of an entry is the
    far pointer to the property's display name. */
 #define item_definitions ((char far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 
-#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
 #define burning_text ((char near *)&item_factory_data_base + ITEM_BURNING_TEXT_OFFSET)
 #define space_text ((char near *)&item_factory_data_base + ITEM_SPACE_TEXT_OFFSET)
 #define bunch_text ((char near *)&item_factory_data_base + ITEM_BUNCH_TEXT_OFFSET)
@@ -121,27 +114,6 @@ extern unsigned char master_variant_table_end;
 #define plural_text ((char near *)&item_factory_data_base + ITEM_PLURAL_TEXT_OFFSET)
 #define unpaid_text ((char near *)&item_factory_data_base + ITEM_UNPAID_TEXT_OFFSET)
 #define decimal_format ((char near *)&item_factory_data_base + ITEM_DECIMAL_FORMAT_OFFSET)
-#else
-char burning_text[] = " burning";
-char space_text[] = " ";
-char bunch_text[] = " bunch of ";
-char group_text[] = " group of ";
-char pile_text[] = " pile of ";
-char broken_text[] = " broken";
-char silver_text[] = " silver";
-char iron_text[] = " iron";
-char wooden_text[] = " wooden";
-char tin_text[] = " tin";
-char steel_text[] = " steel";
-char positive_text[] = " +";
-char level_text[] = " L";
-char comma_text[] = ",";
-char open_text[] = " (";
-char close_text[] = ")";
-char plural_text[] = "s";
-char unpaid_text[] = "";
-#define decimal_format "%d"
-#endif
 
 /* Compose the item's display name into the shared name buffer: burning
    state (kind 0x8012), full name overrides (0x95/0x94), quantity

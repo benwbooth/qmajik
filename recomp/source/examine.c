@@ -89,118 +89,71 @@ extern unsigned char far menu_display_data;
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 #define message_buffer shared_message_buffer
 
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
 #define examine_darkness \
-    ((char near *)&command_message_data + EXAMINE_DARKNESS_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_DARKNESS_MESSAGE_OFFSET)
 #define examine_cannot_see \
-    ((char near *)&command_message_data + EXAMINE_CANNOT_SEE_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_CANNOT_SEE_MESSAGE_OFFSET)
 #define examine_blind \
-    ((char near *)&command_message_data + EXAMINE_BLIND_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_BLIND_MESSAGE_OFFSET)
 #define examine_colors \
-    ((char near *)&command_message_data + EXAMINE_COLOURS_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_COLOURS_MESSAGE_OFFSET)
 #define examine_actor_prefix \
-    ((char near *)&command_message_data + EXAMINE_ACTOR_PREFIX_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_ACTOR_PREFIX_OFFSET)
 #define examine_tame \
-    ((char near *)&command_message_data + EXAMINE_TAME_PREFIX_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_TAME_PREFIX_OFFSET)
 #define examine_looks \
-    ((char near *)&command_message_data + EXAMINE_LOOKS_PREFIX_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_LOOKS_PREFIX_OFFSET)
 #define examine_stunned \
-    ((char near *)&command_message_data + EXAMINE_STUNNED_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_STUNNED_MESSAGE_OFFSET)
 #define examine_blinded \
-    ((char near *)&command_message_data + EXAMINE_BLINDED_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_BLINDED_MESSAGE_OFFSET)
 #define examine_paralyzed \
-    ((char near *)&command_message_data + EXAMINE_PARALYZED_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_PARALYZED_MESSAGE_OFFSET)
 #define examine_confused \
-    ((char near *)&command_message_data + EXAMINE_CONFUSED_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_CONFUSED_MESSAGE_OFFSET)
 #define examine_levitated \
-    ((char near *)&command_message_data + EXAMINE_LEVITATED_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_LEVITATED_MESSAGE_OFFSET)
 #define examine_alert \
-    ((char near *)&command_message_data + EXAMINE_ALERT_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_ALERT_MESSAGE_OFFSET)
 #define examine_flying \
-    ((char near *)&command_message_data + EXAMINE_FLYING_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_FLYING_MESSAGE_OFFSET)
 #define examine_after_you \
-    ((char near *)&command_message_data + EXAMINE_AFTER_YOU_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_AFTER_YOU_MESSAGE_OFFSET)
 #define examine_attacking \
-    ((char near *)&command_message_data + EXAMINE_ATTACKING_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_ATTACKING_MESSAGE_OFFSET)
 #define examine_wandering \
-    ((char near *)&command_message_data + EXAMINE_WANDERING_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_WANDERING_MESSAGE_OFFSET)
 #define examine_target_visible \
-    ((char near *)&command_message_data + \
-     EXAMINE_TARGET_VISIBLE_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_TARGET_VISIBLE_MESSAGE_OFFSET)
 #define examine_target_hidden \
-    ((char near *)&command_message_data + \
-     EXAMINE_TARGET_HIDDEN_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_TARGET_HIDDEN_MESSAGE_OFFSET)
 #define examine_casting \
-    ((char near *)&command_message_data + EXAMINE_CASTING_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_CASTING_MESSAGE_OFFSET)
 #define examine_sleepy \
-    ((char near *)&command_message_data + EXAMINE_SLEEPY_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_SLEEPY_MESSAGE_OFFSET)
 #define examine_holding \
-    ((char near *)&command_message_data + EXAMINE_HOLDING_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_HOLDING_MESSAGE_OFFSET)
 #define examine_right_hand \
-    ((char near *)&command_message_data + EXAMINE_RIGHT_HAND_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_RIGHT_HAND_MESSAGE_OFFSET)
 #define examine_left_hand \
-    ((char near *)&command_message_data + EXAMINE_LEFT_HAND_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_LEFT_HAND_MESSAGE_OFFSET)
 #define examine_hungry \
-    ((char near *)&command_message_data + EXAMINE_HUNGRY_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_HUNGRY_MESSAGE_OFFSET)
 #define examine_items_key \
-    ((char near *)&command_message_data + EXAMINE_ITEMS_KEY_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_ITEMS_KEY_MESSAGE_OFFSET)
 #define examine_items_prompt \
-    ((char near *)&command_message_data + EXAMINE_ITEMS_PROMPT_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_ITEMS_PROMPT_OFFSET)
 #define examine_one_item \
-    ((char near *)&command_message_data + EXAMINE_ONE_ITEM_FORMAT_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_ONE_ITEM_FORMAT_OFFSET)
 #define examine_cloud \
-    ((char near *)&command_message_data + EXAMINE_CLOUD_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_CLOUD_MESSAGE_OFFSET)
 #define examine_pool \
-    ((char near *)&command_message_data + EXAMINE_POOL_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_POOL_MESSAGE_OFFSET)
 #define examine_floor \
-    ((char near *)&command_message_data + EXAMINE_FLOOR_MESSAGE_OFFSET)
+    QMAJIK_COMMAND_TEXT(EXAMINE_FLOOR_MESSAGE_OFFSET)
 #define examine_wall \
-    ((char near *)&command_message_data + EXAMINE_WALL_MESSAGE_OFFSET)
-#else
-static char examine_darkness[] =
-    "you peer into the darkness, to no avail!";
-static char examine_cannot_see[] = "you can't see that spot very well";
-static char examine_blind[] = "you are blind!";
-static char examine_colors[] =
-    "you gaze at the pretty colors for a while!";
-static char examine_actor_prefix[] = "you see a ";
-static char examine_tame[] = "tame ";
-static char examine_looks[] = "it looks ";
-static char examine_stunned[] = "stunned! ";
-static char examine_blinded[] = "blinded! ";
-static char examine_paralyzed[] = "paralyzed! ";
-static char examine_confused[] = "confused! ";
-static char examine_levitated[] = "levitated! ";
-static char examine_alert[] = "alert!";
-static char examine_flying[] = " it is flying!";
-static char examine_after_you[] = "it is after you!";
-static char examine_attacking[] = "it is attacking a ";
-static char examine_wandering[] = "it is wandering";
-static char examine_target_visible[] = "it can see its target!";
-static char examine_target_hidden[] = "it can't see its target!";
-static char examine_casting[] = "it is casting";
-static char examine_sleepy[] = "it is sleepy";
-static char examine_holding[] = "it has a";
-static char examine_right_hand[] = " in its right hand";
-static char examine_left_hand[] = " in its left hand";
-static char examine_hungry[] = "it is hungry";
-static char examine_items_key[] = "hit any key to see the items";
-static char examine_items_prompt[] = "you see the following:";
-static char examine_one_item[] = "you see a%s";
-static char examine_cloud[] = "you see a cloud";
-static char examine_pool[] = "you see a pool";
-static char examine_floor[] = "you see the floor";
-static char examine_wall[] = "you see a forbidding stone wall";
-#endif
+    QMAJIK_COMMAND_TEXT(EXAMINE_WALL_MESSAGE_OFFSET)
 
 /* The 'x' command: examine a picked square. Needs light, a clear line
    of sight and eyesight; a confused examiner just gazes at the pretty

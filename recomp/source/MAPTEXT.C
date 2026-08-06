@@ -1,13 +1,6 @@
 /* Serialized map-message data recovered from MAJIK.EXE. */
 /* Hexadecimal is retained here to expose the original byte image. */
-#ifndef QMAJIK_MAP_MESSAGE_DATA_TYPE_DEFINED
-#define QMAJIK_MAP_MESSAGE_DATA_TYPE_DEFINED
-typedef struct map_message_data_layout map_message_data_layout;
-#endif
-extern map_message_data_layout map_message_data;
-struct map_message_data_layout {
-    unsigned char serialized_bytes_0000[85];
-};
+#include "maprdata.h"
 map_message_data_layout map_message_data = {
     {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x59, 0x6f, 0x75, 0x20, 0x72, 0x75,

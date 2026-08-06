@@ -127,43 +127,16 @@ int select_mode_six_and_show_text();
 int set_record_state();
 int show_if_selected_record();
 int spawn_timed_context_effect(qmajik_actor far *unused_actor, qmajik_item far *unused_item);
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strlen QMAJIK_CALL_PARAMS((char far *text));
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-unsigned int strlen(const char far *text);
-#endif
-#endif
+#include "legstr.h"
+#include "leglen.h"
 int subtract_cell_light();
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int total_actor_effect();
 int try_actor_direction_fallbacks(qmajik_actor far *actor, int volatile direction);
 int unlink_and_recycle_record(qmajik_pool_record far *record);
 int update_active_record_value(qmajik_actor far *actor, void far *unused_context);
-int update_actor_awareness QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int update_actor_fleeing();
 int update_actor_rest();
-int update_actor_wandering();
 int update_paralyzed_actor();
 int write_message_line(char far *text);
 int abs();

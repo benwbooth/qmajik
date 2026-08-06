@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "actors.h"
 #include "menus.h"
+#include "menudata.h"
 /* Equipment-slot selection helpers recovered from MAJIK.EXE. */
 
 /* One row of the location table at menu_display_data+58: the slot a category bit
@@ -17,7 +18,6 @@ enum handslot_rule {
     HANDSLOT_NOT_FOUND = -1
 };
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define handslot_enabled \
     (*(int near (*)[QMAJIK_EQUIPMENT_SLOT_COUNT])((unsigned char near *)&menu_display_data + 26))
 #define handslot_suffixes \
@@ -26,23 +26,13 @@ enum handslot_rule {
           QMAJIK_MENU_RIGHT_HAND_LABEL_OFFSET))
 #define handslot_routes \
     (*(struct handslot_route near (*)[HANDSLOT_ROUTE_COUNT])((unsigned char near *)&menu_display_data + 58))
-#else
-extern unsigned char menu_display_data;
-static int handslot_enabled[QMAJIK_EQUIPMENT_SLOT_COUNT];
-static char far *handslot_suffixes[QMAJIK_EQUIPMENT_SLOT_COUNT];
-static struct handslot_route handslot_routes[HANDSLOT_ROUTE_COUNT];
-#endif
 #define menu_list_count QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 
 extern unsigned char item_definition_data;
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define handslot_prompt ((char near *)&menu_display_data + 5775)
-#else
-static char handslot_prompt[] = "Use which hand? ";
-#endif
 
 /* List the worn items in the enabled slots (the table at menu_display_data+26 marks
    belt, head, armor, and cloak -- the places a pin fastens to), each
@@ -116,12 +106,10 @@ try_slot:
     return 0;
 }
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #undef handslot_prompt
 #undef handslot_routes
 #undef handslot_suffixes
 #undef handslot_enabled
 #undef menu_list_count
-#endif
 
 #undef definition_groups

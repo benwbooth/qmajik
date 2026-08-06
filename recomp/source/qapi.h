@@ -1,6 +1,8 @@
 #ifndef QMAJIK_QAPI_H
 #define QMAJIK_QAPI_H
 
+#include "dataapi.h"
+
 /* One declaration owner per recovered function.  The subsystem
    split follows the nineteen exact Turbo C link units.  Old-style
    declarations are retained here only where the recovered ABI needs

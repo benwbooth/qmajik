@@ -4,26 +4,20 @@
 /* Food-consumption command. Recovered from MAJIK.EXE. */
 /* Uppercase-E eat action recovered from MAJIK.EXE. */
 
+enum eat_message_offset {
+    EAT_MESSAGE_PREFIX_OFFSET = 895,
+    EAT_NO_HANDS_MESSAGE_OFFSET = 907
+};
+
 extern char far shared_message_buffer[];
 #define current_actor_record shared_game_state
 extern char far *action_blocked_message;
 extern unsigned char far menu_display_data;
 #define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 #define message_buffer shared_message_buffer
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define eat_prefix ((char near *)&command_message_data + 895)
-#define eat_no_hands ((char near *)&command_message_data + 907)
-#else
-static char eat_prefix[] = "you eat the";
-static char eat_no_hands[] = "you have no hands!";
-#endif
+#define eat_prefix QMAJIK_COMMAND_TEXT(EAT_MESSAGE_PREFIX_OFFSET)
+#define eat_no_hands QMAJIK_COMMAND_TEXT(EAT_NO_HANDS_MESSAGE_OFFSET)
 
 /* The 'E' command: eat something edible (descriptor-category mask
    0x4000) from the hands or pack. A stack decrements its quantity

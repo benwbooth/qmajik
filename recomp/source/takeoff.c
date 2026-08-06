@@ -2,6 +2,7 @@
 #include "items.h"
 #include "gstate.h"
 #include "menus.h"
+#include "menudata.h"
 /* Equipment-removal command. Recovered from MAJIK.EXE. */
 /* Uppercase-T take-off-equipment action recovered from MAJIK.EXE. */
 
@@ -14,25 +15,15 @@ extern char far shared_message_buffer[];
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #define message_buffer shared_message_buffer
-#ifndef QMAJIK_NATIVE_DATA_MENU
-extern unsigned char menu_display_data;
-#endif
 #define menu_list_count QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 #define action_blocked_message \
     QMAJIK_MENU_ACTION_BLOCKED_NEAR(menu_display_data)
 #define action_nothing_selected_message \
     QMAJIK_MENU_NOTHING_SELECTED_NEAR(menu_display_data)
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define takeoff_prompt ((char near *)&menu_display_data + 5951)
 #define takeoff_hands_first ((char near *)&menu_display_data + 5966)
 #define takeoff_prefix ((char near *)&menu_display_data + 6004)
-#else
-static char takeoff_prompt[] = "Take off what?";
-static char takeoff_hands_first[] =
-    "(P)ut things in your hand in the pack";
-static char takeoff_prefix[] = "You take off the";
-#endif
 
 /* T command: take a worn item off and put it in the pack. Items merely
    held in a hand are refused (P handles those); a kind-0x80 effect on the
@@ -137,14 +128,12 @@ finished:
     return 1;
 }
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #undef takeoff_prefix
 #undef takeoff_hands_first
 #undef takeoff_prompt
 #undef action_nothing_selected_message
 #undef action_blocked_message
 #undef menu_list_count
-#endif
 
 #undef message_buffer
 #undef definition_groups

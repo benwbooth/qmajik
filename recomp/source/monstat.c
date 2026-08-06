@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "viewdata.h"
 #include "gstate.h"
 /* Monster-status command. Recovered from MAJIK.EXE. */
 /* Uppercase-S monster status action recovered from MAJIK.EXE. */
@@ -12,16 +13,7 @@ extern unsigned char floor_list_table;
     (*(status_action_actor far * far * far *) \
           (&floor_list_table + 4U))
 
-#ifndef QMAJIK_STATUS_VIEW_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_STATUS_VIEW_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
-static char status_action_no_monster[] = "can't see a monster there!";
-static char status_action_no_knowledge[] =
-    "you don't have the Knowledge yet!";
-#endif
 
 /* The S (monster status) action: pick a target square and require a
    visible creature there; its status screen shows when it is the hero,

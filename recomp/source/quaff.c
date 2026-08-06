@@ -26,30 +26,13 @@ extern unsigned char far menu_display_data;
 #define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
-#ifndef QMAJIK_MOVE_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_MOVE_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_MOVE_TRANSLATION_UNIT
-#ifndef QMAJIK_MOVE_TRANSLATION_UNIT
-#endif
-#endif
 
-#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define quaff_confused ((char near *)&item_command_data + 910)
 #define quaff_fountain_prompt ((char near *)&item_command_data + 933)
 #define quaff_prefix ((char near *)&item_command_data + 960)
 #define quaff_twitch ((char near *)&item_command_data + 974)
 #define quaff_nothing ((char near *)&item_command_data + 992)
 #define quaff_no_hands ((char near *)&item_command_data + 1008)
-#else
-static char quaff_confused[] = "too confused to quaff!";
-static char quaff_fountain_prompt[] = "drink from fountain? (y/n)";
-static char quaff_prefix[] = "You drink the";
-static char quaff_twitch[] = "your hands twitch";
-static char quaff_nothing[] = "Nothing quaffed";
-static char quaff_no_hands[] = "You have no hands!";
-#endif
 
 /* The q command: quaff. A shop-restricted hero is scolded; a
    confused one cannot pour. A fountain on the

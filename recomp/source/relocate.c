@@ -2,64 +2,7 @@
 #include "gstate.h"
 /* Actor relocation and display repair recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_RELOCATE_DECLARATIONS
-#define QMAJIK_RELOCATE_DECLARATIONS
-
-enum relocation_rule {
-    RELOCATION_MINIMUM_AXIS_DISTANCE = 10,
-    RELOCATION_FEATURE_ROW_ROLL_FACES = 98,
-    RELOCATION_FEATURE_COLUMN_ROLL_FACES = 48,
-    RELOCATION_ACTOR_ROW_ROLL_FACES = 97,
-    RELOCATION_ACTOR_COLUMN_ROLL_FACES = 47,
-    RELOCATION_COORDINATE_BASE = 1,
-    RELOCATION_VIEW_ADJUSTMENT_MODE = 4
-};
-
-/* One drawn character cell: glyph plus its seen/changed flag byte. */
-typedef struct qmajik_display_cell relocate_row[QMAJIK_MAP_COLUMNS];
-
-/* Game-state block fields (catalog section 11), taken as macros because
-   the two halves of this file want different record types over the same
-   words: +0x135 the focus actor, +0x143 the hero, +0x13b the drawn
-   character grid, +0x60 the one-character glyph string, +0x114/+0x116
-   the view corner, +0x110 the saved square image. */
-#define relocate_focus \
-    (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
-#define relocate_hero \
-    (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
-#define relocate_screen \
-    (*(relocate_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
-#define relocate_glyph_echo \
-    (*(unsigned char far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GLYPH_ECHO_OFFSET))
-#define relocate_view_top \
-    (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_VIEW_TOP_OFFSET))
-#define relocate_view_left \
-    (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_VIEW_LEFT_OFFSET))
-#define relocate_wipe_image \
-    (*(long far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_VIEW_WIPE_IMAGE_OFFSET))
-/* Display-constants words around the public video_class: square pixel
-   width at +26 and height at +50. */
-#define relocate_cell_width \
-    (*(int far *)((unsigned char far *)&video_class + 26U))
-#define relocate_cell_height \
-    (*(int far *)((unsigned char far *)&video_class + 50U))
-
-/* Linker anchor for the byte-addressed display-runtime block. */
-extern unsigned char video_class;
-
-/* Partial view of the relocated feature record (item family); only the
-   square it lies on is read. */
-typedef qmajik_item relocated_feature;
-
-/* Second view of the drawn character grid, kept separate because the
-   original translation unit declared it twice. */
-typedef struct qmajik_display_cell relocate_dirty_row[QMAJIK_MAP_COLUMNS];
-
-#define relocate_feature_screen \
-    (*(relocate_dirty_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
-
-#endif
+#include "relocdef.h"
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Teleport a map feature to a random accepting square at least ten rows

@@ -1,13 +1,6 @@
 /* Serialized startup-message data recovered from MAJIK.EXE. */
 /* Hexadecimal is retained here to expose the original byte image. */
-#ifndef QMAJIK_STARTUP_MESSAGE_DATA_TYPE_DEFINED
-#define QMAJIK_STARTUP_MESSAGE_DATA_TYPE_DEFINED
-typedef struct startup_message_data_layout startup_message_data_layout;
-#endif
-extern startup_message_data_layout startup_message_data;
-struct startup_message_data_layout {
-    unsigned char serialized_bytes_0000[790];
-};
+#include "inittext.h"
 startup_message_data_layout startup_message_data = {
     {
         0x6f, 0x20, 0x6d, 0x65, 0x6d, 0x6f, 0x72, 0x79, 0x00, 0x6d, 0x6f, 0x6e, 0x63, 0x6c, 0x6f, 0x63,

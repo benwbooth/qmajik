@@ -8,11 +8,7 @@ enum qmajik_food_abuse_rule {
     QMAJIK_MAXIMUM_NORMAL_FULLNESS = 450
 };
 
-#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define food_effect_message ((char near *)&item_command_data + 410)
-#else
-static char food_effect_message[] = "the effects of food abuse wear off";
-#endif
 
 /* Handler: once the hunger record's fullness is back inside the normal range,
    strip every food-abuse effect, telling the hero

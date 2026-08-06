@@ -81,11 +81,7 @@ int clear_screen_entries();
 int confused_wander_or_pursue_tick();
 int consume_eligible_effect();
 int count_adjacent_kind_two QMAJIK_CALL_PARAMS((int row, int column));
-int count_kind_entries QMAJIK_CALL_PARAMS((int group));
-int count_level_ids QMAJIK_CALL_PARAMS((struct id_container far *container, int level));
 int count_link_groups QMAJIK_CALL_PARAMS((qmajik_item far *record));
-int count_table_entries();
-int count_templates_within_level QMAJIK_CALL_PARAMS((int group, int level));
 int craft_item_attachment();
 int create_actor_position_record();
 int create_actor_touch_effect();
@@ -204,33 +200,8 @@ int spawn_timed_context_effect(qmajik_actor far *unused_actor, qmajik_item far *
 int split_source_records();
 int spread_map_effect(qmajik_effect_record far *source, int row, int column);
 int start_flying();
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strlen QMAJIK_CALL_PARAMS((char far *text));
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-unsigned int strlen(const char far *text);
-#endif
-#endif
+#include "legstr.h"
+#include "leglen.h"
 int subtract_cell_light();
 int summon_monster_by_name();
 int tame_monster();

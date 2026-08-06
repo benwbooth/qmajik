@@ -2,24 +2,13 @@
 #include "qapi.h"
 #include "qconst.h"
 #include "deities.h"
+#include "goddata.h"
 /* Deity, prayer, calendar, and world-tick translation unit, recovered from
    MAJIK.EXE: the deity/prayer system, the deity-favor world tick, the
    calendar clock, and its day-night and full-moon passes. */
 
-#define QMAJIK_DEITY_DATA_OWNER 1
-
-extern char prayer_odin_name[];
-extern char prayer_zeus_name[];
-extern char prayer_freya_name[];
-extern char prayer_crom_name[];
-extern char prayer_gaia_name[];
-extern char prayer_frigga_name[];
-extern char prayer_apollo_name[];
-extern char prayer_mars_name[];
-extern char prayer_loki_name[];
-
 /* The nine deities, each starting at fifty favor. */
-static qmajik_deity shared_deity_events[QMAJIK_DEITY_COUNT] = {
+qmajik_deity shared_deity_events[QMAJIK_DEITY_COUNT] = {
     {prayer_odin_name, QMAJIK_INITIAL_DEITY_FAVOR},
     {prayer_zeus_name, QMAJIK_INITIAL_DEITY_FAVOR},
     {prayer_freya_name, QMAJIK_INITIAL_DEITY_FAVOR},
@@ -32,17 +21,10 @@ static qmajik_deity shared_deity_events[QMAJIK_DEITY_COUNT] = {
 };
 
 /* Which deity is in control of the world (Gaia to begin with). */
-static int shared_deity_selection = QMAJIK_INITIAL_CONTROLLING_DEITY;
-
-extern char mood_angry[];
-extern char mood_irate[];
-extern char mood_concerned[];
-extern char mood_noncommittal[];
-extern char mood_pleased[];
-extern char mood_exalted[];
+int shared_deity_selection = QMAJIK_INITIAL_CONTROLLING_DEITY;
 
 /* Mood text per twenty favor points, angriest first. */
-static char far *shared_deity_moods[QMAJIK_DEITY_MOOD_COUNT] = {
+char far *shared_deity_moods[QMAJIK_DEITY_MOOD_COUNT] = {
     mood_angry, mood_irate, mood_concerned,
     mood_noncommittal, mood_pleased, mood_exalted
 };
@@ -77,15 +59,15 @@ char event_sixth_warning[] = "TAKE THE TREASURE I GRANT THEE!";
 char event_seventh_warning[] = "...and, from out of nowhere,...";
 char event_spawn_warning[] = "MY MINION WILL CRUSH YOUR LIFE!!!";
 
-static char prayer_prefix[] = "you kneel and pray to ";
-static char control_suffix[] = " was in control over the world";
-static char favor_join[] = " was";
-static char sacrifice_prefix[] = "sacrifice an item to ";
-static char sacrifice_prompt_suffix[] = "? (y/n)";
-static char sacrifice_cursed[] = "A POX ON YOU!!!";
-static char sacrifice_vanished[] =
+char prayer_prefix[] = "you kneel and pray to ";
+char control_suffix[] = " was in control over the world";
+char favor_join[] = " was";
+char sacrifice_prefix[] = "sacrifice an item to ";
+char sacrifice_prompt_suffix[] = "? (y/n)";
+char sacrifice_cursed[] = "A POX ON YOU!!!";
+char sacrifice_vanished[] =
     "the item vanished with a puff of blue smoke";
-static char sacrifice_low_value[] = "(a very low value...)";
+char sacrifice_low_value[] = "(a very low value...)";
 
 char deity_message_prefix[] = "the ";
 char deity_message_suffix[] = " is praying to ";
@@ -96,7 +78,6 @@ char deity_message_suffix[] = " is praying to ";
 #undef creatures
 #undef screen_cells
 #undef hero
-#undef dungeon_level
 #undef event_queue
 #undef event_output_buffer
 #include "praycmd.c"

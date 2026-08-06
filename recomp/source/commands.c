@@ -2,7 +2,6 @@
 #include "qconst.h"
 /* Player command dispatch and action implementations (segment C1721). */
 
-#define QMAJIK_COMMAND_DATA_OWNER 1
 #include "CMDDATA.C"
 
 #include "castsel.c"
@@ -17,8 +16,6 @@
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_COMMAND_SYSTEM
 #include "actutil.c"
 #undef QMAJIK_SEGMENT
-
-#define QMAJIK_COMMAND_DATA_OWNER 1
 
 #include "shield.c"
 #include "namecmd.c"

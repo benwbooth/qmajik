@@ -9,12 +9,7 @@ char energies_swell_message[] = "your magical energies swell";
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 char aura_fades_message[] = "the magical aura fades away";
 #endif
-#ifndef QMAJIK_EFFECTS_COMMON
-#define QMAJIK_EFFECTS_COMMON
-
-enum mana_restore_rule {
-    MANA_RESTORE_SCALE = 30
-};
+#include "auradef.h"
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Restore mana: add a maximum-scaled share (magnitude/30) to the current
@@ -34,10 +29,6 @@ int add_scaled_charge(qmajik_actor far *actor,
     return 0;
 }
 #endif
-
-
-#endif
-
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Remove the first master-variant effect (kind bit 0x8000) whose
    magnitude is within the threshold, announcing the fading aura. */

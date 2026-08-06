@@ -8,11 +8,7 @@
 typedef int (far *qmajik_invoke_handler)(qmajik_actor far *actor,
                                          qmajik_pool_record far *ability);
 
-#ifndef current_actor
 extern qmajik_actor far *current_actor;
-#endif
-#ifndef invoke_handlers
 extern qmajik_invoke_handler invoke_handlers[];
-#endif
 
 #endif

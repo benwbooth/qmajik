@@ -8,16 +8,11 @@ extern unsigned char item_definition_data;
 #define effect_action_table \
     ((void far * far *) \
         (&item_definition_data + QMAJIK_ITEM_NAME_SLOT_TABLE_OFFSET))
-#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-#else
-#endif
 
 char actor_removal_prefix[] = "The";
 char actor_removal_suffix[] = " is destroyed";
-#ifndef actor_removal_message
 extern char far shared_message_buffer[];
 #define actor_removal_message shared_message_buffer
-#endif
 
 /* Destroy a record and everything chained behind it: detach it from its
    square when it stands on one, announce "The <name> is destroyed" when

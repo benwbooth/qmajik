@@ -1,16 +1,14 @@
 #include "qapi.h"
 #include "actors.h"
 #include "menus.h"
+#include "menudata.h"
 /* Definition-filtered item notification recovered from MAJIK.EXE. */
 
 extern unsigned char item_definition_data;
 #define itemnote_class_tables \
     ((qmajik_item_kind far * far *) \
          (&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
-#ifndef QMAJIK_MENU_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define primary_item_context \
     (*(void far * near *)((unsigned char near *)&menu_display_data + \
                          QMAJIK_MENU_RIGHT_HAND_LABEL_OFFSET))
@@ -21,13 +19,6 @@ extern unsigned char item_definition_data;
     QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 #define no_item_notification_message ((char near *)&menu_display_data + 5537)
 #define item_notification_message ((char near *)&menu_display_data + 5559)
-#else
-void far *primary_item_context;
-void far *secondary_item_context;
-int item_notification_mode;
-char no_item_notification_message[] = "No applicable objects";
-char item_notification_message[] = "Which one: ";
-#endif
 
 /* List the hands and the pack under a "Which one:" prompt and answer
    the pick. category_mask filters on the descriptor's category word

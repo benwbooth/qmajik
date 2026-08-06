@@ -14,22 +14,15 @@ typedef qmajik_effect_record spread_source;
    scratch mark the edge pass leaves and this pass consumes. */
 typedef struct qmajik_display_cell spread_row[QMAJIK_MAP_COLUMNS];
 
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #define spread_definitions ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
-#else
-qmajik_action_definition spread_definitions[1];
-#endif
 
 /* +0x13b screen/terrain grid pointer in the game-state block. */
 #define spread_map \
     (*(spread_row far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
-#ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
 #define clamp_spread_row clamp_map_row
 #define clamp_spread_column clamp_map_column
 #define trace_spread_edge mark_line_path
-#else
-#endif
 
 /* Spread a map effect around a square: the radius is the source amount
    over the variant's divisor plus one (capped at 5 past definition 5),

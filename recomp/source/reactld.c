@@ -5,7 +5,6 @@
 extern char far shared_message_buffer[];
 
 char reaction_format[] = "%s.";
-#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern char near splash_hercules[];
 extern char near cga_tile_set[];
 extern char near ega_tile_set[];
@@ -16,14 +15,6 @@ char hercules_extension[] = "hrc";
 #define reaction_third cga_tile_set
 char cga_mono_extension[] = "cgb";
 #define reaction_message_variant video_class
-#else
-char hercules_driver_name[] = "HERC";
-char hercules_extension[] = "hrc";
-char reaction_second[] = "ega";
-char reaction_third[] = "cga";
-char cga_mono_extension[] = "cgb";
-int reaction_message_variant;
-#endif
 
 /*
  * Load the full-screen picture "<name>.<ext>" for the current video

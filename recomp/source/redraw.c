@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "menudata.h"
 /* Screen-grid redraw recovered from MAJIK.EXE. */
 
 extern unsigned char video_class;
@@ -18,12 +19,8 @@ extern int far viewport_bottom;
 #define output_glyph (*(unsigned char far *)(QMAJIK_GAME_DATA_BASE + 96U))
 
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define redraw_screen_cells \
     (*(int near (*)[QMAJIK_SCREEN_CELL_COLUMNS][QMAJIK_SCREEN_CELL_ROWS])((unsigned char near *)&menu_display_data + 3782))
-#else
-int redraw_screen_cells[QMAJIK_SCREEN_CELL_COLUMNS][QMAJIK_SCREEN_CELL_ROWS];
-#endif
 
 /* Restore the map squares a menu page covered. Video class 2 rebuilds
    the whole view instead (handing refresh_creature_panel the hero pointer

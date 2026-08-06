@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "navdata.h"
 /* Shopkeeper customer tracking recovered from MAJIK.EXE. */
 
 enum shopkeeper_tracking_rule {
@@ -13,27 +14,10 @@ enum shopkeeper_tracking_rule {
 #define current_actor shared_game_state.hero
 /* +0x13f is the live-creature chain head (0x4_06AF). */
 #define active_actor_head shared_game_state.creature_list
-#ifdef QMAJIK_NAV_TRANSLATION_UNIT
 #define repair_tracking_actor(actor)                                  \
     clear_node_marks((struct node_groups far *)(actor))
-#else
-#endif
 extern char far shared_message_buffer[];
 #define tracking_message_buffer shared_message_buffer
-
-#ifdef QMAJIK_NAVIGATION_SHARED_DATA
-char tracking_created_message[22];
-char tracking_subject_prefix[6];
-char tracking_subject_suffix[25];
-char tracking_visible_message[38];
-char tracking_lost_message[29];
-#else
-char tracking_created_message[] = "Welcome to my Shoppe!";
-char tracking_subject_prefix[] = "Hey! ";
-char tracking_subject_suffix[] = ", you have not paid yet!";
-char tracking_visible_message[] = "one more step and I call the guards!!";
-char tracking_lost_message[] = "You thief!! Guards! Guards!!";
-#endif
 
 /* Shopkeeper turn: while the hero is in sight and within four squares,
    greet him once (attaching the kind-0x88 watch record) and mark him

@@ -47,7 +47,6 @@ int clear_other_flags(qmajik_actor far *record, unsigned char mask);
 int clear_screen_entries();
 int consume_eligible_effect();
 int count_effect_amount();
-int count_rank_entries_within QMAJIK_CALL_PARAMS((qmajik_item_variant far *record, int threshold, int maximum));
 int craft_item_attachment();
 int create_actor_attachment QMAJIK_CALL_PARAMS((qmajik_actor far *actor, int kind));
 qmajik_actor far *create_creature(int kind_index, int variant, int form, int level);
@@ -87,7 +86,6 @@ int mark_terrain_grid();
 int mark_wall_cell();
 int move_actor_along_line();
 int object_attempt_step();
-int offset_position();
 void out_of_memory_exit QMAJIK_CALL_PARAMS((void));
 int pace_after_effects();
 int place_cell_payload(int row, int column, void far *payload);
@@ -126,33 +124,8 @@ int show_if_selected_record();
 int spawn_random_single_record();
 int spawn_timed_context_effect(qmajik_actor far *unused_actor, qmajik_item far *unused_item);
 int split_source_records();
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strlen QMAJIK_CALL_PARAMS((char far *text));
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-unsigned int strlen(const char far *text);
-#endif
-#endif
+#include "legstr.h"
+#include "leglen.h"
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int total_actor_effect();
 int transfer_selected_item();
@@ -182,7 +155,6 @@ int printf();
 int putimage();
 int rand();
 int read();
-void rectangle();
 void restorecrtmode();
 void sound();
 int sprintf(char far *destination, const char far *format, ...);

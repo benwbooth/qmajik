@@ -24,8 +24,6 @@ extern unsigned char video_class;
    sits the inner colour word (0x522DB) walls are drawn in. */
 #define mapchar_inner_colour \
     (*(int far *)(&video_class + 42U))
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#endif
 /* The square's pixel steps across (0x522CB) and down (0x522E3). */
 #define mapchar_step_across \
     (*(unsigned int far *)(&video_class + 26U))

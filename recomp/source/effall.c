@@ -1,7 +1,5 @@
 /* Original positioned and area-effect translation unit. */
 
-#define QMAJIK_EFFECT_TRANSLATION_UNIT
-#define QMAJIK_TYPEDATA_EXTERNAL
 
 #include "pathmark.c"
 #undef grid_cells

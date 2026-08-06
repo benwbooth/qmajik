@@ -1,18 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 /* Terrain-screen and map-grid leaf routines recovered from MAJIK.EXE. */
-#ifndef QMAJIK_MAPLEAF_COMMON
-#define QMAJIK_MAPLEAF_COMMON
-
-#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#define terrain_grid (*(qmajik_display_grid_row far * near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_TERRAIN_POINTER_OFFSET))
-
-#endif
-
-#define map_grid \
-    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
-
-#endif
+#include "mapleaf.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY

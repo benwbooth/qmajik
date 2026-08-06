@@ -15,20 +15,15 @@ extern unsigned char floor_list_table;
     (*(qmajik_pool_record far * far * near *)&floor_list_table)
 #define dirpath_actor_groups \
     (*(void far * far * near *)(&floor_list_table + 4U))
-#ifdef QMAJIK_PATH_TRANSLATION_UNIT
 #define classify_direction_terrain count_adjacent_kind_two
 #define direction_position_is_valid has_four_kind_transitions
 #define direction_path_flag has_two_open_directions
-#else
-#endif
 
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 /* Numpad-direction opposites (10 - direction), at type bytes +6605. */
-#define direction_roots ((int near *)(QMAJIK_TYPE_BYTES + 6605))
-#else
-int direction_roots[QMAJIK_DIRECTION_TABLE_ENTRIES];
-#endif
+#define direction_roots \
+    ((int near *)(QMAJIK_TYPE_BYTES + \
+                  QMAJIK_TYPE_OPPOSITE_DIRECTION_TABLE_OFFSET))
 
 /* Steer a directed walk standing at the actor's square and heading in
    `direction`.  Returns -1 to stop the walk: something lies on the

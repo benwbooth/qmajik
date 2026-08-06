@@ -18,10 +18,7 @@ struct type_definition {
 };
 
 extern struct type_definition far master_variant_table[];
-#ifdef QMAJIK_TAME_TYPE_TRANSLATION_UNIT
 #define apply_type_matched_effect tame_monster
-#else
-#endif
 
 /* Master-table gate: the effect's kind word names a variant entry;
    when the creature's kind index (and variant, if the entry demands

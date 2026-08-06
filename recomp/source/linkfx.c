@@ -1,15 +1,11 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Item purification: linked poison/spoil effect removal recovered from MAJIK.EXE. */
 
 typedef qmajik_effect_record purification_effect;
 
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char first_linked_effect_message[] = "it is less poisoned";
-char second_linked_effect_message[] = "it is less spoiled";
-char linked_effects_complete_message[] = "item is now pure";
-#endif
 
 /* Purify the item: strip its poison-source and spoilage effects, then convert
    a poison-finisher effect to the poisoned-item status, run the poisoning

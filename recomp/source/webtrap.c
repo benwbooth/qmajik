@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "itemshr.h"
 /* Actor interaction with a web field recovered from MAJIK.EXE. */
 
 enum web_escape_rule {
@@ -12,10 +13,6 @@ enum web_escape_rule {
 extern unsigned char floor_list_table;
 #define web_cell_heads \
     (*(qmajik_item far * far * far *)&floor_list_table)
-#ifndef web_message_buffer
-extern char far shared_message_buffer[];
-#define web_message_buffer shared_message_buffer
-#endif
 
 char web_escape_self[] = "you rip through the web!";
 char web_escape_actor[] = " it rips through the web!";
@@ -54,9 +51,9 @@ int apply_web_to_actor(qmajik_actor far *actor,
                        shared_game_state.hero->row,
                        shared_game_state.hero->column,
                        actor->row, actor->column) != 0L) {
-            sprintf(web_message_buffer, web_stuck_format,
+            sprintf(shared_message_buffer, web_stuck_format,
                     describe_related_owner(actor));
-            write_message_line(web_message_buffer);
+            write_message_line(shared_message_buffer);
         }
         actor->modes |= QMAJIK_CREATURE_HELD;
         create_event_record(0, actor, (void far *)0, (void far *)0,

@@ -73,15 +73,10 @@ extern int option_dwell_rate;
 #define step_down \
     (*(unsigned int far *)(&video_class + TARGET_PICKER_STEP_DOWN_OFFSET))
 
-#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define target_prompt \
     ((char near *)&item_command_data + TARGET_PICKER_PROMPT_DATA_OFFSET)
 #define target_cursor_text \
     ((char near *)&item_command_data + TARGET_PICKER_CURSOR_DATA_OFFSET)
-#else
-char target_prompt[] = "arrows to pick, Enter to select or <esc>";
-char target_cursor_text[] = "+";
-#endif
 
 
 /* Flash a '+' cursor over the map and let the player steer it with the

@@ -13,20 +13,13 @@ typedef qmajik_effect_record area_action;
    scratch mark the boundary pass leaves and this pass consumes. */
 /* Game-state block view (DGROUP, flat 0x40570; catalog 11). */
 
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #define area_definitions ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
-#else
-qmajik_action_definition area_definitions[177];
-#endif
 
-#ifdef QMAJIK_EFFECT_TRANSLATION_UNIT
 #define clamp_area_row clamp_map_row
 #define clamp_area_column clamp_map_column
 #define prepare_area_boundary mark_line_path
 #define apply_area_cell execute_cell_position_callbacks
-#else
-#endif
 
 /* Apply an action over a square area around the centre: mark every
    line from the centre to the clamped box edges (the marks stop at

@@ -1,6 +1,5 @@
 /* Direction-driven command group. Recovered from MAJIK.EXE. */
 
-#define QMAJIK_ACTION2_TRANSLATION_UNIT
 
 #include "dirpick.c"
 #include "operate.c"

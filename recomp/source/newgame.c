@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "viewdata.h"
 #include "gstate.h"
 /* New-game actor and starting-inventory setup recovered from MAJIK.EXE. */
 
@@ -23,21 +24,6 @@ extern char far shared_message_buffer[];
 #define newgame_message_buffer shared_message_buffer
 
 
-#ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
-int newgame_actor_variants[QMAJIK_HERO_VARIANT_COUNT] = {
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0
-};
-
-int newgame_item_kinds[QMAJIK_NEWGAME_ITEM_KIND_COUNT] = {
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-};
-
-char newgame_first_line[] = "QUICK MAJIK";
-char newgame_second_line[] = "(s)tart the game";
-char newgame_third_line[] = "<ESC> out of game";
-char newgame_prompt[] = "Choose one > ";
-#endif
 
 /* Show the title menu ((s)tart / escape to the exit panel), then build
    the hero: kind zero with one of sixteen starting variants, hunting

@@ -83,24 +83,7 @@ int show_triggered_trap_message();
 int show_wall_collision_message(qmajik_actor far *unused_actor, long unused_movement_mode);
 int spawn_level_supplies QMAJIK_CALL_PARAMS((int dungeon_level));
 int stock_enclosure_room();
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
+#include "legstr.h"
 int strlen(char far *text);
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int trace_veins QMAJIK_CALL_PARAMS((qmajik_map_walk_style style, int requested_marks));

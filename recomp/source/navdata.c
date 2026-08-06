@@ -1,3 +1,5 @@
+#include "navdata.h"
+
 /*
  * Navigation, spell-list, and parley text data for segment C28440, in the
  * executable's exact emission order.  parley_with_monster's automatic-array

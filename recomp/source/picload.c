@@ -1,27 +1,17 @@
 #include "qapi.h"
 #include "display.h"
+#include "gfxdata.h"
 /* Packed picture-record loading recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_DISPLAY_TRANSLATION_UNIT
 /* In the umbrella TU the table overlays the glyph layer table five
    bytes into the tile-set name buffer (gfxinit.c). */
 #define picture_records \
     ((qmajik_packed_bitmap near (*)[3])(tile_set_name + 5))
 #define continue_picture_loading video_class
-#else
-qmajik_packed_bitmap picture_records[70][3];
-int continue_picture_loading;
-char tile_set_name[] = "";
-#endif
 
 extern char far shared_message_buffer[];
 #define picture_message_buffer shared_message_buffer
 
-#ifdef QMAJIK_DISPLAY_TRANSLATION_UNIT
-#define picture_name_format name_format
-#else
-static char picture_name_format[] = "%s";
-#endif
 static char picture_extension[] = "pic";
 static char unavailable_suffix[] = " is unavailable";
 static char picture_memory_error[] = "no memory - see p. 37 of Guide.";

@@ -11,7 +11,6 @@ int add_text_list_entry(void far *object, char far *suffix);
 void far * allocate_from_pool();
 int appraise_actor QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int blink_map_position(unsigned char character, register int row, register int column);
-int choose_random_action(qmajik_actor far *actor, qmajik_pool_record far *unused_effect);
 int clamp_map_column QMAJIK_CALL_PARAMS((int map_column));
 int clamp_map_row QMAJIK_CALL_PARAMS((int map_row));
 int clamp_panel_column QMAJIK_CALL_PARAMS((int panel_column));
@@ -20,7 +19,6 @@ int clear_bytes();
 int clear_food_abuse();
 int clear_other_flags(qmajik_actor far *record, unsigned char mask);
 int clear_screen_entries();
-int confused_wander_or_pursue_tick();
 int count_record_chain QMAJIK_CALL_PARAMS((struct counted_record far *record));
 int decay_record(qmajik_pool_record far *owner, qmajik_pool_record far *record);
 void far * destroy_actor();
@@ -41,7 +39,6 @@ int mark_square(int row, int column, int ignored_level);
 int move_toward_linked_actor();
 void far * notify_matching_items();
 int object_attempt_step();
-int object_confusion_effect_tick();
 int pace_after_effects();
 int pick_map_target();
 void far *pick_menu_object(char far *prompt);
@@ -68,33 +65,8 @@ int run_tag_items();
 qmajik_pool_record far *select_ability_from_menu( char far *prompt, int show_details);
 qmajik_item far *select_applicable_object QMAJIK_CALL_PARAMS(( qmajik_actor far *actor, int selection_kind));
 void far *select_menu_list_record(char far *prompt, int open_full_page_immediately);
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strlen QMAJIK_CALL_PARAMS((char far *text));
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-unsigned int strlen(const char far *text);
-#endif
-#endif
+#include "legstr.h"
+#include "leglen.h"
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int total_actor_effect();
 int unlink_actor_node();

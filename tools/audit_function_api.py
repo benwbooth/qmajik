@@ -16,6 +16,7 @@ API_HEADERS = [
     "menuapi.h", "cmdapi.h", "itcapi.h", "typeapi.h", "effapi.h",
     "efxapi.h", "navapi.h", "cmbtapi.h", "itemapi.h", "poolapi.h",
     "parlapi.h", "dspapi.h", "statapi.h", "godapi.h",
+    "legstr.h", "leglen.h",
 ]
 UNIT_CALL_HEADERS = {
     "gameinit": "gicall.h", "mapall": "mapcall.h",

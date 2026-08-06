@@ -2,20 +2,7 @@
 #include "gstate.h"
 /* Random directional terrain walks (corridor mazes and veins) recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_MAPWALK_COMMON
-#define QMAJIK_MAPWALK_COMMON
-
-/* Partial view of the game-state block at DGROUP 0x40570 (see
-   recomp/NAMING.md): the walks use the step tables, the grid pointer
-   and the dungeon level. */
-
-/* floor_list_table is the linker's anchor for the list-table region
-   at 0x40ACA; its first far pointer is the floor list table. */
-extern unsigned char floor_list_table;
-#define mapwalk_object_heads \
-    (*(void far * far * far *)&floor_list_table)
-
-#endif
+#include "mapwalk.h"
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Carve a bouncing corridor maze (MAJIK+0x093B0; the generator's style

@@ -59,9 +59,5 @@ typedef struct qmajik_generation_record {
     unsigned int flags;
 } qmajik_generation_record;
 
-#ifndef QMAJIK_ITEM_DEFINITION_DATA_OWNER
-extern qmajik_item_kind far *factory_class_tables[];
-extern qmajik_generation_template generation_templates[];
-#endif
 
 #endif

@@ -19,8 +19,6 @@ extern unsigned char floor_list_table;
 #define line_actor_groups \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
 
-#ifndef QMAJIK_ITEM_EFFECT_TRANSLATION_UNIT
-#endif
 
 /* Walk a creature along the Bresenham-style line to the destination
    packed in the record after this one (row<<8|column), one square at a

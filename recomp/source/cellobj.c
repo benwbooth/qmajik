@@ -1,22 +1,13 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "celldata.h"
 /* Square creature removal and release recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_CELL_TRANSLATION_UNIT
 #define prepare_cell_object(object)                            \
     detach_actor_from_cell((qmajik_actor far *)(object))
-#endif
-#ifndef QMAJIK_CELL_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_NATIVE_DATA_CELL
 /* The creature-list table at 0x4_0ACE (catalog 9). */
-#define object_table \
-    (*(qmajik_actor far * far * near *) \
-         ((unsigned char near *)&cell_list_data_base + 14))
-#else
-static qmajik_actor far * far *object_table;
-#endif
+#define object_table QMAJIK_CREATURE_LIST_TABLE(qmajik_actor)
 
 /* Remove and free the creature standing on a square: detach it from
    the square, unlink it from the creature list, and release its

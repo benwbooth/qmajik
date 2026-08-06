@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "actors.h"
 #include "menus.h"
+#include "menudata.h"
 /* Pack-list command. Recovered from MAJIK.EXE. */
 
 /*
@@ -20,19 +21,11 @@ union action_i_item_pointer {
 
 typedef qmajik_actor action_i_actor;
 
-#ifndef QMAJIK_NATIVE_DATA_MENU
-extern unsigned char menu_display_data;
-#endif
 #define menu_list_count QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define action_i_empty_pack ((char near *)&menu_display_data + 6021)
 #define action_i_pack_prompt ((char near *)&menu_display_data + 6042)
-#else
-char action_i_empty_pack[] = "nothing in your pack";
-char action_i_pack_prompt[] = "Pack: ";
-#endif
 
 /* i command: list the pack -- items buried in a pile (flag 0x10) are left
    out and each fastened run (flag 0x1 chains) counts as one entry -- then
@@ -67,8 +60,6 @@ done:
     return 0;
 }
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #undef action_i_pack_prompt
 #undef action_i_empty_pack
 #undef menu_list_count
-#endif

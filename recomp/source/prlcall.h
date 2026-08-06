@@ -39,24 +39,7 @@ int roll_dice_total();
 int run_to_hit_handlers(void far *record, qmajik_item far *owner, int base_to_hit);
 qmajik_item far *select_applicable_object QMAJIK_CALL_PARAMS(( qmajik_actor far *actor, int selection_kind));
 int set_record_state();
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
+#include "legstr.h"
 qmajik_holder_record far *take_holder_of_creature( qmajik_holder_record far * far *head, void far *key);
 qmajik_holder_record far *take_holder_of_item( qmajik_holder_record far * far *head, void far *key);
 int total_actor_effect();

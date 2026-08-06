@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "maprdata.h"
 #include "gstate.h"
 #include "qconst.h"
 /* Enclosure room stocked with seven made things, recovered from MAJIK.EXE. */
@@ -11,11 +12,7 @@ typedef qmajik_item room_loot_item;
 
 
 /* "bds1": a leftover debug marker the give-up path prints. */
-#ifdef QMAJIK_NATIVE_DATA_MAP
-#define invalid_spawn_position ((char near *)&map_data_base + 212)
-#else
-char invalid_spawn_position[] = "bds1";
-#endif
+#define invalid_spawn_position ((char near *)&map_runtime_data + 212)
 
 /* Build a walled enclosure room and stock it with seven made things
    (the mapall TU's carve_room_and_populate, the generator's shape nine

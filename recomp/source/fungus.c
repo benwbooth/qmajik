@@ -22,7 +22,6 @@ enum hunger_rule {
 
 /* Hunger messages for the player and for a tame monster; the fungus_
    prefix is historical (see hunger_progression_turn). */
-#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define fungus_dead_player ((char near *)&item_command_data + 445)
 #define fungus_dead_owner ((char near *)&item_command_data + 465)
 #define fungus_low_player ((char near *)&item_command_data + 500)
@@ -35,20 +34,6 @@ enum hunger_rule {
 #define fungus_high_owner ((char near *)&item_command_data + 695)
 #define fungus_final_player ((char near *)&item_command_data + 728)
 #define fungus_final_owner ((char near *)&item_command_data + 743)
-#else
-char fungus_dead_player[] = "you starve to death";
-char fungus_dead_owner[] = "your tame monster starves to death";
-char fungus_low_player[] = "you are starving to death";
-char fungus_low_owner[] = "your tame monster is starving to death";
-char fungus_growing_player[] = "you are famished";
-char fungus_growing_owner[] = "your tame monster is famished";
-char fungus_spreading_player[] = "you are weak from hunger";
-char fungus_spreading_owner[] = "your tame monster is weak from hunger";
-char fungus_high_player[] = "you are very hungry";
-char fungus_high_owner[] = "your tame monster is very hungry";
-char fungus_final_player[] = "you are hungry";
-char fungus_final_owner[] = "your tame monster is hungry";
-#endif
 
 /* Handler: hunger progression for one creature turn (the public keeps
    its historical yellow-fungus name; every path is about starvation).

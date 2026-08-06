@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "items.h"
+#include "itemshr.h"
 /* Item mending (quality boost) and wear-effect update recovered from MAJIK.EXE. */
 
 enum item_mending_rule {
@@ -11,14 +12,8 @@ enum item_mending_rule {
     ITEM_DAMAGE_REMOVAL_THRESHOLD = 1
 };
 
-#ifndef QMAJIK_MESSAGE_BUFFER_DECLARED
-extern char far message_buffer[];
-#endif
 
 char boost_prefix[] = "the";
-#ifndef boost_suffix
-char boost_suffix[] = " is ";
-#endif
 char boost_reduced_message[] = "partially ";
 char boost_end_message[] = "mended";
 char boost_missing_message[] = "strengthened";
@@ -33,9 +28,9 @@ int apply_actor_boost(qmajik_item far *item,
 {
     qmajik_pool_record far *record;
 
-    strcpy(message_buffer, boost_prefix);
-    strcat(message_buffer, format_item_display_name(item));
-    strcat(message_buffer, boost_suffix);
+    strcpy(shared_message_buffer, boost_prefix);
+    strcat(shared_message_buffer, format_item_display_name(item));
+    strcat(shared_message_buffer, apply_observer_suffix);
 
     item->quality += ITEM_MENDING_QUALITY_RANGE -
                      random_below(ITEM_MENDING_QUALITY_RANGE -
@@ -46,12 +41,12 @@ int apply_actor_boost(qmajik_item far *item,
         if (record->magnitude <= ITEM_DAMAGE_REMOVAL_THRESHOLD)
             detach_and_free_object_run(item, record);
         else
-            strcat(message_buffer, boost_reduced_message);
-        strcat(message_buffer, boost_end_message);
+            strcat(shared_message_buffer, boost_reduced_message);
+        strcat(shared_message_buffer, boost_end_message);
     } else {
-        strcat(message_buffer, boost_missing_message);
+        strcat(shared_message_buffer, boost_missing_message);
     }
-    write_message_line(message_buffer);
+    write_message_line(shared_message_buffer);
 
     if (find_record_by_kind(
             item->effects, QMAJIK_EFFECT_CURSE_INVERSION) == 0 &&

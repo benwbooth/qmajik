@@ -38,24 +38,7 @@ int report_cell_group_failure(char far *message);
 int resolve_actor_attack();
 int roll_dice_total();
 int set_record_state();
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
+#include "legstr.h"
 qmajik_holder_record far *take_holder_of_creature( qmajik_holder_record far * far *head, void far *key);
 qmajik_holder_record far *take_holder_of_item( qmajik_holder_record far * far *head, void far *key);
 qmajik_holder_record far * take_holder_of_record();

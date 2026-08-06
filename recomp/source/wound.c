@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "msgbuf.h"
 /* Escalating pool-immersion wound handling recovered from MAJIK.EXE. */
 
 /* Contextual name for the canonical pool-depth effect. */
@@ -17,21 +18,12 @@ enum pool_immersion_rule {
     POOL_IMMERSION_DAMAGE_BASE = 1
 };
 
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 /* +0x143 is the hero pointer (0x4_06B3, catalog section 11). */
 #define current_actor \
     (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 #define wound_message_buffer ((char far *)shared_message_buffer)
-#else
-extern qmajik_actor far * far current_actor;
-extern char far wound_message_buffer[];
-#endif
 
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #define wound_subject_prefix ((char near *)293)
-#else
-char wound_subject_prefix[] = "the ";
-#endif
 char wound_start_message[] = "you are in a pool!";
 char wound_zero_message[] = "your feet get wet";
 char wound_one_message[] = "your knees get wet";
@@ -138,7 +130,5 @@ int apply_pool_immersion(qmajik_actor far *actor,
     return 0;
 }
 
-#ifdef QMAJIK_NAVIGATION_TRANSLATION_UNIT
 #undef wound_message_buffer
 #undef current_actor
-#endif

@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "actors.h"
 #include "effects.h"
+#include "bestdata.h"
 /* Corpse-name formatting helper recovered from MAJIK.EXE. */
 
 enum corpse_layout {
@@ -15,17 +16,12 @@ enum corpse_effect_rule {
 #define CORPSE_DEFAULT_EFFECT \
     (QMAJIK_MASTER_VARIANT_MARK | CORPSE_DEFAULT_VARIANT_INDEX)
 
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define corpse_name_groups \
     ((qmajik_actor_kind near *) \
          ((unsigned char near *)&bestiary_data + \
           CORPSE_BESTIARY_GROUP_OFFSET))
 #define corpse_suffix \
     ((char near *)&bestiary_data + CORPSE_SUFFIX_OFFSET)
-#else
-qmajik_actor_kind corpse_name_groups[1];
-#define corpse_suffix " corpse"
-#endif
 
 
 extern unsigned char master_variant_table_end;

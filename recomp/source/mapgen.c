@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "maprdata.h"
 #include "gstate.h"
 /*
  * Byte-exact Turbo C recovery of MAJIK+0x09E77 (174E:2997).
@@ -71,18 +72,12 @@ enum mapgen_rule {
     (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 #define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
 
-#ifndef QMAJIK_MAP_TRANSLATION_UNIT
-#endif
 
 /* Cleared for every map and set only when the object groups are
    scattered over the floor. */
-#ifdef QMAJIK_NATIVE_DATA_MAP
 #define floor_scatter_enabled \
-    (*(int near *)((unsigned char near *)&map_data_base + \
+    (*(int near *)((unsigned char near *)&map_runtime_data + \
                    MAPGEN_FLOOR_SCATTER_FLAG_OFFSET))
-#else
-int floor_scatter_enabled;
-#endif
 
 /* Build the varied dungeon (the mapall TU's build_varied_map). After
    the border, a d4 picks the corridor pass: the bouncing maze, or a

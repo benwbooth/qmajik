@@ -65,7 +65,6 @@ int parley_spell_endowment QMAJIK_CALL_PARAMS((qmajik_actor far *teacher, qmajik
 int parley_with_monster QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int pick_map_target();
 int place_cell_payload(int row, int column, void far *payload);
-int place_current_linked_target();
 int place_on_map();
 int play_sound_effect();
 int possibly_land();
@@ -89,24 +88,7 @@ int show_if_selected_record();
 char far *show_random_rumor QMAJIK_CALL_PARAMS((void));
 int show_splash_art QMAJIK_CALL_PARAMS((int picture));
 int start_flying();
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcat(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcat(char far *destination, const char far *source);
-#endif
-#endif
-#ifdef QMAJIK_FAR_STRING_IMPLEMENTATION
-int strcpy(char far *destination, char far *source);
-#else
-#ifdef __clang__
-#include <string.h>
-#else
-char far *strcpy(char far *destination, const char far *source);
-#endif
-#endif
+#include "legstr.h"
 int takeoff_selected_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor, qmajik_item far *selected));
 int total_actor_effect();
 int try_actor_direction_fallbacks(qmajik_actor far *actor, int volatile direction);

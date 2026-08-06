@@ -7,14 +7,7 @@
 /* Effect-record view (catalog 1); the magnitude word is the amount. */
 /* Master variant-table entry, 33 bytes (image 0x4CA50; catalog 7);
    only the amount divisor is read here. */
-#ifndef QMAJIK_EFFECT_TRANSLATION_UNIT
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
-#else
-extern qmajik_action_definition master_variant_table[];
-#define QMAJIK_TYPE_BYTES master_variant_table
-#endif
-#endif
 
 /* Spread the effect around the item's square with radius amount over
    the variant's divisor, plus one. */

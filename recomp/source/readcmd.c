@@ -1,11 +1,11 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "menudata.h"
 /* Scroll-reading command. Recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define read_menu_list_count (*(int near *)((unsigned char near *)&menu_display_data + 3780))
 #define read_blocked_message \
     (*(char far * near *)((unsigned char near *)&menu_display_data + 20))
@@ -17,20 +17,6 @@ extern char far shared_message_buffer[];
 #define read_prefix ((char near *)&menu_display_data + 5714)
 #define read_disintegrates ((char near *)&menu_display_data + 5727)
 #define read_nothing ((char near *)&menu_display_data + 5762)
-#else
-static int read_menu_list_count;
-static char read_blocked_text[] =
-    "Hey! NO horsing around near my shop!";
-static char far *read_blocked_message = read_blocked_text;
-static char read_twitch[] = "your hands twitch";
-static char read_no_hands[] = "You have no hands!";
-static char read_blind[] = "You are blind!";
-static char read_too_dark[] = "too dark to read scrolls!";
-static char read_flying[] = "cannot read while flying!";
-static char read_prefix[] = "You read the";
-static char read_disintegrates[] = "it disintegrates after being read!";
-static char read_nothing[] = "Nothing read";
-#endif
 
 /* R command: read a scroll (items passing the readable category mask). Blocked
    near the shopkeeper, when blind, in the dark, without hands, or while

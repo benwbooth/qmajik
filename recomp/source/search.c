@@ -3,6 +3,10 @@
 /* Hidden-object search command. Recovered from MAJIK.EXE. */
 /* S search-for-hidden-objects keyboard action recovered from MAJIK.EXE. */
 
+enum search_message_offset {
+    SEARCH_FOUND_MESSAGE_OFFSET = 669
+};
+
 /* One 8-byte grid entry (catalog 9). */
 typedef qmajik_index_cell search_map_row[QMAJIK_MAP_COLUMNS];
 
@@ -21,14 +25,8 @@ extern unsigned char floor_list_table;
 #define glyph_object_lists \
     (*(qmajik_item far * far * far *)&floor_list_table)
 
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define search_found_message ((char near *)&command_message_data + 669)
-#else
-static char search_found_message[] = "you discover something hidden";
-#endif
+#define search_found_message QMAJIK_COMMAND_TEXT(SEARCH_FOUND_MESSAGE_OFFSET)
 
 /* Roll agility plus intelligence, including their effect totals, against
    a percentage roll for each adjacent square. Success clears every

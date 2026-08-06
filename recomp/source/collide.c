@@ -14,8 +14,6 @@ typedef qmajik_effect_record collision_source;
 
 typedef qmajik_effect_record collision_effect;
 
-#ifndef QMAJIK_COMBAT_TRANSLATION_UNIT
-#endif
 extern unsigned char master_variant_table_end;
 /* Where the current area effect was centred (master_variant_table_end+2368/2370,
    flat 0x4E431/0x4E433); things are flung directly away from it. */

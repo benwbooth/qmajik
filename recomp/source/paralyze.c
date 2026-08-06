@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Continuing paralyzation update recovered from MAJIK.EXE. */
 
 /* Partial view of a creature record (catalog section 3). */
@@ -9,12 +10,6 @@ typedef qmajik_actor paralyzed_actor;
 typedef qmajik_effect_record paralyzation_source;
 
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char paralyzation_player_message[] = "you are still paralyzed";
-char paralyzation_actor_message[] = "it is still paralyzed";
-char paralyzation_resist_player[] = "you resist paralyzation!";
-char paralyzation_resist_actor[] = "it resists paralyzation!";
-#endif
 
 /* One held turn: report the paralysis (or, for a visible monster, six
    times in twenty), let an actor carrying the recovery effect shake it off

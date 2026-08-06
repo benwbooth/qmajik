@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "actors.h"
+#include "bestdata.h"
 /* Health banding, descriptor-table counts, and item-mark sweeps
    recovered from MAJIK.EXE. */
 
@@ -187,11 +188,7 @@ struct filter_result {
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
-#ifdef QMAJIK_BESTIARY_DATA_OWNER
 #define collected_list (*(struct filter_result near (*)[21])((unsigned char near *)&bestiary_data + 13764))
-#else
-struct filter_result collected_list[21];
-#endif
 
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
    quality bits cover the requested mask, zero-terminating the table.

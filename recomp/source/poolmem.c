@@ -44,8 +44,6 @@ int spare_record_count = 0;              /* 0x5_1588 spare plain records */
 int spare_item_count = 0;           /* 0x5_158A spare item/owner records */
 int spare_creature_count = 0;        /* 0x5_158C spare creatures */
 
-#define QMAJIK_POOL_HEALTH_TABLE_DEFINED
-
 #include "nalloc.c"
 #include "bigalloc.c"
 #include "itempool.c"

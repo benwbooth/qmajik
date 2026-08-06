@@ -1,12 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 /* Small far-call wrappers and their messages recovered from MAJIK.EXE. */
-#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#endif
 #include <stdio.h>
-#if defined(QMAJIK_SEGMENT) && QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#else
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 #define out_of_memory_message ((char near *)QMAJIK_GAME_DATA_ADDRESS(355))
@@ -47,11 +42,6 @@ int select_mode_six_and_show_text(void)
 #endif
 #endif
 
-#ifndef QMAJIK_CURRENT_ACTION_RECORD_DECLARED
-#define QMAJIK_CURRENT_ACTION_RECORD_DECLARED
-/* The acting creature's canonical record; passed through untouched here. */
-#endif
-
 #if (!defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS) && \
     (!defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY)
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
@@ -82,10 +72,6 @@ int apply_two_operations(void far *owner, void far *run)
     detach_and_free_object_run(owner, run);
     return 0;
 }
-#endif
-
-#ifndef QMAJIK_ACCUMULATED_RECORD_DECLARED
-#define QMAJIK_ACCUMULATED_RECORD_DECLARED
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM

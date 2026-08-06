@@ -11,9 +11,6 @@ typedef qmajik_item scheduled_item;
 /* Contextual name for the canonical triggering effect. */
 typedef qmajik_effect_record item_effect_source;
 
-#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-#else
-#endif
 
 /* Unless the item is already freed, attach master-variant effect 20 carrying
    the source magnitude and queue its event. Answers one only for a freed

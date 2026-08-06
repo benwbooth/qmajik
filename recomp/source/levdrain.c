@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "bestaddr.h"
 #include "gstate.h"
 #include "legacyio.h"
 /* Experience-level draining and player-stat loss recovered from MAJIK.EXE. */
@@ -14,14 +15,9 @@ enum level_drain_rule {
 /* Contextual name for the canonical draining effect. */
 typedef qmajik_effect_record drain_source;
 
-#ifdef QMAJIK_BESTIARY_DATA_EXTERNAL
-extern unsigned char far bestiary_data;
 #define experience_thresholds \
-    ((unsigned long far *)(&bestiary_data + \
+    ((unsigned long far *)((unsigned char far *)&bestiary_data + \
                            QMAJIK_EXPERIENCE_REQUIREMENTS_OFFSET))
-#else
-extern unsigned long far experience_thresholds[];
-#endif
 extern char far shared_message_buffer[];
 #define drain_message_buffer shared_message_buffer
 

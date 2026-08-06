@@ -34,19 +34,11 @@ extern unsigned char far menu_display_data;
 
 /* The linked prompt pieces read, in the original data: "%s%s", " [",
    " - ", ", <SPACE> next page, - previous page,", and " <ESC> ] ". */
-#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define menu_line_format ((char near *)&item_command_data + 76)
 #define menu_prompt_separator ((char near *)&item_command_data + 81)
 #define menu_range_separator ((char near *)&item_command_data + 84)
 #define menu_more_marker ((char near *)&item_command_data + 88)
 #define menu_prompt_suffix ((char near *)&item_command_data + 126)
-#else
-static char menu_line_format[] = "menu line";
-static char menu_prompt_separator[] = "separator";
-static char menu_range_separator[] = "range";
-static char menu_more_marker[] = "more";
-static char menu_prompt_suffix[] = "suffix";
-#endif
 
 /* Draw the collected menu entries a page at a time (entries first
    through last, paged by fourteen with SPACE and '-'), prompt with the

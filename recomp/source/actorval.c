@@ -13,18 +13,10 @@ extern char far shared_message_buffer[];
 #define hero shared_game_state.hero
 #define message_buffer shared_message_buffer
 
-#ifndef QMAJIK_MOVE_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_ITEM_COMMAND_DATA_OWNER
 #define action_wu_no_monster ((char near *)&item_command_data + 785)
 #define action_wu_weight ((char near *)&item_command_data + 812)
 #define action_wu_capacity ((char near *)&item_command_data + 829)
-#else
-static char action_wu_no_monster[] = "can't see a monster there!";
-static char action_wu_weight[] = "he weighs %d lbs";
-static char action_wu_capacity[] = "he can carry %d lbs";
-#endif
 
 /* The W command: pick a square with the map cursor and appraise the
    creature standing there. Nothing there, or no line of sight from the

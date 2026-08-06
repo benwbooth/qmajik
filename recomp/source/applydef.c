@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "effects.h"
+#include "itemshr.h"
 /* Definition-driven actor-effect application recovered from MAJIK.EXE. */
 
 enum definition_event_kind {
@@ -12,14 +13,7 @@ extern unsigned char master_variant_table_end;
 #define apply_definitions \
     ((qmajik_action_definition far *)(&master_variant_table_end - \
                                       QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
-#ifndef apply_message_buffer
-extern char far shared_message_buffer[];
-#define apply_message_buffer shared_message_buffer
-#endif
 
-#ifndef apply_observer_prefix
-char apply_observer_prefix[] = "the ";
-#endif
 char apply_player_prefix[] = "you are ";
 char apply_observer_suffix[] = " is ";
 
@@ -139,22 +133,22 @@ int apply_definition_effect(qmajik_actor far *actor,
 
     if (shared_game_state.hero == actor) {
         if (apply_definitions[definition].gone_text != 0) {
-            strcpy(apply_message_buffer, apply_player_prefix);
-            strcat(apply_message_buffer,
+            strcpy(shared_message_buffer, apply_player_prefix);
+            strcat(shared_message_buffer,
                    apply_definitions[definition].gone_text);
-            write_message_line(apply_message_buffer);
+            write_message_line(shared_message_buffer);
         }
     } else if (apply_definitions[definition].gone_text != 0 &&
                find_visible_actor(
                    shared_game_state.hero->row,
                    shared_game_state.hero->column,
                    actor->row, actor->column) != 0) {
-        strcpy(apply_message_buffer, apply_observer_prefix);
-        strcat(apply_message_buffer, describe_related_owner(actor));
-        strcat(apply_message_buffer, apply_observer_suffix);
-        strcat(apply_message_buffer,
+        strcpy(shared_message_buffer, strike_observer_separator + 6);
+        strcat(shared_message_buffer, describe_related_owner(actor));
+        strcat(shared_message_buffer, apply_observer_suffix);
+        strcat(shared_message_buffer,
                apply_definitions[definition].gone_text);
-        write_message_line(apply_message_buffer);
+        write_message_line(shared_message_buffer);
     }
     return 0;
 }

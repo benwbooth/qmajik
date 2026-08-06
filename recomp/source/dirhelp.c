@@ -3,9 +3,6 @@
  * Scrambled-step helper recovered from MAJIK.EXE (MAJIK+0x5dc8).
  */
 
-#ifndef QMAJIK_VIEW_TRANSLATION_UNIT
-#include "majik.h"
-#endif
 
 
 /* When the hero's movement is scrambled (inploop.c finds a kind-0x89

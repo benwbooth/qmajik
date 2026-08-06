@@ -1,19 +1,8 @@
 /* Item-name and descriptor-data tail recovered from MAJIK.EXE. */
 /* Hexadecimal is retained because this is the serialized byte image,
    not a collection of executable numeric decisions. */
-#ifndef QMAJIK_ITEM_NAME_DATA_LAYOUT_DECLARED
-#define QMAJIK_ITEM_NAME_DATA_LAYOUT_DECLARED
-#ifndef QMAJIK_ITEM_NAME_DATA_TYPE_DEFINED
-#define QMAJIK_ITEM_NAME_DATA_TYPE_DEFINED
-typedef struct item_name_data_layout item_name_data_layout;
-#endif
-extern item_name_data_layout item_name_data;
-struct item_name_data_layout {
-    unsigned char serialized_bytes_0000[3986];
-};
-#endif
+#include "itmnamed.h"
 
-#ifndef QMAJIK_ITEM_NAME_DATA_EXTERN_ONLY
 item_name_data_layout item_name_data = {
     {
         0x9c, 0x00, 0x36, 0x00, 0x9f, 0x00, 0x2e, 0x00, 0xa0, 0x00, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -268,4 +257,3 @@ item_name_data_layout item_name_data = {
         0x00, 0x00,
     },
 };
-#endif

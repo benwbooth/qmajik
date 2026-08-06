@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "itemgen.h"
+#include "factdata.h"
 /* Item-factory effect attachment helpers recovered from MAJIK.EXE. */
 
 
@@ -22,9 +23,7 @@ QMAJIK_ATTACH_EFFECT_RETURN attach_item_effect(
     if (effect->next != 0)
         effect->next->previous = effect;
     item->effects = effect;
-#ifdef __clang__
-    return effect;
-#endif
+    QMAJIK_RETURN_ATTACHED_EFFECT(effect);
 }
 int no_op_item_factory_callback(int callback_context)
 {
@@ -67,7 +66,7 @@ int count_table_entries(int item_class)
     int count;
     qmajik_item_kind far *entry;
 
-    entry = factory_class_tables[item_class];
+    entry = item_factory_class_tables[item_class];
     count = 0;
     while (entry->glyph != 0) {
         ++entry;
@@ -91,7 +90,7 @@ int count_groups_within_rank(qmajik_item_variant far *descriptor,
         return 0;
     count = 0;
     while (*list_cursor != 0) {
-        property = generation_templates + *list_cursor;
+        property = item_property_templates + *list_cursor;
         if (property->magnitude > maximum_level)
             break;
         ++count;

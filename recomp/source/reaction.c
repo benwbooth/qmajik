@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "worlddef.h"
 #include "gstate.h"
 /* Material-reaction matching and feedback recovered from MAJIK.EXE. */
 
@@ -17,19 +18,11 @@ struct reaction_requirement {
 
 extern char far shared_message_buffer[];
 
-#ifdef QMAJIK_ITEM_DEFINITION_DATA_OWNER
 #define reaction_requirements ((struct reaction_requirement near *)((unsigned char near *)&item_factory_data_base + 17118))
 #define reaction_message ((char near *)&item_factory_data_base + 21067)
 #define silver_message ((char near *)&item_factory_data_base + 20929)
 #define iron_message ((char near *)&item_factory_data_base + 20937)
 #define wood_message ((char near *)&item_factory_data_base + 21098)
-#else
-struct reaction_requirement reaction_requirements[3];
-char reaction_message[] = "the %s flinches away from the ";
-char silver_message[] = "silver";
-char iron_message[] = "iron";
-char wood_message[] = "wood";
-#endif
 #define message_buffer shared_message_buffer
 
 /* Double the damage when the creature is vulnerable to the weapon's

@@ -1,16 +1,9 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Timed creature blessing construction recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char blessing_message_buffer[QMAJIK_STATUS_MESSAGE_BUFFER_BYTES];
-char blessing_actor_prefix[] = "the ";
-char blessing_player_message[] = "you are blessed";
-char blessing_actor_suffix[] = " is blessed";
-#endif
 
 /* Attach the blessing's to-hit bonus, full-strength secondary bonus, and
    timed marker; schedule expiry, blink '+' over the creature, and report

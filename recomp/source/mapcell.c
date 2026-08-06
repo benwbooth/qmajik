@@ -1,32 +1,9 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "celldata.h"
 /* Square chain teardown and terrain updates recovered from MAJIK.EXE. */
 
-#ifndef QMAJIK_MAPCELL_COMMON
-#define QMAJIK_MAPCELL_COMMON
-
-/* Grid entry (8 bytes per map square, recomp/NAMING.md). */
-struct object_slot {
-    void far *object;
-};
-
-/* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
-#define map_object_grid \
-    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
-#ifdef QMAJIK_NATIVE_DATA_CELL
-/* Floor 0x4_0ACA, creature 0x4_0ACE, record 0x4_0AD2 list tables. */
-#define object_slots (*(struct object_slot far * near *)((unsigned char near *)&cell_list_data_base + 10))
-#define middle_slots (*(struct object_slot far * near *)((unsigned char near *)&cell_list_data_base + 14))
-#define link_slots (*(struct object_slot far * near *)((unsigned char near *)&cell_list_data_base + 18))
-#else
-struct object_slot far *object_slots;
-struct object_slot far *middle_slots;
-struct object_slot far *link_slots;
-#endif
-
-int remove_cell_object(int row, int column);
-
-#endif
+#include "mapcell.h"
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clear a square back to plain terrain (6), releasing any floor chain

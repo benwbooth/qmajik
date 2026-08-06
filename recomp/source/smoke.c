@@ -1,15 +1,12 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "cmbdata.h"
 /* Smoke-exposure tick recovered from MAJIK.EXE. */
 
-extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
-#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-#else
-#endif
 
 static char player_smoke_message[] = "the smoke makes you cough";
-static char actor_prefix[] = "the ";
+char combat_actor_prefix[] = "the ";
 static char actor_smoke_suffix[] = " is enveloped in smoke";
 
 /* One tick inside smoke: usually a quarter of the effect's magnitude
@@ -41,7 +38,7 @@ int update_actor_smoke_damage(qmajik_actor far *actor,
                find_visible_actor(shared_game_state.hero->row,
                                    shared_game_state.hero->column,
                                    actor->row, actor->column) != 0) {
-        strcpy(message_buffer, actor_prefix);
+        strcpy(message_buffer, combat_actor_prefix);
         strcat(message_buffer, describe_related_owner(actor));
         strcat(message_buffer, actor_smoke_suffix);
         write_message_line(message_buffer);

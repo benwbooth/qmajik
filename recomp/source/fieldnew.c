@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Map-field creation and fire replacement recovered from MAJIK.EXE. */
 
 enum generated_field_rule {
@@ -15,12 +16,7 @@ extern unsigned char floor_list_table;
     (*(qmajik_pool_record far * far * far *)&floor_list_table)
 #define field_creature_lists \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-static char fire_extinguished_message[] = "the fire is extinguished";
-#endif
 
 /* On an open-floor square, douse burning records according to the source
    magnitude, then attach a map-field, packed-position and upkeep chain.

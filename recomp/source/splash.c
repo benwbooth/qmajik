@@ -59,15 +59,10 @@ enum splash_placement {
     SPLASH_CGA_ILLUSTRATION_ZERO_Y = 4
 };
 
-#ifdef QMAJIK_TEXT_TRANSLATION_UNIT
 extern int near option_pictures_enabled;
 extern int near video_class;
 #define splash_graphics_ready option_pictures_enabled
 #define splash_display_type video_class
-#else
-int splash_graphics_ready;
-int splash_display_type;
-#endif
 
 /* This historical call shape is the ABI-compatible picture-loader entry. */
 

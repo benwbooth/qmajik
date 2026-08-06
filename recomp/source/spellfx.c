@@ -2,6 +2,7 @@
 #include "gstate.h"
 #include "effects.h"
 #include "legacyio.h"
+#include "statdata.h"
 /* Definition-driven spell effect and feedback recovered from MAJIK.EXE. */
 
 enum spell_effect_rule {
@@ -18,18 +19,7 @@ extern unsigned char master_variant_table_end;
     ((qmajik_action_definition far *) \
          (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define shared_spell_state shared_game_state
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char spell_message_buffer[157];
-char spell_command_die[] = "a command is spoken: DIE!";
-char spell_command_give_up[] = "a command is spoken: GIVE UP!";
-char spell_command_halt[] = "a command is spoken: HALT!";
-char spell_interrupted_message[] = "the spellcast is interrupted";
-char spell_player_format[] = "you feel %s";
-char spell_actor_format[] = "the %s feels %s";
-#endif
 
 /* Spoken-command variants may be resisted. Any target caught casting is
    interrupted and charged a move; the ordinary effect then expires after

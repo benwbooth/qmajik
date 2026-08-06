@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "records.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Directional fear-action creation and messaging recovered from MAJIK.EXE. */
 
 enum directional_fear_rule {
@@ -11,12 +12,6 @@ enum directional_fear_rule {
     QMAJIK_FLEE_NO_MOVEMENT_DIRECTION = 5
 };
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char scare_action_message[157];
-char scare_action_prefix[] = "the ";
-char scare_action_suffix[] = " runs away";
-char scare_action_self[] = "you are running away";
-#endif
 
 /* Start the actor fleeing: take the direction away from the scarer (or
    a random one—the no-movement direction is rerolled), attach a flee

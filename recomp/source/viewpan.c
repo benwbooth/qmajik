@@ -25,16 +25,14 @@ typedef qmajik_actor viewport_actor;
 #define previous_viewport_row (*(int near *)QMAJIK_GAME_DATA_ADDRESS(297))
 #define previous_viewport_column (*(int near *)QMAJIK_GAME_DATA_ADDRESS(299))
 
-/* The creature-list table at image 0x40ACE (a public in CELLDATA.C). */
-extern viewport_actor far * far *creature_list_table;
-#ifdef QMAJIK_VIEW_TRANSLATION_UNIT
+/* Typed view of CELLDATA.C's canonical creature-list anchor. */
+#define viewport_creature_lists \
+    QMAJIK_CREATURE_LIST_TABLE(viewport_actor)
 /* coreutil.c's clamp_panel_row caps at 34 (50 - 16 columns) and
    clamp_panel_column at 76 (100 - 24 rows): the names are swapped
    there, so the aliases straighten them. */
 #define clamp_viewport_column clamp_panel_row
 #define clamp_viewport_row clamp_panel_column
-#else
-#endif
 /* MAJIK+0x570A: after the creature at (row, column) moves with the given
    arrow-key code, scrolls the view when it stands within `margin`
    squares of the edge it is moving toward, or recentres outright when
@@ -50,7 +48,7 @@ int adjust_scrolling_view(int row, int column, register int direction,
     int row_near_edge;
     viewport_actor far *focus_creature;
 
-    focus_creature = creature_list_table[
+    focus_creature = viewport_creature_lists[
         viewport_cells[row][column].creature];
     if (record_is_in_view(focus_creature) == 0) {
         viewport_row =

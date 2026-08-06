@@ -31,12 +31,9 @@ enum actor_movement_rule {
     ACTOR_MOVEMENT_ROLL_UNDER = 11
 };
 
-#ifdef QMAJIK_FREE_ACTOR_TRANSLATION_UNIT
 #define npc_seek_or_despawn(actor, record)                              \
     release_bound_actor((struct actor_record far *)(actor),             \
                         (struct effect_record far *)(record))
-#else
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* Turn tick of a follower's seek effect: act randomly while a kind-0x89

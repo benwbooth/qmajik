@@ -1,24 +1,18 @@
 #include "qapi.h"
 #include "actors.h"
 #include "menus.h"
+#include "menudata.h"
 /* Actor inventory-slot drawing recovered from MAJIK.EXE. */
 
 extern unsigned char item_definition_data;
 #define item_type_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
-#ifndef QMAJIK_MENU_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define inventory_slot_positions \
     (*(void far * near (*)[QMAJIK_EQUIPMENT_SLOT_COUNT]) \
          ((unsigned char near *)&menu_display_data + \
           QMAJIK_MENU_RIGHT_HAND_LABEL_OFFSET))
 #define nested_inventory_position ((char near *)&menu_display_data + 6296)
-#else
-void far *inventory_slot_positions[QMAJIK_EQUIPMENT_SLOT_COUNT];
-char nested_inventory_position[] = " pin";
-#endif
 
 /* List the sixteen equipment slots, each entry suffixed with its slot
    caption (right hand ... cloak, at menu_display_data+114); a non-zero mask keeps

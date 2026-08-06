@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "celldata.h"
 /* Square creature detachment and redraw recovered from MAJIK.EXE. */
 
 /* Screen/terrain grid cell: glyph plus change/seen bits. */
@@ -10,12 +11,8 @@ extern int far video_class;
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define actor_grid \
     (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
-#ifdef QMAJIK_NATIVE_DATA_CELL
 /* The creature-list table at 0x4_0ACE (catalog 9). */
-#define actor_groups (*(qmajik_actor far * far * near *)((unsigned char near *)&cell_list_data_base + 14))
-#else
-qmajik_actor far * far *actor_groups;
-#endif
+#define actor_groups QMAJIK_CREATURE_LIST_TABLE(qmajik_actor)
 
 /* Zero until the dungeon view is on screen (DGROUP+0x6c). */
 #define map_showing \

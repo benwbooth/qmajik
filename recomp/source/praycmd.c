@@ -2,6 +2,7 @@
 #include "items.h"
 #include "actors.h"
 #include "deities.h"
+#include "goddata.h"
 /* Prayer and sacrifice command. Recovered from MAJIK.EXE. */
 
 enum prayer_rule {
@@ -25,56 +26,9 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
 
-#ifndef QMAJIK_DEITY_DATA_OWNER
-static char odin_name[] = "Odin";
-static char zeus_name[] = "Zeus";
-static char freya_name[] = "Freya";
-static char crom_name[] = "Crom";
-static char gaia_name[] = "Gaia";
-static char frigga_name[] = "Frigga";
-static char apollo_name[] = "Apollo";
-static char mars_name[] = "Mars";
-static char loki_name[] = "Loki";
-
-static qmajik_deity prayer_deities[] = {
-    {odin_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {zeus_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {freya_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {crom_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {gaia_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {frigga_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {apollo_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {mars_name, QMAJIK_INITIAL_DEITY_FAVOR},
-    {loki_name, QMAJIK_INITIAL_DEITY_FAVOR}
-};
-
-static int selected_deity = QMAJIK_INITIAL_CONTROLLING_DEITY;
-static char mood_angry[] = " angry";
-static char mood_irate[] = " irate";
-static char mood_concerned[] =
-    " concerned about your lack of piety";
-static char mood_noncommittal[] = " noncommittal";
-static char mood_pleased[] = " mostly pleased";
-static char mood_exalted[] = " exalted";
-static char far *prayer_moods[QMAJIK_DEITY_MOOD_COUNT] = {
-    mood_angry, mood_irate, mood_concerned,
-    mood_noncommittal, mood_pleased, mood_exalted
-};
-
-static char prayer_prefix[] = "you kneel and pray to ";
-static char control_suffix[] = " was in control over the world";
-static char favor_join[] = " was";
-static char sacrifice_prefix[] = "sacrifice an item to ";
-static char sacrifice_prompt_suffix[] = "? (y/n)";
-static char sacrifice_cursed[] = "A POX ON YOU!!!";
-static char sacrifice_vanished[] =
-    "the item vanished with a puff of blue smoke";
-static char sacrifice_low_value[] = "(a very low value...)";
-#else
 #define prayer_deities ((qmajik_deity near *)shared_deity_events)
 #define selected_deity shared_deity_selection
 #define prayer_moods shared_deity_moods
-#endif
 
 /* The upper-case C prayer command.  Priestly character classes learn
    who rules the world and their god's mood, and earn level-scaled

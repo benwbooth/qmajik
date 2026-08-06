@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "menus.h"
+#include "menudata.h"
 /* Text-list entry construction recovered from MAJIK.EXE. */
 
 /* View of the caption/names block at 0x4_A140 (menu_display_data; catalog 7): the
@@ -18,19 +19,11 @@ struct text_list_state {
     int entry_count;                    /* +0xec4: menu slots filled */
 };
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define text_list_state \
     (*(struct text_list_state near *)((unsigned char near *)&menu_display_data))
-#else
-struct text_list_state text_list_state;
-#endif
 
 
-#ifdef QMAJIK_NATIVE_DATA_MENU
 #define colon_text ((char near *)&menu_display_data + 5083)
-#else
-static char colon_text[] = ":";
-#endif
 
 /* Append one menu entry: take the next label template, add a colon, the
    optional suffix (a slot caption) and another colon, and remember the

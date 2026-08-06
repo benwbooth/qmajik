@@ -1,27 +1,22 @@
 #include "qapi.h"
+#include "mapaddr.h"
 #include "gstate.h"
+#include "celldata.h"
 /* Square creature attachment and display update recovered from MAJIK.EXE. */
 
 enum actor_add_display_rule {
     ACTOR_ADD_CONFUSION_GLYPH_COUNT = 58
 };
 
-extern unsigned char map_runtime_data;
 extern int far video_class;
 extern int far inner_border_colour;
 extern int far accent_border_colour;
 #define added_shared \
     shared_game_state
-#ifdef QMAJIK_NATIVE_DATA_CELL
 /* Floor 0x4_0ACA, creature 0x4_0ACE, record 0x4_0AD2 list tables. */
-#define added_object_groups (*(qmajik_item far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
-#define added_actor_groups (*(qmajik_actor far * far * near *)((unsigned char near *)&cell_list_data_base + 14))
-#define added_field_groups (*(qmajik_item far * far * near *)((unsigned char near *)&cell_list_data_base + 18))
-#else
-qmajik_item far * far *added_object_groups;
-qmajik_actor far * far *added_actor_groups;
-qmajik_item far * far *added_field_groups;
-#endif
+#define added_object_groups QMAJIK_FLOOR_LIST_TABLE(qmajik_item)
+#define added_actor_groups QMAJIK_CREATURE_LIST_TABLE(qmajik_actor)
+#define added_field_groups QMAJIK_RECORD_LIST_TABLE(qmajik_item)
 
 /* A square's pixel steps across/down (0x5_22CB / 0x5_22E3). */
 #define added_step_across \

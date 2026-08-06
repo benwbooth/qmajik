@@ -1,4 +1,6 @@
 #include "qapi.h"
+#include "mapaddr.h"
+#include "viewdata.h"
 #include "gstate.h"
 /* Status-panel and text-input helpers recovered from MAJIK.EXE. */
 
@@ -76,7 +78,6 @@ struct text_input_state_record {
 };
 
 extern unsigned char video_class;
-extern unsigned char map_runtime_data;
 extern char far shared_message_buffer[];
 #define display_constants                                      \
     (*(struct display_constants_record far *)                  \
@@ -85,20 +86,6 @@ extern char far shared_message_buffer[];
     (*(struct text_input_state_record far *)&map_runtime_data)
 #define message_buffer shared_message_buffer
 
-#ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
-char rumor_buffer[STATUS_RUMOR_BUFFER_BYTES] = {0};
-static char hit_points_format[] = "HPS:%d";
-static char energy_points_format[] = "EPS:%lu";
-static char level_format[] = "LEV:%d";
-static char armor_format[] = "AC:%d";
-static char mana_format[] = "MANA:%d";
-static char time_format[] = "TIME:%u";
-static char no_rumors_text[] = "no rumors today";
-static char rumors_file_name[] = "rumors.h";
-static char read_mode[] = "r";
-static char unintelligible_text[] = "it is unintelligable";
-static char decoded_rumor_text[] = "you decode it, it says:";
-#endif
 
 /* Panel line 2: current hit points ("HPS:%d"). */
 int draw_hit_points(qmajik_actor far *actor)

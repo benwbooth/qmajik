@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "viewdata.h"
 #include "actors.h"
 #include "menus.h"
 /* Move a carried item from the pack. Recovered from MAJIK.EXE. */
@@ -63,26 +64,6 @@ extern unsigned char far menu_display_data;
 #define menu_list_count QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 
 
-#ifndef QMAJIK_STATUS_VIEW_DATA_OWNER
-static char get_no_hands[] = "monster has no hands or is crippled";
-static char get_nothing_in_pack[] = "nothing in pack";
-static char get_while_flying[] =
-    "too hard to rummage in pack while flying ";
-static char get_prompt[] = "Get what from pack?";
-static char get_amount_prompt[] = "How many? [0 - %d] ";
-static char get_nothing_taken[] = "nothing taken";
-static char get_error_one[] = "gt1";
-static char get_error_two[] = "gt2";
-static char get_article[] = "the";
-static char get_two_hands[] = " requires two hands.";
-static char get_remove_prefix[] = "You will have to remove the";
-static char get_remove_suffix[] = " first";
-static char get_error_three[] = "gt3";
-static char get_which_hand[] = "Put in which hand? ";
-static char get_aborted[] = "aborted";
-static char get_taken_suffix[] = " is taken from the pack.";
-static char get_nothing_removed[] = "nothing removed";
-#endif
 
 /* The G (get from pack) action: list the unburied pack items, let the
    player pick one and possibly split a stacked quantity, then put it in

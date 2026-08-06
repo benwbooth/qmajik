@@ -1,29 +1,10 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "celldata.h"
 /* Square occupancy, sight, and random creature placement recovered
    from MAJIK.EXE. */
 
-#ifndef QMAJIK_CELLPATH_COMMON
-#define QMAJIK_CELLPATH_COMMON
-
-#ifdef QMAJIK_CELL_TRANSLATION_UNIT
-#define add_cell_payload(row, column, payload)                 \
-    add_actor_to_cell(                                         \
-        (row), (column), (struct added_actor far *)(payload))
-#else
-#endif
-#ifdef QMAJIK_NATIVE_DATA_CELL
-/* Record 0x4_0AD2, creature 0x4_0ACE and floor 0x4_0ACA list tables. */
-#define floor_object_table (*(qmajik_item far * far * near *)((unsigned char near *)&cell_list_data_base + 18))
-#define creature_list_table_anchor (*(void far * near *)((unsigned char near *)&cell_list_data_base + 14))
-#define object_table (*(qmajik_item far * far * near *)((unsigned char near *)&cell_list_data_base + 10))
-#else
-qmajik_item far * far *floor_object_table;
-void far *creature_list_table_anchor;
-qmajik_item far * far *object_table;
-#endif
-
-#endif
+#include "cellpath.h"
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Answer whether a square can take a placed thing: rows 1..99 and

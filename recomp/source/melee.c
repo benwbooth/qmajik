@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "items.h"
 #include "gstate.h"
+#include "poolmem.h"
 /* Melee-hit damage, weapon wear, armour, and defender reactions,
    recovered from MAJIK.EXE. */
 
@@ -58,16 +59,6 @@ char health_you_are_message[] = "you are";
 char pain_message[] = "it screams out in pain!";
 char melee_interrupted_message[] = "the spellcast is interrupted!";
 char wakes_message[] = "it wakes up!";
-#ifndef QMAJIK_POOL_HEALTH_TABLE_DEFINED
-char far *melee_health_messages[] = {
-    health_mortally_injured_message,
-    health_slightly_hurt_message,
-    health_badly_damaged_message,
-    health_wounded_message,
-    health_seriously_wounded_message,
-    health_severely_injured_message
-};
-#endif
 
 
 /* Resolve a landed melee hit.  Damage builds from the strength total

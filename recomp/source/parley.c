@@ -1,6 +1,7 @@
 #define QMAJIK_TURBO_CALL_HEADER "prlcall.h"
 #include "qapi.h"
 #include "actors.h"
+#include "parldata.h"
 /*
  * Parley, appraisal, exchange, and supporting combat logic.
  *
@@ -12,11 +13,6 @@
 /* The party slot array: twenty-five far pointers shared by the level
    transition (source_records, srclists.c) and the party collector
    (related_results, partycol.c).  Slot 0 holds the player (newgame.c). */
-typedef union parley_party_slot_storage {
-    qmajik_link_node far *source_records[QMAJIK_PARTY_SLOT_COUNT];
-    qmajik_actor far *related_results[QMAJIK_PARTY_SLOT_COUNT];
-} parley_party_slot_storage;
-
 enum parley_storage_layout {
     PARLEY_RESERVED_STATE_BYTES = 400
 };
@@ -32,11 +28,6 @@ int shared_far_buffer_ready = 0;
 qmajik_holder_record far *first_source_head = 0;
 parley_party_slot_storage parley_party_slots = {{0}};
 qmajik_link_node far *second_source_head = 0;
-
-#define QMAJIK_PARLEY_BUFFER_STATE_DEFINED
-#define source_records parley_party_slots.source_records
-#define related_results parley_party_slots.related_results
-
 
 /* Effective "seeing" score: effect 0x410 totalled over the stats byte
    at +0x1a; sight.c turns 100 minus this into its notice threshold. */

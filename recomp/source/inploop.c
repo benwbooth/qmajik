@@ -79,24 +79,16 @@ enum input_game_data_offset {
 
 /* Linker anchor for the byte-addressed display-runtime block. */
 extern unsigned char video_class;
-#ifdef QMAJIK_VIEW_TRANSLATION_UNIT
 /* actor_is_animating really asks whether the hero is on screen. */
 #define actor_is_animating(actor)                                      \
     record_is_in_view((qmajik_actor far *)(actor))
 #define animate_targeting adjust_scrolling_view
-#else
-#endif
-#ifdef QMAJIK_VIEW_TRANSLATION_UNIT
 /* coreutil.c's clamp_panel_column caps a view row at 76 and
    clamp_panel_row a view column at 34 (the names there are swapped). */
 #define clamp_view_x clamp_panel_column
 #define clamp_view_y clamp_panel_row
 #define redraw_view redraw_map_viewport
-#else
-#endif
 
-#ifndef QMAJIK_VIEW_TRANSLATION_UNIT
-#endif
 
 #define input_wipe_offset (*(int near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_WIPE_POINTER_OFFSET))
 #define input_wipe_segment (*(int near *)QMAJIK_GAME_DATA_ADDRESS(INPUT_WIPE_SEGMENT_OFFSET))

@@ -130,13 +130,8 @@ union pending_pointer {
 };
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_COMMAND_SYSTEM
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define pending_missing_command ((char near *)&command_message_data + ITEM_ACTION_PENDING_COMMAND_MESSAGE_OFFSET)
-#define pending_missing_subject ((char near *)&command_message_data + ITEM_ACTION_PENDING_SUBJECT_MESSAGE_OFFSET)
-#else
-char pending_missing_command[] = "cII1";
-char pending_missing_subject[] = "cII2";
-#endif
+#define pending_missing_command QMAJIK_COMMAND_TEXT(ITEM_ACTION_PENDING_COMMAND_MESSAGE_OFFSET)
+#define pending_missing_subject QMAJIK_COMMAND_TEXT(ITEM_ACTION_PENDING_SUBJECT_MESSAGE_OFFSET)
 
 /* Run a creature's queued command: announce the subject's variant name,
    swap the command's magnitude into the subject, call the subject's
@@ -186,7 +181,6 @@ int apply_entity_pending_command(pending_entity far *entity)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_TYPE_SYSTEM
-#ifdef QMAJIK_TYPEDATA_EXTERNAL
 #include "typeview.h"
 #define dispatch_item_definitions ((char near *)QMAJIK_TYPE_BYTES)
 #define dispatch_item_handlers ((item_handler near *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
@@ -201,25 +195,7 @@ int apply_entity_pending_command(pending_entity far *entity)
 #define allocation_message ((char near *)ITEM_ACTION_ALLOCATION_MESSAGE)
 #define clone_message ((char near *)ITEM_ACTION_CLONE_MESSAGE)
 #define selection_prompt ((char near *)ITEM_ACTION_CURRENT_ACTOR_MESSAGE)
-#else
-char dispatch_item_definitions[1];
-item_handler dispatch_item_handlers[1];
 
-char invalid_actor_message[] = "";
-char current_actor_message[] = "";
-char invalid_target_message[] = "";
-char retry_action_message[] = "";
-char selection_failed_message[] = "";
-char blocked_action_message[] = "";
-char missing_action_message[] = "";
-char no_object_message[] = "";
-char allocation_message[] = "";
-char clone_message[] = "";
-char selection_prompt[] = "";
-#endif
-
-#ifndef QMAJIK_PATH_TRANSLATION_UNIT
-#endif
 
 /* Aim an item at an adjacent square and run its master-variant handlers
    (entry words +0x11 on the creature there, +0x0f on what lies there,

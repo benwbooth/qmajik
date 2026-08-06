@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Poison application, cure, damage, and item finishing recovered from MAJIK.EXE. */
 
 enum poison_layout {
@@ -54,8 +55,6 @@ struct item_definition {
     int variant_tail;                  /* +0x1f: role not yet recovered */
 };
 
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 extern unsigned char floor_list_table;
 /* The creature list table at 0x40ace (the anchor public sits at 0x40aca). */
 #define cell_creature_lists \
@@ -66,19 +65,6 @@ extern unsigned char master_variant_table_end;
 #define item_definitions \
     ((struct item_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-static char poisoned_message[] = "it is poisoned";
-static char missing_object_message[] = "ap1";
-static char you_are_poisoned_message[] = "you are poisoned";
-static char you_resist_poison_message[] = "you resist the poison";
-static char it_resists_poison_message[] = "it resists the poison";
-static char you_are_cured_message[] = "you are cured!";
-static char it_is_cured_message[] = "it is cured";
-static char poison_reduced_message[] = "the poison is reduced";
-static char still_poisoned_message[] = "you are still poisoned!";
-static char you_die_message[] = "you die due to poison";
-static char it_dies_message[] = "it dies due to poison";
-#endif
 
 /* Attach the two-record item poison effect.  The first record runs during item
    use; its linked record runs during item impact.  Both carry the source's
@@ -97,7 +83,7 @@ int create_poison_effects(void far *owner, qmajik_effect_record far *source)
                                 QMAJIK_TAG_ITEM_IMPACT,
                                 POISON_ITEM_LINKED_HANDLER);
     link_effect_records(primary_effect, linked_effect);
-    write_message_line(poisoned_message);
+    write_message_line(poison_effect_message);
     return 0;
 }
 
@@ -135,7 +121,7 @@ int apply_poison(qmajik_actor far *owner,
             return 1;
         }
     } else {
-        write_message_line(poisoned_message);
+        write_message_line(poison_effect_message);
         if (find_record_by_kind(owner->effects,
                                 POISON_RESISTANCE_EFFECT) != 0) {
             write_message_line(it_resists_poison_message);

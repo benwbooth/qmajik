@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "statdata.h"
 /* Actor curse-effect application recovered from MAJIK.EXE. */
 
 /* Partial view of a creature record (catalog section 3); only the square
@@ -7,15 +8,7 @@
 typedef qmajik_actor curseapp_actor;
 
 /* Effect record whose magnitude carries the curse strength. */
-#ifndef QMAJIK_STATUS_TRANSLATION_UNIT
-#endif
 
-#ifndef QMAJIK_NATIVE_DATA_STAT
-char curseapp_message_buffer[157];
-char curseapp_prefix[] = "the ";
-char curseapp_player_message[] = "you are cursed";
-char curseapp_suffix[] = " is cursed";
-#endif
 
 /* Curse the actor: attach a kind-0x80 effect chain to it - a to-hit
    penalty (tag 0x408, -(amount/5 + 1)), a second -amount piece on tag

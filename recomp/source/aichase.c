@@ -10,12 +10,9 @@
 typedef qmajik_effect_record chase_order;
 
 /* Grid entry (catalog 9): word indexes into the list tables. */
-#ifdef QMAJIK_FREE_ACTOR_TRANSLATION_UNIT
 #define release_strayed_follower(actor, order)                              \
     release_bound_actor((struct actor_record far *)(actor),             \
                         (struct effect_record far *)(order))
-#else
-#endif
 
 #define current_actor \
     (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))

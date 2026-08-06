@@ -4,6 +4,16 @@
 /* Adjacent-trap disarming command. Recovered from MAJIK.EXE. */
 /* Uppercase-D trap-disarming action recovered from MAJIK.EXE. */
 
+enum disarm_message_offset {
+    DISARM_FLYING_MESSAGE_OFFSET = 1880,
+    DISARM_CONFUSED_MESSAGE_OFFSET = 1913,
+    DISARM_NOTHING_AVAILABLE_MESSAGE_OFFSET = 1937,
+    DISARM_PROMPT_OFFSET = 1955,
+    DISARM_NOTHING_CHOSEN_MESSAGE_OFFSET = 1973,
+    DISARM_ATTEMPT_MESSAGE_OFFSET = 1988,
+    DISARM_SUCCESS_MESSAGE_OFFSET = 2014
+};
+
 extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
 #define disarm_column_delta ((int far *)(&movement_and_startup_data - 20))
@@ -18,32 +28,16 @@ extern char far *action_blocked_message;
 extern unsigned char far menu_display_data;
 #define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
-#ifndef QMAJIK_ACTION2_TRANSLATION_UNIT
-#endif
 
-#ifdef QMAJIK_COMMAND_DATA_OWNER
-#define disarm_flying ((char near *)&command_message_data + 1880)
-#define disarm_confused ((char near *)&command_message_data + 1913)
-#define disarm_nothing_available ((char near *)&command_message_data + 1937)
-#define disarm_prompt ((char near *)&command_message_data + 1955)
-#define disarm_nothing_chosen ((char near *)&command_message_data + 1973)
-#define disarm_attempt ((char near *)&command_message_data + 1988)
-#define disarm_success ((char near *)&command_message_data + 2014)
-#else
-static char disarm_flying[] = "can't disarm traps while flying!";
-static char disarm_confused[] = "too confused to disarm!";
-static char disarm_nothing_available[] = "nothing to disarm";
-static char disarm_prompt[] = "disarm what trap?";
-static char disarm_nothing_chosen[] = "disarm nothing";
-static char disarm_attempt[] = "you attempt to disarm it!";
-static char disarm_success[] = "you disarm it!";
-#endif
+#define disarm_flying QMAJIK_COMMAND_TEXT(DISARM_FLYING_MESSAGE_OFFSET)
+#define disarm_confused QMAJIK_COMMAND_TEXT(DISARM_CONFUSED_MESSAGE_OFFSET)
+#define disarm_nothing_available \
+    QMAJIK_COMMAND_TEXT(DISARM_NOTHING_AVAILABLE_MESSAGE_OFFSET)
+#define disarm_prompt QMAJIK_COMMAND_TEXT(DISARM_PROMPT_OFFSET)
+#define disarm_nothing_chosen \
+    QMAJIK_COMMAND_TEXT(DISARM_NOTHING_CHOSEN_MESSAGE_OFFSET)
+#define disarm_attempt QMAJIK_COMMAND_TEXT(DISARM_ATTEMPT_MESSAGE_OFFSET)
+#define disarm_success QMAJIK_COMMAND_TEXT(DISARM_SUCCESS_MESSAGE_OFFSET)
 
 /* The 'D' command: disarm a visible trap on an adjacent square (an
    item carrying a kind-0x56 record and no hidden 0x55 marker). Twice

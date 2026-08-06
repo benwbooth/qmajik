@@ -2,8 +2,6 @@
 
 #include "worlddef.h"
 
-#define QMAJIK_PARTYALL_TAIL_ONLY
-#include "partyall.c"
-#undef QMAJIK_PARTYALL_TAIL_ONLY
+#include "spelllib.c"
 
 #include "reaction.c"

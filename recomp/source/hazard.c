@@ -2,9 +2,6 @@
 #include "gstate.h"
 /* Flight-collision damage against an obstacle recovered from MAJIK.EXE. */
 
-#ifdef QMAJIK_COMBAT_TRANSLATION_UNIT
-#else
-#endif
 
 /* Something in flight slams into an obstacle: the obstacle's kind-0x405
    action list runs, and the flier loses shield*momentum/1000 hit points

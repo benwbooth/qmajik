@@ -4,11 +4,7 @@
 typedef struct movement_and_startup_data_layout
     movement_and_startup_data_layout;
 extern movement_and_startup_data_layout movement_and_startup_data;
-#ifndef QMAJIK_STARTUP_MESSAGE_DATA_TYPE_DEFINED
-#define QMAJIK_STARTUP_MESSAGE_DATA_TYPE_DEFINED
-typedef struct startup_message_data_layout startup_message_data_layout;
-#endif
-extern startup_message_data_layout startup_message_data;
+#include "inittext.h"
 struct movement_and_startup_data_layout {
     unsigned char serialized_bytes_0000[74];
     void far *relocated_pointer_0001;

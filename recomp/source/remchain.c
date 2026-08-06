@@ -22,10 +22,7 @@ extern unsigned char master_variant_table_end;
           QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 #define REMOVAL_CLEAR_MASK(definition) \
     (*(unsigned char far *)&(definition)->clear_mask)
-#ifdef QMAJIK_CHAIN_TRANSLATION_UNIT
 #define rebuild_removal_display mark_terrain_grid
-#else
-#endif
 
 enum effect_removal_storage_rule {
     QMAJIK_REMOVAL_MESSAGE_PREFIX_ADDRESS = 1125,

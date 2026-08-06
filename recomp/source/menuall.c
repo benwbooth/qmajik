@@ -4,7 +4,6 @@
 #include "records.h"
 /* Original screen-menu, inventory, and equipment-action translation unit. */
 
-#define QMAJIK_NATIVE_DATA_MENU 1
 #include "MENUDATA.C"
 
 /* Linked-record cleanup recovered from MAJIK.EXE. */
@@ -23,7 +22,6 @@ int unlink_and_recycle_record(qmajik_pool_record far *record)
     return 0;
 }
 
-#define QMAJIK_MENU_TRANSLATION_UNIT
 
 #define QMAJIK_PART QMAJIK_PART_PRIMARY
 #include "screenui.c"
