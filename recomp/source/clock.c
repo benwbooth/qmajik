@@ -73,7 +73,7 @@ int object_tell_time_effect(void)
    morning at 7:00 puts it to sleep; day 15 is the full moon (with its
    transformation pass), day 31 the new moon; the seasons turn with
    the months and winter starts the new year. */
-int advance_calendar_clock(void)
+int advance_calendar_clock(int unused_game_clock)
 {
     ++calendar_state.calendar_ticks;
     if (calendar_state.calendar_ticks > CALENDAR_HOUR_TICK_LIMIT) {

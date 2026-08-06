@@ -17,11 +17,9 @@ char gem_victory_message_three[] = "please retire this character";
  * the first special kind (its kind entry is gem_chain_anchor_kind) at
  * variant seven, and exactly thirteen items of the second special kind
  * (gem_chain_follower_kind, again variant seven) must hang off its
- * flags-linked chain. On success the three victory messages print;
- * the caller's actor far pointer arrives as two unused words.
+ * flags-linked chain. On success the three victory messages print.
  */
-int check_gem_win_condition(int actor_offset,
-                            int actor_segment,
+int check_gem_win_condition(qmajik_actor far *unused_actor,
                             qmajik_item far *item)
 {
     qmajik_item far *cursor;

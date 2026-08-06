@@ -14,7 +14,7 @@ int draw_hit_points();
 int draw_level QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int draw_mana QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int draw_monster_status_screen QMAJIK_CALL_PARAMS((qmajik_actor far *subject));
-int draw_time();
+int draw_time(void);
 int get_item_from_pack QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int parse_number QMAJIK_CALL_PARAMS((unsigned char far *text));
 int read_and_echo_key QMAJIK_CALL_PARAMS((void));

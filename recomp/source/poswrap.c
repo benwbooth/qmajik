@@ -16,15 +16,6 @@ extern qmajik_action_definition master_variant_table[];
 #endif
 #endif
 
-/* A far source pointer occupies two argument words in Turbo C.  These
-   wrappers deliberately pass those words separately; cast away the host
-   compiler's knowledge of the K&R definition when analyzing an aggregate. */
-#ifdef __clang__
-#define call_spread_map_effect ((int (*)())spread_map_effect)
-#else
-#define call_spread_map_effect spread_map_effect
-#endif
-
 /* Spread the effect around the item's square with radius amount over
    the variant's divisor, plus one. */
 int apply_effect_at_compact_position(qmajik_item far *position,
@@ -40,14 +31,11 @@ int apply_effect_at_compact_position(qmajik_item far *position,
     return 0;
 }
 
-/* Spread a map effect at the creature's square; the effect record's far
-   pointer arrives as its two words and spread_map_effect reassembles it
-   on the stack. */
+/* Spread a map effect at the creature's square. */
 int apply_pair_at_actor_position(qmajik_actor far *actor,
-                                 int record_offset, int record_segment)
+                                 qmajik_effect_record far *source)
 {
-    call_spread_map_effect(record_offset, record_segment,
-                           actor->row, actor->column);
+    spread_map_effect(source, actor->row, actor->column);
     return 1;
 }
 
@@ -66,12 +54,10 @@ int apply_effect_at_actor_position(qmajik_actor far *actor,
     return 1;
 }
 
-/* Spread a map effect at the item's square; the effect record's far
-   pointer arrives as its two words. */
+/* Spread a map effect at the item's square. */
 int apply_pair_at_compact_position(qmajik_item far *position,
-                                   int record_offset, int record_segment)
+                                   qmajik_effect_record far *source)
 {
-    call_spread_map_effect(record_offset, record_segment,
-                           position->row, position->column);
+    spread_map_effect(source, position->row, position->column);
     return 0;
 }

@@ -793,7 +793,7 @@ decrement_disposition_twice:
             gift_result = PARLEY_STRONGER_DURATION;
         else
             gift_result = PARLEY_MUCH_STRONGER_DURATION;
-        create_event_record(0, target, 0, 0, follower_position_effect,
+        create_event_record(0, target, (void far *)0, follower_position_effect,
                             gift_result, PARLEY_FOLLOWER_EVENT_KIND, 0);
         goto parley_menu;
 

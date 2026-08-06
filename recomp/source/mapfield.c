@@ -72,8 +72,9 @@ int create_definition_field(qmajik_effect_record far *source,
             add_node_chain_to_cell(row, column, field_record);
             shared_game_state.screen_cells[row][column].flags |=
                 QMAJIK_TERRAIN_CHANGED;
-            create_event_record(QMAJIK_FIELD_EVENT_DELAY, 0, 0, 0, 0,
-                                field_record, QMAJIK_FIELD_EVENT_INTERVAL,
+            create_event_record(QMAJIK_FIELD_EVENT_DELAY,
+                                (void far *)0, (void far *)0, field_record,
+                                QMAJIK_FIELD_EVENT_INTERVAL,
                                 QMAJIK_HANDLER_FIELD_UPKEEP, 0);
         }
     }

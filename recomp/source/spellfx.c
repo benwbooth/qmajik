@@ -65,7 +65,7 @@ int apply_definition_spell(qmajik_actor far *actor,
     spell = prepend_effect_record(actor, definition, 0, source->magnitude,
                                QMAJIK_TAG_ACTION_PHASE,
                                SPELL_EFFECT_HANDLER);
-    create_event_record(0, actor, 0, 0, spell,
+    create_event_record(0, actor, (void far *)0, spell,
                    source->magnitude * QMAJIK_ACTION_DURATION_SCALE(
                        &spell_definitions[definition]) +
                        SPELL_DURATION_BASE,

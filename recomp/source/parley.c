@@ -29,7 +29,7 @@ static unsigned char parley_reserved_state[PARLEY_RESERVED_STATE_BYTES] = {0};
                                         /* Unreferenced spacer that preserves
                                            the original data-group layout. */
 int shared_far_buffer_ready = 0;
-qmajik_link_node far *first_source_head = 0;
+qmajik_holder_record far *first_source_head = 0;
 parley_party_slot_storage parley_party_slots = {{0}};
 qmajik_link_node far *second_source_head = 0;
 
@@ -51,7 +51,7 @@ int effective_seeing(qmajik_actor far *actor)
 }
 
 typedef int (far *parley_effect_handler)(
-    int target_offset, int target_segment,
+    void far *target,
     qmajik_effect_record far *effect, int running_to_hit);
 
 extern unsigned char master_variant_table_end;
@@ -62,15 +62,15 @@ extern unsigned char master_variant_table_end;
 
 /* Let every kind-0x408 record on the owner's effect chain run its
    handler over the running value, then add a 1..2 roll (3 minus a d2). */
-int run_to_hit_handlers(int target_offset, int target_segment,
-                        qmajik_pool_record far *owner, int base_to_hit)
+int run_to_hit_handlers(void far *record, qmajik_item far *owner,
+                        int base_to_hit)
 {
     qmajik_effect_record far *effect;
     register int adjusted_to_hit;
 
     adjusted_to_hit = base_to_hit;
     play_sound_effect(QMAJIK_SOUND_HISS_HIGH_RANDOM);
-    effect = (qmajik_effect_record far *)owner->contents;
+    effect = owner->effects;
     while (effect != 0) {
         effect = (qmajik_effect_record far *)find_record_by_kind(
             effect, QMAJIK_TAG_TO_HIT_BONUS);
@@ -78,7 +78,7 @@ int run_to_hit_handlers(int target_offset, int target_segment,
             break;
         if (effect->handler != 0)
             adjusted_to_hit = effect_handlers[effect->handler](
-                target_offset, target_segment, effect, adjusted_to_hit);
+                record, effect, adjusted_to_hit);
         if (effect != 0)
             effect = effect->next;
     }

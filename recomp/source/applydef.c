@@ -122,14 +122,14 @@ int apply_definition_effect(qmajik_actor far *actor,
         if ((apply_definitions[definition].flags &
              QMAJIK_DEFINITION_STACKS_AMOUNT) != 0) {
             create_event_record(
-                0, actor, 0, 0, record,
+                0, actor, (void far *)0, record,
                 QMAJIK_ACTION_DURATION_SCALE(
                     &apply_definitions[definition]) *
                     source->magnitude,
                 DEFINITION_COUNTDOWN_EVENT, amount);
         } else {
             create_event_record(
-                0, actor, 0, 0, record,
+                0, actor, (void far *)0, record,
                 QMAJIK_ACTION_DURATION_SCALE(
                     &apply_definitions[definition]) *
                     source->magnitude,

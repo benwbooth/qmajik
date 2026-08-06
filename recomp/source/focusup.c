@@ -7,11 +7,6 @@ enum focused_actor_update_rule {
     QMAJIK_FOCUSED_ACTOR_RELEASE_FACES = 20,
     QMAJIK_FOCUSED_ACTOR_RELEASE_BELOW = 5
 };
-#ifndef QMAJIK_ACTOR_TRANSLATION_UNIT
-/* Maps onto populate_actors' argument slots: kind and variant pair up
-   into its kind far-pointer parameter, count -1 takes the census path. */
-#endif
-
 /* Respawn-effect handler: stocks kind-2 creatures at the effect's
    magnitude level, count taken from the population census.  A non-hero
    bearer pays its pace cost into its banked moves and sheds the effect

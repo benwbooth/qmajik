@@ -62,8 +62,7 @@ extern unsigned char video_class;
 
 /* Draws the two-column command summary over the play field, waits for a
    key, then rebuilds the map view and the panel. */
-int help_screen(invocation_key)
-int invocation_key;
+int help_screen(void)
 {
     register int index;
 

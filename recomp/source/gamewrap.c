@@ -61,13 +61,12 @@ int select_mode_six_and_show_text(void)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
-/* Definition-handler wrapper: the dispatch pushes the target and item
-   far pointers as word pairs; hand the acting creature and the item
-   words to the summoning trap (which reads none of them). */
-int apply_current_action_pair(int target_offset, int target_segment,
-                              int item_offset, int item_segment)
+/* Definition-handler wrapper: replace the unused target with the acting
+   creature and forward the item to the summoning trap. */
+int apply_current_action_pair(void far *unused_target,
+                              qmajik_item far *item)
 {
-    spawn_timed_context_effect(current_action, item_offset, item_segment);
+    spawn_timed_context_effect(current_action, item);
     return 1;
 }
 #endif
@@ -92,7 +91,8 @@ int apply_two_operations(void far *owner, void far *run)
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM
 /* Pit handler: announce the creature is still stuck and charge it a
    full move's worth of banked turn credit (it loses the turn). */
-int accumulate_record_value(qmajik_actor far *record)
+int accumulate_record_value(qmajik_actor far *record,
+                            void far *unused_context)
 {
     write_message_line(still_in_pit_message);
     record->stored_moves += pace_after_effects(record);

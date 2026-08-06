@@ -20,12 +20,12 @@ int scan_actor_cell_objects(qmajik_actor far *actor)
     while (node != 0) {
         if (find_record_by_kind(
                 node->effects, QMAJIK_EFFECT_CELL_VALUE) != 0) {
-            accumulate_record_value(actor, 0, 0);
+            accumulate_record_value(actor, (void far *)0);
             return 0;
         }
         if (find_record_by_kind(
                 node->effects, QMAJIK_EFFECT_ACTIVE_CELL_VALUE) != 0) {
-            update_active_record_value(actor, 0, 0);
+            update_active_record_value(actor, (void far *)0);
             return 0;
         }
         node = node->next;

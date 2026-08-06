@@ -26,7 +26,7 @@ static char deep_dungeon_message[] = "you are deep in the dungeon";
    generates the level map with display updates off, then recentres the
    view on the hero (twelve rows and eight columns of margin), redraws
    it, and spawns the level's effects. */
-int initialize_level(void)
+int initialize_level(int unused_level, int unused_entrance)
 {
     register int saved_display_updates;
 

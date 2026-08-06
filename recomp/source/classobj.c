@@ -137,11 +137,8 @@ qmajik_actor_grant eighth_attribute_table[1];
    4 + level d4.  Equipped kinds (trait bit 4) get a slot bundle and an
    outfit, and every set bit in the six grant words (plus the usable
    bits of traits and flags) attaches its table's effect template. */
-qmajik_actor far *create_creature(kind_index, variant, form, level)
-int kind_index;
-int variant;
-int form;
-int level;
+qmajik_actor far *create_creature(int kind_index, int variant,
+                                  int form, int level)
 {
     qmajik_actor_template far *definitions;
     qmajik_actor_template far *definition;

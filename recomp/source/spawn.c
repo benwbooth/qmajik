@@ -24,10 +24,12 @@ int ensure_level_events(void)
             return 0;
         node = node->next;
     }
-    create_event_record(700 - dungeon_level * 3, 0, 0, 0, 0, 0, 0,
+    create_event_record(700 - dungeon_level * 3,
+                        (void far *)0, (void far *)0, (void far *)0,
                         700 - dungeon_level * 3, QMAJIK_EVENT_LEVEL_PERIODIC, 0);
     if (dungeon_level > 50)
-        create_event_record(320 - dungeon_level * 3, 0, 0, 0, 0, 0, 0,
+        create_event_record(320 - dungeon_level * 3,
+                            (void far *)0, (void far *)0, (void far *)0,
                             320 - dungeon_level * 3, QMAJIK_EVENT_LEVEL_DEEP, 0);
     return 0;
 }

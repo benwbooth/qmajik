@@ -41,7 +41,7 @@ int create_sensitivity(void far *actor, sensitivity_source far *item)
                      SENSITIVITY_EFFECT_KIND_OFFSET),
         0, item->magnitude, QMAJIK_TAG_ENTITY_ARRIVAL,
         QMAJIK_HANDLER_SENSITIVITY);
-    create_event_record(0, actor, 0, 0, effect, SENSITIVITY_DURATION,
+    create_event_record(0, actor, (void far *)0, effect, SENSITIVITY_DURATION,
                         QMAJIK_EFFECT_EXPIRY_CALLBACK, 0);
     if (current_actor_record.hero == actor) {
         sprintf(

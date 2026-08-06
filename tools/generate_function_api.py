@@ -81,32 +81,16 @@ UNIT_CALL_HEADERS = {
 # Keep those Turbo C declarations local to the generated translation-unit API;
 # the semantic headers used by Clang still expose the definition's real type.
 TURBO_UNIT_PROTOTYPE_OVERRIDES = {
-    ("commands", "add_text_list_entry"): (
-        "int add_text_list_entry(void far *object, char far *suffix);"
-    ),
     ("cellrm", "find_visible_actor"): "int find_visible_actor();",
     ("effacts", "adjust_scrolling_view"): "int adjust_scrolling_view();",
-    ("itemall", "add_text_list_entry"): "int add_text_list_entry();",
     ("itemall", "adjust_scrolling_view"): "int adjust_scrolling_view();",
     ("itemcmd", "find_visible_actor"): "int find_visible_actor();",
-    ("itemcmd", "add_text_list_entry"): (
-        "int add_text_list_entry(void far *object, char far *suffix);"
-    ),
     ("mapall", "strlen"): "int strlen(char far *text);",
-    ("menuall", "add_text_list_entry"): (
-        "int add_text_list_entry(void far *object, char far *suffix);"
-    ),
     ("parley", "find_visible_actor"): "int find_visible_actor();",
     ("poolmem", "find_visible_actor"): "int find_visible_actor();",
     ("statall", "apply_record_delta"): (
         "int apply_record_delta(qmajik_actor far *from, "
         "qmajik_actor far *to);"
-    ),
-    ("statview", "add_text_list_entry"): (
-        "int add_text_list_entry(void far *object, char far *suffix);"
-    ),
-    ("typeall", "add_text_list_entry"): (
-        "int add_text_list_entry(void far *object, char far *suffix);"
     ),
     ("typeall", "find_visible_actor"): "int find_visible_actor();",
 }
@@ -138,29 +122,69 @@ PUBLIC_HEADER_FUNCTIONS: set[str] = set()
 # These interfaces require their full parameter types under Turbo C because
 # they trigger a recovered width or near-to-far conversion at the call site.
 FORCE_TYPED_PROTOTYPES = {
+    "accumulate_record_value",
+    "add_text_list_entry",
     "adjust_scrolling_view",
+    "advance_calendar_clock",
+    "apply_action_at_position",
+    "apply_current_action_pair",
+    "apply_pair_at_actor_position",
+    "apply_pair_at_compact_position",
+    "apply_poison_damage",
     "blink_map_position",
+    "check_gem_win_condition",
+    "choose_random_action",
     "clear_other_flags",
+    "create_creature",
+    "create_event_record",
+    "decay_record",
+    "dispatch_acting_item_failure",
+    "dispatch_acting_item_success",
+    "dispatch_acting_item_success_alt",
+    "dispatch_item_action",
+    "draw_time",
     "draw_game_text_at",
     "draw_game_text",
+    "find_record_by_kind",
+    "find_record_by_tag",
+    "format_corpse_name",
+    "gather_square_records",
+    "help_screen",
+    "initialize_level",
+    "inspect_current_cell",
+    "load_reaction_resource",
     "mark_square",
+    "open_options_menu",
+    "place_cell_payload",
+    "place_near_actor",
     "pick_menu_object",
+    "populate_actors",
+    "redraw_current_game_screen",
     "report_cell_group_failure",
+    "reset_square",
+    "run_to_hit_handlers",
     "select_ability_from_menu",
     "select_menu_list_record",
+    "set_square_kind",
+    "show_cursed_item_message",
+    "show_wall_collision_message",
+    "spawn_timed_context_effect",
+    "spread_map_effect",
     "strcat",
     "strcpy",
+    "take_holder_of_creature",
+    "take_holder_of_item",
+    "trigger_cell_transition",
+    "try_actor_direction_fallbacks",
+    "unlink_and_recycle_record",
     "update_actor_directed_walk",
+    "update_active_record_value",
     "write_message_line",
 }
 
-# Call sites for these routines intentionally use the historical word-level
-# ABI rather than the source definition's apparent parameter count.
-ABI_UNPROTOTYPED = {
-    "advance_calendar_clock",
-    "format_corpse_name",
-    "initialize_level",
-}
+# Additional old-style exceptions discovered after the captured ABI manifest.
+# All current direct-call exceptions are already represented by that manifest.
+ABI_UNPROTOTYPED = set()
 
 RUNTIME_TYPED_PROTOTYPES = {
     "__abs__": "int __abs__(int operand);",
@@ -422,8 +446,8 @@ def canonical_prototypes(
             definition_arity is not None and arity != definition_arity
             for declaration in declarations.get(name, [])
         )
-        if len(entries) != 1 or len(signatures) != 1 or \
-                entries[0].knr_declarations is not None or \
+        if len(canonical_returns) != 1 or len(signatures) != 1 or \
+                any(entry.knr_declarations is not None for entry in entries) or \
                 ((has_old_style_caller or has_different_arity or
                   name in ABI_UNPROTOTYPED or
                   name in manifest_old_style or

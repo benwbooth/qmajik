@@ -15,11 +15,11 @@ int create_actor_position_record();
 char far * describe_related_owner();
 void far * destroy_actor();
 int detach_and_free_effect();
-void far * find_record_by_kind();
-void far * find_record_by_tag();
+void far *find_record_by_kind(qmajik_effect_record far *record, int kind);
+void far *find_record_by_tag(qmajik_effect_record far *record, int tag);
 int find_visible_actor();
 int free_record_chain();
-int gather_square_records();
+int gather_square_records(qmajik_holder_record far * far *holder_head, qmajik_holder_record far * far *output, qmajik_actor far *owner);
 int intercept_damage_with_shield();
 int melee_apply_hit_damage();
 int play_sound_effect();
@@ -56,8 +56,8 @@ int strcpy(char far *destination, char far *source);
 char far *strcpy(char far *destination, const char far *source);
 #endif
 #endif
-qmajik_holder_record far * take_holder_of_creature();
-qmajik_holder_record far * take_holder_of_item();
+qmajik_holder_record far *take_holder_of_creature( qmajik_holder_record far * far *head, void far *key);
+qmajik_holder_record far *take_holder_of_item( qmajik_holder_record far * far *head, void far *key);
 qmajik_holder_record far * take_holder_of_record();
 int total_actor_effect();
 int unlink_node_from_tail_order();

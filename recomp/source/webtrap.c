@@ -59,7 +59,7 @@ int apply_web_to_actor(qmajik_actor far *actor,
             write_message_line(web_message_buffer);
         }
         actor->modes |= QMAJIK_CREATURE_HELD;
-        create_event_record(0, actor, 0, 0, 0, 0,
+        create_event_record(0, actor, (void far *)0, (void far *)0,
                             web->level * WEB_HOLD_TICKS_PER_LEVEL,
                             WEB_RELEASE_EVENT_KIND,
                             QMAJIK_CREATURE_HELD);

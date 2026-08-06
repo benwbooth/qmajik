@@ -97,13 +97,12 @@ int create_record_effect(void far *owner,
 /* Definition-handler wrapper: dispatch the item action for the acting
    creature (DGROUP+0x135, 0x406A5); the target words pushed by the
    dispatch are unread, the item pointer words are forwarded. */
-int dispatch_acting_item_success(int target_offset,
-                                 int target_segment,
-                                 int item_offset, int item_segment)
+int dispatch_acting_item_success(void far *unused_target,
+                                 qmajik_item far *item)
 {
     dispatch_item_action(
         *(void far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET),
-                         item_offset, item_segment);
+        item);
     return 1;
 }
 #endif
@@ -112,13 +111,12 @@ int dispatch_acting_item_success(int target_offset,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 
 /* Same success-reporting dispatch, emitted in the item-effect segment. */
-int dispatch_acting_item_success_alt(int target_offset,
-                                     int target_segment,
-                                     int item_offset, int item_segment)
+int dispatch_acting_item_success_alt(void far *unused_target,
+                                     qmajik_item far *item)
 {
     dispatch_item_action(
         *(void far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET),
-                         item_offset, item_segment);
+        item);
     return 1;
 }
 #endif
@@ -129,11 +127,10 @@ int dispatch_acting_item_success_alt(int target_offset,
     (*(void far * far *) \
         (QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
 /* The zero-returning sibling of the wrappers above. */
-int dispatch_acting_item_failure(int target_offset,
-                                 int target_segment,
-                                 int item_offset, int item_segment)
+int dispatch_acting_item_failure(void far *unused_target,
+                                 qmajik_item far *item)
 {
-    dispatch_item_action(acting_creature, item_offset, item_segment);
+    dispatch_item_action(acting_creature, item);
     return 0;
 }
 #undef acting_creature

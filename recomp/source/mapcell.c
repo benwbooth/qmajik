@@ -31,7 +31,7 @@ int remove_cell_object(int row, int column);
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clear a square back to plain terrain (6), releasing any floor chain
    first; solid squares (2) keep their terrain word. */
-int reset_square(int row, int column)
+int reset_square(int row, int column, int unused_level)
 {
     if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
         remove_cell_object(row, column);
@@ -41,7 +41,7 @@ int reset_square(int row, int column)
 }
 
 /* Set a square's terrain word, releasing any floor chain first. */
-int set_square_kind(int row, int column, int state)
+int set_square_kind(int row, int column, int state, int unused_level)
 {
     if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
         remove_cell_object(row, column);

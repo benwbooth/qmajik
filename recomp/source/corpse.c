@@ -42,9 +42,9 @@ extern unsigned char master_variant_table_end;
 
 /* Formats "<template name> corpse" from the kind-0x8d record's stored
    creature coordinates.  The name is built in a stack buffer whose
-   address is returned, as the original binary does.  The first two
-   arguments are ignored. */
-char far *format_corpse_name(int dispatch_context, int dispatch_code,
+   address is returned, as the original binary does.  The item bearing
+   the corpse effect is not otherwise needed here. */
+char far *format_corpse_name(qmajik_item far *unused_item,
                              qmajik_pool_record far *record)
 {
     char text[40];

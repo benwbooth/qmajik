@@ -9,8 +9,8 @@
 
 /* Redraw the whole play screen: the dungeon heading, every panel stage
    for the hero (+0x143), and a forced map redraw at the view corner
-   (+0x114/+0x116). The argument is never read. */
-void redraw_current_game_screen(int redraw_reason)
+   (+0x114/+0x116). */
+void redraw_current_game_screen(void)
 {
     draw_dungeon_level_heading();
     refresh_creature_panel(current_actor);

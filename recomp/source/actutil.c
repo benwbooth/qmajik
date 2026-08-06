@@ -50,7 +50,8 @@ int show_if_selected_record(void)
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM
 /* Web handler: announce when the stuck creature is the hero, then
    charge it a full move's worth of banked turn credit. */
-int update_active_record_value(qmajik_actor far *actor)
+int update_active_record_value(qmajik_actor far *actor,
+                               void far *unused_context)
 {
     if (active_record == actor)
         write_message_line(still_webbed_message);
@@ -65,10 +66,11 @@ enum scrambled_actor_rule {
     SCRAMBLED_ACTOR_IDLE_LIMIT = 6
 };
 
-/* Random turn for a scrambled actor (far pointer arrives as a word
-   pair): six times in ten do nothing, otherwise walk one step in a
-   random non-5 direction (5 = stand still). */
-int choose_random_action(int actor_offset, int actor_segment)
+/* Random turn for a scrambled actor: six times in ten do nothing,
+   otherwise walk one step in a random non-5 direction (5 = stand still).
+   The effect record selects this handler but does not affect the choice. */
+int choose_random_action(qmajik_actor far *actor,
+                         qmajik_pool_record far *unused_effect)
 {
     register int action;
 
@@ -78,7 +80,7 @@ int choose_random_action(int actor_offset, int actor_segment)
     do {
     } while ((action = random_below(QMAJIK_DIRECTION_ROLL_FACES)) ==
              QMAJIK_DIRECTION_CENTER);
-    return try_actor_direction_fallbacks(actor_offset, actor_segment, action);
+    return try_actor_direction_fallbacks(actor, action);
 }
 #endif
 

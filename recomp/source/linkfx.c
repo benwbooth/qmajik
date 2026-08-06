@@ -20,11 +20,7 @@ int apply_actor_linked_effects(qmajik_pool_record far *source)
     purification_effect far *record;
 
     record = find_record_by_kind(
-                                  QMAJIK_FAR_POINTER_WORDS(
-                                      source->contents).offset,
-                                  QMAJIK_FAR_POINTER_WORDS(
-                                      source->contents).segment,
-                                  QMAJIK_POISON_SOURCE_EFFECT);
+        source->contents, QMAJIK_POISON_SOURCE_EFFECT);
     if (record != 0) {
         detach_and_free_object_run(source, record);
         if (shared_game_state.focus_actor == shared_game_state.hero)
@@ -32,11 +28,7 @@ int apply_actor_linked_effects(qmajik_pool_record far *source)
     }
 
     record = find_record_by_kind(
-                                  QMAJIK_FAR_POINTER_WORDS(
-                                      source->contents).offset,
-                                  QMAJIK_FAR_POINTER_WORDS(
-                                      source->contents).segment,
-                                  QMAJIK_SPOILED_ITEM_EFFECT);
+        source->contents, QMAJIK_SPOILED_ITEM_EFFECT);
     if (record != 0) {
         detach_and_free_object_run(source, record);
         if (shared_game_state.focus_actor == shared_game_state.hero)
@@ -44,21 +36,13 @@ int apply_actor_linked_effects(qmajik_pool_record far *source)
     }
 
     record = find_record_by_kind(
-                                  QMAJIK_FAR_POINTER_WORDS(
-                                      source->contents).offset,
-                                  QMAJIK_FAR_POINTER_WORDS(
-                                      source->contents).segment,
-                                  QMAJIK_POISON_FINISHER_EFFECT);
+        source->contents, QMAJIK_POISON_FINISHER_EFFECT);
     if (record != 0) {
         record->kind = QMAJIK_POISONED_ITEM_EFFECT;
         finish_item_poisoning(source, record);
         detach_and_free_object_run(source, record);
         record = find_record_by_kind(
-                                      QMAJIK_FAR_POINTER_WORDS(
-                                          source->contents).offset,
-                                      QMAJIK_FAR_POINTER_WORDS(
-                                          source->contents).segment,
-                                      QMAJIK_POISON_ITEM_COMPANION_EFFECT);
+            source->contents, QMAJIK_POISON_ITEM_COMPANION_EFFECT);
         detach_and_free_object_run(source, record);
     }
 

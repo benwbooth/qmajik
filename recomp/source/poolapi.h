@@ -17,9 +17,9 @@ int remove_stale_holders QMAJIK_CALL_PARAMS((qmajik_holder_record far * far *hea
 int unlink_node_from_tail_order();
 qmajik_actor far *allocate_creature_record QMAJIK_CALL_PARAMS((void));
 qmajik_effect_record far * allocate_pool_record();
-qmajik_holder_record far * take_holder_of_creature();
-qmajik_holder_record far * take_holder_of_item();
 qmajik_holder_record far * take_holder_of_record();
+qmajik_holder_record far *take_holder_of_creature( qmajik_holder_record far * far *head, void far *key);
+qmajik_holder_record far *take_holder_of_item( qmajik_holder_record far * far *head, void far *key);
 qmajik_item far *allocate_item_record QMAJIK_CALL_PARAMS((void));
 void far * far * allocate_equipment_slots();
 

@@ -57,7 +57,7 @@ int apply_pit_trap(qmajik_actor far *victim,
     }
 
     victim->modes |= QMAJIK_CREATURE_HELD;
-    create_event_record(0, victim, 0, 0, 0, 0,
+    create_event_record(0, victim, (void far *)0, (void far *)0,
                         trap_level * QMAJIK_PIT_HOLD_TURNS_PER_LEVEL,
                         QMAJIK_PIT_RELEASE_HANDLER,
                         QMAJIK_CREATURE_HELD);

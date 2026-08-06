@@ -76,8 +76,7 @@ int craft_item_attachment(qmajik_actor far *actor,
     if (owner != 0) {
         if (craft_definition_groups[owner->item_class][owner->kind]
                 .variants == (qmajik_item_variant far *)craft_gem_variants) {
-            add_text_list_entry(
-                owner, 0, 0);
+            add_text_list_entry(owner, (char far *)0);
             tool = owner;
         }
     }
@@ -86,8 +85,7 @@ int craft_item_attachment(qmajik_actor far *actor,
     if (owner != 0) {
         if (craft_definition_groups[owner->item_class][owner->kind]
                 .variants == (qmajik_item_variant far *)craft_gem_variants) {
-            add_text_list_entry(
-                owner, 0, 0);
+            add_text_list_entry(owner, (char far *)0);
             tool = owner;
         }
     }
@@ -144,8 +142,7 @@ int craft_item_attachment(qmajik_actor far *actor,
         while (record != 0) {
             if ((record->kind & QMAJIK_MASTER_VARIANT_MARK) != 0 &&
                 craft_kind_types[record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK] != 0)
-                add_text_list_entry(
-                    record, 0, 0);
+                add_text_list_entry(record, (char far *)0);
             while ((record->flags & QMAJIK_RECORD_RUN_CONTINUES) != 0)
                 record = record->next;
             record = record->next;

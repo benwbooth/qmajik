@@ -268,11 +268,12 @@ int randomize_text(char far *text)
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Decay a record's magnitude by a tenth each tick; unlink and recycle
    it from its square once the magnitude runs out. */
-int decay_record(int row, int column, qmajik_pool_record far *record)
+int decay_record(qmajik_pool_record far *owner,
+                 qmajik_pool_record far *record)
 {
     record->magnitude -= record->magnitude / CORE_RECORD_DECAY_DIVISOR;
     if (record->magnitude <= 0)
-        unlink_and_recycle_record(row, column);
+        unlink_and_recycle_record(owner);
     return 1;
 }
 #endif

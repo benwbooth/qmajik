@@ -390,7 +390,8 @@ int write_message_line(char far *text)
 }
 
 /* Beep (sound effect 5) and show "You run into the wall!". */
-int show_wall_collision_message(void)
+int show_wall_collision_message(qmajik_actor far *unused_actor,
+                                long unused_movement_mode)
 {
     play_sound_effect(QMAJIK_SOUND_ALTERNATING_NOISE);
     write_message_line(mapall_module_data.wall_message);
@@ -414,7 +415,7 @@ int show_triggered_trap_message(void)
 
 /* Play sound effect 1 and report a cursed, irremovable item; answers 1
    where the other messages answer 0. */
-int show_cursed_item_message(void)
+int show_cursed_item_message(int unused_context, int unused_code)
 {
     play_sound_effect(QMAJIK_SOUND_CRASH_LAYERED);
     write_message_line("it's cursed and can't be removed");

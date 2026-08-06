@@ -15,15 +15,13 @@ char cell_transition_message[] = "the wall collapses!";
 /* Collapse a wall square (terrain 3 becomes 2), with a four-in-ten
    chance of dropping a freshly made class-9 variant-9 object on it,
    mark the screen cell changed, and announce it when the acting
-   creature is the hero and can see the square.  The first two words
-   are the triggering record's far pointer, unused. */
-int trigger_cell_transition(int record_offset, int record_segment,
+   creature is the hero and can see the square.  The transition mode
+   identifies the caller but does not affect the collapse itself. */
+int trigger_cell_transition(long unused_transition_mode,
                             int row, int column)
 {
     void far *record;
 
-    (void)record_offset;
-    (void)record_segment;
     if (shared_game_state.grid[row][column].terrain ==
         QMAJIK_TERRAIN_WALLED) {
         shared_game_state.grid[row][column].terrain =

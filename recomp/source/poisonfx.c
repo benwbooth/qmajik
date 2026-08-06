@@ -104,7 +104,7 @@ int create_poison_effects(void far *owner, qmajik_effect_record far *source)
 /* Run the poison damage against whatever creature stands on the record's
    square; "ap1" is the debug marker for an empty square. */
 int apply_action_at_position(qmajik_item far *position,
-                             int target_offset, int target_segment)
+                             qmajik_effect_record far *source)
 {
     void far *object;
     int damage_result;
@@ -115,7 +115,7 @@ int apply_action_at_position(qmajik_item far *position,
         write_message_line(missing_object_message);
         return 0;
     }
-    damage_result = apply_poison_damage(object, target_offset, target_segment);
+    damage_result = apply_poison_damage(object, source);
     return damage_result;
 }
 
@@ -148,7 +148,7 @@ int apply_poison(qmajik_actor far *owner,
         source->magnitude / POISON_INITIAL_STRENGTH_DIVISOR +
             POISON_INITIAL_STRENGTH_BONUS,
         QMAJIK_TAG_PRE_ACTION_PHASE, POISON_ACTOR_HANDLER);
-    create_event_record(0, owner, 0, 0, poison,
+    create_event_record(0, owner, (void far *)0, poison,
                         poison->magnitude * POISON_DURATION_PER_STRENGTH,
                         POISON_EXPIRY_EVENT, 0);
     return 1;

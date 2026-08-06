@@ -40,7 +40,9 @@ Hard rules for every edit
 7. After every coherent batch, rebuild every affected umbrella with
    `tools/verify_exact.sh`; periodically run the complete nineteen-unit
    gate. Run `tools/verify_source_syntax.sh` to parse every recovered C
-   fragment independently with the editor's C89 compatibility settings.
+   fragment independently with the editor's C89 compatibility settings, and
+   `tools/audit_call_arity.py` to reject unexpected disagreement
+   between direct calls and recovered definitions.
    A batch is accepted only when both checks pass and the rebuilt executable
    remains byte-identical to the original.
 8. **Source filenames are semantic and DOS 8.3-compatible.** Keep the
@@ -244,7 +246,8 @@ included by `qapi.h`; see `FUNCTION-API.md`.  Do not add a function declaration
 to a C fragment.  Turbo-specific calling sequences belong in the generated
 per-translation-unit call headers and their documented override table, while
 Clang and VS Code use the semantic subsystem headers.  This separation is
-checked by `tools/audit_function_api.py`.
+checked by `tools/audit_function_api.py`; direct call shapes are checked by
+`tools/audit_call_arity.py`.
 
 Placeholder policy
 ------------------

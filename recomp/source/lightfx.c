@@ -62,7 +62,7 @@ int apply_light(qmajik_item far *position,
     }
 
     apply_effect_at_compact_position(position, arrival_effect);
-    create_event_record(0, 0, 0, position, arrival_effect,
+    create_event_record(0, (void far *)0, position, arrival_effect,
                    QMAJIK_ACTION_DURATION_SCALE(
                        &light_definitions[definition]) +
                        source->magnitude * LIGHT_DURATION_PER_AMOUNT,

@@ -63,6 +63,9 @@ int decay_creature_effect_magnitude(halved_creature far *owner,
 unlink_related:
         recycle_event(&link_head, related);
 find_related:
+        /* Exact-ABI exception: the original call pushes only node even though
+           take_holder_of_record reads a second far pointer.  Supplying the
+           apparently missing list-head argument changes the executable. */
         related = take_holder_of_record(node);
         if (related != 0)
             goto unlink_related;

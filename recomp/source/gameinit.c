@@ -226,10 +226,8 @@ void main(void)
     apply_option_state(0);
     /* initialize_level ignores the pushed arguments. */
     configure_initial_level(gameinit_dungeon_level, 0);
-    /* Schedule the initial world event five thousand ticks out (the argument list
-       reproduces the original push sequence; create_event_record reads
-       seven parameters). */
-    create_initial_world(0, 0, 0, 0, 0, 0, 0,
+    /* Schedule the initial world event five thousand ticks out. */
+    create_initial_world(0, (void far *)0, (void far *)0, (void far *)0,
                          QMAJIK_INITIAL_WORLD_EVENT_DELAY,
                          QMAJIK_INITIAL_WORLD_EVENT_KIND, 0);
     gameinit_map_showing = 1;

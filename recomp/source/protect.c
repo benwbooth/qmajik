@@ -45,7 +45,7 @@ int apply_protection(qmajik_actor far *actor,
         QMAJIK_ACTION_CREATED_RECORD_HANDLER(
             &protection_definitions[definition]));
     penalty_effect->flags = QMAJIK_RECORD_RUN_CONTINUES;
-    create_event_record(0, actor, 0, 0, penalty_effect,
+    create_event_record(0, actor, (void far *)0, penalty_effect,
                         source->magnitude * PROTECTION_DURATION_PER_AMOUNT,
                         PROTECTION_EXPIRY_CALLBACK, 0);
 

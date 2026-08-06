@@ -196,7 +196,7 @@ int draw_mana(qmajik_actor far *actor)
 }
 
 /* Panel line 7: the game clock ("TIME:%u"). */
-int draw_time(qmajik_actor far *actor)
+int draw_time(void)
 {
     draw_image_run(shared_game_state.view_rows +
                          display_constants.panel_gap,

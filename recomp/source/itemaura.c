@@ -30,7 +30,7 @@ int attach_scheduled_item_effect(scheduled_item far *item,
         item,
         QMAJIK_MASTER_VARIANT_MARK | QMAJIK_ITEM_TRIGGER_EFFECT_INDEX,
         0, source->magnitude, 0, 0);
-    create_event_record(QMAJIK_ITEM_TRIGGER_EVENT_KIND, 0, 0,
+    create_event_record(QMAJIK_ITEM_TRIGGER_EVENT_KIND, (void far *)0,
                         item, attached_effect,
                         QMAJIK_ITEM_TRIGGER_EVENT_DELAY,
                         QMAJIK_ITEM_TRIGGER_EVENT_HANDLER, 0);

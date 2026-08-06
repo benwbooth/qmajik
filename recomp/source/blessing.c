@@ -28,7 +28,7 @@ int apply_blessing(qmajik_actor far *recipient,
             QMAJIK_BLESSING_BASE_BONUS,
         QMAJIK_TAG_TO_HIT_BONUS, QMAJIK_HANDLER_NONE);
     to_hit_bonus->flags = QMAJIK_RECORD_RUN_CONTINUES;
-    create_event_record(0, recipient, 0, 0, to_hit_bonus,
+    create_event_record(0, recipient, (void far *)0, to_hit_bonus,
                        source_effect->magnitude *
                            QMAJIK_BLESSING_TURNS_PER_AMOUNT +
                            QMAJIK_BLESSING_BASE_TURNS,

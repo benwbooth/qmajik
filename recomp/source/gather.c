@@ -6,13 +6,11 @@
 /* Drain every matching node for the square from the owner itself, from
    each of its sixteen equipment slots, and from its pack, appending
    each taken result to the output chain. */
-int gather_square_records(row, column, output, owner)
-volatile int row;
-volatile int column;
-qmajik_link_node far * far *output;
-qmajik_actor far *owner;
+int gather_square_records(qmajik_holder_record far * far *holder_head,
+                          qmajik_holder_record far * far *output,
+                          qmajik_actor far *owner)
 {
-    qmajik_link_node far *taken_record;
+    qmajik_holder_record far *taken_record;
     qmajik_item far *item;
     qmajik_item far * far *slot;
     register int index;
@@ -26,7 +24,7 @@ owner_result_body:
             }
             *output = taken_record;
 owner_result_check:
-        taken_record = take_holder_of_creature(row, column, owner);
+        taken_record = take_holder_of_creature(holder_head, owner);
         if (taken_record != 0)
             goto owner_result_body;
 
@@ -43,7 +41,7 @@ slot_result_body:
                         }
                         *output = taken_record;
 slot_result_check:
-                    taken_record = take_holder_of_item(row, column, item);
+                    taken_record = take_holder_of_item(holder_head, item);
                     if (taken_record != 0)
                         goto slot_result_body;
                     item = item->next;
@@ -62,7 +60,7 @@ loose_result_body:
                 }
                 *output = taken_record;
 loose_result_check:
-            taken_record = take_holder_of_item(row, column, item);
+            taken_record = take_holder_of_item(holder_head, item);
             if (taken_record != 0)
                 goto loose_result_body;
             item = item->next;

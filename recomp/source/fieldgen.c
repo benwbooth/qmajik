@@ -71,7 +71,7 @@ int generate_map_field(qmajik_pool_record far *source,
             shared_field_state.screen_cells[row][column].flags |=
                 QMAJIK_TERRAIN_CHANGED;
             create_event_record(GENERATED_FIELD_EVENT_PERIOD,
-                                0, 0, 0, 0, field_record,
+                                (void far *)0, (void far *)0, field_record,
                                 GENERATED_FIELD_EVENT_ARGUMENT,
                                 GENERATED_FIELD_EVENT_CALLBACK, 0);
         }

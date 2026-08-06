@@ -5,7 +5,7 @@
 
 /* Master variant-table entry, 33 bytes (image 0x4CA50; catalog 7);
    only the handler word is read here. */
-typedef int (far *effect_handler)(int record_offset, int record_segment,
+typedef int (far *effect_handler)(void far *record,
                                   qmajik_pool_record far *effect,
                                   int running_to_hit);
 
@@ -45,11 +45,11 @@ int dispatch_kind_descriptor(void far *source_context,
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Walk the owner's effect chain for kind-0x408 (to-hit family) records,
-   letting each one's handler adjust the running value; the two leading
-   words — a far record pointer split in half — pass through untouched.
+   letting each one's handler adjust the running value; the record pointer
+   passes through untouched.
    Plays sound-effect mode 4 first and adds a final 1d2 to the total. */
-int run_to_hit_handlers(int record_offset, int record_segment,
-                        qmajik_item far *owner, int base_to_hit)
+int run_to_hit_handlers(void far *record, qmajik_item far *owner,
+                        int base_to_hit)
 {
     qmajik_pool_record far *effect;
     register int adjusted_to_hit;
@@ -63,7 +63,7 @@ int run_to_hit_handlers(int record_offset, int record_segment,
             break;
         if (effect->handler != 0)
             adjusted_to_hit = effect_handlers[effect->handler](
-                record_offset, record_segment, effect, adjusted_to_hit);
+                record, effect, adjusted_to_hit);
         if (effect != 0)
             effect = effect->next;
     }

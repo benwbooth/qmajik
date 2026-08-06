@@ -49,11 +49,10 @@ static char option_done[] = "option set done";
  * behind a y/n prompt; escape leaves early.  Up/down arrows step the two
  * rates by a thousand.
  */
-int open_options_menu(void far *actor)
+int open_options_menu(void)
 {
     register int key;
 
-    (void)actor;
     write_message_line(option_message_prompt);
     key = read_key_code();
     if (key == 'y')

@@ -48,7 +48,8 @@ static char timed_effect_appears[] = "you feel the air displace";
    act one move ahead of the clock (charging the summoner a move too,
    unless the summoner is the hero), place it, and link it into the
    creatures-alive chain. */
-int spawn_timed_context_effect(void)
+int spawn_timed_context_effect(qmajik_actor far *unused_actor,
+                               qmajik_item far *unused_item)
 {
     qmajik_actor far *record;
     int far *row_pointer;
@@ -112,12 +113,8 @@ static char missing_spawn_terrain_message[] = "missing spawn terrain";
    (even chance), starts hunting with the acting creature's quarry, is
    scheduled two turns ahead, placed on an open square near the target,
    and linked into the creatures-alive chain. */
-int populate_actors(kind, strength, requested, row_argument, column_argument)
-void far *kind;
-int strength;
-int requested;
-int row_argument;
-int column_argument;
+int populate_actors(int kind, int variant, int strength, int requested,
+                    int row_argument, int column_argument)
 {
     int far *row_address;
     int far *column_address;
@@ -173,7 +170,7 @@ int column_argument;
     index = 0;
     while (index < count) {
         created = create_spawn_actor(
-            kind, ACTOR_SPAWN_RANDOM_CHOICE, strength);
+            kind, variant, ACTOR_SPAWN_RANDOM_CHOICE, strength);
         if (created != 0) {
             if (random_below(ACTOR_SPAWN_EFFECT_ROLL_FACES) <
                     ACTOR_SPAWN_EFFECT_ROLL_UNDER) {

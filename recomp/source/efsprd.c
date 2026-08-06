@@ -37,10 +37,7 @@ qmajik_action_definition spread_definitions[1];
    clamped box edges is marked (stopping at blocking terrain), then each
    marked square's kind record is adjusted by the amount and the mark
    cleared, ring by ring from the centre outward. */
-int spread_map_effect(source, row, column)
-spread_source far *source;
-int row;
-int column;
+int spread_map_effect(spread_source far *source, int row, int column)
 {
     int radius;
     int minimum_row;

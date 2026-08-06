@@ -3,7 +3,6 @@
 /* Reaction-message resource loading recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
-/* The original call is ABI-compatible with BGI's five-word argument list. */
 
 char reaction_format[] = "%s.";
 #ifdef QMAJIK_TEXT_TRANSLATION_UNIT
@@ -29,12 +28,11 @@ int reaction_message_variant;
 /*
  * Load the full-screen picture "<name>.<ext>" for the current video
  * class ("hrc" or "ega" on class 1 by driver, "cga" on class 2,
- * "cgb" on class 0) and put it on screen.  Callers pass name, x, y,
- * colour, mode against this two-pointer prototype: the x and y words
- * arrive as the second "pointer" and travel unchanged into putimage,
- * which is declared without a prototype.
+ * "cgb" on class 0) and put it on screen.  The style and mode select
+ * the historical resource-loader entry but are not used after selection.
  */
-int load_reaction_resource(void far *name, void far *position)
+int load_reaction_resource(char far *name, int x, int y,
+                           int unused_style, int unused_mode)
 {
     void far *data;
     register int handle;
@@ -57,7 +55,7 @@ int load_reaction_resource(void far *name, void far *position)
         size = filelength(handle);
         if ((data = farmalloc((unsigned long)size)) != 0) {
             read(handle, data, size);
-            putimage(position, data, 0);
+            putimage(x, y, data, 0);
             close(handle);
             farfree(data);
         }

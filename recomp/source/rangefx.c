@@ -51,7 +51,7 @@ int apply_range_gated_effect(qmajik_item far *target_item,
                                          source->magnitude, QMAJIK_TAG_ARRIVAL,
                                          RANGE_EFFECT_SECONDARY_HANDLER);
             record->flags = QMAJIK_RECORD_RUN_CONTINUES;
-            create_event_record(RANGE_EFFECT_EVENT_PERIOD, 0, 0,
+            create_event_record(RANGE_EFFECT_EVENT_PERIOD, (void far *)0,
                                 target_item, record, RANGE_EFFECT_EVENT_DELAY,
                                 RANGE_EFFECT_EVENT_CALLBACK, 0);
         }

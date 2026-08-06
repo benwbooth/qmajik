@@ -35,11 +35,11 @@ through DOS.
 
 ## Turbo C call headers
 
-The original translation units did not share modern prototypes.  Some calls
-intentionally pass a far pointer as two 16-bit words, pass ignored arguments,
-or rely on default argument promotion.  Making those calls see an ANSI
-prototype changes Turbo C's generated instructions and breaks executable
-identity.
+The original translation units did not share modern prototypes.  Recovered
+interfaces now use typed C89 prototypes wherever the source-level parameters
+can express the exact 16-bit calling sequence.  This includes far pointers
+that were previously written as separate offset and segment arguments, and
+named context parameters that a callee does not inspect.
 
 Turbo C therefore receives one compact generated call header for each of the
 nineteen linked translation units (`gicall.h`, `mapcall.h`, and so on).  Each
@@ -47,15 +47,22 @@ umbrella source selects its header with `QMAJIK_TURBO_CALL_HEADER`; Clang and
 VS Code continue to receive the semantic subsystem headers.  No function
 prototype remains in a C fragment.
 
-Most Turbo declarations use `QMAJIK_CALL_PARAMS`, which expands to the full
-parameter list for Clang and to an unspecified C89 parameter list for Turbo C.
-The small set of proven caller-specific return and promotion rules lives in
+Interfaces whose original default promotions remain load-bearing use
+`QMAJIK_CALL_PARAMS`, which expands to the full parameter list for Clang and
+to an unspecified C89 parameter list for Turbo C.  The small set of proven
+caller-specific return and promotion rules lives in
 `TURBO_UNIT_PROTOTYPE_OVERRIDES` in `tools/generate_function_api.py`.
 `function-api-abi.json` records the recovered declarations used to generate
-the interface.  `mark_square` names its third, unused level parameter because
-all five recovered callers supply it.  `add_text_list_entry` retains one
-shared old-style declaration because four callers supply an ignored third word
-while its other callers supply only the two values its definition consumes.
+the interface.  For example, `mark_square` names its unused level parameter,
+and `add_text_list_entry` now receives a typed null far pointer from callers
+that formerly wrote that pointer as two zero words.
+
+One direct call remains intentionally irregular: the original `fightall`
+call to `take_holder_of_record` pushes one far pointer although the `poolmem`
+callee reads two.  Supplying the apparently missing list-head pointer changes
+the executable, so the exact call is documented in `effhalf.c`, remains
+unprototyped for Turbo C, and is the sole allowlisted exception in the arity
+audit.
 
 `attach_item_effect` and `apply_record_delta` have analysis-only return types
 that reflect how callers consume their results.  Their Turbo C definitions
@@ -74,10 +81,13 @@ Audit ownership and visibility with:
 
 ```sh
 tools/audit_function_api.py
+tools/audit_call_arity.py
 ```
 
 The audit requires one API owner for every game function, rejects every
 C-local function declaration, verifies all nineteen Turbo call-header
 selectors, checks that every participating fragment includes `qapi.h`, and
-enforces DOS 8.3 header names.  Turbo C/TLINK exactness remains the
+enforces DOS 8.3 header names.  The arity audit parses every physical source
+with Clang, rejects unexpected direct-call/definition disagreement, and keeps
+the single exact-ABI exception visible.  Turbo C/TLINK exactness remains the
 authoritative behavior gate.

@@ -35,7 +35,7 @@ int apply_actor_curse(curseapp_actor far *actor,
          QMAJIK_CURSE_BASE_PENALTY) * -1,
         QMAJIK_TAG_TO_HIT_BONUS, QMAJIK_HANDLER_NONE);
     primary_penalty->flags = QMAJIK_RECORD_RUN_CONTINUES;
-    create_event_record(0, actor, 0, 0, primary_penalty,
+    create_event_record(0, actor, (void far *)0, primary_penalty,
                       source->magnitude * QMAJIK_CURSE_TURNS_PER_AMOUNT +
                           QMAJIK_CURSE_BASE_TURNS,
                       QMAJIK_HANDLER_TOUCH_EXPIRY, 0);

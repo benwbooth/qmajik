@@ -14,9 +14,7 @@ qmajik_item far *list_spellbook_pages(qmajik_item far *node)
     if (node != 0) {
         for (node = node->next; node != 0; node = node->next) {
             if (find_record_by_tag(
-                    QMAJIK_FAR_POINTER_WORDS(node->effects).offset,
-                    QMAJIK_FAR_POINTER_WORDS(node->effects).segment,
-                    QMAJIK_TAG_SPELL_LIBRARY) != 0) {
+                    node->effects, QMAJIK_TAG_SPELL_LIBRARY) != 0) {
                 add_text_list_entry(node, 0);
                 listed_page = node;
             }

@@ -162,10 +162,8 @@ int reclaim_freed_records(void)
     return 0;
 }
 
-struct reference_source;
-
 struct reference_source_slot {
-    struct reference_source far *source;
+    qmajik_actor far *source;
 };
 
 extern unsigned char parley_party_slots;
@@ -179,7 +177,7 @@ extern unsigned char parley_party_slots;
 int rebuild_related_references(void)
 {
     register int index;
-    struct reference_source far *source;
+    qmajik_actor far *source;
     holder_of_record far *cursor;
     holder_of_record far *next;
     holder_of_record far *collected;

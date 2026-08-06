@@ -78,7 +78,7 @@ qmajik_actor far *monster;
         ? distance * TAME_POSITIVE_LEVEL_DELAY_SCALE +
               TAME_POSITIVE_LEVEL_DELAY_BASE
         : distance * -TAME_NEGATIVE_LEVEL_DELAY_SCALE;
-    create_event_record(0, monster, 0, 0, order,
+    create_event_record(0, monster, (void far *)0, order,
                         distance + TAME_EVENT_DELAY_BASE,
                         QMAJIK_HANDLER_RELEASE_BOUND_ACTOR, 0);
     monster->quarry = 0;

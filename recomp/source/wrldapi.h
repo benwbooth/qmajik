@@ -15,7 +15,7 @@ int count_groups_within_rank();
 int count_paired_entries();
 int count_table_entries();
 int drop_hoard();
-int inspect_current_cell();
+int inspect_current_cell(qmajik_item far *object, long unused_transition_mode);
 int no_op_item_factory_callback();
 int place_door();
 int populate_generated_items();

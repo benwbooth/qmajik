@@ -56,7 +56,8 @@ static char throne_prompt[] = "sit on the throne? (y/n)";
    cannot be reached, a pile when more than one shows, otherwise name
    the single item ("hover over" when the hero is airborne) and offer
    the sit prompt when its kind entry is the throne's. */
-int inspect_current_cell(qmajik_item far *object)
+int inspect_current_cell(qmajik_item far *object,
+                         long unused_transition_mode)
 {
     qmajik_actor far *cell_actor;
     qmajik_item far *cursor;

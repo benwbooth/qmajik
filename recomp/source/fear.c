@@ -94,7 +94,7 @@ int apply_fear(fear_actor far *actor,
     if (resist_fear(actor, 0) == 0) {
         fear = prepend_effect_record(
             actor, QMAJIK_EFFECT_FEAR, 0, source->magnitude, 0, 0);
-        create_event_record(0, actor, 0, 0, fear,
+        create_event_record(0, actor, (void far *)0, fear,
                             source->magnitude * FEAR_DURATION_PER_POINT,
                             QMAJIK_EFFECT_EXPIRY_CALLBACK, 0);
 

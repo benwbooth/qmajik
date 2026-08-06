@@ -35,9 +35,7 @@ int actor_weight(qmajik_actor far *actor)
                     break;
                 item_value = item->grade;
                 quantity = find_record_by_kind(
-                    QMAJIK_FAR_POINTER_WORDS(item->effects).offset,
-                    QMAJIK_FAR_POINTER_WORDS(item->effects).segment,
-                                                  QMAJIK_EFFECT_QUANTITY);
+                    item->effects, QMAJIK_EFFECT_QUANTITY);
                 if (quantity != 0)
                     item_value = quantity->magnitude * item_value;
                 total += item_value;
@@ -51,9 +49,7 @@ int actor_weight(qmajik_actor far *actor)
     while (item != 0) {
         item_value = item->grade;
         quantity = find_record_by_kind(
-                    QMAJIK_FAR_POINTER_WORDS(item->effects).offset,
-                    QMAJIK_FAR_POINTER_WORDS(item->effects).segment,
-                                        QMAJIK_EFFECT_QUANTITY);
+            item->effects, QMAJIK_EFFECT_QUANTITY);
         if (quantity != 0)
             item_value = quantity->magnitude * item_value;
         total += item_value;
