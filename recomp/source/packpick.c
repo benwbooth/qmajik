@@ -44,7 +44,7 @@ skip_object:
         }
     }
     return select_menu_list_record(
-        (char near *)&menu_display_data + QMAJIK_IN_PACK_PROMPT_OFFSET,
+        menu_text_in_pack,
         QMAJIK_MENU_REQUIRES_SELECTION);
 }
 

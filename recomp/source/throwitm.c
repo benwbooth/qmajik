@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 /* Monster item-throwing at its quarry, recovered from MAJIK.EXE. */
 
@@ -31,9 +32,6 @@ extern char far shared_message_buffer[];
 #define throwing_message_buffer shared_message_buffer
 
 
-#define missing_throw_item_message \
-    QMAJIK_COMMAND_TEXT(THROW_ITEM_MISSING_MESSAGE_OFFSET)
-#define throwing_message_format QMAJIK_COMMAND_TEXT(THROW_ITEM_FORMAT_OFFSET)
 
 /* A monster's throw at its quarry, taken when the quarry is within
    ten rows and columns. The first throwable item (its kind entry
@@ -57,7 +55,7 @@ int throw_actor_item(qmajik_actor far *actor)
         return 0;
 
     if (actor->equipment_slots == 0) {
-        write_message_line(missing_throw_item_message);
+        write_message_line(cmd_missing_throw_item_message);
         write_message_line(describe_related_owner(actor));
         return 0;
     }
@@ -130,7 +128,7 @@ int throw_actor_item(qmajik_actor far *actor)
     if (can_see_coordinate(throwing_hero,
                                   actor->row, actor->column) != 0) {
         sprintf(throwing_message_buffer,
-                                throwing_message_format,
+                                cmd_throwing_message_format,
                                 describe_related_owner(actor));
         name = format_item_display_name(projectile);
         strcat(throwing_message_buffer, name);

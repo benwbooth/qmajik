@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 /* Hidden-object search command. Recovered from MAJIK.EXE. */
 /* S search-for-hidden-objects keyboard action recovered from MAJIK.EXE. */
@@ -26,7 +27,6 @@ extern unsigned char floor_list_table;
     (*(qmajik_item far * far * far *)&floor_list_table)
 
 
-#define search_found_message QMAJIK_COMMAND_TEXT(SEARCH_FOUND_MESSAGE_OFFSET)
 
 /* Roll agility plus intelligence, including their effect totals, against
    a percentage roll for each adjacent square. Success clears every
@@ -61,7 +61,7 @@ int search_surroundings(qmajik_actor far *actor)
                     if (effect != 0) {
                         effect->kind = 0;
                         effect->tag = 0;
-                        write_message_line(search_found_message);
+                        write_message_line(cmd_search_found_message);
                         search_visibility[row][column].flags |=
                             QMAJIK_TERRAIN_CHANGED;
                     }

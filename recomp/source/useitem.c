@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 #include "events.h"
 /*
@@ -130,8 +131,6 @@ union pending_pointer {
 };
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_COMMAND_SYSTEM
-#define pending_missing_command QMAJIK_COMMAND_TEXT(ITEM_ACTION_PENDING_COMMAND_MESSAGE_OFFSET)
-#define pending_missing_subject QMAJIK_COMMAND_TEXT(ITEM_ACTION_PENDING_SUBJECT_MESSAGE_OFFSET)
 
 /* Run a creature's queued command: announce the subject's variant name,
    swap the command's magnitude into the subject, call the subject's
@@ -144,11 +143,11 @@ int apply_entity_pending_command(pending_entity far *entity)
     register int saved_magnitude;
 
     if ((command.address = LONG_AT(entity, ITEM_ACTION_COMMAND_OFFSET)) == 0)
-        report_cell_group_failure(pending_missing_command);
+        report_cell_group_failure(cmd_pending_missing_command);
 
     if ((subject.address = LONG_AT(
              command.pointer, ITEM_ACTION_RECORD_SUBJECT_OFFSET)) == 0)
-        report_cell_group_failure(pending_missing_subject);
+        report_cell_group_failure(cmd_pending_missing_subject);
 
     saved_magnitude = QMAJIK_WORD_AT(subject.pointer,
                               ITEM_ACTION_RECORD_MAGNITUDE_OFFSET);

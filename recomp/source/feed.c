@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 #include "gstate.h"
 /* Food consumption and hunger-state update recovered from MAJIK.EXE. */
 
@@ -28,17 +29,6 @@ extern unsigned char item_definition_data;
 #define feeding_class_tables \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 
-#define player_less_hungry ((char near *)&item_command_data + 179)
-#define actor_less_hungry ((char near *)&item_command_data + 199)
-#define player_chokes ((char near *)&item_command_data + 217)
-#define actor_chokes ((char near *)&item_command_data + 242)
-#define heimlich_message ((char near *)&item_command_data + 266)
-#define player_coughs ((char near *)&item_command_data + 285)
-#define actor_coughs ((char near *)&item_command_data + 307)
-#define player_bloated ((char near *)&item_command_data + 329)
-#define actor_bloated ((char near *)&item_command_data + 366)
-#define player_stuffed ((char near *)&item_command_data + 380)
-#define actor_stuffed ((char near *)&item_command_data + 396)
 
 /* Handler: digest a bite. The food descriptor's nutrition raises the
    fullness of the eater's hunger record. Past 600 the eater
@@ -61,31 +51,31 @@ int feed_actor(feeding_item far *item)
     hunger->magnitude += food->nutrition;
 
     if (shared_game_state.hero == actor)
-        write_message_line(player_less_hungry);
+        write_message_line(itcmd_player_less_hungry);
     else
-        write_message_line(actor_less_hungry);
+        write_message_line(itcmd_actor_less_hungry);
 
     if (hunger->magnitude > 600) {
         play_sound_effect(QMAJIK_SOUND_PULSES_THREE);
         if (shared_game_state.hero == actor)
-            write_message_line(player_chokes);
+            write_message_line(itcmd_player_chokes);
         else
-            write_message_line(actor_chokes);
+            write_message_line(itcmd_actor_chokes);
 
         if (random_below(10) < 4) {
-            write_message_line(heimlich_message);
+            write_message_line(itcmd_heimlich_message);
             destroy_actor(actor);
             return 1;
         }
         if (shared_game_state.hero == actor)
-            write_message_line(player_coughs);
+            write_message_line(itcmd_player_coughs);
         else
-            write_message_line(actor_coughs);
+            write_message_line(itcmd_actor_coughs);
     } else if (hunger->magnitude > 500) {
         if (shared_game_state.hero == actor)
-            write_message_line(player_bloated);
+            write_message_line(itcmd_player_bloated);
         else
-            write_message_line(actor_bloated);
+            write_message_line(itcmd_actor_bloated);
 
         if (find_record_by_kind(actor->effects, QMAJIK_EFFECT_BLOATED) == 0)
             prepend_effect_record(
@@ -95,9 +85,9 @@ int feed_actor(feeding_item far *item)
             actor, QMAJIK_EFFECT_BLOATED, 0, 1, QMAJIK_TAG_PACE, 0);
     } else if (hunger->magnitude > 400) {
         if (shared_game_state.hero == actor)
-            write_message_line(player_stuffed);
+            write_message_line(itcmd_player_stuffed);
         else
-            write_message_line(actor_stuffed);
+            write_message_line(itcmd_actor_stuffed);
     }
     return 0;
 }

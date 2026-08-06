@@ -1,12 +1,11 @@
 #include "qapi.h"
 #include "actors.h"
+#include "cmddata.h"
 /* Monster-or-item naming command. Recovered from MAJIK.EXE. */
 
 /* Partial creature view: only the banked-move word at +0x24 is used. */
 typedef qmajik_actor action_n_actor;
 
-
-#define action_n_prompt ((char near *)2672)
 
 /* The 'n' command: ask whether to name a (m)onster or an (i)tem, run
    the chosen helper (nameacts.c), and charge one banked move when the
@@ -20,7 +19,7 @@ int name_target(action_n_actor far *actor)
     key = 0;
     naming_result = 0;
     while (key != 'm' && key != 'i' && key != 27) {
-        write_message_line(action_n_prompt);
+        write_message_line(cmd_name_target_prompt);
         key = read_and_echo_key();
     }
     if (key == 27)

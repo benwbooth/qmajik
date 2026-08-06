@@ -13,10 +13,16 @@ typedef struct map_runtime_data_layout {
 } map_runtime_data_layout;
 
 typedef struct map_message_data_layout {
-    unsigned char serialized_bytes_0000[85];
+    unsigned char reserved_prefix[10];
 } map_message_data_layout;
 
 extern map_runtime_data_layout map_runtime_data;
 extern map_message_data_layout map_message_data;
+extern char map_wall_collision_text[];
+extern char map_closed_door_text[];
+extern char map_triggered_trap_text[];
+extern char map_cell_group_error_text[];
+extern char map_cell_object_group_error_text[];
+extern char map_misc_group_error_text[];
 
 #endif

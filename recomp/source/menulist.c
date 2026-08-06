@@ -74,12 +74,12 @@ void far *select_menu_list_record(char far *prompt,
     full_page_opened = 0;
     if (open_full_page_immediately == 0) {
         strcpy(menu_list_buffer, prompt);
-        strcat(menu_list_buffer, menu_display_data.menu_list_open_text);
+        strcat(menu_list_buffer, menu_list_open_text);
         strcat(menu_list_buffer, menu_list_names[0]);
-        strcat(menu_list_buffer, menu_display_data.menu_list_separator_text);
+        strcat(menu_list_buffer, menu_list_separator_text);
         strcat(menu_list_buffer,
                     menu_list_names[menu_list_count - 1]);
-        strcat(menu_list_buffer, menu_display_data.menu_list_close_text);
+        strcat(menu_list_buffer, menu_list_close_text);
         write_message_line(menu_list_buffer);
         key = (unsigned char)read_key_code();
         menu_list_last_key = key;
@@ -113,7 +113,7 @@ void far *select_menu_list_record(char far *prompt,
                  MENU_LIST_LINE_TOP_PADDING) * line++ +
                     menu_list_screen.cell_height);
             sprintf(menu_list_buffer,
-                             menu_display_data.menu_list_entry_format,
+                             menu_list_entry_format,
                              &menu_list_entries[index].text[0]);
             text_width = strlen(menu_list_buffer);
             draw_game_text(menu_list_screen.text_colour,
@@ -121,7 +121,7 @@ void far *select_menu_list_record(char far *prompt,
             if (menu_list_entries[index].target.record == 0)
                 break;
             sprintf(
-                menu_list_buffer, menu_display_data.menu_list_entry_format,
+                menu_list_buffer, menu_list_entry_format,
                 format_item_display_name(
                     menu_list_entries[index].target.record));
             text_width += strlen(menu_list_buffer);
@@ -135,15 +135,15 @@ void far *select_menu_list_record(char far *prompt,
         }
 
         strcpy(menu_list_buffer, prompt);
-        /* The full-page form omits the leading space from " [". */
+        /* The prompt shares the "[" suffix of the compact opener. */
         strcat(menu_list_buffer,
-               menu_display_data.menu_list_open_text + 1);
+               menu_list_prompt_text);
         strcat(menu_list_buffer, menu_list_names[first_index]);
-        strcat(menu_list_buffer, menu_display_data.menu_list_separator_text);
+        strcat(menu_list_buffer, menu_list_separator_text);
         strcat(menu_list_buffer, menu_list_names[last_index]);
         if (menu_list_count > MENU_LIST_PAGING_THRESHOLD)
-            strcat(menu_list_buffer, menu_display_data.menu_list_more_text);
-        strcat(menu_list_buffer, menu_display_data.menu_list_page_close_text);
+            strcat(menu_list_buffer, menu_list_more_text);
+        strcat(menu_list_buffer, menu_list_page_close_text);
         write_message_line(menu_list_buffer);
         key = (unsigned char)read_and_echo_key();
         menu_list_last_key = key;

@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "bestaddr.h"
 #include "gstate.h"
 #include "effects.h"
@@ -94,46 +95,6 @@ extern unsigned char far menu_display_data;
 
 #define default_spellcast_option \
     QMAJIK_COMMAND_WORD(SPELL_CAST_DEFAULT_OPTION_OFFSET)
-#define cast_unavailable \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_UNAVAILABLE_TEXT_OFFSET)
-#define cast_too_dark \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_DARK_TEXT_OFFSET)
-#define cast_words_swim \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_SWIMMING_WORDS_TEXT_OFFSET)
-#define cast_blind \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_BLIND_TEXT_OFFSET)
-#define cast_flying \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_FLYING_TEXT_OFFSET)
-#define cast_confused \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_CONFUSED_TEXT_OFFSET)
-#define cast_no_book \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_NO_BOOK_TEXT_OFFSET)
-#define cast_which_book \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_BOOK_PROMPT_OFFSET)
-#define cast_none \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_NONE_TEXT_OFFSET)
-#define cast_cannot_read \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_UNREADABLE_BOOK_TEXT_OFFSET)
-#define cast_no_pages \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_NO_PAGES_TEXT_OFFSET)
-#define cast_which_page \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_PAGE_PROMPT_OFFSET)
-#define cast_headache \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_HEADACHE_TEXT_OFFSET)
-#define cast_which_spell \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_SPELL_PROMPT_OFFSET)
-#define cast_level_prompt \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_LEVEL_PROMPT_OFFSET)
-#define cast_level_too_high \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_LEVEL_LIMIT_TEXT_OFFSET)
-#define cast_aborted \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_ABORTED_TEXT_OFFSET)
-#define cast_not_enough_mana \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_MANA_TEXT_OFFSET)
-#define cast_silence \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_SILENCE_TEXT_OFFSET)
-#define cast_begin \
-    QMAJIK_COMMAND_TEXT(SPELL_CAST_BEGIN_TEXT_OFFSET)
 
 /* The 'c' command: cast from a spellbook. The class template's traits
    word must allow casting; light, sight, calm (no kind-0x89 confusion)
@@ -159,16 +120,16 @@ int cast_spell(qmajik_actor far *actor)
         cast_class_groups[actor->kind_index].variants;
     class_definition += actor->variant;
     if ((class_definition->traits & SPELL_CAST_ANY_TRADITION_MASK) == 0) {
-        write_message_line(cast_unavailable);
+        write_message_line(cmd_cast_unavailable);
         goto failed;
     }
     if (noticing_roll(actor->row, actor->column) <
         SPELL_CAST_LIGHT_ROLL_FACES - effective_seeing(actor)) {
-        write_message_line(cast_too_dark);
+        write_message_line(cmd_cast_too_dark);
         goto failed;
     }
     if ((actor->state_flags & QMAJIK_CREATURE_CONFUSED) != 0) {
-        write_message_line(cast_words_swim);
+        write_message_line(cmd_cast_words_swim);
         goto failed;
     }
     if (actor == cast_hero &&
@@ -177,27 +138,27 @@ int cast_spell(qmajik_actor far *actor)
         goto failed;
     }
     if ((actor->modes & QMAJIK_CREATURE_CANNOT_SEE) != 0) {
-        write_message_line(cast_blind);
+        write_message_line(cmd_cast_blind);
         goto failed;
     }
     if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
-        write_message_line(cast_flying);
+        write_message_line(cmd_cast_flying);
         goto failed;
     }
     if (find_record_by_kind(actor->effects, QMAJIK_EFFECT_CONFUSION) != 0) {
-        write_message_line(cast_confused);
+        write_message_line(cmd_cast_confused);
         goto failed;
     }
 
     clear_screen_entries();
     selected_book_or_page = list_pack_spellbooks(actor);
     if (menu_list_count == 0) {
-        write_message_line(cast_no_book);
+        write_message_line(cmd_cast_no_book);
         goto failed;
     }
     if (menu_list_count > 1)
         selected_book_or_page =
-            select_menu_list_record(cast_which_book, 0);
+            select_menu_list_record(cmd_cast_which_book, 0);
     if (selected_book_or_page == 0)
         goto none_selected;
 
@@ -208,19 +169,19 @@ int cast_spell(qmajik_actor far *actor)
          ((class_definition->traits & SPELL_CAST_SECOND_TRADITION_MASK) != 0 &&
           (selected_book_or_page->flags &
            QMAJIK_ITEM_BOOK_TRADITION_TWO) == 0))) {
-        write_message_line(cast_cannot_read);
+        write_message_line(cmd_cast_cannot_read);
         goto failed;
     }
 
     clear_screen_entries();
     selected_book_or_page = list_spellbook_pages(selected_book_or_page);
     if (menu_list_count == 0) {
-        write_message_line(cast_no_pages);
+        write_message_line(cmd_cast_no_pages);
         goto failed;
     }
     if (menu_list_count > 1)
         selected_book_or_page =
-            select_menu_list_record(cast_which_page, 0);
+            select_menu_list_record(cmd_cast_which_page, 0);
     if (selected_book_or_page == 0)
         goto none_selected;
 
@@ -231,7 +192,7 @@ int cast_spell(qmajik_actor far *actor)
                         spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]) >
                     actor->level / SPELL_CAST_HERO_LEVELS_PER_SPELL_LEVEL +
                         SPELL_CAST_LEVEL_BASE) {
-                    write_message_line(cast_headache);
+                    write_message_line(cmd_cast_headache);
                     create_actor_attachment(
                         actor, QMAJIK_MASTER_VARIANT_MARK |
                                    SPELL_CAST_HEADACHE_VARIANT_INDEX);
@@ -261,12 +222,12 @@ continue_spell_scan:
     if (spell_record != 0)
         goto add_spell_entry;
 
-    spell_record = select_ability_from_menu(cast_which_spell, 1);
+    spell_record = select_ability_from_menu(cmd_cast_which_spell, 1);
     if (spell_record != 0)
         goto spell_selected;
 
 none_selected:
-    write_message_line(cast_none);
+    write_message_line(cmd_cast_none);
     goto failed;
 
 spell_selected:
@@ -280,7 +241,7 @@ spell_selected:
             SPELL_CAST_HERO_LEVELS_PER_SPELL_LEVEL +
         SPELL_CAST_LEVEL_BASE;
     actor_level = actor->level;
-    sprintf(message_buffer, cast_level_prompt,
+    sprintf(message_buffer, cmd_cast_level_prompt,
                    minimum_level, actor_level);
     write_message_line(message_buffer);
     read_text_input(message_buffer);
@@ -291,9 +252,9 @@ spell_selected:
     if (cast_level < SPELL_CAST_LEVEL_BASE ||
         cast_level > SPELL_CAST_MAXIMUM_LEVEL) {
         if (cast_level > SPELL_CAST_MAXIMUM_LEVEL)
-            write_message_line(cast_level_too_high);
+            write_message_line(cmd_cast_level_too_high);
         else
-            write_message_line(cast_aborted);
+            write_message_line(cmd_cast_aborted);
         goto failed;
     }
     goto level_ready;
@@ -312,7 +273,7 @@ level_ready:
     if (actor->stats->mana <
         SPELL_MANA_COST(&cast_spell_definitions[
             spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK])) {
-        write_message_line(cast_not_enough_mana);
+        write_message_line(cmd_cast_not_enough_mana);
         goto succeeded;
     }
     actor->stats->mana -=
@@ -323,12 +284,12 @@ level_ready:
             special_field_lists[
                 cast_map[actor->row][actor->column].record_list],
             QMAJIK_EFFECT_SILENCING_FIELD) != 0) {
-        write_message_line(cast_silence);
+        write_message_line(cmd_cast_silence);
         goto succeeded;
     }
 
     set_record_state(actor, QMAJIK_CREATURE_CASTING);
-    strcpy(message_buffer, cast_begin);
+    strcpy(message_buffer, cmd_cast_begin);
     strcat(message_buffer,
                 cast_spell_definitions[
                     spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]

@@ -12,7 +12,6 @@ extern unsigned char item_definition_data;
     (*(void far * near (*)[QMAJIK_EQUIPMENT_SLOT_COUNT]) \
          ((unsigned char near *)&menu_display_data + \
           QMAJIK_MENU_RIGHT_HAND_LABEL_OFFSET))
-#define nested_inventory_position ((char near *)&menu_display_data + 6296)
 
 /* List the sixteen equipment slots, each entry suffixed with its slot
    caption (right hand ... cloak, at menu_display_data+114); a non-zero mask keeps
@@ -54,7 +53,7 @@ int draw_actor_inventory(qmajik_actor far *actor,
                         if ((descriptor->flags &
                              QMAJIK_DESCRIPTOR_LIST_WHEN_CONTAINED) != 0)
                             draw_inventory_item(nested,
-                                                nested_inventory_position);
+                                                menu_nested_inventory_position);
                         nested = nested->next;
                     }
                 }

@@ -1,5 +1,6 @@
 #include "qapi.h"
 #include "gstate.h"
+#include "cmddata.h"
 /* Equipped-shield damage interception recovered from MAJIK.EXE. */
 
 enum shield_block_rule {
@@ -11,13 +12,6 @@ enum shield_block_rule {
 };
 extern char far shared_message_buffer[];
 #define shield_message_buffer shared_message_buffer
-
-#define player_shield_prefix ((char near *)2591)
-#define actor_shield_prefix ((char near *)2604)
-#define shield_blocks ((char near *)2621)
-#define shield_deflects ((char near *)2629)
-#define shield_blow ((char near *)2639)
-#define broken_shield_message ((char near *)2649)
 
 /* Give a readied, unbroken shield (slot 3; no kind-0x8e marker) a
    chance to soften incoming damage: under twice the dexterity total
@@ -45,30 +39,30 @@ int intercept_damage_with_shield(qmajik_actor far *actor,
         if (random_below(SHIELD_BLOCK_ROLL_FACES) <
             block_skill * SHIELD_BLOCK_SKILL_MULTIPLIER) {
             if (shared_game_state.hero == actor) {
-                strcpy(shield_message_buffer, player_shield_prefix);
+                strcpy(shield_message_buffer, cmd_shield_player_prefix);
             } else {
-                sprintf(shield_message_buffer, actor_shield_prefix,
+                sprintf(shield_message_buffer, cmd_shield_actor_prefix_format,
                         describe_related_owner(actor));
             }
             if (random_below(SHIELD_BLOCK_ROLL_FACES) <
                 block_skill * SHIELD_BLOCK_SKILL_MULTIPLIER) {
-                strcat(shield_message_buffer, shield_blocks);
+                strcat(shield_message_buffer, cmd_shield_blocks);
                 shield->quality -= amount / SHIELD_BLOCK_DURABILITY_DIVISOR;
                 amount = SHIELD_BLOCK_MINIMUM_DAMAGE;
             } else {
-                strcat(shield_message_buffer, shield_deflects);
+                strcat(shield_message_buffer, cmd_shield_deflects);
                 absorbed = amount - random_below(amount);
                 shield->quality -=
                     absorbed / SHIELD_BLOCK_DURABILITY_DIVISOR;
                 amount -= absorbed;
                 amount = amount <= 0 ? SHIELD_BLOCK_MINIMUM_DAMAGE : amount;
             }
-            strcat(shield_message_buffer, shield_blow);
+            strcat(shield_message_buffer, cmd_shield_blow_suffix);
             write_message_line(shield_message_buffer);
 
             if (shield->quality <= 0) {
                 if (shared_game_state.hero == actor)
-                    write_message_line(broken_shield_message);
+                    write_message_line(cmd_shield_broken_message);
                 broken = (qmajik_pool_record far *)make_record(
                     QMAJIK_EFFECT_BROKEN_SHIELD,
                     0, shield->level, 0, 0);

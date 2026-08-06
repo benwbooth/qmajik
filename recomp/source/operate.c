@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 /* Adjacent-object operation command. Recovered from MAJIK.EXE. */
 /* Lowercase-O open/close-adjacent-object action recovered from MAJIK.EXE. */
@@ -31,16 +32,6 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
 
-#define operate_flying QMAJIK_COMMAND_TEXT(OPERATE_FLYING_MESSAGE_OFFSET)
-#define operate_monster QMAJIK_COMMAND_TEXT(OPERATE_MONSTER_MESSAGE_OFFSET)
-#define operate_bounds QMAJIK_COMMAND_TEXT(OPERATE_BOUNDS_MESSAGE_OFFSET)
-#define operate_nothing_chosen \
-    QMAJIK_COMMAND_TEXT(OPERATE_NOTHING_CHOSEN_MESSAGE_OFFSET)
-#define operate_close QMAJIK_COMMAND_TEXT(OPERATE_CLOSE_PREFIX_OFFSET)
-#define operate_bad_key QMAJIK_COMMAND_TEXT(OPERATE_BAD_KEY_MESSAGE_OFFSET)
-#define operate_question QMAJIK_COMMAND_TEXT(OPERATE_QUESTION_OFFSET)
-#define operate_open QMAJIK_COMMAND_TEXT(OPERATE_OPEN_PREFIX_OFFSET)
-#define operate_nothing QMAJIK_COMMAND_TEXT(OPERATE_NOTHING_MESSAGE_OFFSET)
 
 /* The 'o' command: pick a direction, then walk the items on the chosen
    square offering to close whatever stands open (kind 0x53) or open
@@ -55,7 +46,7 @@ int operate_adjacent_object(qmajik_actor far *actor)
     register int single_item;
 
     if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
-        write_message_line(operate_flying);
+        write_message_line(cmd_operate_flying);
         goto failed;
     }
 
@@ -70,7 +61,7 @@ int operate_adjacent_object(qmajik_actor far *actor)
 
     if (glyph_actor_lists[
             operate_map[target_row][target_column].creature] != 0) {
-        write_message_line(operate_monster);
+        write_message_line(cmd_operate_monster);
         actor->stored_moves += pace_after_effects(actor);
         goto succeeded;
     }
@@ -78,11 +69,11 @@ int operate_adjacent_object(qmajik_actor far *actor)
         item = special_object_lists[
             operate_map[target_row][target_column].floor_list];
         if (item == 0) {
-            write_message_line(operate_nothing_chosen);
+            write_message_line(cmd_operate_nothing_chosen);
             goto failed;
         }
     } else {
-        write_message_line(operate_bounds);
+        write_message_line(cmd_operate_bounds);
         goto failed;
     }
     if (item->next == 0)
@@ -94,12 +85,12 @@ item_loop:
         goto next_item;
     if (find_record_by_kind(item->effects, QMAJIK_EFFECT_CONTAINER) != 0) {
         if (single_item == 0) {
-            strcpy(message_buffer, operate_close);
+            strcpy(message_buffer, cmd_operate_close);
             strcat(message_buffer, format_item_display_name(item));
-            strcat(message_buffer, operate_question);
+            strcat(message_buffer, cmd_operate_question);
             write_message_line(message_buffer);
             while ((key = getch()) != 'y' && key != 'n')
-                write_message_line(operate_bad_key);
+                write_message_line(cmd_operate_bad_key);
         }
         if (key == 'y' || single_item != 0) {
             close_special_object(actor, item);
@@ -111,12 +102,12 @@ item_loop:
     if (find_record_by_kind(item->effects, QMAJIK_EFFECT_CLOSED_CONTAINER) == 0)
         goto next_item;
     if (single_item == 0) {
-        strcpy(message_buffer, operate_open);
+        strcpy(message_buffer, cmd_operate_open);
         strcat(message_buffer, format_item_display_name(item));
-        strcat(message_buffer, operate_question);
+        strcat(message_buffer, cmd_operate_question);
         write_message_line(message_buffer);
         while ((key = getch()) != 'y' && key != 'n')
-            write_message_line(operate_bad_key);
+            write_message_line(cmd_operate_bad_key);
     }
     if (key == 'y' || single_item != 0) {
         open_locked_object(actor, item);
@@ -132,7 +123,7 @@ next_item:
 item_condition:
     if (item != 0)
         goto item_loop;
-    write_message_line(operate_nothing);
+    write_message_line(cmd_operate_nothing);
 failed:
     return 0;
 }

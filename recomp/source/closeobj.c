@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 /* Close-object action and closed-door effect-chain construction recovered from MAJIK.EXE. */
 
@@ -32,10 +33,6 @@ extern char far shared_message_buffer[];
     (*(qmajik_item_kind far *) \
          (&item_definition_data + QMAJIK_DOOR_KIND_SIX_DATA_OFFSET))
 #define close_message_buffer shared_message_buffer
-#define missing_close_record_message \
-    QMAJIK_COMMAND_TEXT(CLOSE_OBJECT_MISSING_RECORD_MESSAGE_OFFSET)
-#define close_message_prefix \
-    QMAJIK_COMMAND_TEXT(CLOSE_OBJECT_MESSAGE_PREFIX_OFFSET)
 
 /* Replace an open-container marker with a closed marker. Door items also
    receive an operate handler, a cell blocker, and a concealment guard;
@@ -50,7 +47,7 @@ int close_special_object(qmajik_actor far *actor,
     play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
     record = find_record_by_kind(object->effects, QMAJIK_EFFECT_CONTAINER);
     if (record == 0) {
-        write_message_line(missing_close_record_message);
+        write_message_line(cmd_missing_close_record_877);
         goto close_finished;
     }
 
@@ -83,7 +80,7 @@ int close_special_object(qmajik_actor far *actor,
     }
 
     if (close_hero == actor) {
-        strcpy(close_message_buffer, close_message_prefix);
+        strcpy(close_message_buffer, cmd_close_message_prefix);
         strcat(close_message_buffer, format_item_display_name(object));
         write_message_line(close_message_buffer);
     }

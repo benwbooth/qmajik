@@ -24,8 +24,6 @@ typedef qmajik_actor action_i_actor;
 #define menu_list_count QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
 
 
-#define action_i_empty_pack ((char near *)&menu_display_data + 6021)
-#define action_i_pack_prompt ((char near *)&menu_display_data + 6042)
 
 /* i command: list the pack -- items buried in a pile (flag 0x10) are left
    out and each fastened run (flag 0x1 chains) counts as one entry -- then
@@ -50,16 +48,16 @@ int list_pack(action_i_actor far *actor)
         goto select_item;
 
 empty_pack:
-    write_message_line(action_i_empty_pack);
+    write_message_line(menu_action_i_empty_pack);
     goto done;
 
 select_item:
-    item.pointer = select_menu_list_record(action_i_pack_prompt, 1);
+    item.pointer = select_menu_list_record(menu_action_i_pack_prompt, 1);
 
 done:
     return 0;
 }
 
-#undef action_i_pack_prompt
-#undef action_i_empty_pack
+#undef menu_action_i_pack_prompt
+#undef menu_action_i_empty_pack
 #undef menu_list_count

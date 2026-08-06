@@ -52,16 +52,6 @@ enum ability_selection_rule {
     QMAJIK_SELECTION_DETAIL_FORMAT_OFFSET = 5150
 };
 
-#define selection_open \
-    ((char near *)&menu_display_data + QMAJIK_SELECTION_OPEN_OFFSET)
-#define selection_separator \
-    ((char near *)&menu_display_data + QMAJIK_SELECTION_SEPARATOR_OFFSET)
-#define selection_close \
-    ((char near *)&menu_display_data + QMAJIK_SELECTION_CLOSE_OFFSET)
-#define selection_entry_format \
-    ((char near *)&menu_display_data + QMAJIK_SELECTION_ENTRY_FORMAT_OFFSET)
-#define selection_detail_format \
-    ((char near *)&menu_display_data + QMAJIK_SELECTION_DETAIL_FORMAT_OFFSET)
 
 /* Show the "[a - x ? esc]" prompt for the current selection list and
    read the pick; '?' draws the full page. Entries whose record kind has
@@ -83,12 +73,12 @@ qmajik_pool_record far *select_ability_from_menu(
         return 0;
 
     strcpy(selection_message, prompt);
-    strcat(selection_message, selection_open);
+    strcat(selection_message, menu_list_open_text);
     strcat(selection_message, selection_labels[0]);
-    strcat(selection_message, selection_separator);
+    strcat(selection_message, menu_list_separator_text);
     strcat(selection_message,
                 selection_labels[selection_count - 1]);
-    strcat(selection_message, selection_close);
+    strcat(selection_message, menu_selection_close);
     write_message_line(selection_message);
     key = read_key_code();
     selection_key_echo = key;
@@ -108,7 +98,7 @@ qmajik_pool_record far *select_ability_from_menu(
                     (selection_y_step / 2 + QMAJIK_SELECTION_ROW_PADDING) *
                         (index + 1));
             sprintf(
-                selection_message, selection_entry_format,
+                selection_message, menu_list_entry_format,
                 (char far *)&selection_entries[index]);
             draw_game_text(selection_color, selection_message);
 
@@ -117,7 +107,7 @@ qmajik_pool_record far *select_ability_from_menu(
                 if ((selected_actor->kind & QMAJIK_MASTER_VARIANT_MARK) != 0) {
                     if (show_details != 0) {
                         sprintf(
-                            selection_message, selection_detail_format,
+                            selection_message, menu_selection_detail_format,
                             selection_definitions[
                                 selected_actor->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
                                 .name,
@@ -127,7 +117,7 @@ qmajik_pool_record far *select_ability_from_menu(
                                     QMAJIK_MASTER_VARIANT_INDEX_MASK]));
                     } else {
                         sprintf(
-                            selection_message, selection_entry_format,
+                            selection_message, menu_list_entry_format,
                             selection_definitions[
                                 selected_actor->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
                                 .name);
@@ -138,12 +128,12 @@ qmajik_pool_record far *select_ability_from_menu(
         }
 
         strcpy(selection_message, prompt);
-        strcat(selection_message, selection_open);
+        strcat(selection_message, menu_list_open_text);
         strcat(selection_message, selection_labels[0]);
-        strcat(selection_message, selection_separator);
+        strcat(selection_message, menu_list_separator_text);
         strcat(selection_message,
                     selection_labels[selection_count - 1]);
-        strcat(selection_message, selection_close);
+        strcat(selection_message, menu_selection_close);
         write_message_line(selection_message);
         key = read_key_code();
         selection_key_echo = key;
@@ -163,11 +153,11 @@ qmajik_pool_record far *select_ability_from_menu(
     return selected_actor;
 }
 
-#undef selection_detail_format
-#undef selection_entry_format
-#undef selection_close
-#undef selection_separator
-#undef selection_open
+#undef menu_selection_detail_format
+#undef menu_list_entry_format
+#undef menu_selection_close
+#undef menu_list_separator_text
+#undef menu_list_open_text
 #undef selection_entries
 #undef selection_labels
 #undef selection_count

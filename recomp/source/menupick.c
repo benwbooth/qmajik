@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 #include "menus.h"
 /* Paginated keyed-object menu recovered from MAJIK.EXE. */
 
@@ -34,11 +35,6 @@ extern unsigned char far menu_display_data;
 
 /* The linked prompt pieces read, in the original data: "%s%s", " [",
    " - ", ", <SPACE> next page, - previous page,", and " <ESC> ] ". */
-#define menu_line_format ((char near *)&item_command_data + 76)
-#define menu_prompt_separator ((char near *)&item_command_data + 81)
-#define menu_range_separator ((char near *)&item_command_data + 84)
-#define menu_more_marker ((char near *)&item_command_data + 88)
-#define menu_prompt_suffix ((char near *)&item_command_data + 126)
 
 /* Draw the collected menu entries a page at a time (entries first
    through last, paged by fourteen with SPACE and '-'), prompt with the
@@ -71,7 +67,7 @@ void far *pick_menu_object(char far *prompt)
             if (menu_entries[entry_index].target.record != 0) {
                 /* The label (starting at its selection letter), then
                    the record's display name. */
-                sprintf(menu_text_buffer, menu_line_format,
+                sprintf(menu_text_buffer, itcmd_menu_line_format,
                         (char far *)&menu_entries[entry_index],
                         format_item_display_name(
                             menu_entries[entry_index].target.record));
@@ -89,13 +85,13 @@ void far *pick_menu_object(char far *prompt)
         }
 
         strcpy(menu_text_buffer, prompt);
-        strcat(menu_text_buffer, menu_prompt_separator);
+        strcat(menu_text_buffer, itcmd_menu_prompt_separator);
         strcat(menu_text_buffer, menu_boundary_names[first_entry]);
-        strcat(menu_text_buffer, menu_range_separator);
+        strcat(menu_text_buffer, itcmd_menu_range_separator);
         strcat(menu_text_buffer, menu_boundary_names[last_entry]);
         if (menu_entry_count > OBJECT_MENU_PAGE_ENTRIES)
-            strcat(menu_text_buffer, menu_more_marker);
-        strcat(menu_text_buffer, menu_prompt_suffix);
+            strcat(menu_text_buffer, itcmd_menu_more_marker);
+        strcat(menu_text_buffer, itcmd_menu_prompt_suffix);
         write_message_line(menu_text_buffer);
         key = read_and_echo_key();
         if (key == OBJECT_MENU_ESCAPE_KEY)

@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 /* Directional kick command. Recovered from MAJIK.EXE. */
 
@@ -68,26 +69,6 @@ extern unsigned char far menu_display_data;
                          KICK_ACTION_BLOCKED_MENU_OFFSET))
 
 
-#define kick_flying \
-    QMAJIK_COMMAND_TEXT(KICK_FLYING_TEXT_OFFSET)
-#define kick_monster \
-    QMAJIK_COMMAND_TEXT(KICK_MONSTER_TEXT_OFFSET)
-#define kick_off_balance \
-    QMAJIK_COMMAND_TEXT(KICK_OFF_BALANCE_TEXT_OFFSET)
-#define kick_nothing \
-    QMAJIK_COMMAND_TEXT(KICK_NOTHING_TEXT_OFFSET)
-#define kick_what \
-    QMAJIK_COMMAND_TEXT(KICK_PROMPT_OFFSET)
-#define kick_object \
-    QMAJIK_COMMAND_TEXT(KICK_OBJECT_TEXT_OFFSET)
-#define kick_ouch \
-    QMAJIK_COMMAND_TEXT(KICK_OUCH_TEXT_OFFSET)
-#define kick_self_death \
-    QMAJIK_COMMAND_TEXT(KICK_SELF_DEATH_TEXT_OFFSET)
-#define kick_explodes \
-    QMAJIK_COMMAND_TEXT(KICK_EXPLODES_TEXT_OFFSET)
-#define kick_break_lock \
-    QMAJIK_COMMAND_TEXT(KICK_BREAK_LOCK_TEXT_OFFSET)
 
 /* The 'K' command: kick the chosen direction. A creature there takes
    d4 and may die; otherwise a visible, uncontained object is chosen,
@@ -113,7 +94,7 @@ int kick_direction(qmajik_actor far *actor)
         goto kick_failed;
     }
     if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
-        write_message_line(kick_flying);
+        write_message_line(cmd_kick_flying);
         goto kick_failed;
     }
 
@@ -129,7 +110,7 @@ int kick_direction(qmajik_actor far *actor)
              kick_map[target_row][target_column].creature]) != 0) {
         if (resolve_actor_attack(actor, target_actor) == 0)
             goto kick_succeeded;
-        write_message_line(kick_monster);
+        write_message_line(cmd_kick_monster);
         play_sound_effect(QMAJIK_SOUND_ALTERNATING_NOISE);
         target_actor->stats->hit_points -=
             random_below(KICK_DAMAGE_ROLL_FACES);
@@ -137,7 +118,7 @@ int kick_direction(qmajik_actor far *actor)
             destroy_actor(target_actor);
         if (random_below(KICK_MONSTER_BALANCE_ROLL_FACES) <
             KICK_MONSTER_BALANCE_ROLL_UNDER) {
-            write_message_line(kick_off_balance);
+            write_message_line(cmd_kick_off_balance);
             actor->stored_moves += pace_after_effects(actor);
         }
         goto kick_succeeded;
@@ -172,19 +153,19 @@ continue_item_scan:
 
     if (direction_or_candidate_count == KICK_SINGLE_CANDIDATE)
         goto kick_selected_item;
-    kicked_item = select_menu_list_record(kick_what, 0);
+    kicked_item = select_menu_list_record(cmd_kick_what, 0);
     if (kicked_item != 0)
         goto kick_selected_item;
 
 nothing_to_kick:
-    write_message_line(kick_nothing);
+    write_message_line(cmd_kick_nothing);
 
 kick_failed:
     return 0;
 
 kick_selected_item:
     play_sound_effect(QMAJIK_SOUND_ALTERNATING_NOISE);
-    write_message_line(kick_object);
+    write_message_line(cmd_kick_object);
     detach_object_chain(kicked_item);
     kicked_item->row = (unsigned char)target_row;
     kicked_item->column = (unsigned char)target_column;
@@ -198,15 +179,15 @@ kick_selected_item:
 
     if (random_below(KICK_MOVE_BALANCE_ROLL_FACES) <
         KICK_MOVE_BALANCE_ROLL_UNDER) {
-        write_message_line(kick_off_balance);
+        write_message_line(cmd_kick_off_balance);
         actor->stored_moves += pace_after_effects(actor);
     }
     if (random_below(KICK_SELF_HIT_ROLL_FACES) <
         KICK_SELF_HIT_ROLL_UNDER) {
-        write_message_line(kick_ouch);
+        write_message_line(cmd_kick_ouch);
         actor->stats->hit_points -= random_below(KICK_SELF_DAMAGE_ROLL_FACES);
         if (actor->stats->hit_points < 0) {
-            write_message_line(kick_self_death);
+            write_message_line(cmd_kick_self_death);
             destroy_actor(actor);
             goto action_done;
         }
@@ -215,7 +196,7 @@ kick_selected_item:
     kicked_item->quality -= random_below(KICK_ITEM_DAMAGE_ROLL_FACES);
     if (kicked_item->quality < 0) {
         play_sound_effect(QMAJIK_SOUND_CRACKLE_DESCENDING);
-        write_message_line(kick_explodes);
+        write_message_line(cmd_bash_explodes);
         kick_display_map[kicked_item->row][kicked_item->column]
             .flags |= QMAJIK_TERRAIN_CHANGED;
         remove_actor_record(kicked_item, KICK_DESTROY_SOURCE);
@@ -227,7 +208,7 @@ kick_selected_item:
         random_below(KICK_LOCK_BREAK_ROLL_FACES) <
             KICK_LOCK_BREAK_ROLL_UNDER) {
         play_sound_effect(QMAJIK_SOUND_PULSES_RANDOM);
-        write_message_line(kick_break_lock);
+        write_message_line(cmd_bash_break_lock);
         detach_and_free_object_run(kicked_item, lock_record);
     }
     run_tag_items(kicked_item, QMAJIK_TAG_ON_OPERATE);

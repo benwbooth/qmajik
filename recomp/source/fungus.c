@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 #include "gstate.h"
 /* Hunger-state progression recovered from MAJIK.EXE. */
 
@@ -22,18 +23,6 @@ enum hunger_rule {
 
 /* Hunger messages for the player and for a tame monster; the fungus_
    prefix is historical (see hunger_progression_turn). */
-#define fungus_dead_player ((char near *)&item_command_data + 445)
-#define fungus_dead_owner ((char near *)&item_command_data + 465)
-#define fungus_low_player ((char near *)&item_command_data + 500)
-#define fungus_low_owner ((char near *)&item_command_data + 526)
-#define fungus_growing_player ((char near *)&item_command_data + 565)
-#define fungus_growing_owner ((char near *)&item_command_data + 582)
-#define fungus_spreading_player ((char near *)&item_command_data + 612)
-#define fungus_spreading_owner ((char near *)&item_command_data + 637)
-#define fungus_high_player ((char near *)&item_command_data + 675)
-#define fungus_high_owner ((char near *)&item_command_data + 695)
-#define fungus_final_player ((char near *)&item_command_data + 728)
-#define fungus_final_owner ((char near *)&item_command_data + 743)
 
 /* Handler: hunger progression for one creature turn (the public keeps
    its historical yellow-fungus name; every path is about starvation).
@@ -61,22 +50,22 @@ int hunger_progression_turn(qmajik_actor far *actor,
             actor->stats->hit_points - HUNGER_STARVATION_DAMAGE;
         if (actor->stats->hit_points < 0) {
             if (fungus_hero == actor) {
-                write_message_line(fungus_dead_player);
+                write_message_line(itcmd_fungus_dead_player);
             } else if (actor->leader != 0 &&
                        actor->leader == fungus_hero) {
-                write_message_line(fungus_dead_owner);
+                write_message_line(itcmd_fungus_dead_owner);
             }
             destroy_actor(actor);
             return 1;
         }
 
         if (fungus_hero == actor) {
-            write_message_line(fungus_low_player);
+            write_message_line(itcmd_fungus_low_player);
             return 0;
         }
         if (actor->leader == 0 || actor->leader != fungus_hero)
             return 0;
-        write_message_line(fungus_low_owner);
+        write_message_line(itcmd_fungus_low_owner);
         blink_map_position('+', actor->row, actor->column);
         if (random_below(HUNGER_TICK_ROLL_FACES) >=
             HUNGER_BOND_ESCAPE_ROLL_UNDER)
@@ -89,10 +78,10 @@ int hunger_progression_turn(qmajik_actor far *actor,
             HUNGER_FAMISHED_MESSAGE_ROLL_UNDER)
             return 0;
         if (fungus_hero == actor) {
-            write_message_line(fungus_growing_player);
+            write_message_line(itcmd_fungus_growing_player);
         } else if (actor->leader != 0 &&
                    actor->leader == fungus_hero) {
-            write_message_line(fungus_growing_owner);
+            write_message_line(itcmd_fungus_growing_owner);
             blink_map_position(actor->glyph, actor->row, actor->column);
         }
 
@@ -100,11 +89,11 @@ int hunger_progression_turn(qmajik_actor far *actor,
             HUNGER_WEAK_MESSAGE_ROLL_UNDER)
             return 0;
         if (fungus_hero == actor) {
-            write_message_line(fungus_spreading_player);
+            write_message_line(itcmd_fungus_spreading_player);
         }
         if (actor->leader != 0 &&
             actor->leader == fungus_hero) {
-            write_message_line(fungus_spreading_owner);
+            write_message_line(itcmd_fungus_spreading_owner);
             blink_map_position(actor->glyph, actor->row, actor->column);
         }
 
@@ -120,10 +109,10 @@ int hunger_progression_turn(qmajik_actor far *actor,
         if (random_below(HUNGER_TICK_ROLL_FACES) >=
             HUNGER_MILD_MESSAGE_ROLL_AT_LEAST) {
             if (fungus_hero == actor) {
-                write_message_line(fungus_high_player);
+                write_message_line(itcmd_fungus_high_player);
             } else if (actor->leader != 0 &&
                        actor->leader == fungus_hero) {
-                write_message_line(fungus_high_owner);
+                write_message_line(itcmd_fungus_high_owner);
                 blink_map_position(actor->glyph, actor->row,
                                    actor->column);
             }
@@ -132,10 +121,10 @@ int hunger_progression_turn(qmajik_actor far *actor,
                random_below(HUNGER_TICK_ROLL_FACES) >=
                    HUNGER_MILD_MESSAGE_ROLL_AT_LEAST) {
         if (fungus_hero == actor) {
-            write_message_line(fungus_final_player);
+            write_message_line(itcmd_fungus_final_player);
         } else if (actor->leader != 0 &&
                    actor->leader == fungus_hero) {
-            write_message_line(fungus_final_owner);
+            write_message_line(itcmd_fungus_final_owner);
             blink_map_position(actor->glyph, actor->row, actor->column);
         }
     }

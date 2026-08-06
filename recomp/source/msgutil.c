@@ -23,15 +23,6 @@ enum message_display_layout {
     MESSAGE_CONTINUATION_BUFFER_BYTES = 90
 };
 
-enum message_data_offset {
-    MESSAGE_WALL_TEXT_OFFSET = 76,
-    MESSAGE_DOOR_TEXT_OFFSET = 99,
-    MESSAGE_TRAP_TEXT_OFFSET = 119,
-    MESSAGE_CELL_GROUP_ERROR_OFFSET = 136,
-    MESSAGE_CELL_OBJECT_ERROR_OFFSET = 141,
-    MESSAGE_MISC_GROUP_ERROR_OFFSET = 146
-};
-
 enum message_panel_rule {
     MESSAGE_PANEL_LINE_COUNT = 5,
     MESSAGE_PANEL_ROW_OFFSET = 1,
@@ -170,18 +161,6 @@ struct map_message_state {
                                    /* words before message texts */
 };
 
-#define wall_collision_text \
-    ((char near *)&map_runtime_data + MESSAGE_WALL_TEXT_OFFSET)
-#define closed_door_text \
-    ((char near *)&map_runtime_data + MESSAGE_DOOR_TEXT_OFFSET)
-#define triggered_trap_text \
-    ((char near *)&map_runtime_data + MESSAGE_TRAP_TEXT_OFFSET)
-#define cell_group_error_text \
-    ((char near *)&map_runtime_data + MESSAGE_CELL_GROUP_ERROR_OFFSET)
-#define cell_object_group_error_text \
-    ((char near *)&map_runtime_data + MESSAGE_CELL_OBJECT_ERROR_OFFSET)
-#define misc_group_error_text \
-    ((char near *)&map_runtime_data + MESSAGE_MISC_GROUP_ERROR_OFFSET)
 #define mapall_module_data \
     (*(struct map_message_state near *)&map_runtime_data)
 

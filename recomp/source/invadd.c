@@ -15,7 +15,6 @@ extern unsigned char item_definition_data;
 #define inv_variant_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 
-#define inventory_overflow_message ((char near *)&menu_display_data + 6126)
 
 /* Put an item (with everything fastened to it) into the actor's pack.
    A stackable item merges into a matching stack's quantity effect;
@@ -85,7 +84,7 @@ qmajik_item far *item;
     scan = actor->inventory;
     while (scan != 0) {
         if (count > INVENTORY_MAXIMUM_CHAIN_INDEX) {
-            write_message_line(inventory_overflow_message);
+            write_message_line(menu_inventory_overflow__6126);
             run_tag_items(item, QMAJIK_TAG_DEPARTURE);
             add_object_chain_to_cell(actor->row, actor->column, item);
             return 1;

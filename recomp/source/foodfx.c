@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 #include "gstate.h"
 /* Food-abuse effect cleanup recovered from MAJIK.EXE. */
 
@@ -8,7 +9,6 @@ enum qmajik_food_abuse_rule {
     QMAJIK_MAXIMUM_NORMAL_FULLNESS = 450
 };
 
-#define food_effect_message ((char near *)&item_command_data + 410)
 
 /* Handler: once the hunger record's fullness is back inside the normal range,
    strip every food-abuse effect, telling the hero
@@ -25,7 +25,7 @@ int clear_food_abuse(qmajik_actor far *owner)
                                      QMAJIK_FOOD_ABUSE_EFFECT);
         if (shared_game_state.hero == owner && effect != 0 &&
             shared_game_state.hero == owner)
-            write_message_line(food_effect_message);
+            write_message_line(itcmd_food_effect_message);
         while (effect != 0) {
             detach_and_free_effect(owner, effect);
             effect = find_record_by_kind(owner->effects,

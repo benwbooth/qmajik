@@ -23,7 +23,6 @@ struct text_list_state {
     (*(struct text_list_state near *)((unsigned char near *)&menu_display_data))
 
 
-#define colon_text ((char near *)&menu_display_data + 5083)
 
 /* Append one menu entry: take the next label template, add a colon, the
    optional suffix (a slot caption) and another colon, and remember the
@@ -38,14 +37,14 @@ int add_text_list_entry(void far *object, char far *suffix)
             text_list_state.label_templates[text_list_state.next_label++]);
         strcat(
             text_list_state.entries[text_list_state.entry_count].text,
-            colon_text);
+            menu_colon_text);
         if (suffix != 0) {
             strcat(
                 text_list_state.entries[text_list_state.entry_count].text,
                 suffix);
             strcat(
                 text_list_state.entries[text_list_state.entry_count].text,
-                colon_text);
+                menu_colon_text);
         }
         ++text_list_state.entry_count;
     }

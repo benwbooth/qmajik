@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 #include "menus.h"
 /* Food-consumption command. Recovered from MAJIK.EXE. */
@@ -16,8 +17,6 @@ extern unsigned char far menu_display_data;
 #define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 #define message_buffer shared_message_buffer
 
-#define eat_prefix QMAJIK_COMMAND_TEXT(EAT_MESSAGE_PREFIX_OFFSET)
-#define eat_no_hands QMAJIK_COMMAND_TEXT(EAT_NO_HANDS_MESSAGE_OFFSET)
 
 /* The 'E' command: eat something edible (descriptor-category mask
    0x4000) from the hands or pack. A stack decrements its quantity
@@ -51,7 +50,7 @@ int eat_item(qmajik_actor far *actor)
                     actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] = 0;
                 any_effect_handles(item->effects, QMAJIK_TAG_ITEM_USE, item);
                 any_effect_handles(item->effects, QMAJIK_TAG_ITEM_SHATTER, item);
-                strcpy(message_buffer, eat_prefix);
+                strcpy(message_buffer, cmd_eat_prefix);
                 strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
@@ -60,7 +59,7 @@ int eat_item(qmajik_actor far *actor)
                 --record->magnitude;
                 any_effect_handles(item->effects, QMAJIK_TAG_ITEM_USE, item);
                 any_effect_handles(item->effects, QMAJIK_TAG_ITEM_SHATTER, item);
-                strcpy(message_buffer, eat_prefix);
+                strcpy(message_buffer, cmd_eat_prefix);
                 strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
@@ -69,7 +68,7 @@ int eat_item(qmajik_actor far *actor)
             return 1;
         }
     } else {
-        write_message_line(eat_no_hands);
+        write_message_line(cmd_eat_no_hands);
     }
     return 0;
 }

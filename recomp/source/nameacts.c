@@ -1,6 +1,7 @@
 #include "qapi.h"
 #include "gstate.h"
 #include "menus.h"
+#include "cmddata.h"
 /* Monster and item naming keyboard helpers recovered from MAJIK.EXE. */
 
 enum naming_storage_rule {
@@ -12,21 +13,6 @@ enum naming_storage_rule {
 
 #define NAMING_ACTOR_LIST_POINTER_OFFSET 4U
 #define NAMING_NAME_STORAGE_OFFSET 16944U
-
-enum naming_message_offset {
-    NAMING_ABORTED_TEXT_OFFSET = 370,
-    NAMING_NOTHING_CHOSEN_TEXT_OFFSET = 596,
-    NAMING_FULL_TEXT_OFFSET = 2703,
-    NAMING_NO_MONSTER_TEXT_OFFSET = 2738,
-    NAMING_CHANGE_PROMPT_OFFSET = 2756,
-    NAMING_NAME_PROMPT_OFFSET = 2795,
-    NAMING_CHANGING_MONSTER_TEXT_OFFSET = 2807,
-    NAMING_ITEM_LOCATION_PROMPT_OFFSET = 2831,
-    NAMING_NO_ITEM_TEXT_OFFSET = 2876,
-    NAMING_ITEM_PROMPT_OFFSET = 2890,
-    NAMING_NO_EQUIPMENT_TEXT_OFFSET = 2902,
-    NAMING_CHANGING_ITEM_TEXT_OFFSET = 2923
-};
 
 enum naming_choice_key {
     NAMING_CHANGE_KEY = 'c',
@@ -63,24 +49,6 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
 
-#define naming_aborted ((char near *)NAMING_ABORTED_TEXT_OFFSET)
-#define naming_nothing_chosen \
-    ((char near *)NAMING_NOTHING_CHOSEN_TEXT_OFFSET)
-#define naming_full ((char near *)NAMING_FULL_TEXT_OFFSET)
-#define naming_no_monster ((char near *)NAMING_NO_MONSTER_TEXT_OFFSET)
-#define naming_change_prompt ((char near *)NAMING_CHANGE_PROMPT_OFFSET)
-#define naming_what_name ((char near *)NAMING_NAME_PROMPT_OFFSET)
-#define naming_changing_monster \
-    ((char near *)NAMING_CHANGING_MONSTER_TEXT_OFFSET)
-#define naming_item_location \
-    ((char near *)NAMING_ITEM_LOCATION_PROMPT_OFFSET)
-#define naming_no_item ((char near *)NAMING_NO_ITEM_TEXT_OFFSET)
-#define naming_what_item ((char near *)NAMING_ITEM_PROMPT_OFFSET)
-#define naming_no_equipment \
-    ((char near *)NAMING_NO_EQUIPMENT_TEXT_OFFSET)
-#define naming_changing_item \
-    ((char near *)NAMING_CHANGING_ITEM_TEXT_OFFSET)
-
 /* Name (or rename, or forget) the monster on a picked square. Names
    live in forty 40-byte slots (item_definition_data+16944); a kind-0x95 record on
    the monster carries its slot index. An already-named monster offers
@@ -103,7 +71,7 @@ int action_n_name_monster(qmajik_actor far *actor)
         ++available_name_slot;
     }
     if (available_name_slot == NAMING_NAME_SLOT_COUNT) {
-        write_message_line(naming_full);
+        write_message_line(cmd_name_storage_full);
         goto monster_naming_failed;
     }
 
@@ -112,14 +80,14 @@ int action_n_name_monster(qmajik_actor far *actor)
     row_pointer = &target_input.row;
     column_pointer = &target_input.column;
     if (pick_map_target(actor, row_pointer, column_pointer) == 0) {
-        write_message_line(naming_aborted);
+        write_message_line(cmd_cast_aborted);
         goto monster_naming_failed;
     }
 
     target_monster = cell_actor_lists[
         naming_map[*row_pointer][*column_pointer].creature];
     if (target_monster == 0) {
-        write_message_line(naming_no_monster);
+        write_message_line(cmd_name_no_monster);
         goto monster_naming_failed;
     }
 
@@ -130,7 +98,7 @@ int action_n_name_monster(qmajik_actor far *actor)
         while (choice_key != NAMING_CHANGE_KEY &&
                choice_key != NAMING_DELETE_KEY &&
                choice_key != QMAJIK_KEY_ESCAPE) {
-            write_message_line(naming_change_prompt);
+            write_message_line(cmd_name_existing_action_prompt);
             choice_key = read_and_echo_key();
         }
         if (choice_key == QMAJIK_KEY_ESCAPE)
@@ -143,7 +111,7 @@ int action_n_name_monster(qmajik_actor far *actor)
         }
     }
 
-    write_message_line(naming_what_name);
+    write_message_line(cmd_name_monster_prompt);
     read_text_input(message_buffer);
     target_input.typed_length = strlen(message_buffer);
     if (target_input.typed_length != 0)
@@ -155,7 +123,7 @@ have_monster_name:
     message_buffer[NAMING_NAME_LAST_CHARACTER] = 0;
 
     if (name_record != 0) {
-        write_message_line(naming_changing_monster);
+        write_message_line(cmd_name_changing_monster);
         clear_bytes(name_slots[name_record->magnitude], NAMING_NAME_BYTES);
         destination_name = name_slots[name_record->magnitude];
     } else {
@@ -189,7 +157,7 @@ int action_n_name_item(qmajik_actor far *actor)
         ++available_name_slot;
     }
     if (available_name_slot == NAMING_NAME_SLOT_COUNT) {
-        write_message_line(naming_full);
+        write_message_line(cmd_name_storage_full);
         goto item_naming_failed;
     }
 
@@ -197,7 +165,7 @@ int action_n_name_item(qmajik_actor far *actor)
     while (choice_key != NAMING_FLOOR_KEY &&
            choice_key != NAMING_EQUIPMENT_KEY &&
            choice_key != QMAJIK_KEY_ESCAPE) {
-        write_message_line(naming_item_location);
+        write_message_line(cmd_name_item_location_prompt);
         choice_key = getch();
     }
     if (choice_key == QMAJIK_KEY_ESCAPE)
@@ -207,7 +175,7 @@ int action_n_name_item(qmajik_actor far *actor)
         target_item = cell_item_lists[
             naming_map[actor->row][actor->column].floor_list];
         if (target_item == 0) {
-            write_message_line(naming_no_item);
+            write_message_line(cmd_name_no_item);
             goto item_naming_failed;
         }
         clear_screen_entries();
@@ -217,9 +185,9 @@ int action_n_name_item(qmajik_actor far *actor)
                 target_item = target_item->next;
             target_item = target_item->next;
         }
-        target_item = select_menu_list_record(naming_what_item, 0);
+        target_item = select_menu_list_record(cmd_name_item_prompt, 0);
         if (target_item == 0) {
-            write_message_line(naming_nothing_chosen);
+            write_message_line(cmd_operate_nothing_chosen);
             goto item_naming_failed;
         }
     }
@@ -227,9 +195,9 @@ int action_n_name_item(qmajik_actor far *actor)
     if (choice_key == NAMING_EQUIPMENT_KEY) {
         clear_screen_entries();
         draw_actor_inventory(actor, 0);
-        target_item = select_menu_list_record(naming_what_item, 0);
+        target_item = select_menu_list_record(cmd_name_item_prompt, 0);
         if (menu_list_count == 0) {
-            write_message_line(naming_no_equipment);
+            write_message_line(cmd_name_no_equipment);
             goto item_naming_failed;
         }
         if (target_item == 0)
@@ -243,7 +211,7 @@ int action_n_name_item(qmajik_actor far *actor)
         while (choice_key != NAMING_CHANGE_KEY &&
                choice_key != NAMING_DELETE_KEY &&
                choice_key != QMAJIK_KEY_ESCAPE) {
-            write_message_line(naming_change_prompt);
+            write_message_line(cmd_name_existing_action_prompt);
             choice_key = read_and_echo_key();
         }
         if (choice_key == QMAJIK_KEY_ESCAPE)
@@ -256,7 +224,7 @@ int action_n_name_item(qmajik_actor far *actor)
         }
     }
 
-    write_message_line(naming_what_name);
+    write_message_line(cmd_name_monster_prompt);
     read_text_input(message_buffer);
     typed_name_length = strlen(message_buffer);
     if (typed_name_length != 0)
@@ -268,7 +236,7 @@ have_item_name:
     message_buffer[NAMING_NAME_LAST_CHARACTER] = 0;
 
     if (name_record != 0) {
-        write_message_line(naming_changing_item);
+        write_message_line(cmd_name_changing_item);
         clear_bytes(name_slots[name_record->magnitude], NAMING_NAME_BYTES);
         destination_name = name_slots[name_record->magnitude];
     } else {

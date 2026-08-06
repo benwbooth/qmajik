@@ -9,11 +9,6 @@
     QMAJIK_MENU_ACTION_BLOCKED_NEAR(menu_display_data)
 
 
-#define throw_aborted ((char near *)&menu_display_data + 5460)
-#define throw_twitch ((char near *)&menu_display_data + 5474)
-#define throw_succeeded ((char near *)&menu_display_data + 5492)
-#define throw_nothing ((char near *)&menu_display_data + 5502)
-#define throw_no_hands ((char near *)&menu_display_data + 5518)
 
 /* t command: pick an item and a target square, split one off a stack
    when needed, then hand the flight to start_item_flight. Tag 0x3eb lets
@@ -46,7 +41,7 @@ int throw_item(qmajik_actor far *actor)
         goto nothing_thrown;
     if (resolve_record_position(actor, row_pointer,
                                 column_pointer) == 0) {
-        write_message_line(throw_aborted);
+        write_message_line(menu_throw_aborted);
         goto failed;
     }
 
@@ -70,7 +65,7 @@ int throw_item(qmajik_actor far *actor)
             if (random_below(100) >
                 total_actor_effect(actor, QMAJIK_TAG_DEXTERITY,
                                    actor->stats->base_stats[QMAJIK_FUMBLE_BASE_STAT_INDEX]) * 6) {
-                write_message_line(throw_twitch);
+                write_message_line(menu_drop_twitch);
                 place_current_linked_target(actor);
             }
             unlink_actor_node(actor, item);
@@ -98,7 +93,7 @@ int throw_item(qmajik_actor far *actor)
         free_record_chain(quantity);
     }
 
-    write_message_line(throw_succeeded);
+    write_message_line(menu_throw_succeeded);
     run_tag_items(item, QMAJIK_TAG_DEPARTURE);
     start_item_flight(actor, thrown, *row_pointer, *column_pointer);
     refresh_actor_view_edges(actor);
@@ -108,21 +103,21 @@ succeeded:
     return 1;
 
 nothing_thrown:
-    write_message_line(throw_nothing);
+    write_message_line(menu_throw_nothing);
     goto failed;
 
 no_hands:
-    write_message_line(throw_no_hands);
+    write_message_line(menu_read_no_hands);
 
 failed:
     return 0;
 }
 
-#undef throw_no_hands
-#undef throw_nothing
-#undef throw_succeeded
-#undef throw_twitch
-#undef throw_aborted
+#undef menu_read_no_hands
+#undef menu_throw_nothing
+#undef menu_throw_succeeded
+#undef menu_drop_twitch
+#undef menu_throw_aborted
 #undef action_blocked_message
 
 #undef special_shared

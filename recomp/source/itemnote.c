@@ -17,8 +17,6 @@ extern unsigned char item_definition_data;
                          QMAJIK_MENU_LEFT_HAND_LABEL_OFFSET))
 #define item_notification_mode \
     QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
-#define no_item_notification_message ((char near *)&menu_display_data + 5537)
-#define item_notification_message ((char near *)&menu_display_data + 5559)
 
 /* List the hands and the pack under a "Which one:" prompt and answer
    the pick. category_mask filters on the descriptor's category word
@@ -115,10 +113,10 @@ register unsigned flag_mask;
     }
 
     if (item_notification_mode == 0) {
-        write_message_line(no_item_notification_message);
+        write_message_line(menu_no_item_notificatio_5537);
         return 0;
     }
-    current = finish_item_notifications(item_notification_message, 0);
+    current = finish_item_notifications(menu_item_notification_message, 0);
     return current;
 }
 

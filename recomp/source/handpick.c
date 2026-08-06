@@ -7,7 +7,6 @@ extern unsigned char item_definition_data;
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 
-#define hand_prompt ((char near *)&menu_display_data + 5571)
 
 /* Offer the items held in the hands, keeping only those whose descriptor
    categories overlap the mask (a zero mask passes everything). With one
@@ -57,7 +56,7 @@ unsigned int mask;
             }
         }
     }
-    return select_menu_list_record(hand_prompt, 1);
+    return select_menu_list_record(menu_hand_prompt, 1);
 }
 
 #undef definition_groups

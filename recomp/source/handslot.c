@@ -32,7 +32,6 @@ extern unsigned char item_definition_data;
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 
-#define handslot_prompt ((char near *)&menu_display_data + 5775)
 
 /* List the worn items in the enabled slots (the table at menu_display_data+26 marks
    belt, head, armor, and cloak -- the places a pin fastens to), each
@@ -56,7 +55,7 @@ int select_pin_anchor_slot(qmajik_actor far *actor)
             ++slot;
         }
         if (menu_list_count != 0) {
-            selected = select_menu_list_record(handslot_prompt, 1);
+            selected = select_menu_list_record(menu_handslot_prompt, 1);
             if (selected != 0) {
                 slot = actor->equipment_slots;
                 for (index = 0; index < QMAJIK_EQUIPMENT_SLOT_COUNT; ++index) {
@@ -106,7 +105,7 @@ try_slot:
     return 0;
 }
 
-#undef handslot_prompt
+#undef menu_handslot_prompt
 #undef handslot_routes
 #undef handslot_suffixes
 #undef handslot_enabled

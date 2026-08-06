@@ -5,8 +5,7 @@
 /* Corpse-name formatting helper recovered from MAJIK.EXE. */
 
 enum corpse_layout {
-    CORPSE_BESTIARY_GROUP_OFFSET = 12612,
-    CORPSE_SUFFIX_OFFSET = 16858
+    CORPSE_BESTIARY_GROUP_OFFSET = 12612
 };
 
 enum corpse_effect_rule {
@@ -20,10 +19,6 @@ enum corpse_effect_rule {
     ((qmajik_actor_kind near *) \
          ((unsigned char near *)&bestiary_data + \
           CORPSE_BESTIARY_GROUP_OFFSET))
-#define corpse_suffix \
-    ((char near *)&bestiary_data + CORPSE_SUFFIX_OFFSET)
-
-
 extern unsigned char master_variant_table_end;
 /* The master variant table (0x4CA50), reached through the tail anchor. */
 #define kind_properties \

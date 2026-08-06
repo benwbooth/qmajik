@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 #include "actors.h"
 #include "menus.h"
 /* Applicable carried-object selector recovered from MAJIK.EXE. */
@@ -16,8 +17,6 @@ extern unsigned char far menu_display_data;
     (*(char far * far *) \
          (&menu_display_data + QMAJIK_MENU_LEFT_HAND_LABEL_OFFSET))
 
-#define no_applicable_objects ((char near *)&item_command_data + 42)
-#define applicable_object_prompt ((char near *)&item_command_data + 64)
 
 /* List what the actor could apply -- the wielded items first, then
    every pack item not buried in a pile -- and put the choice to the
@@ -66,12 +65,12 @@ qmajik_item far *select_applicable_object(
     }
 
     if (menu_list_count == 0) {
-        write_message_line(no_applicable_objects);
+        write_message_line(itcmd_no_applicable_objects);
         return 0;
     }
     if (menu_list_count == 1)
         return choice;
-    item = pick_menu_object(applicable_object_prompt);
+    item = pick_menu_object(itcmd_applicable_object_prompt);
     return item;
 }
 

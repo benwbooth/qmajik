@@ -31,12 +31,6 @@ extern char far shared_message_buffer[];
 /* Fills the prepare_record slots: kind to +0x08, strength to +0x10,
    magnitude to +0x12, tag to +0x0e, handler to +0x0a. */
 
-#define dead_player_message ((char near *)&bestiary_data + 17272)
-#define escape_key_message ((char near *)&bestiary_data + 17309)
-#define pet_death_message ((char near *)&bestiary_data + 17327)
-#define death_prefix ((char near *)&bestiary_data + 17356)
-#define missing_record_message ((char near *)&bestiary_data + 17361)
-
 /* Kills a creature.  The hero's death loops on escape; a leaderless kill
    pays its experience to the hero; the death of a pet (a creature with a
    leader) only draws a scolding.  The victim's pack and equipment drop on

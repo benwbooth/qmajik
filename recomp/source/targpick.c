@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 #include "gstate.h"
 /* Interactive map-target cursor recovered from MAJIK.EXE. */
 
@@ -73,10 +74,6 @@ extern int option_dwell_rate;
 #define step_down \
     (*(unsigned int far *)(&video_class + TARGET_PICKER_STEP_DOWN_OFFSET))
 
-#define target_prompt \
-    ((char near *)&item_command_data + TARGET_PICKER_PROMPT_DATA_OFFSET)
-#define target_cursor_text \
-    ((char near *)&item_command_data + TARGET_PICKER_CURSOR_DATA_OFFSET)
 
 
 /* Flash a '+' cursor over the map and let the player steer it with the
@@ -96,7 +93,7 @@ int pick_map_target(target_actor far *actor,
 
     *row = actor->row;
     *column = actor->column;
-    write_message_line(target_prompt);
+    write_message_line(itcmd_target_prompt);
 
     for (;;) {
         if (position_is_in_view(*row, *column) != 0) {
@@ -117,7 +114,7 @@ int pick_map_target(target_actor far *actor,
                     step_across,
                 (*column - view_column + TARGET_PICKER_VIEW_BORDER_CELLS) *
                     step_down,
-                target_cursor_text);
+                itcmd_target_cursor_text);
 
             for (delay = 0; delay < cursor_flash_delay; ++delay)
                 ;

@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "qconst.h"
 /* Game-options command. Recovered from MAJIK.EXE. */
 

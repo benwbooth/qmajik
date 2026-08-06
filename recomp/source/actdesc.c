@@ -40,12 +40,6 @@ extern unsigned char item_definition_data;
 #define name_entries (*(struct name_entry near (*)[1])((unsigned char near *)&bestiary_data))
 #define category_indices (*(qmajik_actor_kind near (*)[1])((unsigned char near *)&bestiary_data + 12612))
 #define related_choices (*(void far * near (*)[ACTOR_DESC_CHOICE_COUNT])((unsigned char near *)&bestiary_data + 13590))
-#define related_alert_text ((char near *)&bestiary_data + 16825)
-#define related_fallback_text ((char near *)&bestiary_data + 16105)
-#define related_prefix_text ((char near *)&bestiary_data + 13889)
-#define related_separator_text ((char near *)&bestiary_data + 15186)
-#define secondary_actor_text ((char near *)&bestiary_data + 16855)
-
 /* Picks the phrase appended after the creature's name: a random one of
    the nine choices while it is disguised (effect kind 0x43d), otherwise
    the one its temperament selects. */

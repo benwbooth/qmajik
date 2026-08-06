@@ -1,17 +1,161 @@
 #ifndef QMAJIK_COMMAND_DATA_H
 #define QMAJIK_COMMAND_DATA_H
 
-/* The command translation unit owns one serialized message block.  These
-   accessors give every fragment the same declaration and eliminate the old
-   standalone-only duplicate strings. */
-typedef struct command_message_data_layout {
-    unsigned char serialized_bytes_0000[2944];
-} command_message_data_layout;
+/* Named command strings retain the original declaration order so the
+   Turbo C data segment remains byte-identical. */
+extern unsigned char command_message_data[];
+extern char cmd_cast_unavailable[];
+extern char cmd_cast_too_dark[];
+extern char cmd_cast_words_swim[];
+extern char cmd_cast_blind[];
+extern char cmd_cast_flying[];
+extern char cmd_cast_confused[];
+extern char cmd_cast_no_book[];
+extern char cmd_cast_which_book[];
+extern char cmd_operate_question[];
+extern char cmd_cast_none[];
+extern char cmd_cast_cannot_read[];
+extern char cmd_cast_no_pages[];
+extern char cmd_cast_which_page[];
+extern char cmd_cast_headache[];
+extern char cmd_cast_which_spell[];
+extern char cmd_cast_level_prompt[];
+extern char cmd_cast_level_too_high[];
+extern char cmd_cast_aborted[];
+extern char cmd_cast_not_enough_mana[];
+extern char cmd_cast_silence[];
+extern char cmd_cast_begin[];
+extern char cmd_pending_missing_command[];
+extern char cmd_pending_missing_subject[];
+extern char cmd_direction_prompt_message[];
+extern char cmd_direction_invalid_message[];
+extern char cmd_operate_flying[];
+extern char cmd_operate_monster[];
+extern char cmd_operate_bounds[];
+extern char cmd_operate_nothing_chosen[];
+extern char cmd_operate_close[];
+extern char cmd_pickup_article[];
+extern char cmd_operate_bad_key[];
+extern char cmd_operate_open[];
+extern char cmd_operate_nothing[];
+extern char cmd_search_found_message[];
+extern char cmd_open_lock_missing_closed[];
+extern char cmd_open_lock_concealed[];
+extern char cmd_open_lock_locked[];
+extern char cmd_open_lock_key_used[];
+extern char cmd_open_lock_success[];
+extern char cmd_open_lock_failure[];
+extern char cmd_open_lock_pick_used[];
+extern char cmd_open_lock_wrong_profession[];
+extern char cmd_open_lock_player_prefix[];
+extern char cmd_missing_close_record_877[];
+extern char cmd_close_message_prefix[];
+extern char cmd_eat_prefix[];
+extern char cmd_eat_no_hands[];
+extern char cmd_bash_flying[];
+extern char cmd_bash_levitated[];
+extern char cmd_bash_target_with_shield[];
+extern char cmd_bash_target[];
+extern char cmd_bash_nothing[];
+extern char cmd_bash_what[];
+extern char cmd_bash_with_shield[];
+extern char cmd_bash_ouch[];
+extern char cmd_bash_self_death[];
+extern char cmd_bash_explodes[];
+extern char cmd_bash_break_lock[];
+extern char cmd_kick_flying[];
+extern char cmd_kick_monster[];
+extern char cmd_kick_off_balance[];
+extern char cmd_kick_nothing[];
+extern char cmd_kick_what[];
+extern char cmd_kick_object[];
+extern char cmd_kick_ouch[];
+extern char cmd_kick_self_death[];
+extern char cmd_examine_darkness[];
+extern char cmd_examine_cannot_see[];
+extern char cmd_examine_blind[];
+extern char cmd_examine_colors[];
+extern char cmd_examine_actor_prefix[];
+extern char cmd_examine_tame[];
+extern char cmd_examine_looks[];
+extern char cmd_examine_stunned[];
+extern char cmd_examine_blinded[];
+extern char cmd_examine_paralyzed[];
+extern char cmd_examine_confused[];
+extern char cmd_examine_levitated[];
+extern char cmd_examine_alert[];
+extern char cmd_examine_flying[];
+extern char cmd_examine_after_you[];
+extern char cmd_examine_attacking[];
+extern char cmd_examine_wandering[];
+extern char cmd_examine_target_visible[];
+extern char cmd_examine_target_hidden[];
+extern char cmd_examine_casting[];
+extern char cmd_examine_sleepy[];
+extern char cmd_examine_holding[];
+extern char cmd_examine_right_hand[];
+extern char cmd_examine_left_hand[];
+extern char cmd_examine_hungry[];
+extern char cmd_examine_items_key[];
+extern char cmd_examine_items_prompt[];
+extern char cmd_examine_one_item[];
+extern char cmd_examine_cloud[];
+extern char cmd_examine_pool[];
+extern char cmd_examine_floor[];
+extern char cmd_examine_wall[];
+extern char cmd_disarm_flying[];
+extern char cmd_disarm_confused[];
+extern char cmd_disarm_nothing_available[];
+extern char cmd_disarm_prompt[];
+extern char cmd_disarm_nothing_chosen[];
+extern char cmd_disarm_attempt[];
+extern char cmd_disarm_success[];
+extern char cmd_jump_flying_message[];
+extern char cmd_jump_levitated_message[];
+extern char cmd_jump_whoosh_message[];
+extern char cmd_jump_tired_message[];
+extern char cmd_jump_heavy_message[];
+extern char cmd_jump_short_message[];
+extern char cmd_jump_far_message[];
+extern char cmd_pickup_no_hands[];
+extern char cmd_pickup_flying[];
+extern char cmd_pickup_levitated[];
+extern char cmd_pickup_grope[];
+extern char cmd_pickup_nothing_here[];
+extern char cmd_pickup_prompt[];
+extern char cmd_pickup_nothing[];
+extern char cmd_pickup_too_big[];
+extern char cmd_pickup_out_of_container[];
+extern char cmd_pickup_two_hands[];
+extern char cmd_pickup_pack_prefix[];
+extern char cmd_pickup_pack_suffix[];
+extern char cmd_pickup_prefix[];
+extern char cmd_missing_throw_item_message[];
+extern char cmd_throwing_message_format[];
+extern char cmd_other_actor_impact_format[];
+extern char cmd_player_impact_format[];
+extern char cmd_shattered_impact_message[];
+extern char cmd_interrupted_impact_message[];
+extern char cmd_waking_impact_format[];
+extern char cmd_waking_impact_suffix[];
+extern char cmd_shield_player_prefix[];
+extern char cmd_shield_actor_prefix_format[];
+extern char cmd_shield_blocks[];
+extern char cmd_shield_deflects[];
+extern char cmd_shield_blow_suffix[];
+extern char cmd_shield_broken_message[];
+extern char cmd_name_target_prompt[];
+extern char cmd_name_storage_full[];
+extern char cmd_name_no_monster[];
+extern char cmd_name_existing_action_prompt[];
+extern char cmd_name_monster_prompt[];
+extern char cmd_name_changing_monster[];
+extern char cmd_name_item_location_prompt[];
+extern char cmd_name_no_item[];
+extern char cmd_name_item_prompt[];
+extern char cmd_name_no_equipment[];
+extern char cmd_name_changing_item[];
 
-extern command_message_data_layout command_message_data;
-
-#define QMAJIK_COMMAND_TEXT(offset) \
-    ((char near *)&command_message_data + (offset))
 #define QMAJIK_COMMAND_WORD(offset) \
     (*(int near *)((unsigned char near *)&command_message_data + (offset)))
 

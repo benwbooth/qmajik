@@ -3,27 +3,7 @@
 #include "bestdata.h"
 /* Actor advancement and randomized stat growth recovered from MAJIK.EXE. */
 
-enum advancement_rule {
-    ADVANCEMENT_HEADING_OFFSET = 16871,
-    ADVANCEMENT_MANA_MESSAGE_OFFSET = 16895,
-    ADVANCEMENT_STRENGTH_MESSAGE_OFFSET = 16914,
-    ADVANCEMENT_INTELLIGENCE_MESSAGE_OFFSET = 16933,
-    ADVANCEMENT_WISDOM_MESSAGE_OFFSET = 16951,
-    ADVANCEMENT_AGILITY_MESSAGE_OFFSET = 16967,
-    ADVANCEMENT_HIT_POINT_MESSAGE_OFFSET = 16985,
-    ADVANCEMENT_CONSTITUTION_MESSAGE_OFFSET = 17010
-};
-
 #define advancement_requirements (*(unsigned long near (*)[QMAJIK_CREATURE_KIND_COUNT])((unsigned char near *)&bestiary_data + QMAJIK_EXPERIENCE_REQUIREMENTS_OFFSET))
-
-#define advancement_heading ((char near *)&bestiary_data + ADVANCEMENT_HEADING_OFFSET)
-#define advancement_mana_message ((char near *)&bestiary_data + ADVANCEMENT_MANA_MESSAGE_OFFSET)
-#define advancement_strength_message ((char near *)&bestiary_data + ADVANCEMENT_STRENGTH_MESSAGE_OFFSET)
-#define advancement_intelligence_message ((char near *)&bestiary_data + ADVANCEMENT_INTELLIGENCE_MESSAGE_OFFSET)
-#define advancement_wisdom_message ((char near *)&bestiary_data + ADVANCEMENT_WISDOM_MESSAGE_OFFSET)
-#define advancement_agility_message ((char near *)&bestiary_data + ADVANCEMENT_AGILITY_MESSAGE_OFFSET)
-#define advancement_hit_point_message ((char near *)&bestiary_data + ADVANCEMENT_HIT_POINT_MESSAGE_OFFSET)
-#define advancement_constitution_message ((char near *)&bestiary_data + ADVANCEMENT_CONSTITUTION_MESSAGE_OFFSET)
 
 /* Levels the actor up while its experience clears the threshold: the
    class's base requirement doubles for each level already held (each

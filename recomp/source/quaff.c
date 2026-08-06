@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 #include "gstate.h"
 #include "menus.h"
 /* Potion and fountain quaff command. Recovered from MAJIK.EXE. */
@@ -27,12 +28,6 @@ extern unsigned char far menu_display_data;
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
-#define quaff_confused ((char near *)&item_command_data + 910)
-#define quaff_fountain_prompt ((char near *)&item_command_data + 933)
-#define quaff_prefix ((char near *)&item_command_data + 960)
-#define quaff_twitch ((char near *)&item_command_data + 974)
-#define quaff_nothing ((char near *)&item_command_data + 992)
-#define quaff_no_hands ((char near *)&item_command_data + 1008)
 
 /* The q command: quaff. A shop-restricted hero is scolded; a
    confused one cannot pour. A fountain on the
@@ -54,14 +49,14 @@ int quaff_item(qmajik_actor far *actor)
         write_message_line(action_blocked_message);
     } else if (find_record_by_kind(
                    actor->effects, QMAJIK_EFFECT_CONFUSION) != 0) {
-        write_message_line(quaff_confused);
+        write_message_line(itcmd_quaff_confused);
     } else {
         item = special_object_lists[
             shared_game_state.grid[actor->row][actor->column].floor_list];
         while (item != 0) {
             if (quaff_class_tables[item->item_class] + item->kind ==
                 &fountain_kind_entry) {
-                write_message_line(quaff_fountain_prompt);
+                write_message_line(itcmd_quaff_fountain_prompt);
                 if (read_key_code() == 'y') {
                     activate_special_object(actor);
                     goto quaff_succeeded;
@@ -75,7 +70,7 @@ int quaff_item(qmajik_actor far *actor)
             item = notify_matching_items(actor, QMAJIK_CATEGORY_QUAFFABLE, 0);
             if (menu_list_count != 0) {
                 if (item != 0) {
-                    copy_text(message_buffer, quaff_prefix);
+                    copy_text(message_buffer, itcmd_quaff_prefix);
                     append_text(message_buffer,
                                 format_item_display_name(item));
                     write_message_line(message_buffer);
@@ -90,7 +85,7 @@ int quaff_item(qmajik_actor far *actor)
                                 total_actor_effect(
                                     actor, QMAJIK_TAG_DEXTERITY,
                                     actor->stats->base_stats[QMAJIK_FUMBLE_BASE_STAT_INDEX]) * 6) {
-                                write_message_line(quaff_twitch);
+                                write_message_line(itcmd_quaff_twitch);
                                 place_current_linked_target(actor);
                             }
                             unlink_actor_node(actor, item);
@@ -109,10 +104,10 @@ quaff_succeeded:
                     actor->stored_moves += pace_after_effects(actor);
                     return 1;
                 }
-                write_message_line(quaff_nothing);
+                write_message_line(itcmd_quaff_nothing);
             }
         } else {
-            write_message_line(quaff_no_hands);
+            write_message_line(itcmd_quaff_no_hands);
         }
     }
     return 0;

@@ -6,10 +6,6 @@
 extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
-#define pack_article ((char near *)&menu_display_data + 4750)
-#define pack_no_hands ((char near *)&menu_display_data + 6049)
-#define pack_remove_prefix ((char near *)&menu_display_data + 6097)
-#define pack_remove_suffix ((char near *)&menu_display_data + 6119)
 #define pack_suffix (*(char far * near *)((unsigned char near *)&menu_display_data + 12))
 #define pack_nothing (*(char far * near *)((unsigned char near *)&menu_display_data + 16))
 
@@ -22,7 +18,7 @@ int stow_held_item(qmajik_actor far *actor)
     qmajik_item far * far *equipment_slots;
 
     if (actor->equipment_slots == 0) {
-        write_message_line(pack_no_hands);
+        write_message_line(menu_pack_no_hands);
         return 0;
     }
 
@@ -35,9 +31,9 @@ int stow_held_item(qmajik_actor far *actor)
     equipment_slots = actor->equipment_slots;
     if (equipment_slots[QMAJIK_LEFT_HAND_SLOT] == selected &&
         equipment_slots[QMAJIK_SHIELD_ARM_SLOT] == selected) {
-        strcpy(message_buffer, pack_remove_prefix);
+        strcpy(message_buffer, menu_drop_remove_first);
         strcat(message_buffer, format_item_display_name(selected));
-        strcat(message_buffer, pack_remove_suffix);
+        strcat(message_buffer, menu_drop_remove_suffix);
         write_message_line(message_buffer);
         return 0;
     }
@@ -60,7 +56,7 @@ int stow_held_item(qmajik_actor far *actor)
         equipment_slots[QMAJIK_LEFT_HAND_SLOT] = 0;
     }
 
-    strcpy(message_buffer, pack_article);
+    strcpy(message_buffer, menu_pack_article);
     strcat(message_buffer, format_item_display_name(selected));
     strcat(message_buffer, pack_suffix);
     write_message_line(message_buffer);

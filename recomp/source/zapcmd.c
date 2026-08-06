@@ -13,14 +13,6 @@
 #define zap_blocked \
     (*(char far * near *)((unsigned char near *)&menu_display_data + \
                          QMAJIK_ZAP_BLOCKED_POINTER_OFFSET))
-#define zap_no_hands \
-    ((char near *)&menu_display_data + QMAJIK_ZAP_NO_HANDS_MESSAGE_OFFSET)
-#define zap_confused \
-    ((char near *)&menu_display_data + QMAJIK_ZAP_CONFUSED_MESSAGE_OFFSET)
-#define zap_no_charges \
-    ((char near *)&menu_display_data + QMAJIK_ZAP_NO_CHARGES_MESSAGE_OFFSET)
-#define zap_empty \
-    ((char near *)&menu_display_data + QMAJIK_ZAP_EMPTY_MESSAGE_OFFSET)
 
 /* The z command selects a held wand, rejects confused or shop-restricted
    actors, consumes one charge, and runs the wand's zap-action chain. */
@@ -35,7 +27,7 @@ int zap_held_wand(qmajik_actor far *actor)
         goto zap_cancelled;
     }
     if (find_record_by_kind(actor->effects, QMAJIK_EFFECT_CONFUSION) != 0) {
-        write_message_line(zap_confused);
+        write_message_line(menu_zap_confused);
         goto zap_cancelled;
     }
     if (actor->equipment_slots == 0)
@@ -49,11 +41,11 @@ int zap_held_wand(qmajik_actor far *actor)
     charges_effect = find_record_by_kind(
         wand->effects, QMAJIK_EFFECT_ITEM_CHARGES);
     if (charges_effect == 0) {
-        write_message_line(zap_no_charges);
+        write_message_line(menu_zap_no_charges);
         goto zap_cancelled;
     }
     if (charges_effect->magnitude == 0) {
-        write_message_line(zap_empty);
+        write_message_line(menu_zap_empty);
         actor->stored_moves +=
             pace_after_effects(actor) / QMAJIK_EMPTY_WAND_PACE_DIVISOR +
             QMAJIK_MINIMUM_PACE;
@@ -65,7 +57,7 @@ int zap_held_wand(qmajik_actor far *actor)
     return 1;
 
 no_equipment_slots:
-    write_message_line(zap_no_hands);
+    write_message_line(menu_read_no_hands);
 
 zap_cancelled:
     return 0;

@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 /* Even-aligned 4 KiB pool allocator recovered from MAJIK.EXE. */
 
 
@@ -14,7 +15,6 @@ enum pool_allocation_rule {
     (*(char far * near *)((unsigned char near *)&item_command_data + 0))
 #define pool_remaining \
     (*(unsigned near *)((unsigned char near *)&item_command_data + 4))
-#define pool_out_of_memory ((char near *)&item_command_data + 771)
 
 /* Hand out the bytes (rounded up to even) from the current block,
    fetching a fresh 4 KiB block from farmalloc when the remainder runs
@@ -30,7 +30,7 @@ void far *allocate_from_pool(unsigned bytes)
     if (size > pool_remaining) {
         pool_next = farmalloc((unsigned long)POOL_ALLOCATION_BLOCK_BYTES);
         if (pool_next == 0)
-            report_cell_group_failure(pool_out_of_memory);
+            report_cell_group_failure(itcmd_pool_out_of_memory);
         pool_remaining = POOL_ALLOCATION_BLOCK_BYTES;
     }
     allocated_block = pool_next;

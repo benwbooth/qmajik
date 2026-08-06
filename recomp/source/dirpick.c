@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 /* Actor direction selection recovered from MAJIK.EXE. */
 
@@ -17,12 +18,6 @@ enum direction_message_offset {
 #define viewport_column (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
 
 
-#define direction_cancel_message \
-    QMAJIK_COMMAND_TEXT(DIRECTION_CANCEL_MESSAGE_OFFSET)
-#define direction_prompt_message \
-    QMAJIK_COMMAND_TEXT(DIRECTION_PROMPT_MESSAGE_OFFSET)
-#define direction_invalid_message \
-    QMAJIK_COMMAND_TEXT(DIRECTION_INVALID_MESSAGE_OFFSET)
 
 /* Pick a numpad-style direction (1..9, 5 excluded) for an action: a
    monster aims at its quarry (the original passes the row delta for
@@ -44,7 +39,7 @@ int choose_actor_direction(qmajik_actor far *actor)
         return direction;
     }
 
-    write_message_line(direction_prompt_message);
+    write_message_line(cmd_direction_prompt_message);
     gotoxy(
         actor->row - viewport_row + 1,
         actor->column - viewport_column + 1);
@@ -54,7 +49,7 @@ int choose_actor_direction(qmajik_actor far *actor)
         direction = read_key_code();
         switch (direction) {
         case QMAJIK_KEY_ESCAPE:
-            write_message_line(direction_cancel_message);
+            write_message_line(cmd_cast_aborted);
             goto cancelled;
         case QMAJIK_KEY_HOME:
             return 7;
@@ -73,7 +68,7 @@ int choose_actor_direction(qmajik_actor far *actor)
         case QMAJIK_KEY_DOWN:
             return 2;
         default:
-            write_message_line(direction_invalid_message);
+            write_message_line(cmd_direction_invalid_message);
             break;
         }
     }

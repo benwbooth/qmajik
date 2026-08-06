@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 /* Directional bash command. Recovered from MAJIK.EXE. */
 
@@ -68,28 +69,6 @@ extern unsigned char floor_list_table;
          (&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 
 
-#define bash_flying \
-    QMAJIK_COMMAND_TEXT(BASH_FLYING_MESSAGE_OFFSET)
-#define bash_levitated \
-    QMAJIK_COMMAND_TEXT(BASH_LEVITATED_MESSAGE_OFFSET)
-#define bash_target_with_shield \
-    QMAJIK_COMMAND_TEXT(BASH_TARGET_WITH_SHIELD_MESSAGE_OFFSET)
-#define bash_target \
-    QMAJIK_COMMAND_TEXT(BASH_TARGET_MESSAGE_OFFSET)
-#define bash_nothing \
-    QMAJIK_COMMAND_TEXT(BASH_NOTHING_MESSAGE_OFFSET)
-#define bash_what \
-    QMAJIK_COMMAND_TEXT(BASH_PROMPT_OFFSET)
-#define bash_with_shield \
-    QMAJIK_COMMAND_TEXT(BASH_WITH_SHIELD_MESSAGE_OFFSET)
-#define bash_ouch \
-    QMAJIK_COMMAND_TEXT(BASH_OUCH_MESSAGE_OFFSET)
-#define bash_self_death \
-    QMAJIK_COMMAND_TEXT(BASH_SELF_DEATH_MESSAGE_OFFSET)
-#define bash_explodes \
-    QMAJIK_COMMAND_TEXT(BASH_EXPLODES_MESSAGE_OFFSET)
-#define bash_break_lock \
-    QMAJIK_COMMAND_TEXT(BASH_BREAK_LOCK_MESSAGE_OFFSET)
 
 /* The 'B' command: bash the chosen direction. A creature there is
    attacked (d8 with an unbroken shield, else d4, with a 3-in-20 chance
@@ -110,11 +89,11 @@ int bash_direction(qmajik_actor far *actor)
     register int target_row;
 
     if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
-        write_message_line(bash_flying);
+        write_message_line(cmd_bash_flying);
         goto bash_failed;
     }
     if ((actor->modes & QMAJIK_CREATURE_LEVITATED) != 0) {
-        write_message_line(bash_levitated);
+        write_message_line(cmd_bash_levitated);
         goto bash_failed;
     }
     direction_or_candidate_count = choose_actor_direction(actor);
@@ -135,13 +114,13 @@ int bash_direction(qmajik_actor far *actor)
                  QMAJIK_SHIELD_ARM_SLOT]) != 0 &&
             find_record_by_kind(selected_item->effects,
                                 QMAJIK_EFFECT_BROKEN_SHIELD) == 0) {
-            write_message_line(bash_target_with_shield);
+            write_message_line(cmd_bash_target_with_shield);
             intercept_damage_with_shield(
                 actor, random_below(BASH_SHIELD_DAMAGE_ROLL));
             target_actor->stats->hit_points -=
                 random_below(BASH_SHIELD_DAMAGE_ROLL);
         } else {
-            write_message_line(bash_target);
+            write_message_line(cmd_bash_target);
             target_actor->stats->hit_points -=
                 random_below(BASH_UNARMED_DAMAGE_ROLL);
             if (random_below(BASH_RECOIL_ROLL) <
@@ -202,12 +181,12 @@ continue_object_scan:
     if (direction_or_candidate_count == BASH_SINGLE_OBJECT_COUNT)
         goto object_selected;
     selected_item = select_menu_list_record(
-        bash_what, BASH_MENU_SHOW_INLINE_PROMPT);
+        cmd_bash_what, BASH_MENU_SHOW_INLINE_PROMPT);
     if (selected_item != 0)
         goto selected_object;
 
 nothing_to_bash:
-    write_message_line(bash_nothing);
+    write_message_line(cmd_bash_nothing);
 
 bash_failed:
     return 0;
@@ -222,12 +201,12 @@ object_selected:
              QMAJIK_SHIELD_ARM_SLOT]) != 0 &&
         find_record_by_kind(scan_item->effects,
                             QMAJIK_EFFECT_BROKEN_SHIELD) == 0) {
-        write_message_line(bash_with_shield);
+        write_message_line(cmd_bash_with_shield);
         intercept_damage_with_shield(
             actor, random_below(BASH_SHIELD_DAMAGE_ROLL));
         selected_item->quality -= random_below(BASH_SHIELD_DAMAGE_ROLL);
     } else {
-        write_message_line(bash_target);
+        write_message_line(cmd_bash_target);
         selected_item->quality -= random_below(BASH_UNARMED_DAMAGE_ROLL);
         if (random_below(BASH_RECOIL_ROLL) < BASH_OBJECT_RECOIL_LIMIT) {
             effect_record = make_record(
@@ -240,11 +219,11 @@ object_selected:
             free_record_chain(effect_record);
         }
         if (random_below(BASH_SELF_DAMAGE_ROLL) < BASH_SELF_DAMAGE_LIMIT) {
-            write_message_line(bash_ouch);
+            write_message_line(cmd_bash_ouch);
             actor->stats->hit_points -=
                 random_below(BASH_SELF_DAMAGE_AMOUNT_ROLL);
             if (actor->stats->hit_points < 0) {
-                write_message_line(bash_self_death);
+                write_message_line(cmd_bash_self_death);
                 destroy_actor(actor);
                 goto action_done;
             }
@@ -253,7 +232,7 @@ object_selected:
 
     if (selected_item->quality < 0) {
         play_sound_effect(QMAJIK_SOUND_CRACKLE_DESCENDING);
-        write_message_line(bash_explodes);
+        write_message_line(cmd_bash_explodes);
         bash_display_map[selected_item->row][selected_item->column]
             .flags |= QMAJIK_TERRAIN_CHANGED;
         remove_actor_record(selected_item, BASH_DESTROY_ANNOUNCE_SOURCE);
@@ -263,7 +242,7 @@ object_selected:
              selected_item->effects, BASH_LOCK_EFFECT)) != 0 &&
         random_below(BASH_LOCK_BREAK_ROLL) < BASH_LOCK_BREAK_LIMIT) {
         play_sound_effect(QMAJIK_SOUND_PULSES_RANDOM);
-        write_message_line(bash_break_lock);
+        write_message_line(cmd_bash_break_lock);
         detach_and_free_object_run(selected_item, lock_record);
     }
     run_tag_items(selected_item, QMAJIK_TAG_ON_OPERATE);

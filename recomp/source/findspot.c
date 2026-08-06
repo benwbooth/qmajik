@@ -5,8 +5,6 @@
 
 /* "fnc1" - the placement search's leftover debug marker (catalog
    section 10, GIVING_UP_TEXT). */
-#define findspot_failure_message ((char near *)&bestiary_data + 16866)
-
 /* Finds an open square near *row/*column, or answers 1 immediately when
    the given square accepts.  Throws darts inside a square reach that
    starts at 2 and widens by 2 after every 32 misses (catalog section

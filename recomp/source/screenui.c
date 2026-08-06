@@ -14,7 +14,6 @@
                    QMAJIK_MENU_LABEL_COUNTER_OFFSET))
 #define screen_entry_count \
     QMAJIK_MENU_LIST_COUNT_NEAR(menu_display_data)
-#define empty_text ((char near *)&menu_display_data + 5081)
 
 /* Empty the menu-slot table: blank each filled entry's text, drop its
    record, and reset both counters (the next-label counter at menu_display_data+3778
@@ -25,14 +24,14 @@ int clear_screen_entries(void)
 
     for (index = 0; index < screen_entry_count; ++index) {
         screen_entries[index].target.storage = 0L;
-        strcpy(screen_entries[index].text, empty_text);
+        strcpy(screen_entries[index].text, menu_empty_text);
     }
     screen_table_state = 0;
     screen_entry_count = 0;
     return 0;
 }
 
-#undef empty_text
+#undef menu_empty_text
 #undef screen_entry_count
 #undef screen_table_state
 #undef screen_entries

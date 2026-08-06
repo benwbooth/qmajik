@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 #include "menus.h"
 /* Adjacent-trap disarming command. Recovered from MAJIK.EXE. */
@@ -29,15 +30,6 @@ extern unsigned char far menu_display_data;
 #define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 
 
-#define disarm_flying QMAJIK_COMMAND_TEXT(DISARM_FLYING_MESSAGE_OFFSET)
-#define disarm_confused QMAJIK_COMMAND_TEXT(DISARM_CONFUSED_MESSAGE_OFFSET)
-#define disarm_nothing_available \
-    QMAJIK_COMMAND_TEXT(DISARM_NOTHING_AVAILABLE_MESSAGE_OFFSET)
-#define disarm_prompt QMAJIK_COMMAND_TEXT(DISARM_PROMPT_OFFSET)
-#define disarm_nothing_chosen \
-    QMAJIK_COMMAND_TEXT(DISARM_NOTHING_CHOSEN_MESSAGE_OFFSET)
-#define disarm_attempt QMAJIK_COMMAND_TEXT(DISARM_ATTEMPT_MESSAGE_OFFSET)
-#define disarm_success QMAJIK_COMMAND_TEXT(DISARM_SUCCESS_MESSAGE_OFFSET)
 
 /* The 'D' command: disarm a visible trap on an adjacent square (an
    item carrying a kind-0x56 record and no hidden 0x55 marker). Twice
@@ -58,10 +50,10 @@ int disarm_trap(qmajik_actor far *actor)
         (actor->modes & QMAJIK_CREATURE_ACTION_BLOCKED) != 0) {
         write_message_line(action_blocked_message);
     } else if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
-        write_message_line(disarm_flying);
+        write_message_line(cmd_disarm_flying);
     } else if (find_record_by_kind(actor->effects,
                                    QMAJIK_EFFECT_CONFUSION) != 0) {
-        write_message_line(disarm_confused);
+        write_message_line(cmd_disarm_confused);
     } else {
         direction = choose_actor_direction(actor);
         if (direction != 0) {
@@ -86,11 +78,11 @@ int disarm_trap(qmajik_actor far *actor)
                 item = item->next;
             }
             if (direction == 0) {
-                write_message_line(disarm_nothing_available);
+                write_message_line(cmd_disarm_nothing_available);
             } else {
-                selected = select_menu_list_record(disarm_prompt, 0);
+                selected = select_menu_list_record(cmd_disarm_prompt, 0);
                 if (selected == 0) {
-                    write_message_line(disarm_nothing_chosen);
+                    write_message_line(cmd_disarm_nothing_chosen);
                     goto failed;
                 }
                 goto selected_trap;
@@ -102,13 +94,13 @@ failed:
 
 selected_trap:
     play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
-    write_message_line(disarm_attempt);
+    write_message_line(cmd_disarm_attempt);
     if (random_below(100) <
         total_actor_effect(actor, QMAJIK_TAG_DEXTERITY,
                            actor->stats->base_stats[
                                QMAJIK_AGILITY_BASE_STAT_INDEX]) * 2) {
         play_sound_effect(QMAJIK_SOUND_PULSES_RANDOM);
-        write_message_line(disarm_success);
+        write_message_line(cmd_disarm_success);
         record = find_record_by_kind(selected->effects,
                                      QMAJIK_EFFECT_HAZARD);
         while (record->previous != 0 &&

@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 #include "gstate.h"
 /* Actor-appraisal command. Recovered from MAJIK.EXE. */
 /* Uppercase-W actor appraisal action recovered from MAJIK.EXE. */
@@ -14,9 +15,6 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
 
-#define action_wu_no_monster ((char near *)&item_command_data + 785)
-#define action_wu_weight ((char near *)&item_command_data + 812)
-#define action_wu_capacity ((char near *)&item_command_data + 829)
 
 /* The W command: pick a square with the map cursor and appraise the
    creature standing there. Nothing there, or no line of sight from the
@@ -42,16 +40,16 @@ int appraise_actor(qmajik_actor far *actor)
         if (target == 0 ||
             find_visible_actor(hero->row, hero->column,
                                target->row, target->column) == 0) {
-            write_message_line(action_wu_no_monster);
+            write_message_line(itcmd_action_wu_no_monster);
         } else {
             displayed_measurement = actor_weight(target);
-            sprintf(message_buffer, action_wu_weight, displayed_measurement);
+            sprintf(message_buffer, itcmd_action_wu_weight, displayed_measurement);
             write_message_line(message_buffer);
             displayed_measurement = total_actor_effect(target, QMAJIK_TAG_STRENGTH,
                                        target->stats->base_stats[
                                            QMAJIK_STRENGTH_BASE_STAT_INDEX]) *
                                     10 + 50;
-            sprintf(message_buffer, action_wu_capacity, displayed_measurement);
+            sprintf(message_buffer, itcmd_action_wu_capacity, displayed_measurement);
             write_message_line(message_buffer);
         }
     }

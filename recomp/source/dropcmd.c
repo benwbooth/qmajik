@@ -18,17 +18,6 @@ extern char far shared_message_buffer[];
 #define message_buffer shared_message_buffer
 
 
-#define drop_remove_first ((char near *)&menu_display_data + 6097)
-#define drop_remove_suffix ((char near *)&menu_display_data + 6119)
-#define drop_no_hands ((char near *)&menu_display_data + 6176)
-#define drop_nothing ((char near *)&menu_display_data + 6219)
-#define drop_amount_prompt ((char near *)&menu_display_data + 6235)
-#define drop_container_prefix ((char near *)&menu_display_data + 6255)
-#define drop_container_join ((char near *)&menu_display_data + 6261)
-#define drop_container_suffix ((char near *)&menu_display_data + 6269)
-#define drop_prefix ((char near *)&menu_display_data + 6284)
-#define drop_put_prefix ((char near *)&menu_display_data + 4742)
-#define drop_twitch ((char near *)&menu_display_data + 5474)
 
 /* d command: pick an item, ask how many when it is a stack, offer any
    container on the square (an item whose descriptor carries flag 0x8000
@@ -48,7 +37,7 @@ int drop_item(qmajik_actor far *actor)
     register int key;
 
     if (actor->equipment_slots == 0) {
-        write_message_line(drop_no_hands);
+        write_message_line(menu_drop_no_hands);
         goto failed;
     }
     clear_screen_entries();
@@ -60,9 +49,9 @@ int drop_item(qmajik_actor far *actor)
        on and must be taken off first. */
     if (actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] == selected &&
         actor->equipment_slots[QMAJIK_SHIELD_ARM_SLOT] == selected) {
-        strcpy(message_buffer, drop_remove_first);
+        strcpy(message_buffer, menu_drop_remove_first);
         strcat(message_buffer, format_item_display_name(selected));
-        strcat(message_buffer, drop_remove_suffix);
+        strcat(message_buffer, menu_drop_remove_suffix);
         write_message_line(message_buffer);
         goto failed;
     }
@@ -72,7 +61,7 @@ int drop_item(qmajik_actor far *actor)
              selected->effects, QMAJIK_EFFECT_QUANTITY)) != 0 &&
         quantity->magnitude > 1) {
         write_message_line(format_item_display_name(selected));
-        sprintf(message_buffer, drop_amount_prompt,
+        sprintf(message_buffer, menu_drop_amount_prompt,
                        quantity->magnitude);
         write_message_line(message_buffer);
         read_text_input(input);
@@ -96,9 +85,9 @@ scan_body:
             ground_item->effects, QMAJIK_EFFECT_CONTAINER) == 0)
         goto advance_one;
 
-    strcpy(message_buffer, drop_container_prefix);
+    strcpy(message_buffer, menu_drop_container_prefix);
     strcat(message_buffer, format_item_display_name(ground_item));
-    strcat(message_buffer, drop_container_suffix);
+    strcat(message_buffer, menu_drop_container_suffix);
     key = 0;
     while (key != QMAJIK_KEY_ESCAPE && key != 'n' && key != 'y') {
         write_message_line(message_buffer);
@@ -108,7 +97,7 @@ scan_body:
         goto key_not_escape;
 
 nothing_dropped:
-    write_message_line(drop_nothing);
+    write_message_line(menu_drop_nothing);
 
 failed:
     return 0;
@@ -165,7 +154,7 @@ scan_done:
     if (random_below(100) >
         total_actor_effect(actor, QMAJIK_TAG_DEXTERITY,
                            actor->stats->base_stats[QMAJIK_FUMBLE_BASE_STAT_INDEX]) * 6) {
-        write_message_line(drop_twitch);
+        write_message_line(menu_drop_twitch);
         place_current_linked_target(actor);
     }
     if (quantity != 0 && quantity->magnitude > amount) {
@@ -228,14 +217,14 @@ place_result:
             ground_item->next->previous = selected;
         ground_item->next = selected;
         selected->previous = ground_item;
-        strcpy(message_buffer, drop_put_prefix);
+        strcpy(message_buffer, menu_drop_put_prefix);
         strcat(message_buffer, format_item_display_name(selected));
-        strcat(message_buffer, drop_container_join);
+        strcat(message_buffer, menu_drop_container_join);
         strcat(message_buffer,
                     format_item_display_name(ground_item));
     } else {
         place_on_map(actor->row, actor->column, selected);
-        strcpy(message_buffer, drop_prefix);
+        strcpy(message_buffer, menu_drop_prefix);
         strcat(message_buffer, format_item_display_name(selected));
     }
     play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);

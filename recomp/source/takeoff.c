@@ -21,9 +21,6 @@ extern char far shared_message_buffer[];
 #define action_nothing_selected_message \
     QMAJIK_MENU_NOTHING_SELECTED_NEAR(menu_display_data)
 
-#define takeoff_prompt ((char near *)&menu_display_data + 5951)
-#define takeoff_hands_first ((char near *)&menu_display_data + 5966)
-#define takeoff_prefix ((char near *)&menu_display_data + 6004)
 
 /* T command: take a worn item off and put it in the pack. Items merely
    held in a hand are refused (P handles those); a kind-0x80 effect on the
@@ -47,7 +44,7 @@ int take_off_item(qmajik_actor far *actor)
 
     clear_screen_entries();
     draw_actor_inventory(actor, QMAJIK_ITEM_LOCATION_MASK);
-    selected = select_menu_list_record(takeoff_prompt, 1);
+    selected = select_menu_list_record(menu_takeoff_prompt, 1);
     if (menu_list_count == 0)
         goto failed;
     if (selected == 0) {
@@ -59,7 +56,7 @@ int take_off_item(qmajik_actor far *actor)
     if (actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] == selected ||
         (actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] == selected &&
          actor->equipment_slots[QMAJIK_SHIELD_ARM_SLOT] != selected)) {
-        write_message_line(takeoff_hands_first);
+        write_message_line(menu_takeoff_hands_first);
         goto failed;
     }
     goto selected_item;
@@ -119,7 +116,7 @@ selected_item:
     run_tag_items(selected, QMAJIK_TAG_ENTITY_ARRIVAL);
     insert_inventory_chain(actor, selected);
     play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
-    strcpy(message_buffer, takeoff_prefix);
+    strcpy(message_buffer, menu_takeoff_prefix);
     strcat(message_buffer, format_item_display_name(selected));
     write_message_line(message_buffer);
 
@@ -128,9 +125,9 @@ finished:
     return 1;
 }
 
-#undef takeoff_prefix
-#undef takeoff_hands_first
-#undef takeoff_prompt
+#undef menu_takeoff_prefix
+#undef menu_takeoff_hands_first
+#undef menu_takeoff_prompt
 #undef action_nothing_selected_message
 #undef action_blocked_message
 #undef menu_list_count

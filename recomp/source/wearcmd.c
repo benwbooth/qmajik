@@ -21,16 +21,8 @@ extern char far shared_message_buffer[];
 #define action_nothing_selected_message \
     QMAJIK_MENU_NOTHING_SELECTED_NEAR(menu_display_data)
 
-#define wear_no_pack ((char near *)&menu_display_data + 5795)
-#define wear_while_flying ((char near *)&menu_display_data + 5817)
-#define wear_nothing_to_fast ((char near *)&menu_display_data + 5850)
-#define wear_too_many_pins ((char near *)&menu_display_data + 5875)
-#define wear_remove_first ((char near *)&menu_display_data + 5898)
-#define wear_twitch ((char near *)&menu_display_data + 5474)
-#define wear_article ((char near *)&menu_display_data + 4750)
 #define wear_pack_suffix \
     (*(char far * near *)((unsigned char near *)&menu_display_data + 12))
-#define wear_prefix ((char near *)&menu_display_data + 5936)
 
 /* W command: wear an item from the pack or a hand. A pin (descriptor
    flag 0x4000) is appended to the fastened chain of a worn item picked
@@ -54,11 +46,11 @@ int wear_item(qmajik_actor far *actor)
         goto failed;
     }
     if (actor->inventory == 0) {
-        write_message_line(wear_no_pack);
+        write_message_line(menu_wear_no_pack);
         goto failed;
     }
     if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
-        write_message_line(wear_while_flying);
+        write_message_line(menu_wear_while_flying);
         goto failed;
     }
 
@@ -79,7 +71,7 @@ int wear_item(qmajik_actor far *actor)
         goto regular_item;
 
     if ((index = select_pin_anchor_slot(actor)) < 0) {
-        write_message_line(wear_nothing_to_fast);
+        write_message_line(menu_wear_nothing_to_fast);
         goto failed;
     }
     equipment_cursor += index;
@@ -87,7 +79,7 @@ int wear_item(qmajik_actor far *actor)
     for (index = 0; chain_cursor != 0; ++index)
         chain_cursor = chain_cursor->next;
     if (index > 7) {
-        write_message_line(wear_too_many_pins);
+        write_message_line(menu_wear_too_many_pins);
         goto failed;
     }
 
@@ -98,7 +90,7 @@ int wear_item(qmajik_actor far *actor)
         if (random_below(100) >
             total_actor_effect(actor, QMAJIK_TAG_DEXTERITY,
                                actor->stats->base_stats[QMAJIK_FUMBLE_BASE_STAT_INDEX]) * 6) {
-            write_message_line(wear_twitch);
+            write_message_line(menu_drop_twitch);
             place_current_linked_target(actor);
         }
         unlink_actor_node(actor, selected);
@@ -128,7 +120,7 @@ int wear_item(qmajik_actor far *actor)
 
 regular_item:
     if ((index = find_free_equipment_slot(actor, selected)) < 0) {
-        write_message_line(wear_remove_first);
+        write_message_line(menu_wear_remove_first);
         goto failed;
     }
     goto regular_item_selected;
@@ -142,7 +134,7 @@ regular_item_selected:
         if (random_below(100) >
             total_actor_effect(actor, QMAJIK_TAG_DEXTERITY,
                                actor->stats->base_stats[QMAJIK_FUMBLE_BASE_STAT_INDEX]) * 6) {
-            write_message_line(wear_twitch);
+            write_message_line(menu_drop_twitch);
             place_current_linked_target(actor);
         }
         unlink_actor_node(actor, selected);
@@ -173,7 +165,7 @@ finished:
 replace_secondary:
             if (insert_inventory_chain(
                     actor, actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT]) == 0) {
-                strcpy(message_buffer, wear_article);
+                strcpy(message_buffer, menu_pack_article);
                 strcat(message_buffer,
                             format_item_display_name(
                                 actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT]));
@@ -191,7 +183,7 @@ replace_secondary:
 
 equipped:
     play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
-    strcpy(message_buffer, wear_prefix);
+    strcpy(message_buffer, menu_wear_prefix);
     strcat(message_buffer, format_item_display_name(selected));
     write_message_line(message_buffer);
     walk_mutating_effects(selected, QMAJIK_TAG_ON_WEAR);
@@ -202,15 +194,15 @@ succeeded:
     return 1;
 }
 
-#undef wear_prefix
+#undef menu_wear_prefix
 #undef wear_pack_suffix
-#undef wear_article
-#undef wear_twitch
-#undef wear_remove_first
-#undef wear_too_many_pins
-#undef wear_nothing_to_fast
-#undef wear_while_flying
-#undef wear_no_pack
+#undef menu_pack_article
+#undef menu_drop_twitch
+#undef menu_wear_remove_first
+#undef menu_wear_too_many_pins
+#undef menu_wear_nothing_to_fast
+#undef menu_wear_while_flying
+#undef menu_wear_no_pack
 #undef action_nothing_selected_message
 #undef action_blocked_message
 #undef menu_list_count

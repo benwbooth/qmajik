@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "items.h"
 #include "gstate.h"
 /* Floor-item pickup command. Recovered from MAJIK.EXE. */
@@ -50,23 +51,6 @@ extern unsigned char far menu_display_data;
 #define object_selection_state (*(int far *)(&menu_display_data + 24))
 
 
-#define pickup_no_hands QMAJIK_COMMAND_TEXT(PICKUP_NO_HANDS_MESSAGE_OFFSET)
-#define pickup_flying QMAJIK_COMMAND_TEXT(PICKUP_FLYING_MESSAGE_OFFSET)
-#define pickup_levitated \
-    QMAJIK_COMMAND_TEXT(PICKUP_LEVITATED_MESSAGE_OFFSET)
-#define pickup_grope QMAJIK_COMMAND_TEXT(PICKUP_GROPE_MESSAGE_OFFSET)
-#define pickup_nothing_here \
-    QMAJIK_COMMAND_TEXT(PICKUP_NOTHING_HERE_MESSAGE_OFFSET)
-#define pickup_prompt QMAJIK_COMMAND_TEXT(PICKUP_PROMPT_OFFSET)
-#define pickup_nothing QMAJIK_COMMAND_TEXT(PICKUP_NOTHING_MESSAGE_OFFSET)
-#define pickup_too_big QMAJIK_COMMAND_TEXT(PICKUP_TOO_BIG_MESSAGE_OFFSET)
-#define pickup_out_of_container \
-    QMAJIK_COMMAND_TEXT(PICKUP_OUT_OF_CONTAINER_MESSAGE_OFFSET)
-#define pickup_article QMAJIK_COMMAND_TEXT(PICKUP_ARTICLE_OFFSET)
-#define pickup_two_hands QMAJIK_COMMAND_TEXT(PICKUP_TWO_HANDS_SUFFIX_OFFSET)
-#define pickup_pack_prefix QMAJIK_COMMAND_TEXT(PICKUP_PACK_PREFIX_OFFSET)
-#define pickup_pack_suffix QMAJIK_COMMAND_TEXT(PICKUP_PACK_SUFFIX_OFFSET)
-#define pickup_prefix QMAJIK_COMMAND_TEXT(PICKUP_PREFIX_OFFSET)
 
 /* The 'p' command: pick something up off the actor's own square.
    Wants hands, ground contact, and a 4-in-20 fumble roll when the
@@ -90,21 +74,21 @@ int pick_up_item(qmajik_actor far *actor)
     register int count;
 
     if (actor->equipment_slots == 0) {
-        write_message_line(pickup_no_hands);
+        write_message_line(cmd_pickup_no_hands);
         goto failed;
     }
     if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
-        write_message_line(pickup_flying);
+        write_message_line(cmd_pickup_flying);
         goto failed;
     }
     if ((actor->modes & QMAJIK_CREATURE_LEVITATED) != 0) {
-        write_message_line(pickup_levitated);
+        write_message_line(cmd_pickup_levitated);
         goto failed;
     }
     if (can_see_coordinate(actor, actor->row, actor->column) == 0 &&
         random_below(PICKUP_HIDDEN_SEARCH_ROLL_FACES) <
             PICKUP_HIDDEN_SEARCH_FAILURE_LIMIT) {
-        write_message_line(pickup_grope);
+        write_message_line(cmd_pickup_grope);
         goto succeeded;
     }
 
@@ -114,7 +98,7 @@ int pick_up_item(qmajik_actor far *actor)
     selected = special_object_lists[
         pickup_map[row][column].floor_list];
     if (selected == 0) {
-        write_message_line(pickup_nothing_here);
+        write_message_line(cmd_pickup_nothing_here);
         goto failed;
     }
     if (selected->next != 0 ||
@@ -159,16 +143,16 @@ scan_condition:
             goto scan_body;
 
         if (count != 1) {
-            selected = select_menu_list_record(pickup_prompt, 1);
+            selected = select_menu_list_record(cmd_pickup_prompt, 1);
             if (selected == 0) {
-                write_message_line(pickup_nothing);
+                write_message_line(cmd_pickup_nothing);
                 goto failed;
             }
         }
     }
 
     if (PICKUP_ITEM_BULK(selected) >= PICKUP_MAXIMUM_PORTABLE_BULK) {
-        write_message_line(pickup_too_big);
+        write_message_line(cmd_pickup_too_big);
 failed:
         return 0;
     }
@@ -180,7 +164,7 @@ failed:
     put_in_inventory = 0;
     message_buffer[0] = 0;
     if ((selected->flags & QMAJIK_ITEM_IN_PILE) != 0) {
-        write_message_line(pickup_out_of_container);
+        write_message_line(cmd_pickup_out_of_container);
         selected->flags &= QMAJIK_CLEAR_WORD_BIT_4_MASK;
     }
 
@@ -198,10 +182,10 @@ failed:
             goto put_in_right_hand;
         }
         put_in_inventory = 1;
-        strcpy(message_buffer, pickup_article);
+        strcpy(message_buffer, cmd_pickup_article);
         strcat(message_buffer,
                     format_item_display_name(selected));
-        strcat(message_buffer, pickup_two_hands);
+        strcat(message_buffer, cmd_pickup_two_hands);
         write_message_line(message_buffer);
         goto hands_done;
     }
@@ -225,14 +209,14 @@ hands_done:
         run_tag_items(selected, QMAJIK_TAG_ENTITY_ARRIVAL);
         if (insert_inventory_chain(actor, selected) != 0)
             goto succeeded;
-        strcpy(message_buffer, pickup_pack_prefix);
+        strcpy(message_buffer, cmd_pickup_pack_prefix);
         strcat(message_buffer, format_item_display_name(selected));
-        strcat(message_buffer, pickup_pack_suffix);
+        strcat(message_buffer, cmd_pickup_pack_suffix);
         write_message_line(message_buffer);
     } else {
         selected->row = actor->row;
         selected->column = actor->column;
-        strcpy(message_buffer, pickup_prefix);
+        strcpy(message_buffer, cmd_pickup_prefix);
         strcat(message_buffer, format_item_display_name(selected));
         write_message_line(message_buffer);
         run_tag_items(selected, QMAJIK_TAG_ENTITY_ARRIVAL);

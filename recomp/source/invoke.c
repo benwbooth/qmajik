@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 #include "invoke.h"
 /* Equipped-item invocation helper recovered from MAJIK.EXE. */
 
@@ -24,12 +25,6 @@ extern unsigned char master_variant_table_end;
          QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
 
 
-#define innate_confused ((char near *)&item_command_data + 1027)
-#define innate_none_available ((char near *)&item_command_data + 1051)
-#define innate_prompt ((char near *)&item_command_data + 1069)
-#define innate_none_selected ((char near *)&item_command_data + 1083)
-#define innate_not_enough_mana ((char near *)&item_command_data + 1099)
-#define innate_missing_handler ((char near *)&item_command_data + 1115)
 
 /* Invoke a carried item. A watched hero is scolded (modes bit 0x4), a
    confused one (kind-0x89 effect) refused. Every item in the sixteen
@@ -53,7 +48,7 @@ int invoke_equipped_abilities(qmajik_actor far *actor)
         return 0;
     }
     if (find_record_by_kind(actor->effects, QMAJIK_EFFECT_CONFUSION) != 0) {
-        write_message_line(innate_confused);
+        write_message_line(itcmd_invoke_confused);
         return 0;
     }
     if (actor->equipment_slots == 0)
@@ -71,12 +66,12 @@ int invoke_equipped_abilities(qmajik_actor far *actor)
         ++slot;
     }
     if (menu_list_count == 0) {
-        write_message_line(innate_none_available);
+        write_message_line(itcmd_innate_none_available);
         return 0;
     }
-    item = select_menu_list_record(innate_prompt, 1);
+    item = select_menu_list_record(itcmd_invoke_select_prompt, 1);
     if (item == 0) {
-        write_message_line(innate_none_selected);
+        write_message_line(itcmd_innate_none_selected);
         return 0;
     }
 
@@ -87,14 +82,14 @@ int invoke_equipped_abilities(qmajik_actor far *actor)
         if (actor->stats->mana <
             master_variants[index].definition_parameters[
                 QMAJIK_ACTION_MANA_COST_PARAMETER_INDEX]) {
-            write_message_line(innate_not_enough_mana);
+            write_message_line(itcmd_innate_not_enough_mana);
             goto done;
         }
         play_sound_effect(QMAJIK_SOUND_SWEEP_DOUBLE);
         if (effect->handler != 0)
             invoke_handlers[effect->handler](actor, effect);
         else
-            write_message_line(innate_missing_handler);
+            write_message_line(itcmd_innate_missing_handler);
         if ((actor->state_flags & QMAJIK_CREATURE_GONE) != 0)
             return 1;
         actor->stats->mana -=

@@ -9,14 +9,6 @@ extern char far shared_message_buffer[];
 #define read_menu_list_count (*(int near *)((unsigned char near *)&menu_display_data + 3780))
 #define read_blocked_message \
     (*(char far * near *)((unsigned char near *)&menu_display_data + 20))
-#define read_twitch ((char near *)&menu_display_data + 5474)
-#define read_no_hands ((char near *)&menu_display_data + 5518)
-#define read_blind ((char near *)&menu_display_data + 5647)
-#define read_too_dark ((char near *)&menu_display_data + 5662)
-#define read_flying ((char near *)&menu_display_data + 5688)
-#define read_prefix ((char near *)&menu_display_data + 5714)
-#define read_disintegrates ((char near *)&menu_display_data + 5727)
-#define read_nothing ((char near *)&menu_display_data + 5762)
 
 /* R command: read a scroll (items passing the readable category mask). Blocked
    near the shopkeeper, when blind, in the dark, without hands, or while
@@ -29,20 +21,20 @@ int read_scroll(qmajik_actor far *actor)
     if ((actor->modes & QMAJIK_CREATURE_SHOP_RESTRICTED) != 0) {
         write_message_line(read_blocked_message);
     } else if ((actor->modes & QMAJIK_CREATURE_CANNOT_SEE) != 0) {
-        write_message_line(read_blind);
+        write_message_line(menu_read_blind);
     } else if (noticing_roll(actor->row, actor->column) <
                100 - effective_seeing(actor)) {
-        write_message_line(read_too_dark);
+        write_message_line(menu_read_too_dark);
     } else if (actor->equipment_slots == 0) {
-        write_message_line(read_no_hands);
+        write_message_line(menu_read_no_hands);
     } else if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
-        write_message_line(read_flying);
+        write_message_line(menu_read_flying);
     } else {
         clear_screen_entries();
         item = notify_matching_items(actor, QMAJIK_CATEGORY_READABLE, 0);
         if (read_menu_list_count != 0) {
             if (item != 0) {
-                strcpy(message_buffer, read_prefix);
+                strcpy(message_buffer, menu_read_prefix);
                 strcat(message_buffer,
                             format_item_display_name(item));
                 write_message_line(message_buffer);
@@ -57,7 +49,7 @@ int read_scroll(qmajik_actor far *actor)
                             total_actor_effect(
                                 actor, QMAJIK_TAG_DEXTERITY,
                                 actor->stats->base_stats[QMAJIK_FUMBLE_BASE_STAT_INDEX]) * 7) {
-                            write_message_line(read_twitch);
+                            write_message_line(menu_drop_twitch);
                             place_current_linked_target(actor);
                         }
                         unlink_actor_node(actor, item);
@@ -74,11 +66,11 @@ int read_scroll(qmajik_actor far *actor)
                     item->column = actor->column;
                     run_tag_items(item, QMAJIK_TAG_ON_READ);
                 }
-                write_message_line(read_disintegrates);
+                write_message_line(menu_read_disintegrates);
                 actor->stored_moves += pace_after_effects(actor);
                 return 1;
             }
-            write_message_line(read_nothing);
+            write_message_line(menu_read_nothing);
         }
     }
     return 0;

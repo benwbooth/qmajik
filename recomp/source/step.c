@@ -40,15 +40,6 @@ extern unsigned char item_definition_data;
     (*(qmajik_item_kind far *)(&item_definition_data + STEP_DIGGING_TOOL_OFFSET))
 
 
-#define collapse_focus_message ((char near *)&menu_display_data + 5158)
-#define collapse_seen_message ((char near *)&menu_display_data + 5187)
-#define push_wall_focus_message ((char near *)&menu_display_data + 5216)
-#define push_wall_seen_message ((char near *)&menu_display_data + 5247)
-#define dangling_message ((char near *)&menu_display_data + 5277)
-#define interrupted_message ((char near *)&menu_display_data + 5327)
-#define dig_attempt_message ((char near *)&menu_display_data + 5357)
-#define dig_success_message ((char near *)&menu_display_data + 5392)
-#define dig_tired_message ((char near *)&menu_display_data + 5417)
 
 /* Try to move a creature one square. In order: overload collapse (load
    above the scaled strength-effect total plus its fixed allowance);
@@ -85,13 +76,13 @@ unsigned char direction;
                     STEP_OVERLOAD_EFFECT_MULTIPLIER +
                 STEP_OVERLOAD_ALLOWANCE) {
             if (object == step_hero) {
-                write_message_line(collapse_focus_message);
+                write_message_line(menu_collapse_focus_message);
             } else {
                 if (find_visible_actor(
                         step_hero->row,
                         step_hero->column,
                         object->row, object->column) != 0)
-                    write_message_line(collapse_seen_message);
+                    write_message_line(menu_collapse_seen_message);
             }
             goto charged_success;
         }
@@ -116,12 +107,12 @@ unsigned char direction;
                 if (terrain == QMAJIK_TERRAIN_WALLED ||
                     terrain == QMAJIK_TERRAIN_WALL) {
                     if (object == step_hero) {
-                        write_message_line(push_wall_focus_message);
+                        write_message_line(menu_push_wall_focus_message);
                     } else if (find_visible_actor(
                                    step_hero->row,
                                    step_hero->column,
                                    object->row, object->column) != 0) {
-                        write_message_line(push_wall_seen_message);
+                        write_message_line(menu_push_wall_seen_message);
                     }
                     break;
                 }
@@ -130,7 +121,7 @@ unsigned char direction;
 
         if (direction_or_speed == QMAJIK_DIRECTION_TABLE_ENTRIES) {
             if (object == step_hero) {
-                write_message_line(dangling_message);
+                write_message_line(menu_dangling_message);
                 goto charge_and_fail;
             }
             return 0;
@@ -170,7 +161,7 @@ unsigned char direction;
                 ((qmajik_actor far *)occupant_address)->row,
                 ((qmajik_actor far *)occupant_address)->column) == 0)
             return 0;
-        write_message_line(interrupted_message);
+        write_message_line(menu_interrupted_message);
         return 0;
     }
 
@@ -222,15 +213,15 @@ move_or_special:
 
     if (tool != 0) {
         play_sound_effect(QMAJIK_SOUND_HISS_HIGH_RANDOM);
-        write_message_line(dig_attempt_message);
+        write_message_line(menu_dig_attempt_message);
         if (random_below(QMAJIK_PERCENT_SCALE) <=
             total_actor_effect(
                 object, QMAJIK_TAG_STRENGTH,
                 object->stats->base_stats[0])) {
-            write_message_line(dig_success_message);
+            write_message_line(menu_dig_success_message);
             trigger_cell_transition(STEP_CELL_TRANSITION_MODE, row, column);
         } else {
-            write_message_line(dig_tired_message);
+            write_message_line(menu_dig_tired_message);
         }
     } else {
         show_wall_collision_message(object, STEP_CELL_TRANSITION_MODE);

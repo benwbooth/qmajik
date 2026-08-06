@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "items.h"
 #include "gstate.h"
 /* Thrown-item impact, damage, messaging, and breakage handling,
@@ -25,15 +26,6 @@ extern char far shared_message_buffer[];
 #define impact_message_buffer shared_message_buffer
 
 
-#define other_actor_impact_format \
-    QMAJIK_COMMAND_TEXT(OTHER_ACTOR_IMPACT_FORMAT_OFFSET)
-#define player_impact_format QMAJIK_COMMAND_TEXT(PLAYER_IMPACT_FORMAT_OFFSET)
-#define shattered_impact_message \
-    QMAJIK_COMMAND_TEXT(SHATTERED_IMPACT_MESSAGE_OFFSET)
-#define interrupted_impact_message \
-    QMAJIK_COMMAND_TEXT(INTERRUPTED_IMPACT_MESSAGE_OFFSET)
-#define waking_impact_format QMAJIK_COMMAND_TEXT(WAKING_IMPACT_FORMAT_OFFSET)
-#define waking_impact_suffix QMAJIK_COMMAND_TEXT(WAKING_IMPACT_SUFFIX_OFFSET)
 
 /* Land a flying item on the actor's square. The victim rounds on the
    thrower (and stops never-noticing); a visible hit is announced. The
@@ -67,13 +59,13 @@ int resolve_item_impact(qmajik_actor far *actor,
                                 actor->row, actor->column) != 0) {
         if (shared_game_state.hero != actor) {
             sprintf(impact_message_buffer,
-                                  other_actor_impact_format,
+                                  cmd_other_actor_impact_format,
                                   format_item_display_name(item));
             strcat(impact_message_buffer,
                                   describe_related_owner(actor));
         } else {
             sprintf(impact_message_buffer,
-                                  player_impact_format,
+                                  cmd_player_impact_format,
                                   format_item_display_name(item));
         }
         write_message_line(impact_message_buffer);
@@ -106,7 +98,7 @@ int resolve_item_impact(qmajik_actor far *actor,
         find_record_by_tag(item->effects, QMAJIK_TAG_ITEM_SHATTER) != 0) {
         if (can_see_coordinate(shared_game_state.hero,
                                        actor->row, actor->column) != 0)
-            write_message_line(shattered_impact_message);
+            write_message_line(cmd_shattered_impact_message);
         play_sound_effect(QMAJIK_SOUND_HISS_HIGH_RANDOM);
         any_effect_handles(item->effects, QMAJIK_TAG_ITEM_SHATTER, item);
         goto damage_item;
@@ -123,15 +115,15 @@ int resolve_item_impact(qmajik_actor far *actor,
         (actor->state_flags & QMAJIK_CREATURE_HUNTING) == 0) {
         if (shared_game_state.hero == actor) {
             if ((actor->state_flags & QMAJIK_CREATURE_CASTING) != 0) {
-                write_message_line(interrupted_impact_message);
+                write_message_line(cmd_interrupted_impact_message);
                 set_record_state(actor, QMAJIK_STATE_START_HUNTING);
             }
         } else if ((actor->state_flags & QMAJIK_CREATURE_ASLEEP) != 0) {
             sprintf(impact_message_buffer,
-                                  waking_impact_format,
+                                  cmd_waking_impact_format,
                                   describe_related_owner(actor));
             strcat(impact_message_buffer,
-                                  waking_impact_suffix);
+                                  cmd_waking_impact_suffix);
             write_message_line(impact_message_buffer);
             set_record_state(actor, QMAJIK_STATE_START_HUNTING);
         }

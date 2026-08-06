@@ -95,8 +95,6 @@ finished:
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
-#define missing_spawn_terrain_message ((char near *)&bestiary_data + 17381)
-
 /* Stock creatures of a kind: a negative request derives the count from
    strength/6 up to the fifty-creature cap and, when the hero is acting,
    picks a target square and fixes the hero's quarry on the creature

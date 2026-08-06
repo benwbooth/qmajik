@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "gstate.h"
 /* Open-a-closed-object action (locks want a held key or picklock)
    recovered from MAJIK.EXE. */
@@ -44,23 +45,6 @@ extern char far shared_message_buffer[];
 #define open_lock_message_buffer shared_message_buffer
 
 
-#define open_lock_missing_closed \
-    QMAJIK_COMMAND_TEXT(OPEN_LOCK_MISSING_CLOSED_MESSAGE_OFFSET)
-#define open_lock_concealed \
-    QMAJIK_COMMAND_TEXT(OPEN_LOCK_CONCEALED_MESSAGE_OFFSET)
-#define open_lock_locked QMAJIK_COMMAND_TEXT(OPEN_LOCK_LOCKED_MESSAGE_OFFSET)
-#define open_lock_key_used \
-    QMAJIK_COMMAND_TEXT(OPEN_LOCK_KEY_USED_MESSAGE_OFFSET)
-#define open_lock_pick_used \
-    QMAJIK_COMMAND_TEXT(OPEN_LOCK_PICK_USED_MESSAGE_OFFSET)
-#define open_lock_success \
-    QMAJIK_COMMAND_TEXT(OPEN_LOCK_SUCCESS_MESSAGE_OFFSET)
-#define open_lock_failure \
-    QMAJIK_COMMAND_TEXT(OPEN_LOCK_FAILURE_MESSAGE_OFFSET)
-#define open_lock_wrong_profession \
-    QMAJIK_COMMAND_TEXT(OPEN_LOCK_WRONG_PROFESSION_MESSAGE_OFFSET)
-#define open_lock_player_prefix \
-    QMAJIK_COMMAND_TEXT(OPEN_LOCK_PLAYER_PREFIX_OFFSET)
 
 /* Open an adjacent closed object. A concealed object only earns
    "operate what?". A lock wants the tool kind in either hand: variant
@@ -78,14 +62,14 @@ int open_locked_object(qmajik_actor far *actor, qmajik_item far *object)
     closed_record = find_record_by_kind(
         object->effects, QMAJIK_EFFECT_CLOSED_CONTAINER);
     if (closed_record == 0) {
-        write_message_line(open_lock_missing_closed);
+        write_message_line(cmd_open_lock_missing_closed);
         goto finish;
     }
 
     lock_or_companion = find_record_by_kind(
         object->effects, QMAJIK_EFFECT_CONCEALED_ITEM);
     if (lock_or_companion != 0) {
-        write_message_line(open_lock_concealed);
+        write_message_line(cmd_open_lock_concealed);
         goto finish;
     }
 
@@ -96,7 +80,7 @@ int open_locked_object(qmajik_actor far *actor, qmajik_item far *object)
     lock_or_companion = find_record_by_kind(
         object->effects, QMAJIK_EFFECT_LOCK);
     if (lock_or_companion != 0) {
-        write_message_line(open_lock_locked);
+        write_message_line(cmd_open_lock_locked);
 
         tool = actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT];
         if (tool != 0) {
@@ -115,7 +99,7 @@ int open_locked_object(qmajik_actor far *actor, qmajik_item far *object)
             }
         }
         if (tool != 0) {
-            write_message_line(open_lock_key_used);
+            write_message_line(cmd_open_lock_key_used);
             goto calculate;
         }
 
@@ -138,7 +122,7 @@ int open_locked_object(qmajik_actor far *actor, qmajik_item far *object)
         if (tool == 0)
             goto finish;
 
-        write_message_line(open_lock_pick_used);
+        write_message_line(cmd_open_lock_pick_used);
 
         if (actor->variant == LOCK_PICKER_THIEF ||
             actor->variant == LOCK_PICKER_MASTER_THIEF ||
@@ -150,14 +134,14 @@ calculate:
                     actor->stats->base_stats[QMAJIK_AGILITY_BASE_STAT_INDEX]) +
                     tool->level > random_below(QMAJIK_PERCENT_ROLL_FACES)) {
                 play_sound_effect(QMAJIK_SOUND_PULSES_RANDOM);
-                write_message_line(open_lock_success);
+                write_message_line(cmd_open_lock_success);
                 detach_and_free_object_run(object, lock_or_companion);
                 goto apply;
             }
             play_sound_effect(QMAJIK_SOUND_CRASH_LAYERED);
-            write_message_line(open_lock_failure);
+            write_message_line(cmd_open_lock_failure);
         } else {
-            write_message_line(open_lock_wrong_profession);
+            write_message_line(cmd_open_lock_wrong_profession);
         }
         goto finish;
     }
@@ -165,7 +149,7 @@ calculate:
 apply:
     if (shared_game_state.hero == actor) {
         strcpy(open_lock_message_buffer,
-                           open_lock_player_prefix);
+                           cmd_open_lock_player_prefix);
         strcat(open_lock_message_buffer,
                              format_item_display_name(object));
         write_message_line(open_lock_message_buffer);

@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "itcdata.h"
 #include "invoke.h"
 /* Item or innate-ability invocation command. Recovered from MAJIK.EXE. */
 
@@ -10,13 +11,6 @@ extern unsigned char far menu_display_data;
 #define menu_list_count \
     QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 
-#define invoke_confused ((char near *)&item_command_data + 1027)
-#define invoke_prompt ((char near *)&item_command_data + 1120)
-#define invoke_ability_suffix ((char near *)&item_command_data + 1158)
-#define invoke_nothing_available ((char near *)&item_command_data + 1176)
-#define invoke_select_prompt ((char near *)&item_command_data + 1069)
-#define invoke_nothing_selected ((char near *)&item_command_data + 1195)
-#define invoke_missing_handler ((char near *)&item_command_data + 1211)
 
 /* The I command: invoke an (i)tem or an intrinsic (a)bility. A watched
    hero is scolded (modes bit 0x4); ESC backs out; 'i' defers to
@@ -37,7 +31,7 @@ int invoke_item_or_ability(qmajik_actor far *actor)
     }
     key = 0;
     while (key != 'i' && key != 'a' && key != QMAJIK_KEY_ESCAPE) {
-        write_message_line(invoke_prompt);
+        write_message_line(itcmd_invoke_prompt);
         key = read_key_code();
     }
     if (key == QMAJIK_KEY_ESCAPE)
@@ -52,7 +46,7 @@ int invoke_item_or_ability(qmajik_actor far *actor)
     while (ability != 0) {
         invocation_result = ability->kind;
         if ((invocation_result & QMAJIK_MASTER_VARIANT_MARK) != 0)
-            add_text_list_entry(ability, invoke_ability_suffix);
+            add_text_list_entry(ability, itcmd_invoke_ability_suffix);
         /* Step past records marked skipped-in-scan (flag 0x1). */
         while ((ability->flags & QMAJIK_RECORD_RUN_CONTINUES) != 0)
             ability = ability->next;
@@ -60,19 +54,19 @@ int invoke_item_or_ability(qmajik_actor far *actor)
             ability = ability->next;
     }
     if (menu_list_count == 0) {
-        write_message_line(invoke_nothing_available);
+        write_message_line(itcmd_invoke_nothing_available);
         return 0;
     }
-    ability = select_ability_from_menu(invoke_select_prompt, 0);
+    ability = select_ability_from_menu(itcmd_invoke_select_prompt, 0);
     if (ability == 0) {
-        write_message_line(invoke_nothing_selected);
+        write_message_line(itcmd_invoke_nothing_selected);
         return 0;
     }
     play_sound_effect(QMAJIK_SOUND_SWEEP_DOUBLE);
     if (ability->handler != 0)
         invoke_handlers[ability->handler](actor, ability);
     else
-        write_message_line(invoke_missing_handler);
+        write_message_line(itcmd_invoke_missing_handler);
     actor->stored_moves +=
         pace_after_effects(actor) / QMAJIK_INVOCATION_PACE_DIVISOR +
         QMAJIK_INVOCATION_PACE_BASE;

@@ -10,9 +10,6 @@ typedef unsigned long ai_floor_item_address;
 enum ai_action_rule {
     AI_FILTER_RESULT_COUNT = 21,
     AI_FILTER_RESULTS_OFFSET = 13764,
-    AI_FIRST_MISSING_MESSAGE_OFFSET = 17369,
-    AI_SECOND_MISSING_MESSAGE_OFFSET = 17373,
-    AI_THIRD_MISSING_MESSAGE_OFFSET = 17377,
     AI_PICKUP_ROLL = 20,
     AI_PICKUP_LIMIT = 11,
     AI_PICKUP_APPEARANCE_LIMIT = 50,
@@ -60,10 +57,6 @@ extern unsigned char master_variant_table_end;
 #define ai_handlers \
     ((ai_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
-
-#define first_missing_action_message ((char near *)&bestiary_data + AI_FIRST_MISSING_MESSAGE_OFFSET)
-#define second_missing_action_message ((char near *)&bestiary_data + AI_SECOND_MISSING_MESSAGE_OFFSET)
-#define third_missing_action_message ((char near *)&bestiary_data + AI_THIRD_MISSING_MESSAGE_OFFSET)
 
 /* One monster turn.  A sleeping/banked creature (state flag 2) only
    regenerates.  A creature with equipment slots may pick up (11 in 20)

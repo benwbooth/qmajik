@@ -1,4 +1,5 @@
 #include "qapi.h"
+#include "cmddata.h"
 #include "actors.h"
 /* Actor jump command. Recovered from MAJIK.EXE. */
 
@@ -42,20 +43,6 @@ typedef int jump_power;
 typedef int actor_burden;
 
 
-#define jump_flying_message \
-    QMAJIK_COMMAND_TEXT(JUMP_FLYING_MESSAGE_OFFSET)
-#define jump_levitated_message \
-    QMAJIK_COMMAND_TEXT(JUMP_LEVITATED_MESSAGE_OFFSET)
-#define jump_whoosh_message \
-    QMAJIK_COMMAND_TEXT(JUMP_WHOOSH_MESSAGE_OFFSET)
-#define jump_tired_message \
-    QMAJIK_COMMAND_TEXT(JUMP_TIRED_MESSAGE_OFFSET)
-#define jump_heavy_message \
-    QMAJIK_COMMAND_TEXT(JUMP_HEAVY_MESSAGE_OFFSET)
-#define jump_short_message \
-    QMAJIK_COMMAND_TEXT(JUMP_SHORT_MESSAGE_OFFSET)
-#define jump_far_message \
-    QMAJIK_COMMAND_TEXT(JUMP_FAR_MESSAGE_OFFSET)
 
 /* The 'j' command: jump. A confused actor jumps in a random noncentral
    direction. Power is a third of the strength total, docked one or two
@@ -79,9 +66,9 @@ int jump_actor(qmajik_actor far *actor)
     register jump_power power;
 
     if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
-        write_message_line(jump_flying_message);
+        write_message_line(cmd_jump_flying_message);
     } else if ((actor->modes & QMAJIK_CREATURE_LEVITATED) != 0) {
-        write_message_line(jump_levitated_message);
+        write_message_line(cmd_jump_levitated_message);
     } else {
         if (find_record_by_kind(actor->effects,
                                 QMAJIK_EFFECT_CONFUSION) != 0) {
@@ -95,11 +82,11 @@ int jump_actor(qmajik_actor far *actor)
         if (direction != JUMP_CANCELLED_DIRECTION) {
             play_sound_effect(QMAJIK_SOUND_ALTERNATING_RISE);
             if (random_below(JUMP_SOUND_ROLL) < JUMP_SOUND_LIMIT)
-                write_message_line(jump_whoosh_message);
+                write_message_line(cmd_jump_whoosh_message);
             if (random_below(JUMP_TIRING_ROLL) < JUMP_TIRING_LIMIT) {
                 prepend_effect_record(actor, QMAJIK_EFFECT_TIRED, 0, -1,
                                       QMAJIK_TAG_STRENGTH, 0);
-                write_message_line(jump_tired_message);
+                write_message_line(cmd_jump_tired_message);
             }
 
             power = total_actor_effect(
@@ -139,7 +126,7 @@ int jump_actor(qmajik_actor far *actor)
 
             if (displacement > 0)
                 goto jump_ready;
-            write_message_line(jump_heavy_message);
+            write_message_line(cmd_jump_heavy_message);
         }
     }
 jump_cancelled:
@@ -167,9 +154,9 @@ jump_ready:
     refresh_actor_view_edges(actor);
     if (actor->row == destination_row &&
         actor->column == destination_column)
-        write_message_line(jump_short_message);
+        write_message_line(cmd_jump_short_message);
     else
-        write_message_line(jump_far_message);
+        write_message_line(cmd_jump_far_message);
     actor->stored_moves += pace_after_effects(actor);
     return 1;
 }

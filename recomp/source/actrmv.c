@@ -10,8 +10,6 @@ typedef qmajik_effect_record removal_record;
 #define actor_list \
     (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
 
-#define missing_owner_record ((char near *)&bestiary_data + 17365)
-
 /* Releases a creature without a death: remove_actor_from_cell (bound to
    release_name_slots in the umbrella unit) frees its name slots, then
    every living creature clearing quarry links at it is unlinked, and each
