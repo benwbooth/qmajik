@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1DE80"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -1082,11 +1084,1696 @@
       "public": "_master_variant_table"
     },
     {
-      "expected_fixups": [],
+      "expected_fixups": [
+        {
+          "executable_value_le": 1285890504,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 38
+        },
+        {
+          "executable_value_le": 1285890523,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 60
+        },
+        {
+          "executable_value_le": 1285890535,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 71
+        },
+        {
+          "executable_value_le": 1285890547,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 93
+        },
+        {
+          "executable_value_le": 1285890558,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 104
+        },
+        {
+          "executable_value_le": 1285890578,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 126
+        },
+        {
+          "executable_value_le": 1285888520,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 137
+        },
+        {
+          "executable_value_le": 1285890587,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 170
+        },
+        {
+          "executable_value_le": 1285890598,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 203
+        },
+        {
+          "executable_value_le": 1285890609,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 236
+        },
+        {
+          "executable_value_le": 1285890620,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 269
+        },
+        {
+          "executable_value_le": 1285890633,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 302
+        },
+        {
+          "executable_value_le": 1285890648,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 324
+        },
+        {
+          "executable_value_le": 1285890656,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 335
+        },
+        {
+          "executable_value_le": 1285890667,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 357
+        },
+        {
+          "executable_value_le": 1285890676,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 368
+        },
+        {
+          "executable_value_le": 1285890691,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 401
+        },
+        {
+          "executable_value_le": 1285890709,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 423
+        },
+        {
+          "executable_value_le": 1285890734,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 434
+        },
+        {
+          "executable_value_le": 1285890751,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 467
+        },
+        {
+          "executable_value_le": 1285890760,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 489
+        },
+        {
+          "executable_value_le": 1285890771,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 500
+        },
+        {
+          "executable_value_le": 1285890785,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 533
+        },
+        {
+          "executable_value_le": 1285890792,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 566
+        },
+        {
+          "executable_value_le": 1285890805,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 599
+        },
+        {
+          "executable_value_le": 1285890817,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 632
+        },
+        {
+          "executable_value_le": 1285890832,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 665
+        },
+        {
+          "executable_value_le": 1285890844,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 698
+        },
+        {
+          "executable_value_le": 1285890858,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 731
+        },
+        {
+          "executable_value_le": 1285890870,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 764
+        },
+        {
+          "executable_value_le": 1285890881,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 797
+        },
+        {
+          "executable_value_le": 1285890257,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 819
+        },
+        {
+          "executable_value_le": 1285890895,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 830
+        },
+        {
+          "executable_value_le": 1285890906,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 852
+        },
+        {
+          "executable_value_le": 1285890918,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 863
+        },
+        {
+          "executable_value_le": 1285890933,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 885
+        },
+        {
+          "executable_value_le": 1285890944,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 896
+        },
+        {
+          "executable_value_le": 1285890959,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 918
+        },
+        {
+          "executable_value_le": 1285890971,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 929
+        },
+        {
+          "executable_value_le": 1285890994,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 962
+        },
+        {
+          "executable_value_le": 1285891019,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 995
+        },
+        {
+          "executable_value_le": 1285891044,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1028
+        },
+        {
+          "executable_value_le": 1285891068,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1061
+        },
+        {
+          "executable_value_le": 1285891077,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1094
+        },
+        {
+          "executable_value_le": 1285891092,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1116
+        },
+        {
+          "executable_value_le": 1285891103,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1127
+        },
+        {
+          "executable_value_le": 1285891118,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1160
+        },
+        {
+          "executable_value_le": 1285891134,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1182
+        },
+        {
+          "executable_value_le": 1285891144,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1193
+        },
+        {
+          "executable_value_le": 1285891134,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1215
+        },
+        {
+          "executable_value_le": 1285891160,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1226
+        },
+        {
+          "executable_value_le": 1285891134,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1248
+        },
+        {
+          "executable_value_le": 1285891181,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1259
+        },
+        {
+          "executable_value_le": 1285891193,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1292
+        },
+        {
+          "executable_value_le": 1285891206,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1325
+        },
+        {
+          "executable_value_le": 1285891221,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1358
+        },
+        {
+          "executable_value_le": 1285891232,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1380
+        },
+        {
+          "executable_value_le": 1285891245,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1391
+        },
+        {
+          "executable_value_le": 1285891261,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1424
+        },
+        {
+          "executable_value_le": 1285891273,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1446
+        },
+        {
+          "executable_value_le": 1285891279,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1457
+        },
+        {
+          "executable_value_le": 1285891290,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1490
+        },
+        {
+          "executable_value_le": 1285891304,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1523
+        },
+        {
+          "executable_value_le": 1285891317,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 1556
+        },
+        {
+          "executable_value_le": 565380787,
+          "meaning": "linker-selected reference to _apply_blessing",
+          "mz_relocation": true,
+          "public_offset": 1588,
+          "target_name": "_apply_blessing"
+        },
+        {
+          "executable_value_le": 565381889,
+          "meaning": "linker-selected reference to _apply_actor_curse",
+          "mz_relocation": true,
+          "public_offset": 1592,
+          "target_name": "_apply_actor_curse"
+        },
+        {
+          "executable_value_le": 565382268,
+          "meaning": "linker-selected reference to _update_paralyzed_actor",
+          "mz_relocation": true,
+          "public_offset": 1596,
+          "target_name": "_update_paralyzed_actor"
+        },
+        {
+          "executable_value_le": 69014842,
+          "meaning": "linker-selected reference to _adjust_scrolling_view",
+          "mz_relocation": true,
+          "public_offset": 1600,
+          "target_name": "_adjust_scrolling_view"
+        },
+        {
+          "executable_value_le": 565383283,
+          "meaning": "linker-selected reference to _apply_definition_spell",
+          "mz_relocation": true,
+          "public_offset": 1604,
+          "target_name": "_apply_definition_spell"
+        },
+        {
+          "executable_value_le": 565385534,
+          "meaning": "linker-selected reference to _process_flinch",
+          "mz_relocation": true,
+          "public_offset": 1608,
+          "target_name": "_process_flinch"
+        },
+        {
+          "executable_value_le": 565385757,
+          "meaning": "linker-selected reference to _create_map_field",
+          "mz_relocation": true,
+          "public_offset": 1612,
+          "target_name": "_create_map_field"
+        },
+        {
+          "executable_value_le": 735448967,
+          "meaning": "linker-selected reference to _apply_range_gated_effect",
+          "mz_relocation": true,
+          "public_offset": 1616,
+          "target_name": "_apply_range_gated_effect"
+        },
+        {
+          "executable_value_le": 793847036,
+          "meaning": "linker-selected reference to _resolve_actor_cast",
+          "mz_relocation": true,
+          "public_offset": 1620,
+          "target_name": "_resolve_actor_cast"
+        },
+        {
+          "executable_value_le": 388052995,
+          "meaning": "linker-selected reference to _throw_actor_item",
+          "mz_relocation": true,
+          "public_offset": 1624,
+          "target_name": "_throw_actor_item"
+        },
+        {
+          "executable_value_le": 735447120,
+          "meaning": "linker-selected reference to _process_target_interaction",
+          "mz_relocation": true,
+          "public_offset": 1628,
+          "target_name": "_process_target_interaction"
+        },
+        {
+          "executable_value_le": 675545541,
+          "meaning": "linker-selected reference to _confused_wander_or_pursue_tick",
+          "mz_relocation": true,
+          "public_offset": 1632,
+          "target_name": "_confused_wander_or_pursue_tick"
+        },
+        {
+          "executable_value_le": 565391656,
+          "meaning": "linker-selected reference to _apply_fear",
+          "mz_relocation": true,
+          "public_offset": 1636,
+          "target_name": "_apply_fear"
+        },
+        {
+          "executable_value_le": 565389686,
+          "meaning": "linker-selected reference to _create_poison_effects",
+          "mz_relocation": true,
+          "public_offset": 1640,
+          "target_name": "_create_poison_effects"
+        },
+        {
+          "executable_value_le": 735452789,
+          "meaning": "linker-selected reference to _generate_map_field",
+          "mz_relocation": true,
+          "public_offset": 1644,
+          "target_name": "_generate_map_field"
+        },
+        {
+          "executable_value_le": 735453261,
+          "meaning": "linker-selected reference to _create_definition_field",
+          "mz_relocation": true,
+          "public_offset": 1648,
+          "target_name": "_create_definition_field"
+        },
+        {
+          "executable_value_le": 675554791,
+          "meaning": "linker-selected reference to _apply_pool_immersion",
+          "mz_relocation": true,
+          "public_offset": 1652,
+          "target_name": "_apply_pool_immersion"
+        },
+        {
+          "executable_value_le": 735446757,
+          "meaning": "linker-selected reference to _update_actor_smoke_damage",
+          "mz_relocation": true,
+          "public_offset": 1656,
+          "target_name": "_update_actor_smoke_damage"
+        },
+        {
+          "executable_value_le": 735447900,
+          "meaning": "linker-selected reference to _resolve_weapon_impact",
+          "mz_relocation": true,
+          "public_offset": 1660,
+          "target_name": "_resolve_weapon_impact"
+        },
+        {
+          "executable_value_le": 735448582,
+          "meaning": "linker-selected reference to _apply_noxious_gas",
+          "mz_relocation": true,
+          "public_offset": 1664,
+          "target_name": "_apply_noxious_gas"
+        },
+        {
+          "executable_value_le": 565380403,
+          "meaning": "linker-selected reference to _apply_scaled_effect_one",
+          "mz_relocation": true,
+          "public_offset": 1668,
+          "target_name": "_apply_scaled_effect_one"
+        },
+        {
+          "executable_value_le": 565387697,
+          "meaning": "linker-selected reference to _add_cell_light",
+          "mz_relocation": true,
+          "public_offset": 1672,
+          "target_name": "_add_cell_light"
+        },
+        {
+          "executable_value_le": 565387892,
+          "meaning": "linker-selected reference to _subtract_cell_light",
+          "mz_relocation": true,
+          "public_offset": 1676,
+          "target_name": "_subtract_cell_light"
+        },
+        {
+          "executable_value_le": 565380595,
+          "meaning": "linker-selected reference to _apply_scaled_effect_two",
+          "mz_relocation": true,
+          "public_offset": 1680,
+          "target_name": "_apply_scaled_effect_two"
+        },
+        {
+          "executable_value_le": 565387043,
+          "meaning": "linker-selected reference to _apply_light",
+          "mz_relocation": true,
+          "public_offset": 1684,
+          "target_name": "_apply_light"
+        },
+        {
+          "executable_value_le": 565392076,
+          "meaning": "linker-selected reference to _relocate_actor",
+          "mz_relocation": true,
+          "public_offset": 1688,
+          "target_name": "_relocate_actor"
+        },
+        {
+          "executable_value_le": 565392995,
+          "meaning": "linker-selected reference to _relocate_feature_distant",
+          "mz_relocation": true,
+          "public_offset": 1692,
+          "target_name": "_relocate_feature_distant"
+        },
+        {
+          "executable_value_le": 565391249,
+          "meaning": "linker-selected reference to _reduce_fear",
+          "mz_relocation": true,
+          "public_offset": 1696,
+          "target_name": "_reduce_fear"
+        },
+        {
+          "executable_value_le": 565390889,
+          "meaning": "linker-selected reference to _finish_item_poisoning",
+          "mz_relocation": true,
+          "public_offset": 1700,
+          "target_name": "_finish_item_poisoning"
+        },
+        {
+          "executable_value_le": 565388991,
+          "meaning": "linker-selected reference to _apply_actor_linked_effects",
+          "mz_relocation": true,
+          "public_offset": 1704,
+          "target_name": "_apply_actor_linked_effects"
+        },
+        {
+          "executable_value_le": 565391108,
+          "meaning": "linker-selected reference to _poison_item",
+          "mz_relocation": true,
+          "public_offset": 1708,
+          "target_name": "_poison_item"
+        },
+        {
+          "executable_value_le": 565389371,
+          "meaning": "linker-selected reference to _create_record_effect",
+          "mz_relocation": true,
+          "public_offset": 1712,
+          "target_name": "_create_record_effect"
+        },
+        {
+          "executable_value_le": 625737737,
+          "meaning": "linker-selected reference to _create_actor_touch_effect",
+          "mz_relocation": true,
+          "public_offset": 1716,
+          "target_name": "_create_actor_touch_effect"
+        },
+        {
+          "executable_value_le": 565393203,
+          "meaning": "linker-selected reference to _phase_actor_away",
+          "mz_relocation": true,
+          "public_offset": 1720,
+          "target_name": "_phase_actor_away"
+        },
+        {
+          "executable_value_le": 793837836,
+          "meaning": "linker-selected reference to _resolve_strike_damage",
+          "mz_relocation": true,
+          "public_offset": 1724,
+          "target_name": "_resolve_strike_damage"
+        },
+        {
+          "executable_value_le": 793839397,
+          "meaning": "linker-selected reference to _apply_definition_effect",
+          "mz_relocation": true,
+          "public_offset": 1728,
+          "target_name": "_apply_definition_effect"
+        },
+        {
+          "executable_value_le": 565384575,
+          "meaning": "linker-selected reference to _possibly_escape_charm",
+          "mz_relocation": true,
+          "public_offset": 1732,
+          "target_name": "_possibly_escape_charm"
+        },
+        {
+          "executable_value_le": 565390466,
+          "meaning": "linker-selected reference to _apply_poison_damage",
+          "mz_relocation": true,
+          "public_offset": 1736,
+          "target_name": "_apply_poison_damage"
+        },
+        {
+          "executable_value_le": 735452163,
+          "meaning": "linker-selected reference to _update_actor_revival",
+          "mz_relocation": true,
+          "public_offset": 1740,
+          "target_name": "_update_actor_revival"
+        },
+        {
+          "executable_value_le": 625738105,
+          "meaning": "linker-selected reference to _remove_item_curse",
+          "mz_relocation": true,
+          "public_offset": 1744,
+          "target_name": "_remove_item_curse"
+        },
+        {
+          "executable_value_le": 625738278,
+          "meaning": "linker-selected reference to _create_curse_effects",
+          "mz_relocation": true,
+          "public_offset": 1748,
+          "target_name": "_create_curse_effects"
+        },
+        {
+          "executable_value_le": 735450632,
+          "meaning": "linker-selected reference to _apply_actor_impact",
+          "mz_relocation": true,
+          "public_offset": 1752,
+          "target_name": "_apply_actor_impact"
+        },
+        {
+          "executable_value_le": 735451615,
+          "meaning": "linker-selected reference to _process_collision_effect",
+          "mz_relocation": true,
+          "public_offset": 1756,
+          "target_name": "_process_collision_effect"
+        },
+        {
+          "executable_value_le": 735445957,
+          "meaning": "linker-selected reference to _halve_target_record",
+          "mz_relocation": true,
+          "public_offset": 1760,
+          "target_name": "_halve_target_record"
+        },
+        {
+          "executable_value_le": 735446418,
+          "meaning": "linker-selected reference to _apply_actor_resource_drain",
+          "mz_relocation": true,
+          "public_offset": 1764,
+          "target_name": "_apply_actor_resource_drain"
+        },
+        {
+          "executable_value_le": 735449225,
+          "meaning": "linker-selected reference to _attach_scheduled_item_effect",
+          "mz_relocation": true,
+          "public_offset": 1768,
+          "target_name": "_attach_scheduled_item_effect"
+        },
+        {
+          "executable_value_le": 735449333,
+          "meaning": "linker-selected reference to _apply_guarded_effect",
+          "mz_relocation": true,
+          "public_offset": 1772,
+          "target_name": "_apply_guarded_effect"
+        },
+        {
+          "executable_value_le": 735455965,
+          "meaning": "linker-selected reference to _update_map_display_cell",
+          "mz_relocation": true,
+          "public_offset": 1776,
+          "target_name": "_update_map_display_cell"
+        },
+        {
+          "executable_value_le": 735455555,
+          "meaning": "linker-selected reference to _refresh_empty_mapchar",
+          "mz_relocation": true,
+          "public_offset": 1780,
+          "target_name": "_refresh_empty_mapchar"
+        },
+        {
+          "executable_value_le": 735456292,
+          "meaning": "linker-selected reference to _refresh_object_cell",
+          "mz_relocation": true,
+          "public_offset": 1784,
+          "target_name": "_refresh_object_cell"
+        },
+        {
+          "executable_value_le": 675546884,
+          "meaning": "linker-selected reference to _choose_retreat_direction",
+          "mz_relocation": true,
+          "public_offset": 1788,
+          "target_name": "_choose_retreat_direction"
+        },
+        {
+          "executable_value_le": 625738598,
+          "meaning": "linker-selected reference to _tame_monster",
+          "mz_relocation": true,
+          "public_offset": 1792,
+          "target_name": "_tame_monster"
+        },
+        {
+          "executable_value_le": 465308789,
+          "meaning": "linker-selected reference to _feed_actor",
+          "mz_relocation": true,
+          "public_offset": 1796,
+          "target_name": "_feed_actor"
+        },
+        {
+          "executable_value_le": 793841854,
+          "meaning": "linker-selected reference to _reveal_hidden_hazard",
+          "mz_relocation": true,
+          "public_offset": 1800,
+          "target_name": "_reveal_hidden_hazard"
+        },
+        {
+          "executable_value_le": 625743635,
+          "meaning": "linker-selected reference to _select_mode_six_and_show_text",
+          "mz_relocation": true,
+          "public_offset": 1804,
+          "target_name": "_select_mode_six_and_show_text"
+        },
+        {
+          "executable_value_le": 793842265,
+          "meaning": "linker-selected reference to _clear_map_hazard",
+          "mz_relocation": true,
+          "public_offset": 1808,
+          "target_name": "_clear_map_hazard"
+        },
+        {
+          "executable_value_le": 565389960,
+          "meaning": "linker-selected reference to _apply_poison",
+          "mz_relocation": true,
+          "public_offset": 1812,
+          "target_name": "_apply_poison"
+        },
+        {
+          "executable_value_le": 793842748,
+          "meaning": "linker-selected reference to _split_source_records",
+          "mz_relocation": true,
+          "public_offset": 1816,
+          "target_name": "_split_source_records"
+        },
+        {
+          "executable_value_le": 793842748,
+          "meaning": "linker-selected reference to _split_source_records",
+          "mz_relocation": true,
+          "public_offset": 1820,
+          "target_name": "_split_source_records"
+        },
+        {
+          "executable_value_le": 793842748,
+          "meaning": "linker-selected reference to _split_source_records",
+          "mz_relocation": true,
+          "public_offset": 1824,
+          "target_name": "_split_source_records"
+        },
+        {
+          "executable_value_le": 675546817,
+          "meaning": "linker-selected reference to _choose_random_action",
+          "mz_relocation": true,
+          "public_offset": 1828,
+          "target_name": "_choose_random_action"
+        },
+        {
+          "executable_value_le": 625743672,
+          "meaning": "linker-selected reference to _teleport_actor",
+          "mz_relocation": true,
+          "public_offset": 1832,
+          "target_name": "_teleport_actor"
+        },
+        {
+          "executable_value_le": 625744239,
+          "meaning": "linker-selected reference to _change_focus_glyph_b",
+          "mz_relocation": true,
+          "public_offset": 1836,
+          "target_name": "_change_focus_glyph_b"
+        },
+        {
+          "executable_value_le": 625744610,
+          "meaning": "linker-selected reference to _change_focus_glyph_v",
+          "mz_relocation": true,
+          "public_offset": 1840,
+          "target_name": "_change_focus_glyph_v"
+        },
+        {
+          "executable_value_le": 625744981,
+          "meaning": "linker-selected reference to _change_focus_glyph_a",
+          "mz_relocation": true,
+          "public_offset": 1844,
+          "target_name": "_change_focus_glyph_a"
+        },
+        {
+          "executable_value_le": 565384985,
+          "meaning": "linker-selected reference to _regenerate_focus_actor",
+          "mz_relocation": true,
+          "public_offset": 1848,
+          "target_name": "_regenerate_focus_actor"
+        },
+        {
+          "executable_value_le": 625745352,
+          "meaning": "linker-selected reference to _drain_experience_level",
+          "mz_relocation": true,
+          "public_offset": 1852,
+          "target_name": "_drain_experience_level"
+        },
+        {
+          "executable_value_le": 735457850,
+          "meaning": "linker-selected reference to _apply_age_displacement",
+          "mz_relocation": true,
+          "public_offset": 1856,
+          "target_name": "_apply_age_displacement"
+        },
+        {
+          "executable_value_le": 625746503,
+          "meaning": "linker-selected reference to _summon_monster_by_name",
+          "mz_relocation": true,
+          "public_offset": 1860,
+          "target_name": "_summon_monster_by_name"
+        },
+        {
+          "executable_value_le": 625747025,
+          "meaning": "linker-selected reference to _spawn_timed_context_effect",
+          "mz_relocation": true,
+          "public_offset": 1864,
+          "target_name": "_spawn_timed_context_effect"
+        },
+        {
+          "executable_value_le": 735458567,
+          "meaning": "linker-selected reference to _move_selected_object",
+          "mz_relocation": true,
+          "public_offset": 1868,
+          "target_name": "_move_selected_object"
+        },
+        {
+          "executable_value_le": 625746729,
+          "meaning": "linker-selected reference to _drain_aura_bearer",
+          "mz_relocation": true,
+          "public_offset": 1872,
+          "target_name": "_drain_aura_bearer"
+        },
+        {
+          "executable_value_le": 793843176,
+          "meaning": "linker-selected reference to _identify_item_by_level",
+          "mz_relocation": true,
+          "public_offset": 1876,
+          "target_name": "_identify_item_by_level"
+        },
+        {
+          "executable_value_le": 793843297,
+          "meaning": "linker-selected reference to _dispatch_acting_item_failure",
+          "mz_relocation": true,
+          "public_offset": 1880,
+          "target_name": "_dispatch_acting_item_failure"
+        },
+        {
+          "executable_value_le": 793843608,
+          "meaning": "linker-selected reference to _apply_pit_trap",
+          "mz_relocation": true,
+          "public_offset": 1884,
+          "target_name": "_apply_pit_trap"
+        },
+        {
+          "executable_value_le": 675547407,
+          "meaning": "linker-selected reference to _shopkeeper_track_customer",
+          "mz_relocation": true,
+          "public_offset": 1888,
+          "target_name": "_shopkeeper_track_customer"
+        },
+        {
+          "executable_value_le": 625747505,
+          "meaning": "linker-selected reference to _apply_conditional_damage",
+          "mz_relocation": true,
+          "public_offset": 1892,
+          "target_name": "_apply_conditional_damage"
+        },
+        {
+          "executable_value_le": 625747749,
+          "meaning": "linker-selected reference to _clear_blindness_status",
+          "mz_relocation": true,
+          "public_offset": 1896,
+          "target_name": "_clear_blindness_status"
+        },
+        {
+          "executable_value_le": 675545672,
+          "meaning": "linker-selected reference to _update_actor_jump",
+          "mz_relocation": true,
+          "public_offset": 1900,
+          "target_name": "_update_actor_jump"
+        },
+        {
+          "executable_value_le": 565384712,
+          "meaning": "linker-selected reference to _object_confusion_effect_tick",
+          "mz_relocation": true,
+          "public_offset": 1904,
+          "target_name": "_object_confusion_effect_tick"
+        },
+        {
+          "executable_value_le": 565384888,
+          "meaning": "linker-selected reference to _remove_spirit",
+          "mz_relocation": true,
+          "public_offset": 1908,
+          "target_name": "_remove_spirit"
+        },
+        {
+          "executable_value_le": 986189353,
+          "meaning": "linker-selected reference to _update_deity_prayer",
+          "mz_relocation": true,
+          "public_offset": 1912,
+          "target_name": "_update_deity_prayer"
+        },
+        {
+          "executable_value_le": 793845412,
+          "meaning": "linker-selected reference to _craft_item_attachment",
+          "mz_relocation": true,
+          "public_offset": 1916,
+          "target_name": "_craft_item_attachment"
+        },
+        {
+          "executable_value_le": 675555749,
+          "meaning": "linker-selected reference to _resolve_actor_theft",
+          "mz_relocation": true,
+          "public_offset": 1920,
+          "target_name": "_resolve_actor_theft"
+        },
+        {
+          "executable_value_le": 675556409,
+          "meaning": "linker-selected reference to _wake_on_noise",
+          "mz_relocation": true,
+          "public_offset": 1924,
+          "target_name": "_wake_on_noise"
+        },
+        {
+          "executable_value_le": 793848200,
+          "meaning": "linker-selected reference to _apply_actor_boost",
+          "mz_relocation": true,
+          "public_offset": 1928,
+          "target_name": "_apply_actor_boost"
+        },
+        {
+          "executable_value_le": 256388527,
+          "meaning": "linker-selected reference to _apply_random_focus_action",
+          "mz_relocation": true,
+          "public_offset": 1932,
+          "target_name": "_apply_random_focus_action"
+        },
+        {
+          "executable_value_le": 256388772,
+          "meaning": "linker-selected reference to _apply_source_focus_action",
+          "mz_relocation": true,
+          "public_offset": 1936,
+          "target_name": "_apply_source_focus_action"
+        },
+        {
+          "executable_value_le": 565386790,
+          "meaning": "linker-selected reference to _create_sensitivity",
+          "mz_relocation": true,
+          "public_offset": 1940,
+          "target_name": "_create_sensitivity"
+        },
+        {
+          "executable_value_le": 565386468,
+          "meaning": "linker-selected reference to _apply_rank_gated_focus_link",
+          "mz_relocation": true,
+          "public_offset": 1944,
+          "target_name": "_apply_rank_gated_focus_link"
+        },
+        {
+          "executable_value_le": 565388602,
+          "meaning": "linker-selected reference to _apply_protection",
+          "mz_relocation": true,
+          "public_offset": 1948,
+          "target_name": "_apply_protection"
+        },
+        {
+          "executable_value_le": 793848543,
+          "meaning": "linker-selected reference to _trigger_cell_transition",
+          "mz_relocation": true,
+          "public_offset": 1952,
+          "target_name": "_trigger_cell_transition"
+        },
+        {
+          "executable_value_le": 565384396,
+          "meaning": "linker-selected reference to _apply_fleeing_if_vulnerable",
+          "mz_relocation": true,
+          "public_offset": 1956,
+          "target_name": "_apply_fleeing_if_vulnerable"
+        },
+        {
+          "executable_value_le": 565390204,
+          "meaning": "linker-selected reference to _cure_poison",
+          "mz_relocation": true,
+          "public_offset": 1960,
+          "target_name": "_cure_poison"
+        },
+        {
+          "executable_value_le": 565380113,
+          "meaning": "linker-selected reference to _apply_healing_or_pain",
+          "mz_relocation": true,
+          "public_offset": 1964,
+          "target_name": "_apply_healing_or_pain"
+        },
+        {
+          "executable_value_le": 735457120,
+          "meaning": "linker-selected reference to _refresh_object_glyph",
+          "mz_relocation": true,
+          "public_offset": 1968,
+          "target_name": "_refresh_object_glyph"
+        },
+        {
+          "executable_value_le": 793849011,
+          "meaning": "linker-selected reference to _add_scaled_charge",
+          "mz_relocation": true,
+          "public_offset": 1972,
+          "target_name": "_add_scaled_charge"
+        },
+        {
+          "executable_value_le": 793849157,
+          "meaning": "linker-selected reference to _process_charged_wand",
+          "mz_relocation": true,
+          "public_offset": 1976,
+          "target_name": "_process_charged_wand"
+        },
+        {
+          "executable_value_le": 793844986,
+          "meaning": "linker-selected reference to _create_item_in_empty_cell",
+          "mz_relocation": true,
+          "public_offset": 1980,
+          "target_name": "_create_item_in_empty_cell"
+        },
+        {
+          "executable_value_le": 625739139,
+          "meaning": "linker-selected reference to _apply_effect_if_type_matches",
+          "mz_relocation": true,
+          "public_offset": 1984,
+          "target_name": "_apply_effect_if_type_matches"
+        },
+        {
+          "executable_value_le": 625747885,
+          "meaning": "linker-selected reference to _mix_carried_potions",
+          "mz_relocation": true,
+          "public_offset": 1988,
+          "target_name": "_mix_carried_potions"
+        },
+        {
+          "executable_value_le": 793852009,
+          "meaning": "linker-selected reference to _consume_eligible_effect",
+          "mz_relocation": true,
+          "public_offset": 1992,
+          "target_name": "_consume_eligible_effect"
+        },
+        {
+          "executable_value_le": 735445321,
+          "meaning": "linker-selected reference to _apply_visible_impact",
+          "mz_relocation": true,
+          "public_offset": 1996,
+          "target_name": "_apply_visible_impact"
+        },
+        {
+          "executable_value_le": 735446104,
+          "meaning": "linker-selected reference to _apply_probabilistic_actor_damage",
+          "mz_relocation": true,
+          "public_offset": 2000,
+          "target_name": "_apply_probabilistic_actor_damage"
+        },
+        {
+          "executable_value_le": 501744228,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2004
+        },
+        {
+          "executable_value_le": 501755502,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2008
+        },
+        {
+          "executable_value_le": 501756271,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2012
+        },
+        {
+          "executable_value_le": 501757406,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2016
+        },
+        {
+          "executable_value_le": 501757612,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2020
+        },
+        {
+          "executable_value_le": 501751096,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2024
+        },
+        {
+          "executable_value_le": 501751756,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2028
+        },
+        {
+          "executable_value_le": 501750962,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2032
+        },
+        {
+          "executable_value_le": 501752305,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2036
+        },
+        {
+          "executable_value_le": 501752979,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2040
+        },
+        {
+          "executable_value_le": 501757531,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2044
+        },
+        {
+          "executable_value_le": 501757486,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2048
+        },
+        {
+          "executable_value_le": 501746545,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2052
+        },
+        {
+          "executable_value_le": 465309671,
+          "meaning": "linker-selected reference to _hunger_progression_turn",
+          "mz_relocation": true,
+          "public_offset": 2056,
+          "target_name": "_hunger_progression_turn"
+        },
+        {
+          "executable_value_le": 947132851,
+          "meaning": "linker-selected reference to _draw_six_line_panel",
+          "mz_relocation": true,
+          "public_offset": 2060,
+          "target_name": "_draw_six_line_panel"
+        },
+        {
+          "executable_value_le": 122553575,
+          "meaning": "linker-selected reference to _show_wall_collision_message",
+          "mz_relocation": true,
+          "public_offset": 2064,
+          "target_name": "_show_wall_collision_message"
+        },
+        {
+          "executable_value_le": 122553613,
+          "meaning": "linker-selected reference to _show_closed_door_message",
+          "mz_relocation": true,
+          "public_offset": 2068,
+          "target_name": "_show_closed_door_message"
+        },
+        {
+          "executable_value_le": 218169782,
+          "meaning": "linker-selected reference to _inspect_current_cell",
+          "mz_relocation": true,
+          "public_offset": 2072,
+          "target_name": "_inspect_current_cell"
+        },
+        {
+          "executable_value_le": 793840855,
+          "meaning": "linker-selected reference to _apply_actor_effect",
+          "mz_relocation": true,
+          "public_offset": 2076,
+          "target_name": "_apply_actor_effect"
+        },
+        {
+          "executable_value_le": 122553651,
+          "meaning": "linker-selected reference to _show_triggered_trap_message",
+          "mz_relocation": true,
+          "public_offset": 2080,
+          "target_name": "_show_triggered_trap_message"
+        },
+        {
+          "executable_value_le": 122553679,
+          "meaning": "linker-selected reference to _show_cursed_item_message",
+          "mz_relocation": true,
+          "public_offset": 2084,
+          "target_name": "_show_cursed_item_message"
+        },
+        {
+          "executable_value_le": 565392951,
+          "meaning": "linker-selected reference to _dispatch_acting_item_success",
+          "mz_relocation": true,
+          "public_offset": 2088,
+          "target_name": "_dispatch_acting_item_success"
+        },
+        {
+          "executable_value_le": 625746981,
+          "meaning": "linker-selected reference to _apply_current_action_pair",
+          "mz_relocation": true,
+          "public_offset": 2092,
+          "target_name": "_apply_current_action_pair"
+        },
+        {
+          "executable_value_le": 565389421,
+          "meaning": "linker-selected reference to _drain_positioned_actor",
+          "mz_relocation": true,
+          "public_offset": 2096,
+          "target_name": "_drain_positioned_actor"
+        },
+        {
+          "executable_value_le": 565386989,
+          "meaning": "linker-selected reference to _apply_two_operations",
+          "mz_relocation": true,
+          "public_offset": 2100,
+          "target_name": "_apply_two_operations"
+        },
+        {
+          "executable_value_le": 793844516,
+          "meaning": "linker-selected reference to _apply_web_to_actor",
+          "mz_relocation": true,
+          "public_offset": 2104,
+          "target_name": "_apply_web_to_actor"
+        },
+        {
+          "executable_value_le": 565379412,
+          "meaning": "linker-selected reference to _record_value_plus",
+          "mz_relocation": true,
+          "public_offset": 2108,
+          "target_name": "_record_value_plus"
+        },
+        {
+          "executable_value_le": 625738554,
+          "meaning": "linker-selected reference to _dispatch_acting_item_success_alt",
+          "mz_relocation": true,
+          "public_offset": 2112,
+          "target_name": "_dispatch_acting_item_success_alt"
+        },
+        {
+          "executable_value_le": 388040548,
+          "meaning": "linker-selected reference to _apply_entity_pending_command",
+          "mz_relocation": true,
+          "public_offset": 2116,
+          "target_name": "_apply_entity_pending_command"
+        },
+        {
+          "executable_value_le": 465309441,
+          "meaning": "linker-selected reference to _clear_food_abuse",
+          "mz_relocation": true,
+          "public_offset": 2120,
+          "target_name": "_clear_food_abuse"
+        },
+        {
+          "executable_value_le": 501748265,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2124
+        },
+        {
+          "executable_value_le": 501757656,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2128
+        },
+        {
+          "executable_value_le": 501749043,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2132
+        },
+        {
+          "executable_value_le": 501758985,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2136
+        },
+        {
+          "executable_value_le": 565383154,
+          "meaning": "linker-selected reference to _report_lingering_status",
+          "mz_relocation": true,
+          "public_offset": 2140,
+          "target_name": "_report_lingering_status"
+        },
+        {
+          "executable_value_le": 565383715,
+          "meaning": "linker-selected reference to _update_actor_fleeing",
+          "mz_relocation": true,
+          "public_offset": 2144,
+          "target_name": "_update_actor_fleeing"
+        },
+        {
+          "executable_value_le": 565381155,
+          "meaning": "linker-selected reference to _apply_random_intoxication",
+          "mz_relocation": true,
+          "public_offset": 2148,
+          "target_name": "_apply_random_intoxication"
+        },
+        {
+          "executable_value_le": 69020194,
+          "meaning": "linker-selected reference to _detach_and_free_effect",
+          "mz_relocation": true,
+          "public_offset": 2152,
+          "target_name": "_detach_and_free_effect"
+        },
+        {
+          "executable_value_le": 565385476,
+          "meaning": "linker-selected reference to _decay_record",
+          "mz_relocation": true,
+          "public_offset": 2156,
+          "target_name": "_decay_record"
+        },
+        {
+          "executable_value_le": 565388442,
+          "meaning": "linker-selected reference to _add_high_level_value",
+          "mz_relocation": true,
+          "public_offset": 2160,
+          "target_name": "_add_high_level_value"
+        },
+        {
+          "executable_value_le": 565388522,
+          "meaning": "linker-selected reference to _add_low_level_value",
+          "mz_relocation": true,
+          "public_offset": 2164,
+          "target_name": "_add_low_level_value"
+        },
+        {
+          "executable_value_le": 565387443,
+          "meaning": "linker-selected reference to _report_visible_effect",
+          "mz_relocation": true,
+          "public_offset": 2168,
+          "target_name": "_report_visible_effect"
+        },
+        {
+          "executable_value_le": 625739300,
+          "meaning": "linker-selected reference to _release_bound_actor",
+          "mz_relocation": true,
+          "public_offset": 2172,
+          "target_name": "_release_bound_actor"
+        },
+        {
+          "executable_value_le": 625739605,
+          "meaning": "linker-selected reference to _tamed_follower_turn",
+          "mz_relocation": true,
+          "public_offset": 2176,
+          "target_name": "_tamed_follower_turn"
+        },
+        {
+          "executable_value_le": 625740582,
+          "meaning": "linker-selected reference to _npc_seek_wander_tick",
+          "mz_relocation": true,
+          "public_offset": 2180,
+          "target_name": "_npc_seek_wander_tick"
+        },
+        {
+          "executable_value_le": 793854547,
+          "meaning": "linker-selected reference to _clear_other_flags",
+          "mz_relocation": true,
+          "public_offset": 2184,
+          "target_name": "_clear_other_flags"
+        },
+        {
+          "executable_value_le": 735449625,
+          "meaning": "linker-selected reference to _decay_position_record",
+          "mz_relocation": true,
+          "public_offset": 2188,
+          "target_name": "_decay_position_record"
+        },
+        {
+          "executable_value_le": 735449841,
+          "meaning": "linker-selected reference to _update_decaying_record",
+          "mz_relocation": true,
+          "public_offset": 2192,
+          "target_name": "_update_decaying_record"
+        },
+        {
+          "executable_value_le": 793843561,
+          "meaning": "linker-selected reference to _accumulate_record_value",
+          "mz_relocation": true,
+          "public_offset": 2196,
+          "target_name": "_accumulate_record_value"
+        },
+        {
+          "executable_value_le": 793844445,
+          "meaning": "linker-selected reference to _update_active_record_value",
+          "mz_relocation": true,
+          "public_offset": 2200,
+          "target_name": "_update_active_record_value"
+        },
+        {
+          "executable_value_le": 986185946,
+          "meaning": "linker-selected reference to _deity_favor_tick",
+          "mz_relocation": true,
+          "public_offset": 2204,
+          "target_name": "_deity_favor_tick"
+        },
+        {
+          "executable_value_le": 565388100,
+          "meaning": "linker-selected reference to _apply_cell_silence",
+          "mz_relocation": true,
+          "public_offset": 2208,
+          "target_name": "_apply_cell_silence"
+        },
+        {
+          "executable_value_le": 625749174,
+          "meaning": "linker-selected reference to _teleport_group_action",
+          "mz_relocation": true,
+          "public_offset": 2212,
+          "target_name": "_teleport_group_action"
+        },
+        {
+          "executable_value_le": 947132851,
+          "meaning": "linker-selected reference to _draw_six_line_panel",
+          "mz_relocation": true,
+          "public_offset": 2216,
+          "target_name": "_draw_six_line_panel"
+        },
+        {
+          "executable_value_le": 947132851,
+          "meaning": "linker-selected reference to _draw_six_line_panel",
+          "mz_relocation": true,
+          "public_offset": 2220,
+          "target_name": "_draw_six_line_panel"
+        },
+        {
+          "executable_value_le": 625738485,
+          "meaning": "linker-selected reference to _show_if_selected_record",
+          "mz_relocation": true,
+          "public_offset": 2224,
+          "target_name": "_show_if_selected_record"
+        },
+        {
+          "executable_value_le": 947128401,
+          "meaning": "linker-selected reference to _show_rumor_event",
+          "mz_relocation": true,
+          "public_offset": 2228,
+          "target_name": "_show_rumor_event"
+        },
+        {
+          "executable_value_le": 793853181,
+          "meaning": "linker-selected reference to _apply_potion_to_held_item",
+          "mz_relocation": true,
+          "public_offset": 2232,
+          "target_name": "_apply_potion_to_held_item"
+        },
+        {
+          "executable_value_le": 793852122,
+          "meaning": "linker-selected reference to _transfer_selected_item",
+          "mz_relocation": true,
+          "public_offset": 2236,
+          "target_name": "_transfer_selected_item"
+        },
+        {
+          "executable_value_le": 565389818,
+          "meaning": "linker-selected reference to _apply_action_at_position",
+          "mz_relocation": true,
+          "public_offset": 2240,
+          "target_name": "_apply_action_at_position"
+        },
+        {
+          "executable_value_le": 465311459,
+          "meaning": "linker-selected reference to _update_actor_wandering",
+          "mz_relocation": true,
+          "public_offset": 2244,
+          "target_name": "_update_actor_wandering"
+        },
+        {
+          "executable_value_le": 465311856,
+          "meaning": "linker-selected reference to _move_toward_linked_actor",
+          "mz_relocation": true,
+          "public_offset": 2248,
+          "target_name": "_move_toward_linked_actor"
+        },
+        {
+          "executable_value_le": 986191267,
+          "meaning": "linker-selected reference to _object_tell_time_effect",
+          "mz_relocation": true,
+          "public_offset": 2252,
+          "target_name": "_object_tell_time_effect"
+        },
+        {
+          "executable_value_le": 675559436,
+          "meaning": "linker-selected reference to _start_flying",
+          "mz_relocation": true,
+          "public_offset": 2256,
+          "target_name": "_start_flying"
+        },
+        {
+          "executable_value_le": 675559572,
+          "meaning": "linker-selected reference to _possibly_land",
+          "mz_relocation": true,
+          "public_offset": 2260,
+          "target_name": "_possibly_land"
+        },
+        {
+          "executable_value_le": 256389704,
+          "meaning": "linker-selected reference to _update_focused_actor",
+          "mz_relocation": true,
+          "public_offset": 2264,
+          "target_name": "_update_focused_actor"
+        },
+        {
+          "executable_value_le": 565381568,
+          "meaning": "linker-selected reference to _restore_actor_resources",
+          "mz_relocation": true,
+          "public_offset": 2268,
+          "target_name": "_restore_actor_resources"
+        },
+        {
+          "executable_value_le": 947132851,
+          "meaning": "linker-selected reference to _draw_six_line_panel",
+          "mz_relocation": true,
+          "public_offset": 2272,
+          "target_name": "_draw_six_line_panel"
+        },
+        {
+          "executable_value_le": 793854174,
+          "meaning": "linker-selected reference to _spawn_random_single_record",
+          "mz_relocation": true,
+          "public_offset": 2276,
+          "target_name": "_spawn_random_single_record"
+        },
+        {
+          "executable_value_le": 793840625,
+          "meaning": "linker-selected reference to _update_timed_effect",
+          "mz_relocation": true,
+          "public_offset": 2280,
+          "target_name": "_update_timed_effect"
+        },
+        {
+          "executable_value_le": 793848809,
+          "meaning": "linker-selected reference to _mark_wall_cell",
+          "mz_relocation": true,
+          "public_offset": 2284,
+          "target_name": "_mark_wall_cell"
+        },
+        {
+          "executable_value_le": 793854581,
+          "meaning": "linker-selected reference to _warn_about_fog",
+          "mz_relocation": true,
+          "public_offset": 2288,
+          "target_name": "_warn_about_fog"
+        },
+        {
+          "executable_value_le": 947132851,
+          "meaning": "linker-selected reference to _draw_six_line_panel",
+          "mz_relocation": true,
+          "public_offset": 2292,
+          "target_name": "_draw_six_line_panel"
+        },
+        {
+          "executable_value_le": 1285891328,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2296
+        },
+        {
+          "executable_value_le": 1285891345,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2300
+        },
+        {
+          "executable_value_le": 1285891365,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2304
+        },
+        {
+          "executable_value_le": 1285891384,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2308
+        },
+        {
+          "executable_value_le": 1285891400,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2312
+        },
+        {
+          "executable_value_le": 1285891408,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2316
+        },
+        {
+          "executable_value_le": 1285891416,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2320
+        },
+        {
+          "executable_value_le": 1285891440,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2324
+        },
+        {
+          "executable_value_le": 1285891462,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2328
+        },
+        {
+          "executable_value_le": 1285891480,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2332
+        },
+        {
+          "executable_value_le": 1285891490,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2336
+        },
+        {
+          "executable_value_le": 1285891508,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2340
+        },
+        {
+          "executable_value_le": 1285891524,
+          "meaning": "linker-selected pointer segment field",
+          "mz_relocation": true,
+          "public_offset": 2344
+        }
+      ],
       "image_offset": 318193,
       "public": "_master_variant_table_end"
     }
   ],
   "schema": 1,
-  "source": "../source/typedata.c"
+  "source": "../source/typeall.c"
 }

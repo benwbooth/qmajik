@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC3AC80",
+    "-zSD52BD0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -142,7 +145,15 @@
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
-          "public_offset": 181
+          "public_offset": 181,
+          "target_name": "_shared_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _shared_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 185,
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -162,7 +173,15 @@
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
-          "public_offset": 212
+          "public_offset": 212,
+          "target_name": "_shared_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _shared_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 216,
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -181,7 +200,15 @@
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
-          "public_offset": 233
+          "public_offset": 233,
+          "target_name": "_shared_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _shared_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 237,
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -206,7 +233,15 @@
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
-          "public_offset": 273
+          "public_offset": 273,
+          "target_name": "_shared_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _shared_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 277,
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -219,7 +254,15 @@
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
-          "public_offset": 289
+          "public_offset": 289,
+          "target_name": "_shared_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _shared_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 293,
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 122553099,
@@ -289,5 +332,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/deity.c"
+  "source": "../source/deitysys.c"
 }

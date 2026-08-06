@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1DE80"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -93,24 +95,18 @@
           "target_name": "_find_record_by_kind"
         },
         {
-          "executable_value_le": 9677,
-          "meaning": "linker-selected intra-module data offset",
-          "mz_relocation": false,
-          "public_offset": 147
-        },
-        {
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
           "public_offset": 151,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected offset within _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 155,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -155,24 +151,18 @@
           "target_name": "_find_visible_actor"
         },
         {
-          "executable_value_le": 9687,
-          "meaning": "linker-selected intra-module data offset",
-          "mz_relocation": false,
-          "public_offset": 234
-        },
-        {
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
           "public_offset": 238,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected offset within _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 242,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -182,24 +172,18 @@
           "target_name": "_strcpy"
         },
         {
-          "executable_value_le": 9690,
-          "meaning": "linker-selected intra-module data offset",
-          "mz_relocation": false,
-          "public_offset": 257
-        },
-        {
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
           "public_offset": 261,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected offset within _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 265,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -213,35 +197,35 @@
           "meaning": "linker-selected reference to _reaction_actor_definitions",
           "mz_relocation": true,
           "public_offset": 293,
-          "target_name": "_corrosion_message"
+          "target_name": "_bestiary_data"
         },
         {
           "executable_value_le": 12608,
           "meaning": "linker-selected reference to _reaction_actor_definitions",
           "mz_relocation": false,
           "public_offset": 300,
-          "target_name": "_corrosion_message"
+          "target_name": "_bestiary_data"
         },
         {
           "executable_value_le": 12606,
           "meaning": "linker-selected reference to _reaction_actor_definitions",
           "mz_relocation": false,
           "public_offset": 305,
-          "target_name": "_corrosion_message"
+          "target_name": "_bestiary_data"
         },
         {
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
           "public_offset": 308,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected offset within _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 312,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -274,14 +258,14 @@
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
           "public_offset": 351,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected offset within _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 355,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -294,22 +278,21 @@
           "executable_value_le": 501744124,
           "meaning": "linker-selected reference to _apply_reaction_result",
           "mz_relocation": true,
-          "public_offset": 392,
-          "target_name": "_create_actor_position_record"
+          "public_offset": 392
         },
         {
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
           "public_offset": 399,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected offset within _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 403,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 122553099,
@@ -324,5 +307,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/reactrnd.c"
+  "source": "../source/typeall.c"
 }

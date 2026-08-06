@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0F480"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -26,13 +28,6 @@
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 74
-        },
-        {
-          "executable_value_le": 63659,
-          "meaning": "linker-selected reference to _add_creature_definition_effect",
-          "mz_relocation": false,
-          "public_offset": 83,
-          "target_name": "_add_creature_definition_effect"
         },
         {
           "executable_value_le": 122553715,
@@ -95,14 +90,14 @@
           "meaning": "linker-selected reference to _item_class_groups",
           "mz_relocation": true,
           "public_offset": 358,
-          "target_name": "_item_class_groups"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 16775,
           "meaning": "linker-selected reference to _item_class_groups",
           "mz_relocation": false,
           "public_offset": 365,
-          "target_name": "_item_class_groups"
+          "target_name": "_item_definition_data"
         },
         {
           "executable_value_le": 218177439,
@@ -138,5 +133,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/creafx.c"
+  "source": "../source/actorsys.c"
 }

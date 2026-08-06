@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -48,20 +50,6 @@
           "mz_relocation": true,
           "public_offset": 73,
           "target_name": "_mark_square"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _mapwalk_random_below",
-          "mz_relocation": false,
-          "public_offset": 84,
-          "target_name": "_mapwalk_random_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _mapwalk_random_below",
-          "mz_relocation": false,
-          "public_offset": 108,
-          "target_name": "_mapwalk_random_below"
         },
         {
           "executable_value_le": 16471,
@@ -134,13 +122,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _mapwalk_random_below",
-          "mz_relocation": false,
-          "public_offset": 322,
-          "target_name": "_mapwalk_random_below"
-        },
-        {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _mapwalk_shared",
           "mz_relocation": true,
@@ -181,20 +162,6 @@
           "mz_relocation": true,
           "public_offset": 394,
           "target_name": "_mark_square"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _mapwalk_random_below",
-          "mz_relocation": false,
-          "public_offset": 446,
-          "target_name": "_mapwalk_random_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _mapwalk_random_below",
-          "mz_relocation": false,
-          "public_offset": 464,
-          "target_name": "_mapwalk_random_below"
         },
         {
           "executable_value_le": 16471,
@@ -482,13 +449,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _mapwalk_random_below",
-          "mz_relocation": false,
-          "public_offset": 625,
-          "target_name": "_mapwalk_random_below"
-        },
-        {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _mapwalk_shared",
           "mz_relocation": true,
@@ -557,5 +517,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/mapwalk.c"
+  "source": "../source/mapall.c"
 }

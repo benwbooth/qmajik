@@ -1,8 +1,15 @@
 {
   "schema": 1,
-  "source": "../source/chainall.c",
+  "source": "../source/gameinit.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
+  ],
   "assembly_rewrites": [],
   "functions": [
     {
@@ -10,16 +17,16 @@
       "image_offset": 27572,
       "expected_fixups": [
         {
-          "public_offset": 7,
-          "executable_value_le": null,
+          "executable_value_le": 16471,
+          "meaning": "game data-segment base",
           "mz_relocation": true,
-          "meaning": "game data-segment base"
+          "public_offset": 7
         },
         {
-          "public_offset": 28,
           "executable_value_le": 315,
+          "meaning": "near storage for the terrain-grid far pointer",
           "mz_relocation": false,
-          "meaning": "near storage for the terrain-grid far pointer"
+          "public_offset": 28
         }
       ]
     }

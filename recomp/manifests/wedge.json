@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -16,27 +18,6 @@
           "public_offset": 10
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 29,
-          "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 81,
-          "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 96,
-          "target_name": "_random_below"
-        },
-        {
           "executable_value_le": 0,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
@@ -46,8 +27,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _wedge_position_is_valid",
           "mz_relocation": true,
-          "public_offset": 126,
-          "target_name": "_position_in_bounds"
+          "public_offset": 126
         },
         {
           "executable_value_le": 16471,
@@ -130,8 +110,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _wedge_position_is_valid",
           "mz_relocation": true,
-          "public_offset": 304,
-          "target_name": "_position_in_bounds"
+          "public_offset": 304
         },
         {
           "executable_value_le": 16471,
@@ -242,8 +221,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _wedge_position_is_valid",
           "mz_relocation": true,
-          "public_offset": 505,
-          "target_name": "_position_in_bounds"
+          "public_offset": 505
         }
       ],
       "image_offset": 35786,
@@ -251,5 +229,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/wedge.c"
+  "source": "../source/mapall.c"
 }

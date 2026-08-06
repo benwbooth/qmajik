@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0D010"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -1118,8 +1120,7 @@
           "executable_value_le": 218173119,
           "meaning": "linker-selected reference to _randomize_text",
           "mz_relocation": true,
-          "public_offset": 2248,
-          "target_name": "_randomize_text"
+          "public_offset": 2248
         },
         {
           "executable_value_le": 17130,
@@ -1133,5 +1134,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/itemname.c"
+  "source": "../source/worldsys.c"
 }

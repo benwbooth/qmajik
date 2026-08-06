@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC127B0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -14,20 +16,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 8
-        },
-        {
-          "executable_value_le": 75814,
-          "meaning": "linker-selected reference to _clear_screen_entries",
-          "mz_relocation": false,
-          "public_offset": 33,
-          "target_name": "_clear_screen_entries"
-        },
-        {
-          "executable_value_le": 75899,
-          "meaning": "linker-selected reference to _add_text_list_entry",
-          "mz_relocation": false,
-          "public_offset": 58,
-          "target_name": "_add_text_list_entry"
         },
         {
           "executable_value_le": 3780,
@@ -53,13 +41,6 @@
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 154
-        },
-        {
-          "executable_value_le": 76803,
-          "meaning": "linker-selected reference to _select_menu_list_record",
-          "mz_relocation": false,
-          "public_offset": 157,
-          "target_name": "_select_menu_list_record"
         }
       ],
       "image_offset": 89300,
@@ -67,5 +48,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/packlist.c"
+  "source": "../source/menuall.c"
 }

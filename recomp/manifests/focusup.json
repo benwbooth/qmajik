@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0F480"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -14,13 +16,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 5
-        },
-        {
-          "executable_value_le": 74747,
-          "meaning": "linker-selected reference to _apply_update_values",
-          "mz_relocation": false,
-          "public_offset": 31,
-          "target_name": "_apply_update_values"
         },
         {
           "executable_value_le": 16471,
@@ -147,5 +142,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/focusup.c"
+  "source": "../source/actorsys.c"
 }

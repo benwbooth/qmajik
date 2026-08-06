@@ -1,0 +1,49 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC17210",
+    "-zSD4BA10"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19361,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _play_sound_effect",
+          "mz_relocation": true,
+          "public_offset": 14,
+          "target_name": "_play_sound_effect"
+        },
+        {
+          "executable_value_le": 183836237,
+          "meaning": "linker-selected reference to _place_on_map",
+          "mz_relocation": true,
+          "public_offset": 43,
+          "target_name": "_place_on_map"
+        },
+        {
+          "executable_value_le": 69022243,
+          "meaning": "linker-selected reference to _run_tag_items",
+          "mz_relocation": true,
+          "public_offset": 61,
+          "target_name": "_run_tag_items"
+        }
+      ],
+      "image_offset": 111457,
+      "public": "_apply_mode_four_action"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/commands.c"
+}

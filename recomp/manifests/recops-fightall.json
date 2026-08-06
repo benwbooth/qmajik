@@ -1,0 +1,34 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC2BD60"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 69018913,
+          "meaning": "linker-selected reference to _prepend_effect_record",
+          "mz_relocation": true,
+          "public_offset": 53,
+          "target_name": "_prepend_effect_record"
+        }
+      ],
+      "image_offset": 183893,
+      "public": "_apply_guarded_effect"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/fightall.c"
+}

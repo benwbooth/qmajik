@@ -1,0 +1,57 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC38740"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 21098,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 947126595,
+          "meaning": "linker-selected reference to _process_stage_one",
+          "mz_relocation": true,
+          "public_offset": 16
+        },
+        {
+          "executable_value_le": 947126756,
+          "meaning": "linker-selected reference to _process_stage_two",
+          "mz_relocation": true,
+          "public_offset": 29
+        },
+        {
+          "executable_value_le": 947126924,
+          "meaning": "linker-selected reference to _process_stage_three",
+          "mz_relocation": true,
+          "public_offset": 42
+        },
+        {
+          "executable_value_le": 947127086,
+          "meaning": "linker-selected reference to _process_stage_four",
+          "mz_relocation": true,
+          "public_offset": 55
+        },
+        {
+          "executable_value_le": 947127272,
+          "meaning": "linker-selected reference to _process_stage_five",
+          "mz_relocation": true,
+          "public_offset": 68
+        }
+      ],
+      "image_offset": 231242,
+      "public": "_refresh_creature_panel"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/statview.c"
+}

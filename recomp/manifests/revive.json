@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2BD60"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -60,8 +62,7 @@
           "executable_value_le": 735453846,
           "meaning": "linker-selected reference to _total_actor_effect",
           "mz_relocation": true,
-          "public_offset": 81,
-          "target_name": "_total_actor_effect"
+          "public_offset": 81
         },
         {
           "executable_value_le": 465308395,
@@ -212,8 +213,7 @@
           "executable_value_le": 735453751,
           "meaning": "linker-selected reference to _pace_after_effects",
           "mz_relocation": true,
-          "public_offset": 357,
-          "target_name": "_pace_after_effects"
+          "public_offset": 357
         }
       ],
       "image_offset": 186723,
@@ -221,5 +221,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/revive.c"
+  "source": "../source/fightall.c"
 }

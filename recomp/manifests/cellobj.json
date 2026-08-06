@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0AF50",
+    "-zSD40AC0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -50,13 +53,6 @@
           "public_offset": 91
         },
         {
-          "executable_value_le": 49099,
-          "meaning": "linker-selected reference to _prepare_cell_object",
-          "mz_relocation": false,
-          "public_offset": 108,
-          "target_name": "_prepare_cell_object"
-        },
-        {
           "executable_value_le": 310063498,
           "meaning": "linker-selected reference to _unlink_headed_node",
           "mz_relocation": true,
@@ -76,5 +72,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/cellobj.c"
+  "source": "../source/cellrm.c"
 }

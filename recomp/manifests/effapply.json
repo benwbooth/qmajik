@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2F510"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -214,7 +216,15 @@
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
-          "public_offset": 505
+          "public_offset": 505,
+          "target_name": "_shared_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _shared_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 509,
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -248,7 +258,15 @@
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
-          "public_offset": 545
+          "public_offset": 545,
+          "target_name": "_shared_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _shared_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 549,
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -261,7 +279,15 @@
           "executable_value_le": 20239,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": true,
-          "public_offset": 561
+          "public_offset": 561,
+          "target_name": "_shared_message_buffer"
+        },
+        {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _shared_message_buffer",
+          "mz_relocation": false,
+          "public_offset": 565,
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 122553099,
@@ -402,5 +428,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/effapply.c"
+  "source": "../source/itemall.c"
 }

@@ -1,0 +1,60 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC1DE80"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19621,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _dispatch_shared",
+          "mz_relocation": true,
+          "public_offset": 16,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 311,
+          "meaning": "linker-selected reference to _dispatch_shared",
+          "mz_relocation": false,
+          "public_offset": 23,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 309,
+          "meaning": "linker-selected reference to _dispatch_shared",
+          "mz_relocation": false,
+          "public_offset": 28,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 13,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 49
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 57
+        }
+      ],
+      "image_offset": 131859,
+      "public": "_dispatch_kind_descriptor"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/typeall.c"
+}

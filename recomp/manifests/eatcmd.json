@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC17210",
+    "-zSD4BA10"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -117,14 +120,14 @@
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 419,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 423,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -145,14 +148,14 @@
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 450,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 454,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -166,14 +169,14 @@
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 466,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 470,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 122553099,
@@ -214,14 +217,14 @@
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 567,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 571,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -242,14 +245,14 @@
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 598,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 602,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -263,14 +266,14 @@
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 614,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 618,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 122553099,
@@ -305,5 +308,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/eatcmd.c"
+  "source": "../source/commands.c"
 }

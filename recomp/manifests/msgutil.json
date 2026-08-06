@@ -4,7 +4,8 @@
     "-mh",
     "-O",
     "-Z",
-    "-k"
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -748,28 +749,28 @@
           "meaning": "linker-selected reference to _game_display_state",
           "mz_relocation": true,
           "public_offset": 31,
-          "target_name": "_gameinit_data_prefix"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 12,
           "meaning": "linker-selected reference to _game_display_state",
           "mz_relocation": false,
           "public_offset": 38,
-          "target_name": "_gameinit_data_prefix"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 20884,
           "meaning": "linker-selected reference to _game_display_state",
           "mz_relocation": true,
           "public_offset": 43,
-          "target_name": "_gameinit_data_prefix"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 12,
           "meaning": "linker-selected reference to _game_display_state",
           "mz_relocation": false,
           "public_offset": 50,
-          "target_name": "_gameinit_data_prefix"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 465310872,
@@ -950,14 +951,14 @@
           "meaning": "linker-selected reference to _game_display_state",
           "mz_relocation": true,
           "public_offset": 269,
-          "target_name": "_gameinit_data_prefix"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 12,
           "meaning": "linker-selected reference to _game_display_state",
           "mz_relocation": false,
           "public_offset": 275,
-          "target_name": "_gameinit_data_prefix"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 20,
@@ -970,14 +971,14 @@
           "meaning": "linker-selected reference to _game_display_state",
           "mz_relocation": true,
           "public_offset": 284,
-          "target_name": "_gameinit_data_prefix"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 12,
           "meaning": "linker-selected reference to _game_display_state",
           "mz_relocation": false,
           "public_offset": 290,
-          "target_name": "_gameinit_data_prefix"
+          "target_name": "_video_class"
         },
         {
           "executable_value_le": 20,
@@ -1336,14 +1337,14 @@
           "meaning": "linker-selected reference to _group_error_buffer",
           "mz_relocation": true,
           "public_offset": 21,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _group_error_buffer",
           "mz_relocation": false,
           "public_offset": 25,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 1061814339,
@@ -1357,14 +1358,14 @@
           "meaning": "linker-selected reference to _group_error_buffer",
           "mz_relocation": true,
           "public_offset": 37,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _group_error_buffer",
           "mz_relocation": false,
           "public_offset": 41,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 1051590659,
@@ -1386,5 +1387,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/msgutil.c"
+  "source": "../source/mapall.c"
 }

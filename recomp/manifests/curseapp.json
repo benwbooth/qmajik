@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC21B30",
+    "-zSD4F0F0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -28,41 +31,6 @@
           "mz_relocation": true,
           "public_offset": 116,
           "target_name": "_create_event_record"
-        },
-        {
-          "executable_value_le": 138281,
-          "meaning": "linker-selected reference to _create_curseapp_record",
-          "mz_relocation": false,
-          "public_offset": 150,
-          "target_name": "_create_curseapp_record"
-        },
-        {
-          "executable_value_le": 138491,
-          "meaning": "linker-selected reference to _link_curseapp_records",
-          "mz_relocation": false,
-          "public_offset": 180,
-          "target_name": "_link_curseapp_records"
-        },
-        {
-          "executable_value_le": 138281,
-          "meaning": "linker-selected reference to _create_curseapp_record",
-          "mz_relocation": false,
-          "public_offset": 202,
-          "target_name": "_create_curseapp_record"
-        },
-        {
-          "executable_value_le": 138491,
-          "meaning": "linker-selected reference to _link_curseapp_records",
-          "mz_relocation": false,
-          "public_offset": 223,
-          "target_name": "_link_curseapp_records"
-        },
-        {
-          "executable_value_le": 138585,
-          "meaning": "linker-selected reference to _mark_curseapp_position",
-          "mz_relocation": false,
-          "public_offset": 250,
-          "target_name": "_mark_curseapp_position"
         },
         {
           "executable_value_le": 16471,
@@ -175,5 +143,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/curseapp.c"
+  "source": "../source/statall.c"
 }

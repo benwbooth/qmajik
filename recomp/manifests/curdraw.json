@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC254C0",
+    "-zSD4F810"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -91,5 +94,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/curdraw.c"
+  "source": "../source/effacts.c"
 }

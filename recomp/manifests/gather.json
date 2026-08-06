@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC34F90",
+    "-zSD516D0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -42,5 +45,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/gather.c"
+  "source": "../source/parley.c"
 }

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2BD60"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -14,13 +16,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 10
-        },
-        {
-          "executable_value_le": 179563,
-          "meaning": "linker-selected reference to _collision_underflow",
-          "mz_relocation": false,
-          "public_offset": 70,
-          "target_name": "_collision_underflow"
         },
         {
           "executable_value_le": 218173818,
@@ -68,8 +63,7 @@
           "executable_value_le": 735452036,
           "meaning": "linker-selected reference to _offset_position",
           "mz_relocation": true,
-          "public_offset": 286,
-          "target_name": "_offset_position"
+          "public_offset": 286
         },
         {
           "executable_value_le": 565379321,
@@ -105,5 +99,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/collide.c"
+  "source": "../source/fightall.c"
 }

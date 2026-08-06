@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC17210",
+    "-zSD4BA10"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -46,15 +49,13 @@
           "executable_value_le": 388056086,
           "meaning": "linker-selected reference to _action_n_name_monster",
           "mz_relocation": true,
-          "public_offset": 77,
-          "target_name": "_action_n_name_monster"
+          "public_offset": 77
         },
         {
           "executable_value_le": 388056722,
           "meaning": "linker-selected reference to _action_n_name_item",
           "mz_relocation": true,
-          "public_offset": 99,
-          "target_name": "_action_n_name_item"
+          "public_offset": 99
         }
       ],
       "image_offset": 112041,
@@ -62,5 +63,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/namecmd.c"
+  "source": "../source/commands.c"
 }

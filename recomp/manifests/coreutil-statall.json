@@ -1,0 +1,47 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC21B30",
+    "-zSD4F0F0"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 138372,
+      "public": "_record_value_plus"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20239,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 310050827,
+          "meaning": "linker-selected reference to _unlink_and_recycle_record",
+          "mz_relocation": true,
+          "public_offset": 46,
+          "target_name": "_unlink_and_recycle_record"
+        }
+      ],
+      "image_offset": 144436,
+      "public": "_decay_record"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/statall.c"
+}

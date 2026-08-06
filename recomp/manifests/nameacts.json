@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC17210",
+    "-zSD4BA10"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -183,14 +186,14 @@
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": true,
           "public_offset": 393,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": false,
           "public_offset": 397,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 947127602,
@@ -204,14 +207,14 @@
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": true,
           "public_offset": 408,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": false,
           "public_offset": 412,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310986,
@@ -225,14 +228,14 @@
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": true,
           "public_offset": 435,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 45,
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": false,
           "public_offset": 442,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 2807,
@@ -322,14 +325,14 @@
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": true,
           "public_offset": 605,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": false,
           "public_offset": 609,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -510,14 +513,14 @@
           "meaning": "linker-selected reference to _menu_list_count",
           "mz_relocation": true,
           "public_offset": 375,
-          "target_name": "_menu_list_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _menu_list_count",
           "mz_relocation": false,
           "public_offset": 382,
-          "target_name": "_menu_list_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 2902,
@@ -612,14 +615,14 @@
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": true,
           "public_offset": 569,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": false,
           "public_offset": 573,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 947127602,
@@ -633,14 +636,14 @@
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": true,
           "public_offset": 584,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": false,
           "public_offset": 588,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310986,
@@ -654,14 +657,14 @@
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": true,
           "public_offset": 611,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 45,
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": false,
           "public_offset": 618,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 2923,
@@ -751,14 +754,14 @@
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": true,
           "public_offset": 781,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _message_buffer",
           "mz_relocation": false,
           "public_offset": 785,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -773,5 +776,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/nameacts.c"
+  "source": "../source/commands.c"
 }

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -26,8 +28,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _radial_position_valid",
           "mz_relocation": true,
-          "public_offset": 86,
-          "target_name": "_position_in_bounds"
+          "public_offset": 86
         },
         {
           "executable_value_le": 16471,
@@ -54,8 +55,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _radial_position_valid",
           "mz_relocation": true,
-          "public_offset": 179,
-          "target_name": "_position_in_bounds"
+          "public_offset": 179
         },
         {
           "executable_value_le": 16471,
@@ -82,8 +82,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _radial_position_valid",
           "mz_relocation": true,
-          "public_offset": 272,
-          "target_name": "_position_in_bounds"
+          "public_offset": 272
         },
         {
           "executable_value_le": 16471,
@@ -110,8 +109,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _radial_position_valid",
           "mz_relocation": true,
-          "public_offset": 365,
-          "target_name": "_position_in_bounds"
+          "public_offset": 365
         },
         {
           "executable_value_le": 16471,
@@ -145,8 +143,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _radial_position_valid",
           "mz_relocation": true,
-          "public_offset": 546,
-          "target_name": "_position_in_bounds"
+          "public_offset": 546
         },
         {
           "executable_value_le": 183831294,
@@ -159,8 +156,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _radial_position_valid",
           "mz_relocation": true,
-          "public_offset": 596,
-          "target_name": "_position_in_bounds"
+          "public_offset": 596
         },
         {
           "executable_value_le": 183831294,
@@ -173,8 +169,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _radial_position_valid",
           "mz_relocation": true,
-          "public_offset": 646,
-          "target_name": "_position_in_bounds"
+          "public_offset": 646
         },
         {
           "executable_value_le": 183831294,
@@ -187,8 +182,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _radial_position_valid",
           "mz_relocation": true,
-          "public_offset": 696,
-          "target_name": "_position_in_bounds"
+          "public_offset": 696
         },
         {
           "executable_value_le": 183831294,
@@ -203,5 +197,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/radial.c"
+  "source": "../source/mapall.c"
 }

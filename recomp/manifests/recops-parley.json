@@ -1,0 +1,35 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC34F90",
+    "-zSD516D0"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20845,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _total_actor_effect",
+          "mz_relocation": true,
+          "public_offset": 37,
+          "target_name": "_total_actor_effect"
+        }
+      ],
+      "image_offset": 216981,
+      "public": "_effective_seeing"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/parley.c"
+}

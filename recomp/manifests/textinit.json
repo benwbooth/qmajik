@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC36250"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -682,13 +684,6 @@
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 312
-        },
-        {
-          "executable_value_le": 225693,
-          "meaning": "linker-selected reference to _draw_layered_viewport_border",
-          "mz_relocation": false,
-          "public_offset": 316,
-          "target_name": "_draw_layered_viewport_border"
         }
       ],
       "image_offset": 229233,
@@ -696,5 +691,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/textinit.c"
+  "source": "../source/display.c"
 }

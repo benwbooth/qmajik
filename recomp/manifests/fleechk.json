@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC21B30",
+    "-zSD4F0F0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -138,13 +141,6 @@
           "mz_relocation": true,
           "public_offset": 149,
           "target_name": "_write_message_line"
-        },
-        {
-          "executable_value_le": 143049,
-          "meaning": "linker-selected reference to _start_actor_fleeing",
-          "mz_relocation": false,
-          "public_offset": 167,
-          "target_name": "_start_actor_fleeing"
         }
       ],
       "image_offset": 143356,
@@ -152,5 +148,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/fleechk.c"
+  "source": "../source/statall.c"
 }

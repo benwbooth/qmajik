@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC36250"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -157,22 +159,19 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 95,
-          "target_name": "_play_random_noise"
+          "public_offset": 95
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 115,
-          "target_name": "_play_random_noise"
+          "public_offset": 115
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 135,
-          "target_name": "_play_random_noise"
+          "public_offset": 135
         },
         {
           "executable_value_le": 1053294594,
@@ -185,22 +184,19 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 165,
-          "target_name": "_play_random_noise"
+          "public_offset": 165
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 185,
-          "target_name": "_play_random_noise"
+          "public_offset": 185
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 205,
-          "target_name": "_play_random_noise"
+          "public_offset": 205
         },
         {
           "executable_value_le": 1056899102,
@@ -213,36 +209,31 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 243,
-          "target_name": "_play_random_noise"
+          "public_offset": 243
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 263,
-          "target_name": "_play_random_noise"
+          "public_offset": 263
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 283,
-          "target_name": "_play_random_noise"
+          "public_offset": 283
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 309,
-          "target_name": "_play_random_noise"
+          "public_offset": 309
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 336,
-          "target_name": "_play_random_noise"
+          "public_offset": 336
         },
         {
           "executable_value_le": 1056899102,
@@ -255,8 +246,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 367,
-          "target_name": "_play_random_noise"
+          "public_offset": 367
         },
         {
           "executable_value_le": 1056899102,
@@ -269,22 +259,19 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 411,
-          "target_name": "_play_random_noise"
+          "public_offset": 411
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 431,
-          "target_name": "_play_random_noise"
+          "public_offset": 431
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 451,
-          "target_name": "_play_random_noise"
+          "public_offset": 451
         },
         {
           "executable_value_le": 1056899102,
@@ -311,85 +298,73 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 526,
-          "target_name": "_play_random_noise"
+          "public_offset": 526
         },
         {
           "executable_value_le": 908401886,
           "meaning": "linker-selected reference to _play_two_tone",
           "mz_relocation": true,
-          "public_offset": 547,
-          "target_name": "_play_alternating_tones"
+          "public_offset": 547
         },
         {
           "executable_value_le": 908401886,
           "meaning": "linker-selected reference to _play_two_tone",
           "mz_relocation": true,
-          "public_offset": 578,
-          "target_name": "_play_alternating_tones"
+          "public_offset": 578
         },
         {
           "executable_value_le": 908401886,
           "meaning": "linker-selected reference to _play_two_tone",
           "mz_relocation": true,
-          "public_offset": 618,
-          "target_name": "_play_alternating_tones"
+          "public_offset": 618
         },
         {
           "executable_value_le": 908401886,
           "meaning": "linker-selected reference to _play_two_tone",
           "mz_relocation": true,
-          "public_offset": 642,
-          "target_name": "_play_alternating_tones"
+          "public_offset": 642
         },
         {
           "executable_value_le": 908401832,
           "meaning": "linker-selected reference to _play_frequency_sweep",
           "mz_relocation": true,
-          "public_offset": 666,
-          "target_name": "_play_tone_sweep"
+          "public_offset": 666
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 686,
-          "target_name": "_play_random_noise"
+          "public_offset": 686
         },
         {
           "executable_value_le": 908401832,
           "meaning": "linker-selected reference to _play_frequency_sweep",
           "mz_relocation": true,
-          "public_offset": 713,
-          "target_name": "_play_tone_sweep"
+          "public_offset": 713
         },
         {
           "executable_value_le": 908401832,
           "meaning": "linker-selected reference to _play_frequency_sweep",
           "mz_relocation": true,
-          "public_offset": 737,
-          "target_name": "_play_tone_sweep"
+          "public_offset": 737
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 760,
-          "target_name": "_play_random_noise"
+          "public_offset": 760
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 780,
-          "target_name": "_play_random_noise"
+          "public_offset": 780
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 800,
-          "target_name": "_play_random_noise"
+          "public_offset": 800
         },
         {
           "executable_value_le": 1053294594,
@@ -458,8 +433,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 932,
-          "target_name": "_play_random_noise"
+          "public_offset": 932
         },
         {
           "executable_value_le": 1056899102,
@@ -512,22 +486,19 @@
           "executable_value_le": 908401886,
           "meaning": "linker-selected reference to _play_two_tone",
           "mz_relocation": true,
-          "public_offset": 1053,
-          "target_name": "_play_alternating_tones"
+          "public_offset": 1053
         },
         {
           "executable_value_le": 908401886,
           "meaning": "linker-selected reference to _play_two_tone",
           "mz_relocation": true,
-          "public_offset": 1077,
-          "target_name": "_play_alternating_tones"
+          "public_offset": 1077
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1100,
-          "target_name": "_play_random_noise"
+          "public_offset": 1100
         },
         {
           "executable_value_le": 1053294594,
@@ -540,8 +511,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1130,
-          "target_name": "_play_random_noise"
+          "public_offset": 1130
         },
         {
           "executable_value_le": 1053294594,
@@ -554,8 +524,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1160,
-          "target_name": "_play_random_noise"
+          "public_offset": 1160
         },
         {
           "executable_value_le": 1053294594,
@@ -568,8 +537,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1190,
-          "target_name": "_play_random_noise"
+          "public_offset": 1190
         },
         {
           "executable_value_le": 1053294594,
@@ -582,8 +550,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1224,
-          "target_name": "_play_random_noise"
+          "public_offset": 1224
         },
         {
           "executable_value_le": 1056899102,
@@ -596,8 +563,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1255,
-          "target_name": "_play_random_noise"
+          "public_offset": 1255
         },
         {
           "executable_value_le": 1056899102,
@@ -623,15 +589,13 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1320,
-          "target_name": "_play_random_noise"
+          "public_offset": 1320
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1347,
-          "target_name": "_play_random_noise"
+          "public_offset": 1347
         },
         {
           "executable_value_le": 1056899102,
@@ -644,22 +608,19 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1378,
-          "target_name": "_play_random_noise"
+          "public_offset": 1378
         },
         {
           "executable_value_le": 908401886,
           "meaning": "linker-selected reference to _play_two_tone",
           "mz_relocation": true,
-          "public_offset": 1412,
-          "target_name": "_play_alternating_tones"
+          "public_offset": 1412
         },
         {
           "executable_value_le": 908401832,
           "meaning": "linker-selected reference to _play_frequency_sweep",
           "mz_relocation": true,
-          "public_offset": 1449,
-          "target_name": "_play_tone_sweep"
+          "public_offset": 1449
         },
         {
           "executable_value_le": 1053294594,
@@ -672,8 +633,7 @@
           "executable_value_le": 908401832,
           "meaning": "linker-selected reference to _play_frequency_sweep",
           "mz_relocation": true,
-          "public_offset": 1480,
-          "target_name": "_play_tone_sweep"
+          "public_offset": 1480
         },
         {
           "executable_value_le": 1053294594,
@@ -686,15 +646,13 @@
           "executable_value_le": 908401832,
           "meaning": "linker-selected reference to _play_frequency_sweep",
           "mz_relocation": true,
-          "public_offset": 1511,
-          "target_name": "_play_tone_sweep"
+          "public_offset": 1511
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1531,
-          "target_name": "_play_random_noise"
+          "public_offset": 1531
         },
         {
           "executable_value_le": 1061552184,
@@ -714,8 +672,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1563,
-          "target_name": "_play_random_noise"
+          "public_offset": 1563
         },
         {
           "executable_value_le": 1061552184,
@@ -735,43 +692,37 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1595,
-          "target_name": "_play_random_noise"
+          "public_offset": 1595
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1621,
-          "target_name": "_play_random_noise"
+          "public_offset": 1621
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1644,
-          "target_name": "_play_random_noise"
+          "public_offset": 1644
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1664,
-          "target_name": "_play_random_noise"
+          "public_offset": 1664
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1684,
-          "target_name": "_play_random_noise"
+          "public_offset": 1684
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1704,
-          "target_name": "_play_random_noise"
+          "public_offset": 1704
         },
         {
           "executable_value_le": 1071513615,
@@ -784,22 +735,19 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1741,
-          "target_name": "_play_random_noise"
+          "public_offset": 1741
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1761,
-          "target_name": "_play_random_noise"
+          "public_offset": 1761
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1781,
-          "target_name": "_play_random_noise"
+          "public_offset": 1781
         },
         {
           "executable_value_le": 1071513615,
@@ -812,43 +760,37 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1818,
-          "target_name": "_play_random_noise"
+          "public_offset": 1818
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1838,
-          "target_name": "_play_random_noise"
+          "public_offset": 1838
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1858,
-          "target_name": "_play_random_noise"
+          "public_offset": 1858
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1885,
-          "target_name": "_play_random_noise"
+          "public_offset": 1885
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1905,
-          "target_name": "_play_random_noise"
+          "public_offset": 1905
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1937,
-          "target_name": "_play_random_noise"
+          "public_offset": 1937
         },
         {
           "executable_value_le": 1061552184,
@@ -868,29 +810,25 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1972,
-          "target_name": "_play_random_noise"
+          "public_offset": 1972
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 1995,
-          "target_name": "_play_random_noise"
+          "public_offset": 1995
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2018,
-          "target_name": "_play_random_noise"
+          "public_offset": 2018
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2041,
-          "target_name": "_play_random_noise"
+          "public_offset": 2041
         },
         {
           "executable_value_le": 1071513615,
@@ -903,8 +841,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2081,
-          "target_name": "_play_random_noise"
+          "public_offset": 2081
         },
         {
           "executable_value_le": 1061552184,
@@ -924,29 +861,25 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2116,
-          "target_name": "_play_random_noise"
+          "public_offset": 2116
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2139,
-          "target_name": "_play_random_noise"
+          "public_offset": 2139
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2162,
-          "target_name": "_play_random_noise"
+          "public_offset": 2162
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2185,
-          "target_name": "_play_random_noise"
+          "public_offset": 2185
         },
         {
           "executable_value_le": 1071513615,
@@ -959,8 +892,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2225,
-          "target_name": "_play_random_noise"
+          "public_offset": 2225
         },
         {
           "executable_value_le": 1061552184,
@@ -980,22 +912,19 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2260,
-          "target_name": "_play_random_noise"
+          "public_offset": 2260
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2283,
-          "target_name": "_play_random_noise"
+          "public_offset": 2283
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2306,
-          "target_name": "_play_random_noise"
+          "public_offset": 2306
         },
         {
           "executable_value_le": 1071513615,
@@ -1008,8 +937,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2346,
-          "target_name": "_play_random_noise"
+          "public_offset": 2346
         },
         {
           "executable_value_le": 1061552184,
@@ -1029,22 +957,19 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2381,
-          "target_name": "_play_random_noise"
+          "public_offset": 2381
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2404,
-          "target_name": "_play_random_noise"
+          "public_offset": 2404
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2427,
-          "target_name": "_play_random_noise"
+          "public_offset": 2427
         },
         {
           "executable_value_le": 1071513615,
@@ -1057,8 +982,7 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2467,
-          "target_name": "_play_random_noise"
+          "public_offset": 2467
         },
         {
           "executable_value_le": 1061552184,
@@ -1078,29 +1002,25 @@
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2502,
-          "target_name": "_play_random_noise"
+          "public_offset": 2502
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2525,
-          "target_name": "_play_random_noise"
+          "public_offset": 2525
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2548,
-          "target_name": "_play_random_noise"
+          "public_offset": 2548
         },
         {
           "executable_value_le": 908401766,
           "meaning": "linker-selected reference to _play_random_noise",
           "mz_relocation": true,
-          "public_offset": 2571,
-          "target_name": "_play_random_noise"
+          "public_offset": 2571
         },
         {
           "executable_value_le": 1061552184,
@@ -1115,5 +1035,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/sound.c"
+  "source": "../source/display.c"
 }

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -16,31 +18,16 @@
           "public_offset": 10
         },
         {
-          "executable_value_le": 38996,
-          "meaning": "linker-selected reference to _position_is_open",
-          "mz_relocation": false,
-          "public_offset": 20,
-          "target_name": "_position_is_open"
-        },
-        {
           "executable_value_le": 212,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 32
         },
         {
-          "executable_value_le": 31486,
-          "meaning": "linker-selected reference to _fatal_error",
-          "mz_relocation": false,
-          "public_offset": 35,
-          "target_name": "_fatal_error"
-        },
-        {
           "executable_value_le": 122561796,
           "meaning": "linker-selected reference to _initialize_spawn_position",
           "mz_relocation": true,
-          "public_offset": 51,
-          "target_name": "_wall_enclosure"
+          "public_offset": 51
         },
         {
           "executable_value_le": 256388299,
@@ -48,13 +35,6 @@
           "mz_relocation": true,
           "public_offset": 68,
           "target_name": "_create_level_cell_entity"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 78,
-          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16471,
@@ -78,41 +58,6 @@
           "target_name": "_manufacture_item"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 222,
-          "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 242,
-          "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 264,
-          "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 284,
-          "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 38996,
-          "meaning": "linker-selected reference to _position_is_open",
-          "mz_relocation": false,
-          "public_offset": 306,
-          "target_name": "_position_is_open"
-        },
-        {
           "executable_value_le": 183836237,
           "meaning": "linker-selected reference to _place_spawn_record",
           "mz_relocation": true,
@@ -125,5 +70,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/roomloot.c"
+  "source": "../source/mapall.c"
 }

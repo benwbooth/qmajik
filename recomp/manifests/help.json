@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -338,13 +341,6 @@
           "public_offset": 357
         },
         {
-          "executable_value_le": 23014,
-          "meaning": "linker-selected reference to _redraw_map_viewport",
-          "mz_relocation": false,
-          "public_offset": 359,
-          "target_name": "_redraw_map_viewport"
-        },
-        {
           "executable_value_le": 325,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
@@ -376,5 +372,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/help.c"
+  "source": "../source/gameinit.c"
 }

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC36250"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -93,8 +95,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 105,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 105
         },
         {
           "executable_value_le": 2694,
@@ -106,15 +107,13 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 132,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 132
         },
         {
           "executable_value_le": 908399177,
           "meaning": "linker-selected reference to _splash_pause",
           "mz_relocation": true,
-          "public_offset": 144,
-          "target_name": "_play_sound_effect"
+          "public_offset": 144
         },
         {
           "executable_value_le": 2700,
@@ -126,8 +125,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 170,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 170
         },
         {
           "executable_value_le": 4014,
@@ -146,8 +144,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 229,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 229
         },
         {
           "executable_value_le": 2694,
@@ -159,15 +156,13 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 257,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 257
         },
         {
           "executable_value_le": 908399177,
           "meaning": "linker-selected reference to _splash_pause",
           "mz_relocation": true,
-          "public_offset": 269,
-          "target_name": "_play_sound_effect"
+          "public_offset": 269
         },
         {
           "executable_value_le": 2708,
@@ -179,15 +174,13 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 295,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 295
         },
         {
           "executable_value_le": 908398413,
           "meaning": "linker-selected reference to _prepare_splash_art",
           "mz_relocation": true,
-          "public_offset": 306,
-          "target_name": "_draw_layered_viewport_border"
+          "public_offset": 306
         },
         {
           "executable_value_le": 2688,
@@ -199,8 +192,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 331,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 331
         },
         {
           "executable_value_le": 2694,
@@ -212,15 +204,13 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 359,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 359
         },
         {
           "executable_value_le": 908399177,
           "meaning": "linker-selected reference to _splash_pause",
           "mz_relocation": true,
-          "public_offset": 371,
-          "target_name": "_play_sound_effect"
+          "public_offset": 371
         },
         {
           "executable_value_le": 2700,
@@ -232,8 +222,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 397,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 397
         },
         {
           "executable_value_le": 2417,
@@ -251,15 +240,13 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 434,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 434
         },
         {
           "executable_value_le": 908399177,
           "meaning": "linker-selected reference to _splash_pause",
           "mz_relocation": true,
-          "public_offset": 446,
-          "target_name": "_play_sound_effect"
+          "public_offset": 446
         },
         {
           "executable_value_le": 2708,
@@ -271,15 +258,13 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 472,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 472
         },
         {
           "executable_value_le": 908398413,
           "meaning": "linker-selected reference to _prepare_splash_art",
           "mz_relocation": true,
-          "public_offset": 483,
-          "target_name": "_draw_layered_viewport_border"
+          "public_offset": 483
         },
         {
           "executable_value_le": 2717,
@@ -291,15 +276,13 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 508,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 508
         },
         {
           "executable_value_le": 908399177,
           "meaning": "linker-selected reference to _splash_pause",
           "mz_relocation": true,
-          "public_offset": 520,
-          "target_name": "_play_sound_effect"
+          "public_offset": 520
         },
         {
           "executable_value_le": 2708,
@@ -311,8 +294,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 546,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 546
         },
         {
           "executable_value_le": 2417,
@@ -330,8 +312,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 584,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 584
         },
         {
           "executable_value_le": 2731,
@@ -343,8 +324,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 615,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 615
         },
         {
           "executable_value_le": 2417,
@@ -362,8 +342,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 653,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 653
         },
         {
           "executable_value_le": 2744,
@@ -375,8 +354,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 684,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 684
         },
         {
           "executable_value_le": 2417,
@@ -394,8 +372,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 722,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 722
         },
         {
           "executable_value_le": 2759,
@@ -407,8 +384,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 752,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 752
         },
         {
           "executable_value_le": 2417,
@@ -426,8 +402,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 789,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 789
         },
         {
           "executable_value_le": 2773,
@@ -439,8 +414,7 @@
           "executable_value_le": 908396948,
           "meaning": "linker-selected reference to _draw_splash_art",
           "mz_relocation": true,
-          "public_offset": 819,
-          "target_name": "_load_reaction_resource"
+          "public_offset": 819
         }
       ],
       "image_offset": 223396,
@@ -448,5 +422,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/splash.c"
+  "source": "../source/display.c"
 }

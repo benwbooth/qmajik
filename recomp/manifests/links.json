@@ -1,39 +1,111 @@
 {
   "schema": 1,
-  "source": "../source/links.c",
+  "source": "../source/gameinit.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
+  ],
   "assembly_rewrites": [],
   "functions": [
     {
       "public": "_enqueue_event",
       "image_offset": 26915,
       "expected_fixups": [
-        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
-        {"public_offset": 19, "executable_value_le": 307, "mz_relocation": false, "meaning": "link-head segment word"},
-        {"public_offset": 22, "executable_value_le": 305, "mz_relocation": false, "meaning": "link-head offset word"},
-        {"public_offset": 48, "executable_value_le": 307, "mz_relocation": false, "meaning": "updated link-head segment word"},
-        {"public_offset": 52, "executable_value_le": 305, "mz_relocation": false, "meaning": "updated link-head offset word"}
+        {
+          "executable_value_le": 16471,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 307,
+          "meaning": "link-head segment word",
+          "mz_relocation": false,
+          "public_offset": 19
+        },
+        {
+          "executable_value_le": 305,
+          "meaning": "link-head offset word",
+          "mz_relocation": false,
+          "public_offset": 22
+        },
+        {
+          "executable_value_le": 307,
+          "meaning": "updated link-head segment word",
+          "mz_relocation": false,
+          "public_offset": 48
+        },
+        {
+          "executable_value_le": 305,
+          "meaning": "updated link-head offset word",
+          "mz_relocation": false,
+          "public_offset": 52
+        }
       ]
     },
     {
       "public": "_recycle_event",
       "image_offset": 27196,
       "expected_fixups": [
-        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
-        {"public_offset": 153, "executable_value_le": 69019920, "mz_relocation": true, "meaning": "far call to the adjacent wide-link recycler"}
+        {
+          "executable_value_le": 16471,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 69019920,
+          "meaning": "far call to the adjacent wide-link recycler",
+          "mz_relocation": true,
+          "public_offset": 153
+        }
       ]
     },
     {
       "public": "_free_event",
       "image_offset": 27360,
       "expected_fixups": [
-        {"public_offset": 5, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
-        {"public_offset": 58, "executable_value_le": 293, "mz_relocation": false, "meaning": "wide-link head segment word"},
-        {"public_offset": 61, "executable_value_le": 291, "mz_relocation": false, "meaning": "wide-link head offset word"},
-        {"public_offset": 114, "executable_value_le": 293, "mz_relocation": false, "meaning": "updated wide-link head segment word"},
-        {"public_offset": 118, "executable_value_le": 291, "mz_relocation": false, "meaning": "updated wide-link head offset word"},
-        {"public_offset": 122, "executable_value_le": 254, "mz_relocation": false, "meaning": "wide-link count"}
+        {
+          "executable_value_le": 16471,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 293,
+          "meaning": "wide-link head segment word",
+          "mz_relocation": false,
+          "public_offset": 58
+        },
+        {
+          "executable_value_le": 291,
+          "meaning": "wide-link head offset word",
+          "mz_relocation": false,
+          "public_offset": 61
+        },
+        {
+          "executable_value_le": 293,
+          "meaning": "updated wide-link head segment word",
+          "mz_relocation": false,
+          "public_offset": 114
+        },
+        {
+          "executable_value_le": 291,
+          "meaning": "updated wide-link head offset word",
+          "mz_relocation": false,
+          "public_offset": 118
+        },
+        {
+          "executable_value_le": 254,
+          "meaning": "wide-link count",
+          "mz_relocation": false,
+          "public_offset": 122
+        }
       ]
     }
   ]

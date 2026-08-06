@@ -1,0 +1,48 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC28440",
+    "-zSD4FF00"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20464,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 15,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 34,
+          "target_name": "_random_below"
+        },
+        {
+          "executable_value_le": 675548382,
+          "meaning": "linker-selected reference to _try_actor_direction_fallbacks",
+          "mz_relocation": true,
+          "public_offset": 56
+        }
+      ],
+      "image_offset": 166657,
+      "public": "_choose_random_action"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/navall.c"
+}

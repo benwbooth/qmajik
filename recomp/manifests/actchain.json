@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -28,13 +31,6 @@
           "mz_relocation": false,
           "public_offset": 124,
           "target_name": "_master_variant_table_end"
-        },
-        {
-          "executable_value_le": 28341,
-          "meaning": "linker-selected reference to _finish_action_chain",
-          "mz_relocation": false,
-          "public_offset": 165,
-          "target_name": "_finish_action_chain"
         }
       ],
       "image_offset": 28602,
@@ -42,5 +38,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/actchain.c"
+  "source": "../source/gameinit.c"
 }

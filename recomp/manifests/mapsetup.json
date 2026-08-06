@@ -4,7 +4,8 @@
     "-mh",
     "-O",
     "-Z",
-    "-k"
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -15,13 +16,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 5
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 13,
-          "target_name": "_random_below"
         },
         {
           "executable_value_le": 16558,
@@ -52,53 +46,10 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 38315,
-          "meaning": "linker-selected reference to _initialize_map_grid",
-          "mz_relocation": false,
-          "public_offset": 45,
-          "target_name": "_initialize_map_grid"
-        },
-        {
-          "executable_value_le": 38583,
-          "meaning": "linker-selected reference to _clear_all_cells",
-          "mz_relocation": false,
-          "public_offset": 49,
-          "target_name": "_clear_all_cells"
-        },
-        {
-          "executable_value_le": 44120,
-          "meaning": "linker-selected reference to _build_structured_map",
-          "mz_relocation": false,
-          "public_offset": 53,
-          "target_name": "_build_structured_map"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 63,
-          "target_name": "_random_below"
-        },
-        {
           "executable_value_le": 122567109,
           "meaning": "linker-selected reference to _choose_rubble_glyph",
           "mz_relocation": true,
-          "public_offset": 74,
-          "target_name": "_choose_rubble_glyph"
-        },
-        {
-          "executable_value_le": 38315,
-          "meaning": "linker-selected reference to _initialize_map_grid",
-          "mz_relocation": false,
-          "public_offset": 78,
-          "target_name": "_initialize_map_grid"
-        },
-        {
-          "executable_value_le": 44396,
-          "meaning": "linker-selected reference to _create_random_map_paths",
-          "mz_relocation": false,
-          "public_offset": 82,
-          "target_name": "_create_random_map_paths"
+          "public_offset": 74
         },
         {
           "executable_value_le": 16471,
@@ -146,22 +97,7 @@
           "executable_value_le": 122567109,
           "meaning": "linker-selected reference to _choose_rubble_glyph",
           "mz_relocation": true,
-          "public_offset": 126,
-          "target_name": "_choose_rubble_glyph"
-        },
-        {
-          "executable_value_le": 38315,
-          "meaning": "linker-selected reference to _initialize_map_grid",
-          "mz_relocation": false,
-          "public_offset": 130,
-          "target_name": "_initialize_map_grid"
-        },
-        {
-          "executable_value_le": 40567,
-          "meaning": "linker-selected reference to _build_varied_map",
-          "mz_relocation": false,
-          "public_offset": 134,
-          "target_name": "_build_varied_map"
+          "public_offset": 126
         },
         {
           "executable_value_le": 16471,
@@ -218,13 +154,6 @@
           "mz_relocation": false,
           "public_offset": 182,
           "target_name": "_gameinit_data_prefix"
-        },
-        {
-          "executable_value_le": 42713,
-          "meaning": "linker-selected reference to _spawn_level_supplies",
-          "mz_relocation": false,
-          "public_offset": 184,
-          "target_name": "_spawn_level_supplies"
         }
       ],
       "image_offset": 44515,
@@ -232,5 +161,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/mapsetup.c"
+  "source": "../source/mapall.c"
 }

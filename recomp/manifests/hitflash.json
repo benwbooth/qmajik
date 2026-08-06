@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2BD60"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -419,13 +421,6 @@
           "mz_relocation": true,
           "public_offset": 576,
           "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 179563,
-          "meaning": "linker-selected reference to _destroy_impacted_source",
-          "mz_relocation": false,
-          "public_offset": 616,
-          "target_name": "_destroy_impacted_source"
         }
       ],
       "image_offset": 179881,
@@ -433,5 +428,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/hitflash.c"
+  "source": "../source/fightall.c"
 }

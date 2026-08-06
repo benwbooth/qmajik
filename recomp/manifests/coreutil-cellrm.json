@@ -1,0 +1,42 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC0AF50",
+    "-zSD40AC0"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16556,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 18,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 25,
+          "target_name": "_gameinit_data_prefix"
+        }
+      ],
+      "image_offset": 47488,
+      "public": "_mark_square"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/cellrm.c"
+}

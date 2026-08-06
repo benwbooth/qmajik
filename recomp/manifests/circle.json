@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -61,8 +63,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _circle_position_valid",
           "mz_relocation": true,
-          "public_offset": 155,
-          "target_name": "_position_in_bounds"
+          "public_offset": 155
         },
         {
           "executable_value_le": 16471,
@@ -89,8 +90,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _circle_position_valid",
           "mz_relocation": true,
-          "public_offset": 248,
-          "target_name": "_position_in_bounds"
+          "public_offset": 248
         },
         {
           "executable_value_le": 16471,
@@ -117,8 +117,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _circle_position_valid",
           "mz_relocation": true,
-          "public_offset": 341,
-          "target_name": "_position_in_bounds"
+          "public_offset": 341
         },
         {
           "executable_value_le": 16471,
@@ -145,8 +144,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _circle_position_valid",
           "mz_relocation": true,
-          "public_offset": 434,
-          "target_name": "_position_in_bounds"
+          "public_offset": 434
         },
         {
           "executable_value_le": 16471,
@@ -173,8 +171,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _circle_position_valid",
           "mz_relocation": true,
-          "public_offset": 570,
-          "target_name": "_position_in_bounds"
+          "public_offset": 570
         },
         {
           "executable_value_le": 1056899102,
@@ -194,8 +191,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _circle_position_valid",
           "mz_relocation": true,
-          "public_offset": 636,
-          "target_name": "_position_in_bounds"
+          "public_offset": 636
         },
         {
           "executable_value_le": 1056899102,
@@ -215,8 +211,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _circle_position_valid",
           "mz_relocation": true,
-          "public_offset": 702,
-          "target_name": "_position_in_bounds"
+          "public_offset": 702
         },
         {
           "executable_value_le": 1056899102,
@@ -236,8 +231,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _circle_position_valid",
           "mz_relocation": true,
-          "public_offset": 768,
-          "target_name": "_position_in_bounds"
+          "public_offset": 768
         },
         {
           "executable_value_le": 1056899102,
@@ -259,5 +253,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/circle.c"
+  "source": "../source/mapall.c"
 }

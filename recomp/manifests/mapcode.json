@@ -4,7 +4,8 @@
     "-mh",
     "-O",
     "-Z",
-    "-k"
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -15,13 +16,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 6
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 14,
-          "target_name": "_random_below"
         },
         {
           "executable_value_le": 14830,
@@ -205,5 +199,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/mapcode.c"
+  "source": "../source/mapall.c"
 }

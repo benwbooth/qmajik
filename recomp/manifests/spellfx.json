@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC21B30",
+    "-zSD4F0F0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -22,37 +25,16 @@
           "public_offset": 39
         },
         {
-          "executable_value_le": 141705,
-          "meaning": "linker-selected reference to _handle_spoken_command",
-          "mz_relocation": false,
-          "public_offset": 48,
-          "target_name": "_handle_spoken_command"
-        },
-        {
           "executable_value_le": 585,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 65
         },
         {
-          "executable_value_le": 141705,
-          "meaning": "linker-selected reference to _handle_spoken_command",
-          "mz_relocation": false,
-          "public_offset": 74,
-          "target_name": "_handle_spoken_command"
-        },
-        {
           "executable_value_le": 615,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 91
-        },
-        {
-          "executable_value_le": 141705,
-          "meaning": "linker-selected reference to _handle_spoken_command",
-          "mz_relocation": false,
-          "public_offset": 100,
-          "target_name": "_handle_spoken_command"
         },
         {
           "executable_value_le": 642,
@@ -236,5 +218,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/spellfx.c"
+  "source": "../source/statall.c"
 }

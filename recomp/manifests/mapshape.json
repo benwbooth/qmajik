@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -23,13 +25,6 @@
           "target_name": "_set_square_kind"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 62,
-          "target_name": "_random_below"
-        },
-        {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
@@ -42,13 +37,6 @@
           "mz_relocation": true,
           "public_offset": 109,
           "target_name": "_set_square_kind"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 120,
-          "target_name": "_random_below"
         },
         {
           "executable_value_le": 218169357,
@@ -65,13 +53,6 @@
           "target_name": "_set_square_kind"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 180,
-          "target_name": "_random_below"
-        },
-        {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
@@ -84,13 +65,6 @@
           "mz_relocation": true,
           "public_offset": 229,
           "target_name": "_set_square_kind"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 240,
-          "target_name": "_random_below"
         },
         {
           "executable_value_le": 218169357,
@@ -147,13 +121,6 @@
           "target_name": "_set_square_kind"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 62,
-          "target_name": "_random_below"
-        },
-        {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
@@ -166,13 +133,6 @@
           "mz_relocation": true,
           "public_offset": 109,
           "target_name": "_set_square_kind"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 120,
-          "target_name": "_random_below"
         },
         {
           "executable_value_le": 218169357,
@@ -189,13 +149,6 @@
           "target_name": "_set_square_kind"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 180,
-          "target_name": "_random_below"
-        },
-        {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
@@ -208,13 +161,6 @@
           "mz_relocation": true,
           "public_offset": 229,
           "target_name": "_set_square_kind"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 240,
-          "target_name": "_random_below"
         },
         {
           "executable_value_le": 218169357,
@@ -271,13 +217,6 @@
           "target_name": "_set_square_kind"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 62,
-          "target_name": "_random_below"
-        },
-        {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
@@ -290,13 +229,6 @@
           "mz_relocation": true,
           "public_offset": 109,
           "target_name": "_set_square_kind"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 120,
-          "target_name": "_random_below"
         },
         {
           "executable_value_le": 218169357,
@@ -313,13 +245,6 @@
           "target_name": "_set_square_kind"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 180,
-          "target_name": "_random_below"
-        },
-        {
           "executable_value_le": 218169357,
           "meaning": "linker-selected reference to _place_map_glyph",
           "mz_relocation": true,
@@ -332,13 +257,6 @@
           "mz_relocation": true,
           "public_offset": 229,
           "target_name": "_set_square_kind"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 240,
-          "target_name": "_random_below"
         },
         {
           "executable_value_le": 218169357,
@@ -395,5 +313,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/mapshape.c"
+  "source": "../source/mapall.c"
 }

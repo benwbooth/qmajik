@@ -141,6 +141,20 @@ pub fn verify_manifest(
     toolchain: &Path,
     manifest_path: &Path,
 ) -> Result<VerificationReport, String> {
+    verify_manifest_inner(manifest_path, Some((dosbox, toolchain)))
+}
+
+/// Verify against the persistent object already produced for a recovered
+/// source. This is useful when many function manifests share one historical
+/// translation unit; callers must compile or link the source first.
+pub fn verify_manifest_reusing_object(manifest_path: &Path) -> Result<VerificationReport, String> {
+    verify_manifest_inner(manifest_path, None)
+}
+
+fn verify_manifest_inner(
+    manifest_path: &Path,
+    compiler_tools: Option<(&Path, &Path)>,
+) -> Result<VerificationReport, String> {
     let manifest_path = manifest_path
         .canonicalize()
         .map_err(|error| format!("cannot resolve {}: {error}", manifest_path.display()))?;
@@ -161,16 +175,32 @@ pub fn verify_manifest(
         return Err("recompilation manifest contains no functions".into());
     }
 
-    let source = resolve(base, &manifest.source);
+    let source = resolve(base, &manifest.source)
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve manifest source: {error}"))?;
     let executable_path = resolve(base, &manifest.executable);
-    let compiler = compile_turbo_c_with_rewrites(
-        dosbox,
-        toolchain,
-        &source,
-        &manifest.compiler_flags,
-        &manifest.assembly_rewrites,
-    )?;
-    let object_path = object_path(&source)?;
+    let compiler = if let Some((dosbox, toolchain)) = compiler_tools {
+        compile_turbo_c_with_rewrites(
+            dosbox,
+            toolchain,
+            &source,
+            &manifest.compiler_flags,
+            &manifest.assembly_rewrites,
+        )?
+    } else {
+        let object_path = object_path(&source)?;
+        let object_bytes = fs::read(&object_path)
+            .map_err(|error| format!("cannot read {}: {error}", object_path.display()))?;
+        CompileResult {
+            command: "reuse persistent object (no compilation)".to_owned(),
+            compiler_output: String::new(),
+            assembler_output: None,
+            assembly_rewrites: Vec::new(),
+            object_path: object_path.display().to_string(),
+            object_bytes: object_bytes.len(),
+        }
+    };
+    let object_path = PathBuf::from(&compiler.object_path);
     let object_bytes = fs::read(&object_path)
         .map_err(|error| format!("cannot read {}: {error}", object_path.display()))?;
     let object = parse_omf_object(&object_bytes)

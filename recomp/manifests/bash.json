@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC17210",
+    "-zSD4BA10"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -40,13 +43,6 @@
           "mz_relocation": true,
           "public_offset": 55,
           "target_name": "_write_message_line"
-        },
-        {
-          "executable_value_le": 96936,
-          "meaning": "linker-selected reference to _choose_actor_direction",
-          "mz_relocation": false,
-          "public_offset": 70,
-          "target_name": "_choose_actor_direction"
         },
         {
           "executable_value_le": 16471,
@@ -149,8 +145,7 @@
           "executable_value_le": 388055450,
           "meaning": "linker-selected reference to _intercept_damage_with_shield",
           "mz_relocation": true,
-          "public_offset": 333,
-          "target_name": "_intercept_damage_with_shield"
+          "public_offset": 333
         },
         {
           "executable_value_le": 122553715,
@@ -355,8 +350,7 @@
           "executable_value_le": 388055450,
           "meaning": "linker-selected reference to _intercept_damage_with_shield",
           "mz_relocation": true,
-          "public_offset": 981,
-          "target_name": "_intercept_damage_with_shield"
+          "public_offset": 981
         },
         {
           "executable_value_le": 122553715,
@@ -562,5 +556,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/bash.c"
+  "source": "../source/commands.c"
 }

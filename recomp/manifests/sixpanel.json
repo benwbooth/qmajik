@@ -4,7 +4,8 @@
     "-mh",
     "-O",
     "-Z",
-    "-k"
+    "-k",
+    "-zCC38740"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -450,5 +451,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/sixpanel.c"
+  "source": "../source/statview.c"
 }

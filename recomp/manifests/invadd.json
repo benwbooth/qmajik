@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC127B0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -28,13 +30,6 @@
           "mz_relocation": false,
           "public_offset": 96,
           "target_name": "_item_definition_data"
-        },
-        {
-          "executable_value_le": 90039,
-          "meaning": "linker-selected reference to _inventory_items_match",
-          "mz_relocation": false,
-          "public_offset": 193,
-          "target_name": "_inventory_items_match"
         },
         {
           "executable_value_le": 69019208,
@@ -139,5 +134,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/invadd.c"
+  "source": "../source/menuall.c"
 }

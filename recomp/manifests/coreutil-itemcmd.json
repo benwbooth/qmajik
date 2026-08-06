@@ -1,0 +1,63 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC1BBC0"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 118872,
+      "public": "_strcpy"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 118922,
+      "public": "_strcat"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 118986,
+      "public": "_strlen"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 19545,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 119019,
+      "public": "_text_different"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/itemcmd.c"
+}

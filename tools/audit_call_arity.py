@@ -34,8 +34,10 @@ CLANG_ARGUMENTS = [
 # list-head argument changes the exact binary, so keep this exception visible
 # until the recovered implementation can model it semantically and exactly.
 EXACT_ABI_EXCEPTIONS = {
-    ("recomp/source/effhalf.c", "take_holder_of_record", 1):
+    ("recomp/source/fightall.c", "take_holder_of_record", 1):
         "original fightall call omits the callee's second far pointer",
+    ("recomp/source/typeall.c", "has_two_open_directions", 2):
+        "original dirpath call omits direction; the callee reads the adjacent caller stack word",
 }
 
 

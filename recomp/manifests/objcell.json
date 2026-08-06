@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2BD60"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -406,5 +408,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/objcell.c"
+  "source": "../source/fightall.c"
 }

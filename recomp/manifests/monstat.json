@@ -4,7 +4,8 @@
     "-mh",
     "-O",
     "-Z",
-    "-k"
+    "-k",
+    "-zCC38740"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -170,13 +171,6 @@
           "target_name": "_initialize_alternate_text_layout"
         },
         {
-          "executable_value_le": 233529,
-          "meaning": "linker-selected reference to _draw_monster_status_screen",
-          "mz_relocation": false,
-          "public_offset": 320,
-          "target_name": "_draw_monster_status_screen"
-        },
-        {
           "executable_value_le": 908402280,
           "meaning": "linker-selected reference to _initialize_graphics_text_layout",
           "mz_relocation": true,
@@ -240,20 +234,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 231242,
-          "meaning": "linker-selected reference to _refresh_creature_panel",
-          "mz_relocation": false,
-          "public_offset": 378,
-          "target_name": "_refresh_creature_panel"
-        },
-        {
-          "executable_value_le": 231321,
-          "meaning": "linker-selected reference to _draw_dungeon_level_heading",
-          "mz_relocation": false,
-          "public_offset": 384,
-          "target_name": "_draw_dungeon_level_heading"
-        },
-        {
           "executable_value_le": 801,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
@@ -272,5 +252,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/monstat.c"
+  "source": "../source/statview.c"
 }

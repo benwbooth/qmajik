@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0F480"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -86,13 +88,6 @@
           "target_name": "_insert_inventory_chain"
         },
         {
-          "executable_value_le": 71438,
-          "meaning": "linker-selected reference to _value_band",
-          "mz_relocation": false,
-          "public_offset": 386,
-          "target_name": "_value_band"
-        },
-        {
           "executable_value_le": 9614,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
@@ -146,8 +141,7 @@
           "executable_value_le": 256387257,
           "meaning": "linker-selected reference to _collect_filter_nodes",
           "mz_relocation": true,
-          "public_offset": 625,
-          "target_name": "_collect_filter_nodes"
+          "public_offset": 625
         },
         {
           "executable_value_le": 122553715,
@@ -212,8 +206,7 @@
           "executable_value_le": 256387257,
           "meaning": "linker-selected reference to _collect_filter_nodes",
           "mz_relocation": true,
-          "public_offset": 852,
-          "target_name": "_collect_filter_nodes"
+          "public_offset": 852
         },
         {
           "executable_value_le": 122553715,
@@ -271,8 +264,7 @@
           "executable_value_le": 256387257,
           "meaning": "linker-selected reference to _collect_filter_nodes",
           "mz_relocation": true,
-          "public_offset": 1083,
-          "target_name": "_collect_filter_nodes"
+          "public_offset": 1083
         },
         {
           "executable_value_le": 122553715,
@@ -346,5 +338,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/objai.c"
+  "source": "../source/actorsys.c"
 }

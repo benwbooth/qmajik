@@ -1,0 +1,63 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC254C0",
+    "-zSD4F810"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20353,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 7
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_record_by_kind",
+          "mz_relocation": true,
+          "public_offset": 27,
+          "target_name": "_find_record_by_kind"
+        },
+        {
+          "executable_value_le": 675546817,
+          "meaning": "linker-selected reference to _choose_random_action",
+          "mz_relocation": true,
+          "public_offset": 51,
+          "target_name": "_choose_random_action"
+        },
+        {
+          "executable_value_le": 69011837,
+          "meaning": "linker-selected reference to _direction_from_delta",
+          "mz_relocation": true,
+          "public_offset": 324,
+          "target_name": "_direction_from_delta"
+        },
+        {
+          "executable_value_le": 675548382,
+          "meaning": "linker-selected reference to _try_actor_direction_fallbacks",
+          "mz_relocation": true,
+          "public_offset": 338,
+          "target_name": "_try_actor_direction_fallbacks"
+        },
+        {
+          "executable_value_le": 675545096,
+          "meaning": "linker-selected reference to _update_actor_rest",
+          "mz_relocation": true,
+          "public_offset": 386,
+          "target_name": "_update_actor_rest"
+        }
+      ],
+      "image_offset": 155622,
+      "public": "_npc_seek_wander_tick"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/effacts.c"
+}

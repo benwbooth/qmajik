@@ -8,7 +8,6 @@ int allocate_shared_far_buffer QMAJIK_CALL_PARAMS((void));
 int attack_speed_tier();
 int collect_party();
 int detach_party_for_transit QMAJIK_CALL_PARAMS((void));
-int effective_seeing();
 int find_name_template_by_letter QMAJIK_CALL_PARAMS((char command));
 int gather_square_records(qmajik_holder_record far * far *holder_head, qmajik_holder_record far * far *output, qmajik_actor far *owner);
 int give_parley_change QMAJIK_CALL_PARAMS((struct change_actor far *actor, int amount));

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1DE80"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -42,12 +44,6 @@
           "mz_relocation": false,
           "public_offset": 90,
           "target_name": "_gameinit_data_prefix"
-        },
-        {
-          "executable_value_le": 9713,
-          "meaning": "linker-selected intra-module data offset",
-          "mz_relocation": false,
-          "public_offset": 110
         },
         {
           "executable_value_le": 122553099,
@@ -94,15 +90,13 @@
           "executable_value_le": 501758197,
           "meaning": "linker-selected reference to _travel_apply_action",
           "mz_relocation": true,
-          "public_offset": 347,
-          "target_name": "_walk_visible_coordinate_line"
+          "public_offset": 347
         },
         {
           "executable_value_le": 501758197,
           "meaning": "linker-selected reference to _travel_apply_action",
           "mz_relocation": true,
-          "public_offset": 391,
-          "target_name": "_walk_visible_coordinate_line"
+          "public_offset": 391
         },
         {
           "executable_value_le": 17,
@@ -248,5 +242,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/actapply.c"
+  "source": "../source/typeall.c"
 }

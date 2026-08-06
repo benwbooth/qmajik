@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1DE80"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -44,12 +46,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 9713,
-          "meaning": "linker-selected intra-module data offset",
-          "mz_relocation": false,
-          "public_offset": 104
-        },
-        {
           "executable_value_le": 122553099,
           "meaning": "linker-selected reference to _display_message",
           "mz_relocation": true,
@@ -73,8 +69,7 @@
           "executable_value_le": 501749425,
           "meaning": "linker-selected reference to _perform_touch_trace",
           "mz_relocation": true,
-          "public_offset": 304,
-          "target_name": "_trace_grid_effect"
+          "public_offset": 304
         },
         {
           "executable_value_le": 16471,
@@ -110,5 +105,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/touch.c"
+  "source": "../source/typeall.c"
 }

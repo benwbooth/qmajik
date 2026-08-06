@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -38,8 +41,7 @@
           "executable_value_le": 69010758,
           "meaning": "linker-selected reference to _gameinit_out_of_memory",
           "mz_relocation": true,
-          "public_offset": 40,
-          "target_name": "_out_of_memory_exit"
+          "public_offset": 40
         },
         {
           "executable_value_le": 264,
@@ -88,8 +90,7 @@
           "executable_value_le": 69010758,
           "meaning": "linker-selected reference to _gameinit_out_of_memory",
           "mz_relocation": true,
-          "public_offset": 209,
-          "target_name": "_out_of_memory_exit"
+          "public_offset": 209
         },
         {
           "executable_value_le": 315,
@@ -149,8 +150,7 @@
           "executable_value_le": 69010758,
           "meaning": "linker-selected reference to _gameinit_out_of_memory",
           "mz_relocation": true,
-          "public_offset": 322,
-          "target_name": "_out_of_memory_exit"
+          "public_offset": 322
         },
         {
           "executable_value_le": 16556,
@@ -212,8 +212,7 @@
           "executable_value_le": 69010758,
           "meaning": "linker-selected reference to _gameinit_out_of_memory",
           "mz_relocation": true,
-          "public_offset": 408,
-          "target_name": "_out_of_memory_exit"
+          "public_offset": 408
         },
         {
           "executable_value_le": 16556,
@@ -275,8 +274,7 @@
           "executable_value_le": 69010758,
           "meaning": "linker-selected reference to _gameinit_out_of_memory",
           "mz_relocation": true,
-          "public_offset": 493,
-          "target_name": "_out_of_memory_exit"
+          "public_offset": 493
         },
         {
           "executable_value_le": 16556,
@@ -731,8 +729,7 @@
           "executable_value_le": 69014667,
           "meaning": "linker-selected reference to _initialize_local_runtime",
           "mz_relocation": true,
-          "public_offset": 967,
-          "target_name": "_clear_terrain_grid"
+          "public_offset": 967
         },
         {
           "executable_value_le": 908398767,
@@ -831,15 +828,13 @@
           "executable_value_le": 69010567,
           "meaning": "linker-selected reference to _configure_initial_level",
           "mz_relocation": true,
-          "public_offset": 1070,
-          "target_name": "_initialize_level"
+          "public_offset": 1070
         },
         {
           "executable_value_le": 69019358,
           "meaning": "linker-selected reference to _create_initial_world",
           "mz_relocation": true,
-          "public_offset": 1097,
-          "target_name": "_create_event_record"
+          "public_offset": 1097
         },
         {
           "executable_value_le": 108,
@@ -857,8 +852,7 @@
           "executable_value_le": 69021342,
           "meaning": "linker-selected reference to _process_world_level",
           "mz_relocation": true,
-          "public_offset": 1115,
-          "target_name": "_dispatch_deferred_events"
+          "public_offset": 1115
         },
         {
           "executable_value_le": 286,
@@ -870,8 +864,7 @@
           "executable_value_le": 69010807,
           "meaning": "linker-selected reference to _update_world_level",
           "mz_relocation": true,
-          "public_offset": 1125,
-          "target_name": "_run_phase_turns"
+          "public_offset": 1125
         },
         {
           "executable_value_le": 286,

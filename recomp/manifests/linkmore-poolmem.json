@@ -1,0 +1,76 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC337F0",
+    "-zSD513B0"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20795,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        }
+      ],
+      "image_offset": 214356,
+      "public": "_unlink_node_from_tail_order"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20795,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 458,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 48
+        },
+        {
+          "executable_value_le": 456,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 51
+        },
+        {
+          "executable_value_le": 456,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 71
+        },
+        {
+          "executable_value_le": 458,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 86
+        },
+        {
+          "executable_value_le": 456,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 90
+        },
+        {
+          "executable_value_le": 30,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 106
+        }
+      ],
+      "image_offset": 212823,
+      "public": "_free_record_chain"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/poolmem.c"
+}

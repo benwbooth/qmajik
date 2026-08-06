@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -16,25 +19,11 @@
           "public_offset": 6
         },
         {
-          "executable_value_le": 19595,
-          "meaning": "linker-selected reference to _initialize_actor_state",
-          "mz_relocation": false,
-          "public_offset": 24,
-          "target_name": "_initialize_actor_state"
-        },
-        {
           "executable_value_le": 735453751,
           "meaning": "linker-selected reference to _pace_after_effects",
           "mz_relocation": true,
           "public_offset": 37,
           "target_name": "_pace_after_effects"
-        },
-        {
-          "executable_value_le": 19595,
-          "meaning": "linker-selected reference to _initialize_actor_state",
-          "mz_relocation": false,
-          "public_offset": 71,
-          "target_name": "_initialize_actor_state"
         },
         {
           "executable_value_le": 256385967,
@@ -49,5 +38,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/actprep.c"
+  "source": "../source/gameinit.c"
 }

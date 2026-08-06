@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0F480"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -42,13 +44,6 @@
           "mz_relocation": false,
           "public_offset": 59,
           "target_name": "_floor_list_table"
-        },
-        {
-          "executable_value_le": 65693,
-          "meaning": "linker-selected reference to _allocate_entity",
-          "mz_relocation": false,
-          "public_offset": 85,
-          "target_name": "_allocate_entity"
         },
         {
           "executable_value_le": 793854457,
@@ -175,13 +170,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 65693,
-          "meaning": "linker-selected reference to _allocate_entity",
-          "mz_relocation": false,
-          "public_offset": 71,
-          "target_name": "_allocate_entity"
-        },
-        {
           "executable_value_le": 793854457,
           "meaning": "linker-selected reference to _initialize_entity",
           "mz_relocation": true,
@@ -271,5 +259,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/creatmap.c"
+  "source": "../source/actorsys.c"
 }

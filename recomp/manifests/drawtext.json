@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC36250"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -149,8 +151,7 @@
           "executable_value_le": 908403569,
           "meaning": "linker-selected reference to _draw_character",
           "mz_relocation": true,
-          "public_offset": 227,
-          "target_name": "_draw_packed_glyph"
+          "public_offset": 227
         },
         {
           "executable_value_le": 7938,
@@ -270,8 +271,7 @@
           "executable_value_le": 908403569,
           "meaning": "linker-selected reference to _draw_character",
           "mz_relocation": true,
-          "public_offset": 205,
-          "target_name": "_draw_packed_glyph"
+          "public_offset": 205
         },
         {
           "executable_value_le": 7938,
@@ -293,5 +293,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/drawtext.c"
+  "source": "../source/display.c"
 }

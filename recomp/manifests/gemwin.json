@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0D010"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -62,7 +64,7 @@
           "meaning": "linker-selected reference to _display_message",
           "mz_relocation": true,
           "public_offset": 195,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 21018,
@@ -75,7 +77,7 @@
           "meaning": "linker-selected reference to _display_message",
           "mz_relocation": true,
           "public_offset": 207,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         },
         {
           "executable_value_le": 21038,
@@ -88,7 +90,7 @@
           "meaning": "linker-selected reference to _display_message",
           "mz_relocation": true,
           "public_offset": 219,
-          "target_name": "_display_message"
+          "target_name": "_write_message_line"
         }
       ],
       "image_offset": 61079,
@@ -96,5 +98,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/gemwin.c"
+  "source": "../source/worldsys.c"
 }

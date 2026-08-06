@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "source": "../source/actorsys.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC0F480"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_count_templates_within_level",
+      "image_offset": 64127,
+      "expected_fixups": [
+        {
+          "executable_value_le": 17877,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        },
+        {
+          "executable_value_le": 12612,
+          "meaning": "near level-group item pointer",
+          "mz_relocation": false,
+          "public_offset": 27
+        },
+        {
+          "executable_value_le": 12616,
+          "meaning": "near level-group item count",
+          "mz_relocation": false,
+          "public_offset": 68
+        }
+      ]
+    },
+    {
+      "public": "_count_level_ids",
+      "image_offset": 64209,
+      "expected_fixups": [
+        {
+          "executable_value_le": 17877,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        },
+        {
+          "executable_value_le": 4,
+          "meaning": "near item-kind table",
+          "mz_relocation": false,
+          "public_offset": 65
+        }
+      ]
+    }
+  ]
+}

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1BBC0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -294,13 +296,6 @@
           "mz_relocation": true,
           "public_offset": 642,
           "target_name": "_prepend_effect_record"
-        },
-        {
-          "executable_value_le": 119459,
-          "meaning": "linker-selected reference to _update_linked_actor_wandering",
-          "mz_relocation": false,
-          "public_offset": 663,
-          "target_name": "_update_linked_actor_wandering"
         }
       ],
       "image_offset": 119856,
@@ -308,5 +303,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/linkmove.c"
+  "source": "../source/itemcmd.c"
 }

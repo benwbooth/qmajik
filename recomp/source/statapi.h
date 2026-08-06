@@ -18,7 +18,6 @@ int draw_time(void);
 int get_item_from_pack QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int parse_number QMAJIK_CALL_PARAMS((unsigned char far *text));
 int read_and_echo_key QMAJIK_CALL_PARAMS((void));
-int refresh_creature_panel();
 int setup_new_game QMAJIK_CALL_PARAMS((void));
 int show_monster_status QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int show_rumor_event();

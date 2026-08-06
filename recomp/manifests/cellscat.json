@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -14,27 +16,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 10
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_scatter_below",
-          "mz_relocation": false,
-          "public_offset": 18,
-          "target_name": "_random_scatter_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_scatter_below",
-          "mz_relocation": false,
-          "public_offset": 44,
-          "target_name": "_random_scatter_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_scatter_below",
-          "mz_relocation": false,
-          "public_offset": 75,
-          "target_name": "_random_scatter_below"
         },
         {
           "executable_value_le": 16471,
@@ -89,8 +70,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _scatter_position_in_bounds",
           "mz_relocation": true,
-          "public_offset": 270,
-          "target_name": "_position_in_bounds"
+          "public_offset": 270
         },
         {
           "executable_value_le": 16471,
@@ -142,20 +122,6 @@
           "target_name": "_reset_square"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_scatter_below",
-          "mz_relocation": false,
-          "public_offset": 461,
-          "target_name": "_random_scatter_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_scatter_below",
-          "mz_relocation": false,
-          "public_offset": 480,
-          "target_name": "_random_scatter_below"
-        },
-        {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _scatter_shared",
           "mz_relocation": true,
@@ -187,8 +153,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _scatter_position_in_bounds",
           "mz_relocation": true,
-          "public_offset": 540,
-          "target_name": "_position_in_bounds"
+          "public_offset": 540
         },
         {
           "executable_value_le": 16471,
@@ -245,5 +210,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/cellscat.c"
+  "source": "../source/mapall.c"
 }

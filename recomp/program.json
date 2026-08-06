@@ -639,13 +639,6 @@
     {
       "module": "GAME_UNNAMED_PACK_SELECTION",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         91190
@@ -655,13 +648,6 @@
     {
       "module": "GAME_UNNAMED_ENCODED_TARGET",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         91868
@@ -680,13 +666,6 @@
     {
       "module": "GAME_UNNAMED_AMOUNT_HALVING",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         183958,
@@ -697,13 +676,6 @@
     {
       "module": "GAME_UNNAMED_CHAIN_SPLICING",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         187099,
@@ -769,13 +741,6 @@
     {
       "module": "GAME_UNNAMED_TEN_ACTOR_POPULATION",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         40003
@@ -785,13 +750,6 @@
     {
       "module": "GAME_UNNAMED_CHAIN_UNLINK",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         88528
@@ -801,13 +759,6 @@
     {
       "module": "GAME_UNNAMED_NODE_INSERT",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         138394
@@ -827,13 +778,6 @@
       "module": "GAME_UNNAMED_FAR_TABLE_CLEAR",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         51781
       ],
@@ -842,13 +786,6 @@
     {
       "module": "GAME_UNNAMED_RECTANGLE_INITIALIZATION",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         42656
@@ -878,13 +815,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_THROW_ITEM",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         81923
@@ -894,13 +824,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_WEAR_EQUIPMENT",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         85823
@@ -910,13 +833,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_DROP_ITEM",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         92461
@@ -989,13 +905,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_GET_FROM_PACK",
       "source": "recomp/source/statview.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         238192
@@ -1046,13 +955,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_TAKE_OFF_EQUIPMENT",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         87417
@@ -1109,13 +1011,6 @@
       "module": "GAME_KEYBOARD_ACTION_OPTIONS",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         224524
       ],
@@ -1124,13 +1019,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_READ",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         84678
@@ -1167,13 +1055,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_PACK",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         89477
@@ -1183,13 +1064,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_MONSTER_STATUS",
       "source": "recomp/source/statview.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         236607
@@ -1235,13 +1109,6 @@
     {
       "module": "GAME_EQUIPMENT_SLOT_SELECTORS",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         85395,
@@ -1252,13 +1119,6 @@
     {
       "module": "GAME_IN_HAND_ITEM_SELECTOR",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         83827
@@ -1268,13 +1128,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_ZAP_ITEM",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         84340
@@ -1302,13 +1155,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_PACK_LIST",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         89300
@@ -1327,13 +1173,6 @@
     {
       "module": "GAME_KEYBOARD_ACTION_EQUIPMENT",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         94651
@@ -1390,7 +1229,7 @@
         22192,
         22237
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-gameinit.json"
     },
     {
       "module": "GAME_RANDOM_ROLL_LEAF",
@@ -1399,7 +1238,7 @@
       "image_offsets": [
         22819
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-gameinit.json"
     },
     {
       "module": "GAME_POINTER_FLAG_LEAF",
@@ -1408,80 +1247,43 @@
       "image_offsets": [
         27489
       ],
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-gameinit.json"
     },
     {
       "module": "GAME_BOUNDS_LEAF",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         38996
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-mapall.json"
     },
     {
       "module": "GAME_CELL_STATE_LEAF",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         47488
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-cellrm.json"
     },
     {
       "module": "GAME_BYTE_CLEAR_LEAF",
       "source": "recomp/source/worldsys.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k",
-        "-zCC0D010"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         54737
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-worldsys.json"
     },
     {
       "module": "GAME_TEXT_RANDOMIZATION_LEAF",
       "source": "recomp/source/worldsys.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k",
-        "-zCC0D010"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         57039
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-worldsys.json"
     },
     {
       "module": "GAME_TEXT_LEAVES",
@@ -1493,7 +1295,7 @@
         118986,
         119019
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-itemcmd.json"
     },
     {
       "module": "GAME_MAP_CLAMP_LEAVES",
@@ -1503,72 +1305,44 @@
         134039,
         134084
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-typeall.json"
     },
     {
       "module": "GAME_RECORD_VALUE_LEAF",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         138372
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-statall.json"
     },
     {
       "module": "GAME_RECORD_DECAY_LEAF",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         144436
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-statall.json"
     },
     {
       "module": "GAME_FLAG_CLEAR_LEAF",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         210787
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-itemall.json"
     },
     {
       "module": "GAME_TONE_LEAVES",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         229112,
         229166
       ],
-      "verification_manifest": "recomp/manifests/coreutil.json"
+      "verification_manifest": "recomp/manifests/coreutil-display.json"
     },
     {
       "module": "GAME_INPUT",
@@ -1597,7 +1371,7 @@
       "image_offsets": [
         22107
       ],
-      "verification_manifest": "recomp/manifests/map_leaves.json"
+      "verification_manifest": "recomp/manifests/map_leaves-gameinit.json"
     },
     {
       "module": "GAME_TERRAIN_GRID_MARK",
@@ -1606,63 +1380,35 @@
       "image_offsets": [
         27572
       ],
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "verification_manifest": "recomp/manifests/chainmm.json"
     },
     {
       "module": "GAME_MAP_NEIGHBOR_STATE_TEST",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         32302
       ],
-      "verification_manifest": "recomp/manifests/map_leaves.json"
+      "verification_manifest": "recomp/manifests/map_leaves-mapall.json"
     },
     {
       "module": "GAME_MAP_STATE_NORMALIZATION",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         38634,
         38743
       ],
-      "verification_manifest": "recomp/manifests/map_leaves.json"
+      "verification_manifest": "recomp/manifests/map_leaves-mapall.json"
     },
     {
       "module": "GAME_MAP_NEIGHBORHOOD_LEAF",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         190028
       ],
-      "verification_manifest": "recomp/manifests/map_leaves.json"
+      "verification_manifest": "recomp/manifests/map_leaves-fightall.json"
     },
     {
       "module": "GAME_LIST_LEAVES",
@@ -1682,39 +1428,25 @@
         23473,
         23555
       ],
-      "verification_manifest": "recomp/manifests/gameutil.json"
+      "verification_manifest": "recomp/manifests/gameutil-gameinit.json"
     },
     {
       "module": "GAME_POSITION_OFFSET",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         186596
       ],
-      "verification_manifest": "recomp/manifests/gameutil.json"
+      "verification_manifest": "recomp/manifests/gameutil-fightall.json"
     },
     {
       "module": "GAME_MODE_SELECTION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         210697
       ],
-      "verification_manifest": "recomp/manifests/gameutil.json"
+      "verification_manifest": "recomp/manifests/gameutil-itemall.json"
     },
     {
       "module": "GAME_LEVEL_COUNTS",
@@ -1724,7 +1456,7 @@
         64127,
         64209
       ],
-      "verification_manifest": "recomp/manifests/tabcount.json"
+      "verification_manifest": "recomp/manifests/tabcount-actorsys.json"
     },
     {
       "module": "GAME_LINK_GROUP_COUNT",
@@ -1733,7 +1465,7 @@
       "image_offsets": [
         122503
       ],
-      "verification_manifest": "recomp/manifests/tabcount.json"
+      "verification_manifest": "recomp/manifests/tabcount-typeall.json"
     },
     {
       "module": "GAME_LINK_PREPEND",
@@ -1752,62 +1484,34 @@
         27196,
         27360
       ],
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "verification_manifest": "recomp/manifests/links.json"
     },
     {
       "module": "GAME_HEAD_AWARE_UNLINK",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "recovered_historical_translation_unit_turbo_c_2_01",
       "image_offsets": [
         88378
       ],
-      "verification_manifest": "recomp/manifests/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore-menuall.json"
     },
     {
       "module": "GAME_PLAIN_UNLINK",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "recovered_historical_translation_unit_turbo_c_2_01",
       "image_offsets": [
         88689
       ],
-      "verification_manifest": "recomp/manifests/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore-menuall.json"
     },
     {
       "module": "GAME_NODE_INSERTION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "recovered_historical_translation_unit_turbo_c_2_01",
       "image_offsets": [
         138491
       ],
-      "verification_manifest": "recomp/manifests/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore-statall.json"
     },
     {
       "module": "GAME_RECYCLE_NODE_CHAIN",
@@ -1816,7 +1520,7 @@
       "image_offsets": [
         212823
       ],
-      "verification_manifest": "recomp/manifests/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore-poolmem.json"
     },
     {
       "module": "GAME_TAIL_ORDER_UNLINK",
@@ -1825,7 +1529,7 @@
       "image_offsets": [
         214356
       ],
-      "verification_manifest": "recomp/manifests/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore-poolmem.json"
     },
     {
       "module": "GAME_MORE_LINKS_C34F90",
@@ -1835,39 +1539,25 @@
         221398,
         221492
       ],
-      "verification_manifest": "recomp/manifests/linkmore.json"
+      "verification_manifest": "recomp/manifests/linkmore-parley.json"
     },
     {
       "module": "GAME_WORD_RECORD_CONSTRUCTION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_listed_functions_turbo_c_2_01",
       "image_offsets": [
         138281
       ],
-      "verification_manifest": "recomp/manifests/recops.json"
+      "verification_manifest": "recomp/manifests/recops-statall.json"
     },
     {
       "module": "GAME_RECORD_EFFECT_CONSTRUCTION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_listed_functions_turbo_c_2_01",
       "image_offsets": [
         148331
       ],
-      "verification_manifest": "recomp/manifests/recops.json"
+      "verification_manifest": "recomp/manifests/recops-statall.json"
     },
     {
       "module": "GAME_CURRENT_RECORD_ONE_WRAPPER",
@@ -1876,7 +1566,7 @@
       "image_offsets": [
         151911
       ],
-      "verification_manifest": "recomp/manifests/recops.json"
+      "verification_manifest": "recomp/manifests/recops-statall.json"
     },
     {
       "module": "GAME_CURRENT_RECORD_TWO_WRAPPER",
@@ -1885,7 +1575,7 @@
       "image_offsets": [
         153594
       ],
-      "verification_manifest": "recomp/manifests/recops.json"
+      "verification_manifest": "recomp/manifests/recops-effacts.json"
     },
     {
       "module": "GAME_RECORD_DELTA_WRAPPER",
@@ -1894,39 +1584,25 @@
       "image_offsets": [
         168597
       ],
-      "verification_manifest": "recomp/manifests/recops.json"
+      "verification_manifest": "recomp/manifests/recops-navall.json"
     },
     {
       "module": "GAME_GUARDED_EFFECT_WRAPPER",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_listed_functions_turbo_c_2_01",
       "image_offsets": [
         183893
       ],
-      "verification_manifest": "recomp/manifests/recops.json"
+      "verification_manifest": "recomp/manifests/recops-fightall.json"
     },
     {
       "module": "GAME_CURRENT_RECORD_ZERO_WRAPPER",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_listed_functions_turbo_c_2_01",
       "image_offsets": [
         199537
       ],
-      "verification_manifest": "recomp/manifests/recops.json"
+      "verification_manifest": "recomp/manifests/recops-itemall.json"
     },
     {
       "module": "GAME_WRAPPERS_C34F90",
@@ -1935,7 +1611,7 @@
       "image_offsets": [
         216981
       ],
-      "verification_manifest": "recomp/manifests/recops.json"
+      "verification_manifest": "recomp/manifests/recops-parley.json"
     },
     {
       "module": "GAME_RESET_WRAPPER",
@@ -1944,23 +1620,16 @@
       "image_offsets": [
         18198
       ],
-      "verification_manifest": "recomp/manifests/gamewrap.json"
+      "verification_manifest": "recomp/manifests/gamewrap-gameinit.json"
     },
     {
       "module": "GAME_OPERATION_PAIR_WRAPPER",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         145949
       ],
-      "verification_manifest": "recomp/manifests/gamewrap.json"
+      "verification_manifest": "recomp/manifests/gamewrap-statall.json"
     },
     {
       "module": "GAME_MODE_SIX_WRAPPER",
@@ -1969,7 +1638,7 @@
       "image_offsets": [
         158675
       ],
-      "verification_manifest": "recomp/manifests/gamewrap.json"
+      "verification_manifest": "recomp/manifests/gamewrap-effacts.json"
     },
     {
       "module": "GAME_CURRENT_ACTION_PAIR_WRAPPER",
@@ -1978,23 +1647,16 @@
       "image_offsets": [
         162021
       ],
-      "verification_manifest": "recomp/manifests/gamewrap.json"
+      "verification_manifest": "recomp/manifests/gamewrap-effacts.json"
     },
     {
       "module": "GAME_ACCUMULATED_VALUE_WRAPPER",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         199801
       ],
-      "verification_manifest": "recomp/manifests/gamewrap.json"
+      "verification_manifest": "recomp/manifests/gamewrap-itemall.json"
     },
     {
       "module": "GAME_GRID_NEIGHBOR_CALCULATIONS",
@@ -2004,34 +1666,20 @@
         123498,
         123669
       ],
-      "verification_manifest": "recomp/manifests/gridcalc.json"
+      "verification_manifest": "recomp/manifests/gridcalc-typeall.json"
     },
     {
       "module": "GAME_CELL_VALUE_CALCULATION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         145248
       ],
-      "verification_manifest": "recomp/manifests/gridcalc.json"
+      "verification_manifest": "recomp/manifests/gridcalc-statall.json"
     },
     {
       "module": "GAME_VIEWPORT_COPY",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         76214
@@ -2045,7 +1693,7 @@
       "image_offsets": [
         131859
       ],
-      "verification_manifest": "recomp/manifests/dispatch.json"
+      "verification_manifest": "recomp/manifests/dispatch-typeall.json"
     },
     {
       "module": "GAME_LEVEL_EFFECTS",
@@ -2060,13 +1708,6 @@
       "module": "GAME_CELL_LIST_UNLINK",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         47816
       ],
@@ -2089,7 +1730,7 @@
       "image_offsets": [
         71438
       ],
-      "verification_manifest": "recomp/manifests/recutil.json"
+      "verification_manifest": "recomp/manifests/recutil-actorsys.json"
     },
     {
       "module": "GAME_FILTER_NODE_COLLECTION",
@@ -2098,34 +1739,20 @@
       "image_offsets": [
         73017
       ],
-      "verification_manifest": "recomp/manifests/recutil.json"
+      "verification_manifest": "recomp/manifests/recutil-actorsys.json"
     },
     {
       "module": "GAME_NODE_MARK_CLEAR",
       "source": "recomp/source/navall.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         167108
       ],
-      "verification_manifest": "recomp/manifests/recutil.json"
+      "verification_manifest": "recomp/manifests/recutil-navall.json"
     },
     {
       "module": "GAME_GRID_CLEAR",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         38583
@@ -2135,13 +1762,6 @@
     {
       "module": "GAME_GRID_BORDER",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         38854
@@ -2152,13 +1772,6 @@
       "module": "GAME_RANDOM_NOISE",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         229046
       ],
@@ -2171,24 +1784,17 @@
       "image_offsets": [
         111457
       ],
-      "verification_manifest": "recomp/manifests/actutil.json"
+      "verification_manifest": "recomp/manifests/actutil-commands.json"
     },
     {
       "module": "GAME_LEVEL_VALUE_ACTIONS",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         147402,
         147482
       ],
-      "verification_manifest": "recomp/manifests/actutil.json"
+      "verification_manifest": "recomp/manifests/actutil-statall.json"
     },
     {
       "module": "GAME_SELECTED_RECORD_ACTION",
@@ -2197,39 +1803,25 @@
       "image_offsets": [
         153525
       ],
-      "verification_manifest": "recomp/manifests/actutil.json"
+      "verification_manifest": "recomp/manifests/actutil-effacts.json"
     },
     {
       "module": "GAME_RANDOM_ACTION_SELECTION",
       "source": "recomp/source/navall.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         166657
       ],
-      "verification_manifest": "recomp/manifests/actutil.json"
+      "verification_manifest": "recomp/manifests/actutil-navall.json"
     },
     {
       "module": "GAME_ACTIVE_RECORD_VALUE_UPDATE",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         200685
       ],
-      "verification_manifest": "recomp/manifests/actutil.json"
+      "verification_manifest": "recomp/manifests/actutil-itemall.json"
     },
     {
       "module": "GAME_KEYED_LISTS",
@@ -2274,13 +1866,6 @@
     {
       "module": "GAME_SCALED_CHARGE_EFFECT",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         205251
@@ -2290,13 +1875,6 @@
     {
       "module": "GAME_ELIGIBLE_EFFECT_CONSUMPTION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         208249
@@ -2306,13 +1884,6 @@
     {
       "module": "GAME_RECORD_POSITION",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         81754
@@ -2322,50 +1893,29 @@
     {
       "module": "GAME_SCREEN_ENTRY_CLEAR",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         75814
       ],
-      "verification_manifest": "recomp/manifests/screenui.json"
+      "verification_manifest": "recomp/manifests/screenui-menuall.json"
     },
     {
       "module": "GAME_SCREEN_ROW_CLEAR",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         76090
       ],
-      "verification_manifest": "recomp/manifests/screenui.json"
+      "verification_manifest": "recomp/manifests/screenui-menuall.json"
     },
     {
       "module": "GAME_SCREEN_INITIALIZATION_C38740",
       "source": "recomp/source/statview.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "recovered_historical_translation_unit_turbo_c_2_01",
       "image_offsets": [
         231242
       ],
-      "verification_manifest": "recomp/manifests/screenui.json"
+      "verification_manifest": "recomp/manifests/screenui-statview.json"
     },
     {
       "module": "GAME_RECORD_CLEANUP",
@@ -2393,7 +1943,7 @@
         26353,
         26471
       ],
-      "verification_manifest": "recomp/manifests/listnew.json"
+      "verification_manifest": "recomp/manifests/listnew-gameinit.json"
     },
     {
       "module": "GAME_EVENT_RECORD_CREATION",
@@ -2417,13 +1967,6 @@
       "module": "GAME_MAP_CELL_STATE",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         47539,
         47694
@@ -2434,13 +1977,6 @@
       "module": "GAME_MAP_CELL_OBJECT_REMOVAL",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         50050
       ],
@@ -2450,13 +1986,6 @@
       "module": "GAME_MAP_CELL_LINK_REMOVAL",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         50402
       ],
@@ -2533,13 +2062,6 @@
       "module": "GAME_CELL_NODE_INSERTION",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         45294,
         45642,
@@ -2550,13 +2072,6 @@
     {
       "module": "GAME_MESSAGE_UTILITIES",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         29927,
@@ -2577,13 +2092,6 @@
     {
       "module": "GAME_FOG_WARNING",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         210821
@@ -2632,13 +2140,6 @@
     {
       "module": "GAME_SPIRIT_REMOVAL",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         143848
@@ -2648,13 +2149,6 @@
     {
       "module": "GAME_KIND_80_ACTION",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         183785
@@ -2673,13 +2167,6 @@
     {
       "module": "GAME_LINGERING_STATUS_MESSAGE",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         142114
@@ -2689,13 +2176,6 @@
     {
       "module": "GAME_LEVEL_ITEM_ACTIVATION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         199416
@@ -2705,13 +2185,6 @@
     {
       "module": "GAME_CHARM_ESCAPE",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         143535
@@ -2721,29 +2194,15 @@
     {
       "module": "GAME_STATIONARY_MOVEMENT",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         143672
       ],
-      "verification_manifest": "recomp/manifests/wander.json"
+      "verification_manifest": "recomp/manifests/wander-statall.json"
     },
     {
       "module": "GAME_STATUS_AND_RUMOR_UI",
       "source": "recomp/source/statview.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         231555,
@@ -2764,13 +2223,6 @@
     {
       "module": "GAME_POSITION_DAMAGE",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         189269
@@ -2789,13 +2241,6 @@
     {
       "module": "GAME_TEXT_LIST_ENTRY",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         75899
@@ -2805,13 +2250,6 @@
     {
       "module": "GAME_WALL_CELL_MARKING",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         205049
@@ -2821,13 +2259,6 @@
     {
       "module": "GAME_FEAR_REDUCTION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         150209,
@@ -2866,13 +2297,6 @@
     {
       "module": "GAME_SENSITIVITY_EFFECT",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         145750
@@ -2883,17 +2307,10 @@
       "module": "GAME_CHAIN_RECORD_REMOVAL",
       "source": "recomp/source/gameinit.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         28341
       ],
-      "verification_manifest": "recomp/manifests/unlink.json"
+      "verification_manifest": "recomp/manifests/unlink-gameinit.json"
     },
     {
       "module": "GAME_CURSE_EFFECT_CONSTRUCTION",
@@ -2907,13 +2324,6 @@
     {
       "module": "GAME_POSITION_RECORD_DECAY",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         184185
@@ -2923,13 +2333,6 @@
     {
       "module": "GAME_TIMED_EFFECT_UPDATE",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         196865
@@ -2939,13 +2342,6 @@
     {
       "module": "GAME_DUNGEON_LEVEL_HEADING",
       "source": "recomp/source/statview.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         231321
@@ -2964,13 +2360,6 @@
     {
       "module": "GAME_EFFECT_RESISTANCE_CHECK",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         138043
@@ -2984,7 +2373,7 @@
       "image_offsets": [
         217033
       ],
-      "verification_manifest": "recomp/manifests/dispatch.json"
+      "verification_manifest": "recomp/manifests/dispatch-parley.json"
     },
     {
       "module": "GAME_RANDOM_RECORD_RELOCATION",
@@ -2998,13 +2387,6 @@
     {
       "module": "GAME_INVENTORY_NODE_UNLINK",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         193812
@@ -3014,13 +2396,6 @@
     {
       "module": "GAME_ACTOR_EFFECT_AMOUNT_TOTAL",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         184924
@@ -3030,13 +2405,6 @@
     {
       "module": "GAME_MUTATING_EFFECT_WALK",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         202983
@@ -3046,13 +2414,6 @@
     {
       "module": "GAME_FOUR_RECORD_ORIGIN_SPAWN",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         42713
@@ -3071,13 +2432,6 @@
     {
       "module": "GAME_RECORD_EFFECT_EQUALITY",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         90039
@@ -3087,13 +2441,6 @@
     {
       "module": "GAME_ACTOR_HEALING_OR_PAIN",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         139073
@@ -3113,13 +2460,6 @@
     {
       "module": "GAME_SCALED_EFFECT_WRAPPERS",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         139363,
@@ -3142,13 +2482,6 @@
     {
       "module": "GAME_ACTOR_MINIMUM_VALUE",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         188311
@@ -3167,13 +2500,6 @@
     {
       "module": "GAME_ACTOR_ATTACHMENT_CREATION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         197998
@@ -3199,22 +2525,9 @@
       "verification_manifest": "recomp/manifests/focusup.json"
     },
     {
-      "module": "GAME_RANDOM_RECORD_PLACEMENT",
-      "source": "recomp/source/randrec.c",
-      "role": "superseded_by_byte_exact_partyall_module",
-      "verification_manifest": "recomp/manifests/randrec.json"
-    },
-    {
       "module": "GAME_MODAL_WAIT_LOOP",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         226047
       ],
@@ -3224,28 +2537,14 @@
       "module": "GAME_CONDITIONAL_ACTOR_LINK",
       "source": "recomp/source/navall.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         165381
       ],
-      "verification_manifest": "recomp/manifests/actlink.json"
+      "verification_manifest": "recomp/manifests/actlink-navall.json"
     },
     {
       "module": "GAME_ITEM_POISONING",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         150068
@@ -3255,13 +2554,6 @@
     {
       "module": "GAME_RECORD_HALVING",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         180517
@@ -3280,13 +2572,6 @@
     {
       "module": "GAME_POISON_EFFECT_CONSTRUCTION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         148646,
@@ -3303,13 +2588,6 @@
       "module": "GAME_CELL_INDEXED_OBJECT_UPDATE",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         50255
       ],
@@ -3318,13 +2596,6 @@
     {
       "module": "GAME_RANDOM_MAP_PATHS",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         44396
@@ -3334,13 +2605,6 @@
     {
       "module": "GAME_LEVEL_MAP_SELECTOR",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         44515
@@ -3350,13 +2614,6 @@
     {
       "module": "GAME_RANDOM_MAP_CODE",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         44709
@@ -3375,13 +2632,6 @@
     {
       "module": "GAME_ACTOR_FLEEING_GATE",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         143356
@@ -3401,13 +2651,6 @@
       "module": "GAME_CONDITIONAL_ACTION_CHAIN",
       "source": "recomp/source/gameinit.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         28602
       ],
@@ -3444,13 +2687,6 @@
     {
       "module": "GAME_SURROUNDING_MAP_FEATURES",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         35614
@@ -3470,13 +2706,6 @@
     {
       "module": "GAME_CELL_AMOUNT_UPDATES",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         146657,
@@ -3497,13 +2726,6 @@
     {
       "module": "GAME_ACTOR_CELL_OBJECT_SCAN",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         199580
@@ -3514,13 +2736,6 @@
       "module": "GAME_TEXT_SYMBOL_DRAWING",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         225180,
         225445
@@ -3530,13 +2745,6 @@
     {
       "module": "GAME_ACTOR_FLINCH_DISPLACEMENT",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         144494
@@ -3555,13 +2763,6 @@
     {
       "module": "GAME_VISIBLE_EFFECT_MESSAGE",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         146403
@@ -3589,13 +2790,6 @@
     {
       "module": "GAME_RANGE_GATED_EFFECT",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         183527
@@ -3605,13 +2799,6 @@
     {
       "module": "GAME_POSITIONED_ACTOR_DRAIN",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         148381
@@ -3621,13 +2808,6 @@
     {
       "module": "GAME_TRIGGERED_CELL_TRANSITION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         204783
@@ -3638,13 +2818,6 @@
       "module": "GAME_ALTERNATE_TEXT_LAYOUT",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         229233
       ],
@@ -3654,13 +2827,6 @@
       "module": "GAME_GRAPHICS_TEXT_LAYOUT",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         229560
       ],
@@ -3673,7 +2839,7 @@
       "image_offsets": [
         96628
       ],
-      "verification_manifest": "recomp/manifests/useitem.json"
+      "verification_manifest": "recomp/manifests/useitem-commands.json"
     },
     {
       "module": "GAME_ACTOR_VIEW_EDGES",
@@ -3688,13 +2854,6 @@
       "module": "GAME_MAP_OBJECT_PLACEMENT",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         52637
       ],
@@ -3703,13 +2862,6 @@
     {
       "module": "GAME_MAP_OBJECT_CLEANUP_PASS",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         38315
@@ -3720,13 +2872,6 @@
       "module": "GAME_CELL_OBJECT_ACCEPTANCE",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         51898
       ],
@@ -3736,13 +2881,6 @@
       "module": "GAME_CELL_SIGHT_TRANSMISSION",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         52230
       ],
@@ -3752,13 +2890,6 @@
       "module": "GAME_CELL_PAYLOAD_PLACEMENT",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         52931
       ],
@@ -3767,13 +2898,6 @@
     {
       "module": "GAME_RECTANGULAR_MAP_FEATURES",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         42909,
@@ -3786,13 +2910,6 @@
     {
       "module": "GAME_SMALL_MAP_FEATURE_SCATTER",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         44120
@@ -3802,13 +2919,6 @@
     {
       "module": "GAME_TOTAL_ACTOR_EFFECT",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         188406
@@ -3819,13 +2929,6 @@
       "module": "GAME_LAYERED_VIEWPORT_BORDER",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         225693
       ],
@@ -3834,24 +2937,11 @@
     {
       "module": "GAME_ACTOR_RECORD_REMOVAL",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         179563
       ],
       "verification_manifest": "recomp/manifests/actorout.json"
-    },
-    {
-      "module": "GAME_THIRTEEN_LINK_CHAIN_CHECK",
-      "source": "recomp/source/gemwin.c",
-      "role": "superseded_by_byte_exact_partyall_module",
-      "verification_manifest": "recomp/manifests/gemwin.json"
     },
     {
       "module": "GAME_RANDOM_NEARBY_OBJECT_SEARCH",
@@ -3865,13 +2955,6 @@
     {
       "module": "GAME_RANK_GATED_FOCUS_LINK",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         145428
@@ -3881,13 +2964,6 @@
     {
       "module": "GAME_ACTOR_RESOURCE_RESTORATION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         140528
@@ -3897,13 +2973,6 @@
     {
       "module": "GAME_RANDOM_SINGLE_RECORD_SPAWN",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         210414
@@ -3913,13 +2982,6 @@
     {
       "module": "GAME_DIRECTIONAL_FEAR_ACTION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         143049
@@ -3929,13 +2991,6 @@
     {
       "module": "GAME_LINKED_OBJECT_CLONE",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         91446
@@ -3945,13 +3000,6 @@
     {
       "module": "GAME_PROBABILISTIC_ACTOR_DAMAGE",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         180664
@@ -3970,13 +3018,6 @@
     {
       "module": "GAME_TWO_PASS_MAP_AREA_TRANSFORM",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         39396
@@ -3990,7 +3031,7 @@
       "image_offsets": [
         116395
       ],
-      "verification_manifest": "recomp/manifests/actlink.json"
+      "verification_manifest": "recomp/manifests/actlink-itemcmd.json"
     },
     {
       "module": "GAME_ACTOR_LINK_TIER",
@@ -4005,13 +3046,6 @@
       "module": "GAME_REACTION_RESOURCE_LOAD",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         224228
       ],
@@ -4020,13 +3054,6 @@
     {
       "module": "GAME_TOTAL_ACTOR_INVENTORY_VALUE",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         92104
@@ -4036,13 +3063,6 @@
     {
       "module": "GAME_ACTOR_RESOURCE_DRAIN",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         180978
@@ -4052,13 +3072,6 @@
     {
       "module": "GAME_ACTOR_LINKED_EFFECTS",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         147951
@@ -4068,13 +3081,6 @@
     {
       "module": "GAME_MAP_DISPLAY_CELL_UPDATE",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         190525
@@ -4084,13 +3090,6 @@
     {
       "module": "GAME_RANDOM_LINKED_RECORD_POPULATION",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         39693
@@ -4100,13 +3099,6 @@
     {
       "module": "GAME_ACTOR_BOOST",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         204440
@@ -4116,13 +3108,6 @@
     {
       "module": "GAME_SIX_LINE_PANEL",
       "source": "recomp/source/statview.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         237811
@@ -4143,13 +3128,6 @@
     {
       "module": "GAME_RANDOM_MAP_RECTANGLE_CARVE",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         32516
@@ -4159,13 +3137,6 @@
     {
       "module": "GAME_CELL_SILENCE_EFFECT",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         147060
@@ -4179,19 +3150,12 @@
       "image_offsets": [
         155622
       ],
-      "verification_manifest": "recomp/manifests/actmove.json"
+      "verification_manifest": "recomp/manifests/actmove-effacts.json"
     },
     {
       "module": "GAME_ACTOR_DIRECTION_FALLBACKS",
       "source": "recomp/source/navall.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         168222
       ],
@@ -4210,13 +3174,6 @@
       "module": "GAME_ACTOR_NAVIGATION_SELECTION",
       "source": "recomp/source/navall.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         166724
       ],
@@ -4226,13 +3183,6 @@
       "module": "GAME_TITLE_INFORMATION_SCREEN",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         226115
       ],
@@ -4241,13 +3191,6 @@
     {
       "module": "GAME_ACTOR_REVIVAL_UPDATE",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         186723
@@ -4266,13 +3209,6 @@
     {
       "module": "GAME_ACTOR_FLEEING_UPDATE",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         142675
@@ -4282,13 +3218,6 @@
     {
       "module": "GAME_ACTOR_SMOKE_DAMAGE_UPDATE",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         181317,
@@ -4336,13 +3265,6 @@
     {
       "module": "GAME_RANDOM_MAP_AREA_CLEAR",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         34459
@@ -4356,19 +3278,12 @@
       "image_offsets": [
         119459
       ],
-      "verification_manifest": "recomp/manifests/wander.json"
+      "verification_manifest": "recomp/manifests/wander-itemcmd.json"
     },
     {
       "module": "GAME_ACTOR_REST_UPDATE",
       "source": "recomp/source/navall.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         164936
       ],
@@ -4377,13 +3292,6 @@
     {
       "module": "GAME_SCREEN_GRID_REDRAW",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         76404
@@ -4393,14 +3301,6 @@
     {
       "module": "GAME_MATERIAL_REACTION",
       "source": "recomp/source/worldsys.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k",
-        "-zCC0D010"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         62246
@@ -4410,13 +3310,6 @@
     {
       "module": "GAME_INVENTORY_DRAW",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         94282
@@ -4426,13 +3319,6 @@
     {
       "module": "GAME_NOXIOUS_GAS",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         183142
@@ -4442,13 +3328,6 @@
     {
       "module": "GAME_PACKED_GLYPH_DRAW",
       "source": "recomp/source/display.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         230849
@@ -4467,13 +3346,6 @@
     {
       "module": "GAME_SEVEN_RECORD_SPAWN",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         39039
@@ -4483,13 +3355,6 @@
     {
       "module": "GAME_RANDOM_INTOXICATION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         140115
@@ -4499,13 +3364,6 @@
     {
       "module": "GAME_EFFECT_408_APPLICATION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         139747
@@ -4524,13 +3382,6 @@
     {
       "module": "GAME_DEFINITION_PROTECTION_EFFECT",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         147562
@@ -4540,13 +3391,6 @@
     {
       "module": "GAME_DEFINITION_LIGHT_EFFECT",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         146003
@@ -4556,13 +3400,6 @@
     {
       "module": "GAME_EMPTY_CELL_ITEM_CREATION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         201226
@@ -4572,13 +3409,6 @@
     {
       "module": "GAME_ACTOR_CURSE_APPLICATION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         140849
@@ -4588,13 +3418,6 @@
     {
       "module": "GAME_DEFINITION_RECORD_SPLITTING",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         198988
@@ -4608,19 +3431,11 @@
       "image_offsets": [
         162065
       ],
-      "verification_manifest": "recomp/manifests/spawnact.json"
+      "verification_manifest": "recomp/manifests/spawnact-effacts.json"
     },
     {
       "module": "GAME_TERRAIN_CELL_POPULATION",
       "source": "recomp/source/worldsys.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k",
-        "-zCC0D010"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         53277
@@ -4630,13 +3445,6 @@
     {
       "module": "GAME_FOCUS_ACTOR_REGENERATION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         143945
@@ -4646,13 +3454,6 @@
     {
       "module": "GAME_DEFINITION_SPELL_EFFECT",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         142243
@@ -4662,13 +3463,6 @@
     {
       "module": "GAME_CONTINUING_PARALYZATION",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         141228
@@ -4687,13 +3481,6 @@
     {
       "module": "GAME_ACTOR_RESISTANCE_FEEDBACK",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         141705
@@ -4703,13 +3490,6 @@
     {
       "module": "GAME_MAP_POSITION_BLINK",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         138585
@@ -4719,13 +3499,6 @@
     {
       "module": "GAME_EFFECT_0406_CREATION",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         188851
@@ -4735,13 +3508,6 @@
     {
       "module": "GAME_DEFINITION_DRIVEN_MAP_FIELD",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         187349
@@ -4751,13 +3517,6 @@
     {
       "module": "GAME_MAP_HAZARD_NEUTRALIZATION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         198505
@@ -4767,13 +3526,6 @@
     {
       "module": "GAME_FIELD_0429_GENERATION",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         187821
@@ -4783,13 +3535,6 @@
     {
       "module": "GAME_WEB_TRAP_ACTOR_INTERACTION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         200756
@@ -4808,13 +3553,6 @@
     {
       "module": "GAME_HIDDEN_HAZARD_REVEAL",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         198094
@@ -4824,13 +3562,6 @@
     {
       "module": "GAME_COLLISION_SCALED_ACTOR_EFFECT",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         186175
@@ -4840,13 +3571,6 @@
     {
       "module": "GAME_EMPTY_MAP_GLYPH_RECONSTRUCTION",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         190115
@@ -4856,13 +3580,6 @@
     {
       "module": "GAME_INVENTORY_ITEM_DROP",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         209421
@@ -4872,18 +3589,11 @@
     {
       "module": "GAME_INTRUSIVE_ACTOR_NODE_UNLINK",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         88791
       ],
-      "verification_manifest": "recomp/manifests/unlink.json"
+      "verification_manifest": "recomp/manifests/unlink-menuall.json"
     },
     {
       "module": "GAME_SCROLLING_MAP_VIEWPORT_REDRAW",
@@ -4897,13 +3607,6 @@
     {
       "module": "GAME_CHARGED_WAND_FLARE_AND_EXPLOSION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         205397
@@ -4914,12 +3617,6 @@
       "module": "GAME_GRAPHICS_BACKING_BUFFER_SETUP",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
       "image_offsets": [
         229882
       ],
@@ -4928,13 +3625,6 @@
     {
       "module": "GAME_RANDOM_EXPANDING_MAP_PATHS",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         37808
@@ -4944,13 +3634,6 @@
     {
       "module": "GAME_DECAYING_RECORD_MOVEMENT",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         184401
@@ -4970,13 +3653,6 @@
       "module": "GAME_DEFERRED_EVENT_CALLBACK_DISPATCH",
       "source": "recomp/source/gameinit.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         28782
       ],
@@ -4994,13 +3670,6 @@
     {
       "module": "GAME_DIRECTIONAL_MAP_WEDGE_PAINT",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         35786
@@ -5010,13 +3679,6 @@
     {
       "module": "GAME_LEVEL_SCALED_TRAP_GENERATION",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         40095
@@ -5044,13 +3706,6 @@
     {
       "module": "GAME_PACKED_PICTURE_RECORD_LOADING",
       "source": "recomp/source/display.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         230358
@@ -5060,13 +3715,6 @@
     {
       "module": "GAME_ACTOR_COLLISION_RESOLUTION",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         189446
@@ -5076,13 +3724,6 @@
     {
       "module": "GAME_POTION_EFFECT_ADJUSTMENT",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         209879
@@ -5092,13 +3733,6 @@
     {
       "module": "GAME_MAP_FIELD_CREATION_AND_FIRE_REPLACEMENT",
       "source": "recomp/source/statall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         144717
@@ -5144,13 +3778,6 @@
     {
       "module": "GAME_IMPACT_DAMAGE_AND_VISIBLE_CELL_FLASH",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         179881
@@ -5170,13 +3797,6 @@
       "module": "GAME_ACTOR_EFFECT_CHAIN_REMOVAL_AND_STATE_REPAIR",
       "source": "recomp/source/gameinit.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         27634
       ],
@@ -5185,14 +3805,6 @@
     {
       "module": "GAME_MAP_CELL_DISPLAY_GLYPH_SELECTION",
       "source": "recomp/source/worldsys.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k",
-        "-zCC0D010"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         57087
@@ -5220,13 +3832,6 @@
     {
       "module": "GAME_OBJECT_SELECTION_AND_MOVEMENT_COMMAND",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         193127
@@ -5290,13 +3895,6 @@
     {
       "module": "GAME_RANDOMIZED_TERRAIN_CELL_SCATTER",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         36325
@@ -5328,7 +3926,7 @@
       "image_offsets": [
         74747
       ],
-      "verification_manifest": "recomp/manifests/spawnact.json"
+      "verification_manifest": "recomp/manifests/spawnact-actorsys.json"
     },
     {
       "module": "GAME_PLAYER_MAP_TARGETING_ACTION",
@@ -5342,13 +3940,6 @@
     {
       "module": "GAME_WEAPON_IMPACT_AND_EQUIPMENT_DAMAGE",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         182460
@@ -5358,13 +3949,6 @@
     {
       "module": "GAME_DAMAGE_AND_AGE_SCALED_DISPLACEMENT",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         192410
@@ -5401,13 +3985,6 @@
     {
       "module": "GAME_RANDOMIZED_TERRAIN_PATH_GENERATION",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         31556
@@ -5417,13 +3994,6 @@
     {
       "module": "GAME_OBJECT_DRIVEN_MAP_GLYPH_REFRESH",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         191680
@@ -5442,13 +4012,6 @@
     {
       "module": "GAME_INVENTORY_CHAIN_INSERTION_AND_MERGE",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         90341
@@ -5458,13 +4021,6 @@
     {
       "module": "GAME_TWO_PASS_RADIAL_TERRAIN_UPDATE",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         33698
@@ -5474,13 +4030,6 @@
     {
       "module": "GAME_TARGETED_ACTOR_INTERACTION_AND_FOLLOWUP",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         181680
@@ -5499,13 +4048,6 @@
     {
       "module": "GAME_ELLIPTICAL_TERRAIN_CLEARING_AND_SPARSE_MARKING",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         34793
@@ -5515,13 +4057,6 @@
     {
       "module": "GAME_OBJECT_CELL_GLYPH_SELECTION_AND_REDRAW",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         190852
@@ -5531,13 +4066,6 @@
     {
       "module": "GAME_RANDOM_DIRECTIONAL_TERRAIN_WALK",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         36979
@@ -5547,13 +4075,6 @@
     {
       "module": "GAME_VARIABLE_RADIUS_TERRAIN_CLEARING_AND_MARKING",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         32867
@@ -5564,13 +4085,6 @@
       "module": "GAME_SPLASH_SCREEN_ARTWORK_DISPATCH",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         223396
       ],
@@ -5579,13 +4093,6 @@
     {
       "module": "GAME_DEFINITION_DRIVEN_ACTOR_EFFECT_APPLICATION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         197095
@@ -5595,30 +4102,15 @@
     {
       "module": "GAME_DIRECTIONAL_ACTOR_MOVEMENT_AND_COLLISION",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         80881
       ],
-      "verification_manifest": "recomp/manifests/actmove.json"
+      "verification_manifest": "recomp/manifests/actmove-menuall.json"
     },
     {
       "module": "GAME_ACTOR_GENERATION_POPULATION_AND_LAYERED_PARTY",
       "source": "recomp/source/worldsys.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k",
-        "-zCC0D010"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         57738,
@@ -5639,14 +4131,6 @@
     {
       "module": "GAME_LAYERED_PARTY_GENERATION_TAIL",
       "source": "recomp/source/worldsys.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k",
-        "-zCC0D010"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         61359
@@ -5694,13 +4178,6 @@
       "module": "GAME_ACTOR_TRACKING_STATUS_PROPAGATION",
       "source": "recomp/source/navall.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         167247
       ],
@@ -5709,13 +4186,6 @@
     {
       "module": "GAME_ACTOR_IMPACT_DAMAGE_AND_DISPLACEMENT",
       "source": "recomp/source/fightall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         185192
@@ -5725,13 +4195,6 @@
     {
       "module": "GAME_NEW_GAME_ACTOR_AND_STARTING_INVENTORY_SETUP",
       "source": "recomp/source/statview.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         237016
@@ -5741,13 +4204,6 @@
     {
       "module": "GAME_ESCALATING_COMBAT_EFFECT_AND_REINFORCEMENT",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         199848
@@ -5766,13 +4222,6 @@
     {
       "module": "GAME_DEFINITION_DRIVEN_ACTOR_EFFECT_DISPATCH",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         195637
@@ -5800,13 +4249,6 @@
     {
       "module": "GAME_KEYED_ACTOR_SELECTION_MENU",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         77855
@@ -5817,13 +4259,6 @@
       "module": "GAME_MAP_CELL_OBJECT_CHAIN_DETACHMENT",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         48161
       ],
@@ -5833,13 +4268,6 @@
       "module": "GAME_MAP_CELL_ACTOR_DETACHMENT_AND_REDRAW",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         49099
       ],
@@ -5866,13 +4294,6 @@
     {
       "module": "GAME_GRID_LINE_ACTOR_MOVEMENT_AND_COLLISION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         207249
@@ -5891,13 +4312,6 @@
     {
       "module": "GAME_PAGED_RECORD_SELECTION_LIST",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         76803
@@ -5926,13 +4340,6 @@
       "module": "GAME_DIRECTIONAL_ADJACENT_CELL_TEST",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         50611
       ],
@@ -5941,13 +4348,6 @@
     {
       "module": "GAME_MENU_DRIVEN_ITEM_TRANSFER",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         208362
@@ -5957,13 +4357,6 @@
     {
       "module": "GAME_MENU_DRIVEN_ITEM_CRAFTING_AND_ATTACHMENT",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         201652
@@ -5974,13 +4367,6 @@
       "module": "GAME_ACTOR_DIRECTIONAL_JUMP_ACTION",
       "source": "recomp/source/navall.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         165512
       ],
@@ -5989,14 +4375,6 @@
     {
       "module": "GAME_CURRENT_CELL_OBJECT_INSPECTION",
       "source": "recomp/source/worldsys.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k",
-        "-zCC0D010"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         53702
@@ -6007,13 +4385,6 @@
       "module": "GAME_MAP_CELL_ACTOR_INSERTION_AND_DISPLAY",
       "source": "recomp/source/cellrm.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         46200
       ],
@@ -6031,13 +4402,6 @@
     {
       "module": "GAME_DEFINITION_FILTERED_ITEM_NOTIFICATION",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         82931
@@ -6083,13 +4447,6 @@
     {
       "module": "GAME_DEFINITION_DRIVEN_STRIKE_DAMAGE_AND_ACTOR_CLEANUP",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         194076,
@@ -6101,13 +4458,6 @@
     {
       "module": "GAME_ACTOR_TO_ACTOR_EFFECT_CASTING_AND_DAMAGE_RESOLUTION",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         203276
@@ -6138,13 +4488,6 @@
       "module": "GAME_GRAPHICS_DRIVER_RESOURCE_INITIALIZATION",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         221787
       ],
@@ -6166,7 +4509,7 @@
       "image_offsets": [
         125425
       ],
-      "verification_manifest": "recomp/manifests/useitem.json"
+      "verification_manifest": "recomp/manifests/useitem-typeall.json"
     },
     {
       "module": "GAME_PLAYER_KEYBOARD_INPUT_AND_ACTION_DISPATCH",
@@ -6180,13 +4523,6 @@
     {
       "module": "GAME_LARGE_DUNGEON_LAYOUT_GENERATION",
       "source": "recomp/source/mapall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         40567
@@ -6196,14 +4532,6 @@
     {
       "module": "GAME_ITEM_DISPLAY_NAME_COMPOSITION",
       "source": "recomp/source/worldsys.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k",
-        "-zCC0D010"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         54773
@@ -6223,13 +4551,6 @@
       "module": "GAME_PC_SPEAKER_SOUND_EFFECT_DISPATCH",
       "source": "recomp/source/display.c",
       "role": "byte_exact_game_source_turbo_c_2_01",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "image_offsets": [
         226457
       ],
@@ -6256,13 +4577,6 @@
     {
       "module": "GAME_PROJECTILE_FLIGHT_ANIMATION_AND_IMPACT",
       "source": "recomp/source/itemall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         205895
@@ -6272,13 +4586,6 @@
     {
       "module": "GAME_OBJECT_STEP_COLLISION_AND_TERRAIN_HANDLING",
       "source": "recomp/source/menuall.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         78768
@@ -6297,13 +4604,6 @@
     {
       "module": "GAME_MONSTER_STATUS_SCREEN_AND_CONDITION_LIST",
       "source": "recomp/source/statview.c",
-      "compiler_flags": [
-        "-mh",
-        "-O",
-        "-Z",
-        "-k"
-      ],
-      "compiler_flags_override_verification": true,
       "role": "byte_exact_game_source_turbo_c_2_01",
       "image_offsets": [
         233529,

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC127B0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -59,15 +61,7 @@
           "executable_value_le": 310058051,
           "meaning": "linker-selected reference to _notify_matching_items",
           "mz_relocation": true,
-          "public_offset": 136,
-          "target_name": "_notify_matching_items"
-        },
-        {
-          "executable_value_le": 81754,
-          "meaning": "linker-selected reference to _resolve_record_position",
-          "mz_relocation": false,
-          "public_offset": 174,
-          "target_name": "_resolve_record_position"
+          "public_offset": 136
         },
         {
           "executable_value_le": 5460,
@@ -148,15 +142,13 @@
           "executable_value_le": 310063911,
           "meaning": "linker-selected reference to _unlink_actor_node",
           "mz_relocation": true,
-          "public_offset": 546,
-          "target_name": "_unlink_actor_node"
+          "public_offset": 546
         },
         {
           "executable_value_le": 310066566,
           "meaning": "linker-selected reference to _clone_object_record",
           "mz_relocation": true,
-          "public_offset": 734,
-          "target_name": "_clone_object_record"
+          "public_offset": 734
         },
         {
           "executable_value_le": 69019208,
@@ -169,8 +161,7 @@
           "executable_value_le": 310063809,
           "meaning": "linker-selected reference to _unlink_node",
           "mz_relocation": true,
-          "public_offset": 849,
-          "target_name": "_unlink_node"
+          "public_offset": 849
         },
         {
           "executable_value_le": 863962983,
@@ -252,5 +243,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/throwcmd.c"
+  "source": "../source/menuall.c"
 }

@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC3AC80",
+    "-zSD52BD0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -231,14 +234,14 @@
           "meaning": "linker-selected reference to _event_output_buffer",
           "mz_relocation": true,
           "public_offset": 321,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _event_output_buffer",
           "mz_relocation": false,
           "public_offset": 325,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -258,14 +261,14 @@
           "meaning": "linker-selected reference to _event_output_buffer",
           "mz_relocation": true,
           "public_offset": 342,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _event_output_buffer",
           "mz_relocation": false,
           "public_offset": 346,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -291,14 +294,14 @@
           "meaning": "linker-selected reference to _event_output_buffer",
           "mz_relocation": true,
           "public_offset": 380,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _event_output_buffer",
           "mz_relocation": false,
           "public_offset": 384,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -312,14 +315,14 @@
           "meaning": "linker-selected reference to _event_output_buffer",
           "mz_relocation": true,
           "public_offset": 396,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _event_output_buffer",
           "mz_relocation": false,
           "public_offset": 400,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 122553099,
@@ -1492,5 +1495,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/evtick.c"
+  "source": "../source/deitysys.c"
 }

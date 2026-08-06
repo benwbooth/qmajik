@@ -1,0 +1,41 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC2BD60"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20644,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 7
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
+          "public_offset": 32,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 264,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
+          "public_offset": 39,
+          "target_name": "_gameinit_data_prefix"
+        }
+      ],
+      "image_offset": 190028,
+      "public": "_map_neighborhood_is_walled"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/fightall.c"
+}

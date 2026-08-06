@@ -1,0 +1,46 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC0D010"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16558,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 54737,
+      "public": "_clear_bytes"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16558,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 19,
+          "target_name": "_random_below"
+        }
+      ],
+      "image_offset": 57039,
+      "public": "_randomize_text"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/worldsys.c"
+}

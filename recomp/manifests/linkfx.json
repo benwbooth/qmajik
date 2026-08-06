@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC21B30",
+    "-zSD4F0F0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -164,8 +167,7 @@
           "executable_value_le": 565390889,
           "meaning": "linker-selected reference to _finish_item_poisoning",
           "mz_relocation": true,
-          "public_offset": 255,
-          "target_name": "_finish_item_poisoning"
+          "public_offset": 255
         },
         {
           "executable_value_le": 69020901,
@@ -249,5 +251,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/linkfx.c"
+  "source": "../source/statall.c"
 }

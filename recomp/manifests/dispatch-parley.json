@@ -1,0 +1,63 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC34F90",
+    "-zSD516D0"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20845,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        },
+        {
+          "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _select_runtime_mode",
+          "mz_relocation": true,
+          "public_offset": 21,
+          "target_name": "_play_sound_effect"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_record",
+          "mz_relocation": true,
+          "public_offset": 52,
+          "target_name": "_find_record_by_kind"
+        },
+        {
+          "executable_value_le": 19621,
+          "meaning": "linker-selected reference to _effect_handlers",
+          "mz_relocation": true,
+          "public_offset": 97,
+          "target_name": "_master_variant_table_end"
+        },
+        {
+          "executable_value_le": 5841,
+          "meaning": "linker-selected reference to _effect_handlers",
+          "mz_relocation": false,
+          "public_offset": 104,
+          "target_name": "_master_variant_table_end"
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 144,
+          "target_name": "_random_below"
+        }
+      ],
+      "image_offset": 217033,
+      "public": "_run_to_hit_handlers"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/parley.c"
+}

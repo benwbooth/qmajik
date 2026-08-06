@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0F480"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -43,13 +45,6 @@
           "public_offset": 92
         },
         {
-          "executable_value_le": 64127,
-          "meaning": "linker-selected reference to _count_class_definitions",
-          "mz_relocation": false,
-          "public_offset": 112,
-          "target_name": "_count_class_definitions"
-        },
-        {
           "executable_value_le": 122553715,
           "meaning": "linker-selected reference to _class_random",
           "mz_relocation": true,
@@ -83,13 +78,6 @@
           "mz_relocation": true,
           "public_offset": 494,
           "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 64209,
-          "meaning": "linker-selected reference to _count_class_forms",
-          "mz_relocation": false,
-          "public_offset": 534,
-          "target_name": "_count_class_forms"
         },
         {
           "executable_value_le": 122553715,
@@ -235,8 +223,7 @@
           "executable_value_le": 256387426,
           "meaning": "linker-selected reference to _stock_class_container",
           "mz_relocation": true,
-          "public_offset": 2235,
-          "target_name": "_initialize_creature_extras"
+          "public_offset": 2235
         },
         {
           "executable_value_le": 12882,
@@ -245,24 +232,10 @@
           "public_offset": 2276
         },
         {
-          "executable_value_le": 63659,
-          "meaning": "linker-selected reference to _add_class_attribute",
-          "mz_relocation": false,
-          "public_offset": 2290,
-          "target_name": "_add_class_attribute"
-        },
-        {
           "executable_value_le": 12978,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 2339
-        },
-        {
-          "executable_value_le": 63659,
-          "meaning": "linker-selected reference to _add_class_attribute",
-          "mz_relocation": false,
-          "public_offset": 2353,
-          "target_name": "_add_class_attribute"
         },
         {
           "executable_value_le": 13074,
@@ -271,24 +244,10 @@
           "public_offset": 2432
         },
         {
-          "executable_value_le": 63659,
-          "meaning": "linker-selected reference to _add_class_attribute",
-          "mz_relocation": false,
-          "public_offset": 2446,
-          "target_name": "_add_class_attribute"
-        },
-        {
           "executable_value_le": 13170,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 2501
-        },
-        {
-          "executable_value_le": 63659,
-          "meaning": "linker-selected reference to _add_class_attribute",
-          "mz_relocation": false,
-          "public_offset": 2515,
-          "target_name": "_add_class_attribute"
         },
         {
           "executable_value_le": 13266,
@@ -297,24 +256,10 @@
           "public_offset": 2574
         },
         {
-          "executable_value_le": 63659,
-          "meaning": "linker-selected reference to _add_class_attribute",
-          "mz_relocation": false,
-          "public_offset": 2588,
-          "target_name": "_add_class_attribute"
-        },
-        {
           "executable_value_le": 13362,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 2637
-        },
-        {
-          "executable_value_le": 63659,
-          "meaning": "linker-selected reference to _add_class_attribute",
-          "mz_relocation": false,
-          "public_offset": 2651,
-          "target_name": "_add_class_attribute"
         },
         {
           "executable_value_le": 13458,
@@ -323,24 +268,10 @@
           "public_offset": 2706
         },
         {
-          "executable_value_le": 63659,
-          "meaning": "linker-selected reference to _add_class_attribute",
-          "mz_relocation": false,
-          "public_offset": 2720,
-          "target_name": "_add_class_attribute"
-        },
-        {
           "executable_value_le": 13554,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 2769
-        },
-        {
-          "executable_value_le": 63659,
-          "meaning": "linker-selected reference to _add_class_attribute",
-          "mz_relocation": false,
-          "public_offset": 2783,
-          "target_name": "_add_class_attribute"
         }
       ],
       "image_offset": 65693,
@@ -348,5 +279,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/classobj.c"
+  "source": "../source/actorsys.c"
 }

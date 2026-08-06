@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1BBC0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -41,21 +43,21 @@
           "meaning": "linker-selected reference to _action_blocked_message",
           "mz_relocation": true,
           "public_offset": 47,
-          "target_name": "_action_blocked_message"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 22,
           "meaning": "linker-selected reference to _action_blocked_message",
           "mz_relocation": false,
           "public_offset": 54,
-          "target_name": "_action_blocked_message"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 20,
           "meaning": "linker-selected reference to _action_blocked_message",
           "mz_relocation": false,
           "public_offset": 59,
-          "target_name": "_action_blocked_message"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 122553099,
@@ -193,14 +195,14 @@
           "meaning": "linker-selected reference to _menu_list_count",
           "mz_relocation": true,
           "public_offset": 366,
-          "target_name": "_menu_list_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _menu_list_count",
           "mz_relocation": false,
           "public_offset": 373,
-          "target_name": "_menu_list_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 960,
@@ -213,21 +215,14 @@
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 397,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 401,
-          "target_name": "_relocate_blocked_text"
-        },
-        {
-          "executable_value_le": 118872,
-          "meaning": "linker-selected reference to _copy_text",
-          "mz_relocation": false,
-          "public_offset": 404,
-          "target_name": "_copy_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 218170853,
@@ -241,35 +236,28 @@
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 427,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 431,
-          "target_name": "_relocate_blocked_text"
-        },
-        {
-          "executable_value_le": 118922,
-          "meaning": "linker-selected reference to _append_text",
-          "mz_relocation": false,
-          "public_offset": 434,
-          "target_name": "_append_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 20239,
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 442,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 446,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 122553099,
@@ -311,13 +299,6 @@
           "mz_relocation": true,
           "public_offset": 644,
           "target_name": "_write_message_line"
-        },
-        {
-          "executable_value_le": 116395,
-          "meaning": "linker-selected reference to _place_current_linked_target",
-          "mz_relocation": false,
-          "public_offset": 656,
-          "target_name": "_place_current_linked_target"
         },
         {
           "executable_value_le": 310063911,
@@ -386,5 +367,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/quaff.c"
+  "source": "../source/itemcmd.c"
 }

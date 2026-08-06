@@ -6,7 +6,6 @@
 /* Canonical C89 declarations for menus, inventory, and equipment. */
 int actor_weight();
 int add_text_list_entry(void far *object, char far *suffix);
-int append_flagged_node();
 int apply_record_at_encoded_position QMAJIK_CALL_PARAMS(( void far *record, qmajik_effect_record far *target_effect));
 int clear_screen_entries();
 int clear_screen_rows QMAJIK_CALL_PARAMS((int rows));
@@ -18,15 +17,16 @@ int insert_inventory_chain();
 int items_do_not_stack QMAJIK_CALL_PARAMS((qmajik_item far *candidate, qmajik_item far *existing));
 int list_equipment QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int list_pack QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
-int move_actor_direction();
 int object_attempt_step();
 int read_scroll QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int redraw_screen_rows QMAJIK_CALL_PARAMS((int rows));
+int refresh_creature_panel();
 int resolve_record_position();
 int select_pin_anchor_slot();
 int stow_held_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int take_off_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int throw_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
+int unlink_actor_node();
 int unlink_and_recycle_record(qmajik_pool_record far *record);
 int unlink_fastened_item_run QMAJIK_CALL_PARAMS((qmajik_item far *first_item));
 int unlink_headed_node();

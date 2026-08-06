@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC21B30",
+    "-zSD4F0F0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -14,27 +17,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 5
-        },
-        {
-          "executable_value_le": 148646,
-          "meaning": "linker-selected reference to _create_poison_effects",
-          "mz_relocation": false,
-          "public_offset": 21,
-          "target_name": "_create_poison_effects"
-        },
-        {
-          "executable_value_le": 148331,
-          "meaning": "linker-selected reference to _create_record_effect",
-          "mz_relocation": false,
-          "public_offset": 40,
-          "target_name": "_create_record_effect"
-        },
-        {
-          "executable_value_le": 149849,
-          "meaning": "linker-selected reference to _finish_item_poisoning",
-          "mz_relocation": false,
-          "public_offset": 66,
-          "target_name": "_finish_item_poisoning"
         },
         {
           "executable_value_le": 69019208,
@@ -69,5 +51,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/poison.c"
+  "source": "../source/statall.c"
 }

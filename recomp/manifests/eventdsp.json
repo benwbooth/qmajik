@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -33,13 +36,6 @@
           "mz_relocation": true,
           "public_offset": 66,
           "target_name": "_report_cell_group_failure"
-        },
-        {
-          "executable_value_le": 27489,
-          "meaning": "linker-selected reference to _classify_event_callback",
-          "mz_relocation": false,
-          "public_offset": 78,
-          "target_name": "_classify_event_callback"
         },
         {
           "executable_value_le": 12044,
@@ -252,13 +248,6 @@
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 592
-        },
-        {
-          "executable_value_le": 27196,
-          "meaning": "linker-selected reference to _unlink_deferred_event",
-          "mz_relocation": false,
-          "public_offset": 595,
-          "target_name": "_unlink_deferred_event"
         }
       ],
       "image_offset": 28782,
@@ -266,5 +255,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/eventdsp.c"
+  "source": "../source/gameinit.c"
 }

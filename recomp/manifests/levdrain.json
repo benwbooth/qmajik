@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC254C0",
+    "-zSD4F810"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -61,14 +64,14 @@
           "meaning": "linker-selected reference to _drain_message_buffer",
           "mz_relocation": true,
           "public_offset": 54,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _drain_message_buffer",
           "mz_relocation": false,
           "public_offset": 58,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 1061814339,
@@ -82,14 +85,14 @@
           "meaning": "linker-selected reference to _drain_message_buffer",
           "mz_relocation": true,
           "public_offset": 70,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _drain_message_buffer",
           "mz_relocation": false,
           "public_offset": 74,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 122553099,
@@ -186,21 +189,21 @@
           "meaning": "linker-selected reference to _experience_thresholds",
           "mz_relocation": true,
           "public_offset": 344,
-          "target_name": "_experience_thresholds"
+          "target_name": "_bestiary_data"
         },
         {
           "executable_value_le": 13628,
           "meaning": "linker-selected reference to _experience_thresholds",
           "mz_relocation": false,
           "public_offset": 351,
-          "target_name": "_experience_thresholds"
+          "target_name": "_bestiary_data"
         },
         {
           "executable_value_le": 13626,
           "meaning": "linker-selected reference to _experience_thresholds",
           "mz_relocation": false,
           "public_offset": 356,
-          "target_name": "_experience_thresholds"
+          "target_name": "_bestiary_data"
         },
         {
           "executable_value_le": 16471,
@@ -418,5 +421,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/levdrain.c"
+  "source": "../source/effacts.c"
 }

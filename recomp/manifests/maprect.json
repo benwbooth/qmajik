@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -14,41 +16,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 10
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 22,
-          "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 34,
-          "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 47,
-          "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _random_below",
-          "mz_relocation": false,
-          "public_offset": 60,
-          "target_name": "_random_below"
-        },
-        {
-          "executable_value_le": 31556,
-          "meaning": "linker-selected reference to _carve_map_line",
-          "mz_relocation": false,
-          "public_offset": 82,
-          "target_name": "_carve_map_line"
         },
         {
           "executable_value_le": 16471,
@@ -63,13 +30,6 @@
           "mz_relocation": false,
           "public_offset": 97,
           "target_name": "_gameinit_data_prefix"
-        },
-        {
-          "executable_value_le": 38634,
-          "meaning": "linker-selected reference to _normalize_map_state_six",
-          "mz_relocation": false,
-          "public_offset": 106,
-          "target_name": "_normalize_map_state_six"
         }
       ],
       "image_offset": 44396,
@@ -77,5 +37,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/maprect.c"
+  "source": "../source/mapall.c"
 }

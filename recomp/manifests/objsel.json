@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1BBC0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -27,21 +29,21 @@
           "meaning": "linker-selected reference to _right_hand_name",
           "mz_relocation": true,
           "public_offset": 47,
-          "target_name": "_right_hand_name"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 116,
           "meaning": "linker-selected reference to _right_hand_name",
           "mz_relocation": false,
           "public_offset": 54,
-          "target_name": "_right_hand_name"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 114,
           "meaning": "linker-selected reference to _right_hand_name",
           "mz_relocation": false,
           "public_offset": 59,
-          "target_name": "_right_hand_name"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 310051019,
@@ -55,21 +57,21 @@
           "meaning": "linker-selected reference to _left_hand_name",
           "mz_relocation": true,
           "public_offset": 187,
-          "target_name": "_left_hand_name"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 120,
           "meaning": "linker-selected reference to _left_hand_name",
           "mz_relocation": false,
           "public_offset": 194,
-          "target_name": "_left_hand_name"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 118,
           "meaning": "linker-selected reference to _left_hand_name",
           "mz_relocation": false,
           "public_offset": 199,
-          "target_name": "_left_hand_name"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 310051019,
@@ -90,14 +92,14 @@
           "meaning": "linker-selected reference to _menu_list_count",
           "mz_relocation": true,
           "public_offset": 368,
-          "target_name": "_menu_list_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _menu_list_count",
           "mz_relocation": false,
           "public_offset": 375,
-          "target_name": "_menu_list_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 42,
@@ -117,14 +119,14 @@
           "meaning": "linker-selected reference to _menu_list_count",
           "mz_relocation": true,
           "public_offset": 399,
-          "target_name": "_menu_list_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _menu_list_count",
           "mz_relocation": false,
           "public_offset": 406,
-          "target_name": "_menu_list_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 64,
@@ -136,8 +138,7 @@
           "executable_value_le": 465306056,
           "meaning": "linker-selected reference to _pick_menu_object",
           "mz_relocation": true,
-          "public_offset": 425,
-          "target_name": "_pick_menu_object"
+          "public_offset": 425
         }
       ],
       "image_offset": 113614,
@@ -145,5 +146,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/objsel.c"
+  "source": "../source/itemcmd.c"
 }

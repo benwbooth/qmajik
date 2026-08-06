@@ -9,6 +9,7 @@ to Turbo C/TLINK and tools/verify_exact.sh.
 from __future__ import print_function
 
 import collections
+import functools
 import re
 import sys
 from pathlib import Path
@@ -26,6 +27,12 @@ OPAQUE_FILENAME = re.compile(
 STRUCT_START = re.compile(r"\bstruct\s+([A-Za-z_]\w*)\s*\{")
 DEFINE = re.compile(r"^\s*#\s*define\s+([A-Z][A-Z0-9_]*)\b")
 HEX_LITERAL = re.compile(r"\b0[xX][0-9a-fA-F]+[uUlL]*\b")
+INLINED_BEGIN = re.compile(
+    r"/\* ===== Begin inlined source: ([^ ]+\.[cC]) ===== \*/"
+)
+INLINED_END = re.compile(
+    r"/\* ===== End inlined source: ([^ ]+\.[cC]) ===== \*/"
+)
 
 # These names configure fragment inclusion; they are not shared numeric
 # constants.  Their repeated definitions are the include-fragment equivalent
@@ -91,6 +98,33 @@ def source_files():
         path for path in SOURCE.iterdir()
         if path.is_file() and path.suffix in SOURCE_SUFFIXES
     )
+
+
+@functools.lru_cache(maxsize=None)
+def source_line_origins(path):
+    """Map consolidated physical lines back to their former source section."""
+    origins = {}
+    stack = [[path.name, 0]]
+    for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+        begin = INLINED_BEGIN.search(line)
+        if begin:
+            stack[-1][1] += 1
+            origins[number] = (stack[-1][0], stack[-1][1])
+            stack.append([begin.group(1), 0])
+            continue
+        end = INLINED_END.search(line)
+        if end:
+            if len(stack) == 1 or stack[-1][0] != end.group(1):
+                raise ValueError("unbalanced inlined-source marker in %s:%d" %
+                                 (path, number))
+            stack.pop()
+            origins[number] = (stack[-1][0], stack[-1][1])
+            continue
+        stack[-1][1] += 1
+        origins[number] = (stack[-1][0], stack[-1][1])
+    if len(stack) != 1:
+        raise ValueError("unterminated inlined-source marker in %s" % path)
+    return origins
 
 
 def mask_comments_and_literals(text):
@@ -166,10 +200,14 @@ def structures(path):
                 depth -= 1
             index += 1
         body = text[match.end():index - 1]
+        physical_line = text.count("\n", 0, match.start()) + 1
+        origin, origin_line = source_line_origins(path)[physical_line]
         yield {
             "file": path,
             "tag": match.group(1),
-            "line": text.count("\n", 0, match.start()) + 1,
+            "line": physical_line,
+            "origin": origin,
+            "origin_line": origin_line,
             "body": body,
             "fields": structure_fields(body),
         }
@@ -295,14 +333,19 @@ def main():
 
     all_structures = []
     tags = collections.defaultdict(list)
+    seen_structures = set()
     for path in paths:
         for record in structures(path):
+            identity = (record["origin"], record["origin_line"], record["tag"])
+            if identity in seen_structures:
+                continue
+            seen_structures.add(identity)
             all_structures.append(record)
             tags[record["tag"]].append(record)
     duplicate_tags = {tag: rows for tag, rows in tags.items() if len(rows) > 1}
     for tag, rows in sorted(duplicate_tags.items()):
         locations = ", ".join(
-            "%s:%d" % (row["file"].name, row["line"]) for row in rows
+            "%s:%d" % (row["origin"], row["origin_line"]) for row in rows
         )
         errors.append("duplicate struct tag %s: %s" % (tag, locations))
 
@@ -349,17 +392,20 @@ def main():
             continue
         names = frozenset(key[1] for key in keys)
         equivalent_groups.append(names)
-        if names not in INTENTIONAL_LAYOUT_EQUIVALENCE:
+        if len(names) > 1 and names not in INTENTIONAL_LAYOUT_EQUIVALENCE:
             errors.append(
                 "unexpected equal-layout structs: " + ", ".join(sorted(names))
             )
 
     macros = collections.defaultdict(list)
     for path in paths:
+        origins = source_line_origins(path)
         for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
             match = DEFINE.match(line)
             if match:
-                macros[match.group(1)].append((path.name, number))
+                location = origins[number]
+                if location not in macros[match.group(1)]:
+                    macros[match.group(1)].append(location)
     repeated_cross_file = {
         name: locations for name, locations in macros.items()
         if len({location[0] for location in locations}) > 1
@@ -419,12 +465,14 @@ def main():
     # addresses remain hexadecimal in comments, which masking removes here.
     unnamed_hex = []
     for path in sorted(SOURCE.glob("*.c")):
-        if path.name == "typedata.c":
-            continue
         text = path.read_text(errors="replace")
         masked = mask_comments_and_literals(text)
         original_lines = text.splitlines()
+        origins = source_line_origins(path)
         for number, line in enumerate(masked.splitlines(), 1):
+            origin = origins[number][0]
+            if origin == "typedata.c" or Path(origin).suffix == ".C":
+                continue
             if not HEX_LITERAL.search(line):
                 continue
             if DEFINE.match(line):

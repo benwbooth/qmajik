@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC254C0",
+    "-zSD4F810"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -70,13 +73,6 @@
           "mz_relocation": false,
           "public_offset": 124,
           "target_name": "_master_variant_table"
-        },
-        {
-          "executable_value_le": 153638,
-          "meaning": "linker-selected reference to _apply_type_matched_effect",
-          "mz_relocation": false,
-          "public_offset": 147,
-          "target_name": "_apply_type_matched_effect"
         }
       ],
       "image_offset": 154179,
@@ -84,5 +80,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/typegate.c"
+  "source": "../source/effacts.c"
 }

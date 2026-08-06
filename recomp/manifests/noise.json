@@ -1,11 +1,13 @@
 {
   "schema": 1,
-  "source": "../source/noise.c",
+  "source": "../source/display.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC36250"
   ],
   "assembly_rewrites": [],
   "functions": [

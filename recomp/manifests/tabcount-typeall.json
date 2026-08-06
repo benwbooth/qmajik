@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "source": "../source/typeall.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC1DE80"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_count_link_groups",
+      "image_offset": 122503,
+      "expected_fixups": [
+        {
+          "executable_value_le": 19621,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ]
+    }
+  ]
+}

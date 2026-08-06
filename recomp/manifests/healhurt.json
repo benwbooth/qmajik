@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC21B30",
+    "-zSD4F0F0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -102,5 +105,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/healhurt.c"
+  "source": "../source/statall.c"
 }

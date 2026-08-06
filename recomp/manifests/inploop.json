@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -59,8 +62,7 @@
           "executable_value_le": 69021972,
           "meaning": "linker-selected reference to _read_key_code",
           "mz_relocation": true,
-          "public_offset": 89,
-          "target_name": "_read_key_code"
+          "public_offset": 89
         },
         {
           "executable_value_le": 947132851,
@@ -80,28 +82,13 @@
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
-          "public_offset": 140,
-          "target_name": "_find_record_by_kind"
-        },
-        {
-          "executable_value_le": 23473,
-          "meaning": "linker-selected reference to _actor_is_animating",
-          "mz_relocation": false,
-          "public_offset": 162,
-          "target_name": "_actor_is_animating"
+          "public_offset": 140
         },
         {
           "executable_value_le": 284,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 182
-        },
-        {
-          "executable_value_le": 22282,
-          "meaning": "linker-selected reference to _animate_targeting",
-          "mz_relocation": false,
-          "public_offset": 201,
-          "target_name": "_animate_targeting"
         },
         {
           "executable_value_le": 501755249,
@@ -156,13 +143,6 @@
           "mz_relocation": true,
           "public_offset": 272,
           "target_name": "_moveto"
-        },
-        {
-          "executable_value_le": 23473,
-          "meaning": "linker-selected reference to _actor_is_animating",
-          "mz_relocation": false,
-          "public_offset": 286,
-          "target_name": "_actor_is_animating"
         },
         {
           "executable_value_le": 278,
@@ -381,8 +361,7 @@
           "executable_value_le": 69021972,
           "meaning": "linker-selected reference to _read_key_code",
           "mz_relocation": true,
-          "public_offset": 614,
-          "target_name": "_read_key_code"
+          "public_offset": 614
         },
         {
           "executable_value_le": 7865,
@@ -738,8 +717,7 @@
           "executable_value_le": 69021972,
           "meaning": "linker-selected reference to _read_key_code",
           "mz_relocation": true,
-          "public_offset": 879,
-          "target_name": "_read_key_code"
+          "public_offset": 879
         },
         {
           "executable_value_le": 947132851,
@@ -898,8 +876,7 @@
           "executable_value_le": 69018913,
           "meaning": "linker-selected reference to _prepend_effect_record",
           "mz_relocation": true,
-          "public_offset": 1297,
-          "target_name": "_prepend_effect_record"
+          "public_offset": 1297
         },
         {
           "executable_value_le": 501744228,
@@ -986,25 +963,11 @@
           "target_name": "_parley_with_monster"
         },
         {
-          "executable_value_le": 24008,
-          "meaning": "linker-selected reference to _prepare_direction",
-          "mz_relocation": false,
-          "public_offset": 1522,
-          "target_name": "_prepare_direction"
-        },
-        {
           "executable_value_le": 310053888,
           "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1547,
           "target_name": "_object_attempt_step"
-        },
-        {
-          "executable_value_le": 24008,
-          "meaning": "linker-selected reference to _prepare_direction",
-          "mz_relocation": false,
-          "public_offset": 1566,
-          "target_name": "_prepare_direction"
         },
         {
           "executable_value_le": 310053888,
@@ -1014,25 +977,11 @@
           "target_name": "_object_attempt_step"
         },
         {
-          "executable_value_le": 24008,
-          "meaning": "linker-selected reference to _prepare_direction",
-          "mz_relocation": false,
-          "public_offset": 1610,
-          "target_name": "_prepare_direction"
-        },
-        {
           "executable_value_le": 310053888,
           "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1635,
           "target_name": "_object_attempt_step"
-        },
-        {
-          "executable_value_le": 24008,
-          "meaning": "linker-selected reference to _prepare_direction",
-          "mz_relocation": false,
-          "public_offset": 1654,
-          "target_name": "_prepare_direction"
         },
         {
           "executable_value_le": 310053888,
@@ -1042,25 +991,11 @@
           "target_name": "_object_attempt_step"
         },
         {
-          "executable_value_le": 24008,
-          "meaning": "linker-selected reference to _prepare_direction",
-          "mz_relocation": false,
-          "public_offset": 1698,
-          "target_name": "_prepare_direction"
-        },
-        {
           "executable_value_le": 310053888,
           "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1723,
           "target_name": "_object_attempt_step"
-        },
-        {
-          "executable_value_le": 24008,
-          "meaning": "linker-selected reference to _prepare_direction",
-          "mz_relocation": false,
-          "public_offset": 1742,
-          "target_name": "_prepare_direction"
         },
         {
           "executable_value_le": 310053888,
@@ -1070,25 +1005,11 @@
           "target_name": "_object_attempt_step"
         },
         {
-          "executable_value_le": 24008,
-          "meaning": "linker-selected reference to _prepare_direction",
-          "mz_relocation": false,
-          "public_offset": 1786,
-          "target_name": "_prepare_direction"
-        },
-        {
           "executable_value_le": 310053888,
           "meaning": "linker-selected reference to _object_attempt_step",
           "mz_relocation": true,
           "public_offset": 1811,
           "target_name": "_object_attempt_step"
-        },
-        {
-          "executable_value_le": 24008,
-          "meaning": "linker-selected reference to _prepare_direction",
-          "mz_relocation": false,
-          "public_offset": 1830,
-          "target_name": "_prepare_direction"
         },
         {
           "executable_value_le": 310053888,
@@ -1140,13 +1061,6 @@
           "public_offset": 1898
         },
         {
-          "executable_value_le": 22237,
-          "meaning": "linker-selected reference to _clamp_view_x",
-          "mz_relocation": false,
-          "public_offset": 1900,
-          "target_name": "_clamp_view_x"
-        },
-        {
           "executable_value_le": 276,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
@@ -1181,13 +1095,6 @@
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 1931
-        },
-        {
-          "executable_value_le": 22237,
-          "meaning": "linker-selected reference to _clamp_view_x",
-          "mz_relocation": false,
-          "public_offset": 1933,
-          "target_name": "_clamp_view_x"
         },
         {
           "executable_value_le": 276,
@@ -1236,13 +1143,6 @@
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 1975
-        },
-        {
-          "executable_value_le": 22237,
-          "meaning": "linker-selected reference to _clamp_view_x",
-          "mz_relocation": false,
-          "public_offset": 1977,
-          "target_name": "_clamp_view_x"
         },
         {
           "executable_value_le": 276,
@@ -1297,13 +1197,6 @@
           "public_offset": 2069
         },
         {
-          "executable_value_le": 22237,
-          "meaning": "linker-selected reference to _clamp_view_x",
-          "mz_relocation": false,
-          "public_offset": 2072,
-          "target_name": "_clamp_view_x"
-        },
-        {
           "executable_value_le": 276,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
@@ -1322,13 +1215,6 @@
           "public_offset": 2097
         },
         {
-          "executable_value_le": 22192,
-          "meaning": "linker-selected reference to _clamp_view_y",
-          "mz_relocation": false,
-          "public_offset": 2099,
-          "target_name": "_clamp_view_y"
-        },
-        {
           "executable_value_le": 278,
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
@@ -1345,20 +1231,6 @@
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 2116
-        },
-        {
-          "executable_value_le": 23014,
-          "meaning": "linker-selected reference to _redraw_view",
-          "mz_relocation": false,
-          "public_offset": 2118,
-          "target_name": "_redraw_view"
-        },
-        {
-          "executable_value_le": 23616,
-          "meaning": "linker-selected reference to _help_screen",
-          "mz_relocation": false,
-          "public_offset": 2127,
-          "target_name": "_help_screen"
         },
         {
           "executable_value_le": 1110,
@@ -1385,13 +1257,6 @@
           "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
           "public_offset": 2240
-        },
-        {
-          "executable_value_le": 22282,
-          "meaning": "linker-selected reference to _animate_targeting",
-          "mz_relocation": false,
-          "public_offset": 2259,
-          "target_name": "_animate_targeting"
         }
       ],
       "image_offset": 24070,
@@ -1399,5 +1264,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/inploop.c"
+  "source": "../source/gameinit.c"
 }

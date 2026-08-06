@@ -1,0 +1,35 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC28440",
+    "-zSD4FF00"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20464,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 69011837,
+          "meaning": "linker-selected reference to _direction_from_delta",
+          "mz_relocation": true,
+          "public_offset": 52,
+          "target_name": "_direction_from_delta"
+        }
+      ],
+      "image_offset": 168597,
+      "public": "_apply_record_delta"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/navall.c"
+}

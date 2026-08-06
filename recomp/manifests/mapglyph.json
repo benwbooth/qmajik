@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0D010"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -212,5 +214,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/mapglyph.c"
+  "source": "../source/worldsys.c"
 }

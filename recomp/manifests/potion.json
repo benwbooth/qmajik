@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2F510"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -151,14 +153,14 @@
           "meaning": "linker-selected reference to _potion_relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 382,
-          "target_name": "_potion_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _potion_relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 386,
-          "target_name": "_potion_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -179,14 +181,14 @@
           "meaning": "linker-selected reference to _potion_relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 413,
-          "target_name": "_potion_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _potion_relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 417,
-          "target_name": "_potion_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -206,14 +208,14 @@
           "meaning": "linker-selected reference to _potion_relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 434,
-          "target_name": "_potion_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _potion_relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 438,
-          "target_name": "_potion_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -248,14 +250,14 @@
           "meaning": "linker-selected reference to _potion_relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 474,
-          "target_name": "_potion_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _potion_relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 478,
-          "target_name": "_potion_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -269,14 +271,14 @@
           "meaning": "linker-selected reference to _potion_relocate_blocked_text",
           "mz_relocation": true,
           "public_offset": 490,
-          "target_name": "_potion_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _potion_relocate_blocked_text",
           "mz_relocation": false,
           "public_offset": 494,
-          "target_name": "_potion_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 122553099,
@@ -304,5 +306,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/potion.c"
+  "source": "../source/itemall.c"
 }

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2F510"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -41,14 +43,14 @@
           "meaning": "linker-selected reference to _drop_choice_count",
           "mz_relocation": true,
           "public_offset": 148,
-          "target_name": "_drop_choice_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _drop_choice_count",
           "mz_relocation": false,
           "public_offset": 155,
-          "target_name": "_drop_choice_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 1402,
@@ -68,14 +70,14 @@
           "meaning": "linker-selected reference to _drop_choice_count",
           "mz_relocation": true,
           "public_offset": 176,
-          "target_name": "_drop_choice_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _drop_choice_count",
           "mz_relocation": false,
           "public_offset": 183,
-          "target_name": "_drop_choice_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 1419,
@@ -107,8 +109,7 @@
           "executable_value_le": 793853639,
           "meaning": "linker-selected reference to _apply_potion_effect",
           "mz_relocation": true,
-          "public_offset": 290,
-          "target_name": "_apply_potion_effect"
+          "public_offset": 290
         },
         {
           "executable_value_le": 122553715,
@@ -150,5 +151,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/dropitem.c"
+  "source": "../source/itemall.c"
 }

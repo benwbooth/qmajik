@@ -1,24 +1,81 @@
 {
   "schema": 1,
-  "source": "../source/lrelease.c",
+  "source": "../source/poolmem.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC337F0",
+    "-zSD513B0"
+  ],
   "assembly_rewrites": [],
   "functions": [
     {
       "public": "_release_creature_record",
       "image_offset": 212293,
       "expected_fixups": [
-        {"public_offset": 8, "executable_value_le": 20795, "mz_relocation": true, "meaning": "module data-segment base"},
-        {"public_offset": 57, "executable_value_le": 863962814, "mz_relocation": true, "target_name": "_release_item_chain", "meaning": "far pooled-chain release call"},
-        {"public_offset": 87, "executable_value_le": 863962698, "mz_relocation": true, "target_name": "_release_pointer_bundle", "meaning": "far pointer-bundle release call"},
-        {"public_offset": 117, "executable_value_le": 863962983, "mz_relocation": true, "target_name": "_free_record_chain", "meaning": "far payload-recycle call"},
-        {"public_offset": 169, "executable_value_le": 470, "mz_relocation": false, "meaning": "released large-record head segment-word offset"},
-        {"public_offset": 172, "executable_value_le": 468, "mz_relocation": false, "meaning": "released large-record head offset-word offset"},
-        {"public_offset": 192, "executable_value_le": 468, "mz_relocation": false, "meaning": "released large-record head pointer offset"},
-        {"public_offset": 207, "executable_value_le": 470, "mz_relocation": false, "meaning": "released large-record head segment-word update"},
-        {"public_offset": 211, "executable_value_le": 468, "mz_relocation": false, "meaning": "released large-record head offset-word update"},
-        {"public_offset": 227, "executable_value_le": 438, "mz_relocation": false, "meaning": "released large-record count offset"}
+        {
+          "executable_value_le": 20795,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 863962814,
+          "meaning": "far pooled-chain release call",
+          "mz_relocation": true,
+          "public_offset": 57
+        },
+        {
+          "executable_value_le": 863962698,
+          "meaning": "far pointer-bundle release call",
+          "mz_relocation": true,
+          "public_offset": 87
+        },
+        {
+          "executable_value_le": 863962983,
+          "meaning": "far payload-recycle call",
+          "mz_relocation": true,
+          "public_offset": 117
+        },
+        {
+          "executable_value_le": 470,
+          "meaning": "released large-record head segment-word offset",
+          "mz_relocation": false,
+          "public_offset": 169
+        },
+        {
+          "executable_value_le": 468,
+          "meaning": "released large-record head offset-word offset",
+          "mz_relocation": false,
+          "public_offset": 172
+        },
+        {
+          "executable_value_le": 468,
+          "meaning": "released large-record head pointer offset",
+          "mz_relocation": false,
+          "public_offset": 192
+        },
+        {
+          "executable_value_le": 470,
+          "meaning": "released large-record head segment-word update",
+          "mz_relocation": false,
+          "public_offset": 207
+        },
+        {
+          "executable_value_le": 468,
+          "meaning": "released large-record head offset-word update",
+          "mz_relocation": false,
+          "public_offset": 211
+        },
+        {
+          "executable_value_le": 438,
+          "meaning": "released large-record count offset",
+          "mz_relocation": false,
+          "public_offset": 227
+        }
       ]
     }
   ]

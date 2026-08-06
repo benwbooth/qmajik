@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0AF50",
+    "-zSD40AC0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -385,5 +388,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/adjacent.c"
+  "source": "../source/cellrm.c"
 }

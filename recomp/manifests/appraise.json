@@ -1,26 +1,104 @@
 {
   "schema": 1,
-  "source": "../source/appraise.c",
+  "source": "../source/parley.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC34F90",
+    "-zSD516D0"
+  ],
   "assembly_rewrites": [],
   "functions": [
     {
       "public": "_appraise_item",
       "image_offset": 219294,
       "expected_fixups": [
-        {"public_offset": 9, "executable_value_le": 20845, "mz_relocation": true, "meaning": "module data-segment base"},
-        {"public_offset": 29, "executable_value_le": 16558, "mz_relocation": true, "target_name": "_item_definition_data", "meaning": "definition-group table segment for entry lookup"},
-        {"public_offset": 36, "executable_value_le": 16775, "mz_relocation": false, "target_name": "_item_definition_data", "meaning": "definition-group table offset for entry lookup"},
-        {"public_offset": 115, "executable_value_le": 16558, "mz_relocation": true, "target_name": "_item_definition_data", "meaning": "definition-group table segment for special-table test"},
-        {"public_offset": 122, "executable_value_le": 16775, "mz_relocation": false, "target_name": "_item_definition_data", "meaning": "definition-group table offset for special-table test"},
-        {"public_offset": 153, "executable_value_le": 13189, "mz_relocation": false, "target_name": "_item_definition_data", "meaning": "special entry-table offset"},
-        {"public_offset": 156, "executable_value_le": 16558, "mz_relocation": true, "target_name": "_item_definition_data", "meaning": "special entry-table segment"},
-        {"public_offset": 182, "executable_value_le": 69019208, "mz_relocation": true, "target_name": "_find_record_by_kind", "meaning": "amount-record lookup"},
-        {"public_offset": 217, "executable_value_le": 16230, "mz_relocation": true, "target_name": "LXMUL@", "meaning": "special amount long multiplication"},
-        {"public_offset": 358, "executable_value_le": 735453846, "mz_relocation": true, "target_name": "_total_actor_effect", "meaning": "actor-effect aggregation"},
-        {"public_offset": 394, "executable_value_le": 16230, "mz_relocation": true, "target_name": "LXMUL@", "meaning": "adjustment long multiplication"},
-        {"public_offset": 401, "executable_value_le": 16664, "mz_relocation": true, "target_name": "LUMOD@", "meaning": "unsigned long remainder"}
+        {
+          "executable_value_le": 20845,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "definition-group table segment for entry lookup",
+          "mz_relocation": true,
+          "public_offset": 29,
+          "target_name": "_item_definition_data"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "definition-group table offset for entry lookup",
+          "mz_relocation": false,
+          "public_offset": 36,
+          "target_name": "_item_definition_data"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "definition-group table segment for special-table test",
+          "mz_relocation": true,
+          "public_offset": 115,
+          "target_name": "_item_definition_data"
+        },
+        {
+          "executable_value_le": 16775,
+          "meaning": "definition-group table offset for special-table test",
+          "mz_relocation": false,
+          "public_offset": 122,
+          "target_name": "_item_definition_data"
+        },
+        {
+          "executable_value_le": 13189,
+          "meaning": "special entry-table offset",
+          "mz_relocation": false,
+          "public_offset": 153,
+          "target_name": "_item_definition_data"
+        },
+        {
+          "executable_value_le": 16558,
+          "meaning": "special entry-table segment",
+          "mz_relocation": true,
+          "public_offset": 156,
+          "target_name": "_item_definition_data"
+        },
+        {
+          "executable_value_le": 69019208,
+          "meaning": "amount-record lookup",
+          "mz_relocation": true,
+          "public_offset": 182,
+          "target_name": "_find_record_by_kind"
+        },
+        {
+          "executable_value_le": 16230,
+          "meaning": "special amount long multiplication",
+          "mz_relocation": true,
+          "public_offset": 217,
+          "target_name": "LXMUL@"
+        },
+        {
+          "executable_value_le": 735453846,
+          "meaning": "actor-effect aggregation",
+          "mz_relocation": true,
+          "public_offset": 358,
+          "target_name": "_total_actor_effect"
+        },
+        {
+          "executable_value_le": 16230,
+          "meaning": "adjustment long multiplication",
+          "mz_relocation": true,
+          "public_offset": 394,
+          "target_name": "LXMUL@"
+        },
+        {
+          "executable_value_le": 16664,
+          "meaning": "unsigned long remainder",
+          "mz_relocation": true,
+          "public_offset": 401,
+          "target_name": "LUDIV@"
+        }
       ]
     }
   ]

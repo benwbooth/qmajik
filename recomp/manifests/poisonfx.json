@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC21B30",
+    "-zSD4F0F0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -21,20 +24,6 @@
           "mz_relocation": true,
           "public_offset": 41,
           "target_name": "_attach_item_effect"
-        },
-        {
-          "executable_value_le": 138281,
-          "meaning": "linker-selected reference to _create_effect_record",
-          "mz_relocation": false,
-          "public_offset": 85,
-          "target_name": "_create_effect_record"
-        },
-        {
-          "executable_value_le": 138491,
-          "meaning": "linker-selected reference to _link_effect_records",
-          "mz_relocation": false,
-          "public_offset": 106,
-          "target_name": "_link_effect_records"
         },
         {
           "executable_value_le": 1401,
@@ -648,20 +637,6 @@
           "mz_relocation": true,
           "public_offset": 145,
           "target_name": "_attach_item_effect"
-        },
-        {
-          "executable_value_le": 138281,
-          "meaning": "linker-selected reference to _create_effect_record",
-          "mz_relocation": false,
-          "public_offset": 182,
-          "target_name": "_create_effect_record"
-        },
-        {
-          "executable_value_le": 138491,
-          "meaning": "linker-selected reference to _link_effect_records",
-          "mz_relocation": false,
-          "public_offset": 203,
-          "target_name": "_link_effect_records"
         }
       ],
       "image_offset": 149849,
@@ -669,5 +644,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/poisonfx.c"
+  "source": "../source/statall.c"
 }

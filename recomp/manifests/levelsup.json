@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -77,5 +79,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/levelsup.c"
+  "source": "../source/mapall.c"
 }

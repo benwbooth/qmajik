@@ -1,8 +1,15 @@
 {
   "schema": 1,
-  "source": "../source/varfind.c",
+  "source": "../source/gameinit.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
+  ],
   "assembly_rewrites": [],
   "functions": [
     {

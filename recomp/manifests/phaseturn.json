@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -89,8 +92,7 @@
           "executable_value_le": 69019283,
           "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
-          "public_offset": 354,
-          "target_name": "_find_record_by_tag"
+          "public_offset": 354
         },
         {
           "executable_value_le": 19621,
@@ -110,22 +112,19 @@
           "executable_value_le": 69020194,
           "meaning": "linker-selected reference to _detach_and_free_effect",
           "mz_relocation": true,
-          "public_offset": 492,
-          "target_name": "_detach_and_free_effect"
+          "public_offset": 492
         },
         {
           "executable_value_le": 69019283,
           "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
-          "public_offset": 510,
-          "target_name": "_find_record_by_tag"
+          "public_offset": 510
         },
         {
           "executable_value_le": 69019283,
           "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
-          "public_offset": 553,
-          "target_name": "_find_record_by_tag"
+          "public_offset": 553
         },
         {
           "executable_value_le": 19621,
@@ -157,8 +156,7 @@
           "executable_value_le": 69016630,
           "meaning": "linker-selected reference to _run_player_turn",
           "mz_relocation": true,
-          "public_offset": 654,
-          "target_name": "_player_input_loop"
+          "public_offset": 654
         },
         {
           "executable_value_le": 323,
@@ -195,8 +193,7 @@
           "executable_value_le": 69014569,
           "meaning": "linker-selected reference to _creature_turn",
           "mz_relocation": true,
-          "public_offset": 719,
-          "target_name": "_creature_turn"
+          "public_offset": 719
         },
         {
           "executable_value_le": 19621,
@@ -230,8 +227,7 @@
           "executable_value_le": 69019283,
           "meaning": "linker-selected reference to _find_record_by_tag",
           "mz_relocation": true,
-          "public_offset": 857,
-          "target_name": "_find_record_by_tag"
+          "public_offset": 857
         },
         {
           "executable_value_le": 323,
@@ -296,5 +292,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/phasetur.c"
+  "source": "../source/gameinit.c"
 }

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2BD60"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -21,13 +23,6 @@
           "mz_relocation": true,
           "public_offset": 57,
           "target_name": "_find_record_by_kind"
-        },
-        {
-          "executable_value_le": 179881,
-          "meaning": "linker-selected reference to _effect_is_resisted",
-          "mz_relocation": false,
-          "public_offset": 114,
-          "target_name": "_effect_is_resisted"
         },
         {
           "executable_value_le": 218173818,
@@ -56,5 +51,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/rangefx.c"
+  "source": "../source/fightall.c"
 }

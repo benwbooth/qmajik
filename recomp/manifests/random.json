@@ -1,11 +1,13 @@
 {
   "schema": 1,
-  "source": "../source/random.c",
+  "source": "../source/mapall.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "assembly_rewrites": [],
   "functions": [
@@ -14,24 +16,24 @@
       "image_offset": 31315,
       "expected_fixups": [
         {
-          "public_offset": 8,
-          "executable_value_le": null,
+          "executable_value_le": 16543,
+          "meaning": "game data-segment base loaded by the huge-model prologue",
           "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
+          "public_offset": 8
         },
         {
-          "public_offset": 24,
           "executable_value_le": 1056899102,
+          "meaning": "far call to the raw random-word generator",
           "mz_relocation": true,
-          "target_name": "_random_word",
-          "meaning": "far call to the raw random-word generator"
+          "public_offset": 24,
+          "target_name": "_rand"
         },
         {
-          "public_offset": 48,
           "executable_value_le": 16669,
+          "meaning": "Turbo C signed-long remainder helper",
           "mz_relocation": true,
-          "target_name": "LMOD@",
-          "meaning": "Turbo C signed-long remainder helper"
+          "public_offset": 48,
+          "target_name": "LMOD@"
         }
       ]
     },
@@ -40,10 +42,10 @@
       "image_offset": 31373,
       "expected_fixups": [
         {
-          "public_offset": 5,
-          "executable_value_le": null,
+          "executable_value_le": 16543,
+          "meaning": "game data-segment base loaded by the huge-model prologue",
           "mz_relocation": true,
-          "meaning": "game data-segment base loaded by the huge-model prologue"
+          "public_offset": 5
         }
       ]
     }

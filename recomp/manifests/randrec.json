@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0D010"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -23,13 +25,6 @@
           "target_name": "_random_below"
         },
         {
-          "executable_value_le": 58027,
-          "meaning": "linker-selected reference to _record_count_for_kind",
-          "mz_relocation": false,
-          "public_offset": 53,
-          "target_name": "_record_count_for_kind"
-        },
-        {
           "executable_value_le": 122553715,
           "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
@@ -40,15 +35,14 @@
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _create_random_record",
           "mz_relocation": true,
-          "public_offset": 83,
-          "target_name": "_create_random_record"
+          "public_offset": 83
         },
         {
           "executable_value_le": 183836237,
           "meaning": "linker-selected reference to _place_random_record",
           "mz_relocation": true,
           "public_offset": 116,
-          "target_name": "_place_random_record"
+          "target_name": "_place_on_map"
         }
       ],
       "image_offset": 59196,
@@ -56,5 +50,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/randrec.c"
+  "source": "../source/worldsys.c"
 }

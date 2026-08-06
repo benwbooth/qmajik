@@ -3,731 +3,716 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC28440",
+    "-zSD4FF00"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
     {
       "expected_fixups": [
         {
-          "public_offset": 5,
           "executable_value_le": 20464,
+          "meaning": "module data-segment base",
           "mz_relocation": true,
-          "meaning": "module data-segment base"
+          "public_offset": 5
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
           "public_offset": 10,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 17,
-          "executable_value_le": 325,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 21,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 35,
           "executable_value_le": 2182,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 35
         },
         {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
           "public_offset": 39,
-          "executable_value_le": 122553099,
-          "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "target_name": "_write_message_line"
         },
         {
-          "public_offset": 50,
           "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _play_sound_effect",
           "mz_relocation": true,
-          "target_name": "_play_sound_effect",
-          "meaning": "linker-selected reference to _play_sound_effect"
+          "public_offset": 50,
+          "target_name": "_play_sound_effect"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
           "public_offset": 86,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 93,
-          "executable_value_le": 325,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 97,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 117,
           "executable_value_le": 2201,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 117
         },
         {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
           "public_offset": 121,
-          "executable_value_le": 122553099,
-          "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "target_name": "_write_message_line"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
           "public_offset": 131,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 138,
-          "executable_value_le": 325,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 142,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 162,
           "executable_value_le": 2219,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 162
         },
         {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
           "public_offset": 166,
-          "executable_value_le": 122553099,
-          "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "target_name": "_write_message_line"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
           "public_offset": 176,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 183,
-          "executable_value_le": 325,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 187,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 201,
           "executable_value_le": 2238,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 201
         },
         {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
           "public_offset": 205,
-          "executable_value_le": 122553099,
-          "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "target_name": "_write_message_line"
         },
         {
+          "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _pace_after_effects",
+          "mz_relocation": true,
           "public_offset": 218,
-          "executable_value_le": 735453751,
-          "mz_relocation": true,
-          "target_name": "_pace_after_effects",
-          "meaning": "linker-selected reference to _pace_after_effects"
+          "target_name": "_pace_after_effects"
         },
         {
-          "public_offset": 243,
           "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
-          "target_name": "_random_below",
-          "meaning": "linker-selected reference to _random_below"
+          "public_offset": 243,
+          "target_name": "_random_below"
         },
         {
-          "public_offset": 274,
           "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _total_actor_effect",
           "mz_relocation": true,
-          "target_name": "_total_actor_effect",
-          "meaning": "linker-selected reference to _total_actor_effect"
+          "public_offset": 274,
+          "target_name": "_total_actor_effect"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
           "public_offset": 292,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 299,
-          "executable_value_le": 325,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 303,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 317,
           "executable_value_le": 2264,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 317
         },
         {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
           "public_offset": 321,
-          "executable_value_le": 122553099,
-          "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "target_name": "_write_message_line"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
           "public_offset": 348,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 355,
-          "executable_value_le": 325,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 360,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 69013800,
+          "meaning": "linker-selected reference to _can_see_coordinate",
+          "mz_relocation": true,
           "public_offset": 363,
-          "executable_value_le": 69013800,
+          "target_name": "_can_see_coordinate"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
-          "target_name": "_can_see_coordinate",
-          "meaning": "linker-selected reference to _can_see_coordinate"
-        },
-        {
-          "public_offset": 379,
-          "executable_value_le": 293,
-          "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
-        },
-        {
           "public_offset": 383,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 387,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _copy_text",
+          "mz_relocation": true,
           "public_offset": 391,
-          "executable_value_le": 465310872,
-          "mz_relocation": true,
-          "target_name": "_copy_text",
-          "meaning": "linker-selected reference to _copy_text"
+          "target_name": "_strcpy"
         },
         {
+          "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _describe_related_owner",
+          "mz_relocation": true,
           "public_offset": 405,
-          "executable_value_le": 256376927,
-          "mz_relocation": true,
-          "target_name": "_describe_related_owner",
-          "meaning": "linker-selected reference to _describe_related_owner"
+          "target_name": "_describe_related_owner"
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": true,
           "public_offset": 414,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 418,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_text",
+          "mz_relocation": true,
           "public_offset": 422,
-          "executable_value_le": 465310922,
-          "mz_relocation": true,
-          "target_name": "_append_text",
-          "meaning": "linker-selected reference to _append_text"
+          "target_name": "_strcat"
         },
         {
-          "public_offset": 431,
           "executable_value_le": 2299,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 431
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": true,
           "public_offset": 435,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 439,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_text",
+          "mz_relocation": true,
           "public_offset": 443,
-          "executable_value_le": 465310922,
-          "mz_relocation": true,
-          "target_name": "_append_text",
-          "meaning": "linker-selected reference to _append_text"
+          "target_name": "_strcat"
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": true,
           "public_offset": 451,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 455,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
           "public_offset": 459,
-          "executable_value_le": 122553099,
-          "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "target_name": "_write_message_line"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
           "public_offset": 469,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 476,
-          "executable_value_le": 325,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 480,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 494,
           "executable_value_le": 2329,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 494
         },
         {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
           "public_offset": 498,
-          "executable_value_le": 122553099,
-          "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "target_name": "_write_message_line"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
           "public_offset": 525,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 532,
-          "executable_value_le": 325,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 537,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 69013800,
+          "meaning": "linker-selected reference to _can_see_coordinate",
+          "mz_relocation": true,
           "public_offset": 540,
-          "executable_value_le": 69013800,
+          "target_name": "_can_see_coordinate"
+        },
+        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
-          "target_name": "_can_see_coordinate",
-          "meaning": "linker-selected reference to _can_see_coordinate"
-        },
-        {
-          "public_offset": 553,
-          "executable_value_le": 293,
-          "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
-        },
-        {
           "public_offset": 557,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 561,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _copy_text",
+          "mz_relocation": true,
           "public_offset": 565,
-          "executable_value_le": 465310872,
-          "mz_relocation": true,
-          "target_name": "_copy_text",
-          "meaning": "linker-selected reference to _copy_text"
+          "target_name": "_strcpy"
         },
         {
+          "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _describe_related_owner",
+          "mz_relocation": true,
           "public_offset": 579,
-          "executable_value_le": 256376927,
-          "mz_relocation": true,
-          "target_name": "_describe_related_owner",
-          "meaning": "linker-selected reference to _describe_related_owner"
+          "target_name": "_describe_related_owner"
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": true,
           "public_offset": 588,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 592,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_text",
+          "mz_relocation": true,
           "public_offset": 596,
-          "executable_value_le": 465310922,
-          "mz_relocation": true,
-          "target_name": "_append_text",
-          "meaning": "linker-selected reference to _append_text"
+          "target_name": "_strcat"
         },
         {
-          "public_offset": 605,
           "executable_value_le": 2378,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 605
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": true,
           "public_offset": 609,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 613,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_text",
+          "mz_relocation": true,
           "public_offset": 617,
-          "executable_value_le": 465310922,
-          "mz_relocation": true,
-          "target_name": "_append_text",
-          "meaning": "linker-selected reference to _append_text"
+          "target_name": "_strcat"
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": true,
           "public_offset": 625,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 629,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
           "public_offset": 633,
-          "executable_value_le": 122553099,
-          "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "target_name": "_write_message_line"
         },
         {
-          "public_offset": 646,
           "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _pace_after_effects",
           "mz_relocation": true,
-          "target_name": "_pace_after_effects",
-          "meaning": "linker-selected reference to _pace_after_effects"
+          "public_offset": 646,
+          "target_name": "_pace_after_effects"
         },
         {
-          "public_offset": 672,
           "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_record_by_kind",
           "mz_relocation": true,
-          "target_name": "_find_record_by_kind",
-          "meaning": "linker-selected reference to _find_record_by_kind"
+          "public_offset": 672,
+          "target_name": "_find_record_by_kind"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
           "public_offset": 729,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 736,
-          "executable_value_le": 325,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 740,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 754,
           "executable_value_le": 2402,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 754
         },
         {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
           "public_offset": 758,
-          "executable_value_le": 122553099,
-          "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "target_name": "_write_message_line"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": true,
           "public_offset": 785,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 792,
-          "executable_value_le": 325,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
+          "mz_relocation": false,
           "public_offset": 797,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 800,
           "executable_value_le": 69013800,
+          "meaning": "linker-selected reference to _can_see_coordinate",
           "mz_relocation": true,
-          "target_name": "_can_see_coordinate",
-          "meaning": "linker-selected reference to _can_see_coordinate"
+          "public_offset": 800,
+          "target_name": "_can_see_coordinate"
         },
         {
-          "public_offset": 813,
-          "executable_value_le": 293,
-          "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
-        },
-        {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": true,
           "public_offset": 817,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 821,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
-          "public_offset": 825,
           "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _copy_text",
           "mz_relocation": true,
-          "target_name": "_copy_text",
-          "meaning": "linker-selected reference to _copy_text"
+          "public_offset": 825,
+          "target_name": "_strcpy"
         },
         {
-          "public_offset": 839,
           "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _describe_related_owner",
           "mz_relocation": true,
-          "target_name": "_describe_related_owner",
-          "meaning": "linker-selected reference to _describe_related_owner"
+          "public_offset": 839,
+          "target_name": "_describe_related_owner"
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": true,
           "public_offset": 848,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 852,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_text",
+          "mz_relocation": true,
           "public_offset": 856,
-          "executable_value_le": 465310922,
-          "mz_relocation": true,
-          "target_name": "_append_text",
-          "meaning": "linker-selected reference to _append_text"
+          "target_name": "_strcat"
         },
         {
-          "public_offset": 865,
           "executable_value_le": 2413,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 865
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": true,
           "public_offset": 869,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
+          "mz_relocation": false,
           "public_offset": 873,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
-          "public_offset": 877,
           "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_text",
           "mz_relocation": true,
-          "target_name": "_append_text",
-          "meaning": "linker-selected reference to _append_text"
+          "public_offset": 877,
+          "target_name": "_strcat"
         },
         {
-          "public_offset": 885,
           "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "public_offset": 885,
+          "target_name": "_shared_message_buffer"
         },
         {
-          "public_offset": 889,
           "executable_value_le": 6,
+          "meaning": "linker-selected reference to _relocate_blocked_text",
           "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _relocate_blocked_text"
+          "public_offset": 889,
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
+          "mz_relocation": true,
           "public_offset": 893,
-          "executable_value_le": 122553099,
-          "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "target_name": "_write_message_line"
         },
         {
-          "public_offset": 906,
           "executable_value_le": 256383563,
+          "meaning": "linker-selected reference to _destroy_actor",
           "mz_relocation": true,
-          "target_name": "_destroy_actor",
-          "meaning": "linker-selected reference to _destroy_actor"
+          "public_offset": 906,
+          "target_name": "_destroy_actor"
         },
         {
-          "public_offset": 918,
           "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
           "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "public_offset": 918,
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 925,
           "executable_value_le": 325,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
           "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "public_offset": 925,
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 929,
           "executable_value_le": 323,
+          "meaning": "linker-selected reference to _gameinit_data_prefix",
           "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _gameinit_data_prefix"
+          "public_offset": 929,
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 943,
           "executable_value_le": 2422,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 943
         },
         {
-          "public_offset": 947,
           "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _write_message_line",
           "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _write_message_line"
+          "public_offset": 947,
+          "target_name": "_write_message_line"
         }
       ],
       "image_offset": 174631,
@@ -735,5 +720,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/wound.c"
+  "source": "../source/navall.c"
 }

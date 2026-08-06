@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -14,13 +16,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 7
-        },
-        {
-          "executable_value_le": 38996,
-          "meaning": "linker-selected reference to _position_in_bounds",
-          "mz_relocation": false,
-          "public_offset": 29,
-          "target_name": "_position_in_bounds"
         },
         {
           "executable_value_le": 16471,
@@ -42,13 +37,6 @@
           "mz_relocation": true,
           "public_offset": 85,
           "target_name": "_set_square_kind"
-        },
-        {
-          "executable_value_le": 38996,
-          "meaning": "linker-selected reference to _position_in_bounds",
-          "mz_relocation": false,
-          "public_offset": 132,
-          "target_name": "_position_in_bounds"
         },
         {
           "executable_value_le": 16471,
@@ -133,5 +121,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/maparea.c"
+  "source": "../source/mapall.c"
 }

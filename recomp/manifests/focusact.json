@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0F480"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -96,8 +98,7 @@
           "executable_value_le": 256388987,
           "meaning": "linker-selected reference to _perform_focus_action",
           "mz_relocation": true,
-          "public_offset": 119,
-          "target_name": "_populate_actors"
+          "public_offset": 119
         },
         {
           "executable_value_le": 16471,
@@ -241,8 +242,7 @@
           "executable_value_le": 256388987,
           "meaning": "linker-selected reference to _perform_focus_action",
           "mz_relocation": true,
-          "public_offset": 55,
-          "target_name": "_populate_actors"
+          "public_offset": 55
         },
         {
           "executable_value_le": 16471,
@@ -411,5 +411,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/focusact.c"
+  "source": "../source/actorsys.c"
 }

@@ -85,6 +85,7 @@ int count_class_definitions();
 int count_class_forms();
 void far * create_spawn_actor();
 void far * death_actor_name();
+void exit();
 int open();
 void prepare_spawn_coordinates();
 int read();

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2BD60"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -49,13 +51,6 @@
           "mz_relocation": true,
           "public_offset": 93,
           "target_name": "_map_cell_glyph"
-        },
-        {
-          "executable_value_le": 190028,
-          "meaning": "linker-selected reference to _mapchar_special_cell",
-          "mz_relocation": false,
-          "public_offset": 115,
-          "target_name": "_mapchar_special_cell"
         },
         {
           "executable_value_le": 20884,
@@ -252,5 +247,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/mapchar.c"
+  "source": "../source/fightall.c"
 }

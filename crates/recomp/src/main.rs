@@ -11,7 +11,7 @@ use qmajik_recomp::link::link_whole_program;
 use qmajik_recomp::object::parse_omf_object;
 use qmajik_recomp::rebuild::exact_rebuild;
 use qmajik_recomp::source::check_source_manifest;
-use qmajik_recomp::verify::{bless_manifest, verify_manifest};
+use qmajik_recomp::verify::{bless_manifest, verify_manifest, verify_manifest_reusing_object};
 use qmajik_recomp::{extract_omf_library_module, fingerprint, parse_omf_library, Candidate};
 use std::env;
 use std::fs;
@@ -30,7 +30,7 @@ fn usage() -> ! {
     eprintln!("  qmajik-recomp bgiovr-map --library FILE --segment-base IMAGE_OFFSET");
     eprintln!("    [--exe PATH]");
     eprintln!("  qmajik-recomp verify --manifest FILE --toolchain PATH");
-    eprintln!("    [--dosbox PATH]");
+    eprintln!("    [--dosbox PATH] [--reuse-object]");
     eprintln!("  qmajik-recomp bless --manifest FILE --toolchain PATH");
     eprintln!("    [--dosbox PATH]");
     eprintln!("  qmajik-recomp formulations --manifest FILE");
@@ -265,19 +265,26 @@ fn verify_command(mut args: impl Iterator<Item = String>) -> Result<(), String> 
     let mut manifest = None;
     let mut toolchain = None;
     let mut dosbox = PathBuf::from("dosbox-staging");
+    let mut reuse_object = false;
     while let Some(argument) = args.next() {
         match argument.as_str() {
             "--manifest" => manifest = args.next().map(PathBuf::from),
             "--toolchain" => toolchain = args.next().map(PathBuf::from),
             "--dosbox" => dosbox = args.next().map(PathBuf::from).unwrap_or_else(|| usage()),
+            "--reuse-object" => reuse_object = true,
             _ => return Err(format!("unknown argument: {argument}")),
         }
     }
-    let report = verify_manifest(
-        &dosbox,
-        toolchain.as_deref().unwrap_or_else(|| usage()),
-        manifest.as_deref().unwrap_or_else(|| usage()),
-    )?;
+    let manifest = manifest.as_deref().unwrap_or_else(|| usage());
+    let report = if reuse_object {
+        verify_manifest_reusing_object(manifest)?
+    } else {
+        verify_manifest(
+            &dosbox,
+            toolchain.as_deref().unwrap_or_else(|| usage()),
+            manifest,
+        )?
+    };
     println!(
         "{}",
         serde_json::to_string_pretty(&report)

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0D010"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -110,22 +112,19 @@
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _manufacture_item",
           "mz_relocation": true,
-          "public_offset": 310,
-          "target_name": "_manufacture_item"
+          "public_offset": 310
         },
         {
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _manufacture_item",
           "mz_relocation": true,
-          "public_offset": 346,
-          "target_name": "_manufacture_item"
+          "public_offset": 346
         },
         {
           "executable_value_le": 218175414,
           "meaning": "linker-selected reference to _manufacture_item",
           "mz_relocation": true,
-          "public_offset": 379,
-          "target_name": "_manufacture_item"
+          "public_offset": 379
         },
         {
           "executable_value_le": 183836237,
@@ -140,5 +139,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/terrfill.c"
+  "source": "../source/worldsys.c"
 }

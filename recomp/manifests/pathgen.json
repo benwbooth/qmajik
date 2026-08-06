@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -19,22 +21,13 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _pathgen_position_is_valid",
           "mz_relocation": true,
-          "public_offset": 23,
-          "target_name": "_position_in_bounds"
+          "public_offset": 23
         },
         {
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _pathgen_position_is_valid",
           "mz_relocation": true,
-          "public_offset": 43,
-          "target_name": "_position_in_bounds"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _pathgen_random",
-          "mz_relocation": false,
-          "public_offset": 70,
-          "target_name": "_pathgen_random"
+          "public_offset": 43
         },
         {
           "executable_value_le": 16471,
@@ -68,8 +61,7 @@
           "executable_value_le": 122554702,
           "meaning": "linker-selected reference to _pathgen_position_has_value",
           "mz_relocation": true,
-          "public_offset": 162,
-          "target_name": "_map_has_opposite_open_neighbors"
+          "public_offset": 162
         },
         {
           "executable_value_le": 16471,
@@ -142,13 +134,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _pathgen_random",
-          "mz_relocation": false,
-          "public_offset": 349,
-          "target_name": "_pathgen_random"
-        },
-        {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
@@ -166,8 +151,7 @@
           "executable_value_le": 122554702,
           "meaning": "linker-selected reference to _pathgen_position_has_value",
           "mz_relocation": true,
-          "public_offset": 398,
-          "target_name": "_map_has_opposite_open_neighbors"
+          "public_offset": 398
         },
         {
           "executable_value_le": 16471,
@@ -212,20 +196,6 @@
           "target_name": "_mark_square"
         },
         {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _pathgen_random",
-          "mz_relocation": false,
-          "public_offset": 484,
-          "target_name": "_pathgen_random"
-        },
-        {
-          "executable_value_le": 31315,
-          "meaning": "linker-selected reference to _pathgen_random",
-          "mz_relocation": false,
-          "public_offset": 503,
-          "target_name": "_pathgen_random"
-        },
-        {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _pathgen_shared",
           "mz_relocation": true,
@@ -257,8 +227,7 @@
           "executable_value_le": 122561396,
           "meaning": "linker-selected reference to _pathgen_position_is_valid",
           "mz_relocation": true,
-          "public_offset": 553,
-          "target_name": "_position_in_bounds"
+          "public_offset": 553
         },
         {
           "executable_value_le": 16471,
@@ -315,5 +284,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/pathgen.c"
+  "source": "../source/mapall.c"
 }

@@ -1,0 +1,71 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 22192,
+      "public": "_clamp_panel_row"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 22237,
+      "public": "_clamp_panel_column"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 7
+        },
+        {
+          "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
+          "mz_relocation": true,
+          "public_offset": 31,
+          "target_name": "_random_below"
+        }
+      ],
+      "image_offset": 22819,
+      "public": "_roll_dice_total"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        }
+      ],
+      "image_offset": 27489,
+      "public": "_pointer_flag_mask"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/gameinit.c"
+}

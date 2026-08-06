@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1DE80"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -82,8 +84,7 @@
           "executable_value_le": 501755249,
           "meaning": "linker-selected reference to _redraw_current_actor",
           "mz_relocation": true,
-          "public_offset": 177,
-          "target_name": "_refresh_actor_view_edges"
+          "public_offset": 177
         },
         {
           "executable_value_le": 69014842,
@@ -117,8 +118,7 @@
           "executable_value_le": 501745257,
           "meaning": "linker-selected reference to _adjust_actor_direction",
           "mz_relocation": true,
-          "public_offset": 324,
-          "target_name": "_select_terrain_direction"
+          "public_offset": 324
         },
         {
           "executable_value_le": 69020194,
@@ -133,5 +133,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/dirwalk.c"
+  "source": "../source/typeall.c"
 }

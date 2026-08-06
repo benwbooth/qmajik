@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2BD60"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -163,13 +165,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 188851,
-          "meaning": "linker-selected reference to _create_move_effect",
-          "mz_relocation": false,
-          "public_offset": 290,
-          "target_name": "_create_move_effect"
-        },
-        {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _gameinit_data_prefix",
           "mz_relocation": true,
@@ -189,13 +184,6 @@
           "mz_relocation": false,
           "public_offset": 310,
           "target_name": "_gameinit_data_prefix"
-        },
-        {
-          "executable_value_le": 188311,
-          "meaning": "linker-selected reference to _move_actor_minimum_value",
-          "mz_relocation": false,
-          "public_offset": 312,
-          "target_name": "_move_actor_minimum_value"
         },
         {
           "executable_value_le": 16471,
@@ -402,13 +390,6 @@
           "mz_relocation": false,
           "public_offset": 668,
           "target_name": "_gameinit_data_prefix"
-        },
-        {
-          "executable_value_le": 188851,
-          "meaning": "linker-selected reference to _create_move_effect",
-          "mz_relocation": false,
-          "public_offset": 670,
-          "target_name": "_create_move_effect"
         }
       ],
       "image_offset": 193127,
@@ -416,5 +397,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/objmove.c"
+  "source": "../source/fightall.c"
 }

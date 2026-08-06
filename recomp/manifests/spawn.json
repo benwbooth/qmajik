@@ -1,29 +1,125 @@
 {
   "schema": 1,
-  "source": "../source/spawn.c",
+  "source": "../source/deitysys.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC3AC80",
+    "-zSD52BD0"
+  ],
   "assembly_rewrites": [],
   "functions": [
     {
       "public": "_ensure_level_events",
       "image_offset": 240779,
       "expected_fixups": [
-        {"public_offset": 8, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"},
-        {"public_offset": 13, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_gameinit_data_prefix", "meaning": "effect-list head segment"},
-        {"public_offset": 20, "executable_value_le": 305, "mz_relocation": false, "target_name": "_gameinit_data_prefix", "meaning": "effect-list head offset"},
-        {"public_offset": 69, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_gameinit_data_prefix", "meaning": "level segment for first effect position"},
-        {"public_offset": 75, "executable_value_le": 288, "mz_relocation": false, "target_name": "_gameinit_data_prefix", "meaning": "level offset for first effect position"},
-        {"public_offset": 97, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_gameinit_data_prefix", "meaning": "level segment for repeated first position"},
-        {"public_offset": 103, "executable_value_le": 288, "mz_relocation": false, "target_name": "_gameinit_data_prefix", "meaning": "level offset for repeated first position"},
-        {"public_offset": 117, "executable_value_le": 69019358, "mz_relocation": true, "target_name": "_create_event_record", "meaning": "first far effect-creation call"},
-        {"public_offset": 125, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_gameinit_data_prefix", "meaning": "level segment for threshold"},
-        {"public_offset": 132, "executable_value_le": 288, "mz_relocation": false, "target_name": "_gameinit_data_prefix", "meaning": "level offset for threshold"},
-        {"public_offset": 145, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_gameinit_data_prefix", "meaning": "level segment for second effect position"},
-        {"public_offset": 151, "executable_value_le": 288, "mz_relocation": false, "target_name": "_gameinit_data_prefix", "meaning": "level offset for second effect position"},
-        {"public_offset": 173, "executable_value_le": 16471, "mz_relocation": true, "target_name": "_gameinit_data_prefix", "meaning": "level segment for repeated second position"},
-        {"public_offset": 179, "executable_value_le": 288, "mz_relocation": false, "target_name": "_gameinit_data_prefix", "meaning": "level offset for repeated second position"},
-        {"public_offset": 193, "executable_value_le": 69019358, "mz_relocation": true, "target_name": "_create_event_record", "meaning": "second far effect-creation call"}
+        {
+          "executable_value_le": 21181,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "effect-list head segment",
+          "mz_relocation": true,
+          "public_offset": 13,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 305,
+          "meaning": "effect-list head offset",
+          "mz_relocation": false,
+          "public_offset": 20,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "level segment for first effect position",
+          "mz_relocation": true,
+          "public_offset": 69,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "level offset for first effect position",
+          "mz_relocation": false,
+          "public_offset": 75,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "level segment for repeated first position",
+          "mz_relocation": true,
+          "public_offset": 97,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "level offset for repeated first position",
+          "mz_relocation": false,
+          "public_offset": 103,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 69019358,
+          "meaning": "first far effect-creation call",
+          "mz_relocation": true,
+          "public_offset": 117,
+          "target_name": "_create_event_record"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "level segment for threshold",
+          "mz_relocation": true,
+          "public_offset": 125,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "level offset for threshold",
+          "mz_relocation": false,
+          "public_offset": 132,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "level segment for second effect position",
+          "mz_relocation": true,
+          "public_offset": 145,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "level offset for second effect position",
+          "mz_relocation": false,
+          "public_offset": 151,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 16471,
+          "meaning": "level segment for repeated second position",
+          "mz_relocation": true,
+          "public_offset": 173,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 288,
+          "meaning": "level offset for repeated second position",
+          "mz_relocation": false,
+          "public_offset": 179,
+          "target_name": "_gameinit_data_prefix"
+        },
+        {
+          "executable_value_le": 69019358,
+          "meaning": "second far effect-creation call",
+          "mz_relocation": true,
+          "public_offset": 193,
+          "target_name": "_create_event_record"
+        }
       ]
     }
   ]

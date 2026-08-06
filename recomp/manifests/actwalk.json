@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -73,5 +76,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/actwalk.c"
+  "source": "../source/gameinit.c"
 }

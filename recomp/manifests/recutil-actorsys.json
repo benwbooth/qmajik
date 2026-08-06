@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "source": "../source/actorsys.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC0F480"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_value_band",
+      "image_offset": 71438,
+      "expected_fixups": [
+        {
+          "executable_value_le": 17877,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 7
+        }
+      ]
+    },
+    {
+      "public": "_collect_filter_nodes",
+      "image_offset": 73017,
+      "expected_fixups": [
+        {
+          "executable_value_le": 17877,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 10
+        },
+        {
+          "executable_value_le": 13766,
+          "meaning": "result node segment word",
+          "mz_relocation": false,
+          "public_offset": 76
+        },
+        {
+          "executable_value_le": 13764,
+          "meaning": "result node offset word",
+          "mz_relocation": false,
+          "public_offset": 80
+        },
+        {
+          "executable_value_le": 13768,
+          "meaning": "result value word",
+          "mz_relocation": false,
+          "public_offset": 93
+        },
+        {
+          "executable_value_le": 13766,
+          "meaning": "terminating result node segment word",
+          "mz_relocation": false,
+          "public_offset": 135
+        },
+        {
+          "executable_value_le": 13764,
+          "meaning": "terminating result node offset word",
+          "mz_relocation": false,
+          "public_offset": 141
+        },
+        {
+          "executable_value_le": 13768,
+          "meaning": "terminating result value word",
+          "mz_relocation": false,
+          "public_offset": 156
+        }
+      ]
+    }
+  ]
+}

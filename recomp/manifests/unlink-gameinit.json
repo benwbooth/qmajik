@@ -1,0 +1,35 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 8
+        },
+        {
+          "executable_value_le": 863962983,
+          "meaning": "linker-selected reference to _free_object_run",
+          "mz_relocation": true,
+          "public_offset": 248,
+          "target_name": "_free_record_chain"
+        }
+      ],
+      "image_offset": 28341,
+      "public": "_detach_and_free_object_run"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/gameinit.c"
+}

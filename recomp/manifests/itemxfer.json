@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2F510"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -20,14 +22,14 @@
           "meaning": "linker-selected reference to _corrosion_message",
           "mz_relocation": true,
           "public_offset": 31,
-          "target_name": "_corrosion_message"
+          "target_name": "_bestiary_data"
         },
         {
           "executable_value_le": 12612,
           "meaning": "linker-selected reference to _corrosion_message",
           "mz_relocation": false,
           "public_offset": 38,
-          "target_name": "_corrosion_message"
+          "target_name": "_bestiary_data"
         },
         {
           "executable_value_le": 310050934,
@@ -48,14 +50,14 @@
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": true,
           "public_offset": 88,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": false,
           "public_offset": 95,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 1195,
@@ -75,14 +77,14 @@
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": true,
           "public_offset": 116,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": false,
           "public_offset": 123,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 1216,
@@ -116,14 +118,14 @@
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": true,
           "public_offset": 225,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": false,
           "public_offset": 232,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 798,
@@ -143,14 +145,14 @@
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": true,
           "public_offset": 253,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": false,
           "public_offset": 260,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 1266,
@@ -211,14 +213,14 @@
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": true,
           "public_offset": 416,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": false,
           "public_offset": 423,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 760,
@@ -238,14 +240,14 @@
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": true,
           "public_offset": 444,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 3780,
           "meaning": "linker-selected reference to _transfer_menu_count",
           "mz_relocation": false,
           "public_offset": 451,
-          "target_name": "_transfer_menu_count"
+          "target_name": "_menu_display_data"
         },
         {
           "executable_value_le": 1278,
@@ -372,5 +374,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/itemxfer.c"
+  "source": "../source/itemall.c"
 }

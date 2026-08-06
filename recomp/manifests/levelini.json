@@ -4,7 +4,9 @@
     "-mh",
     "-O",
     "-Z",
-    "-k"
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -65,8 +67,7 @@
           "executable_value_le": 69014667,
           "meaning": "linker-selected reference to _clear_terrain_grid",
           "mz_relocation": true,
-          "public_offset": 46,
-          "target_name": "_clear_terrain_grid"
+          "public_offset": 46
         },
         {
           "executable_value_le": 122566915,
@@ -124,8 +125,7 @@
           "executable_value_le": 69014797,
           "meaning": "linker-selected reference to _clamp_panel_row",
           "mz_relocation": true,
-          "public_offset": 107,
-          "target_name": "_clamp_panel_column"
+          "public_offset": 107
         },
         {
           "executable_value_le": 276,
@@ -149,8 +149,7 @@
           "executable_value_le": 69014752,
           "meaning": "linker-selected reference to _clamp_panel_column",
           "mz_relocation": true,
-          "public_offset": 133,
-          "target_name": "_clamp_panel_row"
+          "public_offset": 133
         },
         {
           "executable_value_le": 278,
@@ -174,8 +173,7 @@
           "executable_value_le": 69015574,
           "meaning": "linker-selected reference to _draw_map_panel",
           "mz_relocation": true,
-          "public_offset": 154,
-          "target_name": "_redraw_map_viewport"
+          "public_offset": 154
         },
         {
           "executable_value_le": 986185739,
@@ -215,5 +213,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/levelini.c"
+  "source": "../source/gameinit.c"
 }

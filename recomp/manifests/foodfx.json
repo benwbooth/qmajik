@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1BBC0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -104,5 +106,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/foodfx.c"
+  "source": "../source/itemcmd.c"
 }

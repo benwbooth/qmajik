@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC127B0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -19,8 +21,7 @@
           "executable_value_le": 310056001,
           "meaning": "linker-selected reference to _move_actor_direction",
           "mz_relocation": true,
-          "public_offset": 35,
-          "target_name": "_move_actor_direction"
+          "public_offset": 35
         },
         {
           "executable_value_le": 16471,
@@ -47,8 +48,7 @@
           "executable_value_le": 310067224,
           "meaning": "linker-selected reference to _actor_weight",
           "mz_relocation": true,
-          "public_offset": 92,
-          "target_name": "_actor_weight"
+          "public_offset": 92
         },
         {
           "executable_value_le": 735453846,
@@ -144,28 +144,28 @@
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": true,
           "public_offset": 295,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16,
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": false,
           "public_offset": 302,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": true,
           "public_offset": 325,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 36,
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": false,
           "public_offset": 332,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16471,
@@ -221,14 +221,14 @@
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": true,
           "public_offset": 459,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 36,
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": false,
           "public_offset": 466,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16471,
@@ -249,14 +249,14 @@
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": true,
           "public_offset": 502,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16,
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": false,
           "public_offset": 509,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16471,
@@ -379,28 +379,28 @@
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": true,
           "public_offset": 747,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16,
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": false,
           "public_offset": 754,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": true,
           "public_offset": 769,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 36,
           "meaning": "linker-selected reference to _movement_and_startup_data",
           "mz_relocation": false,
           "public_offset": 776,
-          "target_name": "_movement_and_startup_data"
+          "target_name": "_gameinit_data_prefix"
         },
         {
           "executable_value_le": 793843340,
@@ -971,5 +971,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/step.c"
+  "source": "../source/menuall.c"
 }

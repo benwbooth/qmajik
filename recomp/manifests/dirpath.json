@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1DE80"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -175,13 +177,6 @@
           "mz_relocation": false,
           "public_offset": 358,
           "target_name": "_gameinit_data_prefix"
-        },
-        {
-          "executable_value_le": 123986,
-          "meaning": "linker-selected reference to _direction_path_flag",
-          "mz_relocation": false,
-          "public_offset": 395,
-          "target_name": "_direction_path_flag"
         },
         {
           "executable_value_le": 6605,
@@ -516,13 +511,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 123498,
-          "meaning": "linker-selected reference to _classify_direction_terrain",
-          "mz_relocation": false,
-          "public_offset": 995,
-          "target_name": "_classify_direction_terrain"
-        },
-        {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _dirpath_shared",
           "mz_relocation": true,
@@ -549,13 +537,6 @@
           "mz_relocation": false,
           "public_offset": 1049,
           "target_name": "_gameinit_data_prefix"
-        },
-        {
-          "executable_value_le": 123498,
-          "meaning": "linker-selected reference to _classify_direction_terrain",
-          "mz_relocation": false,
-          "public_offset": 1052,
-          "target_name": "_classify_direction_terrain"
         },
         {
           "executable_value_le": 16471,
@@ -586,13 +567,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 123498,
-          "meaning": "linker-selected reference to _classify_direction_terrain",
-          "mz_relocation": false,
-          "public_offset": 1106,
-          "target_name": "_classify_direction_terrain"
-        },
-        {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _dirpath_shared",
           "mz_relocation": true,
@@ -621,13 +595,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 123669,
-          "meaning": "linker-selected reference to _direction_position_is_valid",
-          "mz_relocation": false,
-          "public_offset": 1192,
-          "target_name": "_direction_position_is_valid"
-        },
-        {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _dirpath_shared",
           "mz_relocation": true,
@@ -654,13 +621,6 @@
           "mz_relocation": false,
           "public_offset": 1261,
           "target_name": "_gameinit_data_prefix"
-        },
-        {
-          "executable_value_le": 123986,
-          "meaning": "linker-selected reference to _direction_path_flag",
-          "mz_relocation": false,
-          "public_offset": 1264,
-          "target_name": "_direction_path_flag"
         }
       ],
       "image_offset": 124137,
@@ -668,5 +628,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/dirpath.c"
+  "source": "../source/typeall.c"
 }

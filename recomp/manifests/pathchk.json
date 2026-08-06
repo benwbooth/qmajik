@@ -3,7 +3,10 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -162,8 +165,7 @@
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_path_record",
           "mz_relocation": true,
-          "public_offset": 525,
-          "target_name": "_find_record_by_kind"
+          "public_offset": 525
         },
         {
           "executable_value_le": 264,
@@ -189,15 +191,13 @@
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_path_record",
           "mz_relocation": true,
-          "public_offset": 614,
-          "target_name": "_find_record_by_kind"
+          "public_offset": 614
         },
         {
           "executable_value_le": 69019208,
           "meaning": "linker-selected reference to _find_path_record",
           "mz_relocation": true,
-          "public_offset": 641,
-          "target_name": "_find_record_by_kind"
+          "public_offset": 641
         },
         {
           "executable_value_le": 264,
@@ -211,5 +211,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/pathchk.c"
+  "source": "../source/gameinit.c"
 }

@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2F510"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -319,13 +321,6 @@
           "mz_relocation": true,
           "public_offset": 965,
           "target_name": "_refresh_actor_view_edges"
-        },
-        {
-          "executable_value_le": 199580,
-          "meaning": "linker-selected reference to _finish_special_line_actor",
-          "mz_relocation": false,
-          "public_offset": 985,
-          "target_name": "_finish_special_line_actor"
         }
       ],
       "image_offset": 207249,
@@ -333,5 +328,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/linemove.c"
+  "source": "../source/itemall.c"
 }

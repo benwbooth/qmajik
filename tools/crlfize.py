@@ -4,7 +4,7 @@
 TCC silently truncates its input at the first LF-only line, so every
 file under recomp/source must be strictly CRLF. Run after any edit:
 
-    python3 tools/crlfize.py recomp/source/foo.c ...
+    python3 tools/crlfize.py recomp/source/gameinit.c ...
     python3 tools/crlfize.py --all          # every recomp/source/*.c
     python3 tools/crlfize.py --check --all  # report offenders, change nothing
 """

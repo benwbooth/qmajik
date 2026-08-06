@@ -1,22 +1,39 @@
 {
   "schema": 1,
-  "source": "../source/listleaf.c",
+  "source": "../source/gameinit.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
+  ],
   "assembly_rewrites": [],
   "functions": [
     {
       "public": "_find_record_by_kind",
       "image_offset": 26648,
       "expected_fixups": [
-        {"public_offset": 9, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"}
+        {
+          "executable_value_le": 16471,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        }
       ]
     },
     {
       "public": "_find_record_by_tag",
       "image_offset": 26723,
       "expected_fixups": [
-        {"public_offset": 9, "executable_value_le": null, "mz_relocation": true, "meaning": "game data-segment base"}
+        {
+          "executable_value_le": 16471,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        }
       ]
     }
   ]

@@ -4,7 +4,8 @@
     "-mh",
     "-O",
     "-Z",
-    "-k"
+    "-k",
+    "-zCC074E0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -141,5 +142,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/gridfree.c"
+  "source": "../source/mapall.c"
 }

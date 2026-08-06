@@ -3,383 +3,386 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC34F90",
+    "-zSD516D0"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
     {
       "expected_fixups": [
         {
-          "public_offset": 10,
           "executable_value_le": 20845,
+          "meaning": "module data-segment base",
           "mz_relocation": true,
-          "meaning": "module data-segment base"
+          "public_offset": 10
         },
         {
-          "public_offset": 19,
           "executable_value_le": 908399177,
+          "meaning": "linker-selected reference to _select_attack_mode",
           "mz_relocation": true,
-          "target_name": "_play_sound_effect",
-          "meaning": "linker-selected reference to _select_attack_mode"
+          "public_offset": 19,
+          "target_name": "_play_sound_effect"
         },
         {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_attack_record",
+          "mz_relocation": true,
           "public_offset": 40,
-          "executable_value_le": 69019208,
-          "mz_relocation": true,
-          "target_name": "_find_record_by_kind",
-          "meaning": "linker-selected reference to _find_attack_record"
+          "target_name": "_find_record_by_kind"
         },
         {
+          "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_attack_record",
+          "mz_relocation": true,
           "public_offset": 67,
-          "executable_value_le": 69019208,
-          "mz_relocation": true,
-          "target_name": "_find_record_by_kind",
-          "meaning": "linker-selected reference to _find_attack_record"
+          "target_name": "_find_record_by_kind"
         },
         {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _calculate_attack_value",
+          "mz_relocation": true,
           "public_offset": 109,
-          "executable_value_le": 735453846,
-          "mz_relocation": true,
-          "target_name": "_total_actor_effect",
-          "meaning": "linker-selected reference to _calculate_attack_value"
+          "target_name": "_total_actor_effect"
         },
         {
+          "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _attack_groups",
+          "mz_relocation": true,
           "public_offset": 176,
-          "executable_value_le": 16558,
-          "mz_relocation": true,
-          "target_name": "_item_definition_data",
-          "meaning": "linker-selected reference to _attack_groups"
+          "target_name": "_item_definition_data"
         },
         {
+          "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _attack_groups",
+          "mz_relocation": false,
           "public_offset": 183,
-          "executable_value_le": 16775,
-          "mz_relocation": false,
-          "target_name": "_item_definition_data",
-          "meaning": "linker-selected reference to _attack_groups"
+          "target_name": "_item_definition_data"
         },
         {
+          "executable_value_le": 69015379,
+          "meaning": "linker-selected reference to _calculate_equipment_bonus",
+          "mz_relocation": true,
           "public_offset": 261,
-          "executable_value_le": 69015379,
-          "mz_relocation": true,
-          "target_name": "_roll_dice_total",
-          "meaning": "linker-selected reference to _calculate_equipment_bonus"
+          "target_name": "_roll_dice_total"
         },
         {
-          "public_offset": 356,
           "executable_value_le": 16558,
+          "meaning": "linker-selected reference to _attack_groups",
           "mz_relocation": true,
-          "target_name": "_item_definition_data",
-          "meaning": "linker-selected reference to _attack_groups"
+          "public_offset": 356,
+          "target_name": "_item_definition_data"
         },
         {
-          "public_offset": 363,
           "executable_value_le": 16775,
+          "meaning": "linker-selected reference to _attack_groups",
           "mz_relocation": false,
-          "target_name": "_item_definition_data",
-          "meaning": "linker-selected reference to _attack_groups"
+          "public_offset": 363,
+          "target_name": "_item_definition_data"
         },
         {
-          "public_offset": 441,
           "executable_value_le": 69015379,
+          "meaning": "linker-selected reference to _calculate_equipment_bonus",
           "mz_relocation": true,
-          "target_name": "_roll_dice_total",
-          "meaning": "linker-selected reference to _calculate_equipment_bonus"
+          "public_offset": 441,
+          "target_name": "_roll_dice_total"
         },
         {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _calculate_attack_value",
+          "mz_relocation": true,
           "public_offset": 475,
-          "executable_value_le": 735453846,
-          "mz_relocation": true,
-          "target_name": "_total_actor_effect",
-          "meaning": "linker-selected reference to _calculate_attack_value"
+          "target_name": "_total_actor_effect"
         },
         {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _calculate_attack_value",
+          "mz_relocation": true,
           "public_offset": 511,
-          "executable_value_le": 735453846,
-          "mz_relocation": true,
-          "target_name": "_total_actor_effect",
-          "meaning": "linker-selected reference to _calculate_attack_value"
+          "target_name": "_total_actor_effect"
         },
         {
+          "executable_value_le": 735453846,
+          "meaning": "linker-selected reference to _calculate_attack_value",
+          "mz_relocation": true,
           "public_offset": 536,
-          "executable_value_le": 735453846,
-          "mz_relocation": true,
-          "target_name": "_total_actor_effect",
-          "meaning": "linker-selected reference to _calculate_attack_value"
+          "target_name": "_total_actor_effect"
         },
         {
+          "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _attack_distance",
+          "mz_relocation": true,
           "public_offset": 580,
-          "executable_value_le": 69013153,
-          "mz_relocation": true,
-          "target_name": "_find_visible_actor",
-          "meaning": "linker-selected reference to _attack_distance"
+          "target_name": "_find_visible_actor"
         },
         {
-          "public_offset": 610,
           "executable_value_le": 69019208,
+          "meaning": "linker-selected reference to _find_attack_record",
           "mz_relocation": true,
-          "target_name": "_find_record_by_kind",
-          "meaning": "linker-selected reference to _find_attack_record"
+          "public_offset": 610,
+          "target_name": "_find_record_by_kind"
         },
         {
-          "public_offset": 682,
           "executable_value_le": 122553715,
+          "meaning": "linker-selected reference to _random_below",
           "mz_relocation": true,
-          "target_name": "_random_below",
-          "meaning": "linker-selected reference to _random_below"
+          "public_offset": 682,
+          "target_name": "_random_below"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _current_actor",
+          "mz_relocation": true,
           "public_offset": 704,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _current_actor"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 711,
           "executable_value_le": 325,
+          "meaning": "linker-selected reference to _current_actor",
           "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _current_actor"
+          "public_offset": 711,
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _current_actor",
+          "mz_relocation": false,
           "public_offset": 715,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _current_actor"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 735,
           "executable_value_le": 528,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 735
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": true,
           "public_offset": 739,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": false,
           "public_offset": 743,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
-          "public_offset": 747,
           "executable_value_le": 465310872,
+          "meaning": "linker-selected reference to _copy_attack_text",
           "mz_relocation": true,
-          "target_name": "_strcpy",
-          "meaning": "linker-selected reference to _copy_attack_text"
+          "public_offset": 747,
+          "target_name": "_strcpy"
         },
         {
-          "public_offset": 762,
           "executable_value_le": 533,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 762
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": true,
           "public_offset": 766,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": false,
           "public_offset": 770,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_attack_text",
+          "mz_relocation": true,
           "public_offset": 774,
-          "executable_value_le": 465310922,
-          "mz_relocation": true,
-          "target_name": "_strcat",
-          "meaning": "linker-selected reference to _append_attack_text"
+          "target_name": "_strcat"
         },
         {
-          "public_offset": 785,
           "executable_value_le": 542,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 785
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": true,
           "public_offset": 789,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": false,
           "public_offset": 793,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_attack_text",
+          "mz_relocation": true,
           "public_offset": 797,
-          "executable_value_le": 465310922,
-          "mz_relocation": true,
-          "target_name": "_strcat",
-          "meaning": "linker-selected reference to _append_attack_text"
+          "target_name": "_strcat"
         },
         {
+          "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _current_actor",
+          "mz_relocation": true,
           "public_offset": 822,
-          "executable_value_le": 16471,
-          "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _current_actor"
+          "target_name": "_gameinit_data_prefix"
         },
         {
+          "executable_value_le": 323,
+          "meaning": "linker-selected reference to _current_actor",
+          "mz_relocation": false,
           "public_offset": 829,
-          "executable_value_le": 323,
-          "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _current_actor"
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 839,
           "executable_value_le": 16471,
+          "meaning": "linker-selected reference to _current_actor",
           "mz_relocation": true,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _current_actor"
+          "public_offset": 839,
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 846,
           "executable_value_le": 323,
+          "meaning": "linker-selected reference to _current_actor",
           "mz_relocation": false,
-          "target_name": "_gameinit_data_prefix",
-          "meaning": "linker-selected reference to _current_actor"
+          "public_offset": 846,
+          "target_name": "_gameinit_data_prefix"
         },
         {
-          "public_offset": 856,
           "executable_value_le": 69013153,
+          "meaning": "linker-selected reference to _attack_distance",
           "mz_relocation": true,
-          "target_name": "_find_visible_actor",
-          "meaning": "linker-selected reference to _attack_distance"
+          "public_offset": 856,
+          "target_name": "_find_visible_actor"
         },
         {
-          "public_offset": 874,
           "executable_value_le": 256376927,
+          "meaning": "linker-selected reference to _describe_attack_actor",
           "mz_relocation": true,
-          "target_name": "_describe_related_owner",
-          "meaning": "linker-selected reference to _describe_attack_actor"
+          "public_offset": 874,
+          "target_name": "_describe_related_owner"
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": true,
           "public_offset": 883,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": false,
           "public_offset": 887,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_attack_text",
+          "mz_relocation": true,
           "public_offset": 891,
-          "executable_value_le": 465310922,
-          "mz_relocation": true,
-          "target_name": "_strcat",
-          "meaning": "linker-selected reference to _append_attack_text"
+          "target_name": "_strcat"
         },
         {
-          "public_offset": 902,
           "executable_value_le": 558,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 902
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": true,
           "public_offset": 906,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": false,
           "public_offset": 910,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_attack_text",
+          "mz_relocation": true,
           "public_offset": 914,
-          "executable_value_le": 465310922,
-          "mz_relocation": true,
-          "target_name": "_strcat",
-          "meaning": "linker-selected reference to _append_attack_text"
+          "target_name": "_strcat"
         },
         {
-          "public_offset": 923,
           "executable_value_le": 566,
+          "meaning": "linker-selected intra-module data offset",
           "mz_relocation": false,
-          "meaning": "linker-selected intra-module data offset"
+          "public_offset": 923
         },
         {
+          "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": true,
           "public_offset": 927,
-          "executable_value_le": 20239,
-          "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
+          "executable_value_le": 6,
+          "meaning": "linker-selected reference to _attack_message_buffer",
+          "mz_relocation": false,
           "public_offset": 931,
-          "executable_value_le": 6,
-          "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "target_name": "_shared_message_buffer"
         },
         {
-          "public_offset": 935,
           "executable_value_le": 465310922,
+          "meaning": "linker-selected reference to _append_attack_text",
           "mz_relocation": true,
-          "target_name": "_strcat",
-          "meaning": "linker-selected reference to _append_attack_text"
+          "public_offset": 935,
+          "target_name": "_strcat"
         },
         {
-          "public_offset": 943,
           "executable_value_le": 20239,
+          "meaning": "linker-selected reference to _attack_message_buffer",
           "mz_relocation": true,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "public_offset": 943,
+          "target_name": "_shared_message_buffer"
         },
         {
-          "public_offset": 947,
           "executable_value_le": 6,
+          "meaning": "linker-selected reference to _attack_message_buffer",
           "mz_relocation": false,
-          "target_name": "_relocate_blocked_text",
-          "meaning": "linker-selected reference to _attack_message_buffer"
+          "public_offset": 947,
+          "target_name": "_shared_message_buffer"
         },
         {
-          "public_offset": 951,
           "executable_value_le": 122553099,
+          "meaning": "linker-selected reference to _display_attack_message",
           "mz_relocation": true,
-          "target_name": "_write_message_line",
-          "meaning": "linker-selected reference to _display_attack_message"
+          "public_offset": 951,
+          "target_name": "_write_message_line"
         },
         {
-          "public_offset": 976,
           "executable_value_le": 793854457,
+          "meaning": "linker-selected reference to _repair_attack_actor",
           "mz_relocation": true,
-          "target_name": "_set_record_state",
-          "meaning": "linker-selected reference to _repair_attack_actor"
+          "public_offset": 976,
+          "target_name": "_set_record_state"
         },
         {
-          "public_offset": 990,
           "executable_value_le": 735453751,
+          "meaning": "linker-selected reference to _calculate_attack_delay",
           "mz_relocation": true,
-          "target_name": "_pace_after_effects",
-          "meaning": "linker-selected reference to _calculate_attack_delay"
+          "public_offset": 990,
+          "target_name": "_pace_after_effects"
         }
       ],
       "image_offset": 217197,
@@ -387,5 +390,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/attack.c"
+  "source": "../source/parley.c"
 }

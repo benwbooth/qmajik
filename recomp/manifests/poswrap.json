@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC1DE80"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -19,15 +21,7 @@
           "executable_value_le": 3,
           "meaning": "linker-selected reference to _master_variant_table",
           "mz_relocation": false,
-          "public_offset": 50,
-          "target_name": "_master_variant_table"
-        },
-        {
-          "executable_value_le": 134382,
-          "meaning": "linker-selected reference to _apply_positioned_amount",
-          "mz_relocation": false,
-          "public_offset": 68,
-          "target_name": "_apply_bounded_area"
+          "public_offset": 50
         }
       ],
       "image_offset": 136286,
@@ -40,13 +34,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 5
-        },
-        {
-          "executable_value_le": 135151,
-          "meaning": "linker-selected reference to _apply_coordinate_pair",
-          "mz_relocation": false,
-          "public_offset": 32,
-          "target_name": "_spread_map_effect"
         }
       ],
       "image_offset": 136366,
@@ -64,15 +51,7 @@
           "executable_value_le": 3,
           "meaning": "linker-selected reference to _master_variant_table",
           "mz_relocation": false,
-          "public_offset": 50,
-          "target_name": "_master_variant_table"
-        },
-        {
-          "executable_value_le": 134382,
-          "meaning": "linker-selected reference to _apply_positioned_amount",
-          "mz_relocation": false,
-          "public_offset": 68,
-          "target_name": "_apply_bounded_area"
+          "public_offset": 50
         }
       ],
       "image_offset": 136411,
@@ -85,13 +64,6 @@
           "meaning": "module data-segment base",
           "mz_relocation": true,
           "public_offset": 5
-        },
-        {
-          "executable_value_le": 135151,
-          "meaning": "linker-selected reference to _apply_coordinate_pair",
-          "mz_relocation": false,
-          "public_offset": 32,
-          "target_name": "_spread_map_effect"
         }
       ],
       "image_offset": 136492,
@@ -99,5 +71,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/poswrap.c"
+  "source": "../source/typeall.c"
 }

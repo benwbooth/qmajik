@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC0F480"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -189,13 +191,6 @@
           "target_name": "_gameinit_data_prefix"
         },
         {
-          "executable_value_le": 68516,
-          "meaning": "linker-selected reference to _refresh_death_actor",
-          "mz_relocation": false,
-          "public_offset": 222,
-          "target_name": "_refresh_death_actor"
-        },
-        {
           "executable_value_le": 16471,
           "meaning": "linker-selected reference to _death_shared",
           "mz_relocation": true,
@@ -261,14 +256,14 @@
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": true,
           "public_offset": 292,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": false,
           "public_offset": 296,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310872,
@@ -278,25 +273,18 @@
           "target_name": "_strcpy"
         },
         {
-          "executable_value_le": 62687,
-          "meaning": "linker-selected reference to _death_actor_name",
-          "mz_relocation": false,
-          "public_offset": 313,
-          "target_name": "_death_actor_name"
-        },
-        {
           "executable_value_le": 20239,
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": true,
           "public_offset": 322,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": false,
           "public_offset": 326,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -329,14 +317,14 @@
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": true,
           "public_offset": 365,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": false,
           "public_offset": 369,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 465310922,
@@ -385,14 +373,14 @@
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": true,
           "public_offset": 444,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 6,
           "meaning": "linker-selected reference to _death_message_buffer",
           "mz_relocation": false,
           "public_offset": 448,
-          "target_name": "_relocate_blocked_text"
+          "target_name": "_shared_message_buffer"
         },
         {
           "executable_value_le": 122553099,
@@ -571,8 +559,7 @@
           "executable_value_le": 256384908,
           "meaning": "linker-selected reference to _release_death_actor",
           "mz_relocation": true,
-          "public_offset": 1303,
-          "target_name": "_release_name_slots"
+          "public_offset": 1303
         },
         {
           "executable_value_le": 183833855,
@@ -587,5 +574,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/actdeath.c"
+  "source": "../source/actorsys.c"
 }

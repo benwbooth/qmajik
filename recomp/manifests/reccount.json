@@ -1,15 +1,26 @@
 {
   "schema": 1,
-  "source": "../source/reccount.c",
+  "source": "../source/itemcmd.c",
   "executable": "../../original/game/qmajik/MAJIK.EXE",
-  "compiler_flags": ["-mh", "-O", "-Z"],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC1BBC0"
+  ],
   "assembly_rewrites": [],
   "functions": [
     {
       "public": "_count_record_chain",
       "image_offset": 120536,
       "expected_fixups": [
-        {"public_offset": 9, "executable_value_le": 19545, "mz_relocation": true, "meaning": "module data-segment base"}
+        {
+          "public_offset": 9,
+          "executable_value_le": 19545,
+          "mz_relocation": true,
+          "meaning": "module data-segment base"
+        }
       ]
     }
   ]

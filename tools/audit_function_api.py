@@ -86,6 +86,7 @@ def prototype_sites() -> dict[str, list[pathlib.Path]]:
             match.group(1)
             for expression in (MACRO_PROTOTYPE_RE, DIRECT_PROTOTYPE_RE)
             for match in expression.finditer(text)
+            if match.group(1) != "QMAJIK_CALL_PARAMS"
         }
         for name in names:
             sites[name].append(header)
@@ -101,12 +102,16 @@ def main() -> int:
     duplicate = sorted(
         name for name in definitions if len(prototypes.get(name, [])) != 1
     )
+    orphaned = sorted(set(prototypes) - set(definitions))
     if missing:
         failures.append("definitions without API declarations: " +
                         ", ".join(missing))
     if duplicate:
         failures.append("game functions without one API owner: " +
                         ", ".join(duplicate))
+    if orphaned:
+        failures.append("API declarations without linked definitions: " +
+                        ", ".join(orphaned))
 
     local_count = 0
     local_declarations: list[str] = []

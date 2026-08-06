@@ -359,6 +359,16 @@ pub fn compile_turbo_c_with_rewrites(
         .metadata()
         .map_err(|error| format!("cannot inspect {}: {error}", object.display()))?
         .len() as usize;
+    for generated_log in [&log, &assembler_log] {
+        if generated_log.exists() {
+            fs::remove_file(generated_log).map_err(|error| {
+                format!(
+                    "cannot remove generated compiler log {}: {error}",
+                    generated_log.display()
+                )
+            })?;
+        }
+    }
     Ok(CompileResult {
         command,
         compiler_output: compiler_output.replace('\r', ""),

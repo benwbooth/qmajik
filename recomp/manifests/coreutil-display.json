@@ -1,0 +1,95 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC36250"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20884,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _sound",
+          "mz_relocation": true,
+          "public_offset": 17,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _delay",
+          "mz_relocation": true,
+          "public_offset": 26,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _nosound",
+          "mz_relocation": true,
+          "public_offset": 44,
+          "target_name": "_nosound"
+        }
+      ],
+      "image_offset": 229112,
+      "public": "_play_tone_sweep"
+    },
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 20884,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 6
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _sound",
+          "mz_relocation": true,
+          "public_offset": 18,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _delay",
+          "mz_relocation": true,
+          "public_offset": 27,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 1061552133,
+          "meaning": "linker-selected reference to _sound",
+          "mz_relocation": true,
+          "public_offset": 36,
+          "target_name": "_sound"
+        },
+        {
+          "executable_value_le": 1053294594,
+          "meaning": "linker-selected reference to _delay",
+          "mz_relocation": true,
+          "public_offset": 45,
+          "target_name": "_delay"
+        },
+        {
+          "executable_value_le": 1061552184,
+          "meaning": "linker-selected reference to _nosound",
+          "mz_relocation": true,
+          "public_offset": 57,
+          "target_name": "_nosound"
+        }
+      ],
+      "image_offset": 229166,
+      "public": "_play_alternating_tones"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/display.c"
+}

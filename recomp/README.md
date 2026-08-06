@@ -56,6 +56,12 @@ automatic-array initializer templates, which are emitted at the defining
 function's position in the source (sized tentative definitions ahead of use
 make forward references compile to the original DS-relative forms).
 
+The physical source tree therefore contains exactly the 19 historical `.c`
+translation units. It has no generated `.inc` files and no `.c`-file includes.
+Comments such as `Begin inlined source: sight.c` retain the former recovery
+fragment name as a searchable section label; `sight.c` code now physically
+lives in `source/typeall.c`, its real translation unit.
+
 The old `--normalize-symbols` path and its `ARCH/` object extraction are now
 legacy; the raw link needs neither. Reproduce the byte-identical build (the
 output path must use DOS 8.3 components; omit `--reuse-objects` so every
@@ -172,84 +178,84 @@ time through an interactive UI.
 The three mechanical export failures remain recorded in
 `drafts/ghidra/index.tsv` at image offsets `0x20357`, `0x32991`, and `0x37499`.
 They were recovered manually from the disassembly/control-flow graph as
-`source/sight.c`, `source/linemove.c`, and `source/sound.c`; the mechanical draft
+`sight.c` code in `source/typeall.c`, `linemove.c` code in `source/itemall.c`, and `sound.c` code in `source/display.c`; the mechanical draft
 corpus remains 445/448, but the verified source corpus is 448/448.
 
-`source/sight.c` recovers the sight-line traversal and duplicated terrain-cell
+`sight.c` code in `source/typeall.c` recovers the sight-line traversal and duplicated terrain-cell
 refresh logic at `0x20357`. Turbo C 2.01 accepts the ordinary C in huge model
 with no warnings or assembly, and its 2,112 compiler-owned bytes verify exactly
 after the recorded linker-selected fields are applied.
 
-`source/splash.c` recovers the five-way splash-screen artwork dispatcher,
+`splash.c` code in `source/display.c` recovers the five-way splash-screen artwork dispatcher,
 including Hercules detection, display-mode-specific image selection, and the
 original artwork coordinates. It recompiles byte-identically as ordinary C.
 
-`source/effapply.c` recovers definition-driven actor-effect application,
+`effapply.c` code in `source/itemall.c` recovers definition-driven actor-effect application,
 including amount scaling, effect-chain removal, status-message construction,
 display invalidation, and actor-flag repair. It is byte-identical ordinary C.
 
-`source/actmove.c` recovers directional actor movement, collision handling,
+`actmove.c` code in `source/effacts.c` and `source/menuall.c` recovers directional actor movement, collision handling,
 leader-follow behavior, cell-chain dispatch, and movement-cost accounting. It
 is byte-identical ordinary C.
 
-`source/partyall.c` restores the original actor-generation translation-unit
+`partyall.c` code in `source/worldsys.c` restores the original actor-generation translation-unit
 layout around population, definition-driven actor construction, record
 attachment, chain inspection, and layered-party creation. The three newly
 declared functions at image offsets `0x0e3be`, `0x0e7c6`, and `0x0efaf` are
 ordinary C and relocation-aware byte-identical; the full 13-public module
 manifest additionally proves the recovered same-unit call layout.
 
-`source/actdesc.c` recovers the related-owner description builder at image
+`actdesc.c` code in `source/actorsys.c` recovers the related-owner description builder at image
 offset `0x0f4df`, including record-chain naming, actor-state mutation, map-cell
 updates, and conditional text randomization. Its 865-byte implementation is
 ordinary C and relocation-aware byte-identical.
 
-`source/relocate.c` recovers actor relocation at image offset `0x24dfc`,
+`relocate.c` code in `source/statall.c` recovers actor relocation at image offset `0x24dfc`,
 including the guarded player path, old-cell display repair, randomized distant
 placement, map-chain insertion, and view repair. Its 875-byte implementation
 is ordinary C and relocation-aware byte-identical.
 
-`source/efsprd.c` recovers definition-scaled map-effect spreading at image
+`efsprd.c` code in `source/typeall.c` recovers definition-scaled map-effect spreading at image
 offset `0x20fef`, including clamped perimeter tracing, concentric application,
 directional polarity, and processed-cell marking. Its 906-byte implementation
 is ordinary C and relocation-aware byte-identical.
 
-`source/wound.c` recovers escalating actor-wound handling at image offset
+`wound.c` code in `source/navall.c` recovers escalating actor-wound handling at image offset
 `0x2aa27`, including observer/player messaging, resistance checks, cumulative
 damage, record-based protection, and the death path. Its 958-byte
 implementation is ordinary C and relocation-aware byte-identical.
 
-`source/track.c` recovers actor-tracking status propagation at image offset
+`track.c` code in `source/navall.c` recovers actor-tracking status propagation at image offset
 `0x28d4f`, including proximity acquisition, nested status-chain scanning,
 visibility messaging, relationship repair, and loss-of-track cleanup. Its
 975-byte implementation is ordinary C and relocation-aware byte-identical.
 
-`source/impact.c` recovers actor-impact damage and displacement at image
+`impact.c` code in `source/fightall.c` recovers actor-impact damage and displacement at image
 offset `0x2d368`, including mitigation, player/observer messaging, death,
 status-record construction, destination selection, and display repair. Its
 983-byte implementation is ordinary C and relocation-aware byte-identical.
 
-`source/newgame.c` recovers new-game actor setup at image offset `0x39dd8`,
+`newgame.c` code in `source/statview.c` recovers new-game actor setup at image offset `0x39dd8`,
 including the prompt loop, actor creation, capacity scaling, randomized
 starting inventory, node flags, and player-global initialization. Its
 795-byte implementation is ordinary C and relocation-aware byte-identical.
 
-`source/combatfx.c` recovers escalating combat damage at image offset
+`combatfx.c` code in `source/itemall.c` recovers escalating combat damage at image offset
 `0x30ca8`, including resistance, status creation, follow-up effects,
 reinforcement spawning and placement, and actor-list insertion. Its 837-byte
 implementation is ordinary C and relocation-aware byte-identical.
 
-`source/attack.c` recovers actor-to-actor attack resolution at image offset
+`attack.c` code in `source/parley.c` recovers actor-to-actor attack resolution at image offset
 `0x3506d`, including equipment accuracy, attacker/target modifiers,
 visibility messaging, reaction delay, and target-link assignment. Its
 1,037-byte implementation is ordinary C and relocation-aware byte-identical.
 
-`source/applydef.c` recovers definition-driven actor-effect application at
+`applydef.c` code in `source/itemall.c` recovers definition-driven actor-effect application at
 image offset `0x2fc35`, including record lookup and merging, actor-map
 invalidation, flag mutations, status creation, and player/observer messaging.
 Its 1,228-byte implementation is ordinary C and relocation-aware byte-identical.
 
-`source/coreutil.c` recovers twenty small game-owned functions: two panel clamps,
+`coreutil.c` code in `source/cellrm.c` and `source/display.c` and `source/gameinit.c` and `source/itemall.c` and `source/itemcmd.c` and `source/mapall.c` and `source/statall.c` and `source/typeall.c` and `source/worldsys.c` recovers twenty small game-owned functions: two panel clamps,
 two map clamps, a far-pointer byte-clear helper, copy/append/length string
 helpers plus a string comparator, a bounds predicate, two record initializers/accessors,
 a map-cell state setter, a creature-flag clearer, a dice-roll accumulator, a
@@ -264,118 +270,118 @@ nix develop path:. -c cargo run -q -p qmajik-recomp -- source-check \
   --toolchain recomp/toolchains/tc201
 ```
 
-`source/random.c` recovers the adjacent bounded and centered random helpers as
+`random.c` code in `source/mapall.c` recovers the adjacent bounded and centered random helpers as
 one module. Keeping them together reproduces Turbo C's original near
 intra-module call; both functions are byte exact, including the far raw-random
 and signed-long-remainder fixups.
 
-`source/input.c` recovers the blocking BIOS key reader at `0x072e4`; its
+`input.c` code in `source/gameinit.c` recovers the blocking BIOS key reader at `0x072e4`; its
 ASCII/scan-code conversion and Turbo C BIOS-call fixup are byte exact.
 
-`source/mapleaf.c` recovers six map-wide transforms and predicates. Its exact
+`mapleaf.c` code in `source/fightall.c` and `source/gameinit.c` and `source/mapall.c` recovers six map-wide transforms and predicates. Its exact
 objects establish that this source module used Turbo C's standard-frame option
-(`-k`), which is recorded as a per-unit compiler setting. `source/listleaf.c`
-recovers two far linked-list searches. `source/gameutil.c`, `source/tabcount.c`, and
-`source/links.c` recover viewport tests, packed-table counters, direction
+(`-k`), which is recorded as a per-unit compiler setting. `listleaf.c` code in `source/gameinit.c`
+recovers two far linked-list searches. `gameutil.c` code in `source/fightall.c` and `source/gameinit.c` and `source/itemall.c`, `tabcount.c` code in `source/actorsys.c` and `source/typeall.c`, and
+`links.c` code in `source/gameinit.c` recover viewport tests, packed-table counters, direction
 clamping, mode flags, and intrusive-list operations. All twenty routines
 across these five small modules are byte exact.
 
-`source/linkmore.c`, `source/recops.c`, `source/direct.c`, and
-`source/recutil.c` add list operations, far-call wrappers, direction decoding,
+`linkmore.c` code in `source/menuall.c` and `source/parley.c` and `source/poolmem.c` and `source/statall.c`, `recops.c` code in `source/effacts.c` and `source/fightall.c` and `source/itemall.c` and `source/navall.c` and `source/parley.c` and `source/statall.c`, `direct.c` code in `source/gameinit.c`, and
+`recutil.c` code in `source/actorsys.c` and `source/navall.c` add list operations, far-call wrappers, direction decoding,
 record construction, packed-sequence traversals, mark clearing, filtered-node
 collection, and node-chain recycling. Their twenty-three recovered functions
 are byte exact.
 
-`source/gamewrap.c` contributes five more exact ordinary-C routines that reset
+`gamewrap.c` code in `source/effacts.c` and `source/gameinit.c` and `source/itemall.c` and `source/statall.c` contributes five more exact ordinary-C routines that reset
 runtime state, select UI modes, forward current-record actions, compose two
 record operations, and accumulate a calculated record value. Its standard-frame
 setting (`-k`) and every external-call or data-offset fixup are recorded in the
 manifest rather than hidden by assembly rewrites.
 
-`source/gridcalc.c` adds exact C for the eight-neighbour kind counter, the
+`gridcalc.c` code in `source/statall.c` and `source/typeall.c` adds exact C for the eight-neighbour kind counter, the
 four-transition predicate, and the cell value calculation. Typed 50-cell grid rows reproduce the original
 400-byte row arithmetic, while typed direction and item-list tables preserve
 the executable's four-byte direction links and far-data references.
 
-`source/viewport.c` reconstructs the visible-terrain copy loop, including its
+`viewport.c` code in `source/menuall.c` reconstructs the visible-terrain copy loop, including its
 24-row clipping behavior and blank-cell fill, as exact ordinary C.
 
-`source/dispatch.c` reconstructs a typed indirect action dispatch through the
+`dispatch.c` code in `source/parley.c` and `source/typeall.c` reconstructs a typed indirect action dispatch through the
 33-byte kind table and far-function-pointer table; the generated indirect call
 is exact without inline assembly.
 
-`source/spawn.c` recovers the level-scaled effect creation guard and both
+`spawn.c` code in `source/deitysys.c` recovers the level-scaled effect creation guard and both
 effect records as exact C, including the list scan and the level-50 threshold.
 
-`source/listgrid.c` adds the exact cell-list unlink path, including its skipped
+`listgrid.c` code in `source/cellrm.c` adds the exact cell-list unlink path, including its skipped
 flagged chain, bidirectional-link repair, cell-head replacement, and empty-list
 grid update.
 
-`source/actwalk.c` reconstructs three adjacent action-list visitors. Recovering
+`actwalk.c` code in `source/gameinit.c` reconstructs three adjacent action-list visitors. Recovering
 all three in one translation unit also reproduces Turbo C's original
 same-module far-call sequence naturally, with no assembly padding or patching.
 
-`source/gridinit.c` and `source/noise.c` add three exact ordinary-C routines for
+`gridinit.c` code in `source/mapall.c` and `noise.c` code in `source/display.c` add three exact ordinary-C routines for
 whole-grid clearing, border construction, and randomized PC-speaker noise.
 Their manifests account for every far call and global data reference, and the
 grid initializer records the original module's standard-frame (`-k`) setting.
 
-`source/actutil.c` adds six exact mode, selection, record-value, and randomized
-action routines. `source/keylist.c` adds two exact keyed intrusive-list removals
+`actutil.c` code in `source/commands.c` and `source/effacts.c` and `source/itemall.c` and `source/navall.c` and `source/statall.c` adds six exact mode, selection, record-value, and randomized
+action routines. `keylist.c` code in `source/poolmem.c` adds two exact keyed intrusive-list removals
 whose typed far pointers naturally reproduce the original paired-word key
 comparisons and far-pointer return values.
 
-`source/partycol.c` recovers the bounded related-node collector. Its four-byte
+`partycol.c` code in `source/parley.c` recovers the bounded related-node collector. Its four-byte
 state clear is expressed as the original long assignment, avoiding redundant
-pointer reloads. `source/sweeps.c` recovers three exact 300-byte list sweepers
+pointer reloads. `sweeps.c` code in `source/poolmem.c` recovers three exact 300-byte list sweepers
 that reclaim nodes no longer referenced through three owner-record fields,
 plus the exact table-driven reference-list rebuild that invokes all three.
 
-`source/pool.c` recovers the even-aligned 4 KiB pool allocator, while
-`source/auraops.c` and `source/position.c` recover scaled effect updates,
+`pool.c` code in `source/itemcmd.c` recovers the even-aligned 4 KiB pool allocator, while
+`auraops.c` code in `source/itemall.c` and `position.c` code in `source/menuall.c` recover scaled effect updates,
 eligible-effect consumption, and ordinary/linked/special position selection.
 
-`source/screenui.c` adds exact table clearing, screen-row initialization, and
-the five-stage processing dispatcher. `source/cleanup.c` recovers the typed
-intrusive unlink-and-recycle path. `source/effsweep.c` recovers both random
+`screenui.c` code in `source/menuall.c` and `source/statview.c` adds exact table clearing, screen-row initialization, and
+the five-stage processing dispatcher. `cleanup.c` code in `source/menuall.c` recovers the typed
+intrusive unlink-and-recycle path. `effsweep.c` code in `source/actorsys.c` recovers both random
 related-record selection and the all-kind related-record application loop.
 All six routines are ordinary Turbo C with no assembly rewrites.
 
-`source/listnew.c` reconstructs three typed record allocators/inserters, while
-`source/eventnew.c` adds exact event construction and allocation. These five
+`listnew.c` code in `source/gameinit.c` reconstructs three typed record allocators/inserters, while
+`eventnew.c` code in `source/gameinit.c` adds exact event construction and allocation. These five
 routines are also ordinary C with no assembly rewrites.
 
-`source/mapcell.c` adds four exact cell-object and cell-link removal/update
-paths using typed 50-cell rows and pointer-slot tables. `source/release.c`
+`mapcell.c` code in `source/cellrm.c` adds four exact cell-object and cell-link removal/update
+paths using typed 50-cell rows and pointer-slot tables. `release.c` code in `source/poolmem.c`
 recovers exact allocation and release for 16-pointer bundles plus pooled node
 chains. All seven routines remain assembly-free.
 
-`source/nalloc.c` reconstructs the common 20-byte node allocator, including
+`nalloc.c` code in `source/poolmem.c` reconstructs the common 20-byte node allocator, including
 free-list replenishment, heap fallback, failure handling, and field clearing.
-`source/itempool.c` does the same for the mixed byte/word item-record pool.
-`source/bigalloc.c` reconstructs paired primary/detail allocation for the
-large-record pool, and `source/lrelease.c` recovers its full teardown and
+`itempool.c` code in `source/poolmem.c` does the same for the mixed byte/word item-record pool.
+`bigalloc.c` code in `source/poolmem.c` reconstructs paired primary/detail allocation for the
+large-record pool, and `lrelease.c` code in `source/poolmem.c` recovers its full teardown and
 recycling path. Both are ordinary C with no assembly rewrites.
 
-`source/pathmark.c` reconstructs the switch-driven integer line walker that
+`pathmark.c` code in `source/typeall.c` reconstructs the switch-driven integer line walker that
 marks traversed map cells and stops on blocking terrain. Its arithmetic,
 embedded jump table, and both far grid references recompile byte exactly.
 
-`source/celladd.c` recovers both indexed cell-node and cell-object group
+`celladd.c` code in `source/cellrm.c` recovers both indexed cell-node and cell-object group
 allocators, chain insertion, coordinate stamping, bidirectional link repair,
 and map invalidation. Both functions recompile byte exactly. The apparent
 secondary entry inside the node routine was removed from the declared-source
 count because it begins in the middle of an instruction stream.
 
-`source/itemaura.c`, `source/nodepick.c`, `source/flinch.c`,
-`source/leveluse.c`, `source/charm.c`, and `source/wander.c` add exact C for an
+`itemaura.c` code in `source/fightall.c`, `nodepick.c` code in `source/commands.c`, `flinch.c` code in `source/statall.c`,
+`leveluse.c` code in `source/itemall.c`, `charm.c` code in `source/statall.c`, and `wander.c` code in `source/itemcmd.c` and `source/statall.c` add exact C for an
 action-kind gate, flagged-node selection, focused lingering-status reporting,
 level-gated item activation, random charm escape, and random movement from a
 stationary destination. Typed far pointers recover the original paired-word
 comparisons and assignments, while the recovered message data preserves the
 original text and relative offsets. All six compile without assembly rewrites.
 
-`source/statusui.c` reconstructs twelve adjacent status-panel and rumor helpers:
+`statusui.c` code in `source/statview.c` reconstructs twelve adjacent status-panel and rumor helpers:
 hit points, energy, level, armor, mana and time rendering; editable and
 single-key input; rumor-file selection; decimal/hex number parsing; rumor
 decoding and display. Its initialized 123-byte rumor buffer and following text
@@ -383,94 +389,94 @@ block preserve the original relative data layout, while the Turbo C `getc`
 operation is expressed directly from the archived `FILE` structure. The whole
 unit is byte exact and contains no assembly rewrites.
 
-`source/hazard.c`, `source/clock.c`, and `source/listtext.c` recover the
+`hazard.c` code in `source/fightall.c`, `clock.c` code in `source/deitysys.c`, and `listtext.c` code in `source/menuall.c` recover the
 position-effect damage update, focused-actor time/date report, and text-list
 entry builder. All three functions recompile byte exactly from ordinary C.
 The independent fixup verifier proves each function's code bytes; it does not
 yet claim a complete linked-program data layout for the text-list module.
 
-`source/cellmark.c` recovers the wall-appearance cell transition, display-grid
+`cellmark.c` code in `source/itemall.c` recovers the wall-appearance cell transition, display-grid
 flag update, focused-actor map redraw, and original message. It recompiles byte
 exactly from typed ordinary C.
 
-`source/fear.c`, `source/uncurse.c`, `source/bookfind.c`, `source/foodfx.c`,
-`source/sensitiv.c`, and `source/unlink.c` recover fear and curse reduction,
+`fear.c` code in `source/statall.c`, `uncurse.c` code in `source/effacts.c`, `bookfind.c` code in `source/commands.c`, `foodfx.c` code in `source/itemcmd.c`,
+`sensitiv.c` code in `source/statall.c`, and `unlink.c` code in `source/gameinit.c` and `source/menuall.c` recover fear and curse reduction,
 special linked-item selection, food-effect cleanup, sensitivity creation, and
 the core flagged-chain removal routine. All six recompile byte exactly from
 ordinary C; no assembly escape hatches are used.
 
-`source/cursefx.c`, `source/decay.c`, and `source/effecttm.c` recover the
+`cursefx.c` code in `source/effacts.c`, `decay.c` code in `source/fightall.c`, and `effecttm.c` code in `source/itemall.c` recover the
 three-record curse-effect constructor, probabilistic position-record decay,
 and timed-effect countdown/message/removal path. All three recompile byte
 exactly from ordinary C with their linker-selected fields verified.
 
-`source/dlevel.c` recovers the dungeon-level heading renderer, including its
+`dlevel.c` code in `source/statview.c` recovers the dungeon-level heading renderer, including its
 Royal City, City Sewers, and numbered lower-level branches. It recompiles byte
 exactly from ordinary C using the original standard stack-frame convention.
 
-`source/burnfx.c` recovers the three-way conditional damage handler, including
+`burnfx.c` code in `source/effacts.c` recovers the three-way conditional damage handler, including
 its eligibility checks, combat disengagement, actor-specific messages, damage,
 and death dispatch. It recompiles byte exactly from an ordinary C `switch`.
 
-`source/resist.c` recovers the two-list resistance accumulation and randomized
+`resist.c` code in `source/statall.c` recovers the two-list resistance accumulation and randomized
 target check. Its ordinary C linked-list loops recompile byte exactly.
 
-`source/dispatch.c` recovers the linked effect walk and indexed far-handler
+`dispatch.c` code in `source/parley.c` and `source/typeall.c` recovers the linked effect walk and indexed far-handler
 dispatch. The handler table is expressed as an ordinary typed C function-pointer
 array, and the complete routine recompiles byte exactly.
 
-`source/relocate.c` recovers long-distance random position selection, display
+`relocate.c` code in `source/statall.c` recovers long-distance random position selection, display
 cell invalidation, record detachment, validation, and final placement. It
 recompiles byte exactly from ordinary C.
 
-`source/itemdrop.c` recovers inventory-head maintenance, doubly linked-list
+`itemdrop.c` code in `source/itemall.c` recovers inventory-head maintenance, doubly linked-list
 unlinking, item-definition lookup, status formatting, and record release. It
 recompiles byte exactly from typed ordinary C.
 
-`source/countamt.c` recovers capped effect-amount accumulation across both the
+`countamt.c` code in `source/fightall.c` recovers capped effect-amount accumulation across both the
 actor chain and all sixteen equipment chains. Its nested ordinary C list walks
 recompile byte exactly.
 
-`source/effwalk.c` recovers a mutation-safe nested effect walk, including its
+`effwalk.c` code in `source/itemall.c` recovers a mutation-safe nested effect walk, including its
 flagged-node skipping, typed handler-table calls, continuation selection, and
 owner-chain termination. It recompiles byte exactly from ordinary C.
 
-`source/levelsup.c`, `source/freeact.c`, `source/receq.c`, and
-`source/healhurt.c` recover the four-record origin spawn, bound-actor release
+`levelsup.c` code in `source/mapall.c`, `freeact.c` code in `source/effacts.c`, `receq.c` code in `source/menuall.c`, and
+`healhurt.c` code in `source/statall.c` recover the four-record origin spawn, bound-actor release
 and residual cleanup, record/effect-chain comparison, and actor healing/pain
 paths. All four recompile byte exactly from typed ordinary C.
 
-`source/sleeps.c` recovers the paired global wake and sleep passes, including
+`sleeps.c` code in `source/deitysys.c` recovers the paired global wake and sleep passes, including
 actor filtering, visibility checks, formatted names, link updates, and their
 adjacent original strings. Both functions recompile byte exactly.
 
-`source/lightdrp.c` recovers two adjacent scaled-effect wrappers that create and
+`lightdrp.c` code in `source/statall.c` recovers two adjacent scaled-effect wrappers that create and
 place a temporary record, scale the source amount outside the focused context,
 dispatch the shared effect processor, and restore the amount. Both recompile
 byte exactly.
 
-`source/poswrap.c` recovers four adjacent coordinate/effect wrappers, while
-`source/actmin.c` recovers the heavily reused actor-value floor calculation
-and `source/actprep.c` recovers the actor-state preparation branch. These six
+`poswrap.c` code in `source/typeall.c` recovers four adjacent coordinate/effect wrappers, while
+`actmin.c` code in `source/fightall.c` recovers the heavily reused actor-value floor calculation
+and `actprep.c` code in `source/gameinit.c` recovers the actor-state preparation branch. These six
 functions are ordinary C and reproduce the linked executable bytes exactly.
 Their manifests explicitly verify the same-segment far-call relaxations used
 by the two original source modules; no inline assembly or generated-assembly
 rewrite is involved.
 
-`source/actatt.c`, `source/spawnpos.c`, `source/focusup.c`, and
-`source/randrec.c` recover actor attachment creation, positioned temporary
+`actatt.c` code in `source/itemall.c`, `spawnpos.c` code in `source/typeall.c`, `focusup.c` code in `source/actorsys.c`, and
+`randrec.c` code in `source/worldsys.c` recover actor attachment creation, positioned temporary
 record creation, focus-dependent actor updates, and bounded random record
 placement. All four are typed ordinary C and reproduce the linked executable
 bytes, including two independently verified same-segment call relaxations.
 
-`source/waitui.c`, `source/actlink.c`, `source/poison.c`, and
-`source/effhalve.c` recover a modal input loop, conditional actor-link creation,
+`waitui.c` code in `source/display.c`, `actlink.c` code in `source/itemcmd.c` and `source/navall.c`, `poison.c` code in `source/statall.c`, and
+`effhalve.c` code in `source/fightall.c` recover a modal input loop, conditional actor-link creation,
 item poisoning, and conditional record halving. The halving source deliberately
 retains the executable's unsigned comparison against zero and its unreachable
 negative branch. All four recompile exactly from ordinary C; the wait module's
 original standard-frame option is explicit.
 
-`source/poschain.c`, `source/poisonfx.c`, and `source/cellobj.c` recover
+`poschain.c` code in `source/typeall.c`, `poisonfx.c` code in `source/statall.c`, and `cellobj.c` code in `source/cellrm.c` recover
 positioned record-chain application; poison-effect construction, application,
 resistance, curing, periodic damage, and item-effect finalization; and indexed
 cell-object updating. The poison unit also recovers its position-to-object
@@ -479,225 +485,225 @@ exactly from typed ordinary C. Their manifests account for the original
 linker's same-segment call relaxation where present, without source-level
 assembly or generated-code rewriting.
 
-`source/fear.c` now contains the complete adjacent fear reduction, resistance,
+`fear.c` code in `source/statall.c` now contains the complete adjacent fear reduction, resistance,
 and application sequence. It creates and schedules fear records, constructs
 the original messages, checks visibility and accumulated resistance, and
 dispatches the fleeing path. All three functions and their strings recompile
 byte exactly from ordinary C.
 
-`source/maprect.c`, `source/mapsetup.c`, and `source/mapcode.c` recover the
+`maprect.c` code in `source/mapall.c`, `mapsetup.c` code in `source/mapall.c`, and `mapcode.c` code in `source/mapall.c` recover the
 adjacent random-path driver, top-level map-generation selector, and random
 map-code switch. Their loops, shared finalization labels, chained byte/word
 assignments, switch table, and linker relaxations reproduce all 488 original
 bytes exactly from ordinary C.
 
-`source/msgutil.c` recovers the adjacent message-area clearing, scrolling,
+`msgutil.c` code in `source/mapall.c` recovers the adjacent message-area clearing, scrolling,
 repeated-cell drawing, wrapped-line output, four fatal-message helpers, the
 random helpers, record-word initialization, and fatal cell-group reporting.
 All twelve functions recompile byte exactly from ordinary C using the module's
 standard-stack-frame option and typed views of its two far data blocks.
 
-`source/fogwarn.c` recovers the fog-status warning predicate, including its
+`fogwarn.c` code in `source/itemall.c` recovers the fog-status warning predicate, including its
 actor/condition guards, original random-test formulation, current-actor check,
 and both original messages. It recompiles byte exactly without assembly.
 
-`source/blind.c` recovers both branches of the blindness-status helper, its
+`blind.c` code in `source/effacts.c` recovers both branches of the blindness-status helper, its
 current-actor-specific messages, flag clearing, and return values. It also
 recompiles byte exactly from ordinary C.
 
-`source/flight.c` recovers the paired takeoff and probabilistic landing
+`flight.c` code in `source/navall.c` recovers the paired takeoff and probabilistic landing
 transitions, including position-sensitive messages and transition counters.
 Both functions recompile byte exactly from ordinary C.
 
-`source/corpse.c` recovers the table-driven corpse-name formatter plus both
+`corpse.c` code in `source/actorsys.c` recovers the table-driven corpse-name formatter plus both
 linked-entry constructors. These cover the far-pointer table traversal, stack
 buffer, copy/append sequence, descriptor/default field setup, and list repair.
 All three recompile byte exactly from ordinary C.
 
-`source/findspot.c` recovers the expanding random open-position search,
+`findspot.c` code in `source/actorsys.c` recovers the expanding random open-position search,
 including its bounded retry ring, output-coordinate writes, failure clearing,
 and diagnostic. It recompiles byte exactly from ordinary C.
 
-`source/spirit.c` recovers the spirit lookup/removal action and both result
+`spirit.c` code in `source/statall.c` recovers the spirit lookup/removal action and both result
 messages. Its assignment-in-condition formulation preserves Turbo C's original
 far-pointer register use and recompiles byte exactly.
 
-`source/cellpath.c` recovers the adjacent cell-occupancy predicate, sight-line
+`cellpath.c` code in `source/cellrm.c` recovers the adjacent cell-occupancy predicate, sight-line
 transmission predicate, and random payload-placement routine. Explicit C
 labels preserve the original shared rejection paths, while typed far-pointer
 tables reproduce the object and floor-record traversals. All three functions
 recompile byte exactly without assembly rewrites.
 
-`source/mapshape.c` recovers the adjacent square, large, and small rectangular
+`mapshape.c` code in `source/mapall.c` recovers the adjacent square, large, and small rectangular
 map-feature builders. Their nested perimeter walks, randomized glyph placement,
 fallback openings, and small-room fill call all recompile byte exactly from
 ordinary C.
 
-`source/mapscat.c` recovers the four-by-nine randomized feature-scatter pass,
+`mapscat.c` code in `source/mapall.c` recovers the four-by-nine randomized feature-scatter pass,
 including paired large features, optional small neighbors, square fallbacks,
 and the final map normalization. The unit uses the original `-k` standard-frame
 option, and the verifier models TLINK's shortening of Turbo C's five-byte
 inverse-condition form after same-segment call relaxation. It recompiles byte
 exactly from ordinary C with no assembly rewrites.
 
-`source/efftotal.c` recovers the shared actor-effect accumulator across direct
+`efftotal.c` code in `source/fightall.c` recovers the shared actor-effect accumulator across direct
 effects and sixteen carried-item slots, including duplicate-slot suppression
 and typed indirect handler dispatch. It recompiles byte exactly from ordinary
 C.
 
-`source/drawbox.c` recovers the layered viewport-border renderer, preserving
+`drawbox.c` code in `source/display.c` recovers the layered viewport-border renderer, preserving
 the original viewport-relative rectangles, display-mode gate, line style,
 fill style, and color changes. It recompiles byte exactly from ordinary C.
 
-`source/actorout.c` recovers actor detachment, optional visible removal
+`actorout.c` code in `source/fightall.c` recovers actor detachment, optional visible removal
 messaging, linked effect cleanup, table-driven follow-up actions, and final
 record release. It recompiles byte exactly from ordinary C.
 
-`source/gemwin.c` recovers the typed thirteen-link chain validator and its
+`gemwin.c` code in `source/worldsys.c` recovers the typed thirteen-link chain validator and its
 completion-message path. Typed eleven-byte variants and explicit C labels
 preserve the original far-pointer comparisons and shared rejection block; the
 function recompiles byte exactly without assembly.
 
-`source/findobj.c` recovers the expanding randomized nearby-object search,
+`findobj.c` code in `source/actorsys.c` recovers the expanding randomized nearby-object search,
 including bounded retries, radius growth, map validation, and typed object-table
 lookup. It recompiles byte exactly from ordinary C.
 
-`source/ranklink.c` recovers the rank-gated focus-link action, including the
+`ranklink.c` code in `source/statall.c` recovers the rank-gated focus-link action, including the
 current-actor message, variant-name formatting, visibility test, map glyph, and
 fallback actor link. It recompiles byte exactly from ordinary C.
 
-`source/restore.c` recovers the three-stage actor resource restoration loop,
+`restore.c` code in `source/statall.c` recovers the three-stage actor resource restoration loop,
 including prior-effect removal, bounded byte-field updates, and focused-actor
 messages. It recompiles byte exactly from ordinary C.
 
-`source/spawnone.c` recovers the randomized single-record map spawner, including
+`spawnone.c` code in `source/itemall.c` recovers the randomized single-record map spawner, including
 variant selection, level and divisor scaling, open-cell search, placement, and
 temporary-record release. It recompiles byte exactly from ordinary C.
 
-`source/scareact.c` recovers directional fear creation, including randomized
+`scareact.c` code in `source/statall.c` recovers directional fear creation, including randomized
 fallback direction selection, effect creation, observer visibility, and both
 message paths. It recompiles byte exactly from ordinary C.
 
-`source/cloneobj.c` recovers complete object-record cloning, including all
+`cloneobj.c` code in `source/menuall.c` recovers complete object-record cloning, including all
 scalar fields and reconstruction of the attached doubly linked detail chain.
 It recompiles byte exactly from ordinary C.
 
-`source/actordmg.c` recovers the probabilistic actor-resource damage handler,
+`actordmg.c` code in `source/fightall.c` recovers the probabilistic actor-resource damage handler,
 including immunity gates, resistance scaling, focused-actor messages, and the
 defeat transition. It recompiles byte exactly from ordinary C.
 
-`source/nearpos.c` recovers the expanding-perimeter placement search around an
+`nearpos.c` code in `source/parley.c` recovers the expanding-perimeter placement search around an
 actor, including both axes, the eight-cell radius bound, and its zero-position
 fallback. It recompiles byte exactly from ordinary C.
 
-`source/maparea.c` recovers the two-pass rectangular map transformation and its
+`maparea.c` code in `source/mapall.c` recovers the two-pass rectangular map transformation and its
 room-boundary placement, preserving both bounds checks and occupied-cell
 exclusions. It recompiles byte exactly from ordinary C.
 
-`source/actlink.c` recovers current-actor linked-target selection, detachment,
+`actlink.c` code in `source/itemcmd.c` and `source/navall.c` recovers current-actor linked-target selection, detachment,
 property gates, coordinate transfer, and map placement. It recompiles byte
 exactly from ordinary C.
 
-`source/linktier.c` recovers actor tier selection from rank thresholds and up
+`linktier.c` code in `source/parley.c` recovers actor tier selection from rank thresholds and up
 to two linked targets, including default target weights and bounded ratio
 adjustments. It recompiles byte exactly from ordinary C.
 
-`source/reactld.c` recovers reaction-message construction and the guarded
+`reactld.c` code in `source/display.c` recovers reaction-message construction and the guarded
 open, size, allocate, read, consume, close, and release lifecycle for its data
 resource. It recompiles byte exactly from ordinary C.
 
-`source/invtotal.c` recovers actor inventory-value accumulation across sixteen
+`invtotal.c` code in `source/menuall.c` recovers actor inventory-value accumulation across sixteen
 slot chains and the loose-item chain, including duplicate-slot guards and
 descriptor-based quantity scaling. It recompiles byte exactly from ordinary C.
 
-`source/actdrain.c` recovers the actor-resource drain handler, including
+`actdrain.c` code in `source/fightall.c` recovers the actor-resource drain handler, including
 immunity and chance gates, effect exhaustion, resistance scaling, focused
 messages, and defeat handling. It recompiles byte exactly from ordinary C.
 
-`source/linkfx.c` recovers the four-record linked-effect sequence, including
+`linkfx.c` code in `source/statall.c` recovers the four-record linked-effect sequence, including
 record transformation, effect application, and focus-sensitive completion
 messages. It recompiles byte exactly from ordinary C.
 
-`source/tileupd.c` recovers map display-cell synchronization, including terrain
+`tileupd.c` code in `source/fightall.c` recovers map display-cell synchronization, including terrain
 glyph lookup, viewport-relative cursor placement, immediate drawing, and dirty
 cell marking. It recompiles byte exactly from ordinary C.
 
-`source/poprec.c` recovers the 25-iteration random linked-record population
+`poprec.c` code in `source/mapall.c` recovers the 25-iteration random linked-record population
 pass, including open-cell selection, three-record construction and linking,
 placement, and the high-level feature chance. It recompiles byte exactly from
 ordinary C.
 
-`source/actboost.c` recovers the actor boost and linked-effect update, including
+`actboost.c` code in `source/itemall.c` recovers the actor boost and linked-effect update, including
 message assembly, random gain, effect depletion, reset conditions, and the
 optional reset message. It recompiles byte exactly from ordinary C.
 
-`source/sixpanel.c` recovers the six-line panel drawing sequence, including its
+`sixpanel.c` code in `source/statview.c` recovers the six-line panel drawing sequence, including its
 cursor spacing, text colors, input pause, and graphics-state lifecycle. Its
 required Turbo C standard-frame option is recorded, and it recompiles byte
 exactly from ordinary C.
 
-`source/focusg.c` recovers the three parallel focus-actor glyph transitions,
+`focusg.c` code in `source/effacts.c` recovers the three parallel focus-actor glyph transitions,
 including visibility-sensitive messages, dirty-cell marking, and accumulated
 value updates. All three recompile byte exactly from ordinary C with the
 module's standard-frame option.
 
-`source/mapcarve.c` recovers the randomized rectangular map carve, including
+`mapcarve.c` code in `source/mapall.c` recovers the randomized rectangular map carve, including
 bounded extents, open-cell detection, clearing, and optional inner marks. It
 recompiles byte exactly from ordinary C.
 
-`source/silence.c` recovers cell-applied silence, including duplicate-effect
+`silence.c` code in `source/statall.c` recovers cell-applied silence, including duplicate-effect
 suppression, effect creation and placement, current-actor detection, and the
 spell-interruption messages and mode transition. It recompiles byte exactly
 from ordinary C.
 
-`source/actmove.c` recovers the actor movement/action update, including status
+`actmove.c` code in `source/effacts.c` and `source/menuall.c` recovers the actor movement/action update, including status
 override dispatch, linked-actor range handling, stale-target clearing, packed
 destination following, and accumulated-action accounting. It recompiles byte
 exactly from ordinary C.
 
-`source/dirtry.c` recovers the actor direction attempt and alternating
+`dirtry.c` code in `source/navall.c` recovers the actor direction attempt and alternating
 right/left fallback search through the shared direction-neighbor table,
 including the final actor-state update when every attempt fails. It recompiles
 byte exactly from ordinary C.
 
-`source/clock.c` recovers the nested tick, hour, lunar-day, seasonal, and year
+`clock.c` code in `source/deitysys.c` recovers the nested tick, hour, lunar-day, seasonal, and year
 clock cascade, including night/day actor transitions, moon-phase processing,
 and all eight calendar messages. It recompiles byte exactly from ordinary C.
 
-`source/navigate.c` recovers actor navigation selection toward a linked actor
+`navigate.c` code in `source/navall.c` recovers actor navigation selection toward a linked actor
 or the current actor, including the nine-direction passability search and the
 alternating fallback handoff. It recompiles byte exactly from ordinary C.
 
-`source/title.c` recovers the title information screen, including all eight
+`title.c` code in `source/display.c` recovers the title information screen, including all eight
 text lines, their scaled cursor positions, the input-service loop, and final
 screen transition. It recompiles byte exactly from ordinary C.
 
-`source/revive.c` recovers the actor stun/revival update, including resistance
+`revive.c` code in `source/fightall.c` recovers the actor stun/revival update, including resistance
 checks, visible messages, effect removal, flagged-actor processing, redraw,
 and accumulated-action accounting. It recompiles byte exactly from ordinary C.
 
-`source/dirwalk.c` recovers directed actor walking, including keyboard cancel,
+`dirwalk.c` code in `source/typeall.c` recovers directed actor walking, including keyboard cancel,
 confusion-driven direction selection, movement and cell marking, redraw, and
 direction correction. It recompiles byte exactly from ordinary C.
 
-`source/flee.c` recovers the fleeing actor update, including movement fallback,
+`flee.c` code in `source/statall.c` recovers the fleeing actor update, including movement fallback,
 random recovery, observer-aware messages, effect removal, current-actor cell
 marking, and redraw. It recompiles byte exactly from ordinary C.
 
-`source/smoke.c` recovers smoke exposure, including event timing,
+`smoke.c` code in `source/fightall.c` recovers smoke exposure, including event timing,
 observer-aware cough messages, damage normalization, health reduction, and
 death handling. It recompiles byte exactly from ordinary C.
 
-`source/purgefx.c` recovers the actor-wide purge of effect kind `0x95`,
+`purgefx.c` code in `source/actorsys.c` recovers the actor-wide purge of effect kind `0x95`,
 including the actor, all sixteen carried-record groups, loose records, and
 their indexed scratch buffers. It recompiles byte exactly from ordinary C.
 
-`source/touch.c` recovers actor touch setup, position resolution, effective
+`touch.c` code in `source/typeall.c` recovers actor touch setup, position resolution, effective
 touch strength, trace dispatch, cancellation, and action accounting. It
 recompiles all 382 bytes exactly from ordinary C with all 14 linker-selected
 fields accounted for.
 
-`source/touchfx.c` recovers construction of the primary touch effect, its four
+`touchfx.c` code in `source/effacts.c` recovers construction of the primary touch effect, its four
 linked parameter records, delayed event, and cell animation. It recompiles
 byte exactly from ordinary C.
 
@@ -705,386 +711,386 @@ byte exactly from ordinary C.
 bidirectional-link repair, indexed cell-head replacement, record release, and
 map invalidation. It recompiles byte exactly from ordinary C.
 
-`source/clearea.c` recovers randomized rectangular map clearing, kind-two
+`clearea.c` code in `source/mapall.c` recovers randomized rectangular map clearing, kind-two
 detection, independently trimmed inner bounds, and interior refill. It
 recompiles byte exactly from ordinary C.
 
-`source/wander.c` recovers actor wandering, including direction repair,
+`wander.c` code in `source/itemcmd.c` and `source/statall.c` recovers actor wandering, including direction repair,
 movement and action accounting, route cleanup, flagged-actor delegation, and
 the randomized adjacent-floor fallback. It recompiles byte exactly from
 ordinary C.
 
-`source/rest.c` recovers actor rest and recovery, including health and energy
+`rest.c` code in `source/navall.c` recovers actor rest and recovery, including health and energy
 regeneration, fatigue-effect removal, status refreshes, and accumulated-action
 accounting. It recompiles byte exactly from ordinary C.
 
-`source/redraw.c` recovers the screen-grid redraw, including graphics-mode
+`redraw.c` code in `source/menuall.c` recovers the screen-grid redraw, including graphics-mode
 setup, map refreshes, blank-cell clearing, and colored glyph output.
-`source/reaction.c` recovers material-reaction matching, feedback, and the
-probabilistic follow-up record. `source/invdraw.c` recovers all sixteen actor
-inventory slots and their nested display records. `source/gas.c` recovers
-noxious-gas messages, visibility gating, damage, and death. `source/glyph.c`
-recovers the three-plane packed-glyph decoder. `source/gather.c` recovers the
+`reaction.c` code in `source/worldsys.c` recovers material-reaction matching, feedback, and the
+probabilistic follow-up record. `invdraw.c` code in `source/menuall.c` recovers all sixteen actor
+inventory slots and their nested display records. `gas.c` code in `source/fightall.c` recovers
+noxious-gas messages, visibility gating, damage, and death. `glyph.c` code in `source/display.c`
+recovers the three-plane packed-glyph decoder. `gather.c` code in `source/parley.c` recovers the
 three intrusive-list collection passes over an owner and its inventory. All
 six recompile byte exactly from ordinary C.
 
-`source/roomloot.c` recovers validation, initialization, creation, and randomized
-placement of seven map records. `source/intox.c` recovers the randomized
+`roomloot.c` code in `source/mapall.c` recovers validation, initialization, creation, and randomized
+placement of seven map records. `intox.c` code in `source/statall.c` recovers the randomized
 intoxication status changes, messages, attribute changes, and redraw path.
-`source/blessing.c` recovers the linked blessing-effect construction,
+`blessing.c` code in `source/statall.c` recovers the linked blessing-effect construction,
 delayed event, position marker, and actor-aware feedback. All three recompile
 byte exactly from ordinary C.
 
-`source/reactrnd.c` recovers visible-actor reaction selection and all thirteen
-original reaction fragments. `source/protect.c`, `source/lightfx.c`, and
-`source/curseapp.c` recover definition-driven protection, light, and curse
-effect chains plus their actor-aware messages. `source/cellmake.c` recovers
+`reactrnd.c` code in `source/typeall.c` recovers visible-actor reaction selection and all thirteen
+original reaction fragments. `protect.c` code in `source/statall.c`, `lightfx.c` code in `source/statall.c`, and
+`curseapp.c` code in `source/statall.c` recover definition-driven protection, light, and curse
+effect chains plus their actor-aware messages. `cellmake.c` code in `source/itemall.c` recovers
 empty-cell item creation, placement, and occupant notification. All five
 recompile byte exactly from ordinary C.
 
-`source/splitrec.c` recovers definition-scaled record splitting and placement.
-`source/spawnact.c` recovers random actor arrival, placement, initialization,
-and actor-list insertion. `source/terrfill.c` recovers terrain conversion and
-conditional cell population. `source/regen.c` recovers focus-actor resource
-regeneration and uses the original standard-frame option. `source/spellfx.c`
+`splitrec.c` code in `source/itemall.c` recovers definition-scaled record splitting and placement.
+`spawnact.c` code in `source/actorsys.c` and `source/effacts.c` recovers random actor arrival, placement, initialization,
+and actor-list insertion. `terrfill.c` code in `source/worldsys.c` recovers terrain conversion and
+conditional cell population. `regen.c` code in `source/statall.c` recovers focus-actor resource
+regeneration and uses the original standard-frame option. `spellfx.c` code in `source/statall.c`
 recovers spoken-command handling and the definition-driven spell-effect path.
-`source/paralyze.c` recovers continuing paralyzation, resistance, field
-application, refresh, and action accounting. `source/deity.c` recovers actor
+`paralyze.c` code in `source/statall.c` recovers continuing paralyzation, resistance, field
+application, refresh, and action accounting. `deity.c` code in `source/deitysys.c` recovers actor
 prayer messages, class-scaled favor changes, clamping, and action accounting.
-`source/resmsg.c` recovers audible-effect ignoring, continuation, and spell
-resistance feedback. `source/blink.c` recovers the three-cycle visible map-cell
-blink and restoration path. `source/flingfx.c` recovers definition-scaled
+`resmsg.c` code in `source/statall.c` recovers audible-effect ignoring, continuation, and spell
+resistance feedback. `blink.c` code in `source/statall.c` recovers the three-cycle visible map-cell
+blink and restoration path. `flingfx.c` code in `source/fightall.c` recovers definition-scaled
 `0x406` effect construction and bounded position perturbation.
-`source/fieldgen.c` recovers the chained map-field, position, and event records.
-`source/hazclear.c` recovers hazard discovery, neutralization, glyph refresh,
-and redraw. `source/mapfield.c` recovers the alternate `0x429` field chain and
-its optional definition record. `source/webtrap.c` recovers actor escape and
-capture by web fields. `source/transfrm.c` recovers probabilistic actor
+`fieldgen.c` code in `source/fightall.c` recovers the chained map-field, position, and event records.
+`hazclear.c` code in `source/itemall.c` recovers hazard discovery, neutralization, glyph refresh,
+and redraw. `mapfield.c` code in `source/fightall.c` recovers the alternate `0x429` field chain and
+its optional definition record. `webtrap.c` code in `source/itemall.c` recovers actor escape and
+capture by web fields. `transfrm.c` code in `source/deitysys.c` recovers probabilistic actor
 transformation, status effects, attribute changes, and controller reassignment.
-`source/hazrevl.c` recovers hidden-hazard discovery and its visibility-aware
-map refresh. `source/collide.c` recovers defense-scaled collision effects,
+`hazrevl.c` code in `source/itemall.c` recovers hidden-hazard discovery and its visibility-aware
+map refresh. `collide.c` code in `source/fightall.c` recovers defense-scaled collision effects,
 position-marker construction, and actor reattachment. All seventeen recompile
 byte exactly from ordinary C.
 
-`source/mapchar.c` recovers empty-cell glyph reconstruction, including special
-wall handling and visibility-aware redraw. `source/dropitem.c` recovers hand
+`mapchar.c` code in `source/fightall.c` recovers empty-cell glyph reconstruction, including special
+wall handling and visibility-aware redraw. `dropitem.c` code in `source/itemall.c` recovers hand
 selection, item removal, drop eligibility, and destruction feedback. Both
 recompile byte exactly from ordinary C.
 
-`source/unlink.c` recovers bundled intrusive-list range removal and coordinate
-propagation. `source/viewdraw.c` recovers scrolling viewport comparison,
+`unlink.c` code in `source/gameinit.c` and `source/menuall.c` recovers bundled intrusive-list range removal and coordinate
+propagation. `viewdraw.c` code in `source/gameinit.c` recovers scrolling viewport comparison,
 selective cell clearing, glyph redraw, and previous-origin tracking. Both
 recompile byte exactly from ordinary C.
 
-`source/wandfx.c` recovers charge growth, probabilistic wand explosion,
-inventory removal, and map placement. `source/graphbuf.c` recovers graphics
+`wandfx.c` code in `source/itemall.c` recovers charge growth, probabilistic wand explosion,
+inventory removal, and map placement. `graphbuf.c` code in `source/display.c` recovers graphics
 metrics, captured backing images, and large bitmap allocation; the latter uses
 the original standard-frame compiler option. Both recompile byte exactly from
 ordinary C.
 
-`source/mapwalk.c` recovers the alternating random-walk map generator,
+`mapwalk.c` code in `source/mapall.c` recovers the alternating random-walk map generator,
 including its initialized direction table, boundary turns, and level-scaled
 feature scattering. It recompiles byte exactly from ordinary C.
 
-`source/drift.c` recovers decaying-record strength, removal, probabilistic
+`drift.c` code in `source/fightall.c` recovers decaying-record strength, removal, probabilistic
 movement, map relinking, display invalidation, and packed-position repair. It
 recompiles byte exactly from ordinary C.
 
-`source/actexec.c` recovers target selection, action-strength calculation,
+`actexec.c` code in `source/typeall.c` recovers target selection, action-strength calculation,
 line tracing, definition-scaled item application, destination tracking, and
 non-focus actor progress accounting. It recompiles byte exactly from ordinary
 C, including TLINK's same-segment relaxation of the item-application call.
 
-`source/eventdsp.c` recovers deferred-event traversal, callback-signature
+`eventdsp.c` code in `source/gameinit.c` recovers deferred-event traversal, callback-signature
 classification, all ten callback argument layouts, repeat scheduling, and
 event unlinking. Its sparse switch and callback calls recompile byte exactly
 from ordinary C.
 
-`source/viewpan.c` recovers definition-centered viewport placement and all
+`viewpan.c` code in `source/gameinit.c` recovers definition-centered viewport placement and all
 four direction-sensitive scroll thresholds, clamps, and redraw decisions. It
 recompiles byte exactly from ordinary C.
 
-`source/wedge.c` recovers randomized direction selection, tapered map-wedge
+`wedge.c` code in `source/mapall.c` recovers randomized direction selection, tapered map-wedge
 scanning, boundary termination, special-cell detection, and map painting. It
 recompiles byte exactly from ordinary C.
 
-`source/trapgen.c` recovers level-scaled trap-cluster selection, valid floor
+`trapgen.c` code in `source/mapall.c` recovers level-scaled trap-cluster selection, valid floor
 search, record reuse or allocation, placement, and strength adjustment. It
 recompiles byte exactly from ordinary C.
 
-`source/shield.c` recovers shield-effect eligibility, block and deflection
+`shield.c` code in `source/commands.c` recovers shield-effect eligibility, block and deflection
 rolls, durability loss, actor-aware messaging, breakage reporting, and the
 replacement effect record. It recompiles byte exactly from ordinary C.
 
-`source/itemexec.c` recovers an item's visibility-aware glyph update and its
+`itemexec.c` code in `source/typeall.c` recovers an item's visibility-aware glyph update and its
 actor, cell-record, and position callback dispatch. It recompiles byte exactly
 from ordinary C.
 
-`source/picload.c` recovers packed picture-file naming, opening, three-word
+`picload.c` code in `source/display.c` recovers packed picture-file naming, opening, three-word
 record headers, far-memory allocation, payload reads, early termination, and
 the original fatal-error cleanup path. It recompiles byte exactly from
 ordinary C.
 
-`source/actorcol.c` recovers actor-collision status effects, focus-actor
+`actorcol.c` code in `source/fightall.c` recovers actor-collision status effects, focus-actor
 messages, spell interruption, controller/link eligibility, reciprocal damage,
 defeat checks, and display refresh. It recompiles byte exactly from ordinary
 C.
 
-`source/potion.c` recovers definition flags that scale or invert potion
+`potion.c` code in `source/itemall.c` recovers definition flags that scale or invert potion
 strength, effect-specific caps, actor-aware status messaging, and the final
 effect adjustment. It recompiles byte exactly from ordinary C.
 
-`source/fieldnew.c` recovers field-cell eligibility, probabilistic fire
+`fieldnew.c` code in `source/statall.c` recovers field-cell eligibility, probabilistic fire
 replacement, visibility feedback, the three-record field chain, placement,
 and terrain attachment. It recompiles byte exactly from ordinary C.
 
-`source/teleport.c` recovers teleport eligibility, old-cell redraw and
+`teleport.c` code in `source/effacts.c` recovers teleport eligibility, old-cell redraw and
 invalidation, target-coordinate adjustment, actor replacement, viewport
 recentering, and completion handling. It recompiles byte exactly from ordinary
 C.
 
-`source/tame.c` recovers monster-taming eligibility and feedback, bounded
+`tame.c` code in `source/effacts.c` recovers monster-taming eligibility and feedback, bounded
 standoff input, the paired behavior records, rank-scaled scheduling, actor
 interruption, and display invalidation. It recompiles byte exactly from
 ordinary C.
 
-`source/mixpot.c` recovers two-potion eligibility, incantation feedback,
+`mixpot.c` code in `source/effacts.c` recovers two-potion eligibility, incantation feedback,
 rank-versus-effect success tests, failed-mixture damage and defeat, successful
 ingredient removal, and replacement-potion creation. It recompiles byte
 exactly from ordinary C.
 
-`source/creafx.c` recovers creature-definition equipment rolls, generated
+`creafx.c` code in `source/actorsys.c` recovers creature-definition equipment rolls, generated
 primary and secondary items, and the two definition-gated innate effects. It
 recompiles byte exactly from ordinary C.
 
-`source/hitflash.c` recovers effect-scaled endurance damage, visibility
+`hitflash.c` code in `source/fightall.c` recovers effect-scaled endurance damage, visibility
 checks, the original on-map impact flash and busy-wait timing, cell-image
 restoration, and exhausted-record destruction. It recompiles byte exactly
 from ordinary C.
 
-`source/phase.c` recovers focus-actor display restoration, the phase-away
+`phase.c` code in `source/statall.c` recovers focus-actor display restoration, the phase-away
 message, bounded random destination search, actor relocation, and viewport
 repair. It recompiles byte exactly from ordinary C.
 
-`source/remchain.c` recovers chained actor-effect removal, definition-driven
+`remchain.c` code in `source/gameinit.c` recovers chained actor-effect removal, definition-driven
 flag cleanup and feedback, display invalidation, intrusive-list repair, record
 release, and focus-actor refresh. It recompiles byte exactly from ordinary C.
 
-`source/mapglyph.c` recovers hallucinated, field, actor, object, and terrain
+`mapglyph.c` code in `source/worldsys.c` recovers hallucinated, field, actor, object, and terrain
 glyph precedence, including concealment flags and display-effect overrides. It
 recompiles byte exactly from ordinary C.
 
-`source/steal.c` recovers theft detection feedback, item transfer, focus-aware
+`steal.c` code in `source/navall.c` recovers theft detection feedback, item transfer, focus-aware
 success and disappearance messages, non-player thief removal, and progress
 accounting. It recompiles byte exactly from ordinary C.
 
-`source/actorsee.c` recovers actor-to-actor line-of-sight selection, including
+`actorsee.c` code in `source/gameinit.c` recovers actor-to-actor line-of-sight selection, including
 the twelve-cell range limit, concealment roll, obstacle-sensitive integer line
 walk, hidden-actor eligibility, and typed map and actor-list lookup. Its sparse
 direction switch and arithmetic recompile byte exactly from ordinary C.
 
-`source/objmove.c` recovers object selection and movement, including linked-
+`objmove.c` code in `source/fightall.c` recovers object selection and movement, including linked-
 actor targeting, interactive position resolution, nearby-object lookup,
 map-cell object lookup, removal and reattachment, and action accounting. It
 recompiles byte exactly from ordinary C.
 
-`source/specialo.c` recovers special map-object activation, including typed
+`specialo.c` code in `source/effacts.c` recovers special map-object activation, including typed
 variant identification, quantity gating, seven randomized effect outcomes,
 display invalidation, disappearance feedback, and cleanup. It recompiles byte
 exactly from ordinary C.
 
-`source/posexec.c` recovers both positioned-record and coordinate-cell callback
+`posexec.c` code in `source/typeall.c` recovers both positioned-record and coordinate-cell callback
 execution across actor, object, and coordinate handlers, including
 visibility-aware glyph drawing, pending-display flag consumption, and typed
 map-table lookup. Both functions recompile byte exactly from ordinary C.
 
-`source/linkmove.c` recovers linked-actor movement, including adjacency
+`linkmove.c` code in `source/itemcmd.c` recovers linked-actor movement, including adjacency
 completion, probabilistic effect removal, randomized right/left fallback
 ordering, second-order direction attempts, and wandering fallback creation. It
 recompiles byte exactly from ordinary C.
 
-`source/linewalk.c` recovers the bounded integer coordinate-line walker,
+`linewalk.c` code in `source/typeall.c` recovers the bounded integer coordinate-line walker,
 including its sparse direction switch, visibility-aware glyph updates,
 blocking-terrain termination, distance budget, and focus-view refresh. It
 recompiles byte exactly from ordinary C.
 
-`source/feed.c` recovers food consumption and hunger updates, including typed
+`feed.c` code in `source/itemcmd.c` recovers food consumption and hunger updates, including typed
 food-effect lookup, choking and death outcomes, overfeeding effects, and all
 focus-sensitive messages. It recompiles byte exactly from ordinary C.
 
-`source/cellscat.c` recovers randomized terrain-cell scattering around a map
+`cellscat.c` code in `source/mapall.c` recovers randomized terrain-cell scattering around a map
 position, including diagonal or axial marking, kind-two detection, bounded
 neighbor selection, and level-sensitive cell updates. It recompiles byte
 exactly from ordinary C.
 
-`source/closeobj.c` recovers the close-object action, including ownership-record
+`closeobj.c` code in `source/commands.c` recovers the close-object action, including ownership-record
 replacement, the special three-variant effect chain, display invalidation,
 focus-aware feedback, and progress accounting. It recompiles byte exactly from
 ordinary C.
 
-`source/menupick.c` recovers the paginated keyed-object menu, including
+`menupick.c` code in `source/itemcmd.c` recovers the paginated keyed-object menu, including
 fourteen-entry page navigation, display-line construction, range prompts,
 keyboard selection, and the selected far-pointer lookup. It recompiles byte
 exactly from ordinary C.
 
-`source/spawnact.c` recovers bounded actor population, including automatic
+`spawnact.c` code in `source/actorsys.c` and `source/effacts.c` recovers bounded actor population, including automatic
 capacity selection, focus-relative placement, terrain inheritance, optional
 related effects, scheduling, intrusive-list insertion, and map placement. It
 recompiles byte exactly from ordinary C.
 
-`source/maptrgt.c` recovers the player map-targeting action, including
+`maptrgt.c` code in `source/effacts.c` recovers the player map-targeting action, including
 selection validation, actor removal, display-buffer repair, visible-cell
 redrawing, target application, and action accounting. It recompiles byte
 exactly from ordinary C.
 
-`source/weapon.c` recovers weapon-impact resolution, including focus-aware
+`weapon.c` code in `source/fightall.c` recovers weapon-impact resolution, including focus-aware
 feedback, probabilistic equipment damage and breakage, remote hit messages,
 resistance scaling, stat damage, and lethal cleanup. It recompiles byte exactly
 from ordinary C.
 
-`source/agefx.c` recovers damage and age-scaled displacement, including
+`agefx.c` code in `source/fightall.c` recovers damage and age-scaled displacement, including
 resistance, actor recovery and death, five age bands, effect construction,
 directional relocation, position-record linking, and focus feedback. It
 recompiles byte exactly from ordinary C.
 
-`source/pathchk.c` recovers the obstacle-aware actor-to-coordinate path check,
+`pathchk.c` code in `source/gameinit.c` recovers the obstacle-aware actor-to-coordinate path check,
 including range and concealment gates, integer line walking, terrain and object
 record blockers, obstacle-ignoring actors, and target-cell acceptance. It
 recompiles byte exactly from ordinary C.
 
-`source/actapply.c` recovers definition-dispatched actor action application,
+`actapply.c` code in `source/typeall.c` recovers definition-dispatched actor action application,
 including destination selection, power scaling, travel validation, typed map
 group lookup, actor/object/position handlers, and action accounting. It
 recompiles byte exactly from ordinary C.
 
-`source/follow.c` recovers actor following and target-link repair, including
+`follow.c` code in `source/navall.c` recovers actor following and target-link repair, including
 terrain gates, focus-aware movement feedback, actor reinitialization,
 line-of-sight messaging, target inheritance, and active-actor scheduling. It
 recompiles byte exactly from ordinary C.
 
-`source/pathgen.c` recovers randomized terrain-path generation, including
+`pathgen.c` code in `source/mapall.c` recovers randomized terrain-path generation, including
 validity gates, level-scaled branching, corridor detection, cell marking,
 neighbor decoration, and integer target stepping. It recompiles byte exactly
 from ordinary C.
 
-`source/objglyph.c` recovers object-driven map-glyph refresh, including four
+`objglyph.c` code in `source/fightall.c` recovers object-driven map-glyph refresh, including four
 excluded variants, high-bit record selection, display invalidation, visibility
 gating, and scaled screen drawing. It recompiles byte exactly from ordinary C.
 
-`source/areafx.c` recovers bounded radial action application, including clipped
+`areafx.c` code in `source/typeall.c` recovers bounded radial action application, including clipped
 border preparation, definition-sensitive radius limiting, concentric display
 scans, pending-cell dispatch, and flag consumption. It recompiles byte exactly
 from ordinary C.
 
-`source/invadd.c` recovers inventory-chain insertion and merging, including
+`invadd.c` code in `source/menuall.c` recovers inventory-chain insertion and merging, including
 stackable-record accumulation, overflow handling, flagged-item traversal,
 bidirectional chain repair, map-cell removal, and pending-record processing. It
 recompiles byte exactly from ordinary C.
 
-`source/radial.c` recovers the two-pass radial terrain update, including
+`radial.c` code in `source/mapall.c` recovers the two-pass radial terrain update, including
 quadrant-symmetric clearing, kind-two detection, randomized inner-radius
 selection, bounds checks, and inner-region marking. It recompiles byte exactly
 from ordinary C.
 
-`source/interact.c` recovers targeted actor interaction and follow-up,
+`interact.c` code in `source/fightall.c` recovers targeted actor interaction and follow-up,
 including constrained fallback movement, visibility-aware paired messages,
 record cleanup, delayed follow-up application, and action-progress scaling. It
 recompiles byte exactly from ordinary C.
 
-`source/levelup.c` recovers actor advancement and randomized stat growth,
+`levelup.c` code in `source/actorsys.c` recovers actor advancement and randomized stat growth,
 including the 32-bit threshold curve, level cap, class-sensitive primary
 growth, probabilistic attribute pairs, capacity growth, and post-level refresh.
 It recompiles byte exactly from ordinary C.
 
-`source/ellipse.c` recovers elliptical terrain clearing and sparse marking,
+`ellipse.c` code in `source/mapall.c` recovers elliptical terrain clearing and sparse marking,
 including randomized radii and aspect ratios, quadrant-symmetric clearing,
 kind-two detection, bounds checks, and probability-gated edge marking. It
 recompiles byte exactly from ordinary C.
 
-`source/objcell.c` recovers object-cell glyph selection and redraw, including
+`objcell.c` code in `source/fightall.c` recovers object-cell glyph selection and redraw, including
 flagged-chain traversal, excluded definitions, record-gated probability,
 display-grid updates, visibility handling, and scaled glyph rendering. It
 recompiles byte exactly from ordinary C.
 
-`source/mapwalk.c` recovers the random directional terrain walk, including
+`mapwalk.c` code in `source/mapall.c` recovers the random directional terrain walk, including
 three direction modes, blocked-step recovery, randomized reseeding, empty-cell
 selection, level-sensitive feature creation, and bounded completion. It
 recompiles byte exactly from ordinary C.
 
-`source/circle.c` recovers variable-radius terrain clearing and sparse marking,
+`circle.c` code in `source/mapall.c` recovers variable-radius terrain clearing and sparse marking,
 including weighted radius selection, quadrant-symmetric clearing, kind-two
 detection, level-gated sparse marking, and bounds checks. It recompiles byte
 exactly from ordinary C.
 
-`source/linemove.c` recovers grid-line actor movement and collision dispatch,
+`linemove.c` code in `source/itemall.c` recovers grid-line actor movement and collision dispatch,
 including the dense direction table, integer line interpolation, cell actor
 and object lookup, blocked-position handling, map relinking, view recentering,
 and completion processing. It recompiles all 1,000 bytes exactly from ordinary
 C with every linker-selected field accounted for.
 
-`source/phasetur.c` recovers phase-based actor turns and effect dispatch,
+`phasetur.c` code in `source/gameinit.c` recovers phase-based actor turns and effect dispatch,
 including stat regeneration, chained effect handlers, player and creature
 turn selection, focus-actor refresh, list-restart behavior, and phase
 accounting. It recompiles all 1,030 bytes exactly from ordinary C with every
 linker-selected field accounted for.
 
-`source/menulist.c` recovers the paged record-selection interface, including
+`menulist.c` code in `source/menuall.c` recovers the paged record-selection interface, including
 prompt construction, fourteen-entry page navigation, description truncation,
 key dispatch, and selected-record lookup. It recompiles all 1,052 bytes exactly
 from ordinary C with every linker-selected field accounted for.
 
-`source/fungus.c` recovers yellow-fungus status progression, including staged
+`fungus.c` code in `source/itemcmd.c` recovers yellow-fungus status progression, including staged
 timers, actor and owner messages, map-cell marking, record application and
 creation, and actor removal. It recompiles all 1,100 bytes exactly from
 ordinary C with every linker-selected field accounted for.
 
-`source/openlock.c` recovers locked-object opening, including concealed and
+`openlock.c` code in `source/commands.c` recovers locked-object opening, including concealed and
 closed markers, held-key and picklock selection, thief-line restrictions,
 agility checks, player messaging, and map-cell invalidation. It recompiles all
 1,141 bytes exactly from ordinary C with every linker-selected field accounted
 for.
 
-`source/adjacent.c` recovers the directional adjacent-cell predicate, including
+`adjacent.c` code in `source/cellrm.c` recovers the directional adjacent-cell predicate, including
 diagonal and axial neighborhood selection and alternate-kind acceptance. It
 recompiles all 1,170 bytes exactly from ordinary C with every linker-selected
 field accounted for.
 
-`source/itemxfer.c` recovers menu-driven item transfer, including source and
+`itemxfer.c` code in `source/itemall.c` recovers menu-driven item transfer, including source and
 target validation, flagged-item preparation, depth traversal, intrusive
 unlinking, and sorted reinsertion. Distinct diagnostics preserve the original
 basic-block layout, and the signed item-kind comparison preserves the original
 ordered insertion branch. It recompiles all 1,059 bytes exactly from ordinary
 C with all 53 linker-selected fields accounted for.
 
-`source/itemcrft.c` recovers menu-driven item crafting and attachment,
+`itemcrft.c` code in `source/itemall.c` recovers menu-driven item crafting and attachment,
 including equipped-tool discovery, nested owner and item selection, retry and
 tool-destruction paths, definition-driven attachment construction, intrusive
 insertion, and result messaging. It recompiles all 1,331 bytes exactly from
 ordinary C with all 84 linker-selected fields accounted for.
 
-`source/jump.c` recovers the actor jump action, including rest-state handling,
+`jump.c` code in `source/navall.c` recovers the actor jump action, including rest-state handling,
 direction and landing-cell selection, visible jump messages, resistance-scaled
 distance, destination records, and action-cost accounting. It recompiles all
 1,145 bytes exactly from ordinary C with all 65 linker-selected fields
 accounted for.
 
-`source/celllook.c` recovers current-cell object inspection, including grouped
+`celllook.c` code in `source/worldsys.c` recovers current-cell object inspection, including grouped
 intrusive-chain traversal, hidden-object handling, stumble/pile and hover/stand
 messages, object descriptions, and throne activation. It recompiles all 1,035
 bytes exactly from ordinary C with all 60 linker-selected fields accounted for.
 
-`source/actoradd.c` recovers map-cell actor insertion, including actor-group
+`actoradd.c` code in `source/cellrm.c` recovers map-cell actor insertion, including actor-group
 allocation, attachment-coordinate repair, visible-cell glyph drawing, display
 cache updates, and object/field notifications. It recompiles all 1,288 bytes
 exactly from ordinary C with all 84 linker-selected fields accounted for.
 
-`source/dirpath.c` recovers directional terrain-path selection, including
+`dirpath.c` code in `source/typeall.c` recovers directional terrain-path selection, including
 occupied-cell rejection, object-record gating, alternate direction-tree
 traversal, terrain-class comparison, and position validation. It recompiles
 all 1,288 bytes exactly from ordinary C with all 94 linker-selected fields
 accounted for.
 
-`source/itemnote.c` recovers definition-filtered item notification across two
+`itemnote.c` code in `source/menuall.c` recovers definition-filtered item notification across two
 equipped slots and the loose-item chain, including mask selection, duplicate
 equipment suppression, hidden-item filtering, grouped-chain traversal, and
 the final message result. It recompiles all 896 bytes exactly from ordinary C
@@ -1096,92 +1102,92 @@ option setup, initial-world construction, and the main update loop. It
 recompiles all 1,156 bytes exactly from ordinary C with all 131 linker-selected
 fields accounted for.
 
-`source/actdeath.c` recovers actor death and removal, including player-death
+`actdeath.c` code in `source/actorsys.c` recovers actor death and removal, including player-death
 handling, experience transfer, visible death messages, attached-object and
 slot cleanup, remains and replacement generation, active-record repair, and
 final map detachment. It recompiles all 1,345 bytes exactly from ordinary C
 with all 83 linker-selected fields accounted for.
 
-`source/throwitm.c` recovers actor item throwing, including range validation,
+`throwitm.c` code in `source/commands.c` recovers actor item throwing, including range validation,
 hand and loose-inventory selection, unsplittable-item handling, stack splitting,
 visible messaging, target-coordinate placement, and action-cost accounting. It
 recompiles all 1,231 bytes exactly from ordinary C with all 44 linker-selected
 fields accounted for.
 
-`source/itemhit.c` recovers thrown-item impact resolution, including target
+`itemhit.c` code in `source/commands.c` recovers thrown-item impact resolution, including target
 repair, visible hit messages, item-definition damage rolls, actor resistance,
 interrupt and wake handling, lethal damage, shattering, and item wear. It
 recompiles all 1,151 bytes exactly from ordinary C with all 84 linker-selected
 fields accounted for.
 
-`source/strikdmg.c` recovers definition-driven strike damage, including visible
+`strikdmg.c` code in `source/itemall.c` recovers definition-driven strike damage, including visible
 hit and resistance messages, target acquisition, resistance-scaled damage,
 inventory burn and burst effects, lethal damage, wake handling, and effect
 record cleanup. It recompiles all 1,561 bytes exactly from ordinary C with all
 of its 136 linker-selected fields accounted for.
 
-`source/actcast.c` recovers actor-to-actor effect casting, including target
+`actcast.c` code in `source/itemall.c` recovers actor-to-actor effect casting, including target
 validation, confused redirection, visible attempt and hit messages, wake and
 interruption handling, two-stage resistance-scaled damage, action-cost
 accounting, and lethal cleanup. It recompiles all 1,164 bytes exactly from
 ordinary C with all 89 linker-selected fields accounted for.
 
-`source/levdrain.c` recovers experience-level draining, including the visible
+`levdrain.c` code in `source/effacts.c` recovers experience-level draining, including the visible
 attack, experience transfer, repeated threshold-based level loss, class-driven
 mana and attribute degradation, derived-stat recalculation, player refresh,
 and lethal cleanup. It recompiles all 1,151 bytes exactly from ordinary C with
 all 59 linker-selected fields accounted for.
 
-`source/tracefx.c` recovers grid-line effect tracing, including directional
+`tracefx.c` code in `source/typeall.c` recovers grid-line effect tracing, including directional
 line stepping, viewport drawing, actor, object, and direct definition
 callbacks, terrain stops, and range exhaustion. It also preserves the original
 behavior in which invalid or unseen cells skip drawing but still dispatch
 callbacks. It recompiles all 1,070 bytes exactly from ordinary C with all 62
 linker-selected fields accounted for.
 
-`source/inploop.c` recovers the player's keyboard input loop and sparse command
+`inploop.c` code in `source/gameinit.c` recovers the player's keyboard input loop and sparse command
 dispatcher, including cursor animation, item actions, directional movement,
 viewport panning, and the shared post-action paths. It recompiles all 2,283
 bytes exactly from ordinary C with all 213 linker-selected fields accounted
 for.
 
-`source/mapgen.c` recovers large-dungeon layout generation, including the two
+`mapgen.c` code in `source/mapall.c` recovers large-dungeon layout generation, including the two
 compiler jump tables, macro-grid feature placement, fallback and nearest-room
 connections, terrain normalization, and the depth-gated floor-scatter path.
 It recompiles all 2,089 bytes exactly from ordinary C with all 54
 linker-selected fields accounted for.
 
-`source/itemname.c` recovers complete item display-name composition, including
+`itemname.c` code in `source/worldsys.c` recovers complete item display-name composition, including
 material dispatch, identification mutations, linked adjective, bonus, spell,
 enchantment and charge records, pluralization, unpaid marking, and
 hallucination scrambling. It recompiles all 2,266 bytes exactly from ordinary
 C with all 172 linker-selected fields accounted for.
 
-`source/targpick.c` recovers the interactive map-target cursor, including its
+`targpick.c` code in `source/itemcmd.c` recovers the interactive map-target cursor, including its
 animated save/draw/restore cycle, glyph highlighting, Turbo C switch table,
 eight-direction cursor movement, viewport scrolling, coordinate clamping, and
 selection/cancellation paths. It recompiles all 1,629 bytes exactly from
 ordinary C with all 181 linker-selected fields accounted for.
 
-`source/objai.c` recovers monster per-turn AI, including stale-target repair,
+`objai.c` code in `source/actorsys.c` recovers monster per-turn AI, including stale-target repair,
 ground-item pickup, distance and stat-band strategies, line-of-sight action
 masks, randomized non-repeating candidate dispatch, fallback turn cost, and
 regeneration. It recompiles all 1,290 bytes exactly from ordinary C with all
 50 linker-selected fields accounted for.
 
-`source/projfly.c` recovers projectile flight and impact resolution, including
+`projfly.c` code in `source/itemall.c` recovers projectile flight and impact resolution, including
 the octant DDA switch, collision priority, animated glyph save/restore,
 viewport and line-of-sight gates, range exhaustion, landing, and retirement.
 It recompiles all 1,354 bytes exactly from ordinary C with all 100
 linker-selected fields accounted for.
 
-`source/step.c` recovers one-cell object movement, including weight collapse,
+`step.c` code in `source/menuall.c` recovers one-cell object movement, including weight collapse,
 wall-crawler neighbor handling, occupied-cell attacks and interruption,
 terrain and digging-tool dispatch, map relocation, and turn-cost accounting.
 It recompiles all 2,113 bytes exactly from ordinary C with all 138 OMF fixups
 and 350 linker-selected bytes accounted for.
 
-`source/melee.c` recovers melee-hit damage aftermath, including strength and
+`melee.c` code in `source/poolmem.c` recovers melee-hit damage aftermath, including strength and
 weapon rolls, the original corrosion and crumble behavior, off-hand gating,
 on-hit dispatch, armour wear and reduction, health messaging, wake and
 interruption reactions, and death cleanup. It recompiles all 2,306 bytes
@@ -1196,6 +1202,16 @@ modify a manifest containing any compiler-byte mismatch:
 cargo run -q -p qmajik-recomp -- bless \
   --manifest recomp/manifests/msgutil.json \
   --toolchain recomp/toolchains/tc201
+```
+
+Many function manifests now share one consolidated object. After `link` or
+`source-check` has compiled that object, a manifest can be checked again
+without recompiling its entire translation unit:
+
+```sh
+cargo run -q -p qmajik-recomp -- verify \
+  --manifest recomp/manifests/msgutil.json \
+  --reuse-object
 ```
 
 ## Fetch the toolchains

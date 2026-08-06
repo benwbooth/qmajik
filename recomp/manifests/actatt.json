@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2F510"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -23,13 +25,6 @@
           "target_name": "_make_record"
         },
         {
-          "executable_value_le": 195637,
-          "meaning": "linker-selected reference to _attach_record_to_actor",
-          "mz_relocation": false,
-          "public_offset": 69,
-          "target_name": "_attach_record_to_actor"
-        },
-        {
           "executable_value_le": 863962983,
           "meaning": "linker-selected reference to _free_record_chain",
           "mz_relocation": true,
@@ -42,5 +37,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/actatt.c"
+  "source": "../source/itemall.c"
 }

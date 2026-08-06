@@ -1,0 +1,69 @@
+{
+  "assembly_rewrites": [],
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC041D0",
+    "-zSD40570"
+  ],
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "functions": [
+    {
+      "expected_fixups": [
+        {
+          "executable_value_le": 16471,
+          "meaning": "module data-segment base",
+          "mz_relocation": true,
+          "public_offset": 5
+        },
+        {
+          "executable_value_le": 4253,
+          "meaning": "linker-selected reference to _cleardevice",
+          "mz_relocation": true,
+          "public_offset": 10,
+          "target_name": "_cleardevice"
+        },
+        {
+          "executable_value_le": 4089,
+          "meaning": "linker-selected reference to _closegraph",
+          "mz_relocation": true,
+          "public_offset": 15,
+          "target_name": "_closegraph"
+        },
+        {
+          "executable_value_le": 4043,
+          "meaning": "linker-selected reference to _restorecrtmode",
+          "mz_relocation": true,
+          "public_offset": 20,
+          "target_name": "_restorecrtmode"
+        },
+        {
+          "executable_value_le": 355,
+          "meaning": "linker-selected intra-module data offset",
+          "mz_relocation": false,
+          "public_offset": 26
+        },
+        {
+          "executable_value_le": 1036779527,
+          "meaning": "linker-selected reference to _printf",
+          "mz_relocation": true,
+          "public_offset": 30,
+          "target_name": "_printf"
+        },
+        {
+          "executable_value_le": 1009778710,
+          "meaning": "linker-selected reference to _exit",
+          "mz_relocation": true,
+          "public_offset": 41,
+          "target_name": "_exit"
+        }
+      ],
+      "image_offset": 18198,
+      "public": "_out_of_memory_exit"
+    }
+  ],
+  "schema": 1,
+  "source": "../source/gameinit.c"
+}

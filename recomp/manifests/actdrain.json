@@ -3,7 +3,9 @@
   "compiler_flags": [
     "-mh",
     "-O",
-    "-Z"
+    "-Z",
+    "-k",
+    "-zCC2BD60"
   ],
   "executable": "../../original/game/qmajik/MAJIK.EXE",
   "functions": [
@@ -108,8 +110,7 @@
           "executable_value_le": 735450364,
           "meaning": "linker-selected reference to _count_effect_amount",
           "mz_relocation": true,
-          "public_offset": 209,
-          "target_name": "_count_effect_amount"
+          "public_offset": 209
         },
         {
           "executable_value_le": 16471,
@@ -145,5 +146,5 @@
     }
   ],
   "schema": 1,
-  "source": "../source/actdrain.c"
+  "source": "../source/fightall.c"
 }

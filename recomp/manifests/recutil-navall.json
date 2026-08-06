@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "source": "../source/navall.c",
+  "executable": "../../original/game/qmajik/MAJIK.EXE",
+  "compiler_flags": [
+    "-mh",
+    "-O",
+    "-Z",
+    "-k",
+    "-zCC28440",
+    "-zSD4FF00"
+  ],
+  "assembly_rewrites": [],
+  "functions": [
+    {
+      "public": "_clear_node_marks",
+      "image_offset": 167108,
+      "expected_fixups": [
+        {
+          "executable_value_le": 20464,
+          "meaning": "game data-segment base",
+          "mz_relocation": true,
+          "public_offset": 9
+        }
+      ]
+    }
+  ]
+}
