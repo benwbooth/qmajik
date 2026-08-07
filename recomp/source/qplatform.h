@@ -47,6 +47,12 @@
                               [GRAPHICS_PACKED_PICTURE_PLANES];
 #define QMAJIK_PICTURE_RECORDS(tile_name) native_picture_records
 
+#define QMAJIK_DECLARE_NATIVE_ACTOR_DESCRIPTION_BUFFER                  \
+    static char native_actor_description_buffer[                       \
+        QMAJIK_ACTOR_DESCRIPTION_BUFFER_BYTES];
+#define QMAJIK_ACTOR_DESCRIPTION_BUFFER(item_data)                      \
+    native_actor_description_buffer
+
 #define QMAJIK_GLYPH_ENABLED(glyph, plane)                              \
     (picture_records[(glyph)][(plane)].byte_count)
 #define QMAJIK_GLYPH_WIDTH(glyph, plane)                                \
@@ -77,6 +83,11 @@
 #define QMAJIK_PICTURE_RECORDS(tile_name)                               \
     ((qmajik_packed_bitmap near (*)[GRAPHICS_PACKED_PICTURE_PLANES])    \
          ((tile_name) + 5))
+
+#define QMAJIK_DECLARE_NATIVE_ACTOR_DESCRIPTION_BUFFER
+#define QMAJIK_ACTOR_DESCRIPTION_BUFFER(item_data)                      \
+    ((char far *)(&(item_data) +                                       \
+                  QMAJIK_ACTOR_DESCRIPTION_BUFFER_OFFSET))
 
 #define QMAJIK_GLYPH_ENABLED(glyph, plane)                              \
     (glyph_enabled_slots[(glyph)][(plane)].scalar)

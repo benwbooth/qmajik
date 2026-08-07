@@ -47,8 +47,11 @@ extern unsigned char item_definition_data;
     shared_game_state.hero
 /* The forty-byte name slots (catalog: KIND_NAME_SLOTS). */
 #define special_record_names \
-    ((char far * far *)(&item_definition_data + 16944U))
-#define description_buffer ((char far *)(&item_definition_data + 17120U))
+    ((char far * far *)(&item_definition_data + \
+                        QMAJIK_ITEM_NAME_SLOT_TABLE_OFFSET))
+QMAJIK_DECLARE_NATIVE_ACTOR_DESCRIPTION_BUFFER
+#define description_buffer \
+    QMAJIK_ACTOR_DESCRIPTION_BUFFER(item_definition_data)
 
 #define name_entries (*(struct name_entry near (*)[1])((unsigned char near *)&bestiary_data))
 #define category_indices (*(qmajik_actor_kind near (*)[1])((unsigned char near *)&bestiary_data + 12612))
@@ -64,7 +67,7 @@ void far *choose_related_record(qmajik_actor far *owner)
     return related_choices[owner->temperament];
 }
 
-/* Builds the creature's display name in the shared buffer.  A kind-0x95
+/* Builds the creature's display name in its dedicated scratch buffer.  A kind-0x95
    name-slot effect short-circuits to its stored name.  A disguise
    (kind 0x43d) reads as "townsperson" unless the hero carries true sight
    (kind 0x39), in which case the disguise is stripped, the square marked

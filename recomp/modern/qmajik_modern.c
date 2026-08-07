@@ -59,6 +59,7 @@ static int host_graph_error;
 static int host_current_x;
 static int host_current_y;
 static int host_current_colour;
+static int host_background_colour;
 static int host_fill_colour;
 static int host_line_thickness;
 static int host_text_horizontal;
@@ -94,6 +95,7 @@ static int host_audio_enabled;
 static int host_clock_calls;
 static unsigned long host_random_state = 1UL;
 static Uint64 host_last_present;
+static int host_frame_dirty;
 static unsigned int host_pixel_operations;
 static char host_driver_name[] = "EGAVGA";
 static char host_graph_errors[96];
@@ -163,7 +165,7 @@ static void host_maybe_present(void)
 {
     Uint64 now;
 
-    if (host_renderer == 0)
+    if (host_renderer == 0 || !host_frame_dirty)
         return;
     now = SDL_GetTicks();
     if (now - host_last_present >= QMAJIK_HOST_PRESENT_INTERVAL_MS) {
@@ -184,6 +186,7 @@ static void host_put(int x, int y, int colour)
     host_pixels[index] = host_colour(colour);
     if (host_colour_indices != 0)
         host_colour_indices[index] = (unsigned char)colour;
+    host_frame_dirty = 1;
 }
 
 static void host_put_image_pixel(int x, int y, int colour, int operation)
@@ -229,6 +232,7 @@ static void host_resize(int width, int height)
                                    sizeof(Uint32));
     host_colour_indices = (unsigned char *)calloc(
         (size_t)width * (size_t)height, sizeof(unsigned char));
+    host_frame_dirty = 1;
     host_width = width;
     host_height = height;
     if (host_renderer != 0) {
@@ -246,6 +250,7 @@ static void host_initialize_state(void)
     host_height = QMAJIK_HOST_DEFAULT_HEIGHT;
     host_mode = 2;
     host_current_colour = 15;
+    host_background_colour = 0;
     host_fill_colour = 15;
     host_line_thickness = 1;
     host_text_horizontal = 0;
@@ -575,13 +580,14 @@ int qmajik_host_cleardevice(void)
     count = (size_t)host_width * (size_t)host_height;
     while (count != 0) {
         --count;
-        host_pixels[count] = host_colour(host_fill_colour);
+        host_pixels[count] = host_colour(host_background_colour);
         if (host_colour_indices != 0)
             host_colour_indices[count] =
-                (unsigned char)(host_fill_colour & 15);
+                (unsigned char)(host_background_colour & 15);
     }
     host_current_x = 0;
     host_current_y = 0;
+    host_frame_dirty = 1;
     host_maybe_present();
     return 0;
 }
@@ -593,7 +599,7 @@ void qmajik_host_setcolor(int color)
 
 void qmajik_host_setbkcolor(int color)
 {
-    host_fill_colour = color;
+    host_background_colour = color;
 }
 
 void qmajik_host_setfillstyle(int pattern, int color)
@@ -901,7 +907,10 @@ int qmajik_host_bioskey(int command)
         if (host_key_head != host_key_tail)
             return 1;
         /* DOS cursor animation used calibrated busy loops.  Yield briefly on
-           a native host so an idle player turn does not consume a core. */
+           a native host so an idle player turn does not consume a core.  The
+           same poll is also the final flush point for a frame drawn faster
+           than the presentation interval, such as the three-part title. */
+        host_maybe_present();
         SDL_Delay(1);
         return 0;
     }
@@ -1243,6 +1252,7 @@ void qmajik_host_present(void)
     SDL_RenderClear(host_renderer);
     SDL_RenderTexture(host_renderer, host_texture, 0, 0);
     SDL_RenderPresent(host_renderer);
+    host_frame_dirty = 0;
 }
 
 void qmajik_host_shutdown(void)
