@@ -200,7 +200,10 @@ static int host_start(void)
     host_started = 1;
     host_initialize_state();
 
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
+    /* Video is required for the game window.  Audio is optional on modern
+       hosts, so do not let an unavailable audio backend force the graphics
+       path into its headless fallback. */
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         host_set_error(SDL_GetError());
         host_graph_error = 0;
         host_resize(host_width, host_height);
