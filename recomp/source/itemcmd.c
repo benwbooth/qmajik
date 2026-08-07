@@ -1153,7 +1153,6 @@ int decay_record(qmajik_pool_record far *owner,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
 unsigned pointer_flag_mask(struct pointer_flags far *record)
@@ -1171,7 +1170,6 @@ unsigned pointer_flag_mask(struct pointer_flags far *record)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
-#endif
 #endif
 /* ===== End inlined source: coreutil.c ===== */
 #undef QMAJIK_SEGMENT
