@@ -203,8 +203,10 @@ static int host_start(void)
     /* Video is required for the game window.  Audio is optional on modern
        hosts, so do not let an unavailable audio backend force the graphics
        path into its headless fallback. */
-    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
         host_set_error(SDL_GetError());
+        fprintf(stderr, "SDL video initialization failed: %s\n",
+                SDL_GetError());
         host_graph_error = 0;
         host_resize(host_width, host_height);
         return host_pixels != 0;
@@ -216,13 +218,16 @@ static int host_start(void)
         SDL_WINDOW_RESIZABLE);
     if (host_window == 0) {
         host_set_error(SDL_GetError());
+        fprintf(stderr, "SDL window creation failed: %s\n", SDL_GetError());
         host_graph_error = 0;
         host_resize(host_width, host_height);
         return host_pixels != 0;
     }
-    host_renderer = SDL_CreateRenderer(host_window, "software");
+    host_renderer = SDL_CreateRenderer(host_window, "gpu");
     if (host_renderer == 0) {
         host_set_error(SDL_GetError());
+        fprintf(stderr, "SDL renderer creation failed: %s\n",
+                SDL_GetError());
         host_graph_error = 0;
         host_resize(host_width, host_height);
         return host_pixels != 0;

@@ -9,8 +9,9 @@ nix develop path:. -c tools/verify_modern_shim.sh
 ```
 
 The adapter in `qmajik_modern.c` supplies the historical calls used by the
-game. The modern executable uses native SDL3; this avoids the SDL2-compat
-renderer bridge, which can crash inside Mesa before a renderer is returned.
+game. The modern executable uses native SDL3 with its GPU renderer; this avoids
+the SDL2-compat/software-renderer bridges, which can crash inside Mesa before a
+renderer is returned on this host.
 
 It supplies:
 
