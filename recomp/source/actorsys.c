@@ -290,7 +290,7 @@ int count_templates_within_level(int group, int level)
 
     count = 0;
     item = creature_kind_table[group].variants;
-    while (item->base_level <= level &&
+    while (item->attributes.base_level <= level &&
            count < creature_kind_table[group].variant_count) {
         ++item;
         ++count;
@@ -868,13 +868,13 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         }
 
         current_creature->modes =
-            definition->modes & QMAJIK_CLEAR_BYTE_BIT_2_MASK;
+            definition->attributes.modes & QMAJIK_CLEAR_BYTE_BIT_2_MASK;
         ((unsigned int far *)&current_creature->effects)[1] = 0;
         ((unsigned int far *)&current_creature->effects)[0] = 0;
         current_creature->kind_index = (unsigned char)kind_index;
         current_creature->variant = (unsigned char)variant;
         current_creature->quarry = 0;
-        current_creature->glyph = definition->glyph;
+        current_creature->glyph = definition->attributes.glyph;
 
         temperament_rank =
             (definition->flags & CLASS_TEMPERAMENT_RANK_MASK) >>
@@ -919,27 +919,27 @@ qmajik_actor far *create_creature(int kind_index, int variant,
                     : current_creature->level;
 
             current_creature->armour =
-                definition->armour +
-                (definition->armour *
+                definition->attributes.armour +
+                (definition->attributes.armour *
                  (current_creature->level / CLASS_LEVEL_SCALING_DIVISOR)) /
                     CLASS_DEFENCE_SCALING_DIVISOR;
             current_creature->shield =
-                definition->shield +
-                (definition->shield *
+                definition->attributes.shield +
+                (definition->attributes.shield *
                  (current_creature->level / CLASS_LEVEL_SCALING_DIVISOR)) /
                     CLASS_DEFENCE_SCALING_DIVISOR;
             current_creature->stats->maximum_hit_points =
-                roll_dice_total(definition->hit_dice_base,
-                                definition->hit_dice_count +
+                roll_dice_total(definition->hit_dice.base,
+                                definition->hit_dice.count +
                                     current_creature->level /
                                         CLASS_LEVEL_SCALING_DIVISOR,
-                                definition->hit_dice_faces);
+                                definition->hit_dice.faces);
             current_creature->stats->hit_points =
                 current_creature->stats->maximum_hit_points;
-            current_creature->stats->experience = definition->experience;
+            current_creature->stats->experience = definition->hit_dice.experience;
 
             if (current_creature->kind_index != CLASS_HERO_KIND_INDEX) {
-                levelled_pace = definition->pace -
+                levelled_pace = definition->attributes.pace -
                     current_creature->level / CLASS_LEVEL_SCALING_DIVISOR;
                 current_creature->stats->pace =
                     levelled_pace < CLASS_MINIMUM_LEVEL
@@ -947,7 +947,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
                         : (unsigned char)levelled_pace;
             } else {
                 current_creature->stats->experience =
-                    definition->experience + current_creature->level *
+                    definition->hit_dice.experience + current_creature->level *
                         CLASS_HERO_EXPERIENCE_PER_LEVEL;
                 if (current_creature->level > CLASS_HERO_FIRST_POWER_LEVEL)
                     prepend_effect_record(
@@ -966,7 +966,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
                         current_creature->level, 0, 0);
 
                 if (current_generation_level < CLASS_SHALLOW_DEPTH_LIMIT)
-                    current_creature->stats->pace = definition->pace;
+                    current_creature->stats->pace = definition->attributes.pace;
                 else if (current_generation_level < CLASS_MIDDLE_DEPTH_LIMIT)
                     current_creature->stats->pace = (unsigned char)
                         (random_below(CLASS_SHALLOW_PACE_ROLL) +
@@ -983,71 +983,71 @@ qmajik_actor far *create_creature(int kind_index, int variant,
             current_creature->stats->working_pace =
                 current_creature->stats->pace;
             current_creature->stats->stealth =
-                definition->stealth_base + current_creature->level;
+                definition->attributes.stealth_base + current_creature->level;
             current_creature->stats->armour_base =
-                definition->armour_base;
+                definition->attributes.armour_base;
             current_creature->stats->base_stats[CLASS_STAT_STRENGTH] =
-                definition->strength + current_creature->level /
+                definition->attributes.strength + current_creature->level /
                     CLASS_STAT_SCALING_DIVISOR;
             current_creature->stats->base_stats[CLASS_STAT_AGILITY] =
-                definition->agility + current_creature->level /
+                definition->attributes.agility + current_creature->level /
                     CLASS_STAT_SCALING_DIVISOR;
             current_creature->stats->base_stats[CLASS_STAT_CONSTITUTION] =
-                definition->constitution + current_creature->level /
+                definition->attributes.constitution + current_creature->level /
                     CLASS_STAT_SCALING_DIVISOR;
             current_creature->stats->base_stats[CLASS_STAT_INTELLIGENCE] =
-                definition->intelligence + current_creature->level /
+                definition->attributes.intelligence + current_creature->level /
                     CLASS_STAT_SCALING_DIVISOR;
             current_creature->stats->base_stats[CLASS_STAT_WISDOM] =
-                definition->wisdom + current_creature->level /
+                definition->attributes.wisdom + current_creature->level /
                     CLASS_STAT_SCALING_DIVISOR;
             current_creature->stats->base_stats[CLASS_STAT_CHARISMA] =
-                definition->charisma + current_creature->level /
+                definition->attributes.charisma + current_creature->level /
                     CLASS_STAT_SCALING_DIVISOR;
             current_creature->stats->to_hit =
-                definition->to_hit + current_creature->level;
+                definition->attributes.to_hit + current_creature->level;
             current_creature->stats->damage =
-                definition->damage + current_creature->level /
+                definition->attributes.damage + current_creature->level /
                     CLASS_STAT_SCALING_DIVISOR;
         } else {
             current_creature->level = (unsigned char)
                 (random_below(CLASS_NONLEVELLED_LEVEL_ROLL) +
-                 definition->base_level - 1);
+                 definition->attributes.base_level - 1);
             current_creature->level =
                 current_creature->level > QMAJIK_FACTORY_MAXIMUM_LEVEL
                     ? QMAJIK_FACTORY_MAXIMUM_LEVEL
                     : current_creature->level;
-            current_creature->armour = definition->armour;
-            current_creature->shield = definition->shield;
+            current_creature->armour = definition->attributes.armour;
+            current_creature->shield = definition->attributes.shield;
             current_creature->stats->maximum_hit_points =
-                roll_dice_total(definition->hit_dice_base,
-                                definition->hit_dice_count,
-                                definition->hit_dice_faces);
+                roll_dice_total(definition->hit_dice.base,
+                                definition->hit_dice.count,
+                                definition->hit_dice.faces);
             current_creature->stats->hit_points =
                 current_creature->stats->maximum_hit_points;
-            current_creature->stats->experience = definition->experience;
-            current_creature->stats->pace = definition->pace;
+            current_creature->stats->experience = definition->hit_dice.experience;
+            current_creature->stats->pace = definition->attributes.pace;
             current_creature->stats->working_pace =
                 current_creature->stats->pace;
-            current_creature->stats->stealth = definition->stealth_base;
+            current_creature->stats->stealth = definition->attributes.stealth_base;
             current_creature->stats->armour_base =
-                definition->armour_base;
+                definition->attributes.armour_base;
             current_creature->stats->base_stats[CLASS_STAT_STRENGTH] =
-                definition->strength;
+                definition->attributes.strength;
             current_creature->stats->base_stats[CLASS_STAT_AGILITY] =
-                definition->agility;
+                definition->attributes.agility;
             current_creature->stats->base_stats[CLASS_STAT_CONSTITUTION] =
-                definition->constitution;
+                definition->attributes.constitution;
             current_creature->stats->base_stats[CLASS_STAT_INTELLIGENCE] =
-                definition->intelligence;
+                definition->attributes.intelligence;
             current_creature->stats->base_stats[CLASS_STAT_WISDOM] =
-                definition->wisdom;
+                definition->attributes.wisdom;
             current_creature->stats->base_stats[CLASS_STAT_CHARISMA] =
-                definition->charisma;
+                definition->attributes.charisma;
             current_creature->stats->to_hit =
-                definition->to_hit;
+                definition->attributes.to_hit;
             current_creature->stats->damage =
-                definition->damage;
+                definition->attributes.damage;
         }
 
         current_creature->stats->working_stats[CLASS_STAT_STRENGTH] =
@@ -1077,7 +1077,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         grant_bit = CLASS_FIRST_GRANT_BIT;
         for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
              ++table_index) {
-            if ((definition->grant_flags[0] & grant_bit) != 0)
+            if ((definition->grant_masks.first_table & grant_bit) != 0)
                 add_class_attribute(current_creature,
                                     first_attribute_table + table_index,
                                     current_creature->level);
@@ -1087,7 +1087,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         grant_bit = CLASS_FIRST_GRANT_BIT;
         for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
              ++table_index) {
-            if ((definition->grant_flags[1] & grant_bit) != 0)
+            if ((definition->grant_masks.second_table & grant_bit) != 0)
                 add_class_attribute(current_creature,
                                     second_attribute_table + table_index,
                                     current_creature->level);
@@ -1097,7 +1097,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         grant_bit = CLASS_FIRST_GRANT_BIT;
         for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
              ++table_index) {
-            if ((definition->grant_flags[2] & grant_bit) != 0) {
+            if ((definition->grant_masks.third_table & grant_bit) != 0) {
                 if (grant_bit == CLASS_THIRD_GRANT_SEES_HIDDEN)
                     current_creature->state_flags |=
                         QMAJIK_CREATURE_SEES_HIDDEN;
@@ -1114,7 +1114,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         grant_bit = CLASS_FIRST_GRANT_BIT;
         for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
              ++table_index) {
-            if ((definition->grant_flags[3] & grant_bit) != 0) {
+            if ((definition->grant_masks.fourth_table & grant_bit) != 0) {
                 if (grant_bit != CLASS_FOURTH_GRANT_THROUGH_WALLS)
                     add_class_attribute(current_creature,
                                         fourth_attribute_table + table_index,
@@ -1129,7 +1129,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         grant_bit = CLASS_FIRST_GRANT_BIT;
         for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
              ++table_index) {
-            if ((definition->grant_flags[4] & grant_bit) != 0)
+            if ((definition->grant_masks.fifth_table & grant_bit) != 0)
                 add_class_attribute(current_creature,
                                     fifth_attribute_table + table_index,
                                     current_creature->level);
@@ -1139,7 +1139,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         grant_bit = CLASS_FIRST_GRANT_BIT;
         for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
              ++table_index) {
-            if ((definition->grant_flags[5] & grant_bit) != 0)
+            if ((definition->grant_masks.sixth_table & grant_bit) != 0)
                 add_class_attribute(current_creature,
                                     sixth_attribute_table + table_index,
                                     current_creature->level);
@@ -1444,7 +1444,7 @@ void far *destroy_actor(qmajik_actor far *actor)
     }
 
     definition = death_definition_groups[actor->kind_index].variants;
-    if ((definition[actor->variant].modes &
+    if ((definition[actor->variant].attributes.modes &
          QMAJIK_CREATURE_WITHHOLDS_DEATH_LOOT) == 0)
         drop_hoard(actor->level,
                    actor->level / DEATH_HOARD_LEVEL_DIVISOR +

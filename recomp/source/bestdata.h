@@ -19,18 +19,75 @@ typedef struct qmajik_bestiary_kind_anchor {
     int value;
 } qmajik_bestiary_kind_anchor;
 
+/* The optional form-name pointer in a creature template points into this
+   76-byte table.  These are the six table starts used by the catalogued
+   creature families; naming them keeps template initializers independent of
+   raw byte offsets. */
+enum qmajik_bestiary_form_name_table_offset {
+    FORM_TABLE_DRAGON = 180,
+    FORM_TABLE_DRAG_LIZARD = 194,
+    FORM_TABLE_DRAG_BAT = 212,
+    FORM_TABLE_ANIMAL = 226,
+    FORM_TABLE_HUMANOID = 236,
+    FORM_TABLE_UNDEAD = 246
+};
+
+enum qmajik_bestiary_class_grant_layout {
+    QMAJIK_CLASS_GRANT_TABLE_ENTRIES = 16,
+    QMAJIK_CLASS_FLAG_GRANT_ENTRIES = 6
+};
+
+/* The class section begins with a two-byte compiler prefix, followed by
+   seven sixteen-entry effect tables and a six-entry flag table.  A grant is
+   a kind/handler/tag triple, so this view describes all 710 bytes without
+   pretending they are an anonymous byte stream. */
+typedef struct qmajik_class_grant_tables {
+    unsigned char serialized_prefix[2];
+    qmajik_actor_grant first_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
+    qmajik_actor_grant second_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
+    qmajik_actor_grant third_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
+    qmajik_actor_grant fourth_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
+    qmajik_actor_grant fifth_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
+    qmajik_actor_grant sixth_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
+    qmajik_actor_grant seventh_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
+    qmajik_actor_grant eighth_flag_table[QMAJIK_CLASS_FLAG_GRANT_ENTRIES];
+} qmajik_class_grant_tables;
+
+typedef qmajik_bestiary_name_index qmajik_bestiary_form_name_indices[38];
+
+typedef char far *qmajik_alignment_choice;
+typedef unsigned long qmajik_experience_requirement;
+typedef int qmajik_related_effect_kind;
+
+/* The sweep list mixes ordinary effect kinds with master-variant kinds.  The
+   latter are stored as signed words because their high master-variant bit is
+   set; the short names preserve the low master-table index for readers. */
+enum qmajik_related_effect_kind_value {
+    REL_MASTER_144 = -32624,
+    REL_WANDERING = 26,
+    REL_MASTER_140 = -32628,
+    REL_MASTER_119 = -32649,
+    REL_MASTER_97 = -32671,
+    REL_MASTER_98 = -32670,
+    REL_MASTER_89 = -32679,
+    REL_MASTER_5 = -32763,
+    REL_MASTER_156 = -32612,
+    REL_DISGUISE = 1085,
+    REL_MASTER_40 = -32728
+};
+
 typedef struct bestiary_data_layout {
     qmajik_bestiary_name_entry name_entries[36];
-    unsigned char form_name_index_data[76];
+    qmajik_bestiary_form_name_indices form_name_indices;
     qmajik_actor_template actor_templates[247];
     qmajik_bestiary_kind_anchor kind_table_prefix;
     qmajik_actor_kind kind_groups[22];
     qmajik_actor_template far *kind_table_suffix;
-    unsigned char class_attribute_data[710];
-    void far *related_choices[9];
-    unsigned long experience_requirements[22];
+    qmajik_class_grant_tables class_grant_tables;
+    qmajik_alignment_choice related_choices[9];
+    qmajik_experience_requirement experience_requirements[22];
     char far *death_phrases[7];
-    int related_kinds[11];
+    qmajik_related_effect_kind related_kinds[11];
     unsigned char related_kind_data[120];
 } bestiary_data_layout;
 

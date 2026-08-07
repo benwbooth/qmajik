@@ -24,14 +24,35 @@ enum qmajik_actor_template_layout {
     QMAJIK_ACTOR_TEMPLATE_GRANT_WORDS = 6
 };
 
-/* One 50-byte bestiary variant template and its 12-byte kind entry. */
-typedef struct qmajik_actor_template {
-    char far *name;
-    unsigned int far *form_name_indices;
-    int hit_dice_count;
-    int hit_dice_faces;
-    int hit_dice_base;
+/* Index into bestiary_data.name_entries, used by a template's form list. */
+typedef unsigned int qmajik_bestiary_name_index;
+
+/* Non-ASCII glyph codes used by the original character-cell font.  Ordinary
+   printable glyphs in the template table are written as C character
+   constants; these seven values need names because they are font indices. */
+enum qmajik_actor_template_glyph {
+    TPLG_FAIRY = 15,
+    TPLG_SPIRIT = 232,
+    TPLG_GROAN = 246,
+    TPLG_DEMON = 168,
+    TPLG_DEVIL = 235,
+    TPLG_WATER = 167,
+    TPLG_EARTH = 219
+};
+
+/* The first ten bytes of a template describe its hit-point roll and the
+   experience value awarded for the resulting creature. */
+typedef struct qmajik_actor_template_hit_dice {
+    int count;
+    int faces;
+    int base;
     long experience;
+} qmajik_actor_template_hit_dice;
+
+/* Byte-valued fields copied into a newly-created creature.  The order is
+   the serialized order, which is intentionally not the same as the order
+   in qmajik_actor_stats. */
+typedef struct qmajik_actor_template_attributes {
     unsigned char glyph;
     unsigned char armour;
     unsigned char shield;
@@ -48,7 +69,27 @@ typedef struct qmajik_actor_template {
     unsigned char armour_base;
     unsigned char stealth_base;
     unsigned char modes;
-    int grant_flags[QMAJIK_ACTOR_TEMPLATE_GRANT_WORDS];
+} qmajik_actor_template_attributes;
+
+/* Each word is a bitset selecting an entry from one of the eight class
+   grant tables.  The first six are stored in every creature template; the
+   seventh and eighth tables are selected by traits and flags respectively. */
+typedef struct qmajik_actor_template_grant_masks {
+    int first_table;
+    int second_table;
+    int third_table;
+    int fourth_table;
+    int fifth_table;
+    int sixth_table;
+} qmajik_actor_template_grant_masks;
+
+/* One 50-byte bestiary variant template and its 12-byte kind entry. */
+typedef struct qmajik_actor_template {
+    char far *name;
+    qmajik_bestiary_name_index far *form_name_indices;
+    qmajik_actor_template_hit_dice hit_dice;
+    qmajik_actor_template_attributes attributes;
+    qmajik_actor_template_grant_masks grant_masks;
     int traits;
     int flags;
 } qmajik_actor_template;
