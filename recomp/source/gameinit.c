@@ -2142,7 +2142,7 @@ int redraw_map_viewport(int source_row_start, int source_column_start,
              column_offset < viewdraw_view_columns;
              ++column_offset) {
             if (source_row > end_row || source_column > end_column) {
-                putimage(
+                QMAJIK_PUT_FAR_IMAGE(
                     (row_offset + 1) * viewdraw_step_across,
                     (column_offset + 1) * viewdraw_step_down,
                     viewdraw_wipe_words.offset,
@@ -2159,7 +2159,7 @@ int redraw_map_viewport(int source_row_start, int source_column_start,
                                        column_offset]
                                 .glyph != glyph ||
                         force_redraw != 0) {
-                        putimage(
+                        QMAJIK_PUT_FAR_IMAGE(
                             (row_offset + 1) * viewdraw_step_across,
                             (column_offset + 1) * viewdraw_step_down,
                             viewdraw_wipe_words.offset,
@@ -2175,7 +2175,7 @@ int redraw_map_viewport(int source_row_start, int source_column_start,
                                    .cells[viewdraw_shown_left +
                                           column_offset]
                                    .glyph != ' ') {
-                    putimage(
+                    QMAJIK_PUT_FAR_IMAGE(
                         (row_offset + 1) * viewdraw_step_across,
                         (column_offset + 1) * viewdraw_step_down,
                         viewdraw_wipe_words.offset,
@@ -2511,7 +2511,7 @@ int player_input_loop(char far *actor)
                          input_view_top + 1) * input_step_across,
                     (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
                          input_view_left + 1) * input_step_down);
-                putimage(
+                QMAJIK_PUT_FAR_IMAGE(
                     (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
                          input_view_top + 1) * input_step_across,
                     (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -

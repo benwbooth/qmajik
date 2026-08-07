@@ -15,7 +15,10 @@
 #include "../modern/qmajik_modern_declaration_names.h"
 #include QMAJIK_TURBO_CALL_HEADER
 #include "../modern/qmajik_modern_declaration_cleanup.h"
-#elif defined(__clang__) || !defined(QMAJIK_TURBO_CALL_HEADER)
+#else
+#ifdef QMAJIK_TURBO_CALL_HEADER
+#include QMAJIK_TURBO_CALL_HEADER
+#else
 #include "runapi.h"
 #include "initapi.h"
 #include "mapapi.h"
@@ -36,14 +39,13 @@
 #include "dspapi.h"
 #include "statapi.h"
 #include "godapi.h"
-#else
-#include QMAJIK_TURBO_CALL_HEADER
+#endif
 #endif
 
 #ifdef QMAJIK_MODERN
 #include "../modern/qmajik_modern_aliases.h"
 #endif
 
-#include "qplatform.h"
+#include "qplat.h"
 
 #endif

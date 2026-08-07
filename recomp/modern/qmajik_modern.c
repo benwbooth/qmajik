@@ -7,9 +7,10 @@
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdarg.h>
 #include <string.h>
 #include <time.h>
+
+#include "qmajik_bgi_default_font.h"
 
 enum {
     QMAJIK_HOST_MAX_FILES = 32,
@@ -27,16 +28,28 @@ enum {
     QMAJIK_HOST_DEFAULT_WIDTH = 640,
     QMAJIK_HOST_DEFAULT_HEIGHT = 480,
     QMAJIK_HOST_WINDOW_SCALE = 2,
-    QMAJIK_HOST_FONT_WIDTH = 5,
-    QMAJIK_HOST_FONT_HEIGHT = 7,
+    QMAJIK_HOST_FONT_WIDTH = 8,
+    QMAJIK_HOST_FONT_HEIGHT = 8,
     QMAJIK_HOST_PRESENT_INTERVAL_MS = 16,
     QMAJIK_HOST_PIXEL_PRESENT_BATCH = 256,
+    QMAJIK_HOST_AUDIO_RATE = 48000,
+    QMAJIK_HOST_AUDIO_BUFFER_SAMPLES = 1024,
+    QMAJIK_HOST_BIOS_ASCII_MASK = 255,
+    QMAJIK_HOST_BIOS_SCAN_SHIFT = 8,
+    QMAJIK_HOST_BIOS_UP_SCAN = 72,
+    QMAJIK_HOST_BIOS_DOWN_SCAN = 80,
+    QMAJIK_HOST_BIOS_LEFT_SCAN = 75,
+    QMAJIK_HOST_BIOS_RIGHT_SCAN = 77,
+    QMAJIK_HOST_BIOS_HOME_SCAN = 71,
+    QMAJIK_HOST_BIOS_END_SCAN = 79,
+    QMAJIK_HOST_BIOS_PAGE_UP_SCAN = 73,
+    QMAJIK_HOST_BIOS_PAGE_DOWN_SCAN = 81,
+    QMAJIK_HOST_BIOS_INSERT_SCAN = 82,
+    QMAJIK_HOST_BIOS_DELETE_SCAN = 83,
     /* Native structs retain the recovered fields but use host-sized
        pointers, so allocations need room for their widened views. */
     QMAJIK_HOST_ALLOCATION_SLOP = 32
 };
-
-#define QMAJIK_HOST_HIGH_WORD_MASK 0xffff0000UL
 
 struct qmajik_host_viewport {
     qmajik_dos_int left;
@@ -62,11 +75,17 @@ static int host_current_colour;
 static int host_background_colour;
 static int host_fill_colour;
 static int host_line_thickness;
+static int host_line_style;
+static unsigned host_line_pattern;
+static int host_write_mode;
 static int host_text_horizontal;
 static int host_text_vertical;
-static int host_text_scale_x;
-static int host_text_scale_y;
-static int host_text_style_scale;
+static int host_text_direction;
+static int host_text_char_size;
+static int host_text_x_numerator;
+static int host_text_x_denominator;
+static int host_text_y_numerator;
+static int host_text_y_denominator;
 static int host_view_left;
 static int host_view_top;
 static int host_view_right;
@@ -74,6 +93,7 @@ static int host_view_bottom;
 static int host_keys[QMAJIK_HOST_KEY_QUEUE];
 static int host_key_head;
 static int host_key_tail;
+static int host_pending_getch_scan;
 static int host_automated_keys;
 static const char *host_automated_input;
 static FILE *host_files[QMAJIK_HOST_MAX_FILES];
@@ -90,12 +110,17 @@ struct qmajik_host_text_file {
     short token;
     FILE *native;
 };
+static SDL_AudioStream *host_audio_stream;
+static float host_audio_buffer[QMAJIK_HOST_AUDIO_BUFFER_SAMPLES];
+static int host_audio_buffer_count;
+static unsigned host_audio_phase;
 static unsigned host_audio_frequency;
 static int host_audio_enabled;
 static int host_clock_calls;
 static unsigned long host_random_state = 1UL;
 static Uint64 host_last_present;
 static int host_frame_dirty;
+static int host_quit_requested;
 static unsigned int host_pixel_operations;
 static char host_driver_name[] = "EGAVGA";
 static char host_graph_errors[96];
@@ -110,32 +135,9 @@ static const Uint32 host_palette[16] = {
     0xffff5555UL, 0xffff55ffUL, 0xffffff55UL, 0xffffffffUL
 };
 
-/* A compact 5x7 font.  The native build is intentionally readable and
-   self-contained; the exact DOS BGI font remains on the checksum-preserved
-   path and is not part of this host adapter. */
-static const unsigned char host_font_alpha[26][7] = {
-    {14, 17, 17, 31, 17, 17, 17}, {30, 17, 17, 30, 17, 17, 30},
-    {14, 17, 16, 16, 16, 17, 14}, {30, 17, 17, 17, 17, 17, 30},
-    {31, 16, 16, 30, 16, 16, 31}, {31, 16, 16, 30, 16, 16, 16},
-    {14, 17, 16, 23, 17, 17, 15}, {17, 17, 17, 31, 17, 17, 17},
-    {31, 4, 4, 4, 4, 4, 31}, {7, 2, 2, 2, 2, 18, 12},
-    {17, 18, 20, 24, 20, 18, 17}, {16, 16, 16, 16, 16, 16, 31},
-    {17, 27, 21, 21, 17, 17, 17}, {17, 25, 21, 19, 17, 17, 17},
-    {14, 17, 17, 17, 17, 17, 14}, {30, 17, 17, 30, 16, 16, 16},
-    {14, 17, 17, 17, 21, 18, 13}, {30, 17, 17, 30, 20, 18, 17},
-    {15, 16, 16, 14, 1, 1, 30}, {31, 4, 4, 4, 4, 4, 4},
-    {17, 17, 17, 17, 17, 17, 14}, {17, 17, 17, 17, 17, 10, 4},
-    {17, 17, 17, 21, 21, 21, 10}, {17, 17, 10, 4, 10, 17, 17},
-    {17, 17, 10, 4, 4, 4, 4}, {31, 1, 2, 4, 8, 16, 31}
-};
-
-static const unsigned char host_font_digits[10][7] = {
-    {14, 17, 19, 21, 25, 17, 14}, {4, 12, 4, 4, 4, 4, 14},
-    {14, 17, 1, 2, 4, 8, 31}, {30, 1, 1, 14, 1, 1, 30},
-    {2, 6, 10, 18, 31, 2, 2}, {31, 16, 16, 30, 1, 1, 30},
-    {6, 8, 16, 30, 17, 17, 14}, {31, 1, 2, 4, 8, 8, 8},
-    {14, 17, 17, 14, 17, 17, 14}, {14, 17, 17, 15, 1, 2, 12}
-};
+/* BGI image records use blue, red, green, intensity plane order.  VGA
+   colour indices use blue, green, red, intensity bit order. */
+static const unsigned char host_bgi_plane_colour_bits[4] = {1, 4, 2, 8};
 
 static int host_abs(int value)
 {
@@ -174,6 +176,47 @@ static void host_maybe_present(void)
     }
 }
 
+static void host_flush_audio_buffer(void)
+{
+    if (host_audio_stream == 0 || host_audio_buffer_count == 0)
+        return;
+    SDL_PutAudioStreamData(host_audio_stream, host_audio_buffer,
+                           host_audio_buffer_count * (int)sizeof(float));
+    host_audio_buffer_count = 0;
+}
+
+static void host_queue_audio_sample(unsigned frequency)
+{
+    float sample;
+
+    if (host_audio_stream == 0)
+        return;
+    if (frequency == 0) {
+        sample = 0.0f;
+    } else {
+        host_audio_phase = (host_audio_phase + frequency) %
+                           QMAJIK_HOST_AUDIO_RATE;
+        sample = host_audio_phase < QMAJIK_HOST_AUDIO_RATE / 2 ?
+                 0.12f : -0.12f;
+    }
+    host_audio_buffer[host_audio_buffer_count++] = sample;
+    if (host_audio_buffer_count == QMAJIK_HOST_AUDIO_BUFFER_SAMPLES)
+        host_flush_audio_buffer();
+}
+
+static void host_queue_audio_milliseconds(unsigned milliseconds)
+{
+    Uint64 sample_count;
+
+    sample_count = (Uint64)milliseconds * QMAJIK_HOST_AUDIO_RATE / 1000U;
+    while (sample_count != 0) {
+        host_queue_audio_sample(host_audio_enabled ?
+                                host_audio_frequency : 0);
+        --sample_count;
+    }
+    host_flush_audio_buffer();
+}
+
 static void host_put(int x, int y, int colour)
 {
     int index;
@@ -189,14 +232,26 @@ static void host_put(int x, int y, int colour)
     host_frame_dirty = 1;
 }
 
+static int host_get_colour_index(int x, int y)
+{
+    if (host_colour_indices == 0 || x < 0 || y < 0 ||
+        x >= host_width || y >= host_height)
+        return 0;
+    return host_colour_indices[y * host_width + x];
+}
+
+static void host_draw_put(int x, int y, int colour)
+{
+    if (host_write_mode == QMAJIK_HOST_BGI_XOR)
+        colour ^= host_get_colour_index(x, y);
+    host_put(x, y, colour);
+}
+
 static void host_put_image_pixel(int x, int y, int colour, int operation)
 {
     int old_colour;
 
-    old_colour = 0;
-    if (host_colour_indices != 0 && x >= 0 && y >= 0 &&
-        x < host_width && y < host_height)
-        old_colour = host_colour_indices[y * host_width + x];
+    old_colour = host_get_colour_index(x, y);
     switch (operation) {
     case QMAJIK_HOST_BGI_XOR:
         colour ^= old_colour;
@@ -253,11 +308,17 @@ static void host_initialize_state(void)
     host_background_colour = 0;
     host_fill_colour = 15;
     host_line_thickness = 1;
+    host_line_style = 0;
+    host_line_pattern = 65535U;
+    host_write_mode = QMAJIK_HOST_BGI_COPY;
     host_text_horizontal = 0;
-    host_text_vertical = 0;
-    host_text_scale_x = 1;
-    host_text_scale_y = 1;
-    host_text_style_scale = 1;
+    host_text_vertical = 2;
+    host_text_direction = 0;
+    host_text_char_size = 1;
+    host_text_x_numerator = 1;
+    host_text_x_denominator = 1;
+    host_text_y_numerator = 1;
+    host_text_y_denominator = 1;
     host_view_left = 0;
     host_view_top = 0;
     host_view_right = host_width - 1;
@@ -267,6 +328,7 @@ static void host_initialize_state(void)
 static int host_start(void)
 {
     const char *automated_keys;
+    SDL_AudioSpec audio_spec;
 
     if (host_started)
         return host_pixels != 0;
@@ -288,6 +350,21 @@ static int host_start(void)
         host_resize(host_width, host_height);
         return host_pixels != 0;
     }
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+        audio_spec.format = SDL_AUDIO_F32;
+        audio_spec.channels = 1;
+        audio_spec.freq = QMAJIK_HOST_AUDIO_RATE;
+        host_audio_stream = SDL_OpenAudioDeviceStream(
+            SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &audio_spec, 0, 0);
+        if (host_audio_stream != 0)
+            SDL_ResumeAudioStreamDevice(host_audio_stream);
+        else
+            fprintf(stderr, "SDL audio initialization failed: %s\n",
+                    SDL_GetError());
+    } else {
+        fprintf(stderr, "SDL audio initialization failed: %s\n",
+                SDL_GetError());
+    }
     host_window = SDL_CreateWindow(
         "Quik Majik Adventure",
         QMAJIK_HOST_DEFAULT_WIDTH * QMAJIK_HOST_WINDOW_SCALE,
@@ -300,7 +377,7 @@ static int host_start(void)
         host_resize(host_width, host_height);
         return host_pixels != 0;
     }
-    host_renderer = SDL_CreateRenderer(host_window, "gpu");
+    host_renderer = SDL_CreateRenderer(host_window, 0);
     if (host_renderer == 0) {
         host_set_error(SDL_GetError());
         fprintf(stderr, "SDL renderer creation failed: %s\n",
@@ -317,23 +394,70 @@ static int host_start(void)
     return host_pixels != 0;
 }
 
-static int host_key_value(SDL_Keycode key)
+static int host_bios_key(int scan, int ascii)
 {
+    return (scan << QMAJIK_HOST_BIOS_SCAN_SHIFT) |
+           (ascii & QMAJIK_HOST_BIOS_ASCII_MASK);
+}
+
+static int host_key_value(const SDL_KeyboardEvent *event)
+{
+    SDL_Keycode key;
+    SDL_Keymod modifiers;
+    int shifted;
+
+    key = event->key;
+    modifiers = event->mod;
+    shifted = (modifiers & SDL_KMOD_SHIFT) != 0;
     if (key >= SDLK_A && key <= SDLK_Z)
-        return (int)('a' + key - SDLK_A);
-    if (key >= SDLK_0 && key <= SDLK_9)
-        return (int)('0' + key - SDLK_0);
+        return host_bios_key(0, (modifiers & SDL_KMOD_CTRL) != 0 ?
+            1 + (int)(key - SDLK_A) :
+            (shifted ? 'A' : 'a') + (int)(key - SDLK_A));
+    if (key >= SDLK_0 && key <= SDLK_9) {
+        static const char shifted_digits[] = ")!@#$%^&*(";
+        return host_bios_key(0, shifted ? shifted_digits[key - SDLK_0] :
+                                         '0' + (int)(key - SDLK_0));
+    }
     switch (key) {
-    case SDLK_RETURN: return '\r';
-    case SDLK_ESCAPE: return 27;
-    case SDLK_BACKSPACE: return '\b';
-    case SDLK_TAB: return '\t';
-    case SDLK_SPACE: return ' ';
-    case SDLK_MINUS: return '-';
-    case SDLK_EQUALS: return '=';
-    case SDLK_COMMA: return ',';
-    case SDLK_PERIOD: return '.';
-    case SDLK_SLASH: return '/';
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER: return host_bios_key(28, '\r');
+    case SDLK_ESCAPE: return host_bios_key(1, 27);
+    case SDLK_BACKSPACE: return host_bios_key(14, '\b');
+    case SDLK_TAB: return host_bios_key(15, '\t');
+    case SDLK_SPACE: return host_bios_key(57, ' ');
+    case SDLK_MINUS: return host_bios_key(12, shifted ? '_' : '-');
+    case SDLK_EQUALS: return host_bios_key(13, shifted ? '+' : '=');
+    case SDLK_LEFTBRACKET: return host_bios_key(26, shifted ? '{' : '[');
+    case SDLK_RIGHTBRACKET: return host_bios_key(27, shifted ? '}' : ']');
+    case SDLK_BACKSLASH: return host_bios_key(43, shifted ? '|' : '\\');
+    case SDLK_SEMICOLON: return host_bios_key(39, shifted ? ':' : ';');
+    case SDLK_APOSTROPHE: return host_bios_key(40, shifted ? '"' : '\'');
+    case SDLK_GRAVE: return host_bios_key(41, shifted ? '~' : '`');
+    case SDLK_COMMA: return host_bios_key(51, shifted ? '<' : ',');
+    case SDLK_PERIOD: return host_bios_key(52, shifted ? '>' : '.');
+    case SDLK_SLASH: return host_bios_key(53, shifted ? '?' : '/');
+    case SDLK_UP: return host_bios_key(QMAJIK_HOST_BIOS_UP_SCAN, 0);
+    case SDLK_DOWN: return host_bios_key(QMAJIK_HOST_BIOS_DOWN_SCAN, 0);
+    case SDLK_LEFT: return host_bios_key(QMAJIK_HOST_BIOS_LEFT_SCAN, 0);
+    case SDLK_RIGHT: return host_bios_key(QMAJIK_HOST_BIOS_RIGHT_SCAN, 0);
+    case SDLK_HOME: return host_bios_key(QMAJIK_HOST_BIOS_HOME_SCAN, 0);
+    case SDLK_END: return host_bios_key(QMAJIK_HOST_BIOS_END_SCAN, 0);
+    case SDLK_PAGEUP: return host_bios_key(QMAJIK_HOST_BIOS_PAGE_UP_SCAN, 0);
+    case SDLK_PAGEDOWN: return host_bios_key(QMAJIK_HOST_BIOS_PAGE_DOWN_SCAN, 0);
+    case SDLK_INSERT: return host_bios_key(QMAJIK_HOST_BIOS_INSERT_SCAN, 0);
+    case SDLK_DELETE: return host_bios_key(QMAJIK_HOST_BIOS_DELETE_SCAN, 0);
+    case SDLK_F1: return host_bios_key(59, 0);
+    case SDLK_F2: return host_bios_key(60, 0);
+    case SDLK_F3: return host_bios_key(61, 0);
+    case SDLK_F4: return host_bios_key(62, 0);
+    case SDLK_F5: return host_bios_key(63, 0);
+    case SDLK_F6: return host_bios_key(64, 0);
+    case SDLK_F7: return host_bios_key(65, 0);
+    case SDLK_F8: return host_bios_key(66, 0);
+    case SDLK_F9: return host_bios_key(67, 0);
+    case SDLK_F10: return host_bios_key(68, 0);
+    case SDLK_F11: return host_bios_key(133, 0);
+    case SDLK_F12: return host_bios_key(134, 0);
     default: return 0;
     }
 }
@@ -358,12 +482,16 @@ static void host_pump(void)
 
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT)
-            host_queue_key(27);
+            host_quit_requested = 1;
         else if (event.type == SDL_EVENT_KEY_DOWN &&
                  event.key.repeat == 0) {
-            key = host_key_value(event.key.key);
+            key = host_key_value(&event.key);
             host_queue_key(key);
         }
+    }
+    if (host_quit_requested) {
+        qmajik_host_shutdown();
+        exit(0);
     }
 }
 
@@ -378,47 +506,60 @@ static int host_pop_key(void)
     return key;
 }
 
-static unsigned char host_font_row(int character, int row)
+static int host_scaled_font_width(void)
 {
-    if (character >= 'a' && character <= 'z')
-        character -= 'a' - 'A';
-    if (character >= 'A' && character <= 'Z')
-        return host_font_alpha[character - 'A'][row];
-    if (character >= '0' && character <= '9')
-        return host_font_digits[character - '0'][row];
-    if (character == '-')
-        return row == 3 ? 14 : 0;
-    if (character == '_')
-        return row == 6 ? 31 : 0;
-    if (character == '.')
-        return row == 6 ? 4 : 0;
-    if (character == ':')
-        return (row == 2 || row == 5) ? 4 : 0;
-    if (character == '!')
-        return row < 6 ? 4 : 4;
-    if (character == '?')
-        return row == 0 ? 14 : row == 1 ? 17 : row == 2 ? 1 :
-               row == 3 ? 2 : row == 4 ? 4 : row == 6 ? 4 : 0;
-    return 0;
+    int scale;
+
+    if (host_text_char_size > 0)
+        return QMAJIK_HOST_FONT_WIDTH * host_text_char_size;
+    if (host_text_x_denominator <= 0)
+        return QMAJIK_HOST_FONT_WIDTH;
+    /* DEFAULT_FONT is an 8x8 bitmap font.  BGI applies an integral bitmap
+       magnification and clamps sub-unit user ratios to the normal 1x cell;
+       it does not resample the ROM glyph into a smaller raster. */
+    scale = (host_text_x_numerator + host_text_x_denominator - 1) /
+            host_text_x_denominator;
+    return QMAJIK_HOST_FONT_WIDTH * host_max(1, scale);
+}
+
+static int host_scaled_font_height(void)
+{
+    int scale;
+
+    if (host_text_char_size > 0)
+        return QMAJIK_HOST_FONT_HEIGHT * host_text_char_size;
+    if (host_text_y_denominator <= 0)
+        return QMAJIK_HOST_FONT_HEIGHT;
+    scale = (host_text_y_numerator + host_text_y_denominator - 1) /
+            host_text_y_denominator;
+    return QMAJIK_HOST_FONT_HEIGHT * host_max(1, scale);
 }
 
 static void host_draw_char(int x, int y, int character)
 {
-    int row;
-    int column;
-    int dx;
-    int dy;
+    int source_row;
+    int source_column;
+    int width;
+    int height;
+    int output_x;
+    int output_y;
     unsigned char bits;
 
-    for (row = 0; row < QMAJIK_HOST_FONT_HEIGHT; ++row) {
-        bits = host_font_row(character, row);
-        for (column = 0; column < QMAJIK_HOST_FONT_WIDTH; ++column) {
-            if ((bits & (1U << (QMAJIK_HOST_FONT_WIDTH - 1 - column))) != 0)
-                for (dy = 0; dy < host_text_scale_y; ++dy)
-                    for (dx = 0; dx < host_text_scale_x; ++dx)
-                        host_put(x + column * host_text_scale_x + dx,
-                                 y + row * host_text_scale_y + dy,
-                                 host_current_colour);
+    width = host_scaled_font_width();
+    height = host_scaled_font_height();
+    for (output_y = 0; output_y < height; ++output_y) {
+        source_row = output_y * QMAJIK_HOST_FONT_HEIGHT / height;
+        bits = qmajik_bgi_default_font[(unsigned char)character][source_row];
+        for (output_x = 0; output_x < width; ++output_x) {
+            source_column = output_x * QMAJIK_HOST_FONT_WIDTH / width;
+            if ((bits & (1U << (7 - source_column))) != 0) {
+                if (host_text_direction == 0)
+                    host_draw_put(x + output_x, y + output_y,
+                                  host_current_colour);
+                else
+                    host_draw_put(x + output_y, y - output_x,
+                                  host_current_colour);
+            }
         }
     }
 }
@@ -427,20 +568,60 @@ static void host_draw_text(int x, int y, const char *text)
 {
     int width;
     int index;
+    int height;
     int advance;
 
     if (text == 0)
         return;
     width = qmajik_host_textwidth(text);
-    if (host_text_horizontal == 2)
+    height = qmajik_host_textheight(text);
+    if (host_text_horizontal == 1)
         x -= width / 2;
-    else if (host_text_horizontal == 1)
+    else if (host_text_horizontal == 2)
         x -= width;
-    advance = (QMAJIK_HOST_FONT_WIDTH + 1) * host_text_scale_x;
+    if (host_text_vertical == 1)
+        y -= height / 2;
+    else if (host_text_vertical == 0)
+        y -= height - 1;
+    advance = host_text_direction == 0 ? host_scaled_font_width() :
+                                         host_scaled_font_height();
     for (index = 0; text[index] != '\0'; ++index)
-        host_draw_char(x + index * advance, y, (unsigned char)text[index]);
-    host_current_x = x + width;
-    host_current_y = y;
+        if (host_text_direction == 0)
+            host_draw_char(x + index * advance, y,
+                           (unsigned char)text[index]);
+        else
+            host_draw_char(x, y - index * advance,
+                           (unsigned char)text[index]);
+    if (host_text_direction == 0) {
+        host_current_x = x + width;
+        host_current_y = y;
+    } else {
+        host_current_x = x;
+        host_current_y = y - width;
+    }
+}
+
+static unsigned host_active_line_pattern(void)
+{
+    switch (host_line_style) {
+    case 1: return 0xccccU;
+    case 2: return 0xfc78U;
+    case 3: return 0xf8f8U;
+    case 4: return host_line_pattern;
+    default: return 0xffffU;
+    }
+}
+
+static void host_draw_line_point(int x, int y, int thickness)
+{
+    int radius;
+    int dx;
+    int dy;
+
+    radius = thickness / 2;
+    for (dy = -radius; dy <= radius; ++dy)
+        for (dx = -radius; dx <= radius; ++dx)
+            host_draw_put(x + dx, y + dy, host_current_colour);
 }
 
 static void host_draw_line(int left, int top, int right, int bottom)
@@ -452,6 +633,8 @@ static void host_draw_line(int left, int top, int right, int bottom)
     int error;
     int twice;
     int thick;
+    int pattern_index;
+    unsigned pattern;
 
     dx = host_abs(right - left);
     dy = host_abs(bottom - top);
@@ -459,12 +642,12 @@ static void host_draw_line(int left, int top, int right, int bottom)
     sy = top < bottom ? 1 : -1;
     error = dx - dy;
     thick = host_max(1, host_line_thickness);
+    pattern = host_active_line_pattern();
+    pattern_index = 0;
     for (;;) {
-        host_put(left, top, host_current_colour);
-        if (thick > 1) {
-            host_put(left + 1, top, host_current_colour);
-            host_put(left, top + 1, host_current_colour);
-        }
+        if ((pattern & (1U << (15 - (pattern_index & 15)))) != 0)
+            host_draw_line_point(left, top, thick);
+        ++pattern_index;
         if (left == right && top == bottom)
             break;
         twice = error * 2;
@@ -489,14 +672,14 @@ static void host_draw_circle(int x, int y, int radius)
     point_y = 0;
     decision = 1 - radius;
     while (point_x >= point_y) {
-        host_put(x + point_x, y + point_y, host_current_colour);
-        host_put(x + point_y, y + point_x, host_current_colour);
-        host_put(x - point_y, y + point_x, host_current_colour);
-        host_put(x - point_x, y + point_y, host_current_colour);
-        host_put(x - point_x, y - point_y, host_current_colour);
-        host_put(x - point_y, y - point_x, host_current_colour);
-        host_put(x + point_y, y - point_x, host_current_colour);
-        host_put(x + point_x, y - point_y, host_current_colour);
+        host_draw_put(x + point_x, y + point_y, host_current_colour);
+        host_draw_put(x + point_y, y + point_x, host_current_colour);
+        host_draw_put(x - point_y, y + point_x, host_current_colour);
+        host_draw_put(x - point_x, y + point_y, host_current_colour);
+        host_draw_put(x - point_x, y - point_y, host_current_colour);
+        host_draw_put(x - point_y, y - point_x, host_current_colour);
+        host_draw_put(x + point_y, y - point_x, host_current_colour);
+        host_draw_put(x + point_x, y - point_y, host_current_colour);
         ++point_y;
         if (decision <= 0)
             decision += 2 * point_y + 1;
@@ -610,14 +793,14 @@ void qmajik_host_setfillstyle(int pattern, int color)
 
 void qmajik_host_setlinestyle(int style, unsigned pattern, int thickness)
 {
-    (void)style;
-    (void)pattern;
+    host_line_style = style;
+    host_line_pattern = pattern;
     host_line_thickness = thickness;
 }
 
 void qmajik_host_setwritemode(int mode)
 {
-    (void)mode;
+    host_write_mode = mode;
 }
 
 void qmajik_host_settextjustify(int horizontal, int vertical)
@@ -629,23 +812,17 @@ void qmajik_host_settextjustify(int horizontal, int vertical)
 void qmajik_host_settextstyle(int font, int direction, int char_size)
 {
     (void)font;
-    (void)direction;
-    host_text_style_scale = char_size + 1;
-    if (host_text_style_scale < 1)
-        host_text_style_scale = 1;
-    host_text_scale_x = host_text_style_scale;
-    host_text_scale_y = host_text_style_scale;
+    host_text_direction = direction;
+    host_text_char_size = char_size;
 }
 
 void qmajik_host_setusercharsize(int x_numerator, int x_denominator,
                                  int y_numerator, int y_denominator)
 {
-    host_text_scale_x = x_denominator > 0
-        ? host_max(1, (x_numerator + x_denominator - 1) / x_denominator)
-        : 1;
-    host_text_scale_y = y_denominator > 0
-        ? host_max(1, (y_numerator + y_denominator - 1) / y_denominator)
-        : 1;
+    host_text_x_numerator = x_numerator;
+    host_text_x_denominator = x_denominator;
+    host_text_y_numerator = y_numerator;
+    host_text_y_denominator = y_denominator;
 }
 
 void qmajik_host_getviewsettings(void *settings)
@@ -688,15 +865,17 @@ void qmajik_host_gotoxy(int column, int row)
 int qmajik_host_textheight(const char *text)
 {
     (void)text;
-    return QMAJIK_HOST_FONT_HEIGHT * host_text_scale_y + host_text_scale_y;
+    return host_text_direction == 0 ? host_scaled_font_height() :
+                                      host_scaled_font_width();
 }
 
 int qmajik_host_textwidth(const char *text)
 {
     if (text == 0)
         return 0;
-    return (int)strlen(text) * (QMAJIK_HOST_FONT_WIDTH + 1) *
-           host_text_scale_x;
+    return (int)strlen(text) *
+           (host_text_direction == 0 ? host_scaled_font_width() :
+                                       host_scaled_font_height());
 }
 
 void qmajik_host_outtext(const char *text)
@@ -713,7 +892,7 @@ void qmajik_host_outtextxy(int x, int y, const char *text)
 
 void qmajik_host_putpixel(int x, int y, int color)
 {
-    host_put(x, y, color);
+    host_draw_put(x, y, color);
     host_current_x = x;
     host_current_y = y;
     ++host_pixel_operations;
@@ -798,12 +977,10 @@ void qmajik_host_getimage(int left, int top, int right, int bottom,
         top = bottom;
         bottom = y;
     }
-    width = right - left;
-    height = bottom - top;
-    if (width == 0)
-        width = 1;
-    if (height == 0)
-        height = 1;
+    /* getimage includes both endpoints.  Callers intentionally pass
+       dimensions, rather than maximum coordinates, to imagesize(). */
+    width = right - left + 1;
+    height = bottom - top + 1;
     bytes = (unsigned char *)image;
     host_store_word(bytes, (unsigned)(width - 1));
     host_store_word(bytes + 2, (unsigned)(height - 1));
@@ -823,20 +1000,15 @@ void qmajik_host_getimage(int left, int top, int right, int bottom,
                     (top + y) * host_width + left + x];
             bit = 7 - (x & 7);
             for (plane = 0; plane < QMAJIK_HOST_BGI_PLANES; ++plane)
-                if ((colour & (1 << plane)) != 0)
+                if ((colour & host_bgi_plane_colour_bits[plane]) != 0)
                     bytes[row_offset + plane * plane_bytes +
                           (x >> 3)] |= (unsigned char)(1U << bit);
         }
     }
 }
 
-int qmajik_host_putimage(int left, int top, ...)
+int qmajik_host_putimage(int left, int top, void *image, int operation)
 {
-    va_list arguments;
-    void *image;
-    unsigned long image_value;
-    int operation;
-    int segment;
     unsigned char *bytes;
     int width;
     int height;
@@ -848,30 +1020,11 @@ int qmajik_host_putimage(int left, int top, ...)
     int bit;
     int row_offset;
 
-    va_start(arguments, top);
-    image = va_arg(arguments, void *);
-    image_value = (unsigned long)image;
-    if ((image_value & QMAJIK_HOST_HIGH_WORD_MASK) == 0UL ||
-        (image_value & QMAJIK_HOST_HIGH_WORD_MASK) ==
-            QMAJIK_HOST_HIGH_WORD_MASK) {
-        /* Some recovered call sites push a Turbo far pointer as its offset
-           and segment words.  On the i686 ABI those are the low and high
-           halves of the same native 32-bit pointer. */
-        segment = va_arg(arguments, int);
-        operation = va_arg(arguments, int);
-        image_value = ((unsigned long)(unsigned short)segment << 16) |
-                      (unsigned long)(unsigned short)image_value;
-        image = (void *)image_value;
-    } else {
-        operation = va_arg(arguments, int);
-    }
-    va_end(arguments);
     if (image == 0)
         return 0;
     bytes = (unsigned char *)image;
     /* Turbo BGI stores inclusive X/Y extents followed by one scanline
-       from each of the four EGA planes.  Screen captures above use the
-       same representation as the records loaded from VGATERR. */
+       from each of the four EGA/VGA image-record planes. */
     width = (int)host_load_word(bytes) + 1;
     height = (int)host_load_word(bytes + 2) + 1;
     plane_bytes = (width + 7) / 8;
@@ -884,7 +1037,7 @@ int qmajik_host_putimage(int left, int top, ...)
             for (plane = 0; plane < QMAJIK_HOST_BGI_PLANES; ++plane)
                 if (bytes[row_offset + plane * plane_bytes +
                           (x >> 3)] & (1U << bit))
-                    colour |= 1 << plane;
+                    colour |= host_bgi_plane_colour_bits[plane];
             host_put_image_pixel(left + x, top + y, colour, operation);
         }
     }
@@ -901,11 +1054,11 @@ int qmajik_host_bioskey(int command)
     host_pump();
     if (command != 0) {
         if (host_automated_input != 0 && *host_automated_input != '\0')
-            return 1;
+            return (unsigned char)*host_automated_input;
         if (host_automated_keys > 0)
-            return 1;
+            return ' ';
         if (host_key_head != host_key_tail)
-            return 1;
+            return host_keys[host_key_head];
         /* DOS cursor animation used calibrated busy loops.  Yield briefly on
            a native host so an idle player turn does not consume a core.  The
            same poll is also the final flush point for a frame drawn faster
@@ -920,13 +1073,27 @@ int qmajik_host_bioskey(int command)
         --host_automated_keys;
         return ' ';
     }
-    key = qmajik_host_getch();
+    do {
+        host_pump();
+        key = host_pop_key();
+        if (key == 0) {
+            qmajik_host_present();
+            SDL_Delay(10);
+        }
+    } while (key == 0);
     return key;
 }
 
 int qmajik_host_getch(void)
 {
     int key;
+    int ascii;
+
+    if (host_pending_getch_scan != 0) {
+        key = host_pending_getch_scan;
+        host_pending_getch_scan = 0;
+        return key;
+    }
 
     if (host_automated_input != 0 && *host_automated_input != '\0')
         return (unsigned char)*host_automated_input++;
@@ -937,8 +1104,14 @@ int qmajik_host_getch(void)
     for (;;) {
         host_pump();
         key = host_pop_key();
-        if (key != 0)
-            return key;
+        if (key != 0) {
+            ascii = key & QMAJIK_HOST_BIOS_ASCII_MASK;
+            if (ascii != 0)
+                return ascii;
+            host_pending_getch_scan =
+                key >> QMAJIK_HOST_BIOS_SCAN_SHIFT;
+            return 0;
+        }
         qmajik_host_present();
         SDL_Delay(10);
     }
@@ -947,11 +1120,28 @@ int qmajik_host_getch(void)
 int qmajik_host_kbhit(void)
 {
     host_pump();
-    return host_key_head == host_key_tail ? 0 : 1;
+    return host_pending_getch_scan != 0 || host_key_head != host_key_tail;
+}
+
+int qmajik_host_getc(void *stream)
+{
+    (void)stream;
+    return qmajik_host_getch();
+}
+
+int qmajik_host_fflush(void *stream)
+{
+    (void)stream;
+    host_pump();
+    host_key_head = host_key_tail;
+    host_pending_getch_scan = 0;
+    return 0;
 }
 
 void qmajik_host_delay(unsigned milliseconds)
 {
+    if (host_audio_enabled)
+        host_queue_audio_milliseconds(milliseconds);
     qmajik_host_present();
     SDL_Delay(milliseconds);
     host_pump();
@@ -959,23 +1149,22 @@ void qmajik_host_delay(unsigned milliseconds)
 
 int qmajik_host_audio_available(void)
 {
-    /* PC-speaker synthesis has no SDL backend yet.  Let the recovered game
-       bypass its CPU-bound tone sequencer instead of silently spending
-       seconds generating frequency changes that cannot be heard. */
-    return 0;
+    return host_audio_stream != 0;
 }
 
 void qmajik_host_sound(unsigned frequency)
 {
-    /* The recovered PC-speaker effects can issue hundreds of thousands of
-       tone changes while polling for a key.  SDL3 audio is not wired up yet,
-       so retain the speaker state without doing host work for every tone. */
     host_audio_frequency = frequency;
     host_audio_enabled = frequency != 0;
+    /* Noise effects encode their duration as a tight sequence of sound()
+       calls rather than delay() calls.  Preserve that DOS timing source by
+       emitting one sample for each frequency transition. */
+    host_queue_audio_sample(frequency);
 }
 
 void qmajik_host_nosound(void)
 {
+    host_flush_audio_buffer();
     host_audio_enabled = 0;
     host_audio_frequency = 0;
 }
@@ -1264,6 +1453,9 @@ void qmajik_host_shutdown(void)
             fclose(host_files[index]);
             host_files[index] = 0;
         }
+    host_flush_audio_buffer();
+    if (host_audio_stream != 0)
+        SDL_DestroyAudioStream(host_audio_stream);
     if (host_texture != 0)
         SDL_DestroyTexture(host_texture);
     if (host_renderer != 0)
@@ -1273,6 +1465,11 @@ void qmajik_host_shutdown(void)
     host_texture = 0;
     host_renderer = 0;
     host_window = 0;
+    host_audio_stream = 0;
+    host_audio_buffer_count = 0;
+    host_audio_phase = 0;
+    host_audio_enabled = 0;
+    host_audio_frequency = 0;
     host_started = 0;
     free(host_pixels);
     free(host_colour_indices);

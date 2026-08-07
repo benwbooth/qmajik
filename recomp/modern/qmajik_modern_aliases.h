@@ -45,6 +45,8 @@
 #define bioskey qmajik_host_bioskey
 #define getch qmajik_host_getch
 #define kbhit qmajik_host_kbhit
+#define getc qmajik_host_getc
+#define fflush qmajik_host_fflush
 #define delay qmajik_host_delay
 #define sound qmajik_host_sound
 #define nosound qmajik_host_nosound

@@ -38,6 +38,8 @@
 #undef bioskey
 #undef getch
 #undef kbhit
+#undef getc
+#undef fflush
 #undef delay
 #undef sound
 #undef nosound

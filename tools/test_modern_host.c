@@ -1,0 +1,61 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Compile the host as this test's translation unit so its private BGI state
+   can be checked without exposing test-only API to the recovered game. */
+#include "../recomp/modern/qmajik_modern.c"
+
+int main(void)
+{
+    static const unsigned char dos_letter_a[8] = {
+        0x38, 0x6c, 0xc6, 0xfe, 0xc6, 0xc6, 0xc6, 0x00
+    };
+    unsigned char red_plane_image[8] = {
+        7, 0, 0, 0,
+        0, 128, 0, 0
+    };
+    unsigned char captured[22];
+    SDL_KeyboardEvent key_event;
+    int file;
+
+    assert(host_start());
+    assert(qmajik_host_audio_available());
+
+    qmajik_host_settextstyle(0, 0, 0);
+    qmajik_host_setusercharsize(17, 48, 6, 10);
+    assert(qmajik_host_textwidth("A") == 8);
+    assert(qmajik_host_textwidth("ABCD") == 32);
+    assert(qmajik_host_textheight("A") == 8);
+    assert(memcmp(qmajik_bgi_default_font['A'], dos_letter_a,
+                  sizeof(dos_letter_a)) == 0);
+
+    assert(qmajik_host_imagesize(0, 0, 20, 23) == 294);
+    qmajik_host_cleardevice();
+    qmajik_host_putimage(0, 0, red_plane_image, 0);
+    assert(host_get_colour_index(0, 0) == 4);
+    memset(captured, 0, sizeof(captured));
+    qmajik_host_getimage(0, 0, 7, 0, captured);
+    assert(captured[0] == 7 && captured[1] == 0);
+    assert(captured[2] == 0 && captured[3] == 0);
+    assert(captured[5] == 128);
+
+    memset(&key_event, 0, sizeof(key_event));
+    key_event.key = SDLK_UP;
+    assert(host_key_value(&key_event) ==
+           QMAJIK_HOST_BIOS_UP_SCAN << QMAJIK_HOST_BIOS_SCAN_SHIFT);
+    key_event.key = SDLK_A;
+    assert((host_key_value(&key_event) & QMAJIK_HOST_BIOS_ASCII_MASK) == 'a');
+
+    file = qmajik_host_file_open("DRAG1.EGA", 0);
+    assert(file > 0);
+    assert(qmajik_host_file_length(file) == 33486);
+    assert(qmajik_host_file_close(file) == 0);
+
+    qmajik_host_sound(440);
+    qmajik_host_delay(1);
+    qmajik_host_nosound();
+    qmajik_host_shutdown();
+    puts("modern host semantics: passed");
+    return 0;
+}

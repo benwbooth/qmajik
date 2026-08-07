@@ -44,6 +44,8 @@
 #define bioskey qmajik_legacy_declaration_bioskey
 #define getch qmajik_legacy_declaration_getch
 #define kbhit qmajik_legacy_declaration_kbhit
+#define getc qmajik_legacy_declaration_getc
+#define fflush qmajik_legacy_declaration_fflush
 #define delay qmajik_legacy_declaration_delay
 #define sound qmajik_legacy_declaration_sound
 #define nosound qmajik_legacy_declaration_nosound

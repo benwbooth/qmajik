@@ -62,13 +62,13 @@ void qmajik_host_circle(int x, int y, int radius);
 int qmajik_host_imagesize(int left, int top, int right, int bottom);
 void qmajik_host_getimage(int left, int top, int right, int bottom,
                           void *image);
-/* BGI has both a normal pointer call and a recovered Turbo-C
-   offset/segment call.  The host accepts both at this boundary. */
-int qmajik_host_putimage(int left, int top, ...);
+int qmajik_host_putimage(int left, int top, void *image, int operation);
 
 int qmajik_host_bioskey(int command);
 int qmajik_host_getch(void);
 int qmajik_host_kbhit(void);
+int qmajik_host_getc(void *stream);
+int qmajik_host_fflush(void *stream);
 void qmajik_host_delay(unsigned milliseconds);
 int qmajik_host_audio_available(void);
 void qmajik_host_sound(unsigned frequency);

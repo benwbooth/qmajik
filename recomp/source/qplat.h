@@ -17,6 +17,17 @@
                &(startup), sizeof(startup));                           \
     } while (0)
 
+/* Turbo C passes a far pointer as separate offset and segment words at the
+   four recovered wipe-image call sites.  Reassemble those words explicitly
+   for the flat i686 host instead of making putimage guess from a pointer's
+   numeric value. */
+#define QMAJIK_PUT_FAR_IMAGE(x, y, offset, segment, operation)         \
+    putimage((x), (y),                                                 \
+             (void *)((((unsigned long)(unsigned short)(segment))      \
+                        << 16) |                                      \
+                       (unsigned long)(unsigned short)(offset)),       \
+             (operation))
+
 #define QMAJIK_RETURN_IF_AUDIO_UNAVAILABLE()                            \
     do {                                                               \
         if (qmajik_host_audio_available() == 0)                         \
@@ -49,7 +60,7 @@
 
 #define QMAJIK_DECLARE_NATIVE_ACTOR_DESCRIPTION_BUFFER                  \
     static char native_actor_description_buffer[                       \
-        QMAJIK_ACTOR_DESCRIPTION_BUFFER_BYTES];
+        QMAJIK_ACTOR_DESCRIPTION_CAPACITY];
 #define QMAJIK_ACTOR_DESCRIPTION_BUFFER(item_data)                      \
     native_actor_description_buffer
 
@@ -69,6 +80,8 @@
 #else
 
 #define QMAJIK_INITIALIZE_NATIVE_GAME_DATA(prefix, startup)
+#define QMAJIK_PUT_FAR_IMAGE(x, y, offset, segment, operation)         \
+    putimage((x), (y), (offset), (segment), (operation))
 #define QMAJIK_RETURN_IF_AUDIO_UNAVAILABLE()
 
 #define QMAJIK_CALCULATE_TARGET_DISTANCE(distance, actor)               \
