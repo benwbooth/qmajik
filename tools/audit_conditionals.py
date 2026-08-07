@@ -100,7 +100,7 @@ def main() -> int:
 
             if any(name in expression for name in (
                 "__clang__", "QMAJIK_TURBO_CALL_HEADER",
-                "QMAJIK_FAR_STRING_IMPLEMENTATION",
+                "QMAJIK_FAR_STRING_IMPLEMENTATION", "QMAJIK_MODERN",
             )):
                 if path.suffix.lower() != ".h":
                     errors.append(

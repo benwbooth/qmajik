@@ -149,7 +149,9 @@ int moveto();
 void nosound();
 void notify_item();
 void npc_seek_or_despawn();
+#ifndef QMAJIK_MODERN
 int open();
+#endif
 void outtext();
 void outtextxy();
 int pathgen_random();
@@ -167,7 +169,9 @@ void process_stage_one();
 void process_stage_three();
 void process_stage_two();
 int process_world_level();
+#ifndef QMAJIK_MODERN
 int putimage();
+#endif
 void putpixel();
 int query_option_state();
 int query_runtime_mode();

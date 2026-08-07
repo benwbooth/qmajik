@@ -1,6 +1,10 @@
 #ifndef QMAJIK_QAPI_H
 #define QMAJIK_QAPI_H
 
+#ifdef QMAJIK_MODERN
+#include "../modern/qmajik_modern.h"
+#endif
+
 #include "dataapi.h"
 
 /* One declaration owner per recovered function.  The subsystem
