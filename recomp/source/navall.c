@@ -166,7 +166,6 @@ extern unsigned char floor_list_table;
 #define jump_actor_groups \
     (*(jump_actor_table *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 extern char far shared_message_buffer[];
-#define jump_message_buffer shared_message_buffer
 
 /* Make an actor jump toward its quarry, or in a random noncentral direction
    while confused.  Flying actors and actors in the second jump-suppressing
@@ -229,14 +228,14 @@ int update_actor_jump(qmajik_actor far *actor)
             shared_game_state.hero->row,
             shared_game_state.hero->column,
             actor->row, actor->column) != 0) {
-        strcpy(jump_message_buffer, jump_prefix);
-        strcat(jump_message_buffer, describe_related_owner(actor));
+        strcpy(shared_message_buffer, jump_prefix);
+        strcat(shared_message_buffer, describe_related_owner(actor));
         if (actor->quarry == shared_game_state.hero)
-            strcat(jump_message_buffer, jump_towards_player);
+            strcat(shared_message_buffer, jump_towards_player);
         else
-            strcat(jump_message_buffer, jump_suffix);
+            strcat(shared_message_buffer, jump_suffix);
         play_sound_effect(QMAJIK_SOUND_ALTERNATING_RISE);
-        write_message_line(jump_message_buffer);
+        write_message_line(shared_message_buffer);
     }
 
     jump_power = total_actor_effect(actor, QMAJIK_TAG_STRENGTH,
@@ -503,6 +502,7 @@ void choose_retreat_direction(qmajik_actor far *actor)
 #include "qapi.h"
 #include "actors.h"
 #include "bestdata.h"
+#include "rtypes.h"
 /* Health banding, descriptor-table counts, and item-mark sweeps
    recovered from MAJIK.EXE. */
 
@@ -530,19 +530,6 @@ int value_band(band_record far *record)
 #endif
 #endif
 
-/* 33-byte variant descriptor (catalog 7); the enchantment list. */
-struct sequence_record {
-    char before_armour_dice[4];  /* +0x00 no reader recovered here */
-    int armour_count;            /* +0x04 armour dice count */
-    int armour_faces;            /* +0x06 armour dice faces */
-    int armour_base;             /* +0x08 armour dice base */
-    char before_rank[8];         /* +0x0a no reader recovered here */
-    unsigned char rank;          /* +0x12 rank gate */
-    unsigned char grade;         /* +0x13 copied onto made items */
-    unsigned char appearance;    /* +0x14 copied onto made items */
-    int far *enchantments;       /* +0x15 enchantment-id list, or null */
-};
-
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Count the descriptor's enchantment ids (image 0xE259; the factory's
@@ -566,29 +553,6 @@ int count_value_pairs(struct sequence_record far *record)
     return count;
 }
 #endif
-
-/* 33-byte variant descriptor (catalog 7); the property list. */
-struct grouped_sequence_record {
-    char before_armour_dice[4];  /* +0x00 no reader recovered here */
-    int armour_count;            /* +0x04 armour dice count */
-    int armour_faces;            /* +0x06 armour dice faces */
-    int armour_base;             /* +0x08 armour dice base */
-    char before_rank[8];         /* +0x0a no reader recovered here */
-    unsigned char rank;          /* +0x12 rank gate */
-    unsigned char grade;         /* +0x13 copied onto made items */
-    unsigned char appearance;    /* +0x14 copied onto made items */
-    void far *enchantments;      /* +0x15 enchantment list, or null */
-    int far *properties;         /* +0x19 property-id groups; zero words end them */
-};
-
-/* Ten-byte property entry (catalog 7, table at 0x41156). */
-struct sequence_kind {
-    int kind;          /* +0x00 property kind word */
-    int into_handler;  /* +0x02 handler number the property writes */
-    int into_tag;      /* +0x04 tag the property writes */
-    int rank;          /* +0x06 rank gate; doubles as the property magnitude */
-    int chain;         /* +0x08 follow-on property word */
-};
 
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 struct sequence_kind property_table[1];
@@ -682,12 +646,6 @@ int clear_node_marks(qmajik_actor far *record)
 
 typedef qmajik_effect_owner filter_record;
 
-/* One slot of the collected table: the record found and a mark word. */
-struct filter_result {
-    qmajik_effect_record far *node;
-    int mark;
-};
-
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
 #if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 #define collected_list (*(struct filter_result near (*)[21])((unsigned char near *)&bestiary_data + 13764))
@@ -743,7 +701,6 @@ enum shopkeeper_tracking_rule {
 #define repair_tracking_actor(actor)                                  \
     clear_node_marks((struct node_groups far *)(actor))
 extern char far shared_message_buffer[];
-#define tracking_message_buffer shared_message_buffer
 
 /* Shopkeeper turn: while the hero is in sight and within four squares,
    greet him once (attaching the kind-0x88 watch record) and mark him
@@ -816,11 +773,11 @@ int shopkeeper_track_customer(qmajik_actor far *actor)
                     SHOPKEEPER_WARNING_DISTANCE_LIMIT &&
                 __abs__(actor->column - current_actor->column) <
                     SHOPKEEPER_WARNING_DISTANCE_LIMIT) {
-                strcpy(tracking_message_buffer, tracking_subject_prefix);
-                strcat(tracking_message_buffer,
+                strcpy(shared_message_buffer, tracking_subject_prefix);
+                strcat(shared_message_buffer,
                        describe_related_owner(current_actor));
-                strcat(tracking_message_buffer, tracking_subject_suffix);
-                write_message_line(tracking_message_buffer);
+                strcat(shared_message_buffer, tracking_subject_suffix);
+                write_message_line(shared_message_buffer);
                 write_message_line(tracking_visible_message);
                 return 1;
             }
@@ -932,8 +889,6 @@ int try_actor_direction_fallbacks(qmajik_actor far *actor,
 #undef selected_actor
 #undef shared_actor_state
 #undef jump_actor_groups
-#undef jump_message_buffer
-#undef tracking_message_buffer
 #undef shared_direction_state
 #undef shared_navigation_state
 
@@ -2312,7 +2267,6 @@ int apply_pool_immersion(qmajik_actor far *actor,
 
 /* This call ABI carries the shared DGROUP buffer as a near offset. */
 extern char far shared_message_buffer[];
-#define theft_message_buffer shared_message_buffer
 
 #define theft_actor_prefix ((char near *)293)
 char theft_tug_message[] = "you feel a tug on your pack!";
@@ -2347,10 +2301,10 @@ int resolve_actor_theft(qmajik_actor far *victim)
             insert_inventory_chain(shared_game_state.focus_actor, item);
 
             if (shared_game_state.focus_actor == shared_game_state.hero) {
-                strcpy(theft_message_buffer, theft_success_prefix);
-                strcat(theft_message_buffer,
+                strcpy(shared_message_buffer, theft_success_prefix);
+                strcat(shared_message_buffer,
                        format_item_display_name(item));
-                write_message_line(theft_message_buffer);
+                write_message_line(shared_message_buffer);
             }
 
             if (can_see_coordinate(victim,
@@ -2358,13 +2312,13 @@ int resolve_actor_theft(qmajik_actor far *victim)
                                         shared_game_state.focus_actor->column) != 0 &&
                 shared_game_state.hero == victim) {
                 play_sound_effect(QMAJIK_SOUND_PAIRS_DESCENDING);
-                strcpy(theft_message_buffer,
+                strcpy(shared_message_buffer,
                        (char far *)theft_actor_prefix);
-                strcat(theft_message_buffer,
+                strcat(shared_message_buffer,
                        describe_related_owner(shared_game_state.focus_actor));
-                strcat(theft_message_buffer,
+                strcat(shared_message_buffer,
                        theft_disappears_suffix);
-                write_message_line(theft_message_buffer);
+                write_message_line(shared_message_buffer);
             }
 
             if (shared_game_state.focus_actor != shared_game_state.hero) {
@@ -2379,7 +2333,6 @@ int resolve_actor_theft(qmajik_actor far *victim)
     return 1;
 }
 
-#undef theft_message_buffer
 /* ===== End inlined source: steal.c ===== */
 /* ===== Begin inlined source: follow.c ===== */
 #include "qapi.h"

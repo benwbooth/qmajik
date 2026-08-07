@@ -1,0 +1,167 @@
+/*
+ * Private storage definitions for commands.c: command state and command text.
+ *
+ * This file is included exactly once, at the original declaration
+ * position in its owning translation unit.  Keeping the definitions
+ * there preserves Turbo C data order and linker relocations.  Raw bytes
+ * remain only where the executable image has not yet been decoded into
+ * trustworthy field-level semantics.  Do not include this file elsewhere.
+ */
+/* ===== Begin inlined source: CMDDATA.C ===== */
+/* Command messages recovered from MAJIK.EXE in original data order. */
+#include "cmddata.h"
+
+unsigned char command_message_data[2] = {0, 0};
+
+char cmd_cast_unavailable[] = "can't cast spells!";
+char cmd_cast_too_dark[] = "too dark to read the spellbook!";
+char cmd_cast_words_swim[] = "the words swim around on the page";
+char cmd_cast_blind[] = "can't cast a spell while blind!";
+char cmd_cast_flying[] = "can't cast a spell while flying";
+char cmd_cast_confused[] = "too confused to cast!";
+char cmd_cast_no_book[] = "no spellbook in pack";
+char cmd_cast_which_book[sizeof("which book") - 1] = "which book";
+char cmd_operate_question[] = "?";
+char cmd_cast_none[] = "none";
+char cmd_cast_cannot_read[] = "can't read this spellbook!";
+char cmd_cast_no_pages[] = "no pages in spellbook!";
+char cmd_cast_which_page[] = "which page?";
+char cmd_cast_headache[] = "the effort causes a headache";
+char cmd_cast_which_spell[] = "which spell?";
+char cmd_cast_level_prompt[] = "Cast at what level? [%d - %d]";
+char cmd_cast_level_too_high[] = "level must be 30 or less";
+char cmd_cast_aborted[] = "aborted";
+char cmd_cast_not_enough_mana[] = "not enough mana!";
+char cmd_cast_silence[] = "no spell can be cast in the profound silence!";
+char cmd_cast_begin[] = "begin casting";
+char cmd_pending_missing_command[] = "cII1";
+char cmd_pending_missing_subject[] = "cII2";
+char cmd_direction_prompt_message[] = "which direction?";
+char cmd_direction_invalid_message[] = "arrows to indicate direction or <esc>";
+char cmd_operate_flying[] = "can't operate things while flying!";
+char cmd_operate_monster[] = "the monster is in the way!";
+char cmd_operate_bounds[] = "out of bounds";
+char cmd_operate_nothing_chosen[] = "nothing chosen";
+char cmd_operate_close[sizeof("close ") - 1] = "close ";
+char cmd_pickup_article[] = "the";
+char cmd_operate_bad_key[] = "please enter y or n";
+char cmd_operate_open[] = "open the";
+char cmd_operate_nothing[] = "nothing to operate";
+char cmd_search_found_message[] = "you discover something hidden";
+char cmd_open_lock_missing_closed[] = "od1";
+char cmd_open_lock_concealed[] = "operate what?";
+char cmd_open_lock_locked[] = "it is locked";
+char cmd_open_lock_key_used[] = "you use the key in your hand";
+char cmd_open_lock_success[] = "you unlock it!";
+char cmd_open_lock_failure[] = "it will not unlock!";
+char cmd_open_lock_pick_used[] = "you use the picklock in your hand";
+char cmd_open_lock_wrong_profession[] = "not being a Thief, you have no luck";
+char cmd_open_lock_player_prefix[] = "you open the";
+char cmd_missing_close_record_877[] = "cd1";
+char cmd_close_message_prefix[] = "you close the";
+char cmd_eat_prefix[] = "you eat the";
+char cmd_eat_no_hands[] = "you have no hands!";
+char cmd_bash_flying[] = "can't bash while flying!";
+char cmd_bash_levitated[] = "can't bash while levitated!";
+char cmd_bash_target_with_shield[] = "you bash it with your shield!";
+char cmd_bash_target[] = "you bash it!";
+char cmd_bash_nothing[] = "nothing to bash";
+char cmd_bash_what[] = "Bash what?";
+char cmd_bash_with_shield[] = "you bash with your shield!";
+char cmd_bash_ouch[] = "owwwwwwwch!";
+char cmd_bash_self_death[] = "you bashed yourself to death";
+char cmd_bash_explodes[] = "it explodes in your face!";
+char cmd_bash_break_lock[] = "you break the lock!";
+char cmd_kick_flying[] = "you are flying and can't kick";
+char cmd_kick_monster[] = "you kick the monster";
+char cmd_kick_off_balance[] = "you are off balance";
+char cmd_kick_nothing[] = "nothing to kick";
+char cmd_kick_what[] = "Kick what?";
+char cmd_kick_object[] = "you kick it!";
+char cmd_kick_ouch[] = "Yoweeee!";
+char cmd_kick_self_death[] = "you kicked yourself to death";
+char cmd_examine_darkness[] = "you peer into the darkness, to no avail!";
+char cmd_examine_cannot_see[] = "you can't see that spot very well";
+char cmd_examine_blind[] = "you are blind!";
+char cmd_examine_colors[] = "you gaze at the pretty colors for a while!";
+char cmd_examine_actor_prefix[] = "you see a ";
+char cmd_examine_tame[] = "tame ";
+char cmd_examine_looks[] = "it looks ";
+char cmd_examine_stunned[] = "stunned! ";
+char cmd_examine_blinded[] = "blinded! ";
+char cmd_examine_paralyzed[] = "paralyzed! ";
+char cmd_examine_confused[] = "confused! ";
+char cmd_examine_levitated[] = "levitated! ";
+char cmd_examine_alert[] = "alert!";
+char cmd_examine_flying[] = " it is flying!";
+char cmd_examine_after_you[] = "it is after you!";
+char cmd_examine_attacking[] = "it is attacking a ";
+char cmd_examine_wandering[] = "it is wandering";
+char cmd_examine_target_visible[] = "it can see its target!";
+char cmd_examine_target_hidden[] = "it can't see its target!";
+char cmd_examine_casting[] = "it is casting";
+char cmd_examine_sleepy[] = "it is sleepy";
+char cmd_examine_holding[] = "it has a";
+char cmd_examine_right_hand[] = " in its right hand";
+char cmd_examine_left_hand[] = " in its left hand";
+char cmd_examine_hungry[] = "it is hungry";
+char cmd_examine_items_key[] = "hit any key to see the items";
+char cmd_examine_items_prompt[] = "you see the following:";
+char cmd_examine_one_item[] = "you see a%s";
+char cmd_examine_cloud[] = "you see a cloud";
+char cmd_examine_pool[] = "you see a pool";
+char cmd_examine_floor[] = "you see the floor";
+char cmd_examine_wall[] = "you see a forbidding stone wall";
+char cmd_disarm_flying[] = "can't disarm traps while flying!";
+char cmd_disarm_confused[] = "too confused to disarm!";
+char cmd_disarm_nothing_available[] = "nothing to disarm";
+char cmd_disarm_prompt[] = "disarm what trap?";
+char cmd_disarm_nothing_chosen[] = "disarm nothing";
+char cmd_disarm_attempt[] = "you attempt to disarm it!";
+char cmd_disarm_success[] = "you disarm it!";
+char cmd_jump_flying_message[] = "you are flying and can't jump";
+char cmd_jump_levitated_message[] = "can't jump while levitated!";
+char cmd_jump_whoosh_message[] = "Whoosh!!!";
+char cmd_jump_tired_message[] = "you are tired, better wait";
+char cmd_jump_heavy_message[] = "too heavy to jump!";
+char cmd_jump_short_message[] = "you don't jump very far";
+char cmd_jump_far_message[] = "you leap some distance!";
+char cmd_pickup_no_hands[] = "can't pick up without hands!";
+char cmd_pickup_flying[] = "can't touch the ground while flying!";
+char cmd_pickup_levitated[] = "can't touch the ground while levitated";
+char cmd_pickup_grope[] = "you grope around on the floor";
+char cmd_pickup_nothing_here[] = "nothing to pick up here!";
+char cmd_pickup_prompt[] = "Pick up what?";
+char cmd_pickup_nothing[] = "nothing picked";
+char cmd_pickup_too_big[] = "It's too big!";
+char cmd_pickup_out_of_container[] = "taking item out of container";
+char cmd_pickup_two_hands[] = " requires two hands";
+char cmd_pickup_pack_prefix[] = "you put the";
+char cmd_pickup_pack_suffix[] = " in your pack";
+char cmd_pickup_prefix[] = "you pick up a";
+char cmd_missing_throw_item_message[] = "mt1";
+char cmd_throwing_message_format[] = "the %s throws a";
+char cmd_other_actor_impact_format[] = "the%s hits the ";
+char cmd_player_impact_format[] = "the%s hits you";
+char cmd_shattered_impact_message[] = "it shatters!!!";
+char cmd_interrupted_impact_message[] = "the spell is interrupted";
+char cmd_waking_impact_format[] = "the %s";
+char cmd_waking_impact_suffix[] = " wakes up";
+char cmd_shield_player_prefix[] = "your shield ";
+char cmd_shield_actor_prefix_format[] = "the %s's shield ";
+char cmd_shield_blocks[] = "blocks ";
+char cmd_shield_deflects[] = "deflects ";
+char cmd_shield_blow_suffix[] = "the blow!";
+char cmd_shield_broken_message[] = "your shield is broken!";
+char cmd_name_target_prompt[] = "name (m)onster, (i)tem, <esc> ";
+char cmd_name_storage_full[] = "you can't remember that many names";
+char cmd_name_no_monster[] = "no monster there!";
+char cmd_name_existing_action_prompt[] = "(c)hange name or (d)elete name, <esc> ";
+char cmd_name_monster_prompt[] = "what name? ";
+char cmd_name_changing_monster[] = "changing monster's name";
+char cmd_name_item_location_prompt[] = "name item on (f)loor or in your (e)quipment?";
+char cmd_name_no_item[] = "no item here!";
+char cmd_name_item_prompt[] = "name what? ";
+char cmd_name_no_equipment[] = "not wearing anything";
+char cmd_name_changing_item[] = "changing item's name";
+/* ===== End inlined source: CMDDATA.C ===== */

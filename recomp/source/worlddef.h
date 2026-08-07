@@ -18,4 +18,3 @@ extern char far relocate_blocked_text[];
 extern char less_tired_message[];
 
 #endif
-

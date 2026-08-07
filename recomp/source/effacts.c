@@ -491,7 +491,6 @@ enum tame_rule {
 };
 
 extern char far shared_message_buffer[];
-#define tame_message_buffer shared_message_buffer
 
 static char no_monster_message[] = "no monster";
 static char tame_self_message[] = "you can't tame yourself";
@@ -537,8 +536,8 @@ qmajik_effect_record far *unused_gate_effect;
     if (shared_game_state.focus_actor == shared_game_state.hero)
         write_message_line(tamed_message);
     write_message_line(standoff_prompt);
-    read_text_input(tame_message_buffer);
-    distance = atol(tame_message_buffer);
+    read_text_input(shared_message_buffer);
+    distance = atol(shared_message_buffer);
     distance = distance <= 0 ? TAME_STANDOFF_MINIMUM : distance;
     distance = distance > TAME_STANDOFF_MAXIMUM
         ? TAME_STANDOFF_MAXIMUM : distance;
@@ -694,7 +693,6 @@ extern unsigned char floor_list_table;
 #define chase_actor_groups \
     (*(chase_actor_table *)(&floor_list_table + 4U))
 extern char far shared_message_buffer[];
-#define chase_message shared_message_buffer
 
 char chase_flinch_format[] = "the %s yells that he needs a target!";
 char chase_missing_actor[] = "can't see 'em boss!";
@@ -745,9 +743,9 @@ int tamed_follower_turn(qmajik_actor far *actor,
                             QMAJIK_INTELLIGENCE_BASE_STAT_INDEX] < 10)
                         goto finished;
 
-                    sprintf(chase_message, chase_flinch_format,
+                    sprintf(shared_message_buffer, chase_flinch_format,
                             describe_related_owner(actor));
-                    write_message_line(chase_message);
+                    write_message_line(shared_message_buffer);
                     refresh_actor_view_edges(current_actor);
 
                     if (pick_map_target(current_actor, row_pointer,
@@ -995,7 +993,6 @@ int move_actor_direction(qmajik_actor far *actor, int direction)
 /* ===== End inlined source: freemove.c ===== */
 #undef actor_record
 #undef effect_record
-#undef chase_message
 #undef chase_actor_groups
 #undef chase_grid
 #undef current_actor
@@ -1055,7 +1052,6 @@ extern unsigned char item_definition_data;
 #define definition_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 extern char far shared_message_buffer[];
-#define message_buffer shared_message_buffer
 
 
 static char yell_confused[] = "you are too confused!";
@@ -1263,10 +1259,10 @@ exchange_process_choice:
             transferred_item->column = tamed_monster->column;
             any_effect_handles(transferred_item->effects,
                                QMAJIK_TAG_ITEM_USE, transferred_item);
-            strcpy(message_buffer, yell_eats_prefix);
-            strcat(message_buffer,
+            strcpy(shared_message_buffer, yell_eats_prefix);
+            strcat(shared_message_buffer,
                    format_item_display_name(transferred_item));
-            write_message_line(message_buffer);
+            write_message_line(shared_message_buffer);
             place_on_map(tamed_monster->row, tamed_monster->column,
                          transferred_item);
             remove_actor_record(transferred_item,
@@ -1357,8 +1353,8 @@ command_take_off:
         write_message_line(yell_follows);
         standing_order->handler = YELL_ATTACK_OR_FOLLOW_HANDLER;
         write_message_line(yell_standoff);
-        read_text_input(message_buffer);
-        key = atol(message_buffer);
+        read_text_input(shared_message_buffer);
+        key = atol(shared_message_buffer);
         key = key <= 0 ? YELL_STANDOFF_MINIMUM : key;
         key = key > YELL_STANDOFF_MAXIMUM
                   ? YELL_STANDOFF_MAXIMUM
@@ -1607,7 +1603,6 @@ enum focus_glyph_transition_rule {
     QMAJIK_FOCUS_GLYPH_CHANGE_AT_OR_ABOVE = 6
 };
 extern char far shared_message_buffer[];
-#define message_buffer shared_message_buffer
 
 char focus_glyph_prefix[] = "the ";
 char focus_glyph_b_suffix[] = " turns into a bat!";
@@ -1629,11 +1624,11 @@ int change_focus_glyph_b(void)
         can_see_coordinate(shared_game_state.hero,
                            shared_game_state.focus_actor->row,
                            shared_game_state.focus_actor->column)) {
-        strcpy(message_buffer, focus_glyph_prefix);
-        strcat(message_buffer,
+        strcpy(shared_message_buffer, focus_glyph_prefix);
+        strcat(shared_message_buffer,
                describe_related_owner(shared_game_state.focus_actor));
-        strcat(message_buffer, focus_glyph_b_suffix);
-        write_message_line(message_buffer);
+        strcat(shared_message_buffer, focus_glyph_b_suffix);
+        write_message_line(shared_message_buffer);
     }
     shared_game_state.screen_cells[shared_game_state.focus_actor->row]
         [shared_game_state.focus_actor->column].flags |=
@@ -1657,11 +1652,11 @@ int change_focus_glyph_v(void)
         can_see_coordinate(shared_game_state.hero,
                            shared_game_state.focus_actor->row,
                            shared_game_state.focus_actor->column)) {
-        strcpy(message_buffer, focus_glyph_prefix);
-        strcat(message_buffer,
+        strcpy(shared_message_buffer, focus_glyph_prefix);
+        strcat(shared_message_buffer,
                describe_related_owner(shared_game_state.focus_actor));
-        strcat(message_buffer, focus_glyph_v_suffix);
-        write_message_line(message_buffer);
+        strcat(shared_message_buffer, focus_glyph_v_suffix);
+        write_message_line(shared_message_buffer);
     }
     shared_game_state.screen_cells[shared_game_state.focus_actor->row]
         [shared_game_state.focus_actor->column].flags |=
@@ -1685,11 +1680,11 @@ int change_focus_glyph_a(void)
         can_see_coordinate(shared_game_state.hero,
                            shared_game_state.focus_actor->row,
                            shared_game_state.focus_actor->column)) {
-        strcpy(message_buffer, focus_glyph_prefix);
-        strcat(message_buffer,
+        strcpy(shared_message_buffer, focus_glyph_prefix);
+        strcat(shared_message_buffer,
                describe_related_owner(shared_game_state.focus_actor));
-        strcat(message_buffer, focus_glyph_a_suffix);
-        write_message_line(message_buffer);
+        strcat(shared_message_buffer, focus_glyph_a_suffix);
+        write_message_line(shared_message_buffer);
     }
     shared_game_state.screen_cells[shared_game_state.focus_actor->row]
         [shared_game_state.focus_actor->column].flags |=
@@ -1727,7 +1722,6 @@ typedef qmajik_effect_record drain_source;
     ((unsigned long far *)((unsigned char far *)&bestiary_data + \
                            QMAJIK_EXPERIENCE_REQUIREMENTS_OFFSET))
 extern char far shared_message_buffer[];
-#define drain_message_buffer shared_message_buffer
 
 
 static char drain_attack_format[] = "the %s leans closer!";
@@ -1756,9 +1750,9 @@ int drain_experience_level(qmajik_actor far *actor,
     register int level_step_or_growth_limit;
 
     play_sound_effect(QMAJIK_SOUND_HISS_CONTINUOUS);
-    sprintf(drain_message_buffer, drain_attack_format,
+    sprintf(shared_message_buffer, drain_attack_format,
             describe_related_owner(shared_game_state.focus_actor));
-    write_message_line(drain_message_buffer);
+    write_message_line(shared_message_buffer);
 
     if (resolve_actor_attack(shared_game_state.focus_actor, actor) == 0)
         return 1;
@@ -1925,7 +1919,6 @@ int drain_experience_level(qmajik_actor far *actor,
          ((unsigned char far *)&bestiary_data + \
           QMAJIK_BESTIARY_KIND_TABLE_OFFSET))
 extern char far shared_message_buffer[];
-#define shared_input_buffer shared_message_buffer
 
 char named_selection_prompt[] = "summon monster: which one? ";
 char named_selection_missing[] = "no such monster";
@@ -1942,13 +1935,13 @@ int summon_monster_by_name(qmajik_actor far *summoning_actor,
 
     (void)summoning_actor;
     write_message_line(named_selection_prompt);
-    read_text_input(shared_input_buffer);
+    read_text_input(shared_message_buffer);
     for (kind = 0; kind < QMAJIK_CREATURE_KIND_TABLE_ENTRIES; ++kind) {
         templates = name_groups[kind].variants;
         for (variant = 0;
              variant < name_groups[kind].variant_count; ++variant) {
             if (text_different(templates[variant].name,
-                               shared_input_buffer) == 0) {
+                               shared_message_buffer) == 0) {
                 populate_actors(kind, variant, effect->magnitude, 1,
                                 named_selection_actor->row,
                                 named_selection_actor->column);
@@ -2168,7 +2161,6 @@ extern char far shared_message_buffer[];
     (*(qmajik_actor far * far * far *) \
          (&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 
-#define timed_effect_text_buffer shared_message_buffer
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 static char timed_effect_failed[] = "nothing arrives, WHEW!";
@@ -2196,8 +2188,8 @@ int spawn_timed_context_effect(qmajik_actor far *unused_actor,
         random_below(ACTOR_SPAWN_TIMED_LEVEL_ROLL) +
             ACTOR_SPAWN_TIMED_LEVEL_BASE);
     if (record == 0) {
-        strcpy(timed_effect_text_buffer, timed_effect_failed);
-        write_message_line(timed_effect_text_buffer);
+        strcpy(shared_message_buffer, timed_effect_failed);
+        write_message_line(shared_message_buffer);
         goto finished;
     }
 
@@ -2568,7 +2560,6 @@ extern char far shared_message_buffer[];
     (*(struct special_kind_entry far *)(&item_definition_data + 16193U))
 #define second_special_kind \
     (*(struct special_kind_entry far *)(&item_definition_data + 16204U))
-#define special_message_buffer shared_message_buffer
 
 static char insufficient_message[] = "Woweee!";
 static char default_message[] = "Hmmmmm...";
@@ -2648,9 +2639,9 @@ place_effect:
         break;
     default:
         write_message_line(default_message);
-        sprintf(special_message_buffer, disappearance_format,
+        sprintf(shared_message_buffer, disappearance_format,
                 format_item_display_name(object));
-        write_message_line(special_message_buffer);
+        write_message_line(shared_message_buffer);
         remove_actor_record(object, 1L);
         break;
     }

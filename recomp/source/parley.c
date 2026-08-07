@@ -100,7 +100,6 @@ extern unsigned char item_definition_data;
     (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + \
         QMAJIK_HERO_POINTER_OFFSET))
 extern char far shared_message_buffer[];
-#define attack_message_buffer shared_message_buffer
 #define attack_hands(actor) \
     ((qmajik_equipped_hands far *)(actor)->equipment_slots)
 
@@ -206,20 +205,20 @@ int resolve_actor_attack(qmajik_actor far *attacker,
         attack_hit = 0;
 
     if (hero == attacker) {
-        strcpy(attack_message_buffer, attack_message_start);
+        strcpy(shared_message_buffer, attack_message_start);
         if (attack_hit != 0)
-            strcat(attack_message_buffer, attack_hit_message);
+            strcat(shared_message_buffer, attack_hit_message);
         else
-            strcat(attack_message_buffer, attack_miss_message);
+            strcat(shared_message_buffer, attack_miss_message);
 
         if (find_visible_actor(hero->row, hero->column,
                                target->row, target->column) != 0)
-            strcat(attack_message_buffer,
+            strcat(shared_message_buffer,
                    describe_related_owner(target));
         else
-            strcat(attack_message_buffer, attack_hidden_target);
-        strcat(attack_message_buffer, attack_message_end);
-        write_message_line(attack_message_buffer);
+            strcat(shared_message_buffer, attack_hidden_target);
+        strcat(shared_message_buffer, attack_message_end);
+        write_message_line(shared_message_buffer);
 
         if ((target->state_flags & QMAJIK_CREATURE_ASLEEP) != 0) {
             set_record_state(target, 1);
@@ -710,7 +709,6 @@ int find_name_template_by_letter(char command)
 /* Actor-to-actor object exchange recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
-#define message_buffer shared_message_buffer
 
 static char exchange_quantity_prompt[] = "How many? [0 - %d] ";
 static char exchange_aborted[] = "exchange aborted";
@@ -741,9 +739,9 @@ qmajik_item far *exchange_object(qmajik_actor far *source,
     if ((record = find_record_by_kind(
              item->effects, QMAJIK_EFFECT_QUANTITY)) != 0) {
         if (record->magnitude > 1) {
-            sprintf(message_buffer, exchange_quantity_prompt,
+            sprintf(shared_message_buffer, exchange_quantity_prompt,
                     record->magnitude);
-            write_message_line(message_buffer);
+            write_message_line(shared_message_buffer);
             read_text_input(amount_text);
             amount = atol(amount_text);
         } else
@@ -797,13 +795,13 @@ qmajik_item far *exchange_object(qmajik_actor far *source,
     }
 
     if (shared_game_state.hero == recipient) {
-        sprintf(message_buffer, exchange_take_format,
+        sprintf(shared_message_buffer, exchange_take_format,
                 format_item_display_name(item));
     } else if (shared_game_state.hero == source) {
-        sprintf(message_buffer, exchange_give_format,
+        sprintf(shared_message_buffer, exchange_give_format,
                 format_item_display_name(item));
     }
-    write_message_line(message_buffer);
+    write_message_line(shared_message_buffer);
     return item;
 }
 /* ===== End inlined source: exchange.c ===== */

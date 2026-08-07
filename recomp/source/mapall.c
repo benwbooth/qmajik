@@ -11,25 +11,8 @@
  * on the left of the defines are fixed by the fragments' manifests.
  */
 
-/* ===== Begin inlined source: MAPRDATA.C ===== */
-/* Relocation-aware map runtime data recovered from MAJIK.EXE. */
-/* Byte literals serialize the original data image; pointer-slot ordinals
-   are stable evidence labels, and every pointer remains a linker fixup. */
-#include "maprdata.h"
-map_runtime_data_layout map_runtime_data = {
-    {
-        0x00, 0x00, 0x02, 0x00, 0x03, 0x00, 0x06, 0x00, 0x01, 0x00, 0x05, 0x00, 0x09, 0x00, 0x04, 0x00,
-        0x07, 0x00, 0x08, 0x00, 0x00, 0x00,
-    },
-    (void far *)map_wall_collision_text,
-    (void far *)map_closed_door_text,
-    (void far *)map_triggered_trap_text,
-    (void far *)map_cell_group_error_text,
-    (void far *)map_cell_object_group_error_text,
-    (void far *)map_misc_group_error_text,
-};
-/* ===== End inlined source: MAPRDATA.C ===== */
-
+/* Private initialized-data storage; definitions remain in this TU. */
+#include "mapstore.h"
 /* ===== Begin inlined source: msgutil.c ===== */
 #include "qapi.h"
 #include "maprdata.h"
@@ -169,7 +152,6 @@ extern int video_class;
                   MESSAGE_PANEL_LIMIT_BACK_OFFSET))
 
 extern char far shared_message_buffer[];
-#define group_error_buffer shared_message_buffer
 
 /*
  * The mapall module's data block, landed by the linker at 0x409F0: the
@@ -454,8 +436,8 @@ int prepare_record(pool_record_word far *record, int kind, int strength,
    wait for a key, and exit. */
 int report_cell_group_failure(char far *name)
 {
-    sprintf(group_error_buffer, "PNC!-%s", name);
-    write_message_line(group_error_buffer);
+    sprintf(shared_message_buffer, "PNC!-%s", name);
+    write_message_line(shared_message_buffer);
     getch();
     exit(GROUP_FAILURE_EXIT_STATUS);
     return 0;
@@ -1967,23 +1949,8 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
 #undef mapwalk_random_below
 #undef QMAJIK_PART
 
-/* ===== Begin inlined source: MAPTEXT.C ===== */
-/* Map messages in their original data-segment order. */
-#include "maprdata.h"
-map_message_data_layout map_message_data = {
-    {
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    },
-};
-
-char map_wall_collision_text[] = "You run into the wall!";
-char map_closed_door_text[] = "The door is closed!";
-char map_triggered_trap_text[] = "A trap went off!";
-char map_cell_group_error_text[] = "noMa";
-char map_cell_object_group_error_text[] = "noMi";
-char map_misc_group_error_text[] = "noMm";
-/* ===== End inlined source: MAPTEXT.C ===== */
-
+/* Private initialized-data storage; definitions remain in this TU. */
+#include "maptextd.h"
 #define shared_map_state_record free_shared_map_state_record
 #define map_cell free_map_cell
 #define map_row free_map_row

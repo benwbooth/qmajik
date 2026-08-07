@@ -5,19 +5,19 @@
    slots, and message text.  Individual command fragments take typed views of
    this one object; they do not own substitute arrays or strings. */
 typedef struct item_command_data_layout {
-    unsigned char serialized_bytes_0000[6];
-    void far *relocated_pointer_0001;
-    unsigned char serialized_bytes_0002[2];
-    void far *relocated_pointer_0003;
-    unsigned char serialized_bytes_0004[2];
-    void far *relocated_pointer_0005;
-    unsigned char serialized_bytes_0006[2];
-    void far *relocated_pointer_0007;
-    unsigned char serialized_bytes_0008[2];
-    void far *relocated_pointer_0009;
-    unsigned char serialized_bytes_0010[2];
-    void far *relocated_pointer_0011;
-    unsigned char serialized_bytes_before_text[2];
+    unsigned char item_command_prefix[6];
+    char far *attribute_strength_text;
+    unsigned char attribute_strength_state[2];
+    char far *attribute_dexterity_text;
+    unsigned char attribute_dexterity_state[2];
+    char far *attribute_intelligence_text;
+    unsigned char attribute_intelligence_state[2];
+    char far *attribute_wisdom_text;
+    unsigned char attribute_wisdom_state[2];
+    char far *attribute_constitution_text;
+    unsigned char attribute_constitution_state[2];
+    char far *attribute_charisma_text;
+    unsigned char item_command_text_prefix[2];
 } item_command_data_layout;
 
 extern item_command_data_layout item_command_data;

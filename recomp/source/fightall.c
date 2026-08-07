@@ -46,7 +46,6 @@ extern unsigned char item_definition_data;
 char actor_removal_prefix[] = "The";
 char actor_removal_suffix[] = " is destroyed";
 extern char far shared_message_buffer[];
-#define actor_removal_message shared_message_buffer
 
 /* Destroy a record and everything chained behind it: detach it from its
    square when it stands on one, announce "The <name> is destroyed" when
@@ -69,12 +68,12 @@ void far *remove_actor_record(qmajik_item far *actor,
     if (announce_source != 0 &&
         can_see_coordinate(shared_game_state.hero,
                       actor->row, actor->column) != 0) {
-        strcpy(actor_removal_message,
+        strcpy(shared_message_buffer,
                             actor_removal_prefix);
-        strcat(actor_removal_message, format_item_display_name(actor));
-        strcat(actor_removal_message,
+        strcat(shared_message_buffer, format_item_display_name(actor));
+        strcat(shared_message_buffer,
                              actor_removal_suffix);
-        write_message_line(actor_removal_message);
+        write_message_line(shared_message_buffer);
     }
 
     cursor = actor;
@@ -376,7 +375,6 @@ int apply_actor_resource_drain(qmajik_actor far *actor,
 #include "cmbdata.h"
 /* Smoke-exposure tick recovered from MAJIK.EXE. */
 
-#define message_buffer shared_message_buffer
 
 static char player_smoke_message[] = "the smoke makes you cough";
 char combat_actor_prefix[] = "the ";
@@ -411,10 +409,10 @@ int update_actor_smoke_damage(qmajik_actor far *actor,
                find_visible_actor(shared_game_state.hero->row,
                                    shared_game_state.hero->column,
                                    actor->row, actor->column) != 0) {
-        strcpy(message_buffer, combat_actor_prefix);
-        strcat(message_buffer, describe_related_owner(actor));
-        strcat(message_buffer, actor_smoke_suffix);
-        write_message_line(message_buffer);
+        strcpy(shared_message_buffer, combat_actor_prefix);
+        strcat(shared_message_buffer, describe_related_owner(actor));
+        strcat(shared_message_buffer, actor_smoke_suffix);
+        write_message_line(shared_message_buffer);
     }
 
     damage = damage < 0 ? 0 : damage / QMAJIK_SMOKE_DAMAGE_DIVISOR;
@@ -460,7 +458,6 @@ typedef qmajik_actor interaction_actor;
 
 
 extern char far shared_message_buffer[];
-#define interaction_message_buffer shared_message_buffer
 char interaction_first_suffix[] = " takes a swing at";
 char interaction_current_suffix[] = " you!";
 char interaction_other_prefix[] = " the ";
@@ -499,22 +496,22 @@ int process_target_interaction(interaction_actor far *actor,
             shared_game_state.hero->row,
             shared_game_state.hero->column,
             actor->row, actor->column) != 0) {
-        strcpy(interaction_message_buffer,
+        strcpy(shared_message_buffer,
                                   combat_actor_prefix);
-        strcat(interaction_message_buffer,
+        strcat(shared_message_buffer,
                                    describe_related_owner(actor));
-        strcat(interaction_message_buffer,
+        strcat(shared_message_buffer,
                                    interaction_first_suffix);
         if (actor->quarry == shared_game_state.hero) {
-            strcat(interaction_message_buffer,
+            strcat(shared_message_buffer,
                                        interaction_current_suffix);
         } else {
-            strcat(interaction_message_buffer,
+            strcat(shared_message_buffer,
                                        interaction_other_prefix);
-            strcat(interaction_message_buffer,
+            strcat(shared_message_buffer,
                                        describe_related_owner(quarry));
         }
-        write_message_line(interaction_message_buffer);
+        write_message_line(shared_message_buffer);
     }
 
     if ((record = find_record_by_kind(
@@ -527,22 +524,22 @@ int process_target_interaction(interaction_actor far *actor,
                 shared_game_state.hero->row,
                 shared_game_state.hero->column,
                 actor->row, actor->column) != 0) {
-            strcpy(interaction_message_buffer,
+            strcpy(shared_message_buffer,
                                       combat_actor_prefix);
-            strcat(interaction_message_buffer,
+            strcat(shared_message_buffer,
                                        describe_related_owner(actor));
-            strcat(interaction_message_buffer,
+            strcat(shared_message_buffer,
                                        interaction_second_suffix);
             if (actor->quarry == shared_game_state.hero) {
-                strcat(interaction_message_buffer,
+                strcat(shared_message_buffer,
                                            interaction_current_suffix);
             } else {
-                strcat(interaction_message_buffer,
+                strcat(shared_message_buffer,
                                            interaction_other_prefix);
-                strcat(interaction_message_buffer,
+                strcat(shared_message_buffer,
                                            describe_related_owner(quarry));
             }
-            write_message_line(interaction_message_buffer);
+            write_message_line(shared_message_buffer);
         }
         melee_apply_hit_damage(actor, quarry);
     }
@@ -562,7 +559,6 @@ int process_target_interaction(interaction_actor far *actor,
 #include "cmbdata.h"
 /* Acid-exposure tick with pack corrosion recovered from MAJIK.EXE. */
 
-#define weapon_message_buffer shared_message_buffer
 
 static char focus_hit_message[] = "the acid burns you";
 static char focus_glance_message[] = "you are surrounded by acid";
@@ -605,13 +601,13 @@ int resolve_weapon_impact(qmajik_actor far *actor,
             while (item != 0) {
                 if (random_below(100) < 34) {
                     item->quality = item->quality - 1;
-                    strcpy(weapon_message_buffer,
+                    strcpy(shared_message_buffer,
                                      item_damage_prefix);
-                    strcat(weapon_message_buffer,
+                    strcat(shared_message_buffer,
                                        format_item_display_name(item));
-                    strcat(weapon_message_buffer,
+                    strcat(shared_message_buffer,
                                        item_damage_suffix);
-                    write_message_line(weapon_message_buffer);
+                    write_message_line(shared_message_buffer);
                     if (item->quality <= 0) {
                         unlink_inventory_node(actor, item,
                                                   broken_item_reason);
@@ -626,12 +622,12 @@ int resolve_weapon_impact(qmajik_actor far *actor,
         if (find_visible_actor(shared_game_state.hero->row,
                                shared_game_state.hero->column,
                                actor->row, actor->column) != 0) {
-            strcpy(weapon_message_buffer, combat_actor_prefix);
-            strcat(weapon_message_buffer,
+            strcpy(shared_message_buffer, combat_actor_prefix);
+            strcat(shared_message_buffer,
                                describe_related_owner(actor));
-            strcat(weapon_message_buffer,
+            strcat(shared_message_buffer,
                                remote_hit_suffix);
-            write_message_line(weapon_message_buffer);
+            write_message_line(shared_message_buffer);
         }
     }
 
@@ -657,7 +653,6 @@ int resolve_weapon_impact(qmajik_actor far *actor,
 #include "cmbdata.h"
 /* Noxious-gas exposure tick recovered from MAJIK.EXE. */
 
-#define message_buffer shared_message_buffer
 
 char player_choke_message[] = "the stink makes you choke";
 char player_fumes_message[] = "you are surrounded by noxious fumes";
@@ -692,10 +687,10 @@ int apply_noxious_gas(qmajik_actor far *actor,
                    shared_game_state.hero->row,
                    shared_game_state.hero->column,
                    actor->row, actor->column) != 0L) {
-        strcpy(message_buffer, combat_actor_prefix);
-        strcat(message_buffer, describe_related_owner(actor));
-        strcat(message_buffer, actor_choke_suffix);
-        write_message_line(message_buffer);
+        strcpy(shared_message_buffer, combat_actor_prefix);
+        strcat(shared_message_buffer, describe_related_owner(actor));
+        strcat(shared_message_buffer, actor_choke_suffix);
+        write_message_line(shared_message_buffer);
     } else
         goto apply_damage;
     play_sound_effect(QMAJIK_SOUND_PULSES_THREE);
@@ -1302,7 +1297,6 @@ typedef int impact_mitigation_percent;
 
 /* The hero far pointer at game-state +0x143 (flat 0x406B3). */
 #define impact_hero shared_game_state.hero
-#define impact_message_buffer shared_message_buffer
 
 extern char impact_ears_suffix[];
 extern char impact_eyes_suffix[];
@@ -1365,27 +1359,27 @@ int apply_actor_impact(qmajik_actor far *actor,
     damage = damage < 0 ? 0 : damage;
     actor->stats->hit_points -= damage;
 
-    strcpy(impact_message_buffer, impact_initial_message);
+    strcpy(shared_message_buffer, impact_initial_message);
     if (actor == impact_hero) {
         play_sound_effect(QMAJIK_SOUND_CRACKLE_DESCENDING);
         write_message_line(impact_player_message);
-        strcat(impact_message_buffer, impact_player_suffix);
+        strcat(shared_message_buffer, impact_player_suffix);
     } else {
-        strcat(impact_message_buffer, combat_actor_prefix);
-        strcat(impact_message_buffer,
+        strcat(shared_message_buffer, combat_actor_prefix);
+        strcat(shared_message_buffer,
                            describe_related_owner(actor));
-        strcat(impact_message_buffer, impact_subject_suffix);
+        strcat(shared_message_buffer, impact_subject_suffix);
     }
 
     if (random_below(IMPACT_BLOOD_ROLL) < IMPACT_BLOOD_ROLL_LIMIT &&
         damage >= IMPACT_BLOOD_MINIMUM_DAMAGE) {
-        strcat(impact_message_buffer,
+        strcat(shared_message_buffer,
                impact_orifice_suffixes[
                    random_below(QMAJIK_IMPACT_ORIFICE_COUNT) - 1]);
         if (find_visible_actor(impact_hero->row,
                                      impact_hero->column,
                                      actor->row, actor->column) != 0)
-            write_message_line(impact_message_buffer);
+            write_message_line(shared_message_buffer);
         else
             write_message_line(impact_unseen_message);
     }

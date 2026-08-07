@@ -832,7 +832,6 @@ extern unsigned char master_variant_table_end;
 #define melee_handlers \
     ((melee_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 extern char far shared_message_buffer[];
-#define melee_message_buffer shared_message_buffer
 #define melee_hands(actor) \
     ((qmajik_equipped_hands far *)(actor)->equipment_slots)
 #define melee_effects(actor) \
@@ -1016,9 +1015,9 @@ apply_damage:
     remaining_health = defender->stats->hit_points;
 
     if (attacker == shared_game_state.hero) {
-        sprintf(melee_message_buffer,
+        sprintf(shared_message_buffer,
                              damage_message_format, damage);
-        write_message_line(melee_message_buffer);
+        write_message_line(shared_message_buffer);
     }
 
     if (remaining_health > 0)
@@ -1029,32 +1028,32 @@ apply_damage:
     if (health_tier == 0 ||
         health_tier >= MELEE_HEALTH_MESSAGE_MINIMUM_TIER) {
         if (defender != shared_game_state.hero) {
-            strcpy(melee_message_buffer, health_the_message);
+            strcpy(shared_message_buffer, health_the_message);
             if (find_visible_actor(
                     shared_game_state.hero->row, shared_game_state.hero->column,
                     defender->row, defender->column) != 0)
-                strcat(melee_message_buffer,
+                strcat(shared_message_buffer,
                                      describe_related_owner(defender));
             else
-                strcat(melee_message_buffer,
+                strcat(shared_message_buffer,
                                      health_monster_message);
-            strcat(melee_message_buffer, health_is_message);
+            strcat(shared_message_buffer, health_is_message);
         } else {
-            strcpy(melee_message_buffer,
+            strcpy(shared_message_buffer,
                                health_you_are_message);
         }
         if (health_tier < QMAJIK_HEALTH_TIER_MAXIMUM_INDEX)
-            strcat(melee_message_buffer,
+            strcat(shared_message_buffer,
                                  melee_health_messages[health_tier]);
         else
-            strcat(melee_message_buffer,
+            strcat(shared_message_buffer,
             melee_health_messages[QMAJIK_HEALTH_TIER_MAXIMUM_INDEX]);
 
         if (defender == shared_game_state.hero ||
             find_visible_actor(
                 shared_game_state.hero->row, shared_game_state.hero->column,
                 defender->row, defender->column) != 0)
-            write_message_line(melee_message_buffer);
+            write_message_line(shared_message_buffer);
     }
 
     if (defender == shared_game_state.hero) {

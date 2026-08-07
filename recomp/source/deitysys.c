@@ -226,7 +226,6 @@ extern char far *map_actor_heads;
 /* spawn.c supplies this alias in the historical aggregate. */
 
 extern char far shared_message_buffer[];
-#define event_output_buffer shared_message_buffer
 
 #define timed_events ((struct timed_event near *)shared_deity_events)
 #define event_damage_names shared_deity_moods
@@ -273,11 +272,11 @@ int deity_favor_tick(void)
             write_message_line(event_first_warning);
         else
             write_message_line(event_first_detail);
-        strcpy(event_output_buffer,
+        strcpy(shared_message_buffer,
                timed_events[active_timed_event].message);
-        strcat(event_output_buffer, event_actor_message);
-        strcat(event_output_buffer, event_damage_names[index / DEITY_MOOD_FAVOR_BAND]);
-        write_message_line(event_output_buffer);
+        strcat(shared_message_buffer, event_actor_message);
+        strcat(shared_message_buffer, event_damage_names[index / DEITY_MOOD_FAVOR_BAND]);
+        write_message_line(shared_message_buffer);
     }
 
     if (player_event) {
@@ -465,7 +464,6 @@ int deity_favor_tick(void)
 #undef screen_cells
 #undef hero
 #undef event_queue
-#undef event_output_buffer
 /* ===== Begin inlined source: praycmd.c ===== */
 #include "qapi.h"
 #include "items.h"
@@ -492,7 +490,6 @@ extern unsigned char item_definition_data;
 #define class_tables \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 extern char far shared_message_buffer[];
-#define message_buffer shared_message_buffer
 
 
 #define prayer_deities ((qmajik_deity near *)shared_deity_events)
@@ -516,10 +513,10 @@ int pray_or_sacrifice(qmajik_actor far *actor)
 
 #define SELECTED_ITEM ((qmajik_item far *)selected_item_address)
 
-    strcpy(message_buffer, prayer_prefix);
+    strcpy(shared_message_buffer, prayer_prefix);
     deity_name = prayer_deities[actor->temperament].name;
-    strcat(message_buffer, deity_name);
-    write_message_line(message_buffer);
+    strcat(shared_message_buffer, deity_name);
+    write_message_line(shared_message_buffer);
 
     if (actor->variant == QMAJIK_CLASS_ROW_06 ||
         actor->variant == QMAJIK_CLASS_ROW_12 ||
@@ -532,29 +529,29 @@ int pray_or_sacrifice(qmajik_actor far *actor)
             actor->level / QMAJIK_PRIEST_FAVOR_LEVEL_DIVISOR +
             QMAJIK_PRIEST_FAVOR_BASE;
         deity_name = prayer_deities[selected_deity].name;
-        strcpy(message_buffer, deity_name);
-        strcat(message_buffer, control_suffix);
-        write_message_line(message_buffer);
+        strcpy(shared_message_buffer, deity_name);
+        strcat(shared_message_buffer, control_suffix);
+        write_message_line(shared_message_buffer);
 
         deity_favor = prayer_deities[actor->temperament].favor;
-        strcpy(message_buffer, prayer_deities[actor->temperament].name);
-        strcat(message_buffer, favor_join);
-        strcat(message_buffer,
+        strcpy(shared_message_buffer, prayer_deities[actor->temperament].name);
+        strcat(shared_message_buffer, favor_join);
+        strcat(shared_message_buffer,
                prayer_moods[deity_favor / QMAJIK_DEITY_MOOD_FAVOR_BAND]);
-        write_message_line(message_buffer);
+        write_message_line(shared_message_buffer);
     } else {
         favor_increment = PRAYER_DEFAULT_FAVOR_INCREMENT;
     }
 
-    strcpy(message_buffer, sacrifice_prefix);
-    strcat(message_buffer, prayer_deities[actor->temperament].name);
-    strcat(message_buffer, sacrifice_prompt_suffix);
-    write_message_line(message_buffer);
+    strcpy(shared_message_buffer, sacrifice_prefix);
+    strcat(shared_message_buffer, prayer_deities[actor->temperament].name);
+    strcat(shared_message_buffer, sacrifice_prompt_suffix);
+    write_message_line(shared_message_buffer);
 
     input_or_item_value = 0;
     while ((input_or_item_value = read_key_code()) != 'y' &&
            input_or_item_value != 'n')
-        write_message_line(message_buffer);
+        write_message_line(shared_message_buffer);
 
     if (input_or_item_value == 'y') {
         selected_item_address = notify_matching_items(actor, 0, 0);
@@ -654,7 +651,6 @@ enum deity_prayer_rule {
 #define deity_records ((qmajik_deity near *)shared_deity_events)
 #define selected_deity shared_deity_selection
 extern char far shared_message_buffer[];
-#define deity_message_buffer shared_message_buffer
 
 /* A non-hero creature's prayer: only creatures worshipping a deity
    other than the hero's pray, seven times in twenty.  When the hero
@@ -677,13 +673,13 @@ int update_deity_prayer(qmajik_actor far *actor)
                            shared_game_state.focus_actor->column) != 0L &&
         random_below(DEITY_ANNOUNCEMENT_ROLL) <
             DEITY_ANNOUNCEMENT_LIMIT) {
-        strcpy(deity_message_buffer, deity_message_prefix);
-        strcat(deity_message_buffer,
+        strcpy(shared_message_buffer, deity_message_prefix);
+        strcat(shared_message_buffer,
                describe_related_owner(actor));
-        strcat(deity_message_buffer, deity_message_suffix);
+        strcat(shared_message_buffer, deity_message_suffix);
         deity_name = deity_records[selected_deity].name;
-        strcat(deity_message_buffer, deity_name);
-        write_message_line(deity_message_buffer);
+        strcat(shared_message_buffer, deity_name);
+        write_message_line(shared_message_buffer);
     }
 
     if (actor->variant == QMAJIK_CLASS_ROW_06 ||
@@ -834,7 +830,6 @@ enum transformation_rule {
 /* Game-state block view: the level, the creature list and the hero. */
 
 extern char far shared_message_buffer[];
-#define transformation_message_buffer shared_message_buffer
 
 char transformation_format[] =
     "the %s gets hairier, faster and stronger!";
@@ -869,11 +864,11 @@ int transform_random_actors(void)
                         shared_game_state.hero->column,
                         actor->row, actor->column) != 0L) {
                     sprintf(
-                        transformation_message_buffer,
+                        shared_message_buffer,
                         transformation_format,
                         describe_related_owner(actor));
                     write_message_line(
-                        transformation_message_buffer);
+                        shared_message_buffer);
                 }
 
                 actor->glyph = TRANSFORMATION_GLYPH;
@@ -910,7 +905,6 @@ enum sleep_transition_rule {
     SLEEP_TRANSITION_ACTOR_KIND = 5
 };
 extern char far shared_message_buffer[];
-#define message_buffer shared_message_buffer
 
 static char opens_eyes_format[] = "the %s opens his eyes!";
 static char falls_asleep_format[] = "the %s falls asleep!";
@@ -931,9 +925,9 @@ int wake_matching_actors(void)
                             shared_game_state.hero->row,
                             shared_game_state.hero->column,
                             actor->row, actor->column) != 0) {
-                        sprintf(message_buffer, opens_eyes_format,
+                        sprintf(shared_message_buffer, opens_eyes_format,
                                 describe_related_owner(actor));
-                        write_message_line(message_buffer);
+                        write_message_line(shared_message_buffer);
                     }
                     actor->quarry = shared_game_state.hero;
                     set_record_state(actor, QMAJIK_CREATURE_HUNTING);
@@ -959,9 +953,9 @@ int put_matching_actors_to_sleep(void)
                         shared_game_state.hero->row,
                         shared_game_state.hero->column,
                         actor->row, actor->column) != 0) {
-                    sprintf(message_buffer, falls_asleep_format,
+                    sprintf(shared_message_buffer, falls_asleep_format,
                             describe_related_owner(actor));
-                    write_message_line(message_buffer);
+                    write_message_line(shared_message_buffer);
                 }
                 actor->quarry = 0;
                 set_record_state(actor, QMAJIK_CREATURE_ASLEEP);

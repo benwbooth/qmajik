@@ -2,165 +2,8 @@
 #include "qconst.h"
 /* Player command dispatch and action implementations (segment C1721). */
 
-/* ===== Begin inlined source: CMDDATA.C ===== */
-/* Command messages recovered from MAJIK.EXE in original data order. */
-#include "cmddata.h"
-
-unsigned char command_message_data[2] = {0, 0};
-
-char cmd_cast_unavailable[] = "can't cast spells!";
-char cmd_cast_too_dark[] = "too dark to read the spellbook!";
-char cmd_cast_words_swim[] = "the words swim around on the page";
-char cmd_cast_blind[] = "can't cast a spell while blind!";
-char cmd_cast_flying[] = "can't cast a spell while flying";
-char cmd_cast_confused[] = "too confused to cast!";
-char cmd_cast_no_book[] = "no spellbook in pack";
-char cmd_cast_which_book[sizeof("which book") - 1] = "which book";
-char cmd_operate_question[] = "?";
-char cmd_cast_none[] = "none";
-char cmd_cast_cannot_read[] = "can't read this spellbook!";
-char cmd_cast_no_pages[] = "no pages in spellbook!";
-char cmd_cast_which_page[] = "which page?";
-char cmd_cast_headache[] = "the effort causes a headache";
-char cmd_cast_which_spell[] = "which spell?";
-char cmd_cast_level_prompt[] = "Cast at what level? [%d - %d]";
-char cmd_cast_level_too_high[] = "level must be 30 or less";
-char cmd_cast_aborted[] = "aborted";
-char cmd_cast_not_enough_mana[] = "not enough mana!";
-char cmd_cast_silence[] = "no spell can be cast in the profound silence!";
-char cmd_cast_begin[] = "begin casting";
-char cmd_pending_missing_command[] = "cII1";
-char cmd_pending_missing_subject[] = "cII2";
-char cmd_direction_prompt_message[] = "which direction?";
-char cmd_direction_invalid_message[] = "arrows to indicate direction or <esc>";
-char cmd_operate_flying[] = "can't operate things while flying!";
-char cmd_operate_monster[] = "the monster is in the way!";
-char cmd_operate_bounds[] = "out of bounds";
-char cmd_operate_nothing_chosen[] = "nothing chosen";
-char cmd_operate_close[sizeof("close ") - 1] = "close ";
-char cmd_pickup_article[] = "the";
-char cmd_operate_bad_key[] = "please enter y or n";
-char cmd_operate_open[] = "open the";
-char cmd_operate_nothing[] = "nothing to operate";
-char cmd_search_found_message[] = "you discover something hidden";
-char cmd_open_lock_missing_closed[] = "od1";
-char cmd_open_lock_concealed[] = "operate what?";
-char cmd_open_lock_locked[] = "it is locked";
-char cmd_open_lock_key_used[] = "you use the key in your hand";
-char cmd_open_lock_success[] = "you unlock it!";
-char cmd_open_lock_failure[] = "it will not unlock!";
-char cmd_open_lock_pick_used[] = "you use the picklock in your hand";
-char cmd_open_lock_wrong_profession[] = "not being a Thief, you have no luck";
-char cmd_open_lock_player_prefix[] = "you open the";
-char cmd_missing_close_record_877[] = "cd1";
-char cmd_close_message_prefix[] = "you close the";
-char cmd_eat_prefix[] = "you eat the";
-char cmd_eat_no_hands[] = "you have no hands!";
-char cmd_bash_flying[] = "can't bash while flying!";
-char cmd_bash_levitated[] = "can't bash while levitated!";
-char cmd_bash_target_with_shield[] = "you bash it with your shield!";
-char cmd_bash_target[] = "you bash it!";
-char cmd_bash_nothing[] = "nothing to bash";
-char cmd_bash_what[] = "Bash what?";
-char cmd_bash_with_shield[] = "you bash with your shield!";
-char cmd_bash_ouch[] = "owwwwwwwch!";
-char cmd_bash_self_death[] = "you bashed yourself to death";
-char cmd_bash_explodes[] = "it explodes in your face!";
-char cmd_bash_break_lock[] = "you break the lock!";
-char cmd_kick_flying[] = "you are flying and can't kick";
-char cmd_kick_monster[] = "you kick the monster";
-char cmd_kick_off_balance[] = "you are off balance";
-char cmd_kick_nothing[] = "nothing to kick";
-char cmd_kick_what[] = "Kick what?";
-char cmd_kick_object[] = "you kick it!";
-char cmd_kick_ouch[] = "Yoweeee!";
-char cmd_kick_self_death[] = "you kicked yourself to death";
-char cmd_examine_darkness[] = "you peer into the darkness, to no avail!";
-char cmd_examine_cannot_see[] = "you can't see that spot very well";
-char cmd_examine_blind[] = "you are blind!";
-char cmd_examine_colors[] = "you gaze at the pretty colors for a while!";
-char cmd_examine_actor_prefix[] = "you see a ";
-char cmd_examine_tame[] = "tame ";
-char cmd_examine_looks[] = "it looks ";
-char cmd_examine_stunned[] = "stunned! ";
-char cmd_examine_blinded[] = "blinded! ";
-char cmd_examine_paralyzed[] = "paralyzed! ";
-char cmd_examine_confused[] = "confused! ";
-char cmd_examine_levitated[] = "levitated! ";
-char cmd_examine_alert[] = "alert!";
-char cmd_examine_flying[] = " it is flying!";
-char cmd_examine_after_you[] = "it is after you!";
-char cmd_examine_attacking[] = "it is attacking a ";
-char cmd_examine_wandering[] = "it is wandering";
-char cmd_examine_target_visible[] = "it can see its target!";
-char cmd_examine_target_hidden[] = "it can't see its target!";
-char cmd_examine_casting[] = "it is casting";
-char cmd_examine_sleepy[] = "it is sleepy";
-char cmd_examine_holding[] = "it has a";
-char cmd_examine_right_hand[] = " in its right hand";
-char cmd_examine_left_hand[] = " in its left hand";
-char cmd_examine_hungry[] = "it is hungry";
-char cmd_examine_items_key[] = "hit any key to see the items";
-char cmd_examine_items_prompt[] = "you see the following:";
-char cmd_examine_one_item[] = "you see a%s";
-char cmd_examine_cloud[] = "you see a cloud";
-char cmd_examine_pool[] = "you see a pool";
-char cmd_examine_floor[] = "you see the floor";
-char cmd_examine_wall[] = "you see a forbidding stone wall";
-char cmd_disarm_flying[] = "can't disarm traps while flying!";
-char cmd_disarm_confused[] = "too confused to disarm!";
-char cmd_disarm_nothing_available[] = "nothing to disarm";
-char cmd_disarm_prompt[] = "disarm what trap?";
-char cmd_disarm_nothing_chosen[] = "disarm nothing";
-char cmd_disarm_attempt[] = "you attempt to disarm it!";
-char cmd_disarm_success[] = "you disarm it!";
-char cmd_jump_flying_message[] = "you are flying and can't jump";
-char cmd_jump_levitated_message[] = "can't jump while levitated!";
-char cmd_jump_whoosh_message[] = "Whoosh!!!";
-char cmd_jump_tired_message[] = "you are tired, better wait";
-char cmd_jump_heavy_message[] = "too heavy to jump!";
-char cmd_jump_short_message[] = "you don't jump very far";
-char cmd_jump_far_message[] = "you leap some distance!";
-char cmd_pickup_no_hands[] = "can't pick up without hands!";
-char cmd_pickup_flying[] = "can't touch the ground while flying!";
-char cmd_pickup_levitated[] = "can't touch the ground while levitated";
-char cmd_pickup_grope[] = "you grope around on the floor";
-char cmd_pickup_nothing_here[] = "nothing to pick up here!";
-char cmd_pickup_prompt[] = "Pick up what?";
-char cmd_pickup_nothing[] = "nothing picked";
-char cmd_pickup_too_big[] = "It's too big!";
-char cmd_pickup_out_of_container[] = "taking item out of container";
-char cmd_pickup_two_hands[] = " requires two hands";
-char cmd_pickup_pack_prefix[] = "you put the";
-char cmd_pickup_pack_suffix[] = " in your pack";
-char cmd_pickup_prefix[] = "you pick up a";
-char cmd_missing_throw_item_message[] = "mt1";
-char cmd_throwing_message_format[] = "the %s throws a";
-char cmd_other_actor_impact_format[] = "the%s hits the ";
-char cmd_player_impact_format[] = "the%s hits you";
-char cmd_shattered_impact_message[] = "it shatters!!!";
-char cmd_interrupted_impact_message[] = "the spell is interrupted";
-char cmd_waking_impact_format[] = "the %s";
-char cmd_waking_impact_suffix[] = " wakes up";
-char cmd_shield_player_prefix[] = "your shield ";
-char cmd_shield_actor_prefix_format[] = "the %s's shield ";
-char cmd_shield_blocks[] = "blocks ";
-char cmd_shield_deflects[] = "deflects ";
-char cmd_shield_blow_suffix[] = "the blow!";
-char cmd_shield_broken_message[] = "your shield is broken!";
-char cmd_name_target_prompt[] = "name (m)onster, (i)tem, <esc> ";
-char cmd_name_storage_full[] = "you can't remember that many names";
-char cmd_name_no_monster[] = "no monster there!";
-char cmd_name_existing_action_prompt[] = "(c)hange name or (d)elete name, <esc> ";
-char cmd_name_monster_prompt[] = "what name? ";
-char cmd_name_changing_monster[] = "changing monster's name";
-char cmd_name_item_location_prompt[] = "name item on (f)loor or in your (e)quipment?";
-char cmd_name_no_item[] = "no item here!";
-char cmd_name_item_prompt[] = "name what? ";
-char cmd_name_no_equipment[] = "not wearing anything";
-char cmd_name_changing_item[] = "changing item's name";
-/* ===== End inlined source: CMDDATA.C ===== */
-
+/* Private initialized-data storage; definitions remain in this TU. */
+#include "cmdstore.h"
 /* ===== Begin inlined source: castsel.c ===== */
 #include "qconst.h"
 /* Original spellbook selection and cast-action translation unit. */
@@ -322,7 +165,6 @@ extern unsigned char far menu_display_data;
     QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 #define action_blocked_message \
     QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
-#define message_buffer shared_message_buffer
 #define minimum_action_value \
     (*(unsigned char far *)(&master_variant_table_end - \
                             SPELL_CAST_MINIMUM_ACTION_BACK_OFFSET))
@@ -482,14 +324,14 @@ spell_selected:
             SPELL_CAST_HERO_LEVELS_PER_SPELL_LEVEL +
         SPELL_CAST_LEVEL_BASE;
     actor_level = actor->level;
-    sprintf(message_buffer, cmd_cast_level_prompt,
+    sprintf(shared_message_buffer, cmd_cast_level_prompt,
                    minimum_level, actor_level);
-    write_message_line(message_buffer);
-    read_text_input(message_buffer);
-    if (message_buffer[0] == '\0')
+    write_message_line(shared_message_buffer);
+    read_text_input(shared_message_buffer);
+    if (shared_message_buffer[0] == '\0')
         cast_level = actor_level;
     else
-        cast_level = atol(message_buffer);
+        cast_level = atol(shared_message_buffer);
     if (cast_level < SPELL_CAST_LEVEL_BASE ||
         cast_level > SPELL_CAST_MAXIMUM_LEVEL) {
         if (cast_level > SPELL_CAST_MAXIMUM_LEVEL)
@@ -530,12 +372,12 @@ level_ready:
     }
 
     set_record_state(actor, QMAJIK_CREATURE_CASTING);
-    strcpy(message_buffer, cmd_cast_begin);
-    strcat(message_buffer,
+    strcpy(shared_message_buffer, cmd_cast_begin);
+    strcat(shared_message_buffer,
                 cast_spell_definitions[
                     spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
                     .name);
-    write_message_line(message_buffer);
+    write_message_line(shared_message_buffer);
     play_sound_effect(QMAJIK_SOUND_RISING_COMPLEX);
     pending_event = allocate_event_record();
     pending_event->due_tick = actor->stored_moves;
@@ -553,7 +395,6 @@ succeeded:
 #undef action_blocked_message
 #undef menu_list_count
 #undef minimum_action_value
-#undef message_buffer
 #undef special_field_lists
 #undef cast_hero
 #undef cast_map
@@ -1121,7 +962,6 @@ extern char far shared_message_buffer[];
 #define glyph_actor_lists \
     (*(qmajik_actor far * far * far *) \
          (&floor_list_table + 4U))
-#define message_buffer shared_message_buffer
 
 
 
@@ -1177,10 +1017,10 @@ item_loop:
         goto next_item;
     if (find_record_by_kind(item->effects, QMAJIK_EFFECT_CONTAINER) != 0) {
         if (single_item == 0) {
-            strcpy(message_buffer, cmd_operate_close);
-            strcat(message_buffer, format_item_display_name(item));
-            strcat(message_buffer, cmd_operate_question);
-            write_message_line(message_buffer);
+            strcpy(shared_message_buffer, cmd_operate_close);
+            strcat(shared_message_buffer, format_item_display_name(item));
+            strcat(shared_message_buffer, cmd_operate_question);
+            write_message_line(shared_message_buffer);
             while ((key = getch()) != 'y' && key != 'n')
                 write_message_line(cmd_operate_bad_key);
         }
@@ -1194,10 +1034,10 @@ item_loop:
     if (find_record_by_kind(item->effects, QMAJIK_EFFECT_CLOSED_CONTAINER) == 0)
         goto next_item;
     if (single_item == 0) {
-        strcpy(message_buffer, cmd_operate_open);
-        strcat(message_buffer, format_item_display_name(item));
-        strcat(message_buffer, cmd_operate_question);
-        write_message_line(message_buffer);
+        strcpy(shared_message_buffer, cmd_operate_open);
+        strcat(shared_message_buffer, format_item_display_name(item));
+        strcat(shared_message_buffer, cmd_operate_question);
+        write_message_line(shared_message_buffer);
         while ((key = getch()) != 'y' && key != 'n')
             write_message_line(cmd_operate_bad_key);
     }
@@ -1220,7 +1060,6 @@ failed:
     return 0;
 }
 
-#undef message_buffer
 #undef glyph_actor_lists
 #undef special_object_lists
 #undef operate_map
@@ -1357,7 +1196,6 @@ extern char far shared_message_buffer[];
 #define open_lock_tool_kind \
     (*(qmajik_item_kind far *) \
         (&item_definition_data + QMAJIK_TOOL_KIND_DATA_OFFSET))
-#define open_lock_message_buffer shared_message_buffer
 
 
 
@@ -1463,11 +1301,11 @@ calculate:
 
 apply:
     if (shared_game_state.hero == actor) {
-        strcpy(open_lock_message_buffer,
+        strcpy(shared_message_buffer,
                            cmd_open_lock_player_prefix);
-        strcat(open_lock_message_buffer,
+        strcat(shared_message_buffer,
                              format_item_display_name(object));
-        write_message_line(open_lock_message_buffer);
+        write_message_line(shared_message_buffer);
     }
     detach_and_free_object_run(object, closed_record);
     closed_record = prepend_contents_record(
@@ -1485,7 +1323,6 @@ finish:
     return 1;
 }
 
-#undef open_lock_message_buffer
 #undef open_lock_tool_kind
 #undef open_lock_kind_tables
 /* ===== End inlined source: openlock.c ===== */
@@ -1524,7 +1361,6 @@ extern char far shared_message_buffer[];
 #define door_kind_six \
     (*(qmajik_item_kind far *) \
          (&item_definition_data + QMAJIK_DOOR_KIND_SIX_DATA_OFFSET))
-#define close_message_buffer shared_message_buffer
 
 /* Replace an open-container marker with a closed marker. Door items also
    receive an operate handler, a cell blocker, and a concealment guard;
@@ -1572,9 +1408,9 @@ int close_special_object(qmajik_actor far *actor,
     }
 
     if (close_hero == actor) {
-        strcpy(close_message_buffer, cmd_close_message_prefix);
-        strcat(close_message_buffer, format_item_display_name(object));
-        write_message_line(close_message_buffer);
+        strcpy(shared_message_buffer, cmd_close_message_prefix);
+        strcat(shared_message_buffer, format_item_display_name(object));
+        write_message_line(shared_message_buffer);
     }
 
 close_finished:
@@ -1582,7 +1418,6 @@ close_finished:
     return 0;
 }
 
-#undef close_message_buffer
 #undef door_kind_six
 #undef door_kind_five
 #undef door_kind_four
@@ -1608,7 +1443,6 @@ extern char far shared_message_buffer[];
 extern char far *action_blocked_message;
 extern unsigned char far menu_display_data;
 #define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
-#define message_buffer shared_message_buffer
 
 
 /* The 'E' command: eat something edible (descriptor-category mask
@@ -1643,19 +1477,19 @@ int eat_item(qmajik_actor far *actor)
                     actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] = 0;
                 any_effect_handles(item->effects, QMAJIK_TAG_ITEM_USE, item);
                 any_effect_handles(item->effects, QMAJIK_TAG_ITEM_SHATTER, item);
-                strcpy(message_buffer, cmd_eat_prefix);
-                strcat(message_buffer,
+                strcpy(shared_message_buffer, cmd_eat_prefix);
+                strcat(shared_message_buffer,
                             format_item_display_name(item));
-                write_message_line(message_buffer);
+                write_message_line(shared_message_buffer);
                 release_item_chain(item);
             } else {
                 --record->magnitude;
                 any_effect_handles(item->effects, QMAJIK_TAG_ITEM_USE, item);
                 any_effect_handles(item->effects, QMAJIK_TAG_ITEM_SHATTER, item);
-                strcpy(message_buffer, cmd_eat_prefix);
-                strcat(message_buffer,
+                strcpy(shared_message_buffer, cmd_eat_prefix);
+                strcat(shared_message_buffer,
                             format_item_display_name(item));
-                write_message_line(message_buffer);
+                write_message_line(shared_message_buffer);
             }
             actor->stored_moves += pace_after_effects(actor);
             return 1;
@@ -1667,7 +1501,6 @@ int eat_item(qmajik_actor far *actor)
 }
 
 #undef action_blocked_message
-#undef message_buffer
 #undef current_actor_record
 /* ===== End inlined source: eatcmd.c ===== */
 /* ===== Begin inlined source: bash.c ===== */
@@ -2267,7 +2100,6 @@ extern unsigned char far menu_display_data;
 #define examine_display \
     (*(qmajik_display_runtime far *) \
          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-#define message_buffer shared_message_buffer
 
 
 
@@ -2329,51 +2161,51 @@ examination_failed:
                  target->state_flags & QMAJIK_CREATURE_HIDDEN) == 0 ||
             (examination_value &&
              (actor->state_flags & QMAJIK_CREATURE_SEES_HIDDEN) != 0)) {
-        strcpy(message_buffer, cmd_examine_actor_prefix);
+        strcpy(shared_message_buffer, cmd_examine_actor_prefix);
         if (target->leader != 0)
-            strcat(message_buffer, cmd_examine_tame);
-        strcat(message_buffer, describe_related_owner(target));
-        write_message_line(message_buffer);
+            strcat(shared_message_buffer, cmd_examine_tame);
+        strcat(shared_message_buffer, describe_related_owner(target));
+        write_message_line(shared_message_buffer);
         target_glyph = target->glyph;
 
         if ((target->state_flags & QMAJIK_CREATURE_HUNTING) != 0) {
             found_condition = 0;
-            strcpy(message_buffer, cmd_examine_looks);
+            strcpy(shared_message_buffer, cmd_examine_looks);
             if (find_record_by_kind(target->effects,
                                     QMAJIK_EFFECT_STUNNED) != 0) {
-                strcat(message_buffer, cmd_examine_stunned);
+                strcat(shared_message_buffer, cmd_examine_stunned);
                 found_condition = 1;
             }
             if ((target->modes & QMAJIK_CREATURE_CANNOT_SEE) != 0) {
-                strcat(message_buffer, cmd_examine_blinded);
+                strcat(shared_message_buffer, cmd_examine_blinded);
                 found_condition = 1;
             }
             if (find_record_by_kind(target->effects,
                                     QMAJIK_EFFECT_PARALYZED) != 0) {
-                strcat(message_buffer, cmd_examine_paralyzed);
+                strcat(shared_message_buffer, cmd_examine_paralyzed);
                 found_condition = 1;
             }
             if (find_record_by_kind(target->effects,
                                     QMAJIK_EFFECT_CONFUSION) != 0) {
-                strcat(message_buffer, cmd_examine_confused);
+                strcat(shared_message_buffer, cmd_examine_confused);
                 found_condition = 1;
             }
             if ((target->modes & QMAJIK_CREATURE_LEVITATED) != 0) {
-                strcat(message_buffer, cmd_examine_levitated);
+                strcat(shared_message_buffer, cmd_examine_levitated);
                 found_condition = 1;
             }
             if (found_condition == 0)
-                strcat(message_buffer, cmd_examine_alert);
+                strcat(shared_message_buffer, cmd_examine_alert);
             if ((target->modes & QMAJIK_CREATURE_FLYING) != 0)
-                strcat(message_buffer, cmd_examine_flying);
-            write_message_line(message_buffer);
+                strcat(shared_message_buffer, cmd_examine_flying);
+            write_message_line(shared_message_buffer);
 
             if (target->quarry == examine_hero) {
                 write_message_line(cmd_examine_after_you);
             } else if (target->quarry != 0) {
-                strcpy(message_buffer, cmd_examine_attacking);
-                strcat(message_buffer, describe_related_owner(target->quarry));
-                write_message_line(message_buffer);
+                strcpy(shared_message_buffer, cmd_examine_attacking);
+                strcat(shared_message_buffer, describe_related_owner(target->quarry));
+                write_message_line(shared_message_buffer);
                 blink_visible_target(target);
             } else if (target != examine_hero) {
                 write_message_line(cmd_examine_wandering);
@@ -2394,24 +2226,24 @@ examination_failed:
 
         if (target->equipment_slots != 0) {
             if (target->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] != 0) {
-                strcpy(message_buffer, cmd_examine_holding);
-                strcat(message_buffer,
+                strcpy(shared_message_buffer, cmd_examine_holding);
+                strcat(shared_message_buffer,
                             format_item_display_name(
                                 target->equipment_slots[
                                     QMAJIK_RIGHT_HAND_SLOT]));
-                strcat(message_buffer, cmd_examine_right_hand);
-                write_message_line(message_buffer);
+                strcat(shared_message_buffer, cmd_examine_right_hand);
+                write_message_line(shared_message_buffer);
             }
             if (target->equipment_slots[QMAJIK_LEFT_HAND_SLOT] != 0 &&
                 target->equipment_slots[QMAJIK_LEFT_HAND_SLOT] !=
                     target->equipment_slots[QMAJIK_RIGHT_HAND_SLOT]) {
-                strcpy(message_buffer, cmd_examine_holding);
-                strcat(message_buffer,
+                strcpy(shared_message_buffer, cmd_examine_holding);
+                strcat(shared_message_buffer,
                             format_item_display_name(
                                 target->equipment_slots[
                                     QMAJIK_LEFT_HAND_SLOT]));
-                strcat(message_buffer, cmd_examine_left_hand);
-                write_message_line(message_buffer);
+                strcat(shared_message_buffer, cmd_examine_left_hand);
+                write_message_line(shared_message_buffer);
             }
         }
         if ((hunger_status = find_record_by_kind(
@@ -2490,10 +2322,10 @@ continue_item_scan:
         goto examination_succeeded;
     }
     if (menu_list_count == EXAMINE_SINGLE_ITEM_COUNT) {
-        sprintf(message_buffer, cmd_examine_one_item,
+        sprintf(shared_message_buffer, cmd_examine_one_item,
                        format_item_display_name(
                            menu_list_entries[0].target.record));
-        write_message_line(message_buffer);
+        write_message_line(shared_message_buffer);
         goto examination_succeeded;
     }
     if (find_record_by_kind(
@@ -2527,7 +2359,6 @@ examination_succeeded:
 #undef menu_list_entries
 #undef examine_display
 #undef menu_list_count
-#undef message_buffer
 #undef definition_groups
 #undef special_field_lists
 #undef special_actor_lists
@@ -2882,7 +2713,6 @@ extern char far shared_message_buffer[];
     ((qmajik_item_kind far * far *) \
          (&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 extern int object_selection_state;
-#define message_buffer shared_message_buffer
 extern unsigned char far menu_display_data;
 #define object_selection_state (*(int far *)(&menu_display_data + 24))
 
@@ -2998,7 +2828,7 @@ failed:
     play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
     detach_object_chain(selected);
     put_in_inventory = 0;
-    message_buffer[0] = 0;
+    shared_message_buffer[0] = 0;
     if ((selected->flags & QMAJIK_ITEM_IN_PILE) != 0) {
         write_message_line(cmd_pickup_out_of_container);
         selected->flags &= QMAJIK_CLEAR_WORD_BIT_4_MASK;
@@ -3018,11 +2848,11 @@ failed:
             goto put_in_right_hand;
         }
         put_in_inventory = 1;
-        strcpy(message_buffer, cmd_pickup_article);
-        strcat(message_buffer,
+        strcpy(shared_message_buffer, cmd_pickup_article);
+        strcat(shared_message_buffer,
                     format_item_display_name(selected));
-        strcat(message_buffer, cmd_pickup_two_hands);
-        write_message_line(message_buffer);
+        strcat(shared_message_buffer, cmd_pickup_two_hands);
+        write_message_line(shared_message_buffer);
         goto hands_done;
     }
     if (hands[QMAJIK_RIGHT_HAND_SLOT] == 0)
@@ -3045,16 +2875,16 @@ hands_done:
         run_tag_items(selected, QMAJIK_TAG_ENTITY_ARRIVAL);
         if (insert_inventory_chain(actor, selected) != 0)
             goto succeeded;
-        strcpy(message_buffer, cmd_pickup_pack_prefix);
-        strcat(message_buffer, format_item_display_name(selected));
-        strcat(message_buffer, cmd_pickup_pack_suffix);
-        write_message_line(message_buffer);
+        strcpy(shared_message_buffer, cmd_pickup_pack_prefix);
+        strcat(shared_message_buffer, format_item_display_name(selected));
+        strcat(shared_message_buffer, cmd_pickup_pack_suffix);
+        write_message_line(shared_message_buffer);
     } else {
         selected->row = actor->row;
         selected->column = actor->column;
-        strcpy(message_buffer, cmd_pickup_prefix);
-        strcat(message_buffer, format_item_display_name(selected));
-        write_message_line(message_buffer);
+        strcpy(shared_message_buffer, cmd_pickup_prefix);
+        strcat(shared_message_buffer, format_item_display_name(selected));
+        write_message_line(shared_message_buffer);
         run_tag_items(selected, QMAJIK_TAG_ENTITY_ARRIVAL);
         walk_mutating_effects(selected, QMAJIK_TAG_ON_PICK_UP);
     }
@@ -3064,7 +2894,6 @@ succeeded:
     return 1;
 }
 
-#undef message_buffer
 #undef definition_groups
 #undef special_object_lists
 #undef pickup_map
@@ -3104,7 +2933,6 @@ extern char far shared_message_buffer[];
 #define throwable_kind_variants \
     (*(char far *) \
          (&item_definition_data + ACTOR_THROW_KIND_VARIANTS_OFFSET))
-#define throwing_message_buffer shared_message_buffer
 
 
 
@@ -3202,12 +3030,12 @@ int throw_actor_item(qmajik_actor far *actor)
 
     if (can_see_coordinate(throwing_hero,
                                   actor->row, actor->column) != 0) {
-        sprintf(throwing_message_buffer,
+        sprintf(shared_message_buffer,
                                 cmd_throwing_message_format,
                                 describe_related_owner(actor));
         name = format_item_display_name(projectile);
-        strcat(throwing_message_buffer, name);
-        write_message_line(throwing_message_buffer);
+        strcat(shared_message_buffer, name);
+        write_message_line(shared_message_buffer);
     }
 
     start_item_flight(actor, projectile, actor->quarry->row,
@@ -3218,7 +3046,6 @@ int throw_actor_item(qmajik_actor far *actor)
     return 1;
 }
 
-#undef throwing_message_buffer
 #undef throwable_kind_variants
 #undef thrown_definition_groups
 #undef throwing_hero
@@ -3249,7 +3076,6 @@ extern char far shared_message_buffer[];
 #define impact_definition_groups \
     ((qmajik_item_kind far * far *) \
          (&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
-#define impact_message_buffer shared_message_buffer
 
 
 
@@ -3284,17 +3110,17 @@ int resolve_item_impact(qmajik_actor far *actor,
                                 shared_game_state.hero->column,
                                 actor->row, actor->column) != 0) {
         if (shared_game_state.hero != actor) {
-            sprintf(impact_message_buffer,
+            sprintf(shared_message_buffer,
                                   cmd_other_actor_impact_format,
                                   format_item_display_name(item));
-            strcat(impact_message_buffer,
+            strcat(shared_message_buffer,
                                   describe_related_owner(actor));
         } else {
-            sprintf(impact_message_buffer,
+            sprintf(shared_message_buffer,
                                   cmd_player_impact_format,
                                   format_item_display_name(item));
         }
-        write_message_line(impact_message_buffer);
+        write_message_line(shared_message_buffer);
     }
 
     place_on_map(actor->row, actor->column, item);
@@ -3345,12 +3171,12 @@ int resolve_item_impact(qmajik_actor far *actor,
                 set_record_state(actor, QMAJIK_STATE_START_HUNTING);
             }
         } else if ((actor->state_flags & QMAJIK_CREATURE_ASLEEP) != 0) {
-            sprintf(impact_message_buffer,
+            sprintf(shared_message_buffer,
                                   cmd_waking_impact_format,
                                   describe_related_owner(actor));
-            strcat(impact_message_buffer,
+            strcat(shared_message_buffer,
                                   cmd_waking_impact_suffix);
-            write_message_line(impact_message_buffer);
+            write_message_line(shared_message_buffer);
             set_record_state(actor, QMAJIK_STATE_START_HUNTING);
         }
     }
@@ -3368,7 +3194,6 @@ damage_item:
     return 1;
 }
 
-#undef impact_message_buffer
 #undef impact_definition_groups
 /* ===== End inlined source: itemhit.c ===== */
 
@@ -3525,7 +3350,6 @@ enum shield_block_rule {
     SHIELD_BROKEN_QUALITY = 1
 };
 extern char far shared_message_buffer[];
-#define shield_message_buffer shared_message_buffer
 
 /* Give a readied, unbroken shield (slot 3; no kind-0x8e marker) a
    chance to soften incoming damage: under twice the dexterity total
@@ -3553,26 +3377,26 @@ int intercept_damage_with_shield(qmajik_actor far *actor,
         if (random_below(SHIELD_BLOCK_ROLL_FACES) <
             block_skill * SHIELD_BLOCK_SKILL_MULTIPLIER) {
             if (shared_game_state.hero == actor) {
-                strcpy(shield_message_buffer, cmd_shield_player_prefix);
+                strcpy(shared_message_buffer, cmd_shield_player_prefix);
             } else {
-                sprintf(shield_message_buffer, cmd_shield_actor_prefix_format,
+                sprintf(shared_message_buffer, cmd_shield_actor_prefix_format,
                         describe_related_owner(actor));
             }
             if (random_below(SHIELD_BLOCK_ROLL_FACES) <
                 block_skill * SHIELD_BLOCK_SKILL_MULTIPLIER) {
-                strcat(shield_message_buffer, cmd_shield_blocks);
+                strcat(shared_message_buffer, cmd_shield_blocks);
                 shield->quality -= amount / SHIELD_BLOCK_DURABILITY_DIVISOR;
                 amount = SHIELD_BLOCK_MINIMUM_DAMAGE;
             } else {
-                strcat(shield_message_buffer, cmd_shield_deflects);
+                strcat(shared_message_buffer, cmd_shield_deflects);
                 absorbed = amount - random_below(amount);
                 shield->quality -=
                     absorbed / SHIELD_BLOCK_DURABILITY_DIVISOR;
                 amount -= absorbed;
                 amount = amount <= 0 ? SHIELD_BLOCK_MINIMUM_DAMAGE : amount;
             }
-            strcat(shield_message_buffer, cmd_shield_blow_suffix);
-            write_message_line(shield_message_buffer);
+            strcat(shared_message_buffer, cmd_shield_blow_suffix);
+            write_message_line(shared_message_buffer);
 
             if (shield->quality <= 0) {
                 if (shared_game_state.hero == actor)
@@ -3673,7 +3497,6 @@ extern unsigned char far menu_display_data;
 #define menu_list_count \
     QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 extern char far shared_message_buffer[];
-#define message_buffer shared_message_buffer
 
 
 /* Name (or rename, or forget) the monster on a picked square. Names
@@ -3739,15 +3562,15 @@ int action_n_name_monster(qmajik_actor far *actor)
     }
 
     write_message_line(cmd_name_monster_prompt);
-    read_text_input(message_buffer);
-    target_input.typed_length = strlen(message_buffer);
+    read_text_input(shared_message_buffer);
+    target_input.typed_length = strlen(shared_message_buffer);
     if (target_input.typed_length != 0)
         goto have_monster_name;
 monster_naming_failed:
     return 0;
 
 have_monster_name:
-    message_buffer[NAMING_NAME_LAST_CHARACTER] = 0;
+    shared_message_buffer[NAMING_NAME_LAST_CHARACTER] = 0;
 
     if (name_record != 0) {
         write_message_line(cmd_name_changing_monster);
@@ -3759,7 +3582,7 @@ have_monster_name:
             NAMING_GIVEN_NAME_RECORD_KIND, 0, available_name_slot, 0, 0);
         attach_generation_record(&target_monster->effects, name_record, 0);
     }
-    strcpy(destination_name, message_buffer);
+    strcpy(destination_name, shared_message_buffer);
 
 monster_naming_succeeded:
     return 1;
@@ -3852,15 +3675,15 @@ int action_n_name_item(qmajik_actor far *actor)
     }
 
     write_message_line(cmd_name_monster_prompt);
-    read_text_input(message_buffer);
-    typed_name_length = strlen(message_buffer);
+    read_text_input(shared_message_buffer);
+    typed_name_length = strlen(shared_message_buffer);
     if (typed_name_length != 0)
         goto have_item_name;
 item_naming_failed:
     return 0;
 
 have_item_name:
-    message_buffer[NAMING_NAME_LAST_CHARACTER] = 0;
+    shared_message_buffer[NAMING_NAME_LAST_CHARACTER] = 0;
 
     if (name_record != 0) {
         write_message_line(cmd_name_changing_item);
@@ -3872,7 +3695,7 @@ have_item_name:
             NAMING_GIVEN_NAME_RECORD_KIND, 0, available_name_slot, 0, 0);
         attach_generation_record(&target_item->effects, name_record, 0);
     }
-    strcpy(destination_name, message_buffer);
+    strcpy(destination_name, shared_message_buffer);
 
 item_naming_succeeded:
     return 1;

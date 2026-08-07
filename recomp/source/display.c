@@ -237,7 +237,6 @@ static char mode_unavailable_error[] = " graphics mode is unavailable!";
 static char supported_modes_error[] =
     " VGA STD (640x480), EGA HIRES and CGA only";
 extern char far shared_message_buffer[];
-#define tile_resource_path shared_message_buffer
 #define shared_wipe_image (shared_game_state.view_wipe_image)
 #define shared_run_image (shared_game_state.view_run_image)
 #define shared_region_buffer (shared_game_state.view_region_buffer)
@@ -435,22 +434,22 @@ int initialize_graphics_resources(void)
     image_buffer_bytes = imagesize(GRAPHICS_IMAGE_ORIGIN,
                                    GRAPHICS_IMAGE_ORIGIN,
                                    step_across, step_down);
-    sprintf(tile_resource_path, picture_name_format,
+    sprintf(shared_message_buffer, picture_name_format,
             tile_set_base);
-    strcat(tile_resource_path, tile_file_extension);
+    strcat(shared_message_buffer, tile_file_extension);
     /* Turbo C open flags: O_RDWR|O_BINARY, S_IREAD|S_IWRITE. */
-    tile_file_handle = open(tile_resource_path,
+    tile_file_handle = open(shared_message_buffer,
                             QMAJIK_OPEN_BINARY_READ_WRITE,
                             QMAJIK_FILE_READ_WRITE_PERMISSIONS);
     if (tile_file_handle == GRAPHICS_INVALID_FILE_HANDLE) {
         settextstyle(GRAPHICS_DEFAULT_FONT, GRAPHICS_HORIZONTAL_TEXT,
                      GRAPHICS_DEFAULT_TEXT_SIZE);
-        strcpy(tile_resource_path, mode_unavailable_error);
+        strcpy(shared_message_buffer, mode_unavailable_error);
         outtextxy(GRAPHICS_IMAGE_INSET, GRAPHICS_IMAGE_INSET,
-                  tile_resource_path);
-        strcpy(tile_resource_path, supported_modes_error);
+                  shared_message_buffer);
+        strcpy(shared_message_buffer, supported_modes_error);
         outtextxy(GRAPHICS_IMAGE_INSET, GRAPHICS_TEXT_CENTRED,
-                  tile_resource_path);
+                  shared_message_buffer);
         getch();
         exit(GRAPHICS_FAILURE_EXIT_STATUS);
     }
@@ -2483,7 +2482,6 @@ int initialize_graph_backing_buffers(void)
 #define continue_picture_loading video_class
 
 extern char far shared_message_buffer[];
-#define picture_message_buffer shared_message_buffer
 
 static char picture_extension[] = "pic";
 static char unavailable_suffix[] = " is unavailable";
@@ -2505,18 +2503,18 @@ int load_packed_pictures(void)
     register int plane;
     register int kind;
 
-    sprintf(picture_message_buffer, picture_name_format,
+    sprintf(shared_message_buffer, picture_name_format,
             tile_set_name);
-    strcat(picture_message_buffer, picture_extension);
+    strcat(shared_message_buffer, picture_extension);
     /* Turbo C open flags: O_RDWR|O_CREAT|O_BINARY, S_IREAD|S_IWRITE. */
-    handle = open(picture_message_buffer,
+    handle = open(shared_message_buffer,
                   QMAJIK_OPEN_BINARY_READ_WRITE_CREATE,
                   QMAJIK_FILE_READ_WRITE_PERMISSIONS);
     if (handle == -1) {
         settextstyle(0, 0, 0);
-        strcat(picture_message_buffer,
+        strcat(shared_message_buffer,
                unavailable_suffix);
-        outtextxy(1, 1, picture_message_buffer);
+        outtextxy(1, 1, shared_message_buffer);
         read_key_code();
         closegraph();
         restorecrtmode();

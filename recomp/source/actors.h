@@ -56,7 +56,11 @@ typedef struct qmajik_actor_template {
 typedef struct qmajik_actor_kind {
     qmajik_actor_template far *variants;
     int variant_count;
-    unsigned char metadata[QMAJIK_CREATURE_KIND_METADATA_BYTES];
+    /* The category label and its companion word follow each kind's
+       variant table.  They occupy the same six bytes that the recovered
+       layout formerly exposed as an untyped metadata array. */
+    char far *kind_name;
+    int kind_name_value;
 } qmajik_actor_kind;
 
 /* Six-byte template for one innate effect granted by a bestiary entry. */

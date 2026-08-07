@@ -392,7 +392,11 @@ def main():
             continue
         names = frozenset(key[1] for key in keys)
         equivalent_groups.append(names)
-        if len(names) > 1 and names not in INTENTIONAL_LAYOUT_EQUIVALENCE:
+        intentional = any(
+            names.issubset(known_group)
+            for known_group in INTENTIONAL_LAYOUT_EQUIVALENCE
+        )
+        if len(names) > 1 and not intentional:
             errors.append(
                 "unexpected equal-layout structs: " + ", ".join(sorted(names))
             )

@@ -3,103 +3,8 @@
 /* Item-selection, movement, and invocation commands (segment C1BBC). */
 
 #define QMAJIK_FAR_STRING_IMPLEMENTATION 1
-/* ===== Begin inlined source: ITCMDATA.C ===== */
-/* Item-command menu and message data recovered from MAJIK.EXE. */
-/* This is serialized data, so byte-image literals stay hexadecimal;
-   pointer slots remain real linker fixups and carry stable ordinals. */
-#include "itcdata.h"
-item_command_data_layout item_command_data = {
-    {
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    },
-    (void far *)itcmd_text_strength,
-    {
-        0x00, 0x00,
-    },
-    (void far *)itcmd_text_dexterity,
-    {
-        0x00, 0x00,
-    },
-    (void far *)itcmd_text_intelligence,
-    {
-        0x00, 0x00,
-    },
-    (void far *)itcmd_text_wisdom,
-    {
-        0x00, 0x00,
-    },
-    (void far *)itcmd_text_constitution,
-    {
-        0x00, 0x00,
-    },
-    (void far *)itcmd_text_charisma,
-    {
-        0x00, 0x00,
-    },
-};
-
-char itcmd_no_applicable_objects[] = "no applicable objects";
-char itcmd_applicable_object_prompt[] = "Which one: ";
-char itcmd_menu_line_format[] = "%s%s";
-char itcmd_menu_prompt_separator[] = " [";
-char itcmd_menu_range_separator[] = " - ";
-char itcmd_menu_more_marker[] = ", <SPACE> next page, - previous page,";
-char itcmd_menu_prompt_suffix[] = " <ESC> ] ";
-char itcmd_target_prompt[] = "arrows to pick, Enter to select or <esc>";
-char itcmd_target_cursor_text[] = "+";
-char itcmd_player_less_hungry[] = "you are less hungry";
-char itcmd_actor_less_hungry[] = "it is less hungry";
-char itcmd_player_chokes[] = "you choke over your food";
-char itcmd_actor_chokes[] = "it chokes over its food";
-char itcmd_heimlich_message[] = "Who's Heimlich...?";
-char itcmd_player_coughs[] = "you cough up the food";
-char itcmd_actor_coughs[] = "it coughs up the food";
-char itcmd_player_bloated[] = "you are bloated from self-indulgence";
-char itcmd_actor_bloated[] = "it is bloated";
-char itcmd_player_stuffed[] = "you are stuffed";
-char itcmd_actor_stuffed[] = "it is stuffed";
-char itcmd_food_effect_message[] = "the effects of food abuse wear off";
-char itcmd_fungus_dead_player[] = "you starve to death";
-char itcmd_fungus_dead_owner[] = "your tame monster starves to death";
-char itcmd_fungus_low_player[] = "you are starving to death";
-char itcmd_fungus_low_owner[] = "your tame monster is starving to death";
-char itcmd_fungus_growing_player[] = "you are famished";
-char itcmd_fungus_growing_owner[] = "your tame monster is famished";
-char itcmd_fungus_spreading_player[] = "you are weak from hunger";
-char itcmd_fungus_spreading_owner[] = "your tame monster is weak from hunger";
-char itcmd_fungus_high_player[] = "you are very hungry";
-char itcmd_fungus_high_owner[] = "your tame monster is very hungry";
-char itcmd_fungus_final_player[] = "you are hungry";
-char itcmd_fungus_final_owner[] = "your tame monster is hungry";
-char itcmd_pool_out_of_memory[] = "out of memory";
-char itcmd_action_wu_no_monster[] = "can't see a monster there!";
-char itcmd_action_wu_weight[] = "he weighs %d lbs";
-char itcmd_action_wu_capacity[] = "he can carry %d lbs";
-char itcmd_text_strength[] = "strength";
-char itcmd_text_dexterity[] = "dexterity";
-char itcmd_text_intelligence[] = "intelligence";
-char itcmd_text_wisdom[] = "wisdom";
-char itcmd_text_constitution[] = "constitution";
-char itcmd_text_charisma[] = "charisma";
-char itcmd_quaff_confused[] = "too confused to quaff!";
-char itcmd_quaff_fountain_prompt[] = "drink from fountain? (y/n)";
-char itcmd_quaff_prefix[] = "You drink the";
-char itcmd_quaff_twitch[] = "your hands twitch";
-char itcmd_quaff_nothing[] = "Nothing quaffed";
-char itcmd_quaff_no_hands[] = "You have no hands!";
-char itcmd_invoke_confused[] = "too confused to invoke!";
-char itcmd_innate_none_available[] = "nothing to invoke";
-char itcmd_invoke_select_prompt[] = "Invoke what? ";
-char itcmd_innate_none_selected[] = "Nothing invoked";
-char itcmd_innate_not_enough_mana[] = "not enuff mana!";
-char itcmd_innate_missing_handler[] = "inv1";
-char itcmd_invoke_prompt[] = "Invoke (i)tem or (a)bility or <ESC>? ";
-char itcmd_invoke_ability_suffix[] = "intrinsic ability";
-char itcmd_invoke_nothing_available[] = "nothing to invoke!";
-char itcmd_invoke_nothing_selected[] = "nothing invoked";
-char itcmd_invoke_missing_handler[] = "inv9";
-/* ===== End inlined source: ITCMDATA.C ===== */
-
+/* Private initialized-data storage; definitions remain in this TU. */
+#include "itcstore.h"
 /* ===== Begin inlined source: objsel.c ===== */
 #include "qapi.h"
 #include "itcdata.h"
@@ -205,7 +110,6 @@ extern char far shared_message_buffer[];
 #define menu_display                                          \
     (*(qmajik_display_runtime far *)                          \
           ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-#define menu_text_buffer shared_message_buffer
 extern unsigned char far menu_display_data;
 #define menu_entries \
     ((qmajik_menu_entry far *) \
@@ -251,7 +155,7 @@ void far *pick_menu_object(char far *prompt)
             if (menu_entries[entry_index].target.record != 0) {
                 /* The label (starting at its selection letter), then
                    the record's display name. */
-                sprintf(menu_text_buffer, itcmd_menu_line_format,
+                sprintf(shared_message_buffer, itcmd_menu_line_format,
                         (char far *)&menu_entries[entry_index],
                         format_item_display_name(
                             menu_entries[entry_index].target.record));
@@ -263,20 +167,20 @@ void far *pick_menu_object(char far *prompt)
                                        OBJECT_MENU_CHARACTER_HEIGHT_DIVISOR +
                                    OBJECT_MENU_ROW_PADDING) *
                                       row_number++ + menu_display.cell_height,
-                                  menu_text_buffer);
+                                  shared_message_buffer);
             }
             entry_index++;
         }
 
-        strcpy(menu_text_buffer, prompt);
-        strcat(menu_text_buffer, itcmd_menu_prompt_separator);
-        strcat(menu_text_buffer, menu_boundary_names[first_entry]);
-        strcat(menu_text_buffer, itcmd_menu_range_separator);
-        strcat(menu_text_buffer, menu_boundary_names[last_entry]);
+        strcpy(shared_message_buffer, prompt);
+        strcat(shared_message_buffer, itcmd_menu_prompt_separator);
+        strcat(shared_message_buffer, menu_boundary_names[first_entry]);
+        strcat(shared_message_buffer, itcmd_menu_range_separator);
+        strcat(shared_message_buffer, menu_boundary_names[last_entry]);
         if (menu_entry_count > OBJECT_MENU_PAGE_ENTRIES)
-            strcat(menu_text_buffer, itcmd_menu_more_marker);
-        strcat(menu_text_buffer, itcmd_menu_prompt_suffix);
-        write_message_line(menu_text_buffer);
+            strcat(shared_message_buffer, itcmd_menu_more_marker);
+        strcat(shared_message_buffer, itcmd_menu_prompt_suffix);
+        write_message_line(shared_message_buffer);
         key = read_and_echo_key();
         if (key == OBJECT_MENU_ESCAPE_KEY)
             break;
@@ -1309,7 +1213,6 @@ extern char far shared_message_buffer[];
     (*(qmajik_actor far * far * far *) \
           (&floor_list_table + 4U))
 #define hero shared_game_state.hero
-#define message_buffer shared_message_buffer
 
 
 
@@ -1340,20 +1243,19 @@ int appraise_actor(qmajik_actor far *actor)
             write_message_line(itcmd_action_wu_no_monster);
         } else {
             displayed_measurement = actor_weight(target);
-            sprintf(message_buffer, itcmd_action_wu_weight, displayed_measurement);
-            write_message_line(message_buffer);
+            sprintf(shared_message_buffer, itcmd_action_wu_weight, displayed_measurement);
+            write_message_line(shared_message_buffer);
             displayed_measurement = total_actor_effect(target, QMAJIK_TAG_STRENGTH,
                                        target->stats->base_stats[
                                            QMAJIK_STRENGTH_BASE_STAT_INDEX]) *
                                     10 + 50;
-            sprintf(message_buffer, itcmd_action_wu_capacity, displayed_measurement);
-            write_message_line(message_buffer);
+            sprintf(shared_message_buffer, itcmd_action_wu_capacity, displayed_measurement);
+            write_message_line(shared_message_buffer);
         }
     }
     return 0;
 }
 
-#undef message_buffer
 #undef hero
 #undef sight_actor_lists
 #undef action_wu_map
@@ -1616,7 +1518,6 @@ extern unsigned char far menu_display_data;
 #define menu_list_count QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
 #define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 extern char far shared_message_buffer[];
-#define message_buffer shared_message_buffer
 
 
 /* The q command: quaff. A shop-restricted hero is scolded; a
@@ -1660,10 +1561,10 @@ int quaff_item(qmajik_actor far *actor)
             item = notify_matching_items(actor, QMAJIK_CATEGORY_QUAFFABLE, 0);
             if (menu_list_count != 0) {
                 if (item != 0) {
-                    copy_text(message_buffer, itcmd_quaff_prefix);
-                    append_text(message_buffer,
+                    copy_text(shared_message_buffer, itcmd_quaff_prefix);
+                    append_text(shared_message_buffer,
                                 format_item_display_name(item));
-                    write_message_line(message_buffer);
+                    write_message_line(shared_message_buffer);
                     record = find_record_by_kind(
                         item->effects, QMAJIK_EFFECT_QUANTITY);
                     item->row = actor->row;
@@ -1705,7 +1606,6 @@ quaff_succeeded:
 
 #undef action_blocked_message
 #undef menu_list_count
-#undef message_buffer
 #undef fountain_kind_entry
 #undef quaff_class_tables
 #undef special_object_lists
