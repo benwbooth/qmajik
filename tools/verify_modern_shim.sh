@@ -5,8 +5,8 @@ repo_root=$(cd "$(dirname "$0")/.." && pwd)
 build_root="$repo_root/recomp/build/modern"
 mkdir -p "$build_root"
 
-read -r -a sdl_cflags <<<"$(pkg-config --cflags sdl2)"
-read -r -a sdl_libs <<<"$(pkg-config --libs sdl2)"
+read -r -a sdl_cflags <<<"$(pkg-config --cflags sdl3)"
+read -r -a sdl_libs <<<"$(pkg-config --libs sdl3)"
 
 common=(
     clang -std=c89 -DQMAJIK_MODERN

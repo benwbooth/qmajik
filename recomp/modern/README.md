@@ -9,9 +9,12 @@ nix develop path:. -c tools/verify_modern_shim.sh
 ```
 
 The adapter in `qmajik_modern.c` supplies the historical calls used by the
-game:
+game. The modern executable uses native SDL3; this avoids the SDL2-compat
+renderer bridge, which can crash inside Mesa before a renderer is returned.
 
-- SDL2 window, software framebuffer, palette drawing, text, rectangles,
+It supplies:
+
+- SDL window, software framebuffer, palette drawing, text, rectangles,
   lines, circles, and BGI-style image capture;
 - SDL keyboard events for `bioskey`, `getch`, and `kbhit`;
 - SDL timer pacing for `delay` and a square-wave PC speaker for `sound` and
@@ -33,11 +36,7 @@ placeholders until their original planar payload is decoded.  That keeps the
 host build deterministic and safe while preserving the exact DOS build as the
 checksum oracle.
 
-To run the recovered C game with the host boundary, build the executable and
-use `tools/run_c_game.sh`.  It defaults to SDL's dummy video driver because
-the SDL2-compat/X11/Mesa combination on some hosts crashes while creating a
-window renderer; set `SDL_VIDEODRIVER` explicitly when testing another driver:
-
-```sh
-tools/run_c_game.sh
-```
+Build the recovered C executable by compiling the nineteen `recomp/source/*.c`
+units with `QMAJIK_MODERN`, compiling `recomp/modern/qmajik_modern.c` with
+`QMAJIK_MODERN`, then linking against SDL3.
+`tools/verify_modern_shim.sh` performs the native SDL3 smoke and syntax checks.

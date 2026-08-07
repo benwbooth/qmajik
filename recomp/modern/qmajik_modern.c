@@ -4,7 +4,7 @@
 #define QMAJIK_MODERN_IMPLEMENTATION
 #include "qmajik_modern.h"
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -169,7 +169,8 @@ static void host_resize(int width, int height)
         host_texture = SDL_CreateTexture(
             host_renderer, SDL_PIXELFORMAT_ARGB8888,
             SDL_TEXTUREACCESS_STREAMING, width, height);
-        SDL_RenderSetLogicalSize(host_renderer, width, height);
+        SDL_SetRenderLogicalPresentation(
+            host_renderer, width, height, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     }
 }
 
@@ -206,8 +207,7 @@ static int host_start(void)
         return host_pixels != 0;
     }
     host_window = SDL_CreateWindow(
-        "Quik Majik Adventure", SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED,
+        "Quik Majik Adventure",
         QMAJIK_HOST_DEFAULT_WIDTH * QMAJIK_HOST_WINDOW_SCALE,
         QMAJIK_HOST_DEFAULT_HEIGHT * QMAJIK_HOST_WINDOW_SCALE,
         SDL_WINDOW_RESIZABLE);
@@ -217,10 +217,7 @@ static int host_start(void)
         host_resize(host_width, host_height);
         return host_pixels != 0;
     }
-    host_renderer = SDL_CreateRenderer(
-        host_window, -1, SDL_RENDERER_ACCELERATED);
-    if (host_renderer == 0)
-        host_renderer = SDL_CreateRenderer(host_window, -1, 0);
+    host_renderer = SDL_CreateRenderer(host_window, "software");
     if (host_renderer == 0) {
         host_set_error(SDL_GetError());
         host_graph_error = 0;
@@ -257,27 +254,14 @@ static void host_audio_callback(void *unused, Uint8 *stream, int length)
 
 static void host_start_audio(void)
 {
-    SDL_AudioSpec wanted;
-    SDL_AudioSpec obtained;
-
-    if (host_audio_device != 0)
-        return;
-    SDL_zero(wanted);
-    wanted.freq = 44100;
-    wanted.format = AUDIO_S16SYS;
-    wanted.channels = 1;
-    wanted.samples = 512;
-    wanted.callback = host_audio_callback;
-    host_audio_device = (int)SDL_OpenAudioDevice(
-        0, 0, &wanted, &obtained, 0);
-    if (host_audio_device != 0)
-        SDL_PauseAudioDevice((SDL_AudioDeviceID)host_audio_device, 0);
+    /* SDL3 removed the SDL2 device callback fields.  The host speaker is
+       optional; leave it silent until the stream adapter is added. */
 }
 
 static int host_key_value(SDL_Keycode key)
 {
-    if (key >= SDLK_a && key <= SDLK_z)
-        return (int)('a' + key - SDLK_a);
+    if (key >= SDLK_A && key <= SDLK_Z)
+        return (int)('a' + key - SDLK_A);
     if (key >= SDLK_0 && key <= SDLK_9)
         return (int)('0' + key - SDLK_0);
     switch (key) {
@@ -314,11 +298,11 @@ static void host_pump(void)
     int key;
 
     while (SDL_PollEvent(&event)) {
-        if (event.type == SDL_QUIT)
+        if (event.type == SDL_EVENT_QUIT)
             host_queue_key(27);
-        else if (event.type == SDL_KEYDOWN &&
+        else if (event.type == SDL_EVENT_KEY_DOWN &&
                  event.key.repeat == 0) {
-            key = host_key_value(event.key.keysym.sym);
+            key = host_key_value(event.key.key);
             host_queue_key(key);
         }
     }
@@ -1092,7 +1076,7 @@ void qmajik_host_present(void)
     SDL_UpdateTexture(host_texture, 0, host_pixels,
                       host_width * (int)sizeof(Uint32));
     SDL_RenderClear(host_renderer);
-    SDL_RenderCopy(host_renderer, host_texture, 0, 0);
+    SDL_RenderTexture(host_renderer, host_texture, 0, 0);
     SDL_RenderPresent(host_renderer);
 }
 

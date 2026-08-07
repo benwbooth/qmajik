@@ -56,6 +56,7 @@
               # cpal -> ALSA) so `cargo build`/`cargo run` produce the playable game.
               pkg-config
               SDL2
+              sdl3
               alsa-lib
             ];
 
