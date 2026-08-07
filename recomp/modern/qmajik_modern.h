@@ -25,6 +25,7 @@ int qmajik_host_getgraphmode(void);
 void qmajik_host_setgraphmode(int mode);
 int qmajik_host_cleardevice(void);
 void qmajik_host_setcolor(int color);
+void qmajik_host_setbkcolor(int color);
 void qmajik_host_setfillstyle(int pattern, int color);
 void qmajik_host_setlinestyle(int style, unsigned pattern, int thickness);
 void qmajik_host_setwritemode(int mode);
@@ -36,6 +37,7 @@ void qmajik_host_getviewsettings(void *settings);
 int qmajik_host_getx(void);
 int qmajik_host_gety(void);
 void qmajik_host_gotoxy(int column, int row);
+int qmajik_host_moveto(int x, int y);
 int qmajik_host_textheight(const char *text);
 int qmajik_host_textwidth(const char *text);
 void qmajik_host_outtext(const char *text);
@@ -59,6 +61,8 @@ void qmajik_host_sound(unsigned frequency);
 void qmajik_host_nosound(void);
 long qmajik_host_clock(void);
 long qmajik_host_time(void *timer, int unused_timezone);
+int qmajik_host_abs(int value);
+char *qmajik_host_itoa(int value, char *text, int radix);
 
 /* The recovered API calls open with either two or three arguments. */
 int qmajik_host_file_open(const char *path, int flags, ...);
@@ -77,6 +81,13 @@ void qmajik_host_shutdown(void);
 /* Historical names used by the recovered C.  They are aliases, not new
    declarations, so Turbo C's symbol names and object bytes are unchanged. */
 #ifndef QMAJIK_MODERN_IMPLEMENTATION
+/* The status screen uses Turbo C's buffered FILE layout directly.  These
+   aliases are implemented by a host-owned record with the same leading
+   fields, while its native FILE is kept private to the shim. */
+#define fopen qmajik_host_fopen
+#define _fgetc qmajik_host_fgetc
+#define fgetc qmajik_host_fgetc
+#define fclose qmajik_host_fclose
 #define initgraph qmajik_host_initgraph
 #define closegraph qmajik_host_closegraph
 #define restorecrtmode qmajik_host_restorecrtmode
@@ -87,6 +98,7 @@ void qmajik_host_shutdown(void);
 #define setgraphmode qmajik_host_setgraphmode
 #define cleardevice qmajik_host_cleardevice
 #define setcolor qmajik_host_setcolor
+#define setbkcolor qmajik_host_setbkcolor
 #define setfillstyle qmajik_host_setfillstyle
 #define setlinestyle qmajik_host_setlinestyle
 #define setwritemode qmajik_host_setwritemode
@@ -97,6 +109,7 @@ void qmajik_host_shutdown(void);
 #define getx qmajik_host_getx
 #define gety qmajik_host_gety
 #define gotoxy qmajik_host_gotoxy
+#define moveto qmajik_host_moveto
 #define textheight qmajik_host_textheight
 #define textwidth qmajik_host_textwidth
 #define outtext qmajik_host_outtext
@@ -117,6 +130,8 @@ void qmajik_host_shutdown(void);
 #define nosound qmajik_host_nosound
 #define clock qmajik_host_clock
 #define time qmajik_host_time
+#define __abs__ qmajik_host_abs
+#define itoa qmajik_host_itoa
 #define open qmajik_host_file_open
 #define read qmajik_host_file_read
 #define close qmajik_host_file_close

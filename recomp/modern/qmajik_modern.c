@@ -20,7 +20,10 @@ enum {
     QMAJIK_HOST_DEFAULT_HEIGHT = 350,
     QMAJIK_HOST_WINDOW_SCALE = 2,
     QMAJIK_HOST_FONT_WIDTH = 5,
-    QMAJIK_HOST_FONT_HEIGHT = 7
+    QMAJIK_HOST_FONT_HEIGHT = 7,
+    /* Native structs retain the recovered fields but use host-sized
+       pointers, so allocations need room for their widened views. */
+    QMAJIK_HOST_ALLOCATION_SLOP = 32
 };
 
 struct qmajik_host_viewport {
@@ -35,6 +38,7 @@ static SDL_Window *host_window;
 static SDL_Renderer *host_renderer;
 static SDL_Texture *host_texture;
 static Uint32 *host_pixels;
+static int host_started;
 static int host_width;
 static int host_height;
 static int host_mode;
@@ -57,12 +61,28 @@ static int host_keys[QMAJIK_HOST_KEY_QUEUE];
 static int host_key_head;
 static int host_key_tail;
 static FILE *host_files[QMAJIK_HOST_MAX_FILES];
+
+struct qmajik_host_text_file {
+    short level;
+    unsigned flags;
+    char descriptor;
+    unsigned char hold;
+    short buffer_size;
+    unsigned char *buffer;
+    unsigned char *current;
+    unsigned is_temporary;
+    short token;
+    FILE *native;
+};
 static int host_audio_device;
 static unsigned host_audio_frequency;
 static int host_audio_enabled;
 static double host_audio_phase;
 static char host_driver_name[] = "EGAVGA";
 static char host_graph_errors[96];
+
+/* Native replacement for the contiguous DOS DGROUP data image. */
+unsigned char qmajik_modern_game_data[65536];
 
 static const Uint32 host_palette[16] = {
     0xff000000UL, 0xff0000aaUL, 0xff00aa00UL, 0xff00aaaaUL,
@@ -153,38 +173,11 @@ static void host_resize(int width, int height)
     }
 }
 
-static int host_start(void)
+static void host_initialize_state(void)
 {
-    if (host_renderer != 0)
-        return 1;
-
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
-        host_set_error(SDL_GetError());
-        return 0;
-    }
-    host_window = SDL_CreateWindow(
-        "Quik Majik Adventure", SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED,
-        QMAJIK_HOST_DEFAULT_WIDTH * QMAJIK_HOST_WINDOW_SCALE,
-        QMAJIK_HOST_DEFAULT_HEIGHT * QMAJIK_HOST_WINDOW_SCALE,
-        SDL_WINDOW_RESIZABLE);
-    if (host_window == 0) {
-        host_set_error(SDL_GetError());
-        return 0;
-    }
-    host_renderer = SDL_CreateRenderer(
-        host_window, -1, SDL_RENDERER_ACCELERATED);
-    if (host_renderer == 0)
-        host_renderer = SDL_CreateRenderer(host_window, -1, 0);
-    if (host_renderer == 0) {
-        host_set_error(SDL_GetError());
-        return 0;
-    }
-
     host_width = QMAJIK_HOST_DEFAULT_WIDTH;
     host_height = QMAJIK_HOST_DEFAULT_HEIGHT;
     host_mode = 1;
-    host_graph_error = 0;
     host_current_colour = 15;
     host_fill_colour = 15;
     host_line_thickness = 1;
@@ -197,6 +190,45 @@ static int host_start(void)
     host_view_top = 0;
     host_view_right = host_width - 1;
     host_view_bottom = host_height - 1;
+}
+
+static int host_start(void)
+{
+    if (host_started)
+        return host_pixels != 0;
+    host_started = 1;
+    host_initialize_state();
+
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
+        host_set_error(SDL_GetError());
+        host_graph_error = 0;
+        host_resize(host_width, host_height);
+        return host_pixels != 0;
+    }
+    host_window = SDL_CreateWindow(
+        "Quik Majik Adventure", SDL_WINDOWPOS_CENTERED,
+        SDL_WINDOWPOS_CENTERED,
+        QMAJIK_HOST_DEFAULT_WIDTH * QMAJIK_HOST_WINDOW_SCALE,
+        QMAJIK_HOST_DEFAULT_HEIGHT * QMAJIK_HOST_WINDOW_SCALE,
+        SDL_WINDOW_RESIZABLE);
+    if (host_window == 0) {
+        host_set_error(SDL_GetError());
+        host_graph_error = 0;
+        host_resize(host_width, host_height);
+        return host_pixels != 0;
+    }
+    host_renderer = SDL_CreateRenderer(
+        host_window, -1, SDL_RENDERER_ACCELERATED);
+    if (host_renderer == 0)
+        host_renderer = SDL_CreateRenderer(host_window, -1, 0);
+    if (host_renderer == 0) {
+        host_set_error(SDL_GetError());
+        host_graph_error = 0;
+        host_resize(host_width, host_height);
+        return host_pixels != 0;
+    }
+
+    host_graph_error = 0;
     host_resize(host_width, host_height);
     return host_pixels != 0;
 }
@@ -437,7 +469,8 @@ void qmajik_host_initgraph(int *driver, int *mode, char *driver_path)
     (void)driver_path;
     if (!host_start())
         return;
-    host_start_audio();
+    if (host_renderer != 0)
+        host_start_audio();
     host_mode = 1;
     host_resize(QMAJIK_HOST_DEFAULT_WIDTH, QMAJIK_HOST_DEFAULT_HEIGHT);
     if (driver != 0)
@@ -514,6 +547,11 @@ void qmajik_host_setcolor(int color)
     host_current_colour = color;
 }
 
+void qmajik_host_setbkcolor(int color)
+{
+    host_fill_colour = color;
+}
+
 void qmajik_host_setfillstyle(int pattern, int color)
 {
     (void)pattern;
@@ -582,6 +620,13 @@ int qmajik_host_getx(void)
 int qmajik_host_gety(void)
 {
     return host_current_y;
+}
+
+int qmajik_host_moveto(int x, int y)
+{
+    host_current_x = x;
+    host_current_y = y;
+    return 0;
 }
 
 void qmajik_host_gotoxy(int column, int row)
@@ -839,6 +884,42 @@ long qmajik_host_time(void *timer, int unused_timezone)
     return (long)now;
 }
 
+int qmajik_host_abs(int value)
+{
+    return value < 0 ? -value : value;
+}
+
+char *qmajik_host_itoa(int value, char *text, int radix)
+{
+    char reversed[34];
+    unsigned long magnitude;
+    unsigned long base;
+    int negative;
+    int length;
+    int index;
+
+    if (text == 0 || radix < 2 || radix > 36)
+        return text;
+    negative = value < 0 && radix == 10;
+    magnitude = negative ? (unsigned long)(-(long)value) :
+                            (unsigned long)value;
+    base = (unsigned long)radix;
+    length = 0;
+    do {
+        unsigned long digit;
+        digit = magnitude % base;
+        reversed[length++] = (char)(digit < 10UL ?
+            '0' + (int)digit : 'A' + (int)(digit - 10UL));
+        magnitude /= base;
+    } while (magnitude != 0UL);
+    if (negative)
+        reversed[length++] = '-';
+    for (index = 0; index < length; ++index)
+        text[index] = reversed[length - index - 1];
+    text[length] = '\0';
+    return text;
+}
+
 static void host_path(char *destination, size_t capacity, const char *path)
 {
     const char *root;
@@ -862,6 +943,57 @@ static void host_path(char *destination, size_t capacity, const char *path)
         ++path;
     }
     destination[index] = '\0';
+}
+
+void *qmajik_host_fopen(const char *path, const char *mode)
+{
+    struct qmajik_host_text_file *file;
+    char native_path[512];
+
+    file = (struct qmajik_host_text_file *)malloc(sizeof(*file));
+    if (file == 0)
+        return 0;
+    host_path(native_path, sizeof(native_path), path);
+    file->native = fopen(native_path, mode);
+    if (file->native == 0) {
+        free(file);
+        return 0;
+    }
+    file->level = 0;
+    file->flags = 0;
+    file->descriptor = 0;
+    file->hold = 0;
+    file->buffer_size = 0;
+    file->buffer = 0;
+    file->current = 0;
+    file->is_temporary = 0;
+    file->token = 0;
+    return file;
+}
+
+int qmajik_host_fgetc(void *opaque_file)
+{
+    struct qmajik_host_text_file *file;
+    int character;
+
+    file = (struct qmajik_host_text_file *)opaque_file;
+    if (file == 0 || file->native == 0)
+        return EOF;
+    character = fgetc(file->native);
+    return character == EOF ? EOF : (unsigned char)character;
+}
+
+int qmajik_host_fclose(void *opaque_file)
+{
+    struct qmajik_host_text_file *file;
+    int result;
+
+    file = (struct qmajik_host_text_file *)opaque_file;
+    if (file == 0)
+        return EOF;
+    result = fclose(file->native);
+    free(file);
+    return result;
 }
 
 int qmajik_host_file_open(const char *path, int flags, ...)
@@ -933,9 +1065,18 @@ int qmajik_host_file_length(int handle)
 
 void *qmajik_host_farmalloc(unsigned long bytes)
 {
+    unsigned long native_bytes;
+
     if (bytes == 0)
         bytes = 1;
-    return malloc((size_t)bytes);
+    /* Turbo C's allocation constants describe 16-bit structs.  Recovered
+       native objects retain their semantic fields but use host pointer and
+       alignment widths, so leave room for the larger host representation. */
+    if (bytes > 0xffffffffUL / QMAJIK_HOST_ALLOCATION_SLOP)
+        native_bytes = bytes;
+    else
+        native_bytes = bytes * QMAJIK_HOST_ALLOCATION_SLOP;
+    return malloc((size_t)native_bytes);
 }
 
 void qmajik_host_farfree(void *memory)
@@ -977,6 +1118,7 @@ void qmajik_host_shutdown(void)
     host_texture = 0;
     host_renderer = 0;
     host_window = 0;
+    host_started = 0;
     free(host_pixels);
     host_pixels = 0;
     SDL_Quit();
