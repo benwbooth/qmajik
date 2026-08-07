@@ -45,8 +45,8 @@ typedef struct qmajik_type_data_layout {
     char visible_actor_subject_prefix[sizeof("The ")];
 } qmajik_type_data_layout;
 
-#define QMAJIK_TYPE_BYTES ((unsigned char near *)master_variant_table)
+#define QMAJIK_TYPE_BYTES QMAJIK_MASTER_VARIANT_BYTES
 #define qmajik_type_data \
-    (*(qmajik_type_data_layout near *)master_variant_table)
+    (*(qmajik_type_data_layout near *)QMAJIK_MASTER_VARIANT_BASE)
 
 #endif

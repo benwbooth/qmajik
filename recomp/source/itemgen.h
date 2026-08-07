@@ -45,7 +45,7 @@ typedef struct qmajik_enchantment_definition {
 } qmajik_enchantment_definition;
 
 /* Narrow magnitude-only view retained because curse inversion treats the
-   word as unsigned when it flips the sign bit. */
+   word as unsigned int when it flips the sign bit. */
 typedef struct qmajik_effect_magnitude_view {
     char record_head[QMAJIK_EFFECT_MAGNITUDE_OFFSET];
     unsigned int magnitude;

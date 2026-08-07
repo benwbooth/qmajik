@@ -85,7 +85,7 @@ enum strike_data_offset {
     (*(int far *)((definition)->expiry_parameters))
 
 #define strike_definitions \
-    ((qmajik_action_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((qmajik_action_definition far *)QMAJIK_MASTER_VARIANT_BASE)
 #define strike_item_groups \
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #define burnable_kind_variants \
@@ -272,8 +272,7 @@ enum definition_event_kind {
 
 extern unsigned char master_variant_table_end;
 #define apply_definitions \
-    ((qmajik_action_definition far *)(&master_variant_table_end - \
-                                      QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((qmajik_action_definition far *)QMAJIK_MASTER_VARIANT_BASE)
 
 char apply_player_prefix[] = "you are ";
 char apply_observer_suffix[] = " is ";
@@ -485,8 +484,7 @@ extern char far shared_message_buffer[];
 #define effect_actor_groups \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
 #define effect_definitions \
-    ((qmajik_action_definition far *)(&master_variant_table_end - \
-                                      QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((qmajik_action_definition far *)QMAJIK_MASTER_VARIANT_BASE)
 
 
 /* Unwind an applied definition from the creature standing on the
@@ -782,8 +780,7 @@ int clear_map_hazard(int record_offset, int record_segment,
 
 extern unsigned char master_variant_table_end;
 #define split_definitions \
-    ((qmajik_action_definition far *)(&master_variant_table_end - \
-                                      QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((qmajik_action_definition far *)QMAJIK_MASTER_VARIANT_BASE)
 
 /* Burst a source record into several bounded areas at the square: the
    main burst (kind 0x803e for source 0x804f, 0x803d for 0x8051, else
@@ -920,8 +917,8 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
     positioned_record far *from, positioned_record far *to)
 {
     QMAJIK_RETURN_RECORD_DELTA(direction_from_delta(
-        (unsigned)to->row - (unsigned)from->row,
-        (unsigned)to->column - (unsigned)from->column));
+        (unsigned int)to->row - (unsigned int)from->row,
+        (unsigned int)to->column - (unsigned int)from->column));
 }
 #endif
 
@@ -1640,7 +1637,7 @@ extern char far shared_message_buffer[];
     ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
 #define craft_gem_variants ((char far *)(&item_definition_data + 12816U))
 #define craft_item_definitions \
-    ((qmajik_action_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((qmajik_action_definition far *)QMAJIK_MASTER_VARIANT_BASE)
 #define craft_menu_count (*(int far *)(&menu_display_data + 3780))
 
 #include "crftkind.h"
@@ -1845,7 +1842,7 @@ typedef int (far *effect_handler)(qmajik_item far *owner,
 /* The handler table at image 0x4E121, four bytes a slot. */
 extern unsigned char master_variant_table_end;
 #define effect_handlers \
-    ((effect_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
+    ((effect_handler far *)(QMAJIK_MASTER_VARIANT_TAIL + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
 /* Run the handler of every effect of the given kind on each record of
    the owner's flagged chain.  Handlers may mutate the chain: bit 3
@@ -1909,7 +1906,7 @@ enum actor_cast_rule {
 
 #define cast_definitions \
     ((qmajik_action_definition far *) \
-         (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 
 
 static char self_target_debug[] = "ph1";
@@ -2827,7 +2824,7 @@ extern unsigned char master_variant_table_end;
 #define transfer_definition_groups \
     ((qmajik_actor_kind far *)name_group_table_base)
 #define transfer_item_definitions \
-    ((qmajik_action_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((qmajik_action_definition far *)QMAJIK_MASTER_VARIANT_BASE)
 extern int far transfer_menu_count;
 extern unsigned char far menu_display_data;
 #define transfer_menu_count (*(int far *)(&menu_display_data + 3780))
@@ -3072,7 +3069,7 @@ enum potion_adjustment_rule {
 
 extern unsigned char master_variant_table_end;
 #define potion_definitions \
-    ((qmajik_action_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((qmajik_action_definition far *)QMAJIK_MASTER_VARIANT_BASE)
 
 static char potion_no_effect[] = "nothing happens!";
 static char potion_fades[] = "it glows and fades!";
@@ -3167,8 +3164,7 @@ enum random_area_burst_rule {
 
 extern unsigned char master_variant_table_end;
 #define effect_variants \
-    ((qmajik_action_definition far *)(&master_variant_table_end - \
-                                      QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((qmajik_action_definition far *)QMAJIK_MASTER_VARIANT_BASE)
 
 /* Spawn one area record on a random open square of the visible screen:
    pick kind 0x803e (4 in 10), else 0x803d (6 in 10 of the rest), else
@@ -3518,9 +3514,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)

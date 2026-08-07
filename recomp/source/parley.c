@@ -48,7 +48,7 @@ typedef int (far *parley_effect_handler)(
 extern unsigned char master_variant_table_end;
 /* The handler table at 0x4_E121 (master_variant_table_end + 1584). */
 #define effect_handlers \
-    ((parley_effect_handler *)(&master_variant_table_end + \
+    ((parley_effect_handler *)(QMAJIK_MASTER_VARIANT_TAIL + \
                                QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
 /* Let every kind-0x408 record on the owner's effect chain run its

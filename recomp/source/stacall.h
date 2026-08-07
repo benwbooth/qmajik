@@ -5,9 +5,11 @@
 
 /* Canonical C89 declarations for the status-effect records Turbo C translation unit. */
 int accumulate_record_value(qmajik_actor far *record, void far *unused_context);
-int add_cell_light();
-int add_high_level_value();
-int add_low_level_value();
+int add_cell_light(qmajik_pool_record far *source, int row, int column);
+int add_high_level_value(void far *candidate,
+                         qmajik_pool_record far *record, int running_total);
+int add_low_level_value(void far *candidate,
+                        qmajik_pool_record far *record, int running_total);
 int add_node_chain_to_cell();
 int adjust_scrolling_view(int row, int column, register int direction, register int margin, unsigned char display_style);
 qmajik_effect_record far * allocate_pool_record();
@@ -15,7 +17,8 @@ int apply_action_at_position(qmajik_item far *position, qmajik_effect_record far
 int apply_actor_curse();
 int apply_actor_linked_effects();
 int apply_blessing();
-int apply_cell_silence();
+int apply_cell_silence(qmajik_effect_record far *source,
+                       int row, int column);
 int apply_current_action_pair(void far *unused_target, qmajik_item far *item);
 int apply_definition_spell();
 int apply_effect_at_compact_position();
@@ -32,8 +35,10 @@ int apply_protection();
 int apply_random_intoxication();
 int apply_rank_gated_focus_link();
 int apply_record_delta(qmajik_actor far *from, qmajik_actor far *to);
-int apply_scaled_effect_one();
-int apply_scaled_effect_two();
+int apply_scaled_effect_one(qmajik_effect_record far *source,
+                            int row, int column);
+int apply_scaled_effect_two(qmajik_effect_record far *source,
+                            int row, int column);
 int apply_two_operations();
 QMAJIK_ATTACH_EFFECT_RETURN attach_item_effect();
 int blink_map_position(unsigned char character, register int row, register int column);
@@ -50,7 +55,7 @@ int count_adjacent_kind_two QMAJIK_CALL_PARAMS((int row, int column));
 int count_effect_amount();
 int create_directional_fear_action QMAJIK_CALL_PARAMS((qmajik_actor far *actor, qmajik_effect_record far *source));
 int create_event_record(int repeat_period, void far *first_argument, void far *second_argument, void far *third_argument, int delay, int callback, int integer_argument);
-int create_map_field();
+int create_map_field(qmajik_pool_record far *source, int row, int column);
 int create_poison_effects();
 int create_record_effect();
 int create_sensitivity();
@@ -96,7 +101,7 @@ int place_on_map();
 int play_alternating_tones();
 int play_sound_effect();
 int play_tone_sweep();
-unsigned pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
 int poison_item();
 int position_in_bounds();
 int position_is_in_view();
@@ -106,9 +111,10 @@ qmajik_effect_record far * prepend_effect_record();
 int process_flinch();
 int random_below();
 int randomize_text QMAJIK_CALL_PARAMS((char far *text));
-unsigned read_key_code();
+unsigned int read_key_code();
 int record_is_in_view();
-int record_value_plus();
+int record_value_plus(int candidate_offset, int candidate_segment,
+                      qmajik_pool_record far *record, int amount);
 int reduce_fear();
 int refresh_actor_view_edges();
 int refresh_creature_panel();
@@ -129,7 +135,8 @@ int show_if_selected_record();
 int spawn_timed_context_effect(qmajik_actor far *unused_actor, qmajik_item far *unused_item);
 #include "legstr.h"
 #include "leglen.h"
-int subtract_cell_light();
+int subtract_cell_light(qmajik_pool_record far *source,
+                        int row, int column);
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int total_actor_effect();
 int try_actor_direction_fallbacks(qmajik_actor far *actor, int volatile direction);

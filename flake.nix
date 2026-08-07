@@ -65,6 +65,23 @@
               echo "build the game: cargo run   (headless tests: cargo test --no-default-features)"
             '';
           };
+
+          modern-c = pkgs.mkShell {
+            packages = [
+              pkgs.pkg-config
+              pkgs.pkgsi686Linux.clang
+              pkgs.pkgsi686Linux.sdl3
+              pkgs.pkgsi686Linux.sdl3.dev
+            ];
+
+            QMAJIK_CC = "${pkgs.pkgsi686Linux.clang}/bin/clang";
+            PKG_CONFIG_PATH =
+              "${pkgs.pkgsi686Linux.sdl3.dev}/lib/pkgconfig";
+
+            shellHook = ''
+              echo "qmajik modern C shell: run tools/build_modern_c.sh"
+            '';
+          };
         }
       );
     };

@@ -18,6 +18,8 @@ enum graphics_storage_layout {
     GRAPHICS_CHARACTER_MAP_ENTRIES = 256,
     GRAPHICS_TILE_SET_AND_LAYER_BYTES = 2105,
     GRAPHICS_TILE_IMAGE_COUNT = 6,
+    GRAPHICS_PACKED_PICTURE_KINDS = 70,
+    GRAPHICS_PACKED_PICTURE_PLANES = 3,
     GRAPHICS_CLEARED_WORD_BYTES = 2
 };
 
@@ -261,7 +263,7 @@ int initialize_graphics_resources(void)
     int region_bytes;
     long start_time;
     long end_time;
-    register unsigned calibration_ticks;
+    register unsigned int calibration_ticks;
     register int detected_mode;
 
     /* Machine-speed calibration: five identical 50000-spin loops,
@@ -289,7 +291,7 @@ int initialize_graphics_resources(void)
         ;
     end_time = clock();
 
-    calibration_ticks = (unsigned)(end_time - start_time);
+    calibration_ticks = (unsigned int)(end_time - start_time);
     if (calibration_ticks >= GRAPHICS_SLOWEST_TICK_THRESHOLD)
         machine_pace = GRAPHICS_SLOWEST_PACE_CLASS;
     else if (calibration_ticks >= GRAPHICS_SLOW_TICK_THRESHOLD)
@@ -1354,6 +1356,8 @@ int play_sound_effect(qmajik_sound_effect effect)
 {
     register unsigned int sequence_step;
 
+    QMAJIK_RETURN_IF_AUDIO_UNAVAILABLE();
+
     if (sound_enabled == 0)
         return 0;
 
@@ -1802,7 +1806,7 @@ int play_sound_effect(qmajik_sound_effect effect)
 #include "qconst.h"
 /* Random PC-speaker noise effect recovered from MAJIK.EXE. */
 
-#define NOISE_RANDOM() ((unsigned)rand())
+#define NOISE_RANDOM() ((unsigned int)rand())
 extern unsigned int near machine_pace;
 #define tick_divisor machine_pace
 
@@ -1815,7 +1819,7 @@ int play_random_noise(qmajik_speaker_frequency base,
                       qmajik_noise_width width,
                       qmajik_sound_duration duration)
 {
-    register unsigned count;
+    register unsigned int count;
 
     for (count = 0; count < duration / tick_divisor; ++count)
         sound(NOISE_RANDOM() % width + base - (width >> 1));
@@ -2086,9 +2090,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)
@@ -2455,10 +2459,10 @@ int initialize_graph_backing_buffers(void)
 #include "gfxdata.h"
 /* Packed picture-record loading recovered from MAJIK.EXE. */
 
-/* In the umbrella TU the table overlays the glyph layer table five
-   bytes into the tile-set name buffer (gfxinit.c). */
-#define picture_records \
-    ((qmajik_packed_bitmap near (*)[3])(tile_set_name + 5))
+/* The DOS image stores this table five bytes into tile_set_name.  The
+   portability header selects an ordinary typed table for the flat host. */
+QMAJIK_DECLARE_NATIVE_PICTURE_RECORDS
+#define picture_records QMAJIK_PICTURE_RECORDS(tile_set_name)
 #define continue_picture_loading video_class
 
 extern char far shared_message_buffer[];
@@ -2501,8 +2505,8 @@ int load_packed_pictures(void)
         exit(0);
     }
 
-    for (kind = 0; kind < 70; kind++) {
-        for (plane = 0; plane < 3; plane++) {
+    for (kind = 0; kind < GRAPHICS_PACKED_PICTURE_KINDS; kind++) {
+        for (plane = 0; plane < GRAPHICS_PACKED_PICTURE_PLANES; plane++) {
             if (read(handle, &size, 2) == 0)
                 goto done;
             picture_records[kind][plane].byte_count = size;
@@ -2573,6 +2577,8 @@ struct glyph_pointer_slot {
 
 /* The per-character glyph remap (KIND_REMAP, 0x51964). */
 #define glyph_kind_remap (graphics_character_map)
+/* Video class zero (CGA mono) draws only the first glyph plane. */
+#define glyph_display_mode video_class
 #define glyph_plane_colors ((int near *)(char near *)&glyph_primary_plane_colour)
 #define glyph_enabled_slots \
     ((struct glyph_scalar_slot near (*)[PACKED_GLYPH_PLANE_COUNT]) \
@@ -2586,16 +2592,11 @@ struct glyph_pointer_slot {
 #define glyph_bits_slots \
     ((struct glyph_pointer_slot near (*)[PACKED_GLYPH_PLANE_COUNT]) \
          (tile_set_name + PACKED_GLYPH_BITS_OFFSET))
-/* Video class zero (CGA mono) draws only the first glyph plane. */
-#define glyph_display_mode video_class
-#define GLYPH_ENABLED(glyph, plane) \
-    (glyph_enabled_slots[(glyph)][(plane)].scalar)
-#define GLYPH_WIDTH(glyph, plane) \
-    (glyph_width_slots[(glyph)][(plane)].scalar)
-#define GLYPH_HEIGHT(glyph, plane) \
-    (glyph_height_slots[(glyph)][(plane)].scalar)
-#define GLYPH_BITS(glyph, plane) \
-    (glyph_bits_slots[(glyph)][(plane)].bits)
+#define GLYPH_ENABLED(glyph, plane) QMAJIK_GLYPH_ENABLED(glyph, plane)
+#define GLYPH_WIDTH(glyph, plane) QMAJIK_GLYPH_WIDTH(glyph, plane)
+#define GLYPH_HEIGHT(glyph, plane) QMAJIK_GLYPH_HEIGHT(glyph, plane)
+#define GLYPH_BITS(glyph, plane) QMAJIK_GLYPH_BITS(glyph, plane)
+#define GLYPH_PLANE_COLOR(plane) QMAJIK_GLYPH_PLANE_COLOR(plane)
 
 /*
  * Draw one glyph at (current_x, y).  The character is first remapped
@@ -2626,7 +2627,7 @@ unsigned char glyph;
 
     for (plane = 0; plane < PACKED_GLYPH_PLANE_COUNT; ++plane) {
         if (GLYPH_ENABLED(glyph, plane) != 0) {
-            color = glyph_plane_colors[plane];
+            color = GLYPH_PLANE_COLOR(plane);
             width = GLYPH_WIDTH(glyph, plane);
             height = GLYPH_HEIGHT(glyph, plane);
             start_x = current_x;

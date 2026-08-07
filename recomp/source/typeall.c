@@ -251,7 +251,7 @@ enum grid_topology_rule {
 };
 
 extern unsigned char floor_list_table;
-/* The topology code treats the canonical grid's list indexes as unsigned. */
+/* The topology code treats the canonical grid's list indexes as unsigned int. */
 #define grid_cells ((qmajik_index_row far *)shared_game_state.grid)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_TYPE_SYSTEM
@@ -650,18 +650,18 @@ enum item_action_rule {
 /* Word of the 33-byte master variant entry (table at 0x4CA50). */
 #define DEF_WORD(index, offset) \
     (*(int near *)((char near *)dispatch_item_definitions + \
-                   (unsigned)(index) * QMAJIK_ITEM_VARIANT_BYTES + (offset)))
+                   (unsigned int)(index) * QMAJIK_ITEM_VARIANT_BYTES + (offset)))
 /* List head stored for the square's slot: grid entry part 0 = floor
    list, part 2 = creature list (row stride 400, entry 8 bytes). */
 #define CELL_ADDRESS(table, row, column, part) \
-    LONG_AT((table), (unsigned)QMAJIK_WORD_AT( \
-        (char far *)world_grid + (unsigned)(row) * QMAJIK_GRID_ROW_BYTES + \
-        (unsigned)(column) * QMAJIK_GRID_ENTRY_BYTES, (part)) * \
+    LONG_AT((table), (unsigned int)QMAJIK_WORD_AT( \
+        (char far *)world_grid + (unsigned int)(row) * QMAJIK_GRID_ROW_BYTES + \
+        (unsigned int)(column) * QMAJIK_GRID_ENTRY_BYTES, (part)) * \
             QMAJIK_FAR_POINTER_BYTES)
 #define CELL_POINTER(table, row, column, part) \
-    QMAJIK_FAR_AT((table), (unsigned)QMAJIK_WORD_AT( \
-        (char far *)world_grid + (unsigned)(row) * QMAJIK_GRID_ROW_BYTES + \
-        (unsigned)(column) * QMAJIK_GRID_ENTRY_BYTES, (part)) * \
+    QMAJIK_FAR_AT((table), (unsigned int)QMAJIK_WORD_AT( \
+        (char far *)world_grid + (unsigned int)(row) * QMAJIK_GRID_ROW_BYTES + \
+        (unsigned int)(column) * QMAJIK_GRID_ENTRY_BYTES, (part)) * \
             QMAJIK_FAR_POINTER_BYTES)
 
 extern int object_selection_state;
@@ -700,9 +700,9 @@ extern unsigned char master_variant_table_end;
 /* The master variant table at 0x4CA50 (stride 0x21; +5 holds the
    variant's display-name pointer) and the handler table at 0x4E121. */
 #define pending_definitions \
-    ((char far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((char far *)QMAJIK_MASTER_VARIANT_BASE)
 #define pending_handlers \
-    ((pending_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
+    ((pending_handler far *)(QMAJIK_MASTER_VARIANT_TAIL + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
 union pending_pointer {
     unsigned long address;
@@ -734,7 +734,7 @@ int apply_entity_pending_command(pending_entity far *entity)
         refresh_actor_view_edges(pending_hero);
         play_sound_effect(QMAJIK_SOUND_SWEEP_DOUBLE);
         write_message_line(*(char far * far *)(pending_definitions +
-            (unsigned)(QMAJIK_WORD_AT(subject.pointer,
+            (unsigned int)(QMAJIK_WORD_AT(subject.pointer,
                                ITEM_ACTION_RECORD_KIND_OFFSET) &
                        QMAJIK_MASTER_VARIANT_INDEX_MASK) *
                 QMAJIK_ITEM_VARIANT_BYTES + ITEM_ACTION_VARIANT_NAME_OFFSET));
@@ -1163,17 +1163,17 @@ int apply_actor_action(qmajik_actor far *actor,
 int begin_actor_touch(qmajik_actor far *actor,
                       qmajik_effect_record far *target)
 {
-    unsigned destination_column;
-    unsigned actor_row;
-    unsigned actor_column;
-    unsigned far *row_pointer;
-    unsigned far *column_pointer;
+    unsigned int destination_column;
+    unsigned int actor_row;
+    unsigned int actor_column;
+    unsigned int far *row_pointer;
+    unsigned int far *column_pointer;
     int adjusted_stat;
-    unsigned position[2];
+    unsigned int position[2];
     unsigned char glyph;
     int trace_result;
     register int strength;
-    register unsigned destination_row;
+    register unsigned int destination_row;
 
     position[0] = 0;
     position[1] = 0;
@@ -1188,7 +1188,7 @@ int begin_actor_touch(qmajik_actor far *actor,
     adjusted_stat = total_actor_effect(actor, QMAJIK_TAG_INTELLIGENCE,
         actor->stats->base_stats[QMAJIK_INTELLIGENCE_BASE_STAT_INDEX]);
     strength = adjusted_stat * QMAJIK_TOUCH_STAT_MULTIPLIER +
-               (unsigned)actor->level * QMAJIK_TOUCH_LEVEL_MULTIPLIER;
+               (unsigned int)actor->level * QMAJIK_TOUCH_LEVEL_MULTIPLIER;
     strength = strength < QMAJIK_TOUCH_MINIMUM_STRENGTH
                    ? QMAJIK_TOUCH_MINIMUM_STRENGTH : strength;
 
@@ -1566,7 +1566,7 @@ int execute_position_callbacks(qmajik_item far *position,
     unsigned char glyph;
     void far *creature_record;
     int handler_result;
-    register unsigned definition;
+    register unsigned int definition;
     register int row;
     int column;
 
@@ -1794,7 +1794,7 @@ int execute_position_callbacks(qmajik_item far *position,
     unsigned char glyph;
     void far *creature_record;
     int handler_result;
-    register unsigned definition;
+    register unsigned int definition;
     register int row;
     int column;
 
@@ -1942,7 +1942,7 @@ typedef int (far *effect_handler)(void far *record,
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define effect_handlers \
-    ((effect_handler far *)(&master_variant_table_end + \
+    ((effect_handler far *)(QMAJIK_MASTER_VARIANT_TAIL + \
                             QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 #endif
 typedef int (far *kind_handler)(void far *context,
@@ -2475,9 +2475,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)
@@ -2816,7 +2816,7 @@ int spread_map_effect(spread_source far *source, int row, int column)
 #include "gstate.h"
 /* General map-cell record amount update recovered from MAJIK.EXE. */
 
-/* The amount operation wraps as an unsigned word; the record itself is the
+/* The amount operation wraps as an unsigned int word; the record itself is the
    canonical effect layout. */
 typedef qmajik_effect_record unsigned_amount_record;
 
@@ -2826,7 +2826,7 @@ extern unsigned char floor_list_table;
 
 /* Adjust the kind record hanging on a square's record list: find it
    (creating and attaching a fresh one when missing), add amount times
-   polarity (plus or minus one, passed as unsigned) to its magnitude,
+   polarity (plus or minus one, passed as unsigned int) to its magnitude,
    detach it when the total reaches zero, and mark the square changed. */
 int update_cell_record_amount(int row, int column, int kind,
                               unsigned int amount, unsigned int polarity)

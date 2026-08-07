@@ -518,9 +518,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)
@@ -635,7 +635,7 @@ enum item_name_rule {
 extern unsigned char master_variant_table_end;
 /* Master variant table at 0x4_CA50 (stride 33); +0x05 of an entry is the
    far pointer to the property's display name. */
-#define item_definitions ((char far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+#define item_definitions ((char far *)QMAJIK_MASTER_VARIANT_BASE)
 
 #define burning_text ((char near *)&item_factory_data_base + ITEM_BURNING_TEXT_OFFSET)
 #define space_text ((char near *)&item_factory_data_base + ITEM_SPACE_TEXT_OFFSET)
@@ -764,7 +764,7 @@ char far *format_item_display_name(char far *item)
                                      ITEM_NAME_ADJECTIVE_EFFECT);
         while (record != 0) {
             number_text = QMAJIK_FAR_AT(item_definitions +
-                                     (unsigned)QMAJIK_WORD_AT(
+                                     (unsigned int)QMAJIK_WORD_AT(
                                          record, ITEM_NAME_EFFECT_TAG_OFFSET) *
                                          QMAJIK_ITEM_VARIANT_BYTES,
                                  ITEM_NAME_VARIANT_NAME_OFFSET);
@@ -785,10 +785,10 @@ char far *format_item_display_name(char far *item)
                (11 bytes a kind) -> descriptor (33 bytes a variant) */
             kind_entry = item_class_groups[QMAJIK_BYTE_AT(item,
                                                     ITEM_NAME_CLASS_OFFSET)] +
-                    (unsigned)QMAJIK_BYTE_AT(item, ITEM_NAME_VARIANT_OFFSET) *
+                    (unsigned int)QMAJIK_BYTE_AT(item, ITEM_NAME_VARIANT_OFFSET) *
                         QMAJIK_ITEM_KIND_BYTES;
             descriptor = QMAJIK_FAR_AT(kind_entry, ITEM_NAME_VARIANT_NAME_OFFSET) +
-                         (unsigned)QMAJIK_BYTE_AT(item, ITEM_NAME_FORM_OFFSET) *
+                         (unsigned int)QMAJIK_BYTE_AT(item, ITEM_NAME_FORM_OFFSET) *
                              QMAJIK_ITEM_VARIANT_BYTES;
             strcat(item_display_name, space_text);
             strcat(item_display_name, QMAJIK_FAR_AT(descriptor, 0));
@@ -871,7 +871,7 @@ char far *format_item_display_name(char far *item)
             }
             strcat(item_display_name,
                    QMAJIK_FAR_AT(item_definitions +
-                              (unsigned)QMAJIK_WORD_AT(
+                              (unsigned int)QMAJIK_WORD_AT(
                                   record, ITEM_NAME_EFFECT_TAG_OFFSET) *
                                   QMAJIK_ITEM_VARIANT_BYTES,
                           ITEM_NAME_VARIANT_NAME_OFFSET));
@@ -892,10 +892,10 @@ char far *format_item_display_name(char far *item)
         }
     } else {
         kind_entry = item_class_groups[QMAJIK_BYTE_AT(item, ITEM_NAME_CLASS_OFFSET)] +
-                (unsigned)QMAJIK_BYTE_AT(item, ITEM_NAME_VARIANT_OFFSET) *
+                (unsigned int)QMAJIK_BYTE_AT(item, ITEM_NAME_VARIANT_OFFSET) *
                     QMAJIK_ITEM_KIND_BYTES;
         descriptor = QMAJIK_FAR_AT(kind_entry, ITEM_NAME_VARIANT_NAME_OFFSET) +
-                     (unsigned)QMAJIK_BYTE_AT(item, ITEM_NAME_FORM_OFFSET) *
+                     (unsigned int)QMAJIK_BYTE_AT(item, ITEM_NAME_FORM_OFFSET) *
                          QMAJIK_ITEM_VARIANT_BYTES;
         number_text = QMAJIK_FAR_AT(descriptor, 0);
         strcat(item_display_name, space_text);
@@ -1202,9 +1202,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)
@@ -1599,7 +1599,9 @@ first_item:
                 stock_choice = QMAJIK_WALL_GLYPH;
             record = make_record(QMAJIK_EFFECT_CONCEALED_ITEM, 0, stock_choice,
                                  QMAJIK_TAG_CONCEALED_ITEM, 0);
-            insert_node_after(item->effects, record);
+            /* The flat host uses the head-aware form for plain descriptors;
+               the DOS expansion retains the recovered after-node splice. */
+            QMAJIK_ATTACH_CONCEALMENT(item, record);
         }
 
 place_item:

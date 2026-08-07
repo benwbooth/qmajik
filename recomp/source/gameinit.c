@@ -23,6 +23,7 @@ game_initialization_data gameinit_data_prefix = {
 
 /* Private initialized-data storage; definitions remain in this TU. */
 #include "initstor.h"
+
 /* Historical external names recovered from the linked call/data targets;
    the fragment manifests still reference them, so the aliases stay. */
 #define allocate_game_storage farmalloc
@@ -111,6 +112,11 @@ QMAJIK_MAIN_RETURN main(void)
     int update_result;
     register int row;
     register int column;
+
+    /* Native builds seed their flat DGROUP image from these same typed
+       initializers; the exact DOS adapter expands to no source tokens. */
+    QMAJIK_INITIALIZE_NATIVE_GAME_DATA(
+        gameinit_data_prefix, movement_and_startup_data);
 
     /* 100 x 50 grid of 8-byte entries. */
     gameinit_grid = (qmajik_map_row far *)
@@ -424,7 +430,7 @@ typedef int (far *phase_handler)();
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define phase_handlers \
-    ((phase_handler far *)(&master_variant_table_end + \
+    ((phase_handler far *)(QMAJIK_MASTER_VARIANT_TAIL + \
                            QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
 #define phase_monclock_message ((char near *)QMAJIK_GAME_DATA_ADDRESS(365))
@@ -1587,9 +1593,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)
@@ -2015,9 +2021,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)
@@ -2398,7 +2404,7 @@ enum input_game_data_offset {
     INPUT_HELP_HINT_MESSAGE_OFFSET = 1110
 };
 
-/* These pointer offsets retain their original unsigned type because Turbo C
+/* These pointer offsets retain their original unsigned int type because Turbo C
    uses 16-bit int arithmetic. */
 #define INPUT_STEP_ACROSS_OFFSET 26U
 #define INPUT_STEP_DOWN_OFFSET 50U
@@ -2520,9 +2526,9 @@ int player_input_loop(char far *actor)
                          input_view_left + 1) * input_step_down);
                 if ((input_glyph_char = *(char far *)(
                          map_cells +
-                         (unsigned)QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) *
+                         (unsigned int)QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) *
                              QMAJIK_TERRAIN_ROW_BYTES +
-                         (unsigned)QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) *
+                         (unsigned int)QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) *
                              QMAJIK_TERRAIN_CELL_BYTES)) != ' ')
                     draw_game_text(0, &input_glyph_char);
                 for (pace_or_response = 0; pace_or_response < second_cursor_delay; ++pace_or_response)
@@ -3388,9 +3394,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)
@@ -3547,8 +3553,7 @@ extern unsigned char master_variant_table_end;
 /* The master variant table at image 0x4CA50, 33 bytes an entry. */
 #define removal_definitions \
     ((qmajik_action_definition far *) \
-         (&master_variant_table_end - \
-          QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 #define REMOVAL_CLEAR_MASK(definition) \
     (*(unsigned char far *)&(definition)->clear_mask)
 #define rebuild_removal_display mark_terrain_grid
@@ -3702,7 +3707,7 @@ typedef void (far *action_callback)(qmajik_effect_record far *owner,
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define action_callbacks \
-    ((action_callback far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
+    ((action_callback far *)(QMAJIK_MASTER_VARIANT_TAIL + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 #define finish_action_chain(owner, chain_head)                          \
     detach_and_free_object_run((qmajik_pool_record far *)(owner),       \
                                (qmajik_effect_record far *)(chain_head))
@@ -3761,7 +3766,7 @@ typedef int (far *event_callback)();
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define event_callbacks \
-    ((event_callback far *)(&master_variant_table_end + \
+    ((event_callback far *)(QMAJIK_MASTER_VARIANT_TAIL + \
                             QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 #define classify_event_callback(event)                                  \
     pointer_flag_mask((struct pointer_flags far *)(event))
@@ -3866,11 +3871,11 @@ int dispatch_deferred_events(int clock)
 
 /* Blocks on bioskey(0) and answers the ASCII code, or the scan code
    raised by the extended-key base for arrows and friends. */
-unsigned read_key_code(void)
+unsigned int read_key_code(void)
 {
-    unsigned key;
-    unsigned ascii;
-    unsigned scan;
+    unsigned int key;
+    unsigned int ascii;
+    unsigned int scan;
 
     key = bioskey(0);
     ascii = key & QMAJIK_LOW_BYTE_MASK;
@@ -3893,7 +3898,7 @@ typedef int (far *action_node_handler)(void far *context,
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define action_node_handlers \
-    ((action_node_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
+    ((action_node_handler far *)(QMAJIK_MASTER_VARIANT_TAIL + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
 /* ANY_EFFECT_HANDLES (MAJIK+0x7321): walks an effect chain and calls the
    handler of every record carrying the wanted tag; a handler returning

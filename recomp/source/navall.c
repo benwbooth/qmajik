@@ -212,14 +212,14 @@ int update_actor_jump(qmajik_actor far *actor)
     }
 
     if (jump_actor_groups[
-            jump_map[(unsigned)actor->row +
+            jump_map[(unsigned int)actor->row +
                      shared_game_state.row_steps[direction]]
-                [(unsigned)actor->column +
+                [(unsigned int)actor->column +
                  shared_game_state.column_steps[direction]].creature] != 0 &&
         jump_actor_groups[
-            jump_map[(unsigned)actor->row +
+            jump_map[(unsigned int)actor->row +
                      shared_game_state.row_steps[direction]]
-                [(unsigned)actor->column +
+                [(unsigned int)actor->column +
                  shared_game_state.column_steps[direction]].creature] !=
             shared_game_state.hero)
         return 0;
@@ -642,7 +642,7 @@ typedef qmajik_effect_owner filter_record;
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
    quality bits cover the requested mask, zero-terminating the table.
    The visit counter is kept but never read -- a recovered artifact. */
-int collect_filter_nodes(filter_record far *record, unsigned mask)
+int collect_filter_nodes(filter_record far *record, unsigned int mask)
 {
     qmajik_effect_record far *node;
     int visited;
@@ -908,8 +908,8 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
     positioned_record far *from, positioned_record far *to)
 {
     QMAJIK_RETURN_RECORD_DELTA(direction_from_delta(
-        (unsigned)to->row - (unsigned)from->row,
-        (unsigned)to->column - (unsigned)from->column));
+        (unsigned int)to->row - (unsigned int)from->row,
+        (unsigned int)to->column - (unsigned int)from->column));
 }
 #endif
 
@@ -1211,7 +1211,7 @@ struct parley_display_constants {
 /* The master variant table (0x4_CA50), addressed off master_variant_table_end. */
 #define spell_definitions \
     ((struct parley_spell_definition far *) \
-        (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+        QMAJIK_MASTER_VARIANT_BASE)
 typedef qmajik_actor far * far *parley_actor_table;
 typedef parley_record far * far *parley_field_table;
 /* +4 / +8 are the creature and record list tables at 0x4_0ACE and

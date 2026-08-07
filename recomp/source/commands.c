@@ -146,7 +146,7 @@ extern char far shared_message_buffer[];
     ((qmajik_actor_kind far *)name_group_table_base)
 #define cast_spell_definitions \
     ((qmajik_action_definition far *) \
-         (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 #define cast_map \
     (*(qmajik_index_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 #define cast_hero \
@@ -166,7 +166,7 @@ extern unsigned char far menu_display_data;
 #define action_blocked_message \
     QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
 #define minimum_action_value \
-    (*(unsigned char far *)(&master_variant_table_end - \
+    (*(unsigned char far *)(QMAJIK_MASTER_VARIANT_TAIL - \
                             SPELL_CAST_MINIMUM_ACTION_BACK_OFFSET))
 
 #define list_pack_spellbooks(actor)                                      \
@@ -483,18 +483,18 @@ enum item_action_rule {
 /* Word of the 33-byte master variant entry (table at 0x4CA50). */
 #define DEF_WORD(index, offset) \
     (*(int near *)((char near *)dispatch_item_definitions + \
-                   (unsigned)(index) * QMAJIK_ITEM_VARIANT_BYTES + (offset)))
+                   (unsigned int)(index) * QMAJIK_ITEM_VARIANT_BYTES + (offset)))
 /* List head stored for the square's slot: grid entry part 0 = floor
    list, part 2 = creature list (row stride 400, entry 8 bytes). */
 #define CELL_ADDRESS(table, row, column, part) \
-    LONG_AT((table), (unsigned)QMAJIK_WORD_AT( \
-        (char far *)world_grid + (unsigned)(row) * QMAJIK_GRID_ROW_BYTES + \
-        (unsigned)(column) * QMAJIK_GRID_ENTRY_BYTES, (part)) * \
+    LONG_AT((table), (unsigned int)QMAJIK_WORD_AT( \
+        (char far *)world_grid + (unsigned int)(row) * QMAJIK_GRID_ROW_BYTES + \
+        (unsigned int)(column) * QMAJIK_GRID_ENTRY_BYTES, (part)) * \
             QMAJIK_FAR_POINTER_BYTES)
 #define CELL_POINTER(table, row, column, part) \
-    QMAJIK_FAR_AT((table), (unsigned)QMAJIK_WORD_AT( \
-        (char far *)world_grid + (unsigned)(row) * QMAJIK_GRID_ROW_BYTES + \
-        (unsigned)(column) * QMAJIK_GRID_ENTRY_BYTES, (part)) * \
+    QMAJIK_FAR_AT((table), (unsigned int)QMAJIK_WORD_AT( \
+        (char far *)world_grid + (unsigned int)(row) * QMAJIK_GRID_ROW_BYTES + \
+        (unsigned int)(column) * QMAJIK_GRID_ENTRY_BYTES, (part)) * \
             QMAJIK_FAR_POINTER_BYTES)
 
 extern int object_selection_state;
@@ -533,9 +533,9 @@ extern unsigned char master_variant_table_end;
 /* The master variant table at 0x4CA50 (stride 0x21; +5 holds the
    variant's display-name pointer) and the handler table at 0x4E121. */
 #define pending_definitions \
-    ((char far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((char far *)QMAJIK_MASTER_VARIANT_BASE)
 #define pending_handlers \
-    ((pending_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
+    ((pending_handler far *)(QMAJIK_MASTER_VARIANT_TAIL + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
 union pending_pointer {
     unsigned long address;
@@ -567,7 +567,7 @@ int apply_entity_pending_command(pending_entity far *entity)
         refresh_actor_view_edges(pending_hero);
         play_sound_effect(QMAJIK_SOUND_SWEEP_DOUBLE);
         write_message_line(*(char far * far *)(pending_definitions +
-            (unsigned)(QMAJIK_WORD_AT(subject.pointer,
+            (unsigned int)(QMAJIK_WORD_AT(subject.pointer,
                                ITEM_ACTION_RECORD_KIND_OFFSET) &
                        QMAJIK_MASTER_VARIANT_INDEX_MASK) *
                 QMAJIK_ITEM_VARIANT_BYTES + ITEM_ACTION_VARIANT_NAME_OFFSET));

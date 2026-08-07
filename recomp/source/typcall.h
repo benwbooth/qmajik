@@ -23,7 +23,8 @@ int apply_actor_linked_effects();
 int apply_actor_resource_drain();
 int apply_age_displacement();
 int apply_blessing();
-int apply_bounded_area();
+int apply_bounded_area(qmajik_effect_record far *action, int radius,
+                       int center_row, int center_column);
 int apply_cell_silence();
 int apply_conditional_damage();
 int apply_current_action_pair(void far *unused_target, qmajik_item far *item);
@@ -110,7 +111,8 @@ int draw_game_text(int color, char far *text);
 int draw_game_text_at(int color, int x, int y, char far *text);
 void draw_six_line_panel();
 int effective_seeing();
-int execute_cell_position_callbacks();
+int execute_cell_position_callbacks(int row, int column,
+                                    qmajik_pool_record far *action);
 int execute_item_callbacks();
 int execute_position_callbacks();
 int execute_selected_action();
@@ -146,7 +148,7 @@ int phase_actor_away();
 int play_alternating_tones();
 int play_sound_effect();
 int play_tone_sweep();
-unsigned pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
 int poison_item();
 int position_in_bounds();
 int position_is_in_view();
@@ -186,7 +188,7 @@ int roll_dice_total();
 int run_to_hit_handlers(void far *record, qmajik_item far *owner, int base_to_hit);
 void far *select_menu_list_record(char far *prompt, int open_full_page_immediately);
 int select_mode_six_and_show_text();
-int select_terrain_direction();
+int select_terrain_direction(qmajik_actor far *actor, int direction);
 int set_record_state();
 int shopkeeper_track_customer();
 int show_closed_door_message();
@@ -211,7 +213,11 @@ int teleport_group_action();
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int throw_actor_item();
 int total_actor_effect();
-int trace_grid_effect();
+int trace_grid_effect(qmajik_pool_record far *source,
+                      int far *row, int far *column,
+                      int target_row, int target_column,
+                      int remaining_range, int glyph,
+                      int ignore_terrain);
 int transfer_selected_item();
 int trigger_cell_transition(long unused_transition_mode, int row, int column);
 int unlink_and_recycle_record(qmajik_pool_record far *record);
@@ -222,7 +228,8 @@ int update_actor_jump();
 int update_actor_revival();
 int update_actor_smoke_damage();
 int update_actor_wandering();
-int update_cell_record_amount();
+int update_cell_record_amount(int row, int column, int kind,
+                              unsigned int amount, unsigned int polarity);
 int update_decaying_record();
 int update_deity_prayer();
 int update_focused_actor();
@@ -231,7 +238,10 @@ int update_paralyzed_actor();
 int update_timed_effect();
 int visible_actor_reaction();
 int wake_on_noise();
-int walk_visible_coordinate_line();
+int walk_visible_coordinate_line(int far *row, int far *column,
+                                 int target_row, int target_column,
+                                 int budget, int glyph,
+                                 int ignore_blocking_terrain);
 int warn_about_fog();
 int write_message_line(char far *text);
 int __abs__(int operand);

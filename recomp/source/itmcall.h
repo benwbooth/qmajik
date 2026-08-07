@@ -41,7 +41,8 @@ int clamp_map_row QMAJIK_CALL_PARAMS((int map_row));
 int clamp_panel_column QMAJIK_CALL_PARAMS((int panel_column));
 int clamp_panel_row QMAJIK_CALL_PARAMS((int panel_row));
 int clear_bytes();
-int clear_map_hazard();
+int clear_map_hazard(int record_offset, int record_segment,
+                     int row, int column);
 int clear_message_area();
 int clear_other_flags(qmajik_actor far *record, unsigned char mask);
 int clear_screen_entries();
@@ -51,7 +52,8 @@ int craft_item_attachment();
 int create_actor_attachment QMAJIK_CALL_PARAMS((qmajik_actor far *actor, int kind));
 qmajik_actor far *create_creature(int kind_index, int variant, int form, int level);
 int create_event_record(int repeat_period, void far *first_argument, void far *second_argument, void far *third_argument, int delay, int callback, int integer_argument);
-int create_item_in_empty_cell();
+int create_item_in_empty_cell(qmajik_pool_record far *source,
+                              int row, int column);
 int create_record_effect();
 int decay_record(qmajik_pool_record far *owner, qmajik_pool_record far *record);
 char far * describe_related_owner();
@@ -83,7 +85,7 @@ qmajik_item far * manufacture_item();
 unsigned int map_cell_glyph();
 int mark_square(int row, int column, int ignored_level);
 int mark_terrain_grid();
-int mark_wall_cell();
+int mark_wall_cell(void far *record, int row, int column);
 int move_actor_along_line();
 int object_attempt_step();
 void out_of_memory_exit QMAJIK_CALL_PARAMS((void));
@@ -93,7 +95,7 @@ int place_on_map();
 int play_alternating_tones();
 int play_sound_effect();
 int play_tone_sweep();
-unsigned pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
 int position_in_bounds();
 int position_is_in_view();
 qmajik_effect_record far * prepend_effect_record();
@@ -111,7 +113,8 @@ int resolve_actor_cast();
 int resolve_actor_collision();
 int resolve_item_impact();
 int resolve_strike_damage();
-int reveal_hidden_hazard();
+int reveal_hidden_hazard(int record_offset, int record_segment,
+                         int row, int column);
 int roll_dice_total();
 int run_tag_items();
 int run_to_hit_handlers(void far *record, qmajik_item far *owner, int base_to_hit);
@@ -119,11 +122,12 @@ int scan_actor_cell_objects QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 qmajik_pool_record far *select_ability_from_menu( char far *prompt, int show_details);
 void far *select_menu_list_record(char far *prompt, int open_full_page_immediately);
 int select_mode_six_and_show_text();
-int set_record_state();
+int set_record_state(qmajik_actor far *record, int mode);
 int show_if_selected_record();
 int spawn_random_single_record();
 int spawn_timed_context_effect(qmajik_actor far *unused_actor, qmajik_item far *unused_item);
-int split_source_records();
+int split_source_records(qmajik_pool_record far *source,
+                         int row, int column);
 #include "legstr.h"
 #include "leglen.h"
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
@@ -134,9 +138,10 @@ int try_actor_direction_fallbacks(qmajik_actor far *actor, int volatile directio
 int unlink_and_recycle_record(qmajik_pool_record far *record);
 int unlink_inventory_node();
 int update_active_record_value(qmajik_actor far *actor, void far *unused_context);
-int update_timed_effect();
+int update_timed_effect(qmajik_actor far *actor,
+                        qmajik_pool_record far *effect, int amount);
 int visible_actor_reaction();
-int walk_mutating_effects();
+int walk_mutating_effects(qmajik_item far *owner, qmajik_effect_tag tag);
 int warn_about_fog();
 int write_message_line(char far *text);
 int __abs__(int operand);

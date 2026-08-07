@@ -13,7 +13,7 @@ int apply_all_related_records QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
 int apply_random_focus_action();
 int apply_source_focus_action();
 int clear_node_marks QMAJIK_CALL_PARAMS((qmajik_actor far *record));
-int collect_filter_nodes QMAJIK_CALL_PARAMS((qmajik_effect_owner far *record, unsigned mask));
+int collect_filter_nodes QMAJIK_CALL_PARAMS((qmajik_effect_owner far *record, unsigned int mask));
 int count_level_ids QMAJIK_CALL_PARAMS((struct id_container far *container, int level));
 int count_rank_groups_within QMAJIK_CALL_PARAMS((struct grouped_sequence_record far *record, int maximum_level));
 int count_templates_within_level QMAJIK_CALL_PARAMS((int group, int level));

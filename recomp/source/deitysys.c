@@ -329,8 +329,8 @@ int deity_favor_tick(void)
             record = make_record(
                 DEITY_BLESSING_KIND, 0, QMAJIK_BYTE_AT(hero, DEITY_ACTOR_LEVEL_OFFSET), 0, 0);
             *((unsigned char far *)screen_cells +
-              (unsigned)QMAJIK_BYTE_AT(hero, DEITY_ACTOR_ROW_OFFSET) * QMAJIK_TERRAIN_ROW_BYTES +
-              (unsigned)QMAJIK_BYTE_AT(hero, DEITY_ACTOR_COLUMN_OFFSET) * QMAJIK_TERRAIN_CELL_BYTES + QMAJIK_TERRAIN_CHANGED) |= QMAJIK_TERRAIN_SEEN;
+              (unsigned int)QMAJIK_BYTE_AT(hero, DEITY_ACTOR_ROW_OFFSET) * QMAJIK_TERRAIN_ROW_BYTES +
+              (unsigned int)QMAJIK_BYTE_AT(hero, DEITY_ACTOR_COLUMN_OFFSET) * QMAJIK_TERRAIN_CELL_BYTES + QMAJIK_TERRAIN_CHANGED) |= QMAJIK_TERRAIN_SEEN;
             execute_cell_position_callbacks(QMAJIK_BYTE_AT(hero, DEITY_ACTOR_ROW_OFFSET),
                                             QMAJIK_BYTE_AT(hero, DEITY_ACTOR_COLUMN_OFFSET),
                                             record);

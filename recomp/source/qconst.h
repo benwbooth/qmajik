@@ -283,6 +283,14 @@ enum qmajik_factory_table_offset {
     QMAJIK_DUNGEON_LEVEL_OFFSET = 288
 };
 
+/* Typed address of the data that immediately follows the master variant
+   table.  The storage owner emits this marker between the table and tail. */
+#define QMAJIK_MASTER_VARIANT_TAIL \
+    ((unsigned char near *)&master_variant_table_end)
+#define QMAJIK_MASTER_VARIANT_BASE \
+    (QMAJIK_MASTER_VARIANT_TAIL - \
+     QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET)
+
 /* Item stocking rules (catalog section 18). */
 enum qmajik_item_stocking_rule {
     QMAJIK_STOCK_FIRST_DEPTH_BAND = 5,

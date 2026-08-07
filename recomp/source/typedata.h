@@ -19,4 +19,10 @@ extern master_variant_catalog_entry near
     master_variant_table[QMAJIK_MASTER_VARIANT_COUNT];
 extern unsigned char near master_variant_table_end;
 
+/* Stable bases for the catalog and the data that follows it.  These do not
+   depend on the compiler emitting a separate end-marker symbol adjacent to
+   the table. */
+#define QMAJIK_MASTER_VARIANT_BYTES \
+    ((unsigned char near *)master_variant_table)
+
 #endif

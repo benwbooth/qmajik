@@ -40,7 +40,7 @@ int pick_map_target();
 int play_sound_effect();
 int random_below();
 int read_and_echo_key QMAJIK_CALL_PARAMS((void));
-unsigned read_key_code();
+unsigned int read_key_code();
 char far *read_text_input QMAJIK_CALL_PARAMS((char far *text));
 int redraw_map_viewport();
 int refresh_creature_panel();

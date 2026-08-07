@@ -58,8 +58,8 @@ typedef struct qmajik_effect_record {
     int magnitude;
 } qmajik_effect_record;
 
-/* Some recovered operations deliberately treat the signed magnitude word as
-   an unsigned accumulator or packed coordinate.  Keep one physical record
+/* Some recovered operations deliberately treat the signed int magnitude word as
+   an unsigned int accumulator or packed coordinate.  Keep one physical record
    definition and expose that alternate C89 lvalue view explicitly. */
 #define QMAJIK_EFFECT_UNSIGNED_MAGNITUDE(record) \
     (*(unsigned int far *)&(record)->magnitude)

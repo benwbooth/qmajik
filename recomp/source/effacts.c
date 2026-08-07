@@ -331,8 +331,8 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
     positioned_record far *from, positioned_record far *to)
 {
     QMAJIK_RETURN_RECORD_DELTA(direction_from_delta(
-        (unsigned)to->row - (unsigned)from->row,
-        (unsigned)to->column - (unsigned)from->column));
+        (unsigned int)to->row - (unsigned int)from->row,
+        (unsigned int)to->column - (unsigned int)from->column));
 }
 #endif
 
@@ -848,10 +848,10 @@ int npc_seek_wander_tick(qmajik_actor far *actor,
     if (find_record_by_kind(actor->effects, QMAJIK_EFFECT_CONFUSION) != 0)
         return choose_random_action(actor, record);
 
-    if ((int)(((unsigned)actor->row - actor->leader->row) *
-                  ((unsigned)actor->row - actor->leader->row) +
-              ((unsigned)actor->column - actor->leader->column) *
-                  ((unsigned)actor->column - actor->leader->column)) >
+    if ((int)(((unsigned int)actor->row - actor->leader->row) *
+                  ((unsigned int)actor->row - actor->leader->row) +
+              ((unsigned int)actor->column - actor->leader->column) *
+                  ((unsigned int)actor->column - actor->leader->column)) >
         ACTOR_SEEK_MAXIMUM_DISTANCE_SQUARED) {
         npc_seek_or_despawn(actor, record);
         actor->stored_moves++;
@@ -1532,7 +1532,7 @@ static char teleport_message[] = "you teleport";
 /* Teleport a creature to an open square beside the acting creature:
    erase and repaint its old square (with a message when the mover is
    the hero), reattach it at the found position, and rescroll the view
-   when the hero moved out of it. The guard takes signed differences --
+   when the hero moved out of it. The guard takes signed int differences --
    the mover must sit at least two rows and two columns before the
    caster's square, exactly as compiled. */
 int teleport_actor(qmajik_actor far *actor)
@@ -1708,7 +1708,7 @@ enum level_drain_rule {
 };
 
 /* The drain path used a signed long literal; the advancement path uses the
-   unsigned form, and Turbo C generates them differently. */
+   unsigned int form, and Turbo C generates them differently. */
 #define LEVEL_DRAIN_REQUIREMENT_INCREMENT 262144L
 
 /* Contextual name for the canonical draining effect. */
@@ -2568,7 +2568,7 @@ enum special_object_effect_index {
     SPECIAL_OBJECT_FINAL_EFFECT_INDEX = 65
 };
 
-/* These encoded kinds are unsigned 16-bit values whose high bit selects
+/* These encoded kinds are unsigned int 16-bit values whose high bit selects
    the master-variant table.  Turbo C does not fold the equivalent enum-plus-
    mask expression without changing this function's instruction sequence. */
 #define SPECIAL_OBJECT_FIXED_EFFECT_KIND 32924U

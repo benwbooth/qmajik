@@ -174,8 +174,8 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
     positioned_record far *from, positioned_record far *to)
 {
     QMAJIK_RETURN_RECORD_DELTA(direction_from_delta(
-        (unsigned)to->row - (unsigned)from->row,
-        (unsigned)to->column - (unsigned)from->column));
+        (unsigned int)to->row - (unsigned int)from->row,
+        (unsigned int)to->column - (unsigned int)from->column));
 }
 #endif
 
@@ -595,9 +595,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)
@@ -1289,7 +1289,7 @@ extern unsigned char master_variant_table_end;
    4257 bytes past its base). */
 #define spell_definitions \
     ((qmajik_action_definition far *) \
-         (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 #define shared_spell_state shared_game_state
 
 
@@ -1931,9 +1931,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)
@@ -2002,7 +2002,7 @@ enum generated_field_rule {
     GENERATED_FIELD_EXTINGUISH_SCALE = 3
 };
 
-/* Preserve unsigned list-table indexes while sharing the canonical grid. */
+/* Preserve unsigned int list-table indexes while sharing the canonical grid. */
 #define field_cells ((qmajik_index_row far *)shared_game_state.grid)
 extern unsigned char floor_list_table;
 /* The owner/floor list table at 0x40aca and the creature list table at
@@ -2089,7 +2089,7 @@ enum grid_topology_rule {
 };
 
 extern unsigned char floor_list_table;
-/* The topology code treats the canonical grid's list indexes as unsigned. */
+/* The topology code treats the canonical grid's list indexes as unsigned int. */
 #define grid_cells ((qmajik_index_row far *)shared_game_state.grid)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_TYPE_SYSTEM
@@ -2216,7 +2216,7 @@ extern unsigned char master_variant_table_end;
    4257 bytes past its base). */
 #define effect_variants \
     ((qmajik_action_definition far *) \
-         (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 
 
 /* Detection sweep visitor: the wary and timid master effects accept
@@ -2426,7 +2426,7 @@ extern unsigned char master_variant_table_end;
    4257 bytes past its base). */
 #define light_definitions \
     ((qmajik_action_definition far *) \
-         (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 #define shared_light_state shared_game_state
 
 
@@ -2816,7 +2816,7 @@ extern unsigned char master_variant_table_end;
    4257 bytes past its base). */
 #define protection_definitions \
     ((qmajik_action_definition far *) \
-         (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 #define shared_protection_state shared_game_state
 
 
@@ -2944,8 +2944,8 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
     positioned_record far *from, positioned_record far *to)
 {
     QMAJIK_RETURN_RECORD_DELTA(direction_from_delta(
-        (unsigned)to->row - (unsigned)from->row,
-        (unsigned)to->column - (unsigned)from->column));
+        (unsigned int)to->row - (unsigned int)from->row,
+        (unsigned int)to->column - (unsigned int)from->column));
 }
 #endif
 
@@ -3223,7 +3223,7 @@ extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define item_definitions \
-    ((struct item_definition far *)(&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+    ((struct item_definition far *)QMAJIK_MASTER_VARIANT_BASE)
 
 
 /* Attach the two-record item poison effect.  The first record runs during item
@@ -3738,8 +3738,8 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
     positioned_record far *from, positioned_record far *to)
 {
     QMAJIK_RETURN_RECORD_DELTA(direction_from_delta(
-        (unsigned)to->row - (unsigned)from->row,
-        (unsigned)to->column - (unsigned)from->column));
+        (unsigned int)to->row - (unsigned int)from->row,
+        (unsigned int)to->column - (unsigned int)from->column));
 }
 #endif
 

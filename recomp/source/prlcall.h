@@ -32,7 +32,7 @@ int play_sound_effect();
 int prepend_node();
 int random_below();
 char far *read_text_input QMAJIK_CALL_PARAMS((char far *text));
-int replant_party();
+int replant_party(int row, int column);
 int report_cell_group_failure(char far *message);
 int resolve_actor_attack();
 int roll_dice_total();

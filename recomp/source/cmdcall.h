@@ -51,7 +51,7 @@ int free_event QMAJIK_CALL_PARAMS((qmajik_event_record far *record));
 int free_record_chain();
 int insert_inventory_chain();
 int insert_node_after();
-int intercept_damage_with_shield();
+int intercept_damage_with_shield(qmajik_actor far *actor, int amount);
 int jump_actor QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int kick_direction QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 qmajik_item far * list_pack_spellbooks();
@@ -75,7 +75,7 @@ qmajik_effect_record far *prepend_contents_record QMAJIK_CALL_PARAMS((qmajik_eff
 qmajik_effect_record far * prepend_effect_record();
 int random_below();
 int read_and_echo_key QMAJIK_CALL_PARAMS((void));
-unsigned read_key_code();
+unsigned int read_key_code();
 char far *read_text_input QMAJIK_CALL_PARAMS((char far *text));
 int refresh_actor_view_edges();
 int refresh_creature_panel();

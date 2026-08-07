@@ -89,7 +89,7 @@ typedef unsigned long qmajik_experience_requirement;
 typedef int qmajik_related_effect_kind;
 
 /* The sweep list mixes ordinary effect kinds with master-variant kinds.  The
-   latter are stored as signed words because their high master-variant bit is
+   latter are stored as signed int words because their high master-variant bit is
    set; the short names preserve the low master-table index for readers. */
 enum qmajik_related_effect_kind_value {
     REL_MASTER_144 = -32624,

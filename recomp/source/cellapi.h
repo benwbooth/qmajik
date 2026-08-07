@@ -39,6 +39,6 @@ int roll_dice_total();
 int set_square_kind(int row, int column, int state, int unused_level);
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int unlink_cell_link();
-unsigned pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
 
 #endif

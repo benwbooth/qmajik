@@ -12,10 +12,14 @@
 /* Clang receives full parameter checking.  Turbo C retains an
    unspecified parameter list where a prototype could change the
    recovered default-promotion and far-pointer calling sequence. */
-#ifdef __clang__
+#if defined(QMAJIK_MODERN) || defined(__clang__)
 #define QMAJIK_CALL_PARAMS(parameters) parameters
 #define QMAJIK_RECORD_DELTA_RETURN int
+#ifdef QMAJIK_MODERN
+#define QMAJIK_MAIN_RETURN qmajik_host_int
+#else
 #define QMAJIK_MAIN_RETURN int
+#endif
 #define QMAJIK_RETURN_ATTACHED_EFFECT(effect) return (effect)
 #define QMAJIK_RETURN_RECORD_DELTA(expression) return (expression)
 #else

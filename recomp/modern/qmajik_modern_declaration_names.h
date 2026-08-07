@@ -1,0 +1,69 @@
+/*
+ * Runtime declarations in the recovered per-unit call headers describe the
+ * Turbo libraries.  Give those declarations private names while parsing the
+ * headers; qmajik_modern_aliases.h maps actual calls to the typed SDL adapter
+ * after parsing is complete.
+ */
+#define fopen qmajik_legacy_declaration_fopen
+#define _fgetc qmajik_legacy_declaration_fgetc
+#define fgetc qmajik_legacy_declaration_fgetc
+#define fclose qmajik_legacy_declaration_fclose
+#define initgraph qmajik_legacy_declaration_initgraph
+#define closegraph qmajik_legacy_declaration_closegraph
+#define restorecrtmode qmajik_legacy_declaration_restorecrtmode
+#define graphresult qmajik_legacy_declaration_graphresult
+#define grapherrormsg qmajik_legacy_declaration_grapherrormsg
+#define getdrivername qmajik_legacy_declaration_getdrivername
+#define getgraphmode qmajik_legacy_declaration_getgraphmode
+#define setgraphmode qmajik_legacy_declaration_setgraphmode
+#define cleardevice qmajik_legacy_declaration_cleardevice
+#define setcolor qmajik_legacy_declaration_setcolor
+#define setbkcolor qmajik_legacy_declaration_setbkcolor
+#define setfillstyle qmajik_legacy_declaration_setfillstyle
+#define setlinestyle qmajik_legacy_declaration_setlinestyle
+#define setwritemode qmajik_legacy_declaration_setwritemode
+#define settextjustify qmajik_legacy_declaration_settextjustify
+#define settextstyle qmajik_legacy_declaration_settextstyle
+#define setusercharsize qmajik_legacy_declaration_setusercharsize
+#define getviewsettings qmajik_legacy_declaration_getviewsettings
+#define getx qmajik_legacy_declaration_getx
+#define gety qmajik_legacy_declaration_gety
+#define gotoxy qmajik_legacy_declaration_gotoxy
+#define moveto qmajik_legacy_declaration_moveto
+#define textheight qmajik_legacy_declaration_textheight
+#define textwidth qmajik_legacy_declaration_textwidth
+#define outtext qmajik_legacy_declaration_outtext
+#define outtextxy qmajik_legacy_declaration_outtextxy
+#define putpixel qmajik_legacy_declaration_putpixel
+#define rectangle qmajik_legacy_declaration_rectangle
+#define line qmajik_legacy_declaration_line
+#define circle qmajik_legacy_declaration_circle
+#define imagesize qmajik_legacy_declaration_imagesize
+#define getimage qmajik_legacy_declaration_getimage
+#define putimage qmajik_legacy_declaration_putimage
+#define bioskey qmajik_legacy_declaration_bioskey
+#define getch qmajik_legacy_declaration_getch
+#define kbhit qmajik_legacy_declaration_kbhit
+#define delay qmajik_legacy_declaration_delay
+#define sound qmajik_legacy_declaration_sound
+#define nosound qmajik_legacy_declaration_nosound
+#define clock qmajik_legacy_declaration_clock
+#define time qmajik_legacy_declaration_time
+#define __abs__ qmajik_legacy_declaration_abs
+#define itoa qmajik_legacy_declaration_itoa
+#define open qmajik_legacy_declaration_open
+#define read qmajik_legacy_declaration_read
+#define close qmajik_legacy_declaration_close
+#define filelength qmajik_legacy_declaration_filelength
+#define farmalloc qmajik_legacy_declaration_farmalloc
+#define farfree qmajik_legacy_declaration_farfree
+#define strlen qmajik_legacy_declaration_strlen
+#define strcpy qmajik_legacy_declaration_strcpy
+#define strcat qmajik_legacy_declaration_strcat
+#define abs qmajik_legacy_declaration_libc_abs
+#define atol qmajik_legacy_declaration_atol
+#define exit qmajik_legacy_declaration_exit
+#define malloc qmajik_legacy_declaration_malloc
+#define printf qmajik_legacy_declaration_printf
+#define sprintf qmajik_legacy_declaration_sprintf
+#define rand qmajik_legacy_declaration_rand

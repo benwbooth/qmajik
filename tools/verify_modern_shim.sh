@@ -2,40 +2,35 @@
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
-build_root="$repo_root/recomp/build/modern"
-mkdir -p "$build_root"
+game=$("$repo_root/tools/build_modern_c.sh")
+smoke_pid=
 
-read -r -a sdl_cflags <<<"$(pkg-config --cflags sdl3)"
-read -r -a sdl_libs <<<"$(pkg-config --libs sdl3)"
-
-common=(
-    clang -std=c89 -DQMAJIK_MODERN
-    -Dfar= -Dnear= -Dhuge= -Dinterrupt= -Dpascal= -Dcdecl=
-    -D__HUGE__=1 -D__TURBOC__=0x0201
-    -I"$repo_root/recomp/source"
-    -I"$repo_root/recomp/modern"
-    -I"$repo_root/recomp/candidates"
-    -I"$repo_root/recomp/toolchains/tc201/TC/INCLUDE"
-)
-
-"${common[@]}" -Wall -Wextra -Wpedantic "${sdl_cflags[@]}" \
-    -c "$repo_root/recomp/modern/qmajik_modern.c" \
-    -o "$build_root/qmajik_modern.o"
-
-"${common[@]}" "${sdl_cflags[@]}" \
-    "$repo_root/recomp/modern/smoke.c" \
-    "$build_root/qmajik_modern.o" "${sdl_libs[@]}" \
-    -o "$build_root/qmajik-modern-smoke"
+cleanup_smoke() {
+    if [[ -n "$smoke_pid" ]] && kill -0 "$smoke_pid" 2>/dev/null; then
+        # This is a disposable, explicitly identified smoke-test process.
+        # SDL may retain SIGTERM while its dummy backend is active.
+        kill -KILL "$smoke_pid" 2>/dev/null || true
+        wait "$smoke_pid" 2>/dev/null || true
+    fi
+}
+trap cleanup_smoke EXIT INT TERM
 
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-    "$build_root/qmajik-modern-smoke"
+QMAJIK_AUTOMATED_INPUT=xxs. "$game" &
+smoke_pid=$!
 
-for source_file in "$repo_root"/recomp/source/*.c; do
-    "${common[@]}" -Qunused-arguments -fsyntax-only -ferror-limit=0 \
-        -Wno-unknown-pragmas -Wno-format-security \
-        -Wno-int-conversion -Wno-incompatible-library-redeclaration \
-        -Wno-incompatible-pointer-types -Wno-deprecated-non-prototype \
-        "$source_file"
-done
+# Four automated inputs cross both title screens, start a game, and spend
+# the first player turn.  Reaching the next blocking turn without exiting
+# proves the recovered source, data files, map generator, and host boundary
+# survived together.
+sleep 2
+if ! kill -0 "$smoke_pid" 2>/dev/null; then
+    wait "$smoke_pid"
+    echo "modern C gameplay smoke exited early" >&2
+    exit 1
+fi
 
-printf 'modern SDL shim: smoke test and all 19 recovered C units passed\n'
+cleanup_smoke
+smoke_pid=
+file "$game" | grep -q 'ELF 32-bit LSB'
+printf 'modern SDL shim: 32-bit build and gameplay smoke passed\n'

@@ -28,7 +28,7 @@ int pray_or_sacrifice QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 qmajik_effect_record far * prepend_effect_record();
 int put_matching_actors_to_sleep QMAJIK_CALL_PARAMS((void));
 int random_below();
-unsigned read_key_code();
+unsigned int read_key_code();
 int refresh_creature_panel();
 void far * remove_actor_record();
 int resolve_strike_damage();

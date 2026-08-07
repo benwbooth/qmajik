@@ -642,8 +642,7 @@ extern char far shared_message_buffer[];
 /* The master variant table, anchored on the public behind it. */
 #define selection_definitions \
     ((qmajik_action_definition far *) \
-         (&master_variant_table_end - \
-          QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 #define SELECTION_DEFINITION_DETAIL(definition) \
     ((definition)->definition_parameters[QMAJIK_ACTION_DETAIL_PARAMETER_INDEX])
 /* Display-block words (catalog 12): step across, text colour, step
@@ -1122,10 +1121,10 @@ int npc_seek_wander_tick(qmajik_actor far *actor,
     if (find_record_by_kind(actor->effects, QMAJIK_EFFECT_CONFUSION) != 0)
         return choose_random_action(actor, record);
 
-    if ((int)(((unsigned)actor->row - actor->leader->row) *
-                  ((unsigned)actor->row - actor->leader->row) +
-              ((unsigned)actor->column - actor->leader->column) *
-                  ((unsigned)actor->column - actor->leader->column)) >
+    if ((int)(((unsigned int)actor->row - actor->leader->row) *
+                  ((unsigned int)actor->row - actor->leader->row) +
+              ((unsigned int)actor->column - actor->leader->column) *
+                  ((unsigned int)actor->column - actor->leader->column)) >
         ACTOR_SEEK_MAXIMUM_DISTANCE_SQUARED) {
         npc_seek_or_despawn(actor, record);
         actor->stored_moves++;
@@ -1275,7 +1274,7 @@ int move_actor_direction(qmajik_actor far *actor, int direction)
    aims at the quarry's square; anything else aims at its own. Answers
    what pick_map_target answers, 1 for a quarry, 0 for the fallback. */
 int resolve_record_position(qmajik_actor far *record,
-                            unsigned far *row, unsigned far *column)
+                            unsigned int far *row, unsigned int far *column)
 {
     if (active_record == record ||
         (record->leader != 0 &&
@@ -1451,8 +1450,8 @@ extern unsigned char item_definition_data;
    pack items buried in a pile stay hidden. */
 void far *notify_matching_items(owner, category_mask, flag_mask)
 qmajik_actor far *owner;
-register unsigned category_mask;
-register unsigned flag_mask;
+register unsigned int category_mask;
+register unsigned int flag_mask;
 {
     qmajik_item_variant far *descriptor;
     qmajik_item_kind far *kind_entry;

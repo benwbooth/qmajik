@@ -21,12 +21,10 @@
 
 #define item_generation_definitions \
     ((qmajik_generation_definition far *) \
-        (&master_variant_table_end - \
-         QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+        QMAJIK_MASTER_VARIANT_BASE)
 #define spell_action_definitions \
     ((qmajik_action_definition far *) \
-        (&master_variant_table_end - \
-         QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+        QMAJIK_MASTER_VARIANT_BASE)
 
 #define item_factory_level \
     (*(int far *) \

@@ -12,15 +12,17 @@ qmajik_actor far *allocate_creature_record QMAJIK_CALL_PARAMS((void));
 void far * far * allocate_equipment_slots();
 qmajik_effect_record far * allocate_pool_record();
 int apply_all_related_records QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
-int apply_random_focus_action();
-int apply_source_focus_action();
+int apply_random_focus_action(int dispatch_context, int dispatch_code,
+                              void far *context);
+int apply_source_focus_action(qmajik_effect_record far *source,
+                              int dispatch_context, int dispatch_code);
 QMAJIK_ATTACH_EFFECT_RETURN attach_item_effect();
 int can_see_coordinate();
 int cell_accepts_object();
 void far *choose_related_record QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
 int clear_bytes();
 int clear_node_marks QMAJIK_CALL_PARAMS((qmajik_actor far *record));
-int collect_filter_nodes QMAJIK_CALL_PARAMS((qmajik_effect_owner far *record, unsigned mask));
+int collect_filter_nodes QMAJIK_CALL_PARAMS((qmajik_effect_owner far *record, unsigned int mask));
 int count_level_ids QMAJIK_CALL_PARAMS((struct id_container far *container, int level));
 int count_rank_groups_within QMAJIK_CALL_PARAMS((struct grouped_sequence_record far *record, int maximum_level));
 int count_templates_within_level QMAJIK_CALL_PARAMS((int group, int level));
@@ -42,7 +44,7 @@ qmajik_item far *find_random_nearby_object QMAJIK_CALL_PARAMS((int far *center_r
 void far *find_record_by_kind(qmajik_effect_record far *record, int kind);
 qmajik_actor far * find_visible_actor();
 char far *format_corpse_name(qmajik_item far *unused_item, qmajik_pool_record far *record);
-int initialize_creature_extras();
+int initialize_creature_extras(qmajik_actor far *creature, int level);
 int insert_inventory_chain();
 int intelligence_shortfall_band QMAJIK_CALL_PARAMS((qmajik_actor far *creature));
 qmajik_item far * manufacture_item();
@@ -60,9 +62,9 @@ qmajik_effect_record far * prepend_effect_record();
 int random_below();
 int randomize_text QMAJIK_CALL_PARAMS((char far *text));
 int rank_group_offset QMAJIK_CALL_PARAMS((struct grouped_sequence_record far *record, int wanted_group));
-unsigned read_key_code();
+unsigned int read_key_code();
 int refresh_creature_panel();
-int release_name_slots();
+int release_name_slots(qmajik_actor far *actor);
 int remove_creature_at();
 int remove_parley_actor QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int roll_dice_total();
@@ -71,7 +73,8 @@ int spawn_timed_context_effect(qmajik_actor far *unused_actor, qmajik_item far *
 #include "legstr.h"
 int update_actor_awareness QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int update_actor_rest();
-int update_focused_actor();
+int update_focused_actor(qmajik_effect_record far *record,
+                         int dispatch_context, int dispatch_code);
 int value_band QMAJIK_CALL_PARAMS((qmajik_actor far *record));
 int write_message_line(char far *text);
 int abs();

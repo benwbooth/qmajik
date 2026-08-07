@@ -134,7 +134,7 @@ static char restored_character[] = "~";
    off its quality, and when the square is on view with the hero holding
    line of sight, the square's glyph is flashed (wipe image, true glyph,
    spin, wipe image, tilde).  At quality zero the thing is destroyed
-   (record destruction in this unit); quality's unsigned byte wraps past
+   (record destruction in this unit); quality's unsigned int byte wraps past
    zero rather than going negative (as recovered).  Answers 0 only while
    the thing still stands. */
 int apply_visible_impact(impact_source far *source,
@@ -218,7 +218,7 @@ enum qmajik_effect_halving_rule {
 /* Halve an effect on an item-family bearer; spent (half <= 2) it is
    detached and freed.  Otherwise the bearer's quality sometimes absorbs
    the half -- the follow-up (record destruction in this unit) would then
-   finish a ruined bearer, though quality's unsigned type keeps that guard
+   finish a ruined bearer, though quality's unsigned int type keeps that guard
    from ever firing (as recovered).  Answers 1 when either record is gone. */
 int halve_target_record(qmajik_item far *source,
                         qmajik_effect_record far *target)
@@ -747,7 +747,7 @@ int apply_range_gated_effect(qmajik_item far *target_item,
         record->magnitude <= RANGE_EFFECT_ENCHANTMENT_MAXIMUM) {
         resisted = effect_is_resisted(target_item, source);
         if (resisted != 1) {
-            /* The signed value preserves the word representation of
+            /* The signed int value preserves the word representation of
                QMAJIK_MASTER_VARIANT_MARK | master-effect index 18. */
             record = attach_item_effect(target_item,
                                          RANGE_EFFECT_MASTER_KIND_SIGNED, 0,
@@ -829,8 +829,8 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
     positioned_record far *from, positioned_record far *to)
 {
     QMAJIK_RETURN_RECORD_DELTA(direction_from_delta(
-        (unsigned)to->row - (unsigned)from->row,
-        (unsigned)to->column - (unsigned)from->column));
+        (unsigned int)to->row - (unsigned int)from->row,
+        (unsigned int)to->column - (unsigned int)from->column));
 }
 #endif
 
@@ -1466,13 +1466,13 @@ extern unsigned char master_variant_table_end;
 /* Where the current area effect was centred (master_variant_table_end+2368/2370,
    flat 0x4E431/0x4E433); things are flung directly away from it. */
 #define blast_origin_row \
-    (*(int far *)(&master_variant_table_end + 2368U))
+    (*(int far *)(QMAJIK_MASTER_VARIANT_TAIL + 2368U))
 #define blast_origin_column \
-    (*(int far *)(&master_variant_table_end + 2370U))
+    (*(int far *)(QMAJIK_MASTER_VARIANT_TAIL + 2370U))
 
 /* A blast reaches a lying item: its quality takes the force as durability
    damage (collision_underflow -- record destruction in this unit -- would
-   finish it, though the unsigned byte keeps that guard from firing), then
+   finish it, though the unsigned int byte keeps that guard from firing), then
    the item is flung away from the blast origin with momentum force*10/grade
    as a flight effect with a destination child, and
    projectile_fly_to_target runs the flight.  Answers 1 when nothing flew. */
@@ -1683,7 +1683,7 @@ extern unsigned char master_variant_table_end;
    right past its 129 33-byte entries, 4257 bytes in. */
 #define field_definitions \
     ((qmajik_action_definition far *) \
-         (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 
 /* Raise a field_record on an in-bounds square whose terrain is not kind 3 or 8:
    the field_record record takes its kind and strength from the master-variant
@@ -1756,12 +1756,11 @@ extern unsigned char master_variant_table_end;
    right past its 129 33-byte entries, 4257 bytes in. */
 #define map_field_definitions \
     ((qmajik_action_definition far *) \
-         (&master_variant_table_end - \
-          QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 /* A DGROUP word at master_variant_table_end+30899 (flat 0x553A4): the strength the
    caller parks there for the field_record record; no writer in this unit. */
 #define map_field_strength \
-    (*(int far *)(&master_variant_table_end + \
+    (*(int far *)(QMAJIK_MASTER_VARIANT_TAIL + \
                   QMAJIK_FIELD_STRENGTH_STATE_OFFSET))
 
 /* Raise a kind-0x429 field_record (tag 0x45e, handler 0x11) on an in-bounds
@@ -1872,7 +1871,7 @@ extern unsigned char master_variant_table_end;
 /* The handler table at flat 0x4E121 (master_variant_table_end sits at 0x4DAF1, the
    end of the 33-byte-stride master variant table), four bytes a slot. */
 #define effect_handlers \
-    ((effect_handler far *)(&master_variant_table_end + \
+    ((effect_handler far *)(QMAJIK_MASTER_VARIANT_TAIL + \
                             QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
 /* Total the effects of one tag on top of a starting value, over the
@@ -2681,9 +2680,9 @@ extern char spellcast_interrupted[];
 /* Where the current area effect was centred (master_variant_table_end+2368/2370,
    flat 0x4E431/0x4E433); victims are flung directly away from it. */
 #define blast_origin_row \
-    (*(int far *)(&master_variant_table_end + 2368U))
+    (*(int far *)(QMAJIK_MASTER_VARIANT_TAIL + 2368U))
 #define blast_origin_column \
-    (*(int far *)(&master_variant_table_end + 2370U))
+    (*(int far *)(QMAJIK_MASTER_VARIANT_TAIL + 2370U))
 
 static char focus_age_damage_message[] = "you are seized tightly!";
 #define initialized_age_actor_message focus_age_damage_message
@@ -2833,12 +2832,12 @@ char message_move_where[] = "move where?";
    detach) and flung likewise.  Answers 1 when a command was spent. */
 int move_selected_object(void)
 {
-    unsigned far *row_pointer;
-    unsigned far *column_pointer;
-    unsigned row;
-    unsigned column;
-    unsigned old_row;
-    unsigned old_column;
+    unsigned int far *row_pointer;
+    unsigned int far *column_pointer;
+    unsigned int row;
+    unsigned int column;
+    unsigned int old_row;
+    unsigned int old_column;
     movable_record far *record;
 
     row_pointer = &row;

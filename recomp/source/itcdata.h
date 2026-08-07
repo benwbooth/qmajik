@@ -86,6 +86,6 @@ extern char itcmd_invoke_missing_handler[];
 #define QMAJIK_ITEM_COMMAND_POINTER(type, offset) \
     (*(type far * near *)((unsigned char near *)&item_command_data + (offset)))
 #define QMAJIK_ITEM_COMMAND_WORD(offset) \
-    (*(unsigned near *)((unsigned char near *)&item_command_data + (offset)))
+    (*(unsigned int near *)((unsigned char near *)&item_command_data + (offset)))
 
 #endif

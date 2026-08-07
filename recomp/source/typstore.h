@@ -28,8 +28,7 @@
 #include "typedata.h"
 
 #define CATALOG_TAIL_POINTER(offset) \
-    ((char far *)(&master_variant_table_end + \
-                  ((offset) - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET)))
+    ((char far *)(QMAJIK_MASTER_VARIANT_BYTES + (offset)))
 
 master_variant_catalog_entry near \
     master_variant_table[QMAJIK_MASTER_VARIANT_COUNT] = {

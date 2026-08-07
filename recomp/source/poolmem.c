@@ -830,7 +830,7 @@ typedef int (far *melee_handler)(
 extern unsigned char master_variant_table_end;
 /* The handler table at 0x4_E121, indexed by a record's +0x0a word. */
 #define melee_handlers \
-    ((melee_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
+    ((melee_handler far *)(QMAJIK_MASTER_VARIANT_TAIL + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 extern char far shared_message_buffer[];
 #define melee_hands(actor) \
     ((qmajik_equipped_hands far *)(actor)->equipment_slots)

@@ -1,0 +1,93 @@
+#ifndef QMAJIK_PLATFORM_ADAPTERS_H
+#define QMAJIK_PLATFORM_ADAPTERS_H
+
+/*
+ * Central compile-time boundary between the exact Turbo C program and the
+ * flat i686 SDL host.  Recovered translation units use the semantic macros
+ * below without carrying platform conditionals through gameplay code.
+ */
+#ifdef QMAJIK_MODERN
+
+#define QMAJIK_INITIALIZE_NATIVE_GAME_DATA(prefix, startup)            \
+    do {                                                               \
+        memcpy(QMAJIK_GAME_DATA_ADDRESS(QMAJIK_DGROUP_PREFIX_BYTES),   \
+               &(prefix), sizeof(prefix));                             \
+        memcpy(QMAJIK_GAME_DATA_ADDRESS(                               \
+                   QMAJIK_INITIAL_DIRECTION_DATA_OFFSET),              \
+               &(startup), sizeof(startup));                           \
+    } while (0)
+
+#define QMAJIK_RETURN_IF_AUDIO_UNAVAILABLE()                            \
+    do {                                                               \
+        if (qmajik_host_audio_available() == 0)                         \
+            return 0;                                                  \
+    } while (0)
+
+#define QMAJIK_CALCULATE_TARGET_DISTANCE(distance, actor)               \
+    do {                                                               \
+        if ((actor)->quarry == 0) {                                    \
+            (distance) = 0;                                            \
+        } else {                                                       \
+            (distance) = abs((actor)->row - (actor)->quarry->row);     \
+            if ((distance) <                                           \
+                    abs((actor)->column - (actor)->quarry->column))     \
+                (distance) =                                           \
+                    abs((actor)->column - (actor)->quarry->column);     \
+        }                                                              \
+    } while (0)
+
+#define QMAJIK_ATTACH_CONCEALMENT(item, record)                         \
+    attach_generation_record(                                          \
+        (qmajik_generation_record far * far *)&(item)->effects,         \
+        (qmajik_generation_record far *)(record), 0)
+
+#define QMAJIK_DECLARE_NATIVE_PICTURE_RECORDS                           \
+    static qmajik_packed_bitmap                                        \
+        native_picture_records[GRAPHICS_PACKED_PICTURE_KINDS]          \
+                              [GRAPHICS_PACKED_PICTURE_PLANES];
+#define QMAJIK_PICTURE_RECORDS(tile_name) native_picture_records
+
+#define QMAJIK_GLYPH_ENABLED(glyph, plane)                              \
+    (picture_records[(glyph)][(plane)].byte_count)
+#define QMAJIK_GLYPH_WIDTH(glyph, plane)                                \
+    (picture_records[(glyph)][(plane)].width)
+#define QMAJIK_GLYPH_HEIGHT(glyph, plane)                               \
+    (picture_records[(glyph)][(plane)].height)
+#define QMAJIK_GLYPH_BITS(glyph, plane)                                 \
+    (picture_records[(glyph)][(plane)].bits)
+#define QMAJIK_GLYPH_PLANE_COLOR(plane)                                \
+    ((plane) == 0 ? glyph_primary_plane_colour :                       \
+     (plane) == 1 ? glyph_secondary_plane_colour :                     \
+                    glyph_tertiary_plane_colour)
+
+#else
+
+#define QMAJIK_INITIALIZE_NATIVE_GAME_DATA(prefix, startup)
+#define QMAJIK_RETURN_IF_AUDIO_UNAVAILABLE()
+
+#define QMAJIK_CALCULATE_TARGET_DISTANCE(distance, actor)               \
+    (distance) = abs((actor)->row - (actor)->quarry->row);              \
+    if ((distance) < abs((actor)->column - (actor)->quarry->column))    \
+        (distance) = abs((actor)->column - (actor)->quarry->column)
+
+#define QMAJIK_ATTACH_CONCEALMENT(item, record)                         \
+    insert_node_after((item)->effects, (record))
+
+#define QMAJIK_DECLARE_NATIVE_PICTURE_RECORDS
+#define QMAJIK_PICTURE_RECORDS(tile_name)                               \
+    ((qmajik_packed_bitmap near (*)[GRAPHICS_PACKED_PICTURE_PLANES])    \
+         ((tile_name) + 5))
+
+#define QMAJIK_GLYPH_ENABLED(glyph, plane)                              \
+    (glyph_enabled_slots[(glyph)][(plane)].scalar)
+#define QMAJIK_GLYPH_WIDTH(glyph, plane)                                \
+    (glyph_width_slots[(glyph)][(plane)].scalar)
+#define QMAJIK_GLYPH_HEIGHT(glyph, plane)                               \
+    (glyph_height_slots[(glyph)][(plane)].scalar)
+#define QMAJIK_GLYPH_BITS(glyph, plane)                                 \
+    (glyph_bits_slots[(glyph)][(plane)].bits)
+#define QMAJIK_GLYPH_PLANE_COLOR(plane) (glyph_plane_colors[(plane)])
+
+#endif
+
+#endif

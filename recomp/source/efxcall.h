@@ -91,7 +91,7 @@ qmajik_effect_record far *prepend_contents_record QMAJIK_CALL_PARAMS((qmajik_eff
 qmajik_effect_record far * prepend_effect_record();
 int random_below();
 int read_and_echo_key QMAJIK_CALL_PARAMS((void));
-unsigned read_key_code();
+unsigned int read_key_code();
 char far *read_text_input QMAJIK_CALL_PARAMS((char far *text));
 int record_is_in_view();
 void redraw_current_game_screen(void);

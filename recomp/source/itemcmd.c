@@ -871,14 +871,14 @@ enum pool_allocation_rule {
 #define pool_next \
     (*(char far * near *)((unsigned char near *)&item_command_data + 0))
 #define pool_remaining \
-    (*(unsigned near *)((unsigned char near *)&item_command_data + 4))
+    (*(unsigned int near *)((unsigned char near *)&item_command_data + 4))
 
 /* Hand out the bytes (rounded up to even) from the current block,
    fetching a fresh 4 KiB block from farmalloc when the remainder runs
    short; a failed fetch reports "out of memory" as fatal text. */
-void far *allocate_from_pool(unsigned bytes)
+void far *allocate_from_pool(unsigned int bytes)
 {
-    register unsigned size;
+    register unsigned int size;
     void far *allocated_block;
 
     size = bytes;
@@ -1155,9 +1155,9 @@ int decay_record(qmajik_pool_record far *owner,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(struct pointer_flags far *record)
 {
-    unsigned pointer_mask;
+    unsigned int pointer_mask;
 
     pointer_mask = 0;
     if (record->small != 0)
@@ -1306,9 +1306,9 @@ search_directions:
             direction = random_below(WANDERING_DIRECTION_ROLL_FACES);
             if (direction == QMAJIK_DIRECTION_CENTER)
                 ++direction;
-            if (wandering_grid[(unsigned)actor->row +
+            if (wandering_grid[(unsigned int)actor->row +
                                direction_row_delta[direction]]
-                    .cells[(unsigned)actor->column +
+                    .cells[(unsigned int)actor->column +
                            direction_column_delta[direction]]
                     .terrain == QMAJIK_TERRAIN_OCCUPIED) {
                 action->magnitude = direction;
@@ -1617,12 +1617,10 @@ extern unsigned char master_variant_table_end;
    catalog 8). */
 #define master_variants \
     ((qmajik_action_definition far *) \
-        (&master_variant_table_end - \
-         QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+        QMAJIK_MASTER_VARIANT_BASE)
 #define invoke_handlers \
     ((qmajik_invoke_handler far *) \
-        ((&master_variant_table_end - \
-          QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET) + \
+        (QMAJIK_MASTER_VARIANT_BASE + \
          QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
 
 

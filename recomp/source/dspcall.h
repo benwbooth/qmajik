@@ -24,16 +24,22 @@ int load_packed_pictures QMAJIK_CALL_PARAMS((void));
 int load_reaction_resource(char far *name, int x, int y, int unused_style, int unused_mode);
 int mark_square(int row, int column, int ignored_level);
 int open_options_menu(void);
-int play_alternating_tones();
-int play_random_noise();
-int play_sound_effect();
-int play_tone_sweep();
-unsigned pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+int play_alternating_tones(qmajik_speaker_frequency first_frequency,
+                           qmajik_speaker_frequency second_frequency,
+                           qmajik_tone_delay duration, int repeats);
+int play_random_noise(qmajik_speaker_frequency base,
+                      qmajik_noise_width width,
+                      qmajik_sound_duration duration);
+int play_sound_effect(qmajik_sound_effect effect);
+int play_tone_sweep(qmajik_speaker_frequency frequency,
+                    qmajik_speaker_frequency end,
+                    qmajik_tone_delay duration, int step);
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
 int position_in_bounds();
 int random_below();
 int randomize_text QMAJIK_CALL_PARAMS((char far *text));
 int read_and_echo_key QMAJIK_CALL_PARAMS((void));
-unsigned read_key_code();
+unsigned int read_key_code();
 int record_value_plus();
 int roll_dice_total();
 int run_modal_wait QMAJIK_CALL_PARAMS((void));

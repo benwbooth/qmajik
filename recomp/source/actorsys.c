@@ -184,13 +184,13 @@ extern unsigned char master_variant_table_end;
 /* The master variant table (0x4CA50), reached through the tail anchor. */
 #define kind_properties \
     ((qmajik_action_definition far *) \
-         ((unsigned char far *)&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         ((unsigned char far *)QMAJIK_MASTER_VARIANT_TAIL - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
 /* Strength and handler for the default 0x8092 entry below; the macro
    names are pinned by the fragment manifests. */
 #define default_entry_value_10 \
-    (*(int far *)(&master_variant_table_end + 572U))
+    (*(int far *)(QMAJIK_MASTER_VARIANT_TAIL + 572U))
 #define default_entry_value_0a \
-    (*(int far *)(&master_variant_table_end + 574U))
+    (*(int far *)(QMAJIK_MASTER_VARIANT_TAIL + 574U))
 
 /* Formats "<template name> corpse" from the kind-0x8d record's stored
    creature coordinates.  The name is built in a stack buffer whose
@@ -1790,7 +1790,7 @@ typedef qmajik_effect_owner filter_record;
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
    quality bits cover the requested mask, zero-terminating the table.
    The visit counter is kept but never read -- a recovered artifact. */
-int collect_filter_nodes(filter_record far *record, unsigned mask)
+int collect_filter_nodes(filter_record far *record, unsigned int mask)
 {
     qmajik_effect_record far *node;
     int visited;
@@ -1919,7 +1919,7 @@ extern unsigned char master_variant_table_end;
     (*(volatile unsigned long far * far *)&floor_list_table)
 #define ai_filter_results (*(struct ai_result near (*)[AI_FILTER_RESULT_COUNT])((unsigned char near *)&bestiary_data + AI_FILTER_RESULTS_OFFSET))
 #define ai_handlers \
-    ((ai_handler far *)(&master_variant_table_end + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
+    ((ai_handler far *)(QMAJIK_MASTER_VARIANT_TAIL + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
 
 
 /* One monster turn.  A sleeping/banked creature (state flag 2) only
@@ -1944,7 +1944,7 @@ int object_ai_turn(qmajik_actor far *actor)
     int attempts;
     qmajik_pool_record far *action;
     ai_floor_item_address floor_item;
-    register unsigned situation_mask;
+    register unsigned int situation_mask;
     register int candidate_count;
 
     if ((actor->state_flags & QMAJIK_CREATURE_ASLEEP) != 0)
@@ -1974,9 +1974,9 @@ int object_ai_turn(qmajik_actor far *actor)
         }
     }
 
-    distance = abs(actor->row - actor->quarry->row);
-    if (distance < abs(actor->column - actor->quarry->column))
-        distance = abs(actor->column - actor->quarry->column);
+    /* The native adapter makes the real-mode null-address no-target case
+       explicit; the DOS expansion retains the recovered expression order. */
+    QMAJIK_CALCULATE_TARGET_DISTANCE(distance, actor);
 
     value_band_index = value_band(actor);
     if (actor->quarry == 0)
@@ -2292,7 +2292,7 @@ typedef qmajik_effect_owner filter_record;
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
    quality bits cover the requested mask, zero-terminating the table.
    The visit counter is kept but never read -- a recovered artifact. */
-int collect_filter_nodes(filter_record far *record, unsigned mask)
+int collect_filter_nodes(filter_record far *record, unsigned int mask)
 {
     qmajik_effect_record far *node;
     int visited;

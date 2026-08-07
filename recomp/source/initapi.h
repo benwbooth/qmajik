@@ -35,7 +35,7 @@ qmajik_actor far * find_visible_actor();
 qmajik_effect_record far * prepend_effect_record();
 qmajik_effect_record far *prepend_contents_record QMAJIK_CALL_PARAMS((qmajik_effect_container far *owner, int kind, int strength, int magnitude, int tag, int handler));
 qmajik_event_record far * allocate_event_record();
-unsigned read_key_code();
+unsigned int read_key_code();
 void far *find_item_by_variant QMAJIK_CALL_PARAMS((qmajik_item far *item, int variant));
 void far *find_record_by_kind(qmajik_effect_record far *record, int kind);
 void far *find_record_by_tag(qmajik_effect_record far *record, int tag);

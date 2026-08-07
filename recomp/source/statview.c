@@ -313,15 +313,15 @@ enum status_ui_rule {
 /* Turbo C's own FILE layout, spelled out for the buffered reads below. */
 typedef struct file_record {
     short level;
-    unsigned flags;
+    unsigned int flags;
     char descriptor;
     unsigned char hold;
     short buffer_size;
     unsigned char far *buffer;
     unsigned char far *current;
-    unsigned is_temporary;
+    unsigned int is_temporary;
     short token;
-} FILE;
+} qmajik_dos_file;
 
 #include "fileapi.h"
 
@@ -541,7 +541,7 @@ int read_and_echo_key(void)
    and the last one read is decoded in place. */
 char far *show_random_rumor(void)
 {
-    FILE *file;
+    qmajik_dos_file *file;
     int rumor_count;
     int selected_rumor;
     int character;
@@ -590,7 +590,7 @@ char far *show_random_rumor(void)
     return rumor_text;
 }
 
-/* Parse an unsigned decimal number, or hexadecimal after "0x"; any
+/* Parse an unsigned int decimal number, or hexadecimal after "0x"; any
    other character yields zero. */
 int parse_number(unsigned char far *text)
 {
@@ -718,7 +718,7 @@ extern char far shared_message_buffer[];
     ((struct status_species_group far *)species_group_table_base)
 #define status_descriptors \
     ((struct status_descriptor far *) \
-         (&master_variant_table_end - QMAJIK_MASTER_VARIANT_TABLE_BACK_OFFSET))
+         QMAJIK_MASTER_VARIANT_BASE)
 
 
 /* Draw the full-screen MONSTER STATUS sheet: the twelve stat rows as
