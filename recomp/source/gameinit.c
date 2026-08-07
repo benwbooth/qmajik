@@ -318,7 +318,7 @@ int initialize_level(int unused_level, int unused_entrance)
 char still_in_pit_message[] = "you are still stuck in the pit";
 #endif
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 char trap_door_escape_message[] = "you almost fall through a trap door!";
 #else
 extern char trap_door_escape_message[];
@@ -339,7 +339,6 @@ void out_of_memory_exit(void)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Trap-door near miss: play sound 6 and announce the escape. */
 int select_mode_six_and_show_text(void)
 {
@@ -348,17 +347,15 @@ int select_mode_six_and_show_text(void)
     return 1;
 }
 #endif
-#endif
 
-#if (!defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS) && \
-    (!defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY)
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define current_action \
     (*(qmajik_actor far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Definition-handler wrapper: replace the unused target with the acting
    creature and forward the item to the summoning trap. */
 int apply_current_action_pair(void far *unused_target,
@@ -1197,7 +1194,7 @@ unsigned char terrain_leaf_data_prefix[2] = {0, 'p'};
 #include "mapleaf.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Blank every drawn cell and mark it changed, forcing a full redraw. */
 int clear_terrain_grid(void)
 {
@@ -1214,7 +1211,7 @@ int clear_terrain_grid(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Mark every drawn cell changed without blanking it. */
 int mark_terrain_grid(void)
 {
@@ -1230,7 +1227,7 @@ int mark_terrain_grid(void)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_MAP_GENERATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* True when both vertical or both horizontal neighbours of a square
    are kind 3 or kind 8. */
 int map_has_opposite_open_neighbors(int row, int column)
@@ -1248,7 +1245,7 @@ int map_has_opposite_open_neighbors(int row, int column)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Rewrite every kind-6 (plain) square to kind 2. */
 int normalize_map_state_six(void)
 {
@@ -1333,7 +1330,7 @@ struct list_record;
 #include "coredef.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clamp a panel coordinate to the 0..34 band (shims: 0x56B0). */
 int clamp_panel_row(int panel_row)
 {
@@ -1357,7 +1354,7 @@ int clamp_panel_column(int panel_column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* The item factory's byte clear (image 0xD5D1; catalog 17). */
 int clear_bytes(char far *where, int count)
 {
@@ -1420,7 +1417,7 @@ int strcat(char far *destination, char far *source)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Effect-total callback (image 0x21C84): add the record's magnitude to
    the running total.  The candidate the total is being computed for
    arrives as a far-pointer word pair and is not read. */
@@ -1502,7 +1499,7 @@ int clear_other_flags(qmajik_actor far *record, unsigned char mask)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
    catalog ROLL_DICE_POOL); zero faces returns the base alone. */
 int roll_dice_total(int base, int rolls, int sides)
@@ -1554,7 +1551,7 @@ int play_alternating_tones(qmajik_speaker_frequency first_frequency,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Replace every character of a string with a random one from the
    58-character run starting at '@' (image 0xDECF). */
 int randomize_text(char far *text)
@@ -1572,7 +1569,7 @@ int randomize_text(char far *text)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Decay a record's magnitude by a tenth each tick; unlink and recycle
    it from its square once the magnitude runs out. */
 int decay_record(qmajik_pool_record far *owner,
@@ -1587,17 +1584,7 @@ int decay_record(qmajik_pool_record far *owner,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
-/* A record holding three far pointers and a trailing word from +0x0e
-   on; not matched to a catalog family, so it remains private here. */
-struct pointer_flags {
-    char before_pointers[CORE_POINTER_RECORD_PREFIX_BYTES];
-    void far *large;           /* +0x0e */
-    void far *medium;          /* +0x12 */
-    void far *small;           /* +0x16 */
-    int extra;                 /* +0x1a */
-};
-
+#if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
 unsigned pointer_flag_mask(struct pointer_flags far *record)
@@ -1771,7 +1758,7 @@ redraw_viewport:
 #include "coredef.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clamp a panel coordinate to the 0..34 band (shims: 0x56B0). */
 int clamp_panel_row(int panel_row)
 {
@@ -1795,7 +1782,7 @@ int clamp_panel_column(int panel_column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* The item factory's byte clear (image 0xD5D1; catalog 17). */
 int clear_bytes(char far *where, int count)
 {
@@ -1858,7 +1845,7 @@ int strcat(char far *destination, char far *source)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Effect-total callback (image 0x21C84): add the record's magnitude to
    the running total.  The candidate the total is being computed for
    arrives as a far-pointer word pair and is not read. */
@@ -1940,7 +1927,7 @@ int clear_other_flags(qmajik_actor far *record, unsigned char mask)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
    catalog ROLL_DICE_POOL); zero faces returns the base alone. */
 int roll_dice_total(int base, int rolls, int sides)
@@ -1992,7 +1979,7 @@ int play_alternating_tones(qmajik_speaker_frequency first_frequency,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Replace every character of a string with a random one from the
    58-character run starting at '@' (image 0xDECF). */
 int randomize_text(char far *text)
@@ -2010,7 +1997,7 @@ int randomize_text(char far *text)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Decay a record's magnitude by a tenth each tick; unlink and recycle
    it from its square once the magnitude runs out. */
 int decay_record(qmajik_pool_record far *owner,
@@ -2025,17 +2012,7 @@ int decay_record(qmajik_pool_record far *owner,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
-/* A record holding three far pointers and a trailing word from +0x0e
-   on; not matched to a catalog family, so it remains private here. */
-struct pointer_flags {
-    char before_pointers[CORE_POINTER_RECORD_PREFIX_BYTES];
-    void far *large;           /* +0x0e */
-    void far *medium;          /* +0x12 */
-    void far *small;           /* +0x16 */
-    int extra;                 /* +0x1a */
-};
-
+#if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
 unsigned pointer_flag_mask(struct pointer_flags far *record)
@@ -2841,7 +2818,7 @@ void far *find_record_by_tag(list_record far *record,
 #include "gstate.h"
 /* Event-record construction recovered from MAJIK.EXE (MAJIK+0x68AE/0x6979). */
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 #define current_tick (*(int near *)QMAJIK_GAME_DATA_ADDRESS(286))
 
 /* SCHEDULE_EVENT (MAJIK+0x68AE): builds an event due `delay` ticks from
@@ -2867,7 +2844,7 @@ int create_event_record(int repeat_period, void far *first_argument,
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 #define event_free_head (*(qmajik_event_record far * near *)QMAJIK_GAME_DATA_ADDRESS(291))
 #define event_free_count (*(int near *)QMAJIK_GAME_DATA_ADDRESS(254))
 #define event_exhausted_message ((char near *)QMAJIK_GAME_DATA_ADDRESS(1121))
@@ -2916,7 +2893,7 @@ qmajik_event_record far *allocate_event_record(void)
 #include "gstate.h"
 /* Event-queue prepend and the spare-event recycler, recovered from MAJIK.EXE. */
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 #define link_head (*(qmajik_event_record far * near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 
 /* ENQUEUE_EVENT (MAJIK+0x6923): prepends a record to the event queue. */
@@ -2933,7 +2910,7 @@ int enqueue_event(qmajik_event_record far *record)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 #define freed_event_head (*(qmajik_event_record far * near *)QMAJIK_GAME_DATA_ADDRESS(291))
 #define freed_event_count (*(int near *)QMAJIK_GAME_DATA_ADDRESS(254))
 
@@ -2990,7 +2967,7 @@ int free_event(qmajik_event_record far *record)
 #include "gstate.h"
 /* Event-record construction recovered from MAJIK.EXE (MAJIK+0x68AE/0x6979). */
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 #define current_tick (*(int near *)QMAJIK_GAME_DATA_ADDRESS(286))
 
 /* SCHEDULE_EVENT (MAJIK+0x68AE): builds an event due `delay` ticks from
@@ -3016,7 +2993,7 @@ int create_event_record(int repeat_period, void far *first_argument,
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 #define event_free_head (*(qmajik_event_record far * near *)QMAJIK_GAME_DATA_ADDRESS(291))
 #define event_free_count (*(int near *)QMAJIK_GAME_DATA_ADDRESS(254))
 #define event_exhausted_message ((char near *)QMAJIK_GAME_DATA_ADDRESS(1121))
@@ -3072,7 +3049,7 @@ unsigned char event_chain_data_prefix[2] = {0, 0};
 #include "gstate.h"
 /* Event-queue prepend and the spare-event recycler, recovered from MAJIK.EXE. */
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 #define link_head (*(qmajik_event_record far * near *)QMAJIK_GAME_DATA_ADDRESS(QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
 
 /* ENQUEUE_EVENT (MAJIK+0x6923): prepends a record to the event queue. */
@@ -3089,7 +3066,7 @@ int enqueue_event(qmajik_event_record far *record)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 #define freed_event_head (*(qmajik_event_record far * near *)QMAJIK_GAME_DATA_ADDRESS(291))
 #define freed_event_count (*(int near *)QMAJIK_GAME_DATA_ADDRESS(254))
 
@@ -3154,7 +3131,7 @@ int free_event(qmajik_event_record far *record)
 #include "coredef.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clamp a panel coordinate to the 0..34 band (shims: 0x56B0). */
 int clamp_panel_row(int panel_row)
 {
@@ -3178,7 +3155,7 @@ int clamp_panel_column(int panel_column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* The item factory's byte clear (image 0xD5D1; catalog 17). */
 int clear_bytes(char far *where, int count)
 {
@@ -3241,7 +3218,7 @@ int strcat(char far *destination, char far *source)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Effect-total callback (image 0x21C84): add the record's magnitude to
    the running total.  The candidate the total is being computed for
    arrives as a far-pointer word pair and is not read. */
@@ -3323,7 +3300,7 @@ int clear_other_flags(qmajik_actor far *record, unsigned char mask)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
    catalog ROLL_DICE_POOL); zero faces returns the base alone. */
 int roll_dice_total(int base, int rolls, int sides)
@@ -3375,7 +3352,7 @@ int play_alternating_tones(qmajik_speaker_frequency first_frequency,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Replace every character of a string with a random one from the
    58-character run starting at '@' (image 0xDECF). */
 int randomize_text(char far *text)
@@ -3393,7 +3370,7 @@ int randomize_text(char far *text)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Decay a record's magnitude by a tenth each tick; unlink and recycle
    it from its square once the magnitude runs out. */
 int decay_record(qmajik_pool_record far *owner,
@@ -3408,17 +3385,7 @@ int decay_record(qmajik_pool_record far *owner,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
-/* A record holding three far pointers and a trailing word from +0x0e
-   on; not matched to a catalog family, so it remains private here. */
-struct pointer_flags {
-    char before_pointers[CORE_POINTER_RECORD_PREFIX_BYTES];
-    void far *large;           /* +0x0e */
-    void far *medium;          /* +0x12 */
-    void far *small;           /* +0x16 */
-    int extra;                 /* +0x1a */
-};
-
+#if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
 unsigned pointer_flag_mask(struct pointer_flags far *record)
@@ -3453,7 +3420,7 @@ unsigned pointer_flag_mask(struct pointer_flags far *record)
 #include "mapleaf.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Blank every drawn cell and mark it changed, forcing a full redraw. */
 int clear_terrain_grid(void)
 {
@@ -3470,7 +3437,7 @@ int clear_terrain_grid(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Mark every drawn cell changed without blanking it. */
 int mark_terrain_grid(void)
 {
@@ -3486,7 +3453,7 @@ int mark_terrain_grid(void)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_MAP_GENERATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* True when both vertical or both horizontal neighbours of a square
    are kind 3 or kind 8. */
 int map_has_opposite_open_neighbors(int row, int column)
@@ -3504,7 +3471,7 @@ int map_has_opposite_open_neighbors(int row, int column)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Rewrite every kind-6 (plain) square to kind 2. */
 int normalize_map_state_six(void)
 {

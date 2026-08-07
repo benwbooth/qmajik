@@ -32,6 +32,35 @@ enum qmajik_bestiary_form_name_table_offset {
     FORM_TABLE_UNDEAD = 246
 };
 
+/* Starts of each category's contiguous variant-template run.  These are
+   offsets within bestiary_data, not arbitrary pointer values; naming them
+   keeps the category table readable while retaining the original relocations. */
+enum qmajik_bestiary_kind_table_offset {
+    KIND_TABLE_MOLD = 10056,
+    KIND_TABLE_ANIMAL = 6856,
+    KIND_TABLE_UNDEAD = 7656,
+    KIND_TABLE_LICH = 3406,
+    KIND_TABLE_VAMPIRE = 4156,
+    KIND_TABLE_WRAITH = 5956,
+    KIND_TABLE_DEMON = 5556,
+    KIND_TABLE_DEVIL = 4456,
+    KIND_TABLE_GHOST = 5106,
+    KIND_TABLE_INSECT = 3756,
+    KIND_TABLE_DRAGON = 9156,
+    KIND_TABLE_GIANT = 256,
+    KIND_TABLE_ORC = 6356,
+    KIND_TABLE_GOBLIN = 1406,
+    KIND_TABLE_FROG = 2406,
+    KIND_TABLE_FAIRY = 8656,
+    KIND_TABLE_CARNIVOROUS_PLANT = 2756,
+    KIND_TABLE_TROLL = 7306,
+    KIND_TABLE_JELLY = 1706,
+    KIND_TABLE_ELEMENTAL = 11356,
+    KIND_TABLE_ANGEL = 11756,
+    KIND_TABLE_FISH = 11956,
+    KIND_TABLE_END = 12156
+};
+
 enum qmajik_bestiary_class_grant_layout {
     QMAJIK_CLASS_GRANT_TABLE_ENTRIES = 16,
     QMAJIK_CLASS_FLAG_GRANT_ENTRIES = 6
@@ -42,7 +71,7 @@ enum qmajik_bestiary_class_grant_layout {
    a kind/handler/tag triple, so this view describes all 710 bytes without
    pretending they are an anonymous byte stream. */
 typedef struct qmajik_class_grant_tables {
-    unsigned char serialized_prefix[2];
+    unsigned int class_table_header;
     qmajik_actor_grant first_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
     qmajik_actor_grant second_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
     qmajik_actor_grant third_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
@@ -88,7 +117,7 @@ typedef struct bestiary_data_layout {
     qmajik_experience_requirement experience_requirements[22];
     char far *death_phrases[7];
     qmajik_related_effect_kind related_kinds[11];
-    unsigned char related_kind_data[120];
+    unsigned int related_kind_reserved_words[60];
 } bestiary_data_layout;
 
 extern bestiary_data_layout bestiary_data;

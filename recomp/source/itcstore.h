@@ -9,37 +9,25 @@
  */
 /* ===== Begin inlined source: ITCMDATA.C ===== */
 /* Item-command menu and message data recovered from MAJIK.EXE. */
-/* This is serialized data, so byte-image literals stay hexadecimal;
-   pointer slots remain real linker fixups and carry stable ordinals. */
+/* The six attribute descriptors are ordinary C fields.  Their zero words are
+   the original uninitialized state between the relocated message pointers. */
 #include "itcdata.h"
 item_command_data_layout item_command_data = {
     {
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0, 0, 0, 0, 0, 0,
     },
     (void far *)itcmd_text_strength,
-    {
-        0x00, 0x00,
-    },
+    0,
     (void far *)itcmd_text_dexterity,
-    {
-        0x00, 0x00,
-    },
+    0,
     (void far *)itcmd_text_intelligence,
-    {
-        0x00, 0x00,
-    },
+    0,
     (void far *)itcmd_text_wisdom,
-    {
-        0x00, 0x00,
-    },
+    0,
     (void far *)itcmd_text_constitution,
-    {
-        0x00, 0x00,
-    },
+    0,
     (void far *)itcmd_text_charisma,
-    {
-        0x00, 0x00,
-    },
+    0,
 };
 
 char itcmd_no_applicable_objects[] = "no applicable objects";

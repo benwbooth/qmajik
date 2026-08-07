@@ -1554,7 +1554,7 @@ int apply_positioned_chain(qmajik_item far *position,
 
 #include "posexec.h"
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Run an action's handlers at a positioned record's own square: draw
    the definition's glyph when the square is in the hero's view and
    sight, then run the on-creature, on-lying, and always handlers.
@@ -1620,7 +1620,7 @@ int execute_position_callbacks(qmajik_item far *position,
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Run an action's handlers at one marked map square (bit 2 of the
    screen-grid attribute): draw the definition's glyph when the square
    is in the hero's view and sight, run the on-creature, on-lying, and
@@ -1782,7 +1782,7 @@ int execute_item_callbacks(qmajik_actor far *actor,
 
 #include "posexec.h"
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Run an action's handlers at a positioned record's own square: draw
    the definition's glyph when the square is in the hero's view and
    sight, then run the on-creature, on-lying, and always handlers.
@@ -1848,7 +1848,7 @@ int execute_position_callbacks(qmajik_item far *position,
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Run an action's handlers at one marked map square (bit 2 of the
    screen-grid attribute): draw the definition's glyph when the square
    is in the hero's view and sight, run the on-creature, on-lying, and
@@ -1938,7 +1938,7 @@ typedef int (far *effect_handler)(void far *record,
                                   qmajik_pool_record far *effect,
                                   int running_to_hit);
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 extern unsigned char master_variant_table_end;
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
 #define effect_handlers \
@@ -1947,7 +1947,7 @@ extern unsigned char master_variant_table_end;
 #endif
 typedef int (far *kind_handler)(void far *context,
                                 qmajik_pool_record far *node);
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 #include "typeview.h"
 #define kind_descriptors ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
 #define kind_handlers \
@@ -1955,7 +1955,7 @@ typedef int (far *kind_handler)(void far *context,
                            QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Dispatch a record to its variant's handler (+0x0d of the 33-byte
    entry its kind selects), passing the acting creature in place of the
    caller's first argument. */
@@ -1969,7 +1969,7 @@ int dispatch_kind_descriptor(void far *source_context,
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Walk the owner's effect chain for kind-0x408 (to-hit family) records,
    letting each one's handler adjust the running value; the record pointer
    passes through untouched.
@@ -2218,7 +2218,7 @@ int keep_sight_line_current(int row, int column,
 #include "coredef.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clamp a panel coordinate to the 0..34 band (shims: 0x56B0). */
 int clamp_panel_row(int panel_row)
 {
@@ -2242,7 +2242,7 @@ int clamp_panel_column(int panel_column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* The item factory's byte clear (image 0xD5D1; catalog 17). */
 int clear_bytes(char far *where, int count)
 {
@@ -2305,7 +2305,7 @@ int strcat(char far *destination, char far *source)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Effect-total callback (image 0x21C84): add the record's magnitude to
    the running total.  The candidate the total is being computed for
    arrives as a far-pointer word pair and is not read. */
@@ -2387,7 +2387,7 @@ int clear_other_flags(qmajik_actor far *record, unsigned char mask)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
    catalog ROLL_DICE_POOL); zero faces returns the base alone. */
 int roll_dice_total(int base, int rolls, int sides)
@@ -2439,7 +2439,7 @@ int play_alternating_tones(qmajik_speaker_frequency first_frequency,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Replace every character of a string with a random one from the
    58-character run starting at '@' (image 0xDECF). */
 int randomize_text(char far *text)
@@ -2457,7 +2457,7 @@ int randomize_text(char far *text)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Decay a record's magnitude by a tenth each tick; unlink and recycle
    it from its square once the magnitude runs out. */
 int decay_record(qmajik_pool_record far *owner,
@@ -2472,17 +2472,7 @@ int decay_record(qmajik_pool_record far *owner,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
-/* A record holding three far pointers and a trailing word from +0x0e
-   on; not matched to a catalog family, so it remains private here. */
-struct pointer_flags {
-    char before_pointers[CORE_POINTER_RECORD_PREFIX_BYTES];
-    void far *large;           /* +0x0e */
-    void far *medium;          /* +0x12 */
-    void far *small;           /* +0x16 */
-    int extra;                 /* +0x1a */
-};
-
+#if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
 unsigned pointer_flag_mask(struct pointer_flags far *record)

@@ -579,7 +579,7 @@ int generate_terrain_path(int start_row, int start_column,
 #include "mapleaf.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Blank every drawn cell and mark it changed, forcing a full redraw. */
 int clear_terrain_grid(void)
 {
@@ -596,7 +596,7 @@ int clear_terrain_grid(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Mark every drawn cell changed without blanking it. */
 int mark_terrain_grid(void)
 {
@@ -612,7 +612,7 @@ int mark_terrain_grid(void)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_MAP_GENERATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* True when both vertical or both horizontal neighbours of a square
    are kind 3 or kind 8. */
 int map_has_opposite_open_neighbors(int row, int column)
@@ -630,7 +630,7 @@ int map_has_opposite_open_neighbors(int row, int column)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Rewrite every kind-6 (plain) square to kind 2. */
 int normalize_map_state_six(void)
 {
@@ -1432,7 +1432,7 @@ int blast_around(int center_row, int center_column)
 
 #include "mapwalk.h"
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Carve a bouncing corridor maze (MAJIK+0x093B0; the generator's style
    one). From (1,25) it walks runs of d20/level+1 steps, marking each
    square occupied (kind 2) and burying a find (place_door,
@@ -1534,7 +1534,7 @@ int generate_expanding_map_paths(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Trace a vein (MAJIK+0x09073; the shims' trace_veins): a self-avoiding
    walk from the grid's centre (50,25) marking squares occupied until
    the budget - level*50+100 unless a count was asked - runs out. Each
@@ -1695,7 +1695,7 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
 
 #include "mapwalk.h"
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Carve a bouncing corridor maze (MAJIK+0x093B0; the generator's style
    one). From (1,25) it walks runs of d20/level+1 steps, marking each
    square occupied (kind 2) and burying a find (place_door,
@@ -1797,7 +1797,7 @@ int generate_expanding_map_paths(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Trace a vein (MAJIK+0x09073; the shims' trace_veins): a self-avoiding
    walk from the grid's centre (50,25) marking squares occupied until
    the budget - level*50+100 unless a count was asked - runs out. Each
@@ -2011,7 +2011,7 @@ int raze_the_map(void)
 
 #include "gridinit.h"
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Flood the whole 100x50 grid open: mark_square marks every square
    occupied floor (kind 2); its extra argument is ignored by the
    callee. */
@@ -2027,7 +2027,7 @@ int clear_all_cells(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Wall the border (MAJIK+0x097C6; the shims' wall_the_border, the
    mapall TU's set_map_border_walls): write the carved-wall kind (8)
    along all four edges. The dungeon level rides along as an extra
@@ -2065,7 +2065,7 @@ int wall_the_border(void)
 #include "mapleaf.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Blank every drawn cell and mark it changed, forcing a full redraw. */
 int clear_terrain_grid(void)
 {
@@ -2082,7 +2082,7 @@ int clear_terrain_grid(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Mark every drawn cell changed without blanking it. */
 int mark_terrain_grid(void)
 {
@@ -2098,7 +2098,7 @@ int mark_terrain_grid(void)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_MAP_GENERATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* True when both vertical or both horizontal neighbours of a square
    are kind 3 or kind 8. */
 int map_has_opposite_open_neighbors(int row, int column)
@@ -2116,7 +2116,7 @@ int map_has_opposite_open_neighbors(int row, int column)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Rewrite every kind-6 (plain) square to kind 2. */
 int normalize_map_state_six(void)
 {
@@ -2183,7 +2183,7 @@ int map_neighborhood_is_walled(int row, int column)
 
 #include "gridinit.h"
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Flood the whole 100x50 grid open: mark_square marks every square
    occupied floor (kind 2); its extra argument is ignored by the
    callee. */
@@ -2199,7 +2199,7 @@ int clear_all_cells(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Wall the border (MAJIK+0x097C6; the shims' wall_the_border, the
    mapall TU's set_map_border_walls): write the carved-wall kind (8)
    along all four edges. The dungeon level rides along as an extra
@@ -2238,7 +2238,6 @@ int wall_the_border(void)
 #include "coredef.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clamp a panel coordinate to the 0..34 band (shims: 0x56B0). */
 int clamp_panel_row(int panel_row)
 {
@@ -2259,10 +2258,8 @@ int clamp_panel_column(int panel_column)
     return panel_column;
 }
 #endif
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* The item factory's byte clear (image 0xD5D1; catalog 17). */
 int clear_bytes(char far *where, int count)
 {
@@ -2274,7 +2271,6 @@ int clear_bytes(char far *where, int count)
     }
     return 0;
 }
-#endif
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_TYPE_SYSTEM
@@ -2325,7 +2321,6 @@ int strcat(char far *destination, char far *source)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Effect-total callback (image 0x21C84): add the record's magnitude to
    the running total.  The candidate the total is being computed for
    arrives as a far-pointer word pair and is not read. */
@@ -2334,7 +2329,6 @@ int record_value_plus(int candidate_offset, int candidate_segment,
 {
     return record->magnitude + amount;
 }
-#endif
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_COMMANDS
@@ -2407,7 +2401,6 @@ int clear_other_flags(qmajik_actor far *record, unsigned char mask)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
    catalog ROLL_DICE_POOL); zero faces returns the base alone. */
 int roll_dice_total(int base, int rolls, int sides)
@@ -2422,7 +2415,6 @@ int roll_dice_total(int base, int rolls, int sides)
         total += random_below(sides);
     return base + total;
 }
-#endif
 #endif
 
 
@@ -2459,7 +2451,6 @@ int play_alternating_tones(qmajik_speaker_frequency first_frequency,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Replace every character of a string with a random one from the
    58-character run starting at '@' (image 0xDECF). */
 int randomize_text(char far *text)
@@ -2473,11 +2464,9 @@ int randomize_text(char far *text)
     return 0;
 }
 #endif
-#endif
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Decay a record's magnitude by a tenth each tick; unlink and recycle
    it from its square once the magnitude runs out. */
 int decay_record(qmajik_pool_record far *owner,
@@ -2489,20 +2478,8 @@ int decay_record(qmajik_pool_record far *owner,
     return 1;
 }
 #endif
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
-/* A record holding three far pointers and a trailing word from +0x0e
-   on; not matched to a catalog family, so it remains private here. */
-struct pointer_flags {
-    char before_pointers[CORE_POINTER_RECORD_PREFIX_BYTES];
-    void far *large;           /* +0x0e */
-    void far *medium;          /* +0x12 */
-    void far *small;           /* +0x16 */
-    int extra;                 /* +0x1a */
-};
-
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
 unsigned pointer_flag_mask(struct pointer_flags far *record)
@@ -2520,7 +2497,6 @@ unsigned pointer_flag_mask(struct pointer_flags far *record)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
-#endif
 #endif
 /* ===== End inlined source: coreutil.c ===== */
 #undef QMAJIK_SEGMENT

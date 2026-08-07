@@ -724,7 +724,7 @@ int update_deity_prayer(qmajik_actor far *actor)
 
 #include "clockdef.h"
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 static char night_message[] = "it is night";
 static char morning_message[] = "good morning";
 static char new_moon_message[] = "it is a new moon";
@@ -735,7 +735,7 @@ static char summer_message[] = "it is Summer";
 static char autumn_message[] = "it is Autumn";
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 static char tell_time_intro[] = "at the tone, the time and date is:";
 static char tell_time_format[] = "%d:%d %d-%d-%d";
 
@@ -758,7 +758,7 @@ int object_tell_time_effect(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* One calendar tick.  Nightfall at 19:00 wakes the nocturnal kind,
    morning at 7:00 puts it to sleep; day 15 is the full moon (with its
    transformation pass), day 31 the new moon; the seasons turn with
@@ -976,7 +976,7 @@ int put_matching_actors_to_sleep(void)
 
 #include "clockdef.h"
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 static char night_message[] = "it is night";
 static char morning_message[] = "good morning";
 static char new_moon_message[] = "it is a new moon";
@@ -987,7 +987,7 @@ static char summer_message[] = "it is Summer";
 static char autumn_message[] = "it is Autumn";
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 static char tell_time_intro[] = "at the tone, the time and date is:";
 static char tell_time_format[] = "%d:%d %d-%d-%d";
 
@@ -1010,7 +1010,7 @@ int object_tell_time_effect(void)
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* One calendar tick.  Nightfall at 19:00 wakes the nocturnal kind,
    morning at 7:00 puts it to sleep; day 15 is the full moon (with its
    transformation pass), day 31 the new moon; the seasons turn with

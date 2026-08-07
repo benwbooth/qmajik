@@ -345,7 +345,7 @@ struct allocated_words {
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Allocate a pool record and fill its header (image 0x21C29; catalog
    MAKE_RECORD), clearing both chain links. */
 void far *make_record(kind, strength, magnitude, tag, handler)
@@ -393,7 +393,6 @@ int effective_seeing(targeted_record far *record)
 typedef qmajik_effect_record value_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Attach an item-use action effect carrying the
    source record's magnitude. */
 int create_record_effect(void far *owner,
@@ -404,9 +403,7 @@ int create_record_effect(void far *owner,
         QMAJIK_TAG_ITEM_USE, QMAJIK_HANDLER_ITEM_USE_ACTION);
     return 0;
 }
-#endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Definition-handler wrapper: dispatch the item action for the acting
    creature (DGROUP+0x135, 0x406A5); the target words pushed by the
    dispatch are unread, the item pointer words are forwarded. */
@@ -418,7 +415,6 @@ int dispatch_acting_item_success(void far *unused_target,
         item);
     return 1;
 }
-#endif
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
@@ -1428,7 +1424,7 @@ void redraw_current_game_screen(void)
 char still_in_pit_message[] = "you are still stuck in the pit";
 #endif
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 char trap_door_escape_message[] = "you almost fall through a trap door!";
 #else
 extern char trap_door_escape_message[];
@@ -1449,7 +1445,7 @@ void out_of_memory_exit(void)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Trap-door near miss: play sound 6 and announce the escape. */
 int select_mode_six_and_show_text(void)
 {
@@ -1461,14 +1457,14 @@ int select_mode_six_and_show_text(void)
 #endif
 
 #if (!defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS) && \
-    (!defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY)
+    QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define current_action \
     (*(qmajik_actor far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Definition-handler wrapper: replace the unused target with the acting
    creature and forward the item to the summoning trap. */
 int apply_current_action_pair(void far *unused_target,
@@ -2034,7 +2030,7 @@ int drain_aura_bearer(qmajik_actor far *actor,
 char still_in_pit_message[] = "you are still stuck in the pit";
 #endif
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 char trap_door_escape_message[] = "you almost fall through a trap door!";
 #else
 extern char trap_door_escape_message[];
@@ -2055,7 +2051,7 @@ void out_of_memory_exit(void)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Trap-door near miss: play sound 6 and announce the escape. */
 int select_mode_six_and_show_text(void)
 {
@@ -2067,14 +2063,14 @@ int select_mode_six_and_show_text(void)
 #endif
 
 #if (!defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS) && \
-    (!defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY)
+    QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define current_action \
     (*(qmajik_actor far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Definition-handler wrapper: replace the unused target with the acting
    creature and forward the item to the summoning trap. */
 int apply_current_action_pair(void far *unused_target,

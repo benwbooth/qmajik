@@ -509,7 +509,6 @@ void choose_retreat_direction(qmajik_actor far *actor)
 typedef qmajik_actor band_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Split the creature's maximum hit points into five equal bands and
    return which band (0 full .. 4 nearly dead) its current hits sit in. */
 int value_band(band_record far *record)
@@ -528,10 +527,8 @@ int value_band(band_record far *record)
     return 0;
 }
 #endif
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Count the descriptor's enchantment ids (image 0xE259; the factory's
    count_paired_entries): a zero word ends each group, a second zero
    word is skipped. */
@@ -552,13 +549,9 @@ int count_value_pairs(struct sequence_record far *record)
     }
     return count;
 }
-#endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 struct sequence_kind property_table[1];
-#endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Count the descriptor's property groups whose first property passes
    the rank gate (image 0xE2E3; the factory's count_groups_within_rank).
    Groups are zero-word separated runs of property ids. */
@@ -586,9 +579,7 @@ int count_rank_groups_within(struct grouped_sequence_record far *record,
     }
     return count;
 }
-#endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Word offset of the wanted property group inside the descriptor's
    property list (image 0xE35D; the factory's position_of_group). */
 int rank_group_offset(struct grouped_sequence_record far *record,
@@ -619,7 +610,6 @@ int rank_group_offset(struct grouped_sequence_record far *record,
     return 0;
 }
 #endif
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_NAVIGATION
 /* Clear bit 0x4 of the flag word on every item the creature carries:
@@ -647,7 +637,6 @@ int clear_node_marks(qmajik_actor far *record)
 typedef qmajik_effect_owner filter_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 #define collected_list (*(struct filter_result near (*)[21])((unsigned char near *)&bestiary_data + 13764))
 
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
@@ -676,7 +665,6 @@ int collect_filter_nodes(filter_record far *record, unsigned mask)
     collected_list[count].mark = 0;
     return count;
 }
-#endif
 #endif
 /* ===== End inlined source: recutil.c ===== */
 #undef QMAJIK_SEGMENT
@@ -934,7 +922,6 @@ struct allocated_words {
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Allocate a pool record and fill its header (image 0x21C29; catalog
    MAKE_RECORD), clearing both chain links. */
 void far *make_record(kind, strength, magnitude, tag, handler)
@@ -959,7 +946,6 @@ int handler;
     return record;
 }
 #endif
-#endif
 
 typedef qmajik_actor targeted_record;
 
@@ -982,7 +968,6 @@ int effective_seeing(targeted_record far *record)
 typedef qmajik_effect_record value_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Attach an item-use action effect carrying the
    source record's magnitude. */
 int create_record_effect(void far *owner,
@@ -993,9 +978,7 @@ int create_record_effect(void far *owner,
         QMAJIK_TAG_ITEM_USE, QMAJIK_HANDLER_ITEM_USE_ACTION);
     return 0;
 }
-#endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Definition-handler wrapper: dispatch the item action for the acting
    creature (DGROUP+0x135, 0x406A5); the target words pushed by the
    dispatch are unread, the item pointer words are forwarded. */
@@ -1007,7 +990,6 @@ int dispatch_acting_item_success(void far *unused_target,
         item);
     return 1;
 }
-#endif
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS

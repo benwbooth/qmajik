@@ -9,26 +9,43 @@
  */
 /* ===== Begin inlined source: INITDATA.C ===== */
 /* Relocation-aware movement and startup data recovered from MAJIK.EXE. */
-/* Byte literals serialize the original data image; pointer-slot ordinals
-   are stable evidence labels, and every pointer remains a linker fixup. */
+#include "qconst.h"
+
+enum qmajik_startup_data_layout {
+    QMAJIK_STARTUP_COMMAND_METADATA_WORDS = 27,
+    QMAJIK_STARTUP_COMMAND_TEXT_COUNT = 36,
+    QMAJIK_STARTUP_RUNTIME_STATE_BYTES = 72
+};
+
+/* The first twenty bytes are the row half of the ten-entry keypad movement
+   table.  The following twenty-seven words are startup command metadata;
+   their consumers use the table as words, so keeping them word-typed makes
+   the endian/layout contract explicit. */
+typedef struct qmajik_startup_navigation_data {
+    int direction_rows[QMAJIK_DIRECTION_TABLE_ENTRIES];
+    int command_metadata[QMAJIK_STARTUP_COMMAND_METADATA_WORDS];
+} qmajik_startup_navigation_data;
+
 typedef struct movement_and_startup_data_layout
     movement_and_startup_data_layout;
 extern movement_and_startup_data_layout movement_and_startup_data;
 #include "inittext.h"
 struct movement_and_startup_data_layout {
-    /* Direction deltas and movement-table words used by startup/gameplay. */
-    unsigned char movement_table[74];
-    /* The original table is an ordered catalog of startup command strings. */
-    char far *startup_command_text[36];
-    unsigned char startup_runtime_state[72];
+    qmajik_startup_navigation_data navigation;
+    /* Ordered catalog of startup command strings, in original link order. */
+    char far *startup_command_text[QMAJIK_STARTUP_COMMAND_TEXT_COUNT];
+    /* Zeroed allocator/runtime workspace reserved by the startup module. */
+    unsigned char startup_runtime_state[QMAJIK_STARTUP_RUNTIME_STATE_BYTES];
 };
 movement_and_startup_data_layout movement_and_startup_data = {
     {
-        0x00, 0x00, 0xff, 0xff, 0x00, 0x00, 0x01, 0x00, 0xff, 0xff, 0x00, 0x00, 0x01, 0x00, 0xff, 0xff,
-        0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x04, 0x00, 0x03, 0x00, 0x01, 0x00,
-        0x06, 0x00, 0x02, 0x00, 0x01, 0x00, 0x07, 0x00, 0x05, 0x00, 0x05, 0x00, 0x09, 0x00, 0x03, 0x00,
-        0x04, 0x00, 0x08, 0x00, 0x07, 0x00, 0x09, 0x00, 0x08, 0x00, 0x06, 0x00, 0x00, 0x00, 0x0a, 0x00,
-        0x17, 0x00, 0x0e, 0x00, 0x00, 0x00, 0xe8, 0x03, 0x00, 0x00,
+        {
+            0, -1, 0, 1, -1, 0, 1, -1, 0, 1,
+        },
+        {
+            0, 0, 2, 4, 3, 1, 6, 2, 1, 7, 5, 5, 9, 3,
+            4, 8, 7, 9, 8, 6, 0, 10, 23, 14, 0, 1000, 0,
+        },
     },
     (void far *)&startup_arrow_key_help,
     (void far *)&startup_quit_command,
@@ -67,11 +84,11 @@ movement_and_startup_data_layout movement_and_startup_data = {
     (void far *)&startup_weight_command,
     (void far *)&startup_status_command,
     {
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
     },
 };
 /* ===== End inlined source: INITDATA.C ===== */

@@ -100,248 +100,248 @@ bestiary_data_layout bestiary_data = {
     {
         /* 15479_mold: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 10056),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_MOLD),
             /* variant count */ 26,
             /* kind display name */ (char far *)bestiary_text_15479_mold,
             /* kind metadata */ 0
         },
         /* 16589_animal: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 6856),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_ANIMAL),
             /* variant count */ 9,
             /* kind display name */ (char far *)bestiary_text_16589_animal,
             /* kind metadata */ 0
         },
         /* 16596_undead: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 7656),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_UNDEAD),
             /* variant count */ 20,
             /* kind display name */ (char far *)bestiary_text_16596_undead,
             /* kind metadata */ 0
         },
         /* 14917_lich: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 3406),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_LICH),
             /* variant count */ 7,
             /* kind display name */ (char far *)bestiary_text_14917_lich,
             /* kind metadata */ 0
         },
         /* 15341_vampire: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 4156),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_VAMPIRE),
             /* variant count */ 6,
             /* kind display name */ (char far *)bestiary_text_15341_vampire,
             /* kind metadata */ 0
         },
         /* 15236_wraith: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 5956),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_WRAITH),
             /* variant count */ 8,
             /* kind display name */ (char far *)bestiary_text_15236_wraith,
             /* kind metadata */ 0
         },
         /* 16603_demon: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 5556),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_DEMON),
             /* variant count */ 8,
             /* kind display name */ (char far *)bestiary_text_16603_demon,
             /* kind metadata */ 0
         },
         /* 15163_devil: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 4456),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_DEVIL),
             /* variant count */ 13,
             /* kind display name */ (char far *)bestiary_text_15163_devil,
             /* kind metadata */ 0
         },
         /* 14891_ghost: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 5106),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_GHOST),
             /* variant count */ 9,
             /* kind display name */ (char far *)bestiary_text_14891_ghost,
             /* kind metadata */ 0
         },
         /* 16609_insect: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 3756),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_INSECT),
             /* variant count */ 8,
             /* kind display name */ (char far *)bestiary_text_16609_insect,
             /* kind metadata */ 0
         },
         /* 16616_dragon: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 9156),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_DRAGON),
             /* variant count */ 18,
             /* kind display name */ (char far *)bestiary_text_16616_dragon,
             /* kind metadata */ 0
         },
         /* 16623_giant: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 256),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_GIANT),
             /* variant count */ 23,
             /* kind display name */ (char far *)bestiary_text_16623_giant,
             /* kind metadata */ 0
         },
         /* 16629_orc: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 6356),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_ORC),
             /* variant count */ 10,
             /* kind display name */ (char far *)bestiary_text_16629_orc,
             /* kind metadata */ 0
         },
         /* 16633_goblin: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 1406),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_GOBLIN),
             /* variant count */ 6,
             /* kind display name */ (char far *)bestiary_text_16633_goblin,
             /* kind metadata */ 0
         },
         /* 16640_frog: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 2406),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_FROG),
             /* variant count */ 7,
             /* kind display name */ (char far *)bestiary_text_16640_frog,
             /* kind metadata */ 0
         },
         /* 16645_fairy: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 8656),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_FAIRY),
             /* variant count */ 10,
             /* kind display name */ (char far *)bestiary_text_16645_fairy,
             /* kind metadata */ 0
         },
         /* 16651_carnivorous_plant: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 2756),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_CARNIVOROUS_PLANT),
             /* variant count */ 13,
             /* kind display name */ (char far *)bestiary_text_16651_carnivorous_plant,
             /* kind metadata */ 0
         },
         /* 16669_troll: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 7306),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_TROLL),
             /* variant count */ 7,
             /* kind display name */ (char far *)bestiary_text_16669_troll,
             /* kind metadata */ 0
         },
         /* 16675_jelly: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 1706),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_JELLY),
             /* variant count */ 14,
             /* kind display name */ (char far *)bestiary_text_16675_jelly,
             /* kind metadata */ 0
         },
         /* 16681_elemental: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 11356),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_ELEMENTAL),
             /* variant count */ 8,
             /* kind display name */ (char far *)bestiary_text_16681_elemental,
             /* kind metadata */ 0
         },
         /* 16691_angel: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 11756),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_ANGEL),
             /* variant count */ 4,
             /* kind display name */ (char far *)bestiary_text_16691_angel,
             /* kind metadata */ 0
         },
         /* 16697_fish: variants, count, display label, metadata. */
         {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 11956),
+            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_FISH),
             /* variant count */ 4,
             /* kind display name */ (char far *)bestiary_text_16697_fish,
             /* kind metadata */ 0
         },
     },
     /* one-past-the-last kind table anchor */
-    (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + 12156),
+    (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_END),
     /* Class grant tables and relationship data. */
     {
         /* Two-byte prefix emitted before the grant tables. */
-        { 9, 0 },
+        9,
         /* first_attribute_table: sixteen kind/handler/tag grants. */
         {
-            { 32839, 0, 1011 }, /* slot 0 */
-            { 32809, 0, 1011 }, /* slot 1 */
-            { 32888, 0, 1011 }, /* slot 2 */
-            { 32801, 0, 1011 }, /* slot 3 */
-            { 32806, 0, 1011 }, /* slot 4 */
-            { 32823, 0, 1011 }, /* slot 5 */
-            { 32796, 0, 1011 }, /* slot 6 */
-            { 32848, 0, 1011 }, /* slot 7 */
-            { 32797, 0, 1011 }, /* slot 8 */
-            { 32841, 0, 1011 }, /* slot 9 */
-            { 32892, 0, 1011 }, /* slot 10 */
-            { 32902, 0, 1011 }, /* slot 11 */
-            { 32776, 0, 1011 }, /* slot 12 */
-            { 32778, 0, 1011 }, /* slot 13 */
-            { 32847, 0, 1011 }, /* slot 14 */
-            { 32816, 0, 1011 }, /* slot 15 */
+            { 32839, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 0; master variant 71 */
+            { 32809, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 1; master variant 41 */
+            { 32888, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 2; master variant 120 */
+            { 32801, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 3; master variant 33 */
+            { 32806, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 4; master variant 38 */
+            { 32823, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 5; master variant 55 */
+            { 32796, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 6; master variant 28 */
+            { 32848, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 7; master variant 80 */
+            { 32797, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 8; master variant 29 */
+            { 32841, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 9; master variant 73 */
+            { 32892, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 10; master variant 124 */
+            { 32902, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 11; master variant 134 */
+            { 32776, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 12; master variant 8 */
+            { 32778, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 13; master variant 10 */
+            { 32847, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 14; master variant 79 */
+            { 32816, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 15; master variant 48 */
         },
         /* second_attribute_table: sixteen kind/handler/tag grants. */
         {
-            { 32858, 0, 1011 }, /* slot 0 */
-            { 32859, 0, 1011 }, /* slot 1 */
-            { 32860, 0, 1011 }, /* slot 2 */
-            { 32861, 0, 1011 }, /* slot 3 */
-            { 32929, 0, 1011 }, /* slot 4 */
-            { 32916, 0, 1011 }, /* slot 5 */
-            { 32917, 0, 1011 }, /* slot 6 */
-            { 32894, 0, 1011 }, /* slot 7 */
-            { 0, 0, 1011 }, /* slot 8 */
-            { 32857, 0, 1011 }, /* slot 9 */
-            { 32862, 0, 1011 }, /* slot 10 */
-            { 32863, 0, 1011 }, /* slot 11 */
-            { 32807, 0, 1011 }, /* slot 12 */
-            { 32779, 0, 1011 }, /* slot 13 */
-            { 32865, 0, 1011 }, /* slot 14 */
-            { 32866, 0, 1011 }, /* slot 15 */
+            { 32858, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 0; master variant 90 */
+            { 32859, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 1; master variant 91 */
+            { 32860, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 2; master variant 92 */
+            { 32861, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 3; master variant 93 */
+            { 32929, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 4; master variant 161 */
+            { 32916, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 5; master variant 148 */
+            { 32917, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 6; master variant 149 */
+            { 32894, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 7; master variant 126 */
+            { 0, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 8 */
+            { 32857, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 9; master variant 89 */
+            { 32862, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 10; master variant 94 */
+            { 32863, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 11; master variant 95 */
+            { 32807, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 12; master variant 39 */
+            { 32779, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 13; master variant 11 */
+            { 32865, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 14; master variant 97 */
+            { 32866, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 15; master variant 98 */
         },
         /* third_attribute_table: sixteen kind/handler/tag grants. */
         {
-            { 32906, 0, 1011 }, /* slot 0 */
-            { 32808, 0, 1011 }, /* slot 1 */
-            { 32810, 0, 1011 }, /* slot 2 */
+            { 32906, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 0; master variant 138 */
+            { 32808, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 1; master variant 40 */
+            { 32810, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 2; master variant 42 */
             { 92, 0, 0 }, /* slot 3 */
             { 91, 0, 0 }, /* slot 4 */
-            { 32887, 0, 1011 }, /* slot 5 */
-            { 32832, 0, 1011 }, /* slot 6 */
-            { 1085, 0, 1011 }, /* slot 7 */
-            { 32908, 0, 1011 }, /* slot 8 */
-            { 32913, 0, 1011 }, /* slot 9 */
-            { 32855, 0, 1011 }, /* slot 10 */
-            { 32920, 0, 1011 }, /* slot 11 */
-            { 32941, 0, 1011 }, /* slot 12 */
-            { 32924, 0, 1011 }, /* slot 13 */
-            { 32907, 0, 1011 }, /* slot 14 */
-            { 32910, 0, 1011 }, /* slot 15 */
+            { 32887, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 5; master variant 119 */
+            { 32832, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 6; master variant 64 */
+            { 1085, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 7 */
+            { 32908, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 8; master variant 140 */
+            { 32913, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 9; master variant 145 */
+            { 32855, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 10; master variant 87 */
+            { 32920, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 11; master variant 152 */
+            { 32941, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 12; master variant 173 */
+            { 32924, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 13; master variant 156 */
+            { 32907, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 14; master variant 139 */
+            { 32910, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 15; master variant 142 */
         },
         /* fourth_attribute_table: sixteen kind/handler/tag grants. */
         {
-            { 32781, 0, 1011 }, /* slot 0 */
-            { 32849, 0, 1011 }, /* slot 1 */
-            { 32942, 0, 1011 }, /* slot 2 */
-            { 32889, 0, 1011 }, /* slot 3 */
-            { 32890, 0, 1011 }, /* slot 4 */
-            { 32891, 0, 1011 }, /* slot 5 */
-            { 32893, 0, 1011 }, /* slot 6 */
-            { 32899, 0, 1011 }, /* slot 7 */
-            { 32845, 0, 1011 }, /* slot 8 */
-            { 32775, 0, 1011 }, /* slot 9 */
-            { 32774, 0, 1011 }, /* slot 10 */
-            { 32864, 0, 1011 }, /* slot 11 */
+            { 32781, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 0; master variant 13 */
+            { 32849, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 1; master variant 81 */
+            { 32942, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 2; master variant 174 */
+            { 32889, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 3; master variant 121 */
+            { 32890, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 4; master variant 122 */
+            { 32891, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 5; master variant 123 */
+            { 32893, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 6; master variant 125 */
+            { 32899, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 7; master variant 131 */
+            { 32845, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 8; master variant 77 */
+            { 32775, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 9; master variant 7 */
+            { 32774, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 10; master variant 6 */
+            { 32864, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 11; master variant 96 */
             { 133, 0, 0 }, /* slot 12 */
-            { 26, 165, 1044 }, /* slot 13 */
-            { 32786, 0, 1011 }, /* slot 14 */
-            { 32935, 0, 1011 }, /* slot 15 */
+            { 26, 165, QMAJIK_TAG_ACTION_PHASE }, /* slot 13 */
+            { 32786, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 14; master variant 18 */
+            { 32935, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 15; master variant 167 */
         },
         /* fifth_attribute_table: sixteen kind/handler/tag grants. */
         {
             { 42, 0, 0 }, /* slot 0 */
-            { 32943, 0, 1011 }, /* slot 1 */
-            { 32937, 0, 0 }, /* slot 2 */
+            { 32943, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 1; master variant 175 */
+            { 32937, 0, 0 }, /* slot 2; master variant 169 */
             { 79, 0, 0 }, /* slot 3 */
-            { 32936, 0, 1011 }, /* slot 4 */
+            { 32936, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 4; master variant 168 */
             { 9, 0, 0 }, /* slot 5 */
             { 65, 0, 0 }, /* slot 6 */
             { 80, 0, 0 }, /* slot 7 */
@@ -357,7 +357,7 @@ bestiary_data_layout bestiary_data = {
         /* sixth_attribute_table: sixteen kind/handler/tag grants. */
         {
             { 93, 0, 0 }, /* slot 0 */
-            { 32773, 0, 1011 }, /* slot 1 */
+            { 32773, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 1; master variant 5 */
             { 0, 0, 0 }, /* slot 2 */
             { 0, 0, 0 }, /* slot 3 */
             { 94, 0, 0 }, /* slot 4 */
@@ -376,16 +376,16 @@ bestiary_data_layout bestiary_data = {
         /* seventh_attribute_table: sixteen kind/handler/tag grants. */
         {
             { 0, 0, 0 }, /* slot 0 */
-            { 32915, 10, 1047 }, /* slot 1 */
+            { 32915, 10, QMAJIK_TAG_TAUGHT_SPELL }, /* slot 1; master variant 147 */
             { 0, 0, 0 }, /* slot 2 */
             { 0, 0, 0 }, /* slot 3 */
             { 0, 0, 0 }, /* slot 4 */
-            { 1068, 0, 1029 }, /* slot 5 */
-            { 1069, 0, 1029 }, /* slot 6 */
-            { 1070, 0, 1029 }, /* slot 7 */
-            { 1071, 0, 1029 }, /* slot 8 */
-            { 1072, 0, 1029 }, /* slot 9 */
-            { 1073, 0, 1029 }, /* slot 10 */
+            { 1068, 0, QMAJIK_TAG_TOUCH_PRIMARY }, /* slot 5 */
+            { 1069, 0, QMAJIK_TAG_TOUCH_PRIMARY }, /* slot 6 */
+            { 1070, 0, QMAJIK_TAG_TOUCH_PRIMARY }, /* slot 7 */
+            { 1071, 0, QMAJIK_TAG_TOUCH_PRIMARY }, /* slot 8 */
+            { 1072, 0, QMAJIK_TAG_TOUCH_PRIMARY }, /* slot 9 */
+            { 1073, 0, QMAJIK_TAG_TOUCH_PRIMARY }, /* slot 10 */
             { 156, 0, 0 }, /* slot 11 */
             { 1075, 0, 0 }, /* slot 12 */
             { 159, 0, 0 }, /* slot 13 */
@@ -394,12 +394,12 @@ bestiary_data_layout bestiary_data = {
         },
         /* eighth_flag_table: one grant for each flag bit used by actors. */
         {
-            { 1113, 66, 1022 }, /* slot 0 */
-            { 32814, 0, 1011 }, /* slot 1 */
-            { 32912, 0, 1011 }, /* slot 2 */
-            { 1082, 0, 1029 }, /* slot 3 */
-            { 1083, 0, 1029 }, /* slot 4 */
-            { 1084, 0, 1029 } /* slot 5 */
+            { 1113, 66, QMAJIK_TAG_PRE_ACTION_PHASE }, /* slot 0 */
+            { 32814, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 1; master variant 46 */
+            { 32912, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 2; master variant 144 */
+            { 1082, 0, QMAJIK_TAG_TOUCH_PRIMARY }, /* slot 3 */
+            { 1083, 0, QMAJIK_TAG_TOUCH_PRIMARY }, /* slot 4 */
+            { 1084, 0, QMAJIK_TAG_TOUCH_PRIMARY } /* slot 5 */
         }
     },
     {
@@ -459,16 +459,12 @@ bestiary_data_layout bestiary_data = {
         REL_DISGUISE, /* related-effect sweep slot 9 */
         REL_MASTER_40 /* related-effect sweep slot 10 */
     },
-    /* Reserved relationship bytes; the recovered game leaves all 120 zero. */
+    /* Reserved relationship words; the recovered game leaves all 60 zero. */
     {
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     },
 };
 

@@ -261,7 +261,7 @@ int inspect_current_cell(qmajik_item far *object,
 #include "coredef.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clamp a panel coordinate to the 0..34 band (shims: 0x56B0). */
 int clamp_panel_row(int panel_row)
 {
@@ -285,7 +285,7 @@ int clamp_panel_column(int panel_column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* The item factory's byte clear (image 0xD5D1; catalog 17). */
 int clear_bytes(char far *where, int count)
 {
@@ -348,7 +348,7 @@ int strcat(char far *destination, char far *source)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Effect-total callback (image 0x21C84): add the record's magnitude to
    the running total.  The candidate the total is being computed for
    arrives as a far-pointer word pair and is not read. */
@@ -430,7 +430,7 @@ int clear_other_flags(qmajik_actor far *record, unsigned char mask)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
    catalog ROLL_DICE_POOL); zero faces returns the base alone. */
 int roll_dice_total(int base, int rolls, int sides)
@@ -482,7 +482,7 @@ int play_alternating_tones(qmajik_speaker_frequency first_frequency,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Replace every character of a string with a random one from the
    58-character run starting at '@' (image 0xDECF). */
 int randomize_text(char far *text)
@@ -500,7 +500,7 @@ int randomize_text(char far *text)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Decay a record's magnitude by a tenth each tick; unlink and recycle
    it from its square once the magnitude runs out. */
 int decay_record(qmajik_pool_record far *owner,
@@ -515,17 +515,7 @@ int decay_record(qmajik_pool_record far *owner,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
-/* A record holding three far pointers and a trailing word from +0x0e
-   on; not matched to a catalog family, so it remains private here. */
-struct pointer_flags {
-    char before_pointers[CORE_POINTER_RECORD_PREFIX_BYTES];
-    void far *large;           /* +0x0e */
-    void far *medium;          /* +0x12 */
-    void far *small;           /* +0x16 */
-    int extra;                 /* +0x1a */
-};
-
+#if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
 unsigned pointer_flag_mask(struct pointer_flags far *record)
@@ -955,7 +945,7 @@ return_name:
 #include "coredef.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clamp a panel coordinate to the 0..34 band (shims: 0x56B0). */
 int clamp_panel_row(int panel_row)
 {
@@ -979,7 +969,7 @@ int clamp_panel_column(int panel_column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* The item factory's byte clear (image 0xD5D1; catalog 17). */
 int clear_bytes(char far *where, int count)
 {
@@ -1042,7 +1032,7 @@ int strcat(char far *destination, char far *source)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Effect-total callback (image 0x21C84): add the record's magnitude to
    the running total.  The candidate the total is being computed for
    arrives as a far-pointer word pair and is not read. */
@@ -1124,7 +1114,7 @@ int clear_other_flags(qmajik_actor far *record, unsigned char mask)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
    catalog ROLL_DICE_POOL); zero faces returns the base alone. */
 int roll_dice_total(int base, int rolls, int sides)
@@ -1176,7 +1166,7 @@ int play_alternating_tones(qmajik_speaker_frequency first_frequency,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Replace every character of a string with a random one from the
    58-character run starting at '@' (image 0xDECF). */
 int randomize_text(char far *text)
@@ -1194,7 +1184,7 @@ int randomize_text(char far *text)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Decay a record's magnitude by a tenth each tick; unlink and recycle
    it from its square once the magnitude runs out. */
 int decay_record(qmajik_pool_record far *owner,
@@ -1209,17 +1199,7 @@ int decay_record(qmajik_pool_record far *owner,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
-/* A record holding three far pointers and a trailing word from +0x0e
-   on; not matched to a catalog family, so it remains private here. */
-struct pointer_flags {
-    char before_pointers[CORE_POINTER_RECORD_PREFIX_BYTES];
-    void far *large;           /* +0x0e */
-    void far *medium;          /* +0x12 */
-    void far *small;           /* +0x16 */
-    int extra;                 /* +0x1a */
-};
-
+#if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
 unsigned pointer_flag_mask(struct pointer_flags far *record)

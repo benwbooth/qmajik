@@ -14,12 +14,18 @@
 typedef struct cell_list_data_layout cell_list_data_layout;
 extern cell_list_data_layout cell_list_data;
 struct cell_list_data_layout {
-    /* Initial list-table anchor: two little-endian words from the data image. */
-    unsigned char cell_list_prefix[4];
+    /* The compiler's list-table tag is the ASCII pair "s1".  The following
+       word is zero in the recovered image and separates the tag from the
+       three independently relocated list anchors below. */
+    char list_table_tag[2];
+    unsigned char list_table_tag_padding[2];
 };
 cell_list_data_layout cell_list_data = {
     {
-        0x73, 0x31, 0x00, 0x00,
+        's', '1',
+    },
+    {
+        0, 0,
     },
 };
 unsigned char floor_list_table = 0;

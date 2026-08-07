@@ -11,9 +11,25 @@ enum core_utility_rule {
     CORE_POINTER_RECORD_PREFIX_BYTES = 14
 };
 
-#define CORE_POINTER_SMALL_PRESENT 0x001
-#define CORE_POINTER_MEDIUM_PRESENT 0x010
-#define CORE_POINTER_LARGE_PRESENT 0x100
-#define CORE_POINTER_EXTRA_PRESENT 0x200
+/* Nibble-spaced bits in the pointer-presence word.  These are enum values
+   rather than preprocessor aliases so the compiler and debugger retain the
+   fact that they form one mask type. */
+enum core_pointer_presence_mask {
+    CORE_POINTER_SMALL_PRESENT = 1,
+    CORE_POINTER_MEDIUM_PRESENT = 16,
+    CORE_POINTER_LARGE_PRESENT = 256,
+    CORE_POINTER_EXTRA_PRESENT = 512
+};
+
+/* Shared shape of the core utility's pointer-presence record.  The
+   definition belongs here so every recovered fragment uses one canonical
+   declaration instead of carrying a private copy. */
+struct pointer_flags {
+    char before_pointers[CORE_POINTER_RECORD_PREFIX_BYTES];
+    void far *large;
+    void far *medium;
+    void far *small;
+    int extra;
+};
 
 #endif

@@ -31,7 +31,7 @@ int unlink_and_recycle_record(qmajik_pool_record far *record)
 #include "menudata.h"
 /* Screen/table initialization routines recovered from MAJIK.EXE. */
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 #define screen_entries \
     (*(qmajik_menu_entry near (*)[QMAJIK_MENU_SCREEN_CAPACITY]) \
          ((unsigned char near *)&menu_display_data + \
@@ -65,7 +65,7 @@ int clear_screen_entries(void)
 #endif
 
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 enum screen_clear_rule {
     SCREEN_CLEAR_CGA_COLOUR_CLASS = 2,
     SCREEN_CLEAR_CGA_GRAPHICS_MODE = 4,
@@ -107,7 +107,7 @@ int clear_screen_rows(int rows)
 #endif
 
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
+#if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Run the five per-draw stages in order over one context. */
 int refresh_creature_panel(void far *context)
 {
@@ -185,7 +185,7 @@ int add_text_list_entry(void far *object, char far *suffix)
 #include "menudata.h"
 /* Screen/table initialization routines recovered from MAJIK.EXE. */
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 #define screen_entries \
     (*(qmajik_menu_entry near (*)[QMAJIK_MENU_SCREEN_CAPACITY]) \
          ((unsigned char near *)&menu_display_data + \
@@ -219,7 +219,7 @@ int clear_screen_entries(void)
 #endif
 
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 enum screen_clear_rule {
     SCREEN_CLEAR_CGA_COLOUR_CLASS = 2,
     SCREEN_CLEAR_CGA_GRAPHICS_MODE = 4,
@@ -261,7 +261,7 @@ int clear_screen_rows(int rows)
 #endif
 
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
+#if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Run the five per-draw stages in order over one context. */
 int refresh_creature_panel(void far *context)
 {

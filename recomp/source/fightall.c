@@ -843,7 +843,6 @@ struct allocated_words {
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Allocate a pool record and fill its header (image 0x21C29; catalog
    MAKE_RECORD), clearing both chain links. */
 void far *make_record(kind, strength, magnitude, tag, handler)
@@ -868,7 +867,6 @@ int handler;
     return record;
 }
 #endif
-#endif
 
 typedef qmajik_actor targeted_record;
 
@@ -891,7 +889,6 @@ int effective_seeing(targeted_record far *record)
 typedef qmajik_effect_record value_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Attach an item-use action effect carrying the
    source record's magnitude. */
 int create_record_effect(void far *owner,
@@ -902,9 +899,7 @@ int create_record_effect(void far *owner,
         QMAJIK_TAG_ITEM_USE, QMAJIK_HANDLER_ITEM_USE_ACTION);
     return 0;
 }
-#endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Definition-handler wrapper: dispatch the item action for the acting
    creature (DGROUP+0x135, 0x406A5); the target words pushed by the
    dispatch are unread, the item pointer words are forwarded. */
@@ -916,7 +911,6 @@ int dispatch_acting_item_success(void far *unused_target,
         item);
     return 1;
 }
-#endif
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
@@ -2173,7 +2167,6 @@ int resolve_actor_collision(qmajik_actor far *flying,
 #include "mapleaf.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Blank every drawn cell and mark it changed, forcing a full redraw. */
 int clear_terrain_grid(void)
 {
@@ -2188,9 +2181,7 @@ int clear_terrain_grid(void)
     }
     return 0;
 }
-#endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Mark every drawn cell changed without blanking it. */
 int mark_terrain_grid(void)
 {
@@ -2203,10 +2194,8 @@ int mark_terrain_grid(void)
     return 0;
 }
 #endif
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_MAP_GENERATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* True when both vertical or both horizontal neighbours of a square
    are kind 3 or kind 8. */
 int map_has_opposite_open_neighbors(int row, int column)
@@ -2222,9 +2211,7 @@ int map_has_opposite_open_neighbors(int row, int column)
             ((state = map_grid[row].cells[column - 1].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL));
 }
-#endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Rewrite every kind-6 (plain) square to kind 2. */
 int normalize_map_state_six(void)
 {
@@ -2254,7 +2241,6 @@ int normalize_inner_map_state_eight(void)
     }
     return 0;
 }
-#endif
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_COMBAT

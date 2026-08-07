@@ -106,7 +106,7 @@ typedef struct qmajik_actor_kind {
 
 /* Six-byte template for one innate effect granted by a bestiary entry. */
 typedef struct qmajik_actor_grant {
-    unsigned int kind;
+    qmajik_effect_kind kind;
     int handler;
     int tag;
 } qmajik_actor_grant;

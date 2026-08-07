@@ -934,7 +934,7 @@ struct allocated_words {
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Allocate a pool record and fill its header (image 0x21C29; catalog
    MAKE_RECORD), clearing both chain links. */
 void far *make_record(kind, strength, magnitude, tag, handler)
@@ -982,7 +982,7 @@ int effective_seeing(targeted_record far *record)
 typedef qmajik_effect_record value_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Attach an item-use action effect carrying the
    source record's magnitude. */
 int create_record_effect(void far *owner,
@@ -995,7 +995,6 @@ int create_record_effect(void far *owner,
 }
 #endif
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Definition-handler wrapper: dispatch the item action for the acting
    creature (DGROUP+0x135, 0x406A5); the target words pushed by the
    dispatch are unread, the item pointer words are forwarded. */
@@ -1007,7 +1006,6 @@ int dispatch_acting_item_success(void far *unused_target,
         item);
     return 1;
 }
-#endif
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
@@ -1126,7 +1124,7 @@ int scan_actor_cell_objects(qmajik_actor far *actor)
 char still_in_pit_message[] = "you are still stuck in the pit";
 #endif
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 char trap_door_escape_message[] = "you almost fall through a trap door!";
 #else
 extern char trap_door_escape_message[];
@@ -1147,7 +1145,6 @@ void out_of_memory_exit(void)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Trap-door near miss: play sound 6 and announce the escape. */
 int select_mode_six_and_show_text(void)
 {
@@ -1156,17 +1153,15 @@ int select_mode_six_and_show_text(void)
     return 1;
 }
 #endif
-#endif
 
-#if (!defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS) && \
-    (!defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY)
+#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define current_action \
     (*(qmajik_actor far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Definition-handler wrapper: replace the unused target with the acting
    creature and forward the item to the summoning trap. */
 int apply_current_action_pair(void far *unused_target,
@@ -2201,15 +2196,15 @@ int mark_wall_cell(void far *record, int row, int column)
 /* Small record-effect routines recovered from MAJIK.EXE. */
 
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 char energies_swell_message[] = "your magical energies swell";
 #endif
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 char aura_fades_message[] = "the magical aura fades away";
 #endif
 #include "auradef.h"
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Restore mana: add a maximum-scaled share (magnitude/30) to the current
    mana, clamped at the ceiling, and tell the hero. */
 int add_scaled_charge(qmajik_actor far *actor,
@@ -2227,7 +2222,7 @@ int add_scaled_charge(qmajik_actor far *actor,
     return 0;
 }
 #endif
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Remove the first master-variant effect (kind bit 0x8000) whose
    magnitude is within the threshold, announcing the fading aura. */
 int consume_eligible_effect(qmajik_pool_record far *owner,
@@ -2767,15 +2762,15 @@ collision_complete:
 /* Small record-effect routines recovered from MAJIK.EXE. */
 
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 char energies_swell_message[] = "your magical energies swell";
 #endif
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 char aura_fades_message[] = "the magical aura fades away";
 #endif
 #include "auradef.h"
 
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
+#if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Restore mana: add a maximum-scaled share (magnitude/30) to the current
    mana, clamped at the ceiling, and tell the hero. */
 int add_scaled_charge(qmajik_actor far *actor,
@@ -2793,7 +2788,7 @@ int add_scaled_charge(qmajik_actor far *actor,
     return 0;
 }
 #endif
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
+#if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Remove the first master-variant effect (kind bit 0x8000) whose
    magnitude is within the threshold, announcing the fading aura. */
 int consume_eligible_effect(qmajik_pool_record far *owner,
@@ -3279,7 +3274,6 @@ int set_record_state(qmajik_actor far *record, int mode)
 #include "coredef.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Clamp a panel coordinate to the 0..34 band (shims: 0x56B0). */
 int clamp_panel_row(int panel_row)
 {
@@ -3300,10 +3294,8 @@ int clamp_panel_column(int panel_column)
     return panel_column;
 }
 #endif
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* The item factory's byte clear (image 0xD5D1; catalog 17). */
 int clear_bytes(char far *where, int count)
 {
@@ -3315,7 +3307,6 @@ int clear_bytes(char far *where, int count)
     }
     return 0;
 }
-#endif
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_TYPE_SYSTEM
@@ -3366,7 +3357,6 @@ int strcat(char far *destination, char far *source)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Effect-total callback (image 0x21C84): add the record's magnitude to
    the running total.  The candidate the total is being computed for
    arrives as a far-pointer word pair and is not read. */
@@ -3375,7 +3365,6 @@ int record_value_plus(int candidate_offset, int candidate_segment,
 {
     return record->magnitude + amount;
 }
-#endif
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_COMMANDS
@@ -3448,7 +3437,6 @@ int clear_other_flags(qmajik_actor far *record, unsigned char mask)
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
    catalog ROLL_DICE_POOL); zero faces returns the base alone. */
 int roll_dice_total(int base, int rolls, int sides)
@@ -3463,7 +3451,6 @@ int roll_dice_total(int base, int rolls, int sides)
         total += random_below(sides);
     return base + total;
 }
-#endif
 #endif
 
 
@@ -3500,7 +3487,6 @@ int play_alternating_tones(qmajik_speaker_frequency first_frequency,
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_WORLD_SYSTEM
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Replace every character of a string with a random one from the
    58-character run starting at '@' (image 0xDECF). */
 int randomize_text(char far *text)
@@ -3514,11 +3500,9 @@ int randomize_text(char far *text)
     return 0;
 }
 #endif
-#endif
 
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Decay a record's magnitude by a tenth each tick; unlink and recycle
    it from its square once the magnitude runs out. */
 int decay_record(qmajik_pool_record far *owner,
@@ -3530,20 +3514,8 @@ int decay_record(qmajik_pool_record far *owner,
     return 1;
 }
 #endif
-#endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#if !defined(QMAJIK_PART) || QMAJIK_PART == QMAJIK_PART_TERTIARY
-/* A record holding three far pointers and a trailing word from +0x0e
-   on; not matched to a catalog family, so it remains private here. */
-struct pointer_flags {
-    char before_pointers[CORE_POINTER_RECORD_PREFIX_BYTES];
-    void far *large;           /* +0x0e */
-    void far *medium;          /* +0x12 */
-    void far *small;           /* +0x16 */
-    int extra;                 /* +0x1a */
-};
-
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
 unsigned pointer_flag_mask(struct pointer_flags far *record)
@@ -3561,7 +3533,6 @@ unsigned pointer_flag_mask(struct pointer_flags far *record)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
-#endif
 #endif
 /* ===== End inlined source: coreutil.c ===== */
 /* ===== End inlined source: modeclr.c ===== */
