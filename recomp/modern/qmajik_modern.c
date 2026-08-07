@@ -235,6 +235,8 @@ static int host_start(void)
 
     host_graph_error = 0;
     host_resize(host_width, host_height);
+    SDL_ShowWindow(host_window);
+    SDL_RaiseWindow(host_window);
     return host_pixels != 0;
 }
 
