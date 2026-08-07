@@ -32,3 +32,12 @@ format; file-loaded DOS BGI images are displayed as correctly sized
 placeholders until their original planar payload is decoded.  That keeps the
 host build deterministic and safe while preserving the exact DOS build as the
 checksum oracle.
+
+To run the recovered C game with the host boundary, build the executable and
+use `tools/run_c_game.sh`.  It defaults to SDL's dummy video driver because
+the SDL2-compat/X11/Mesa combination on some hosts crashes while creating a
+window renderer; set `SDL_VIDEODRIVER` explicitly when testing another driver:
+
+```sh
+tools/run_c_game.sh
+```
