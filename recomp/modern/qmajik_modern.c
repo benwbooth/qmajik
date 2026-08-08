@@ -34,6 +34,11 @@ enum {
     QMAJIK_HOST_PIXEL_PRESENT_BATCH = 256,
     QMAJIK_HOST_AUDIO_RATE = 48000,
     QMAJIK_HOST_AUDIO_BUFFER_SAMPLES = 1024,
+    /* Keep at most a quarter-second of generated PC-speaker samples queued.
+       Title-screen effects call sound() in tight CPU loops; dropping excess
+       transitions matches asynchronous DOS speaker control more closely than
+       allowing an SDL stream backlog to stall keyboard event processing. */
+    QMAJIK_HOST_AUDIO_MAX_QUEUED_SAMPLES = QMAJIK_HOST_AUDIO_RATE / 4,
     QMAJIK_HOST_BIOS_ASCII_MASK = 255,
     QMAJIK_HOST_BIOS_SCAN_SHIFT = 8,
     QMAJIK_HOST_BIOS_UP_SCAN = 72,
@@ -178,10 +183,20 @@ static void host_maybe_present(void)
 
 static void host_flush_audio_buffer(void)
 {
+    int buffer_bytes;
+    int queued_bytes;
+    int maximum_queued_bytes;
+
     if (host_audio_stream == 0 || host_audio_buffer_count == 0)
         return;
-    SDL_PutAudioStreamData(host_audio_stream, host_audio_buffer,
-                           host_audio_buffer_count * (int)sizeof(float));
+    buffer_bytes = host_audio_buffer_count * (int)sizeof(float);
+    queued_bytes = SDL_GetAudioStreamQueued(host_audio_stream);
+    maximum_queued_bytes = QMAJIK_HOST_AUDIO_MAX_QUEUED_SAMPLES *
+                           (int)sizeof(float);
+    if (queued_bytes >= 0 &&
+        queued_bytes + buffer_bytes <= maximum_queued_bytes)
+        SDL_PutAudioStreamData(host_audio_stream, host_audio_buffer,
+                               buffer_bytes);
     host_audio_buffer_count = 0;
 }
 

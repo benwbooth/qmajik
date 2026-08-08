@@ -9,14 +9,17 @@
 int main(void)
 {
     static const unsigned char dos_letter_a[8] = {
-        0x38, 0x6c, 0xc6, 0xfe, 0xc6, 0xc6, 0xc6, 0x00
+        0x38, 0x6c, 0xc6, 0xc6, 0xfe, 0xc6, 0xc6, 0x00
     };
     unsigned char red_plane_image[8] = {
         7, 0, 0, 0,
         0, 128, 0, 0
     };
     unsigned char captured[22];
+    SDL_Event event;
     SDL_KeyboardEvent key_event;
+    int key;
+    int sample;
     int file;
 
     assert(host_start());
@@ -47,6 +50,17 @@ int main(void)
     key_event.key = SDLK_A;
     assert((host_key_value(&key_event) & QMAJIK_HOST_BIOS_ASCII_MASK) == 'a');
 
+    /* Exercise SDL event delivery through the polling and BIOS-key queues,
+       not just the keycode conversion helper. */
+    memset(&event, 0, sizeof(event));
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.type = SDL_EVENT_KEY_DOWN;
+    event.key.key = SDLK_A;
+    assert(SDL_PushEvent(&event));
+    key = qmajik_host_bioskey(1);
+    assert((key & QMAJIK_HOST_BIOS_ASCII_MASK) == 'a');
+    assert(qmajik_host_bioskey(0) == key);
+
     file = qmajik_host_file_open("DRAG1.EGA", 0);
     assert(file > 0);
     assert(qmajik_host_file_length(file) == 33486);
@@ -55,6 +69,11 @@ int main(void)
     qmajik_host_sound(440);
     qmajik_host_delay(1);
     qmajik_host_nosound();
+    for (sample = 0; sample < QMAJIK_HOST_AUDIO_RATE * 2; ++sample)
+        qmajik_host_sound(440 + (unsigned)(sample & 31));
+    qmajik_host_nosound();
+    assert(SDL_GetAudioStreamQueued(host_audio_stream) <=
+           QMAJIK_HOST_AUDIO_MAX_QUEUED_SAMPLES * (int)sizeof(float));
     qmajik_host_shutdown();
     puts("modern host semantics: passed");
     return 0;
