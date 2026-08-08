@@ -1212,8 +1212,17 @@ int qmajik_host_fflush(void *stream)
 
 void qmajik_host_delay(unsigned milliseconds)
 {
-    host_queue_audio_milliseconds(milliseconds);
-    qmajik_host_present();
+    if (host_audio_enabled) {
+        /* A DOS speaker keeps sounding while delay() spins.  Queue that
+           complete interval immediately so short notes join without host
+           scheduling gaps; the quarter-second queue limit above supplies
+           wall-clock backpressure for longer sequences. */
+        host_queue_audio_milliseconds(milliseconds);
+        host_maybe_present();
+        host_pump();
+        return;
+    }
+    host_present_if_dirty();
     SDL_Delay(milliseconds);
     host_pump();
 }

@@ -23,6 +23,7 @@ int main(void)
     int sample;
     int file;
     Uint64 input_wait_started;
+    Uint64 speaker_delay_started;
 
     assert(host_start());
     assert(qmajik_host_audio_available());
@@ -95,7 +96,11 @@ int main(void)
     assert(host_audio_buffer_count == 4);
     qmajik_host_sound(440);
     assert(host_audio_buffer_count == 9);
-    qmajik_host_delay(20);
+    speaker_delay_started = SDL_GetTicks();
+    qmajik_host_delay(100);
+    /* Tone duration belongs to the timestamped audio queue.  Sleeping here
+       would starve the stream between the intro's short notes. */
+    assert(SDL_GetTicks() - speaker_delay_started < 50);
     qmajik_host_nosound();
     for (sample = 0; sample < QMAJIK_HOST_AUDIO_RATE / 20; ++sample)
         qmajik_host_sound(440 + (unsigned)(sample & 31));
