@@ -390,6 +390,7 @@ int release_item_chain(qmajik_item far *node)
 {
     qmajik_item far *next;
 
+    QMAJIK_RETURN_IF_NULL_POOL_RECORD(node);
     if (node->flags == QMAJIK_RECORD_FREED)
         return 0;
     while (node != 0) {

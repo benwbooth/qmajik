@@ -1,10 +1,36 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 /* Compile the host as this test's translation unit so its private BGI state
    can be checked without exposing test-only API to the recovered game. */
 #include "../recomp/modern/qmajik_modern.c"
+
+static void assert_quit_event_shuts_down_once(void)
+{
+    SDL_Event event;
+    pid_t child;
+    int status;
+
+    child = fork();
+    assert(child >= 0);
+    if (child == 0) {
+        assert(host_start());
+        qmajik_host_sound(440);
+        qmajik_host_delay(200);
+        memset(&event, 0, sizeof(event));
+        event.type = SDL_EVENT_QUIT;
+        assert(SDL_PushEvent(&event));
+        host_pump();
+        _exit(2);
+    }
+    assert(waitpid(child, &status, 0) == child);
+    assert(WIFEXITED(status));
+    assert(WEXITSTATUS(status) == 0);
+}
 
 int main(void)
 {
@@ -30,6 +56,7 @@ int main(void)
     Uint64 input_wait_started;
     Uint64 speaker_delay_started;
 
+    assert_quit_event_shuts_down_once();
     assert(host_start());
     assert(qmajik_host_audio_available());
     assert(SDL_GetTextureScaleMode(host_texture, &texture_scale));

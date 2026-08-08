@@ -138,6 +138,7 @@ static unsigned long host_random_state = 1UL;
 static Uint64 host_last_present;
 static int host_frame_dirty;
 static int host_quit_requested;
+static int host_shutting_down;
 static char host_driver_name[] = "EGAVGA";
 static char host_graph_errors[96];
 
@@ -565,7 +566,8 @@ static void host_pump(void)
             host_queue_key(key);
         }
     }
-    if (host_quit_requested) {
+    if (host_quit_requested && !host_shutting_down) {
+        host_quit_requested = 0;
         qmajik_host_shutdown();
         exit(0);
     }
@@ -1579,6 +1581,9 @@ void qmajik_host_shutdown(void)
 {
     int index;
 
+    if (host_shutting_down)
+        return;
+    host_shutting_down = 1;
     for (index = 0; index < QMAJIK_HOST_MAX_FILES; ++index)
         if (host_files[index] != 0) {
             fclose(host_files[index]);
@@ -1603,10 +1608,12 @@ void qmajik_host_shutdown(void)
     host_audio_enabled = 0;
     host_audio_frequency = 0;
     host_audio_timeline_active = 0;
+    host_quit_requested = 0;
     host_started = 0;
     free(host_pixels);
     free(host_colour_indices);
     host_pixels = 0;
     host_colour_indices = 0;
     SDL_Quit();
+    host_shutting_down = 0;
 }

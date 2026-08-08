@@ -10,6 +10,8 @@
 /* ===== Begin inlined source: MAPTEXT.C ===== */
 /* Map messages in their original data-segment order. */
 #include "maprdata.h"
+QMAJIK_DECLARE_NATIVE_MAP_REFLECTION_TEMPLATE(
+    map_border_reflection_template)
 map_message_data_layout map_message_data = {
     {
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

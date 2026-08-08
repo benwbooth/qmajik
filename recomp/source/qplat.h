@@ -42,6 +42,33 @@
 #define QMAJIK_MODULE_NEAR_VALUE(type, base, offset)                    \
     (*(type near *)((unsigned char near *)(base) + (offset)))
 
+/* Turbo C materializes the initialized automatic reflection table used by
+   map generation in the owning module's data segment.  Clang emits the same
+   initializer in read-only constant storage instead.  Retain the named
+   native copy so the writable map state and the following messages keep the
+   original offsets without changing the recovered automatic array. */
+#define QMAJIK_DECLARE_NATIVE_MAP_REFLECTION_TEMPLATE(name)             \
+    int name[QMAJIK_DIRECTION_TABLE_ENTRIES] = {                        \
+        QMAJIK_DIRECTION_CENTER, QMAJIK_DIRECTION_EAST,                 \
+        QMAJIK_DIRECTION_NORTHEAST, QMAJIK_DIRECTION_NORTH,             \
+        QMAJIK_DIRECTION_SOUTHEAST, QMAJIK_DIRECTION_SOUTHWEST,         \
+        QMAJIK_DIRECTION_NORTHWEST, QMAJIK_DIRECTION_SOUTH,             \
+        QMAJIK_DIRECTION_SOUTHWEST, QMAJIK_DIRECTION_WEST               \
+    };
+
+/* A null far pointer still addresses readable low memory under DOS.  Some
+   recovered pool routines inspect a field before their loop tests the
+   pointer itself.  Flat protected memory cannot perform that harmless read. */
+#define QMAJIK_RETURN_IF_NULL_POOL_RECORD(record)                       \
+    do {                                                               \
+        if ((record) == 0)                                             \
+            return 0;                                                  \
+    } while (0)
+
+/* Resolve a recovered near offset through its semantic object on a flat
+   host.  The DOS build retains the original module-relative expression. */
+#define QMAJIK_MODULE_RELATIVE_STRING(symbol, base, offset) (symbol)
+
 /* Movement must become visible before the rest of the turn is simulated.
    DOS draws directly to video memory; SDL needs an explicit logical frame
    boundary after the completed player action. */
@@ -123,6 +150,10 @@
     ((char near *)(offset))
 #define QMAJIK_MODULE_NEAR_VALUE(type, base, offset)                    \
     (*(type near *)(offset))
+#define QMAJIK_DECLARE_NATIVE_MAP_REFLECTION_TEMPLATE(name)
+#define QMAJIK_RETURN_IF_NULL_POOL_RECORD(record)
+#define QMAJIK_MODULE_RELATIVE_STRING(symbol, base, offset)             \
+    ((char near *)&(base) + (offset))
 #define QMAJIK_PRESENT_COMPLETED_FRAME()
 #define QMAJIK_ITEM_NAME_BUFFER_ADDRESS(data_array, factory_address, factory_offset, pool_offset) \
     ((char far *)((char near *)(factory_address) + (factory_offset)))

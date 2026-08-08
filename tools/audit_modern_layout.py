@@ -95,6 +95,20 @@ def main():
     # block.  This catches the exact failure that once printed just "T" for
     # "You run into the wall!".
     map_runtime = symbols["map_runtime_data"]
+    require_distance(symbols, "map_border_reflection_template",
+                     "map_runtime_data", 46)
+    require_distance(symbols, "map_message_data", "map_runtime_data", 66)
+    require_distance(symbols, "map_wall_collision_text",
+                     "map_runtime_data", 76)
+    expected_reflection = (5, 6, 9, 8, 3, 1, 7, 2, 1, 4)
+    actual_reflection = struct.unpack(
+        "<10h", load_data_bytes(sys.argv[1], map_runtime + 46, 20)
+    )
+    if actual_reflection != expected_reflection:
+        raise SystemExit(
+            "native layout mismatch: map reflection template is "
+            f"{actual_reflection}, expected {expected_reflection}"
+        )
     message_slots = (
         (22, "map_wall_collision_text"),
         (26, "map_closed_door_text"),
