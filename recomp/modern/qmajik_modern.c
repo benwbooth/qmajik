@@ -33,19 +33,22 @@ enum {
     QMAJIK_HOST_PRESENT_INTERVAL_MS = 16,
     QMAJIK_HOST_AUDIO_RATE = 48000,
     QMAJIK_HOST_AUDIO_BUFFER_SAMPLES = 1024,
-    /* Keep at most a quarter-second of generated PC-speaker samples queued.
-       Title-screen effects call sound() in tight CPU loops; dropping excess
-       transitions matches asynchronous DOS speaker control more closely than
-       allowing an SDL stream backlog to stall keyboard event processing. */
+    /* Keep generation close to playback while retaining every transition.
+       A full queue applies backpressure instead of discarding part of a
+       recovered speaker effect. */
     QMAJIK_HOST_AUDIO_MAX_QUEUED_SAMPLES = QMAJIK_HOST_AUDIO_RATE / 4,
+    QMAJIK_HOST_AUDIO_WAIT_TIMEOUT_MS = 5000,
+    /* A timestamped run of the original executable spent 94.5 microseconds
+       per sound() call in its tight noise loops.  At 48 kHz that is 4.53
+       samples; 9/2 is the closest small rational and keeps those loops within
+       one percent of the DOS recording. */
+    QMAJIK_HOST_SOUND_SAMPLE_NUMERATOR = 9,
+    QMAJIK_HOST_SOUND_SAMPLE_DENOMINATOR = 2,
     /* The original adjustable cursor delay is an empty 16-bit loop.  This
        conversion gives its default value of 2000 a visible 125 ms phase. */
     QMAJIK_HOST_SPIN_ITERATIONS_PER_MS = 16,
     QMAJIK_HOST_MAX_SPIN_DELAY_MS = 500,
-    /* The title tune's DOS speaker holds sound sluggish on the native host.
-       Shorten only delays while a tone is active; cursor and UI timing keep
-       their recovered duration. */
-    QMAJIK_HOST_AUDIO_DELAY_DIVISOR = 2,
+    QMAJIK_HOST_INPUT_POLL_INTERVAL_MS = 4,
     QMAJIK_HOST_BIOS_ASCII_MASK = 255,
     QMAJIK_HOST_BIOS_SCAN_SHIFT = 8,
     QMAJIK_HOST_BIOS_UP_SCAN = 72,
@@ -127,6 +130,7 @@ static float host_audio_buffer[QMAJIK_HOST_AUDIO_BUFFER_SAMPLES];
 static int host_audio_buffer_count;
 static unsigned host_audio_phase;
 static unsigned host_audio_frequency;
+static unsigned host_sound_sample_remainder;
 static int host_audio_enabled;
 static int host_clock_calls;
 static unsigned long host_random_state = 1UL;
@@ -135,6 +139,8 @@ static int host_frame_dirty;
 static int host_quit_requested;
 static char host_driver_name[] = "EGAVGA";
 static char host_graph_errors[96];
+
+static void host_pump(void);
 
 /* Native replacement for the contiguous DOS DGROUP data image. */
 unsigned char qmajik_modern_game_data[65536];
@@ -198,6 +204,7 @@ static void host_flush_audio_buffer(void)
     int buffer_bytes;
     int queued_bytes;
     int maximum_queued_bytes;
+    Uint64 wait_deadline;
 
     if (host_audio_stream == 0 || host_audio_buffer_count == 0)
         return;
@@ -205,11 +212,39 @@ static void host_flush_audio_buffer(void)
     queued_bytes = SDL_GetAudioStreamQueued(host_audio_stream);
     maximum_queued_bytes = QMAJIK_HOST_AUDIO_MAX_QUEUED_SAMPLES *
                            (int)sizeof(float);
+    wait_deadline = SDL_GetTicks() + QMAJIK_HOST_AUDIO_WAIT_TIMEOUT_MS;
+    while (queued_bytes >= 0 &&
+           queued_bytes + buffer_bytes > maximum_queued_bytes &&
+           SDL_GetTicks() < wait_deadline) {
+        host_maybe_present();
+        host_pump();
+        SDL_Delay(1);
+        queued_bytes = SDL_GetAudioStreamQueued(host_audio_stream);
+    }
     if (queued_bytes >= 0 &&
-        queued_bytes + buffer_bytes <= maximum_queued_bytes)
-        SDL_PutAudioStreamData(host_audio_stream, host_audio_buffer,
-                               buffer_bytes);
+        queued_bytes + buffer_bytes > maximum_queued_bytes)
+        SDL_ClearAudioStream(host_audio_stream);
+    SDL_PutAudioStreamData(host_audio_stream, host_audio_buffer,
+                           buffer_bytes);
     host_audio_buffer_count = 0;
+}
+
+static void host_wait_for_audio(void)
+{
+    Uint64 wait_deadline;
+
+    if (host_audio_stream == 0)
+        return;
+    host_flush_audio_buffer();
+    wait_deadline = SDL_GetTicks() + QMAJIK_HOST_AUDIO_WAIT_TIMEOUT_MS;
+    while (SDL_GetAudioStreamQueued(host_audio_stream) > 0 &&
+           SDL_GetTicks() < wait_deadline) {
+        host_maybe_present();
+        host_pump();
+        SDL_Delay(1);
+    }
+    if (SDL_GetAudioStreamQueued(host_audio_stream) > 0)
+        SDL_ClearAudioStream(host_audio_stream);
 }
 
 static void host_queue_audio_sample(unsigned frequency)
@@ -1175,19 +1210,9 @@ int qmajik_host_fflush(void *stream)
     return 0;
 }
 
-static unsigned host_delay_duration(unsigned milliseconds)
-{
-    if (host_audio_enabled && milliseconds > 1)
-        return (milliseconds + QMAJIK_HOST_AUDIO_DELAY_DIVISOR - 1) /
-               QMAJIK_HOST_AUDIO_DELAY_DIVISOR;
-    return milliseconds;
-}
-
 void qmajik_host_delay(unsigned milliseconds)
 {
-    milliseconds = host_delay_duration(milliseconds);
-    if (host_audio_enabled)
-        host_queue_audio_milliseconds(milliseconds);
+    host_queue_audio_milliseconds(milliseconds);
     qmajik_host_present();
     SDL_Delay(milliseconds);
     host_pump();
@@ -1196,6 +1221,7 @@ void qmajik_host_delay(unsigned milliseconds)
 void qmajik_host_spin_delay(qmajik_dos_int iterations)
 {
     unsigned milliseconds;
+    unsigned interval;
 
     if (iterations <= 0) {
         qmajik_host_present();
@@ -1207,7 +1233,15 @@ void qmajik_host_spin_delay(qmajik_dos_int iterations)
                    QMAJIK_HOST_SPIN_ITERATIONS_PER_MS;
     if (milliseconds > QMAJIK_HOST_MAX_SPIN_DELAY_MS)
         milliseconds = QMAJIK_HOST_MAX_SPIN_DELAY_MS;
-    qmajik_host_delay(milliseconds);
+    while (milliseconds != 0) {
+        interval = milliseconds < QMAJIK_HOST_INPUT_POLL_INTERVAL_MS ?
+                   milliseconds : QMAJIK_HOST_INPUT_POLL_INTERVAL_MS;
+        qmajik_host_delay(interval);
+        if (host_key_head != host_key_tail ||
+            host_pending_getch_scan != 0)
+            return;
+        milliseconds -= interval;
+    }
 }
 
 int qmajik_host_audio_available(void)
@@ -1217,17 +1251,28 @@ int qmajik_host_audio_available(void)
 
 void qmajik_host_sound(unsigned frequency)
 {
+    unsigned sample_count;
+
     host_audio_frequency = frequency;
     host_audio_enabled = frequency != 0;
-    /* Noise effects encode their duration as a tight sequence of sound()
-       calls rather than delay() calls.  Preserve that DOS timing source by
-       emitting one sample for each frequency transition. */
-    host_queue_audio_sample(frequency);
+    /* Explicit delay() calls add their exact recovered duration.  Tight
+       noise loops have no delay, so assign each sound() call the instruction-
+       timing quantum measured from the original executable. */
+    host_sound_sample_remainder += QMAJIK_HOST_SOUND_SAMPLE_NUMERATOR;
+    sample_count = host_sound_sample_remainder /
+                   QMAJIK_HOST_SOUND_SAMPLE_DENOMINATOR;
+    host_sound_sample_remainder %= QMAJIK_HOST_SOUND_SAMPLE_DENOMINATOR;
+    while (sample_count != 0) {
+        host_queue_audio_sample(frequency);
+        --sample_count;
+    }
 }
 
 void qmajik_host_nosound(void)
 {
-    host_flush_audio_buffer();
+    /* Synchronize CPU-generated noise with wall-clock playback before the
+       recovered program starts the following silence or visual phase. */
+    host_wait_for_audio();
     host_audio_enabled = 0;
     host_audio_frequency = 0;
 }
@@ -1531,6 +1576,7 @@ void qmajik_host_shutdown(void)
     host_audio_stream = 0;
     host_audio_buffer_count = 0;
     host_audio_phase = 0;
+    host_sound_sample_remainder = 0;
     host_audio_enabled = 0;
     host_audio_frequency = 0;
     host_started = 0;

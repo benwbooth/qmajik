@@ -22,6 +22,7 @@ int main(void)
     int key;
     int sample;
     int file;
+    Uint64 input_wait_started;
 
     assert(host_start());
     assert(qmajik_host_audio_available());
@@ -72,21 +73,34 @@ int main(void)
                   QMAJIK_HOST_BIOS_SCAN_SHIFT);
     assert(qmajik_host_bioskey(0) == key);
 
+    memset(&event, 0, sizeof(event));
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.type = SDL_EVENT_KEY_DOWN;
+    event.key.key = SDLK_RIGHT;
+    assert(SDL_PushEvent(&event));
+    input_wait_started = SDL_GetTicks();
+    qmajik_host_spin_delay(2000);
+    assert(SDL_GetTicks() - input_wait_started < 50);
+    assert(qmajik_host_bioskey(0) ==
+           QMAJIK_HOST_BIOS_RIGHT_SCAN << QMAJIK_HOST_BIOS_SCAN_SHIFT);
+
     file = qmajik_host_file_open("DRAG1.EGA", 0);
     assert(file > 0);
     assert(qmajik_host_file_length(file) == 33486);
     assert(qmajik_host_file_close(file) == 0);
 
+    host_audio_buffer_count = 0;
+    host_sound_sample_remainder = 0;
     qmajik_host_sound(440);
-    assert(host_delay_duration(20) == 10);
+    assert(host_audio_buffer_count == 4);
+    qmajik_host_sound(440);
+    assert(host_audio_buffer_count == 9);
     qmajik_host_delay(20);
     qmajik_host_nosound();
-    assert(host_delay_duration(20) == 20);
-    for (sample = 0; sample < QMAJIK_HOST_AUDIO_RATE * 2; ++sample)
+    for (sample = 0; sample < QMAJIK_HOST_AUDIO_RATE / 20; ++sample)
         qmajik_host_sound(440 + (unsigned)(sample & 31));
     qmajik_host_nosound();
-    assert(SDL_GetAudioStreamQueued(host_audio_stream) <=
-           QMAJIK_HOST_AUDIO_MAX_QUEUED_SAMPLES * (int)sizeof(float));
+    assert(SDL_GetAudioStreamQueued(host_audio_stream) == 0);
     qmajik_host_shutdown();
     puts("modern host semantics: passed");
     return 0;

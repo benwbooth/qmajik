@@ -40,6 +40,11 @@
 #define QMAJIK_SPIN_DELAY(counter, iterations)                          \
     qmajik_host_spin_delay((iterations))
 
+/* Movement must become visible before the rest of the turn is simulated.
+   DOS draws directly to video memory; SDL needs an explicit logical frame
+   boundary after the completed player action. */
+#define QMAJIK_PRESENT_COMPLETED_FRAME() qmajik_host_present()
+
 /* The DOS linker lays the item text pool immediately after its factory
    object.  Native linkers may reorder those independent C objects, so modern
    code addresses the pool by its real symbol instead of crossing an object
@@ -101,6 +106,7 @@
 #define QMAJIK_SPIN_DELAY(counter, iterations)                          \
     for ((counter) = 0; (counter) < (iterations); ++(counter))         \
         ;
+#define QMAJIK_PRESENT_COMPLETED_FRAME()
 #define QMAJIK_ITEM_NAME_BUFFER_ADDRESS(data_array, factory_address, factory_offset, pool_offset) \
     ((char far *)((char near *)(factory_address) + (factory_offset)))
 #define QMAJIK_ITEM_NAME_TEXT_ADDRESS(data_array, factory_address, factory_offset, pool_offset) \

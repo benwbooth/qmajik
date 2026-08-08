@@ -2687,6 +2687,8 @@ command_done:
                               QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET),
                               key, input_scroll_margin,
                               QMAJIK_BYTE_AT(actor, INPUT_ACTOR_GLYPH_OFFSET));
+        if (turn_spent == 1)
+            QMAJIK_PRESENT_COMPLETED_FRAME();
     } while (turn_spent != 1);
     return 0;
 }
