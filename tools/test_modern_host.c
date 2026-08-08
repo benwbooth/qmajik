@@ -38,7 +38,11 @@ int main(void)
 
     assert(qmajik_host_imagesize(0, 0, 20, 23) == 294);
     qmajik_host_cleardevice();
+    assert(host_frame_dirty);
     qmajik_host_putimage(0, 0, red_plane_image, 0);
+    assert(host_frame_dirty);
+    host_present_if_dirty();
+    assert(!host_frame_dirty);
     assert(host_get_colour_index(0, 0) == 4);
     memset(captured, 0, sizeof(captured));
     qmajik_host_getimage(0, 0, 7, 0, captured);
@@ -74,8 +78,10 @@ int main(void)
     assert(qmajik_host_file_close(file) == 0);
 
     qmajik_host_sound(440);
-    qmajik_host_delay(1);
+    assert(host_delay_duration(20) == 10);
+    qmajik_host_delay(20);
     qmajik_host_nosound();
+    assert(host_delay_duration(20) == 20);
     for (sample = 0; sample < QMAJIK_HOST_AUDIO_RATE * 2; ++sample)
         qmajik_host_sound(440 + (unsigned)(sample & 31));
     qmajik_host_nosound();

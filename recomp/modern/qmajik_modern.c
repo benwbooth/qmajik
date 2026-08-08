@@ -31,7 +31,6 @@ enum {
     QMAJIK_HOST_FONT_WIDTH = 8,
     QMAJIK_HOST_FONT_HEIGHT = 8,
     QMAJIK_HOST_PRESENT_INTERVAL_MS = 16,
-    QMAJIK_HOST_PIXEL_PRESENT_BATCH = 256,
     QMAJIK_HOST_AUDIO_RATE = 48000,
     QMAJIK_HOST_AUDIO_BUFFER_SAMPLES = 1024,
     /* Keep at most a quarter-second of generated PC-speaker samples queued.
@@ -43,6 +42,10 @@ enum {
        conversion gives its default value of 2000 a visible 125 ms phase. */
     QMAJIK_HOST_SPIN_ITERATIONS_PER_MS = 16,
     QMAJIK_HOST_MAX_SPIN_DELAY_MS = 500,
+    /* The title tune's DOS speaker holds sound sluggish on the native host.
+       Shorten only delays while a tone is active; cursor and UI timing keep
+       their recovered duration. */
+    QMAJIK_HOST_AUDIO_DELAY_DIVISOR = 2,
     QMAJIK_HOST_BIOS_ASCII_MASK = 255,
     QMAJIK_HOST_BIOS_SCAN_SHIFT = 8,
     QMAJIK_HOST_BIOS_UP_SCAN = 72,
@@ -130,7 +133,6 @@ static unsigned long host_random_state = 1UL;
 static Uint64 host_last_present;
 static int host_frame_dirty;
 static int host_quit_requested;
-static unsigned int host_pixel_operations;
 static char host_driver_name[] = "EGAVGA";
 static char host_graph_errors[96];
 
@@ -183,6 +185,12 @@ static void host_maybe_present(void)
         qmajik_host_present();
         host_last_present = now;
     }
+}
+
+static void host_present_if_dirty(void)
+{
+    if (host_frame_dirty)
+        qmajik_host_present();
 }
 
 static void host_flush_audio_buffer(void)
@@ -807,7 +815,6 @@ int qmajik_host_cleardevice(void)
     host_current_x = 0;
     host_current_y = 0;
     host_frame_dirty = 1;
-    host_maybe_present();
     return 0;
 }
 
@@ -917,13 +924,11 @@ int qmajik_host_textwidth(const char *text)
 void qmajik_host_outtext(const char *text)
 {
     host_draw_text(host_current_x, host_current_y, text);
-    host_maybe_present();
 }
 
 void qmajik_host_outtextxy(int x, int y, const char *text)
 {
     host_draw_text(x, y, text);
-    host_maybe_present();
 }
 
 void qmajik_host_putpixel(int x, int y, int color)
@@ -931,9 +936,6 @@ void qmajik_host_putpixel(int x, int y, int color)
     host_draw_put(x, y, color);
     host_current_x = x;
     host_current_y = y;
-    ++host_pixel_operations;
-    if (host_pixel_operations % QMAJIK_HOST_PIXEL_PRESENT_BATCH == 0)
-        host_maybe_present();
 }
 
 void qmajik_host_rectangle(int left, int top, int right, int bottom)
@@ -942,7 +944,6 @@ void qmajik_host_rectangle(int left, int top, int right, int bottom)
     host_draw_line(right, top, right, bottom);
     host_draw_line(right, bottom, left, bottom);
     host_draw_line(left, bottom, left, top);
-    host_maybe_present();
 }
 
 void qmajik_host_line(int left, int top, int right, int bottom)
@@ -950,13 +951,11 @@ void qmajik_host_line(int left, int top, int right, int bottom)
     host_draw_line(left, top, right, bottom);
     host_current_x = right;
     host_current_y = bottom;
-    host_maybe_present();
 }
 
 void qmajik_host_circle(int x, int y, int radius)
 {
     host_draw_circle(x, y, radius);
-    host_maybe_present();
 }
 
 int qmajik_host_imagesize(int left, int top, int right, int bottom)
@@ -1079,7 +1078,6 @@ int qmajik_host_putimage(int left, int top, void *image, int operation)
     }
     host_current_x = left;
     host_current_y = top;
-    host_maybe_present();
     return 0;
 }
 
@@ -1089,6 +1087,7 @@ int qmajik_host_bioskey(int command)
 
     host_pump();
     if (command != 0) {
+        host_maybe_present();
         if (host_automated_input != 0 && *host_automated_input != '\0')
             return (unsigned char)*host_automated_input;
         if (host_automated_keys > 0)
@@ -1099,10 +1098,10 @@ int qmajik_host_bioskey(int command)
            a native host so an idle player turn does not consume a core.  The
            same poll is also the final flush point for a frame drawn faster
            than the presentation interval, such as the three-part title. */
-        host_maybe_present();
         SDL_Delay(1);
         return 0;
     }
+    host_present_if_dirty();
     if (host_automated_input != 0 && *host_automated_input != '\0')
         return (unsigned char)*host_automated_input++;
     if (host_automated_keys > 0) {
@@ -1124,6 +1123,8 @@ int qmajik_host_getch(void)
 {
     int key;
     int ascii;
+
+    host_present_if_dirty();
 
     if (host_pending_getch_scan != 0) {
         key = host_pending_getch_scan;
@@ -1174,8 +1175,17 @@ int qmajik_host_fflush(void *stream)
     return 0;
 }
 
+static unsigned host_delay_duration(unsigned milliseconds)
+{
+    if (host_audio_enabled && milliseconds > 1)
+        return (milliseconds + QMAJIK_HOST_AUDIO_DELAY_DIVISOR - 1) /
+               QMAJIK_HOST_AUDIO_DELAY_DIVISOR;
+    return milliseconds;
+}
+
 void qmajik_host_delay(unsigned milliseconds)
 {
+    milliseconds = host_delay_duration(milliseconds);
     if (host_audio_enabled)
         host_queue_audio_milliseconds(milliseconds);
     qmajik_host_present();

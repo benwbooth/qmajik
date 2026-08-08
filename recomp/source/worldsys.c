@@ -572,6 +572,10 @@ enum item_name_layout {
 };
 
 enum item_name_data_offset {
+    /* item_name_data begins here in the DOS DGROUP image.  Native linkers
+       may order the two source-level objects differently, so name-pool
+       references are rebased to that object below. */
+    ITEM_NAME_DATA_FACTORY_OFFSET = 17118,
     ITEM_DISPLAY_NAME_OFFSET = 17130,
     ITEM_OVERRIDE_NAMES_OFFSET = 16954,
     ITEM_CLASS_GROUPS_OFFSET = 16775,
@@ -628,7 +632,15 @@ enum item_name_rule {
     (*(char far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 #define acting_creature (*(char far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
 
-#define item_display_name ((char far *)((char near *)&item_factory_data_base + ITEM_DISPLAY_NAME_OFFSET))
+#define item_name_buffer_at(factory_offset) \
+    QMAJIK_ITEM_NAME_BUFFER_ADDRESS( \
+        item_name_data.item_name_bytes, &item_factory_data_base, \
+        factory_offset, ITEM_NAME_DATA_FACTORY_OFFSET)
+#define item_name_text_at(factory_offset) \
+    QMAJIK_ITEM_NAME_TEXT_ADDRESS( \
+        item_name_data.item_name_bytes, &item_factory_data_base, \
+        factory_offset, ITEM_NAME_DATA_FACTORY_OFFSET)
+#define item_display_name item_name_buffer_at(ITEM_DISPLAY_NAME_OFFSET)
 #define item_override_names_a ((char far * near *)((unsigned char near *)&item_factory_data_base + ITEM_OVERRIDE_NAMES_OFFSET))
 #define item_override_names_b ((char far * near *)((unsigned char near *)&item_factory_data_base + ITEM_OVERRIDE_NAMES_OFFSET))
 #define item_class_groups ((char far * near *)((unsigned char near *)&item_factory_data_base + ITEM_CLASS_GROUPS_OFFSET))
@@ -637,25 +649,25 @@ extern unsigned char master_variant_table_end;
    far pointer to the property's display name. */
 #define item_definitions ((char far *)QMAJIK_MASTER_VARIANT_BASE)
 
-#define burning_text ((char near *)&item_factory_data_base + ITEM_BURNING_TEXT_OFFSET)
-#define space_text ((char near *)&item_factory_data_base + ITEM_SPACE_TEXT_OFFSET)
-#define bunch_text ((char near *)&item_factory_data_base + ITEM_BUNCH_TEXT_OFFSET)
-#define group_text ((char near *)&item_factory_data_base + ITEM_GROUP_TEXT_OFFSET)
-#define pile_text ((char near *)&item_factory_data_base + ITEM_PILE_TEXT_OFFSET)
-#define broken_text ((char near *)&item_factory_data_base + ITEM_BROKEN_TEXT_OFFSET)
-#define silver_text ((char near *)&item_factory_data_base + ITEM_SILVER_TEXT_OFFSET)
-#define iron_text ((char near *)&item_factory_data_base + ITEM_IRON_TEXT_OFFSET)
-#define wooden_text ((char near *)&item_factory_data_base + ITEM_WOODEN_TEXT_OFFSET)
-#define tin_text ((char near *)&item_factory_data_base + ITEM_TIN_TEXT_OFFSET)
-#define steel_text ((char near *)&item_factory_data_base + ITEM_STEEL_TEXT_OFFSET)
-#define positive_text ((char near *)&item_factory_data_base + ITEM_POSITIVE_TEXT_OFFSET)
-#define level_text ((char near *)&item_factory_data_base + ITEM_LEVEL_TEXT_OFFSET)
-#define comma_text ((char near *)&item_factory_data_base + ITEM_COMMA_TEXT_OFFSET)
-#define open_text ((char near *)&item_factory_data_base + ITEM_OPEN_TEXT_OFFSET)
-#define close_text ((char near *)&item_factory_data_base + ITEM_CLOSE_TEXT_OFFSET)
-#define plural_text ((char near *)&item_factory_data_base + ITEM_PLURAL_TEXT_OFFSET)
-#define unpaid_text ((char near *)&item_factory_data_base + ITEM_UNPAID_TEXT_OFFSET)
-#define decimal_format ((char near *)&item_factory_data_base + ITEM_DECIMAL_FORMAT_OFFSET)
+#define burning_text item_name_text_at(ITEM_BURNING_TEXT_OFFSET)
+#define space_text item_name_text_at(ITEM_SPACE_TEXT_OFFSET)
+#define bunch_text item_name_text_at(ITEM_BUNCH_TEXT_OFFSET)
+#define group_text item_name_text_at(ITEM_GROUP_TEXT_OFFSET)
+#define pile_text item_name_text_at(ITEM_PILE_TEXT_OFFSET)
+#define broken_text item_name_text_at(ITEM_BROKEN_TEXT_OFFSET)
+#define silver_text item_name_text_at(ITEM_SILVER_TEXT_OFFSET)
+#define iron_text item_name_text_at(ITEM_IRON_TEXT_OFFSET)
+#define wooden_text item_name_text_at(ITEM_WOODEN_TEXT_OFFSET)
+#define tin_text item_name_text_at(ITEM_TIN_TEXT_OFFSET)
+#define steel_text item_name_text_at(ITEM_STEEL_TEXT_OFFSET)
+#define positive_text item_name_text_at(ITEM_POSITIVE_TEXT_OFFSET)
+#define level_text item_name_text_at(ITEM_LEVEL_TEXT_OFFSET)
+#define comma_text item_name_text_at(ITEM_COMMA_TEXT_OFFSET)
+#define open_text item_name_text_at(ITEM_OPEN_TEXT_OFFSET)
+#define close_text item_name_text_at(ITEM_CLOSE_TEXT_OFFSET)
+#define plural_text item_name_text_at(ITEM_PLURAL_TEXT_OFFSET)
+#define unpaid_text item_name_text_at(ITEM_UNPAID_TEXT_OFFSET)
+#define decimal_format item_name_text_at(ITEM_DECIMAL_FORMAT_OFFSET)
 
 /* Compose the item's display name into the shared name buffer: burning
    state (kind 0x8012), full name overrides (0x95/0x94), quantity
@@ -920,6 +932,8 @@ return_name:
 
 
 #undef item_definitions
+#undef item_name_text_at
+#undef item_name_buffer_at
 #undef acting_creature
 #undef hero
 /* ===== End inlined source: itemname.c ===== */

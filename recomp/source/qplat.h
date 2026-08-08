@@ -40,6 +40,15 @@
 #define QMAJIK_SPIN_DELAY(counter, iterations)                          \
     qmajik_host_spin_delay((iterations))
 
+/* The DOS linker lays the item text pool immediately after its factory
+   object.  Native linkers may reorder those independent C objects, so modern
+   code addresses the pool by its real symbol instead of crossing an object
+   boundary. */
+#define QMAJIK_ITEM_NAME_BUFFER_ADDRESS(data_array, factory_address, factory_offset, pool_offset) \
+    ((char far *)&(data_array)[(factory_offset) - (pool_offset)])
+#define QMAJIK_ITEM_NAME_TEXT_ADDRESS(data_array, factory_address, factory_offset, pool_offset) \
+    ((char far *)&(data_array)[(factory_offset) - (pool_offset)])
+
 #define QMAJIK_CALCULATE_TARGET_DISTANCE(distance, actor)               \
     do {                                                               \
         if ((actor)->quarry == 0) {                                    \
@@ -92,6 +101,10 @@
 #define QMAJIK_SPIN_DELAY(counter, iterations)                          \
     for ((counter) = 0; (counter) < (iterations); ++(counter))         \
         ;
+#define QMAJIK_ITEM_NAME_BUFFER_ADDRESS(data_array, factory_address, factory_offset, pool_offset) \
+    ((char far *)((char near *)(factory_address) + (factory_offset)))
+#define QMAJIK_ITEM_NAME_TEXT_ADDRESS(data_array, factory_address, factory_offset, pool_offset) \
+    ((char near *)(factory_address) + (factory_offset))
 
 #define QMAJIK_CALCULATE_TARGET_DISTANCE(distance, actor)               \
     (distance) = abs((actor)->row - (actor)->quarry->row);              \
