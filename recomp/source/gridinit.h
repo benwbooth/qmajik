@@ -2,6 +2,6 @@
 #define QMAJIK_GRID_INITIALIZATION_INTERNALS_H
 
 #define current_level \
-    (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
+    shared_game_state.dungeon_level
 
 #endif

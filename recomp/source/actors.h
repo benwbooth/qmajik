@@ -2,18 +2,21 @@
 #define QMAJIK_ACTOR_TYPES_H
 
 #include "items.h"
+#include "events.h"
 
 /* Full 28-byte creature statistics block (NAMING-catalog.md section 4). */
+typedef uint8_t qmajik_stat_value;
+
 typedef struct qmajik_actor_stats {
-    unsigned char working_stats[QMAJIK_BASE_STAT_COUNT];
-    unsigned char base_stats[QMAJIK_BASE_STAT_COUNT];
+    qmajik_stat_value working_stats[QMAJIK_BASE_STAT_COUNT];
+    qmajik_stat_value base_stats[QMAJIK_BASE_STAT_COUNT];
     unsigned char to_hit;
     unsigned char damage;
     int maximum_hit_points;
     int hit_points;
     unsigned char maximum_mana;
     unsigned char mana;
-    unsigned long experience;
+    uint32_t experience;
     unsigned char working_pace;
     unsigned char pace;
     unsigned char stealth;
@@ -46,7 +49,7 @@ typedef struct qmajik_actor_template_hit_dice {
     int count;
     int faces;
     int base;
-    long experience;
+    int32_t experience;
 } qmajik_actor_template_hit_dice;
 
 /* Byte-valued fields copied into a newly-created creature.  The order is
@@ -95,13 +98,10 @@ typedef struct qmajik_actor_template {
 } qmajik_actor_template;
 
 typedef struct qmajik_actor_kind {
+    char far *name;
+    int metadata;
     qmajik_actor_template far *variants;
     int variant_count;
-    /* The category label and its companion word follow each kind's
-       variant table.  They occupy the same six bytes that the recovered
-       layout formerly exposed as an untyped metadata array. */
-    char far *kind_name;
-    int kind_name_value;
 } qmajik_actor_kind;
 
 /* Six-byte template for one innate effect granted by a bestiary entry. */
@@ -118,12 +118,12 @@ typedef struct qmajik_equipped_hands {
     qmajik_item far *shield_arm;
 } qmajik_equipped_hands;
 
-/* The actor's +0x20 slot is a pending action far pointer.  The allocator
-   clears its two words individually, so retain both typed views. */
-typedef union qmajik_pending_action_slot {
-    void far *record;
-    unsigned int words[QMAJIK_ALLOCATOR_CLEARED_WORDS];
-} qmajik_pending_action_slot;
+/* One allocated equipment bundle.  Named hand access and indexed access refer
+   to the same sixteen semantic slots without recasting the backing storage. */
+typedef union qmajik_equipment_slots {
+    qmajik_item far *items[QMAJIK_EQUIPMENT_SLOT_COUNT];
+    qmajik_equipped_hands hands;
+} qmajik_equipment_slots;
 
 /* Full 49-byte creature record (NAMING-catalog.md section 3). */
 typedef struct qmajik_actor {
@@ -134,8 +134,8 @@ typedef struct qmajik_actor {
     struct qmajik_actor far *quarry;
     qmajik_actor_stats far *stats;
     qmajik_item far *inventory;
-    qmajik_item far * far *equipment_slots;
-    qmajik_pending_action_slot pending_action;
+    qmajik_equipment_slots far *equipment_slots;
+    qmajik_event_record far *pending_action;
     unsigned int stored_moves;
     unsigned char variant;
     unsigned char kind_index;

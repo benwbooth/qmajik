@@ -13,9 +13,9 @@
 QMAJIK_DECLARE_NATIVE_MAP_REFLECTION_TEMPLATE(
     map_border_reflection_template)
 map_message_data_layout map_message_data = {
-    {
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    },
+    {0},
+    0,
+    {0}
 };
 
 char map_wall_collision_text[] = "You run into the wall!";

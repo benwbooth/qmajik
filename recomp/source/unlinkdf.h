@@ -6,12 +6,10 @@
 
 typedef qmajik_item unlink_item;
 
-extern unsigned char item_definition_data;
 #define unlink_definition_groups \
-    ((qmajik_item_kind far * far *) \
-        (&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
+    item_catalog.class_tables
 
-typedef qmajik_pool_record object_run_owner;
+typedef qmajik_item object_run_owner;
 typedef qmajik_effect_record object_run_node;
 
 #define free_object_run free_record_chain

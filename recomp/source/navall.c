@@ -157,14 +157,9 @@ enum jump_rule {
 
 typedef qmajik_effect_record jump_record;
 
-#define jump_map ((qmajik_index_row far *)shared_game_state.grid)
-
 typedef qmajik_actor far *jump_actor_pointer;
 typedef jump_actor_pointer far *jump_actor_table;
-extern unsigned char floor_list_table;
 /* +4 is the creature list table at 0x4_0ACE (catalog section 9). */
-#define jump_actor_groups \
-    (*(jump_actor_table *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
 extern char far shared_message_buffer[];
 
 /* Make an actor jump toward its quarry, or in a random noncentral direction
@@ -211,16 +206,16 @@ int update_actor_jump(qmajik_actor far *actor)
             (int)actor->quarry->column - (int)actor->column);
     }
 
-    if (jump_actor_groups[
-            jump_map[(unsigned int)actor->row +
-                     shared_game_state.row_steps[direction]]
-                [(unsigned int)actor->column +
-                 shared_game_state.column_steps[direction]].creature] != 0 &&
-        jump_actor_groups[
-            jump_map[(unsigned int)actor->row +
-                     shared_game_state.row_steps[direction]]
-                [(unsigned int)actor->column +
-                 shared_game_state.column_steps[direction]].creature] !=
+    if (cell_actor_lists[
+            shared_game_state.grid[(unsigned int)actor->row +
+                                   shared_game_state.row_steps[direction]]
+                .cells[(unsigned int)actor->column +
+                       shared_game_state.column_steps[direction]].creature] != 0 &&
+        cell_actor_lists[
+            shared_game_state.grid[(unsigned int)actor->row +
+                                   shared_game_state.row_steps[direction]]
+                .cells[(unsigned int)actor->column +
+                       shared_game_state.column_steps[direction]].creature] !=
             shared_game_state.hero)
         return 0;
 
@@ -335,12 +330,10 @@ char still_webbed_message[] = "you are still stuck in the web";
 
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define selected_record \
-    (*(qmajik_actor far * volatile far *)(QMAJIK_GAME_DATA_BASE + \
-                                         QMAJIK_ACTIVE_ACTOR_OFFSET))
+    shared_game_state.focus_actor
 /* The hero pointer (DGROUP+0x143, 0x406B3). */
 #define active_record \
-    (*(qmajik_actor far * volatile far *)(QMAJIK_GAME_DATA_BASE + \
-                                         QMAJIK_HERO_POINTER_OFFSET))
+    shared_game_state.hero
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* Cursed-equipment message: play sound 0x13 and, when the acting
@@ -400,8 +393,7 @@ enum protection_temperament_rule {
 
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define selected_actor \
-    (*(qmajik_actor far * far *) \
-      (QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
+    shared_game_state.focus_actor
 
 /* Effect-total callback: when the acting creature ranks wary or above
    (temperament >= 6), add the protection record's magnitude, telling
@@ -532,7 +524,7 @@ int value_band(band_record far *record)
 /* Count the descriptor's enchantment ids (image 0xE259; the factory's
    count_paired_entries): a zero word ends each group, a second zero
    word is skipped. */
-int count_value_pairs(struct sequence_record far *record)
+int count_value_pairs(qmajik_item_variant far *record)
 {
     int far *list_cursor;
     int count;
@@ -550,16 +542,14 @@ int count_value_pairs(struct sequence_record far *record)
     return count;
 }
 
-struct sequence_kind property_table[1];
-
 /* Count the descriptor's property groups whose first property passes
    the rank gate (image 0xE2E3; the factory's count_groups_within_rank).
    Groups are zero-word separated runs of property ids. */
-int count_rank_groups_within(struct grouped_sequence_record far *record,
+int count_rank_groups_within(qmajik_item_variant far *record,
                           int maximum_level)
 {
     int far *list_cursor;
-    struct sequence_kind far *kind;
+    qmajik_generation_template far *kind;
     int count;
 
     if (record->properties == 0)
@@ -569,8 +559,8 @@ int count_rank_groups_within(struct grouped_sequence_record far *record,
         return 0;
     count = 0;
     while (*list_cursor != 0) {
-        kind = (struct sequence_kind far *)property_table + *list_cursor;
-        if (kind->rank > maximum_level)
+        kind = item_catalog.property_templates + *list_cursor;
+        if (kind->magnitude > maximum_level)
             break;
         ++count;
         while (*list_cursor != 0)
@@ -582,7 +572,7 @@ int count_rank_groups_within(struct grouped_sequence_record far *record,
 
 /* Word offset of the wanted property group inside the descriptor's
    property list (image 0xE35D; the factory's position_of_group). */
-int rank_group_offset(struct grouped_sequence_record far *record,
+int rank_group_offset(qmajik_item_variant far *record,
                           int wanted_group)
 {
     int far *list_cursor;
@@ -623,7 +613,7 @@ int clear_node_marks(qmajik_actor far *record)
     for (node = record->inventory; node != 0; node = node->next)
         node->flags &= QMAJIK_CLEAR_WORD_BIT_2_MASK;
     if (record->equipment_slots != 0) {
-        group = record->equipment_slots;
+        group = record->equipment_slots->items;
         for (index = 0; index < 16; ++index) {
             for (node = *group; node != 0; node = node->next)
                 node->flags &= QMAJIK_CLEAR_WORD_BIT_2_MASK;
@@ -634,10 +624,10 @@ int clear_node_marks(qmajik_actor far *record)
 }
 #endif
 
-typedef qmajik_effect_owner filter_record;
+typedef qmajik_actor filter_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
-#define collected_list (*(struct filter_result near (*)[21])((unsigned char near *)&bestiary_data + 13764))
+#define collected_list bestiary_data.work_area.scratch.filter_results
 
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
    quality bits cover the requested mask, zero-terminating the table.
@@ -651,9 +641,9 @@ int collect_filter_nodes(filter_record far *record, unsigned int mask)
     node = (qmajik_effect_record far *)record->effects;
     visited = 0;
     count = visited;
-    while (node != 0 && count < 20) {
+    while (node != 0 && count < QMAJIK_BESTIARY_FILTER_CAPACITY) {
         if ((node->kind & QMAJIK_MASTER_VARIANT_MARK) != 0 &&
-            (QMAJIK_EFFECT_UNSIGNED_STRENGTH(node) & mask) == mask) {
+            ((unsigned int)node->strength & mask) == mask) {
             collected_list[count].node = node;
             collected_list[count].mark = 0;
             ++count;
@@ -686,8 +676,7 @@ enum shopkeeper_tracking_rule {
 #define current_actor shared_game_state.hero
 /* +0x13f is the live-creature chain head (0x4_06AF). */
 #define active_actor_head shared_game_state.creature_list
-#define repair_tracking_actor(actor)                                  \
-    clear_node_marks((struct node_groups far *)(actor))
+#define repair_tracking_actor(actor) clear_node_marks(actor)
 extern char far shared_message_buffer[];
 
 /* Shopkeeper turn: while the hero is in sight and within four squares,
@@ -740,7 +729,7 @@ int shopkeeper_track_customer(qmajik_actor far *actor)
         }
 
         if (found == 0 && current_actor->equipment_slots != 0) {
-            slot = current_actor->equipment_slots;
+            slot = current_actor->equipment_slots->items;
             for (index = 0; index < QMAJIK_EQUIPMENT_SLOT_COUNT; ++index) {
                 item = *slot;
                 while (item != 0) {
@@ -807,8 +796,7 @@ int shopkeeper_track_customer(qmajik_actor far *actor)
 #include "gstate.h"
 /* Actor-direction fallback search recovered from MAJIK.EXE. */
 
-#define update_actor_state(actor)                                     \
-    update_actor_rest((struct rest_actor_record far *)(actor))
+#define update_actor_state(actor) update_actor_rest(actor)
 
 /* Step ladder: try the wanted direction, then veer 45, 90 and 135
    degrees right and left of it in turn.  An actor boxed in on all
@@ -876,13 +864,9 @@ int try_actor_direction_fallbacks(qmajik_actor far *actor,
 #undef active_record
 #undef selected_actor
 #undef shared_actor_state
-#undef jump_actor_groups
 #undef shared_direction_state
 #undef shared_navigation_state
 
-extern unsigned char floor_list_table;
-extern unsigned char item_definition_data;
-extern unsigned char master_variant_table_end;
 extern char near shared_message_buffer[];
 
 /* Common declarations whose callers use different recovered structure tags. */
@@ -916,11 +900,6 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
 /* A twenty-byte pool record seen as its ten words (catalog 1): word 4
    is the kind, 5 the handler, 7 the tag, 8 the strength, 9 the
    magnitude; words 0..3 are the two chain links. */
-struct allocated_words {
-    int words[10];
-};
-
-
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
 /* Allocate a pool record and fill its header (image 0x21C29; catalog
    MAKE_RECORD), clearing both chain links. */
@@ -931,18 +910,16 @@ int magnitude;
 int tag;
 int handler;
 {
-    struct allocated_words far *record;
+    qmajik_pool_record far *record;
 
     record = allocate_pool_record();
-    record->words[4] = kind;
-    record->words[8] = strength;
-    record->words[9] = magnitude;
-    record->words[7] = tag;
-    record->words[5] = handler;
-    record->words[1] = 0;
-    record->words[0] = 0;
-    record->words[3] = 0;
-    record->words[2] = 0;
+    record->kind = kind;
+    record->strength = strength;
+    record->magnitude = magnitude;
+    record->tag = tag;
+    record->handler = handler;
+    record->previous = 0;
+    record->next = 0;
     return record;
 }
 #endif
@@ -986,7 +963,7 @@ int dispatch_acting_item_success(void far *unused_target,
                                  qmajik_item far *item)
 {
     dispatch_item_action(
-        *(void far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET),
+        shared_game_state.focus_actor,
         item);
     return 1;
 }
@@ -999,7 +976,7 @@ int dispatch_acting_item_success_alt(void far *unused_target,
                                      qmajik_item far *item)
 {
     dispatch_item_action(
-        *(void far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET),
+        shared_game_state.focus_actor,
         item);
     return 1;
 }
@@ -1008,8 +985,7 @@ int dispatch_acting_item_success_alt(void far *unused_target,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define acting_creature \
-    (*(void far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
+    shared_game_state.focus_actor
 /* The zero-returning sibling of the wrappers above. */
 int dispatch_acting_item_failure(void far *unused_target,
                                  qmajik_item far *item)
@@ -1050,7 +1026,6 @@ int apply_guarded_effect(qmajik_actor far *record,
 #include "legacyio.h"
 #include "navdata.h"
 #include "gfxdata.h"
-#include "itemfar.h"
 #include "msgbuf.h"
 /* Monster parley command. Recovered from MAJIK.EXE. */
 /* 'h' parley command (talk to a monster) recovered from MAJIK.EXE. */
@@ -1066,9 +1041,6 @@ enum parley_layout_rule {
     PARLEY_SHOP_ACTION_COUNT = 8,
     PARLEY_NUMBER_BUFFER_BYTES = 6,
     PARLEY_SPELL_LIST_ENTRIES = 47,
-    PARLEY_SPELLBOOK_DEFINITION_OFFSET = 16094,
-    PARLEY_SPELLBOOK_PAGE_OFFSET = 16083,
-    PARLEY_CLASS_POINTER_TABLE_OFFSET = 16765,
     PARLEY_CREATURE_LIST_ANCHOR_DELTA = 4,
     PARLEY_FIELD_LIST_ANCHOR_DELTA = 8
 };
@@ -1164,72 +1136,20 @@ typedef qmajik_effect_record parley_record;
    only the base gold value. */
 /* Item kind entry, 11 bytes (catalog section 7). */
 /*
- * Master variant-table entry, 33 bytes (0x4_CA50, catalog section 7),
- * viewed as a spell: its level names the spellbook page, and the
- * strength/handler words are copied into the granted spell record.
- */
-struct parley_spell_definition {
-    char entry_head[QMAJIK_MASTER_HEADER_BYTES]; /* +0x00: leading word */
-    unsigned char level;            /* +0x02: spell level (1..7 = spellbook page) */
-    char entry_detail;              /* +0x03 */
-    unsigned char glyph;            /* +0x04: the entry's glyph */
-    char far *name;                 /* +0x05: spell name */
-    unsigned int expiry_flags;      /* +0x09: expiry flag word */
-    int strength;                   /* +0x0b: strength word the grant copies */
-    int handler;                    /* +0x0d: handler word the grant copies */
-    char entry_tail[QMAJIK_MASTER_DISPATCH_BYTES]; /* +0x0f: dispatch fields */
-};
-
-#define parley_map ((qmajik_index_row far *)shared_game_state.grid)
-
-/*
  * View of the display setup block at 0x5_1940 (catalog section 12),
  * anchored below the video-class byte the code calls video_class.
  */
-struct parley_display_constants {
-    char display_setup_head[PARLEY_DISPLAY_PREFIX_BYTES]; /* glyphs and view frame */
-    int step_across;                     /* +0x98b: pixel step across per square (0x5_22CB) */
-    char message_metrics[PARLEY_MESSAGE_METRICS_BYTES]; /* message layout and colours */
-    int text_colour;                    /* +0x99d: text colour (0x5_22DD) */
-    char more_colour_words[PARLEY_MORE_COLOUR_BYTES]; /* second/step colours */
-    int step_down;                    /* +0x9a3: pixel step down per square/menu row (0x5_22E3) */
-};
-
-/* The spellbook's and the spellbook page's 11-byte kind entries inside
-   the item factory data (item_definition_data = 0x4_0AE0). */
-#define spellbook_definition \
-    (*(qmajik_item_kind far *) \
-        (&item_definition_data + PARLEY_SPELLBOOK_DEFINITION_OFFSET))
-#define spellbook_page_definition \
-    (*(qmajik_item_kind far *) \
-        (&item_definition_data + PARLEY_SPELLBOOK_PAGE_OFFSET))
-/* Per-class kind-table pointers (the class-tables region the catalog
-   places at 0x4_4C67, section 7). */
-#define definition_groups \
-    ((qmajik_item_kind far * far *) \
-        (&item_definition_data + PARLEY_CLASS_POINTER_TABLE_OFFSET))
-/* The master variant table (0x4_CA50), addressed off master_variant_table_end. */
-#define spell_definitions \
-    ((struct parley_spell_definition far *) \
-        QMAJIK_MASTER_VARIANT_BASE)
+/* Per-class kind-table pointers in the semantic item catalog. */
+#define definition_groups item_catalog.class_tables
+#define spell_definitions type_catalog.action_definitions
 typedef qmajik_actor far * far *parley_actor_table;
 typedef parley_record far * far *parley_field_table;
 /* +4 / +8 are the creature and record list tables at 0x4_0ACE and
    0x4_0AD2 (catalog section 9). */
-#define parley_actor_lists \
-    (*(parley_actor_table far *) \
-        (&floor_list_table + PARLEY_CREATURE_LIST_ANCHOR_DELTA))
-#define parley_field_lists \
-    (*(parley_field_table far *) \
-        (&floor_list_table + PARLEY_FIELD_LIST_ANCHOR_DELTA))
-/* video_class is the video-class byte at 0x5_22B1 (catalog 12). */
-#define display_constants \
-    (*(struct parley_display_constants far *) \
-         ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-#define message_buffer ((char far *)shared_message_buffer)
+#define message_buffer shared_message_buffer
 
 #define parley_hands(actor) \
-    ((qmajik_equipped_hands far *)(actor)->equipment_slots)
+    (&(actor)->equipment_slots->hands)
 
 
 int parley_spell_endowment(qmajik_actor far *teacher,
@@ -1294,8 +1214,9 @@ int parley_with_monster(qmajik_actor far *actor)
     rumor_already_given = 0;
     write_message_line(parley_select);
     pick_map_target(actor, row_pointer, column_pointer);
-    target = parley_actor_lists[
-        parley_map[*row_pointer][*column_pointer].creature];
+    target = cell_actor_lists[
+        shared_game_state.grid[*row_pointer]
+            .cells[*column_pointer].creature];
     if (target == 0) {
         write_message_line(parley_no_monster);
         goto failed;
@@ -1319,8 +1240,9 @@ int parley_with_monster(qmajik_actor far *actor)
         goto failed;
     }
     if (find_record_by_kind(
-            parley_field_lists[
-                parley_map[actor->row][actor->column].record_list],
+            cell_record_lists.objects[
+                shared_game_state.grid[actor->row]
+                    .cells[actor->column].record_list],
             QMAJIK_EFFECT_SILENCING_FIELD) != 0) {
         write_message_line(parley_silence);
         goto failed;
@@ -1366,10 +1288,10 @@ int parley_with_monster(qmajik_actor far *actor)
     item_value = 0;
 parley_menu:
     clear_screen_rows(PARLEY_SCREEN_ROW_COUNT);
-    moveto(display_constants.step_across,
-           display_constants.step_down);
+    moveto(step_across,
+           step_down);
     sprintf(message_buffer, parley_title);
-    draw_game_text(display_constants.text_colour, message_buffer);
+    draw_game_text(text_colour, message_buffer);
     play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
     show_splash_art(PARLEY_SPLASH_COLOUR);
     if (available_action_count > PARLEY_STANDARD_ACTION_COUNT)
@@ -1378,12 +1300,12 @@ parley_menu:
     selection_index = 0;
     while (selection_index < available_action_count) {
         moveto(
-            display_constants.step_across,
+            step_across,
             (selection_index + PARLEY_FIRST_OPTION_ROW) *
-                display_constants.step_down +
-                display_constants.step_down);
+                step_down +
+                step_down);
         sprintf(message_buffer, actions[selection_index]);
-        draw_game_text(display_constants.text_colour, message_buffer);
+        draw_game_text(text_colour, message_buffer);
         ++selection_index;
     }
 
@@ -1890,7 +1812,7 @@ int parley_spell_endowment(qmajik_actor far *teacher,
 
     spell_limit = eligible_spells;
     count_or_level = 0;
-    while (spell_definitions[*spell_limit].level <
+    while (spell_definitions[*spell_limit].definition_parameters[2] <
                teacher->level / PARLEY_TEACHER_LEVEL_DIVISOR + 1 &&
            *spell_limit != QMAJIK_MASTER_VARIANT_LIST_END) {
         ++count_or_level;
@@ -1912,7 +1834,7 @@ int parley_spell_endowment(qmajik_actor far *teacher,
 find_book:
     while (book_or_page != 0 &&
            definition_groups[book_or_page->item_class] + book_or_page->kind !=
-               &spellbook_definition &&
+               &item_catalog.general_item_kinds[11] &&
            book_or_page->variant != QMAJIK_SPELLBOOK_ANCHOR_VARIANT)
         book_or_page = book_or_page->next;
     if (book_or_page == 0) {
@@ -1923,13 +1845,14 @@ missing_book:
 
     while (book_or_page != 0 &&
            definition_groups[book_or_page->item_class] + book_or_page->kind !=
-               &spellbook_page_definition &&
+               &item_catalog.general_item_kinds[10] &&
            book_or_page->variant != QMAJIK_SPELLBOOK_FOLLOWER_VARIANT)
         book_or_page = book_or_page->next;
 
     count_or_level = PARLEY_FIRST_SPELL_LEVEL;
     while (book_or_page != 0 &&
-           spell_definitions[*eligible_spells].level != count_or_level &&
+           spell_definitions[*eligible_spells].definition_parameters[2] !=
+               count_or_level &&
            count_or_level < PARLEY_SPELL_LEVEL_END) {
         ++count_or_level;
         book_or_page = book_or_page->next;
@@ -1954,7 +1877,8 @@ missing_book:
     attach_item_effect(
         book_or_page, *eligible_spells | QMAJIK_MASTER_VARIANT_MARK,
         spell_definitions[*eligible_spells].strength,
-        spell_definitions[*eligible_spells].level, QMAJIK_TAG_TAUGHT_SPELL,
+        spell_definitions[*eligible_spells].definition_parameters[2],
+        QMAJIK_TAG_TAUGHT_SPELL,
         spell_definitions[*eligible_spells].handler);
     play_sound_effect(QMAJIK_SOUND_PAIRS_DESCENDING);
     write_message_line(trainer_disappears);
@@ -1966,13 +1890,8 @@ missing_book:
 
 #undef message_buffer
 #undef display_constants
-#undef parley_field_lists
-#undef parley_actor_lists
-#undef parley_map
 #undef spell_definitions
 #undef definition_groups
-#undef spellbook_page_definition
-#undef spellbook_definition
 /* ===== End inlined source: talkcmd.c ===== */
 /* ===== Begin inlined source: navdata.c ===== */
 #include "navdata.h"
@@ -2001,12 +1920,7 @@ int arcane_spells[] = {
 char less_tired_message[] = "you are less tired";
 
 char jump_prefix[] = "the ";
-enum navigation_data_offset {
-    NAVIGATION_ACTOR_PREFIX_NEAR_OFFSET = 293
-};
-#define navigation_actor_prefix                                        \
-    QMAJIK_MODULE_NEAR_STRING(jump_prefix,                             \
-                              NAVIGATION_ACTOR_PREFIX_NEAR_OFFSET)
+#define navigation_actor_prefix jump_prefix
 char jump_towards_player[] = " jumps towards you";
 char jump_suffix[] = " jumps";
 
@@ -2135,8 +2049,8 @@ enum pool_immersion_rule {
 
 /* +0x143 is the hero pointer (0x4_06B3, catalog section 11). */
 #define current_actor \
-    (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
-#define wound_message_buffer ((char far *)shared_message_buffer)
+    shared_game_state.hero
+#define wound_message_buffer shared_message_buffer
 
 #define wound_subject_prefix navigation_actor_prefix
 char wound_start_message[] = "you are in a pool!";
@@ -2329,10 +2243,7 @@ int resolve_actor_theft(qmajik_actor far *victim)
 /* Noise-driven waking and retargeting recovered from MAJIK.EXE. */
 
 /* +8 is the record/field list table at 0x4_0AD2 (catalog section 9). */
-#define follow_field_groups \
-    (*(unsigned long far * far *)(&floor_list_table + 8U))
-#define follow_message_buffer ((char far *)shared_message_buffer)
-#define follow_map ((qmajik_index_row far *)shared_game_state.grid)
+#define follow_message_buffer shared_message_buffer
 
 static char active_follow_prefix[] = "you hear a ";
 static char active_follow_suffix[] = " bellow!";
@@ -2355,8 +2266,8 @@ int wake_on_noise(qmajik_actor far *actor)
         return 0;
 
     if (find_record_by_kind(
-            follow_field_groups[follow_map[actor->row]
-                [actor->column].record_list],
+            cell_record_lists.objects[shared_game_state.grid[actor->row]
+                .cells[actor->column].record_list],
                 QMAJIK_EFFECT_SILENCING_FIELD) != 0)
         return 0;
 
@@ -2405,14 +2316,11 @@ int wake_on_noise(qmajik_actor far *actor)
 }
 
 #undef follow_message_buffer
-#undef follow_field_groups
-#undef follow_map
 /* ===== End inlined source: follow.c ===== */
 /* ===== Begin inlined source: actslave.c ===== */
 #include "qapi.h"
 #include "actors.h"
 #include "menus.h"
-#include "itemfar.h"
 #include "msgbuf.h"
 /* Monster wear and take-off actions recovered from MAJIK.EXE. */
 
@@ -2421,12 +2329,11 @@ int wake_on_noise(qmajik_actor far *actor)
 /* Per-class kind-table pointers (item_definition_data+16765; the class-tables region
    the catalog places at 0x4_4C67, section 7). */
 #define definition_groups \
-    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
-#define message_buffer ((char far *)shared_message_buffer)
+    item_catalog.class_tables
+#define message_buffer shared_message_buffer
 extern int far menu_list_count;
-extern unsigned char far menu_display_data;
-/* How many entries the last inventory menu drew (menu_display_data+0xEC4). */
-#define menu_list_count QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
+/* How many entries the last inventory menu drew. */
+#define menu_list_count menu_display_data.entry_count
 
 
 int wear_selected_item(qmajik_actor far *actor,
@@ -2522,7 +2429,7 @@ int wear_selected_item(qmajik_actor far *actor,
     qmajik_item_kind far *definition;
     register int index;
 
-    equipment_cursor = actor->equipment_slots;
+    equipment_cursor = actor->equipment_slots->items;
     definition = &definition_groups[selected->item_class][selected->kind];
     descriptor = &definition->variants[selected->variant];
     if ((descriptor->flags & QMAJIK_DESCRIPTOR_FASTENS_TO_ITEM) == 0)
@@ -2559,24 +2466,24 @@ regular_item_selected:
         goto succeeded;
 
     if ((descriptor->categories & QMAJIK_CATEGORY_SHIELD_ARM) != 0) {
-        if (actor->equipment_slots[1] != 0) {
+        if (actor->equipment_slots->items[1] != 0) {
             if (run_tag_items(
-                    actor->equipment_slots[1], QMAJIK_TAG_FASTENED_ITEM) != 0)
+                    actor->equipment_slots->items[1], QMAJIK_TAG_FASTENED_ITEM) != 0)
                 goto finished;
-            insert_inventory_chain(actor, actor->equipment_slots[1]);
+            insert_inventory_chain(actor, actor->equipment_slots->items[1]);
             strcpy(message_buffer, (char far *)article);
             strcat(message_buffer, describe_related_owner(actor));
             strcat(message_buffer, puts_the);
             strcat(message_buffer,
                    format_item_display_name(
-                       actor->equipment_slots[1]));
+                       actor->equipment_slots->items[1]));
             strcat(message_buffer, in_pack);
             write_message_line(message_buffer);
-            if (actor->equipment_slots[1] ==
-                actor->equipment_slots[0])
-                actor->equipment_slots[0] = 0;
+            if (actor->equipment_slots->items[1] ==
+                actor->equipment_slots->items[0])
+                actor->equipment_slots->items[0] = 0;
         }
-        actor->equipment_slots[1] = selected;
+        actor->equipment_slots->items[1] = selected;
     }
     equipment_cursor += index;
     *equipment_cursor = selected;
@@ -2602,17 +2509,17 @@ succeeded:
 int detach_selected_item(qmajik_actor far *actor,
                          qmajik_item far *selected)
 {
-    if (actor->equipment_slots[0] != selected &&
-        actor->equipment_slots[1] != selected) {
+    if (actor->equipment_slots->items[0] != selected &&
+        actor->equipment_slots->items[1] != selected) {
         unlink_actor_node(actor, selected);
         goto zero_return;
     }
-    if (actor->equipment_slots[0] == selected) {
+    if (actor->equipment_slots->items[0] == selected) {
         if (run_tag_items(selected, QMAJIK_TAG_FASTENED_ITEM) != 0)
             goto finished;
-        actor->equipment_slots[0] = 0;
+        actor->equipment_slots->items[0] = 0;
     }
-    if (actor->equipment_slots[1] != selected)
+    if (actor->equipment_slots->items[1] != selected)
         goto zero_return;
     if (run_tag_items(selected, QMAJIK_TAG_FASTENED_ITEM) == 0)
         goto clear_secondary;
@@ -2622,7 +2529,7 @@ finished:
     return 1;
 
 clear_secondary:
-    actor->equipment_slots[1] = 0;
+    actor->equipment_slots->items[1] = 0;
 zero_return:
     return 0;
 }
@@ -2659,7 +2566,7 @@ int takeoff_selected_item(qmajik_actor far *actor,
             goto finished;
     }
 
-    equipment_cursor = actor->equipment_slots;
+    equipment_cursor = actor->equipment_slots->items;
     definition = &definition_groups[selected->item_class][selected->kind];
     descriptor = &definition->variants[selected->variant];
     if ((descriptor->flags & QMAJIK_DESCRIPTOR_FASTENS_TO_ITEM) != 0) {

@@ -3,20 +3,6 @@
 
 #include "qconst.h"
 
-enum qmajik_display_layout {
-    QMAJIK_DISPLAY_PANEL_GAP_OFFSET = 14,
-    QMAJIK_DISPLAY_WORD_BYTES = 2,
-    QMAJIK_DISPLAY_PRE_VIDEO_TAIL_BYTES =
-        QMAJIK_DISPLAY_SETUP_PREFIX_BYTES -
-        QMAJIK_DISPLAY_PANEL_GAP_OFFSET - QMAJIK_DISPLAY_WORD_BYTES,
-    QMAJIK_DISPLAY_TILE_IMAGE_COUNT = 6,
-    QMAJIK_DISPLAY_REGION_FIELD_BYTES = 6,
-    QMAJIK_DISPLAY_PEN_SPARE_BYTES = 2,
-    QMAJIK_DISPLAY_COLOUR_TRANSITION_BYTES = 2,
-    QMAJIK_DISPLAY_BETWEEN_STEP_BYTES = 4,
-    QMAJIK_DISPLAY_TRAILING_BYTES = 6
-};
-
 /* Ten-byte packed monochrome bitmap used by both the picture loader and
    the glyph renderer.  A zero byte_count also disables the plane. */
 typedef struct qmajik_packed_bitmap {
@@ -26,31 +12,45 @@ typedef struct qmajik_packed_bitmap {
     unsigned char far *bits;
 } qmajik_packed_bitmap;
 
-/* Canonical view of the display-driver block, anchored 2,417 bytes
-   before video_class. */
-typedef struct qmajik_display_runtime {
-    unsigned char before_panel_gap[QMAJIK_DISPLAY_PANEL_GAP_OFFSET];
-    int panel_gap;
-    unsigned char before_video_class[QMAJIK_DISPLAY_PRE_VIDEO_TAIL_BYTES];
-    int video_class;
-    void far *tile_images[QMAJIK_DISPLAY_TILE_IMAGE_COUNT];
-    unsigned int cell_width;
-    unsigned char region_fields[QMAJIK_DISPLAY_REGION_FIELD_BYTES];
-    int message_x;
-    int character_width;
-    unsigned char pen_spares[QMAJIK_DISPLAY_PEN_SPARE_BYTES];
-    int effect_glyph_colour;
-    int deep_border_colour;
-    int text_colour;
-    unsigned char colour_transition[
-        QMAJIK_DISPLAY_COLOUR_TRANSITION_BYTES];
-    int inner_border_colour;
-    unsigned int cell_height;
-    unsigned char between_steps[QMAJIK_DISPLAY_BETWEEN_STEP_BYTES];
-    int character_height;
-    int run_limit;
-    int accent_border_colour;
-    unsigned char trailing[QMAJIK_DISPLAY_TRAILING_BYTES];
-} qmajik_display_runtime;
+/* The one-character measurement samples deliberately share storage with
+   their full display strings, as they did in the DOS data segment. */
+typedef struct qmajik_cga_driver_text_parts {
+    char prefix[2];
+    char width_sample[2];
+} qmajik_cga_driver_text_parts;
+
+typedef union qmajik_cga_driver_text {
+    char full[4];
+    qmajik_cga_driver_text_parts parts;
+} qmajik_cga_driver_text;
+
+typedef struct qmajik_continue_text_parts {
+    char prefix[22];
+    char height_sample[2];
+} qmajik_continue_text_parts;
+
+typedef union qmajik_continue_text {
+    char full[24];
+    qmajik_continue_text_parts parts;
+} qmajik_continue_text;
+
+/* Semantic fields of the active display driver.  They remain separate
+   globals so Turbo C keeps the original data order. */
+extern int message_line_limit;
+extern int panel_gap;
+extern int option_scroll_early;
+extern int video_class;
+extern int step_across;
+extern int region_squares;
+extern int message_x;
+extern int character_pixel_width;
+extern int effect_glyph_colour;
+extern int deep_border_colour;
+extern int text_colour;
+extern int inner_border_colour;
+extern int step_down;
+extern int char_height;
+extern int run_limit;
+extern int accent_border_colour;
 
 #endif

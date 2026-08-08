@@ -15,6 +15,7 @@
 #include "mapstore.h"
 /* ===== Begin inlined source: msgutil.c ===== */
 #include "qapi.h"
+#include "celldata.h"
 #include "maprdata.h"
 #include "gstate.h"
 /* Message-area helpers, dice, and record preparation recovered from MAJIK.EXE. */
@@ -57,99 +58,11 @@ enum message_panel_rule {
     MESSAGE_MORE_KEY = ' '
 };
 
-enum prepared_record_word {
-    PREPARED_RECORD_NEXT_OFFSET_WORD = 0,
-    PREPARED_RECORD_NEXT_SEGMENT_WORD = 1,
-    PREPARED_RECORD_PREVIOUS_OFFSET_WORD = 2,
-    PREPARED_RECORD_PREVIOUS_SEGMENT_WORD = 3,
-    PREPARED_RECORD_KIND_WORD = 4,
-    PREPARED_RECORD_HANDLER_WORD = 5,
-    PREPARED_RECORD_TAG_WORD = 7,
-    PREPARED_RECORD_STRENGTH_WORD = 8,
-    PREPARED_RECORD_MAGNITUDE_WORD = 9
-};
-
 enum message_utility_rule {
     RANDOM_RESULT_BASE = 1,
     CENTRED_ROLL_WIDTH_DIVISOR = 2,
     GROUP_FAILURE_EXIT_STATUS = 1
 };
-
-#define MESSAGE_PANEL_LIMIT_BACK_OFFSET 2405U
-
-typedef int pool_record_word;
-
-/*
- * Partial view of the display blocks anchored on the public video_class
- * (the video-class word at 0x522B1): the setup block at 0x51940 runs into
- * the presentation context at 0x522Bx (see recomp/NAMING-catalog.md s.12).
- * Only the fields this file reads are load-bearing; the rest is split out
- * by the verified layout so no offset moves.
- */
-struct message_display_metrics {
-    char display_option_prefix[MESSAGE_DISPLAY_OPTION_PREFIX_BYTES];
-                                    /* setup options before line metrics */
-    int line_limit;                /* +0x0c: characters per text line (0x5194C) */
-    int panel_gap;                 /* +0x0e: CGA panel gap (0x5194E) */
-    char display_sizing_state[MESSAGE_DISPLAY_SIZING_BYTES];
-                                   /* +0x10: display sizing words */
-    int scroll_early;              /* +0x16: non-zero scrolls the message area a line early (0x51956) */
-    char pace_calibration_state[MESSAGE_PACE_CALIBRATION_BYTES];
-                                    /* +0x18: timer calibration state */
-    int machine_pace;              /* +0x1c: machine-speed class from timer calibration (0x5195C) */
-    int layer_colours[MESSAGE_LAYER_COLOUR_COUNT];
-                                   /* +0x1e: CGA layer colours */
-    unsigned char kind_remap[MESSAGE_GLYPH_REMAP_COUNT];
-                                   /* +0x24: per-kind glyph remap */
-    char wipe_tile_pointer_bytes[QMAJIK_FAR_POINTER_BYTES];
-                                   /* +0x124: wipe-tile pointer */
-    int view_frame[MESSAGE_VIEW_FRAME_WORDS];
-                                   /* +0x128: map-view rectangle */
-    void far *loaded_picture;      /* +0x130: (0x51A70) */
-    char tile_name_prefix[MESSAGE_TILE_NAME_PREFIX_BYTES];
-                                   /* +0x134: tile-set name buffer */
-    char layer_table[MESSAGE_LAYER_TABLE_BYTES];
-                                   /* +0x139: glyph layer table */
-    char region_buffer_pointer_bytes[QMAJIK_FAR_POINTER_BYTES];
-                                   /* +0x96d: region-buffer pointer */
-    int video_style;               /* +0x971: video class (0x522B1): 0 CGA mono, 1 EGA/VGA,
-                                      2 CGA colour; style 2 doubles text width */
-    void far *tile_images[MESSAGE_TILE_IMAGE_COUNT];
-                                   /* +0x973: tile images */
-    int step_across;               /* +0x98b: a square's pixel step across (0x522CB) */
-    int region_squares;            /* +0x98d: squares per saved region (0x522CD) */
-    char wipe_image_pointer_bytes[QMAJIK_FAR_POINTER_BYTES];
-                                   /* +0x98f: wipe-image pointer */
-    int message_x;                 /* +0x993: message-cell pixel step and left inset (0x522D3) */
-    int char_width;                /* +0x995: width measured from "A", widened by one (0x522D5) */
-    char cleared_colour_word_one[MESSAGE_CLEARED_COLOUR_WORD_BYTES];
-                                   /* +0x997: setup-cleared colour word */
-    int effect_glyph_colour;               /* +0x999: (0x522D9) */
-    int deep_border_colour;              /* +0x99b: (0x522DB) */
-    int text_color;                /* +0x99d: message text colour (0x522DD) */
-    char cleared_word_after_text_colour[MESSAGE_CLEARED_COLOUR_WORD_BYTES];
-                                   /* +0x99f: setup-cleared word */
-    int inner_border_colour;             /* +0x9a1: (0x522E1) */
-    int step_down;                 /* +0x9a3: a square's pixel step down (0x522E3) */
-    char cleared_vertical_metric_words[MESSAGE_CLEARED_VERTICAL_WORD_BYTES];
-                                   /* +0x9a5: setup-cleared metric words */
-    int char_height;               /* +0x9a9: measured character height (0x522E9) */
-    int run_limit;                 /* +0x9ab: cells per wipe run (0x522EB) */
-};
-
-/*
- * Partial view of the game-state block at DGROUP 0x40570 (see
- * recomp/NAMING.md): this file reads the view extents, the wipe tile and
- * region buffer, and the message-line counter.
- */
-
-extern int video_class;
-#define display_constants \
-    (*(struct message_display_metrics far *) \
-          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-#define message_panel_limit \
-    (*(int far *)((unsigned char far *)&video_class - \
-                  MESSAGE_PANEL_LIMIT_BACK_OFFSET))
 
 extern char far shared_message_buffer[];
 
@@ -160,24 +73,6 @@ extern char far shared_message_buffer[];
  * LAST_WIDTH), and the "noMa" table-full pointer at +0x22 (0x40A12
  * NO_MORE_ATTACH_SLOTS).
  */
-struct map_message_state {
-    int corridor_directions[MESSAGE_CORRIDOR_DIRECTION_COUNT];
-                                   /* sweep direction per dug direction */
-    int last_message_length;       /* how wide the last printed line came out (0x40A04) */
-    char far *wall_message;        /* "You run into the wall!" */
-    char far *door_closed_message; /* "The door is closed!" */
-    char far *trap_message;        /* "A trap went off!" */
-    char far *cell_group_error_message;        /* "noMa": no more attach slots (0x40A12) */
-    char far *cell_object_group_error_message; /* "noMi" */
-    char far *misc_group_error_message;        /* "noMm" */
-    int reflection_template[MESSAGE_REFLECTION_DIRECTION_COUNT];
-                                   /* border-reflection template */
-    char message_table_prefix[MESSAGE_TABLE_PREFIX_BYTES];
-                                   /* words before message texts */
-};
-
-#define mapall_module_data \
-    (*(struct map_message_state near *)&map_runtime_data)
 
 /* Wipe all five message lines below the view with the wipe tile and
    rewind the message-line counter. */
@@ -187,13 +82,13 @@ int clear_message_area(void)
     register int column;
 
     for (row = 0; row < MESSAGE_PANEL_LINE_COUNT; ++row) {
-        for (column = 0; column < display_constants.run_limit; ++column) {
-            putimage(display_constants.message_x * column +
-                           display_constants.message_x,
+        for (column = 0; column < run_limit; ++column) {
+            putimage(message_x * column +
+                           message_x,
                            (shared_game_state.view_columns +
                             MESSAGE_PANEL_ROW_OFFSET) *
-                               display_constants.char_height +
-                           (display_constants.char_height /
+                               char_height +
+                           (char_height /
                                 MESSAGE_CHARACTER_HEIGHT_DIVISOR +
                             MESSAGE_LINE_TOP_PADDING) * row,
                        shared_game_state.view_run_image,
@@ -213,34 +108,34 @@ int scroll_message_area(void)
     register int column;
     register int length;
 
-    if (display_constants.scroll_early != 0) {
+    if (option_scroll_early != 0) {
         do {
             moveto(
-                display_constants.message_x,
+                message_x,
                 (shared_game_state.view_columns + MESSAGE_PANEL_ROW_OFFSET) *
-                        display_constants.step_down +
-                    (display_constants.char_height /
+                        step_down +
+                    (char_height /
                          MESSAGE_CHARACTER_HEIGHT_DIVISOR +
                      MESSAGE_LINE_TOP_PADDING) * MESSAGE_EARLY_SCROLL_LINE);
-            draw_game_text(display_constants.text_color,
+            draw_game_text(text_colour,
                               "<spacebar for more>");
         } while (read_key_code() != MESSAGE_MORE_KEY);
         clear_message_area();
     } else {
         --shared_game_state.message_line;
         getimage(0,
-                     display_constants.char_height /
+                     char_height /
                              MESSAGE_CHARACTER_HEIGHT_DIVISOR +
                          (shared_game_state.view_columns +
                           MESSAGE_PANEL_ROW_OFFSET) *
-                             display_constants.step_down +
+                             step_down +
                              MESSAGE_LINE_TOP_PADDING,
-                     display_constants.step_across *
-                         display_constants.region_squares,
+                     step_across *
+                         region_squares,
                          (shared_game_state.view_columns +
                           MESSAGE_PANEL_ROW_OFFSET) *
-                             display_constants.step_down +
-                         (display_constants.char_height /
+                             step_down +
+                         (char_height /
                               MESSAGE_CHARACTER_HEIGHT_DIVISOR +
                           MESSAGE_LINE_TOP_PADDING) *
                              MESSAGE_PANEL_LINE_COUNT -
@@ -249,21 +144,21 @@ int scroll_message_area(void)
         putimage(0,
                    (shared_game_state.view_columns +
                     MESSAGE_PANEL_ROW_OFFSET) *
-                       display_constants.step_down,
+                       step_down,
                    shared_game_state.view_region_buffer,
                    MESSAGE_COPY_IMAGE_MODE);
-        length = mapall_module_data.last_message_length;
-        if (display_constants.video_style == MESSAGE_CGA_COLOUR_VIDEO_STYLE)
+        length = map_runtime_data.last_message_length;
+        if (video_class == MESSAGE_CGA_COLOUR_VIDEO_STYLE)
             length = length << MESSAGE_CGA_WIDTH_SHIFT;
         for (column = 0;
              column < length + MESSAGE_WIPE_LENGTH_PADDING;
              ++column) {
-            putimage(display_constants.message_x * column +
-                           display_constants.message_x,
+            putimage(message_x * column +
+                           message_x,
                        (shared_game_state.view_columns +
                         MESSAGE_PANEL_ROW_OFFSET) *
-                               display_constants.step_down +
-                           (display_constants.char_height /
+                               step_down +
+                           (char_height /
                                 MESSAGE_CHARACTER_HEIGHT_DIVISOR +
                             MESSAGE_LINE_TOP_PADDING) *
                                MESSAGE_EARLY_SCROLL_LINE,
@@ -282,17 +177,17 @@ int draw_image_run(int column, int row)
     register int index;
     register int limit;
 
-    limit = display_constants.run_limit;
+    limit = run_limit;
     if (shared_game_state.view_rows <= column &&
-        display_constants.run_limit == MESSAGE_STANDARD_RUN_LIMIT)
+        run_limit == MESSAGE_STANDARD_RUN_LIMIT)
         limit = MESSAGE_EXPANDED_RUN_LIMIT;
     for (index = 0;
          column * MESSAGE_RUN_COLUMN_SCALE + index < limit;
          ++index) {
-        putimage(display_constants.step_across * column +
-                       display_constants.message_x +
-                       display_constants.message_x * index,
-                   (display_constants.char_height /
+        putimage(step_across * column +
+                       message_x +
+                       message_x * index,
+                   (char_height /
                         MESSAGE_CHARACTER_HEIGHT_DIVISOR +
                     MESSAGE_LINE_TOP_PADDING) * row,
                    shared_game_state.view_run_image,
@@ -311,8 +206,8 @@ int write_message_line(char far *text)
     char continuation[MESSAGE_CONTINUATION_BUFFER_BYTES];
 
     continuation[0] = '\0';
-    if (strlen(text) >= message_panel_limit) {
-        for (index = message_panel_limit; index > 0; --index) {
+    if (strlen(text) >= message_line_limit) {
+        for (index = message_line_limit; index > 0; --index) {
             if (text[index] == ' ') {
                 continuation[0] = '\0';
                 strcpy(continuation, text + index);
@@ -321,44 +216,44 @@ int write_message_line(char far *text)
             }
         }
     }
-    if (display_constants.scroll_early != 0) {
+    if (option_scroll_early != 0) {
         if (shared_game_state.message_line == MESSAGE_EARLY_SCROLL_LINE)
             scroll_message_area();
     } else if (shared_game_state.message_line == MESSAGE_NORMAL_SCROLL_LINE) {
         scroll_message_area();
     }
     moveto(
-        display_constants.message_x,
+        message_x,
         (shared_game_state.view_columns + MESSAGE_PANEL_ROW_OFFSET) *
-                display_constants.step_down +
-            (display_constants.char_height /
+                step_down +
+            (char_height /
                  MESSAGE_CHARACTER_HEIGHT_DIVISOR +
              MESSAGE_LINE_TOP_PADDING) *
                 shared_game_state.message_line);
-    draw_game_text(display_constants.text_color, text);
+    draw_game_text(text_colour, text);
     ++shared_game_state.message_line;
-    mapall_module_data.last_message_length = strlen(text);
-    if (mapall_module_data.last_message_length >= message_panel_limit)
-        mapall_module_data.last_message_length = message_panel_limit - 1;
+    map_runtime_data.last_message_length = strlen(text);
+    if (map_runtime_data.last_message_length >= message_line_limit)
+        map_runtime_data.last_message_length = message_line_limit - 1;
     if (continuation[0] == '\0')
         return 0;
-    if (display_constants.scroll_early != 0) {
+    if (option_scroll_early != 0) {
         if (shared_game_state.message_line == MESSAGE_EARLY_SCROLL_LINE)
             scroll_message_area();
     } else if (shared_game_state.message_line == MESSAGE_NORMAL_SCROLL_LINE) {
         scroll_message_area();
     }
     moveto(
-        display_constants.message_x,
+        message_x,
         (shared_game_state.view_columns + MESSAGE_PANEL_ROW_OFFSET) *
-                display_constants.step_down +
-            (display_constants.char_height /
+                step_down +
+            (char_height /
                  MESSAGE_CHARACTER_HEIGHT_DIVISOR +
              MESSAGE_LINE_TOP_PADDING) *
                 shared_game_state.message_line);
-    draw_game_text(display_constants.text_color, continuation);
+    draw_game_text(text_colour, continuation);
     ++shared_game_state.message_line;
-    mapall_module_data.last_message_length = strlen(continuation);
+    map_runtime_data.last_message_length = strlen(continuation);
     return 0;
 }
 
@@ -367,7 +262,7 @@ int show_wall_collision_message(qmajik_actor far *unused_actor,
                                 long unused_movement_mode)
 {
     play_sound_effect(QMAJIK_SOUND_ALTERNATING_NOISE);
-    write_message_line(mapall_module_data.wall_message);
+    write_message_line(map_runtime_data.wall_collision_text);
     return 0;
 }
 
@@ -375,14 +270,14 @@ int show_wall_collision_message(qmajik_actor far *unused_actor,
 int show_closed_door_message(void)
 {
     play_sound_effect(QMAJIK_SOUND_ALTERNATING_NOISE);
-    write_message_line(mapall_module_data.door_closed_message);
+    write_message_line(map_runtime_data.closed_door_text);
     return 0;
 }
 
 /* Show "A trap went off!", silently. */
 int show_triggered_trap_message(void)
 {
-    write_message_line(mapall_module_data.trap_message);
+    write_message_line(map_runtime_data.triggered_trap_text);
     return 0;
 }
 
@@ -414,21 +309,17 @@ int centred_roll(int base, int width)
            width / CENTRED_ROLL_WIDTH_DIVISOR;
 }
 
-/* Prepare a pool record (MAJIK+0x07AB3): fill the header words - kind
-   at +0x08, strength at +0x10, magnitude at +0x12, tag at +0x0e,
-   handler at +0x0a - and clear both chain links. */
-int prepare_record(pool_record_word far *record, int kind, int strength,
+/* Initialize a pool record's semantic fields and clear both chain links. */
+int prepare_record(qmajik_effect_record far *record, int kind, int strength,
                      int magnitude, int tag, int handler)
 {
-    record[PREPARED_RECORD_KIND_WORD] = kind;
-    record[PREPARED_RECORD_STRENGTH_WORD] = strength;
-    record[PREPARED_RECORD_MAGNITUDE_WORD] = magnitude;
-    record[PREPARED_RECORD_TAG_WORD] = tag;
-    record[PREPARED_RECORD_HANDLER_WORD] = handler;
-    record[PREPARED_RECORD_NEXT_SEGMENT_WORD] = 0;
-    record[PREPARED_RECORD_NEXT_OFFSET_WORD] = 0;
-    record[PREPARED_RECORD_PREVIOUS_SEGMENT_WORD] = 0;
-    record[PREPARED_RECORD_PREVIOUS_OFFSET_WORD] = 0;
+    record->kind = kind;
+    record->strength = strength;
+    record->magnitude = magnitude;
+    record->tag = tag;
+    record->handler = handler;
+    record->next = 0;
+    record->previous = 0;
     return 0;
 }
 
@@ -516,17 +407,17 @@ int generate_terrain_path(int start_row, int start_column,
         }
 
         if (carving != 0 && stop_kind != 0 &&
-            shared_game_state.grid[row][column].terrain == stop_kind) {
+            shared_game_state.grid[row].cells[column].terrain == stop_kind) {
             place_door(flanked_row, flanked_column,
                               shared_game_state.dungeon_level);
             return 0;
         }
 
-        if (carving == 0 && shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_WALLED)
+        if (carving == 0 && shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALLED)
             carving = 1;
 
         if (carving != 0 && pathgen_random(door_rarity) < 2 &&
-            shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_WALLED &&
+            shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALLED &&
             map_has_opposite_open_neighbors(row, column) != 0)
             place_door(row, column, shared_game_state.dungeon_level);
 
@@ -732,7 +623,7 @@ int carve_random_map_rectangle(int center_row, int center_column)
     found_occupied = 0;
     for (row = minimum_row; row <= maximum_row; ++row) {
         for (column = minimum_column; column <= maximum_column; ++column) {
-            if (shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_OCCUPIED)
+            if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_OCCUPIED)
                 found_occupied = 1;
             reset_square(row, column, 0);
             if (scatter_pillars == 1 &&
@@ -798,8 +689,7 @@ int blast_wide_circle(int center_row, int center_column)
                 radius * radius) {
                 if (position_in_bounds(center_row + row_delta,
                                           center_column + column_delta)) {
-                    if (shared_game_state.grid[center_row + row_delta]
-                                          [center_column + column_delta].terrain ==
+                    if (shared_game_state.grid[center_row + row_delta].cells[center_column + column_delta].terrain ==
                         QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
@@ -807,8 +697,7 @@ int blast_wide_circle(int center_row, int center_column)
                 }
                 if (position_in_bounds(center_row - row_delta,
                                           center_column + column_delta)) {
-                    if (shared_game_state.grid[center_row - row_delta]
-                                          [center_column + column_delta].terrain ==
+                    if (shared_game_state.grid[center_row - row_delta].cells[center_column + column_delta].terrain ==
                         QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
@@ -816,8 +705,7 @@ int blast_wide_circle(int center_row, int center_column)
                 }
                 if (position_in_bounds(center_row + row_delta,
                                           center_column - column_delta)) {
-                    if (shared_game_state.grid[center_row + row_delta]
-                                          [center_column - column_delta].terrain ==
+                    if (shared_game_state.grid[center_row + row_delta].cells[center_column - column_delta].terrain ==
                         QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
@@ -825,8 +713,7 @@ int blast_wide_circle(int center_row, int center_column)
                 }
                 if (position_in_bounds(center_row - row_delta,
                                           center_column - column_delta)) {
-                    if (shared_game_state.grid[center_row - row_delta]
-                                          [center_column - column_delta].terrain ==
+                    if (shared_game_state.grid[center_row - row_delta].cells[center_column - column_delta].terrain ==
                         QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
@@ -879,10 +766,8 @@ int blast_wide_circle(int center_row, int center_column)
 
 /* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
    is read here. */
-typedef struct qmajik_map_cell radial_row[QMAJIK_MAP_COLUMNS];
-
 #define radial_map \
-    (*(radial_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Blast a circle around a point (MAJIK+0x083A2; the shims'
    blast_circle, the mapall TU's carve_disk_with_pillars). Two passes
@@ -910,16 +795,14 @@ int blast_circle(int center_row, int center_column)
                 radius * radius) {
                 if (position_in_bounds(center_row + row_delta,
                                           center_column + column_delta)) {
-                    if (radial_map[center_row + row_delta]
-                                  [center_column + column_delta].terrain == QMAJIK_TERRAIN_OCCUPIED)
+                    if (radial_map[center_row + row_delta].cells[center_column + column_delta].terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
                                           center_column + column_delta, 0);
                 }
                 if (position_in_bounds(center_row - row_delta,
                                           center_column + column_delta)) {
-                    if (radial_map[center_row - row_delta]
-                                  [center_column + column_delta].terrain ==
+                    if (radial_map[center_row - row_delta].cells[center_column + column_delta].terrain ==
                               QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
@@ -927,16 +810,14 @@ int blast_circle(int center_row, int center_column)
                 }
                 if (position_in_bounds(center_row + row_delta,
                                           center_column - column_delta)) {
-                    if (radial_map[center_row + row_delta]
-                                  [center_column - column_delta].terrain == QMAJIK_TERRAIN_OCCUPIED)
+                    if (radial_map[center_row + row_delta].cells[center_column - column_delta].terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
                                           center_column - column_delta, 0);
                 }
                 if (position_in_bounds(center_row - row_delta,
                                           center_column - column_delta)) {
-                    if (radial_map[center_row - row_delta]
-                                  [center_column - column_delta].terrain ==
+                    if (radial_map[center_row - row_delta].cells[center_column - column_delta].terrain ==
                               QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
@@ -988,7 +869,7 @@ int blast_circle(int center_row, int center_column)
    is read here. The map_cell/map_row tags are renamed per-fragment by
    mapall.c's clear_area_* defines. */
 #define map_grid \
-    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Carve a room around a point (MAJIK+0x0869B; the shims' carve_room,
    the mapall TU's carve_rect_room_with_block). Three passes whose draw
@@ -1088,8 +969,7 @@ int blast_close_circle(int center_row, int center_column)
                 radius * radius) {
                 if (position_in_bounds(center_row + row_delta,
                                            center_column + column_delta)) {
-                    if (shared_game_state.grid[center_row + row_delta]
-                                            [center_column + column_delta]
+                    if (shared_game_state.grid[center_row + row_delta].cells[center_column + column_delta]
                                                 .terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
@@ -1097,8 +977,7 @@ int blast_close_circle(int center_row, int center_column)
                 }
                 if (position_in_bounds(center_row - row_delta,
                                            center_column + column_delta)) {
-                    if (shared_game_state.grid[center_row - row_delta]
-                                            [center_column + column_delta]
+                    if (shared_game_state.grid[center_row - row_delta].cells[center_column + column_delta]
                                                 .terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
@@ -1106,8 +985,7 @@ int blast_close_circle(int center_row, int center_column)
                 }
                 if (position_in_bounds(center_row + row_delta,
                                            center_column - column_delta)) {
-                    if (shared_game_state.grid[center_row + row_delta]
-                                            [center_column - column_delta]
+                    if (shared_game_state.grid[center_row + row_delta].cells[center_column - column_delta]
                                                 .terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
@@ -1115,8 +993,7 @@ int blast_close_circle(int center_row, int center_column)
                 }
                 if (position_in_bounds(center_row - row_delta,
                                            center_column - column_delta)) {
-                    if (shared_game_state.grid[center_row - row_delta]
-                                            [center_column - column_delta]
+                    if (shared_game_state.grid[center_row - row_delta].cells[center_column - column_delta]
                                                 .terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
@@ -1160,17 +1037,12 @@ int blast_close_circle(int center_row, int center_column)
 #include "gstate.h"
 /* Four-armed corridor room with a hoard recovered from MAJIK.EXE. */
 
-/* One entry of the direction ring at DGROUP+0x38 (0x405A8): next names
-   another direction; stepping next-of-next turns a quarter of the way
+/* The first field turns 45 degrees left; applying it twice turns a quarter
+   of the way
    around, which is how the four arms land at right angles. */
-struct direction_link {
-    int next;
-    int spare; /* undetermined second word of a ring entry */
-};
-
 #define direction_links \
-    ((struct direction_link far *)(QMAJIK_GAME_DATA_BASE + 56U))
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
+    shared_game_state.direction_turns
+#define current_level shared_game_state.dungeon_level
 
 /* Dig four corridors out of a point at right angles and drop a hoard
    there (the mapall TU's carve_radial_wedges_and_scatter). The reach is
@@ -1193,7 +1065,8 @@ int place_surrounding_map_features(int row, int column)
     for (arm = 0; arm < 4; ++arm) {
         if (dig_corridor(row, column, direction, reach) != 0)
             hit_something = 1;
-        direction = direction_links[direction_links[direction].next].next;
+        direction = direction_links[
+            direction_links[direction].left_turn].left_turn;
     }
     drop_hoard(current_level + 2,
                                   current_level / 20 + 1,
@@ -1214,7 +1087,7 @@ int place_surrounding_map_features(int row, int column)
 /* The corridor sub-direction table (0x409F0, the head of the mapall
    module's data): the direction each segment sweeps for a given digging
    direction. */
-#define corridor_sweep_directions (*(int near (*)[10])((unsigned char near *)&map_runtime_data))
+#define corridor_sweep_directions map_runtime_data.corridor_sweep_directions
 
 
 /* Dig a corridor (MAJIK+0x08BCA; the shims' dig_corridor, the mapall
@@ -1255,9 +1128,9 @@ int dig_corridor(int row, int column, int direction, int size)
     sweep_direction = corridor_sweep_directions[direction];
 
     if (position_in_bounds(row, column) != 0) {
-        if (shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_OCCUPIED)
+        if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_OCCUPIED)
             hit_something = 1;
-        if (shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_OCCUPIED)
+        if (shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_OCCUPIED)
             reset_square(row, column, shared_game_state.dungeon_level);
     }
 
@@ -1269,9 +1142,9 @@ int dig_corridor(int row, int column, int direction, int size)
             shared_game_state.column_steps[sweep_direction] + origin_column;
         while ((remaining -= 2) > 0) {
             if (position_in_bounds(scan_row, scan_column) != 0) {
-                if (shared_game_state.grid[scan_row][scan_column].terrain == QMAJIK_TERRAIN_OCCUPIED)
+                if (shared_game_state.grid[scan_row].cells[scan_column].terrain == QMAJIK_TERRAIN_OCCUPIED)
                     hit_something = 1;
-                if (shared_game_state.grid[scan_row][scan_column].terrain != QMAJIK_TERRAIN_OCCUPIED)
+                if (shared_game_state.grid[scan_row].cells[scan_column].terrain != QMAJIK_TERRAIN_OCCUPIED)
                     reset_square(scan_row, scan_column,
                                      shared_game_state.dungeon_level);
             }
@@ -1341,14 +1214,10 @@ int blast_around(int center_row, int center_column)
                 column_delta > -QMAJIK_STAR_CORE_LIMIT &&
                 row_delta < QMAJIK_STAR_CORE_LIMIT &&
                 row_delta > -QMAJIK_STAR_CORE_LIMIT) {
-                if (shared_game_state
-                        .grid[row_delta + center_row]
-                             [column_delta + center_column]
+                if (shared_game_state.grid[row_delta + center_row].cells[column_delta + center_column]
                         .terrain == QMAJIK_TERRAIN_OCCUPIED)
                     hit_something = 1;
-                if (shared_game_state
-                        .grid[row_delta + center_row]
-                             [column_delta + center_column]
+                if (shared_game_state.grid[row_delta + center_row].cells[column_delta + center_column]
                         .terrain != QMAJIK_TERRAIN_OCCUPIED)
                     reset_square(row_delta + center_row,
                                       column_delta + center_column,
@@ -1361,28 +1230,20 @@ int blast_around(int center_row, int center_column)
 
             if (along_the_axes == 0) {
                 if (__abs__(row_delta) == __abs__(column_delta)) {
-                    if (shared_game_state
-                            .grid[row_delta + center_row]
-                                 [column_delta + center_column]
+                    if (shared_game_state.grid[row_delta + center_row].cells[column_delta + center_column]
                             .terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
-                    if (shared_game_state
-                            .grid[row_delta + center_row]
-                                 [column_delta + center_column]
+                    if (shared_game_state.grid[row_delta + center_row].cells[column_delta + center_column]
                             .terrain != QMAJIK_TERRAIN_OCCUPIED)
                         reset_square(row_delta + center_row,
                                           column_delta + center_column,
                                           shared_game_state.dungeon_level);
                 }
             } else if (row_delta == 0 || column_delta == 0) {
-                if (shared_game_state
-                        .grid[row_delta + center_row]
-                             [column_delta + center_column]
+                if (shared_game_state.grid[row_delta + center_row].cells[column_delta + center_column]
                         .terrain == QMAJIK_TERRAIN_OCCUPIED)
                     hit_something = 1;
-                if (shared_game_state
-                        .grid[row_delta + center_row]
-                             [column_delta + center_column]
+                if (shared_game_state.grid[row_delta + center_row].cells[column_delta + center_column]
                         .terrain != QMAJIK_TERRAIN_OCCUPIED)
                     reset_square(row_delta + center_row,
                                       column_delta + center_column,
@@ -1510,7 +1371,7 @@ int generate_expanding_map_paths(void)
 
                 if (mapwalk_random_below(find_rarity) <
                         QMAJIK_FIND_ROLL_SUCCESS_COUNT &&
-                    shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_PLAIN)
+                    shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_PLAIN)
                     place_door(row, column,
                                            shared_game_state.dungeon_level);
                 mark_square(row, column, 0);
@@ -1618,16 +1479,16 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
                               QMAJIK_VEIN_RELOCATION_INSET;
                         column = rand() % QMAJIK_VEIN_RELOCATION_COLUMNS +
                                  QMAJIK_VEIN_RELOCATION_INSET;
-                    } while (shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_OCCUPIED);
-                } while (mapwalk_object_heads[
-                             shared_game_state.grid[row][column].floor_list] !=
+                    } while (shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_OCCUPIED);
+                } while (floor_item_lists[
+                             shared_game_state.grid[row].cells[column].floor_list] !=
                          0);
 
                 /* The plain-square guard cannot fail: the drop just
                    required the square to be marked (kind 2). Kept
                    because the original reads it. */
                 if (requested_marks == 0 &&
-                    shared_game_state.grid[row][column].terrain !=
+                    shared_game_state.grid[row].cells[column].terrain !=
                         QMAJIK_TERRAIN_PLAIN)
                     place_door(row, column,
                                            shared_game_state.dungeon_level);
@@ -1649,7 +1510,7 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
                marked - read and kept all the same. */
             if (mapwalk_random_below(find_rarity) <
                     QMAJIK_FIND_ROLL_SUCCESS_COUNT &&
-                shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_PLAIN)
+                shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_PLAIN)
                 place_door(row, column, shared_game_state.dungeon_level);
 
             if (rand() % QMAJIK_VEIN_TURN_ROLL_FACES <=
@@ -1773,7 +1634,7 @@ int generate_expanding_map_paths(void)
 
                 if (mapwalk_random_below(find_rarity) <
                         QMAJIK_FIND_ROLL_SUCCESS_COUNT &&
-                    shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_PLAIN)
+                    shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_PLAIN)
                     place_door(row, column,
                                            shared_game_state.dungeon_level);
                 mark_square(row, column, 0);
@@ -1881,16 +1742,16 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
                               QMAJIK_VEIN_RELOCATION_INSET;
                         column = rand() % QMAJIK_VEIN_RELOCATION_COLUMNS +
                                  QMAJIK_VEIN_RELOCATION_INSET;
-                    } while (shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_OCCUPIED);
-                } while (mapwalk_object_heads[
-                             shared_game_state.grid[row][column].floor_list] !=
+                    } while (shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_OCCUPIED);
+                } while (floor_item_lists[
+                             shared_game_state.grid[row].cells[column].floor_list] !=
                          0);
 
                 /* The plain-square guard cannot fail: the drop just
                    required the square to be marked (kind 2). Kept
                    because the original reads it. */
                 if (requested_marks == 0 &&
-                    shared_game_state.grid[row][column].terrain !=
+                    shared_game_state.grid[row].cells[column].terrain !=
                         QMAJIK_TERRAIN_PLAIN)
                     place_door(row, column,
                                            shared_game_state.dungeon_level);
@@ -1912,7 +1773,7 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
                marked - read and kept all the same. */
             if (mapwalk_random_below(find_rarity) <
                     QMAJIK_FIND_ROLL_SUCCESS_COUNT &&
-                shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_PLAIN)
+                shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_PLAIN)
                 place_door(row, column, shared_game_state.dungeon_level);
 
             if (rand() % QMAJIK_VEIN_TURN_ROLL_FACES <=
@@ -1962,13 +1823,6 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
 /* floor_list_table is the linker's anchor for the list-table region
    at 0x40ACA: +0 the floor lists, +4 the creature lists (0x40ACE), +8
    the record/room lists (0x40AD2). */
-extern unsigned char floor_list_table;
-#define first_object_table \
-    (*(void far * far * far *)&floor_list_table)
-#define second_object_table \
-    (*(void far * far * far *)(&floor_list_table + 8U))
-#define third_object_table \
-    (*(void far * far * far *)(&floor_list_table + 4U))
 
 /* Raze the map (MAJIK+0x095AB; the shims' raze_the_map, the mapall TU's
    initialize_map_grid): write the walled kind (3) over every square and
@@ -1983,14 +1837,14 @@ int raze_the_map(void)
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column) {
             set_square_kind(row, column, QMAJIK_TERRAIN_WALLED, 0);
-            if (first_object_table[
-                    shared_game_state.grid[row][column].floor_list] != 0)
+            if (floor_item_lists[
+                    shared_game_state.grid[row].cells[column].floor_list] != 0)
                 remove_cell_object(row, column);
-            if (second_object_table[
-                    shared_game_state.grid[row][column].record_list] != 0)
+            if (cell_record_lists.objects[
+                    shared_game_state.grid[row].cells[column].record_list] != 0)
                 remove_map_cell_link(row, column);
-            if (third_object_table[
-                    shared_game_state.grid[row][column].creature] != 0)
+            if (cell_actor_lists[
+                    shared_game_state.grid[row].cells[column].creature] != 0)
                 remove_creature_at(row, column);
         }
     }
@@ -2057,7 +1911,7 @@ int wall_the_border(void)
 #define map_cell leaf_map_cell
 #define map_row leaf_map_row
 #define map_grid \
-    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 /* ===== Begin inlined source: mapleaf.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -2373,8 +2227,7 @@ int position_in_bounds(int row, int column)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
 #define core_map_grid \
-    (*(qmajik_map_grid_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
@@ -2482,18 +2335,18 @@ int decay_record(qmajik_pool_record far *owner,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned int pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(qmajik_event_record far *record)
 {
     unsigned int pointer_mask;
 
     pointer_mask = 0;
-    if (record->small != 0)
+    if (record->first_argument != 0)
         pointer_mask |= CORE_POINTER_SMALL_PRESENT;
-    if (record->medium != 0)
+    if (record->second_argument != 0)
         pointer_mask |= CORE_POINTER_MEDIUM_PRESENT;
-    if (record->large != 0)
+    if (record->third_argument != 0)
         pointer_mask |= CORE_POINTER_LARGE_PRESENT;
-    if (record->extra != 0)
+    if (record->integer_argument != 0)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
@@ -2517,10 +2370,6 @@ typedef qmajik_item room_loot_item;
    spawn_shared_state tag is shared with another recovered unit. */
 
 
-/* "bds1": a leftover debug marker the give-up path prints. */
-#define invalid_spawn_position                                      \
-    QMAJIK_MODULE_RELATIVE_STRING("bds1", map_runtime_data, 212)
-
 /* Build a walled enclosure room and stock it with seven made things
    (the mapall TU's carve_room_and_populate, the generator's shape nine
    past level seven). The centre must be in bounds or the give-up path
@@ -2542,7 +2391,7 @@ int column;
     register int item_kind;
 
     if (position_is_open(row, column) == 0)
-        fatal_error(invalid_spawn_position);
+        fatal_error("bds1");
     room_result_or_item_index = wall_enclosure(row, column, 0);
     create_level_cell_entity(row, column);
 
@@ -2629,7 +2478,7 @@ int wall_enclosure(int center_row, int center_column, int entrance_side)
         for (column = center_column - 5;
              column <= center_column + 5; ++column) {
             if (position_in_bounds(row, column) &&
-                shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_WALL)
+                shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_WALL)
                 set_square_kind(row, column, 3, 0);
         }
     }
@@ -2637,7 +2486,7 @@ int wall_enclosure(int center_row, int center_column, int entrance_side)
         for (column = center_column - 4;
              column <= center_column + 4; ++column) {
             if (position_in_bounds(row, column) &&
-                shared_game_state.grid[row][column].terrain !=
+                shared_game_state.grid[row].cells[column].terrain !=
                     QMAJIK_TERRAIN_WALL)
                 reset_square(row, column, 0);
         }
@@ -2690,7 +2539,7 @@ int populate_random_linked_records()
         do {
             row = random_below(98) + 1;
             column = random_below(48) + 1;
-        } while (shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_OCCUPIED);
+        } while (shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_OCCUPIED);
 
         primary_record = make_record(QMAJIK_EFFECT_MAP_FIELD, 0, random_below(10),
                                         QMAJIK_TAG_MAP_FIELD,
@@ -2723,7 +2572,7 @@ int populate_random_linked_records()
 #include "gstate.h"
 /* Manufacture a fixed batch of items and scatter them on the map. */
 
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
+#define current_level shared_game_state.dungeon_level
 
 /* Make ten class-9, kind-7 things at the dungeon level - the maker's
    variant and both choices left to it (-1) - and set each down on the
@@ -2759,13 +2608,10 @@ int place_ten_generated_items(void)
 /* Contextual name for the canonical room-light effect. */
 typedef qmajik_effect_record room_light_record;
 
-/* shared_game_state / trap_record_groups are historical names, frozen with the
-   fragment's manifest: this pass darkens rooms. trap_record_groups is
+/* shared_game_state / cell_record_lists.objects are historical names, frozen with the
+   fragment's manifest: this pass darkens rooms. cell_record_lists.objects is
    the record list table at 0x40AD2, reached through the list-table
    anchor floor_list_table (0x40ACA). */
-extern unsigned char floor_list_table;
-#define trap_record_groups \
-    (*(room_light_record far * far * far *)(&floor_list_table + 8U))
 
 /* Darken the dungeon's rooms (MAJIK+0x09C9F; the shims' darken_rooms;
    its one caller only enters past dungeon level twenty). One region per
@@ -2792,7 +2638,7 @@ int darken_rooms(void)
          region++) {
         base_row = 0;
         base_column = 0;
-        while (shared_game_state.grid[base_row][base_column].terrain != QMAJIK_TERRAIN_PLAIN) {
+        while (shared_game_state.grid[base_row].cells[base_column].terrain != QMAJIK_TERRAIN_PLAIN) {
             base_row = random_below(96) + 2;
             base_column = random_below(46) + 2;
         }
@@ -2801,7 +2647,7 @@ int darken_rooms(void)
              mark++) {
             row = 0;
             column = row;
-            while (shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_PLAIN ||
+            while (shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_PLAIN ||
                    trap_position_is_valid(row, column) == 0) {
                 row = shared_game_state.dungeon_level / 20 + base_row + 1 -
                       random_below((shared_game_state.dungeon_level / 20 + 1) * 2);
@@ -2809,8 +2655,8 @@ int darken_rooms(void)
                          random_below((shared_game_state.dungeon_level / 20 + 1) * 2);
             }
             if ((light = (room_light_record far *)find_record_by_kind(
-                     trap_record_groups[
-                         shared_game_state.grid[row][column].record_list],
+                     cell_record_lists.objects[
+                         shared_game_state.grid[row].cells[column].record_list],
                      QMAJIK_EFFECT_CELL_LIGHT)) == 0) {
                 light = make_record(QMAJIK_EFFECT_CELL_LIGHT, 0, 0, 0, 0);
                 add_node_chain_to_cell(row, column, light);
@@ -2871,7 +2717,6 @@ int darken_rooms(void)
 #include <stdlib.h>
 
 enum mapgen_layout {
-    MAPGEN_FLOOR_SCATTER_FLAG_OFFSET = 70,
     MAPGEN_LATTICE_ROWS = 5,
     MAPGEN_LATTICE_COLUMNS = 8,
     MAPGEN_ROW_SPACING = 9,
@@ -2922,15 +2767,13 @@ enum mapgen_rule {
 /* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
    is read here. */
 #define world_grid \
-    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
+    shared_game_state.grid
+#define current_level shared_game_state.dungeon_level
 
 
 /* Cleared for every map and set only when the object groups are
    scattered over the floor. */
-#define floor_scatter_enabled \
-    (*(int near *)((unsigned char near *)&map_runtime_data + \
-                   MAPGEN_FLOOR_SCATTER_FLAG_OFFSET))
+#define floor_scatter_enabled map_message_data.floor_scatter_enabled
 
 /* Build the varied dungeon (the mapall TU's build_varied_map). After
    the border, a d4 picks the corridor pass: the bouncing maze, or a
@@ -3556,7 +3399,7 @@ int scatter_small_map_features(void)
 /* carve_map_line is the Bresenham corridor digger (the mapall TU binds
    it to generate_terrain_path); the x names follow the grid's long
    axis, its row index. */
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
+#define current_level shared_game_state.dungeon_level
 
 /* Dig level+10 corridors between random in-bounds points (no stop
    kind), then fold the plain squares (kind 6) back to open floor. The
@@ -3589,11 +3432,10 @@ int create_random_map_paths(void)
 #include "gstate.h"
 /* Top-level map-generation selector recovered from MAJIK.EXE. */
 
-extern unsigned char item_definition_data;
 /* The two homes of the level's rubble glyph (see mapcode.c). */
-#define map_code_byte (*(unsigned char far *)(&item_definition_data + 16600U))
-#define chosen_rubble_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
-#define current_level (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
+#define map_code_byte item_catalog.terrain_and_fixture_kinds[2].glyph
+#define chosen_rubble_word shared_game_state.chosen_rubble_glyph
+#define current_level shared_game_state.dungeon_level
 
 /* Roll which of the three layouts this level gets, and build it. Two in
    twenty: the structured town - rubble forced to the primary rubble glyph,
@@ -3646,12 +3488,10 @@ map_ready:
 #include "gstate.h"
 /* Rubble-glyph choice for the level, recovered from MAJIK.EXE. */
 
-extern unsigned char item_definition_data;
-/* The chosen glyph lands twice: as a byte inside the ground-glyph table
-   region (0x44BB8, item_definition_data + 16600) and as the word at 0x4057A the
-   drawing code reads. */
-#define map_code_byte (*(unsigned char far *)(&item_definition_data + 16600U))
-#define chosen_rubble_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
+/* The chosen glyph lands twice: in the rubble kind's catalog glyph and in the
+   shared word read by the drawing code. */
+#define map_code_byte item_catalog.terrain_and_fixture_kinds[2].glyph
+#define chosen_rubble_word shared_game_state.chosen_rubble_glyph
 
 /* Choose the level's rubble glyph (MAJIK+0x0AEA5; the shims'
    choose_rubble_glyph): a d5 picks one of the five recovered rubble glyphs

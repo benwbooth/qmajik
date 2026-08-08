@@ -3,7 +3,7 @@
 
 /* Named command strings retain the original declaration order so the
    Turbo C data segment remains byte-identical. */
-extern unsigned char command_message_data[];
+extern int default_spellcast_option;
 extern char cmd_cast_unavailable[];
 extern char cmd_cast_too_dark[];
 extern char cmd_cast_words_swim[];
@@ -155,8 +155,5 @@ extern char cmd_name_no_item[];
 extern char cmd_name_item_prompt[];
 extern char cmd_name_no_equipment[];
 extern char cmd_name_changing_item[];
-
-#define QMAJIK_COMMAND_WORD(offset) \
-    (*(int near *)((unsigned char near *)&command_message_data + (offset)))
 
 #endif

@@ -11,54 +11,43 @@ typedef struct qmajik_bestiary_name_entry {
     unsigned char rank;
 } qmajik_bestiary_name_entry;
 
-/* The six-byte record immediately before the category table is an anchor
-   emitted by the original data compiler.  Its pointer and word are kept
-   typed so the relocation is visible without synthetic byte fields. */
-typedef struct qmajik_bestiary_kind_anchor {
-    char far *reference;
-    int value;
-} qmajik_bestiary_kind_anchor;
-
-/* The optional form-name pointer in a creature template points into this
-   76-byte table.  These are the six table starts used by the catalogued
-   creature families; naming them keeps template initializers independent of
-   raw byte offsets. */
-enum qmajik_bestiary_form_name_table_offset {
-    FORM_TABLE_DRAGON = 180,
-    FORM_TABLE_DRAG_LIZARD = 194,
-    FORM_TABLE_DRAG_BAT = 212,
-    FORM_TABLE_ANIMAL = 226,
-    FORM_TABLE_HUMANOID = 236,
-    FORM_TABLE_UNDEAD = 246
+/* Starting indices of the optional form-name runs within
+   bestiary_data.form_name_indices. */
+enum qmajik_bestiary_form_name_index {
+    FORM_NAME_DRAGON_INDEX = 0,
+    FORM_NAME_DRAG_LIZARD_INDEX = 7,
+    FORM_NAME_DRAG_BAT_INDEX = 16,
+    FORM_NAME_ANIMAL_INDEX = 23,
+    FORM_NAME_HUMANOID_INDEX = 28,
+    FORM_NAME_UNDEAD_INDEX = 33
 };
 
-/* Starts of each category's contiguous variant-template run.  These are
-   offsets within bestiary_data, not arbitrary pointer values; naming them
-   keeps the category table readable while retaining the original relocations. */
-enum qmajik_bestiary_kind_table_offset {
-    KIND_TABLE_MOLD = 10056,
-    KIND_TABLE_ANIMAL = 6856,
-    KIND_TABLE_UNDEAD = 7656,
-    KIND_TABLE_LICH = 3406,
-    KIND_TABLE_VAMPIRE = 4156,
-    KIND_TABLE_WRAITH = 5956,
-    KIND_TABLE_DEMON = 5556,
-    KIND_TABLE_DEVIL = 4456,
-    KIND_TABLE_GHOST = 5106,
-    KIND_TABLE_INSECT = 3756,
-    KIND_TABLE_DRAGON = 9156,
-    KIND_TABLE_GIANT = 256,
-    KIND_TABLE_ORC = 6356,
-    KIND_TABLE_GOBLIN = 1406,
-    KIND_TABLE_FROG = 2406,
-    KIND_TABLE_FAIRY = 8656,
-    KIND_TABLE_CARNIVOROUS_PLANT = 2756,
-    KIND_TABLE_TROLL = 7306,
-    KIND_TABLE_JELLY = 1706,
-    KIND_TABLE_ELEMENTAL = 11356,
-    KIND_TABLE_ANGEL = 11756,
-    KIND_TABLE_FISH = 11956,
-    KIND_TABLE_END = 12156
+/* Starting actor_templates index for each creature kind. */
+enum qmajik_bestiary_kind_template_index {
+    KIND_TEMPLATE_HUMAN = 196,
+    KIND_TEMPLATE_MOLD = 132,
+    KIND_TEMPLATE_ANIMAL = 148,
+    KIND_TEMPLATE_UNDEAD = 63,
+    KIND_TEMPLATE_LICH = 78,
+    KIND_TEMPLATE_VAMPIRE = 114,
+    KIND_TEMPLATE_WRAITH = 106,
+    KIND_TEMPLATE_DEMON = 84,
+    KIND_TEMPLATE_DEVIL = 97,
+    KIND_TEMPLATE_GHOST = 70,
+    KIND_TEMPLATE_INSECT = 178,
+    KIND_TEMPLATE_DRAGON = 0,
+    KIND_TEMPLATE_GIANT = 122,
+    KIND_TEMPLATE_ORC = 23,
+    KIND_TEMPLATE_GOBLIN = 43,
+    KIND_TEMPLATE_FROG = 168,
+    KIND_TEMPLATE_FAIRY = 50,
+    KIND_TEMPLATE_CARNIVOROUS_PLANT = 141,
+    KIND_TEMPLATE_TROLL = 29,
+    KIND_TEMPLATE_JELLY = 222,
+    KIND_TEMPLATE_ELEMENTAL = 230,
+    KIND_TEMPLATE_ANGEL = 234,
+    KIND_TEMPLATE_FISH = 238,
+    KIND_TEMPLATE_END = 247
 };
 
 enum qmajik_bestiary_class_grant_layout {
@@ -71,7 +60,6 @@ enum qmajik_bestiary_class_grant_layout {
    a kind/handler/tag triple, so this view describes all 710 bytes without
    pretending they are an anonymous byte stream. */
 typedef struct qmajik_class_grant_tables {
-    unsigned int class_table_header;
     qmajik_actor_grant first_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
     qmajik_actor_grant second_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
     qmajik_actor_grant third_attribute_table[QMAJIK_CLASS_GRANT_TABLE_ENTRIES];
@@ -85,7 +73,7 @@ typedef struct qmajik_class_grant_tables {
 typedef qmajik_bestiary_name_index qmajik_bestiary_form_name_indices[38];
 
 typedef char far *qmajik_alignment_choice;
-typedef unsigned long qmajik_experience_requirement;
+typedef uint32_t qmajik_experience_requirement;
 typedef int qmajik_related_effect_kind;
 
 /* The sweep list mixes ordinary effect kinds with master-variant kinds.  The
@@ -105,19 +93,58 @@ enum qmajik_related_effect_kind_value {
     REL_MASTER_40 = -32728
 };
 
+typedef struct qmajik_bestiary_filter_result {
+    qmajik_effect_record far *node;
+    int mark;
+} qmajik_bestiary_filter_result;
+
+typedef struct qmajik_bestiary_ai_result {
+    qmajik_pool_record far *action;
+    int used;
+} qmajik_bestiary_ai_result;
+
+enum qmajik_bestiary_scratch_layout {
+    QMAJIK_BESTIARY_FILTER_CAPACITY = 20,
+    QMAJIK_BESTIARY_RELATIONSHIP_CAPACITY = 60
+};
+
+#ifdef QMAJIK_MODERN
+#define QMAJIK_BESTIARY_FILTER_STORAGE_CAPACITY \
+    (QMAJIK_BESTIARY_FILTER_CAPACITY + 1)
+#else
+#define QMAJIK_BESTIARY_FILTER_STORAGE_CAPACITY \
+    QMAJIK_BESTIARY_FILTER_CAPACITY
+#endif
+
+/* Effect filtering and monster AI share the sixty-word scratch region which
+   follows the persistent related-kind list.  They never use it concurrently.
+   The recovered collector writes its terminating entry one slot beyond this
+   original twenty-entry DOS region when all slots fill.  The native layout
+   provides that sentinel slot explicitly. */
+typedef union qmajik_bestiary_scratch {
+    unsigned int
+        unused_relationship_capacity[QMAJIK_BESTIARY_RELATIONSHIP_CAPACITY];
+    qmajik_bestiary_filter_result
+        filter_results[QMAJIK_BESTIARY_FILTER_STORAGE_CAPACITY];
+    qmajik_bestiary_ai_result
+        ai_results[QMAJIK_BESTIARY_FILTER_STORAGE_CAPACITY];
+} qmajik_bestiary_scratch;
+
+typedef struct qmajik_bestiary_work_area {
+    qmajik_related_effect_kind related_kinds[11];
+    qmajik_bestiary_scratch scratch;
+} qmajik_bestiary_work_area;
+
 typedef struct bestiary_data_layout {
     qmajik_bestiary_name_entry name_entries[36];
     qmajik_bestiary_form_name_indices form_name_indices;
     qmajik_actor_template actor_templates[247];
-    qmajik_bestiary_kind_anchor kind_table_prefix;
-    qmajik_actor_kind kind_groups[22];
-    qmajik_actor_template far *kind_table_suffix;
+    qmajik_actor_kind species[QMAJIK_CREATURE_KIND_TABLE_ENTRIES];
     qmajik_class_grant_tables class_grant_tables;
     qmajik_alignment_choice related_choices[9];
     qmajik_experience_requirement experience_requirements[22];
     char far *death_phrases[7];
-    qmajik_related_effect_kind related_kinds[11];
-    unsigned int related_kind_reserved_words[60];
+    qmajik_bestiary_work_area work_area;
 } bestiary_data_layout;
 
 extern bestiary_data_layout bestiary_data;

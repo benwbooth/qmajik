@@ -4,8 +4,13 @@
 /* Canonical layout and declaration for the item-command arena, menu-pointer
    slots, and message text.  Individual command fragments take typed views of
    this one object; they do not own substitute arrays or strings. */
+typedef struct qmajik_pool_arena {
+    char far *next;
+    unsigned int remaining;
+} qmajik_pool_arena;
+
 typedef struct item_command_data_layout {
-    unsigned char command_pool_header[6];
+    qmajik_pool_arena pool;
     char far *attribute_strength_text;
     unsigned int attribute_strength_state;
     char far *attribute_dexterity_text;
@@ -82,10 +87,5 @@ extern char itcmd_invoke_ability_suffix[];
 extern char itcmd_invoke_nothing_available[];
 extern char itcmd_invoke_nothing_selected[];
 extern char itcmd_invoke_missing_handler[];
-
-#define QMAJIK_ITEM_COMMAND_POINTER(type, offset) \
-    (*(type far * near *)((unsigned char near *)&item_command_data + (offset)))
-#define QMAJIK_ITEM_COMMAND_WORD(offset) \
-    (*(unsigned int near *)((unsigned char near *)&item_command_data + (offset)))
 
 #endif

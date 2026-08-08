@@ -23,7 +23,7 @@ int detach_actor_from_cell();
 int detach_object_chain();
 int mark_square(int row, int column, int ignored_level);
 int matching_cell_near_step QMAJIK_CALL_PARAMS((register int row, register int column, qmajik_direction direction, int kind));
-int place_cell_payload(int row, int column, void far *payload);
+int place_cell_payload(int row, int column, qmajik_actor far *payload);
 int place_on_map();
 int play_alternating_tones();
 int play_tone_sweep();
@@ -39,6 +39,6 @@ int roll_dice_total();
 int set_square_kind(int row, int column, int state, int unused_level);
 int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int unlink_cell_link();
-unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((qmajik_event_record far *record));
 
 #endif

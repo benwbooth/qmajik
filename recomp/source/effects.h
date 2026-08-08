@@ -7,7 +7,6 @@ enum qmajik_action_definition_layout {
     QMAJIK_GONE_PREFIX_BYTES = 2,
     QMAJIK_ACTION_TAIL_BYTES = 2,
     QMAJIK_ACTION_DEFINITION_BYTES = 33,
-    QMAJIK_ACTION_GONE_TEXT_OFFSET = 27,
     QMAJIK_ACTION_DETAIL_PARAMETER_INDEX = 1,
     QMAJIK_ACTION_MANA_COST_PARAMETER_INDEX = 1,
     QMAJIK_ACTION_BOOK_DEPTH_PARAMETER_INDEX = 2
@@ -25,16 +24,26 @@ typedef struct qmajik_action_definition {
     int on_creature_handler;
     int always_handler;
     int effect_kind;
-    unsigned int clear_mask;
-    char expiry_parameters[QMAJIK_GONE_PREFIX_BYTES];
+    union qmajik_action_applicability {
+        unsigned int clear_mask;
+        unsigned int required_creature_kind;
+    } applicability;
+    union qmajik_action_expiry {
+        char parameters[QMAJIK_GONE_PREFIX_BYTES];
+        int duration_scale;
+        int required_creature_variant;
+    } expiry;
     char far *gone_text;
-    char definition_tail[QMAJIK_ACTION_TAIL_BYTES];
+    union qmajik_action_tail {
+        char parameters[QMAJIK_ACTION_TAIL_BYTES];
+        int created_record_handler;
+    } tail;
 } qmajik_action_definition;
 
 /* The last two word-sized slots have handler-specific meanings. */
 #define QMAJIK_ACTION_DURATION_SCALE(definition) \
-    (*(int far *)((definition)->expiry_parameters))
+    ((definition)->expiry.duration_scale)
 #define QMAJIK_ACTION_CREATED_RECORD_HANDLER(definition) \
-    (*(int far *)((definition)->definition_tail))
+    ((definition)->tail.created_record_handler)
 
 #endif

@@ -16,7 +16,8 @@ int choose_actor_direction QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int choose_random_action(qmajik_actor far *actor, qmajik_pool_record far *unused_effect);
 int close_special_object();
 int disarm_trap QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
-int dispatch_item_action(char far *actor, char far *item);
+int dispatch_item_action(qmajik_actor far *actor,
+                         qmajik_pool_record far *item);
 int eat_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int examine_map_cell QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int intercept_damage_with_shield();

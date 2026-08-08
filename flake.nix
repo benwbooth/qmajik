@@ -82,6 +82,22 @@
               echo "qmajik modern C shell: run tools/build_modern_c.sh"
             '';
           };
+
+          modern64-c = pkgs.mkShell {
+            packages = [
+              pkgs.clang
+              pkgs.pkg-config
+              pkgs.sdl3
+              pkgs.sdl3.dev
+            ];
+
+            QMAJIK_CC = "${pkgs.clang}/bin/clang";
+            PKG_CONFIG_PATH = "${pkgs.sdl3.dev}/lib/pkgconfig";
+
+            shellHook = ''
+              echo "qmajik x86-64 C shell: run tools/build_modern64_c.sh"
+            '';
+          };
         }
       );
     };

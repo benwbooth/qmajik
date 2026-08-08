@@ -30,24 +30,39 @@ pub struct CompileResult {
     pub object_bytes: usize,
 }
 
-fn dos_name(path: &Path) -> Result<String, String> {
+#[derive(Debug, Serialize)]
+pub struct AssembleResult {
+    pub command: String,
+    pub assembler_output: String,
+    pub object_path: String,
+    pub object_bytes: usize,
+}
+
+fn dos_source_name(path: &Path, expected_extension: &str) -> Result<String, String> {
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or("source path has no UTF-8 file name")?;
     let (stem, extension) = name
         .rsplit_once('.')
-        .ok_or("source must have a .c extension")?;
-    if !extension.eq_ignore_ascii_case("c")
+        .ok_or_else(|| format!("source must have a .{expected_extension} extension"))?;
+    if !extension.eq_ignore_ascii_case(expected_extension)
         || stem.is_empty()
         || stem.len() > 8
         || !stem
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
     {
-        return Err("source name must be an 8.3-compatible NAME.C".into());
+        return Err(format!(
+            "source name must be an 8.3-compatible NAME.{}",
+            expected_extension.to_ascii_uppercase()
+        ));
     }
     Ok(name.to_ascii_uppercase())
+}
+
+fn dos_name(path: &Path) -> Result<String, String> {
+    dos_source_name(path, "c")
 }
 
 fn generated_object_path(source: &Path) -> Result<PathBuf, String> {
@@ -60,10 +75,10 @@ fn generated_object_path(source: &Path) -> Result<PathBuf, String> {
 
 /// Return the persistent object path for a recovered source file.
 ///
-/// Turbo C writes beside its input because DOSBox mounts the source directory
-/// as a drive. Recovered sources are special-cased so callers consistently use
-/// `recomp/objects`, while probes and other standalone sources retain the
-/// historical beside-source layout.
+/// Turbo tools write beside their input because DOSBox mounts the source
+/// directory as a drive. Recovered C and DOS-ABI sources are special-cased so
+/// callers consistently use `recomp/objects`, while probes and other
+/// standalone sources retain the historical beside-source layout.
 pub fn object_path(source: &Path) -> Result<PathBuf, String> {
     let generated = generated_object_path(source)?;
     let source_directory = source.parent().ok_or("source has no parent directory")?;
@@ -71,7 +86,7 @@ pub fn object_path(source: &Path) -> Result<PathBuf, String> {
     let is_recovered_source = source_directory
         .file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(|name| name == "source")
+        .is_some_and(|name| name == "source" || name == "dos")
         && recomp_directory
             .and_then(Path::file_name)
             .and_then(|name| name.to_str())
@@ -84,6 +99,89 @@ pub fn object_path(source: &Path) -> Result<PathBuf, String> {
     } else {
         Ok(generated)
     }
+}
+
+pub fn assemble_turbo_asm(
+    dosbox: &Path,
+    toolchain: &Path,
+    source: &Path,
+) -> Result<AssembleResult, String> {
+    let toolchain = toolchain
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve {}: {error}", toolchain.display()))?;
+    let source = source
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve {}: {error}", source.display()))?;
+    let source_directory = source.parent().ok_or("source has no parent directory")?;
+    let source_name = dos_source_name(&source, "asm")?;
+    let object = object_path(&source)?;
+    let generated_object = generated_object_path(&source)?;
+    let log = source_directory.join("ASSEMBLE.TXT");
+    let assembler = toolchain.join("TC/TASM.EXE");
+
+    if !assembler.is_file() {
+        return Err(format!(
+            "toolchain is missing {}; bootstrap Turbo Assembler 1.0",
+            assembler.display()
+        ));
+    }
+    if generated_object != object {
+        fs::create_dir_all(object.parent().expect("object has a parent directory"))
+            .map_err(|error| format!("cannot create object directory: {error}"))?;
+    }
+    for stale in [&object, &generated_object, &log] {
+        if stale.exists() {
+            fs::remove_file(stale)
+                .map_err(|error| format!("cannot remove stale {}: {error}", stale.display()))?;
+        }
+    }
+
+    let generated_name = generated_object
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or("generated object has no UTF-8 file name")?
+        .to_ascii_uppercase();
+    let command = format!(r"C:\TC\TASM.EXE /ml {source_name},{generated_name} > ASSEMBLE.TXT");
+    run_dosbox(
+        dosbox,
+        &toolchain,
+        source_directory,
+        std::slice::from_ref(&command),
+    )?;
+    let assembler_output = fs::read_to_string(&log)
+        .map_err(|error| format!("assembler did not create {}: {error}", log.display()))?;
+    if !generated_object.is_file() {
+        return Err(format!(
+            "Turbo Assembler did not create {}\n{}",
+            generated_object.display(),
+            assembler_output
+        ));
+    }
+    if generated_object != object {
+        fs::rename(&generated_object, &object).map_err(|error| {
+            format!(
+                "cannot move generated object {} to {}: {error}",
+                generated_object.display(),
+                object.display()
+            )
+        })?;
+    }
+    let object_bytes = object
+        .metadata()
+        .map_err(|error| format!("cannot inspect {}: {error}", object.display()))?
+        .len() as usize;
+    fs::remove_file(&log).map_err(|error| {
+        format!(
+            "cannot remove generated assembler log {}: {error}",
+            log.display()
+        )
+    })?;
+    Ok(AssembleResult {
+        command,
+        assembler_output: assembler_output.replace('\r', ""),
+        object_path: object.display().to_string(),
+        object_bytes,
+    })
 }
 
 fn assembly_path(source: &Path) -> Result<PathBuf, String> {
@@ -368,6 +466,14 @@ pub fn compile_turbo_c_with_rewrites(
                 )
             })?;
         }
+    }
+    if !rewrites.is_empty() && assembly.exists() {
+        fs::remove_file(&assembly).map_err(|error| {
+            format!(
+                "cannot remove generated assembly {}: {error}",
+                assembly.display()
+            )
+        })?;
     }
     Ok(CompileResult {
         command,

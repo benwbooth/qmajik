@@ -38,8 +38,10 @@ int detach_and_free_object_run();
 int detach_object_chain();
 int direction_from_delta();
 int disarm_trap QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
-int dispatch_item_action(char far *actor, char far *item);
-int draw_actor_inventory();
+int dispatch_item_action(qmajik_actor far *actor,
+                         qmajik_pool_record far *item);
+int draw_actor_inventory(qmajik_actor far *actor,
+                         unsigned int display_mask);
 int eat_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int effective_seeing();
 int examine_map_cell QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
@@ -71,7 +73,7 @@ int pick_up_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int place_on_map();
 int play_sound_effect();
 int position_in_bounds();
-qmajik_effect_record far *prepend_contents_record QMAJIK_CALL_PARAMS((qmajik_effect_container far *owner, int kind, int strength, int magnitude, int tag, int handler));
+qmajik_effect_record far *prepend_contents_record QMAJIK_CALL_PARAMS((qmajik_item far *owner, int kind, int strength, int magnitude, int tag, int handler));
 qmajik_effect_record far * prepend_effect_record();
 int random_below();
 int read_and_echo_key QMAJIK_CALL_PARAMS((void));

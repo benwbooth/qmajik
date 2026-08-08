@@ -21,16 +21,6 @@ typedef struct qmajik_map_grid_row {
     qmajik_map_cell cells[QMAJIK_MAP_COLUMNS];
 } qmajik_map_grid_row;
 
-/* Unsigned view used where a cell's three list-table indexes are keys. */
-typedef struct qmajik_index_cell {
-    unsigned int floor_list;
-    unsigned int creature;
-    unsigned int record_list;
-    unsigned int terrain;
-} qmajik_index_cell;
-
-typedef qmajik_index_cell qmajik_index_row[QMAJIK_MAP_COLUMNS];
-
 typedef struct qmajik_display_cell {
     unsigned char glyph;
     unsigned char flags;

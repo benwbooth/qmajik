@@ -101,12 +101,14 @@ int detach_and_free_effect();
 int dispatch_acting_item_failure(void far *unused_target, qmajik_item far *item);
 int dispatch_acting_item_success(void far *unused_target, qmajik_item far *item);
 int dispatch_acting_item_success_alt(void far *unused_target, qmajik_item far *item);
-int dispatch_item_action(char far *actor, char far *item);
+int dispatch_item_action(qmajik_actor far *actor,
+                         qmajik_pool_record far *item);
 int dispatch_kind_descriptor();
 int drain_aura_bearer();
 int drain_experience_level();
 int drain_positioned_actor();
-int draw_actor_inventory();
+int draw_actor_inventory(qmajik_actor far *actor,
+                         unsigned int display_mask);
 int draw_game_text(int color, char far *text);
 int draw_game_text_at(int color, int x, int y, char far *text);
 void draw_six_line_panel();
@@ -148,7 +150,7 @@ int phase_actor_away();
 int play_alternating_tones();
 int play_sound_effect();
 int play_tone_sweep();
-unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((qmajik_event_record far *record));
 int poison_item();
 int position_in_bounds();
 int position_is_in_view();

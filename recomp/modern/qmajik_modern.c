@@ -15,7 +15,6 @@
 enum {
     QMAJIK_HOST_MAX_FILES = 32,
     QMAJIK_HOST_KEY_QUEUE = 64,
-    QMAJIK_HOST_BGI_HEADER_BYTES = 4,
     /* Turbo's EGA/VGA imagesize() includes fourteen driver-private bytes
        after the four-byte extent header and planar pixel payload. */
     QMAJIK_HOST_BGI_ALLOCATION_OVERHEAD_BYTES = 18,
@@ -73,6 +72,15 @@ struct qmajik_host_viewport {
     qmajik_dos_int bottom;
     qmajik_dos_int clip;
 };
+
+/* Semantic view of the BGI image passed through getimage()/putimage().
+   The trailing array is the four packed colour planes, not an untyped view
+   of some unrelated game structure. */
+typedef struct qmajik_host_bgi_image {
+    unsigned short maximum_x;
+    unsigned short maximum_y;
+    unsigned char colour_planes[1];
+} qmajik_host_bgi_image;
 
 static SDL_Window *host_window;
 static SDL_Renderer *host_renderer;
@@ -1009,21 +1017,10 @@ int qmajik_host_imagesize(int left, int top, int right, int bottom)
            height * plane_bytes * QMAJIK_HOST_BGI_PLANES;
 }
 
-static void host_store_word(unsigned char *bytes, unsigned value)
-{
-    bytes[0] = (unsigned char)(value & 0xffU);
-    bytes[1] = (unsigned char)((value >> 8) & 0xffU);
-}
-
-static unsigned host_load_word(const unsigned char *bytes)
-{
-    return (unsigned)bytes[0] | ((unsigned)bytes[1] << 8);
-}
-
 void qmajik_host_getimage(int left, int top, int right, int bottom,
                           void *image)
 {
-    unsigned char *bytes;
+    qmajik_host_bgi_image *image_record;
     int x;
     int y;
     int width;
@@ -1050,16 +1047,15 @@ void qmajik_host_getimage(int left, int top, int right, int bottom,
        dimensions, rather than maximum coordinates, to imagesize(). */
     width = right - left + 1;
     height = bottom - top + 1;
-    bytes = (unsigned char *)image;
-    host_store_word(bytes, (unsigned)(width - 1));
-    host_store_word(bytes + 2, (unsigned)(height - 1));
+    image_record = (qmajik_host_bgi_image *)image;
+    image_record->maximum_x = (unsigned short)(width - 1);
+    image_record->maximum_y = (unsigned short)(height - 1);
     plane_bytes = (width + 7) / 8;
-    memset(bytes + QMAJIK_HOST_BGI_HEADER_BYTES, 0,
+    memset(image_record->colour_planes, 0,
            (size_t)height * (size_t)plane_bytes *
                QMAJIK_HOST_BGI_PLANES);
     for (y = 0; y < height; ++y) {
-        row_offset = QMAJIK_HOST_BGI_HEADER_BYTES +
-                     y * plane_bytes * QMAJIK_HOST_BGI_PLANES;
+        row_offset = y * plane_bytes * QMAJIK_HOST_BGI_PLANES;
         for (x = 0; x < width; ++x) {
             colour = 0;
             if (host_colour_indices != 0 &&
@@ -1070,15 +1066,16 @@ void qmajik_host_getimage(int left, int top, int right, int bottom,
             bit = 7 - (x & 7);
             for (plane = 0; plane < QMAJIK_HOST_BGI_PLANES; ++plane)
                 if ((colour & host_bgi_plane_colour_bits[plane]) != 0)
-                    bytes[row_offset + plane * plane_bytes +
-                          (x >> 3)] |= (unsigned char)(1U << bit);
+                    image_record->colour_planes[
+                        row_offset + plane * plane_bytes + (x >> 3)] |=
+                        (unsigned char)(1U << bit);
         }
     }
 }
 
 int qmajik_host_putimage(int left, int top, void *image, int operation)
 {
-    unsigned char *bytes;
+    qmajik_host_bgi_image *image_record;
     int width;
     int height;
     int x;
@@ -1091,21 +1088,21 @@ int qmajik_host_putimage(int left, int top, void *image, int operation)
 
     if (image == 0)
         return 0;
-    bytes = (unsigned char *)image;
+    image_record = (qmajik_host_bgi_image *)image;
     /* Turbo BGI stores inclusive X/Y extents followed by one scanline
        from each of the four EGA/VGA image-record planes. */
-    width = (int)host_load_word(bytes) + 1;
-    height = (int)host_load_word(bytes + 2) + 1;
+    width = (int)image_record->maximum_x + 1;
+    height = (int)image_record->maximum_y + 1;
     plane_bytes = (width + 7) / 8;
     for (y = 0; y < height; ++y) {
-        row_offset = QMAJIK_HOST_BGI_HEADER_BYTES +
-                     y * plane_bytes * QMAJIK_HOST_BGI_PLANES;
+        row_offset = y * plane_bytes * QMAJIK_HOST_BGI_PLANES;
         for (x = 0; x < width; ++x) {
             colour = 0;
             bit = 7 - (x & 7);
             for (plane = 0; plane < QMAJIK_HOST_BGI_PLANES; ++plane)
-                if (bytes[row_offset + plane * plane_bytes +
-                          (x >> 3)] & (1U << bit))
+                if (image_record->colour_planes[
+                        row_offset + plane * plane_bytes + (x >> 3)] &
+                    (1U << bit))
                     colour |= host_bgi_plane_colour_bits[plane];
             host_put_image_pixel(left + x, top + y, colour, operation);
         }

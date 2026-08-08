@@ -2,6 +2,7 @@
 #include "qapi.h"
 #include "qconst.h"
 #include "poolmem.h"
+#include "parldata.h"
 /* Record-pool allocation, release, and reclaim translation unit (C337F),
    recovered from MAJIK.EXE.  This block owns the pool allocators, the
    release paths, and the reclaim sweeps (nd014 segment, catalog 2). */
@@ -27,7 +28,8 @@ char far *melee_health_messages[] = {
    (flat addresses per NAMING-catalog.md section 2). */
 int freed_record_count = 0;                  /* 0x5_13CE records on the free list */
 int common_allocated_count = 0;         /* 0x5_13D0 plain records ever made */
-void far *saved_bundles[QMAJIK_SAVED_BUNDLE_CAPACITY] = {0};     /* 0x5_13D2 parked equipment-slot bundles */
+qmajik_equipment_slots far *saved_bundles[
+    QMAJIK_SAVED_BUNDLE_CAPACITY] = {0}; /* parked equipment bundles */
 int released_item_count = 0;              /* 0x5_1562 released item/owner records */
 int item_record_allocated_count = 0;      /* 0x5_1564 item/owner records ever made */
 int released_creature_count = 0;           /* 0x5_1566 released creature records */
@@ -149,8 +151,7 @@ allocate:
 initialize:
     record->next = 0;
     record->previous = 0;
-    QMAJIK_FAR_POINTER_WORDS(record->effects).segment = 0;
-    QMAJIK_FAR_POINTER_WORDS(record->effects).offset = 0;
+    QMAJIK_CLEAR_FAR_POINTER(record->effects);
     record->stored_moves = 0;
     record->variant = 0;
     record->level = 0;
@@ -158,16 +159,11 @@ initialize:
     record->glyph = 0;
     record->row = 0;
     record->column = 0;
-    QMAJIK_FAR_POINTER_WORDS(record->leader).segment = 0;
-    QMAJIK_FAR_POINTER_WORDS(record->leader).offset = 0;
-    QMAJIK_FAR_POINTER_WORDS(record->quarry).segment = 0;
-    QMAJIK_FAR_POINTER_WORDS(record->quarry).offset = 0;
-    QMAJIK_FAR_POINTER_WORDS(record->inventory).segment = 0;
-    QMAJIK_FAR_POINTER_WORDS(record->inventory).offset = 0;
-    QMAJIK_FAR_POINTER_WORDS(record->equipment_slots).segment = 0;
-    QMAJIK_FAR_POINTER_WORDS(record->equipment_slots).offset = 0;
-    record->pending_action.words[1] = 0;
-    record->pending_action.words[0] = 0;
+    QMAJIK_CLEAR_FAR_POINTER(record->leader);
+    QMAJIK_CLEAR_FAR_POINTER(record->quarry);
+    QMAJIK_CLEAR_FAR_POINTER(record->inventory);
+    QMAJIK_CLEAR_FAR_POINTER(record->equipment_slots);
+    record->pending_action = 0;
     record->state_flags = 0;
     record->temperament = 0;
     record->modes = 0;
@@ -252,8 +248,7 @@ clear_item_fields:
     item_to_clear->flags = 0;
     item_to_clear->kind = 0;
     item_to_clear->item_class = 0;
-    QMAJIK_FAR_POINTER_WORDS(item_to_clear->effects).segment = 0;
-    QMAJIK_FAR_POINTER_WORDS(item_to_clear->effects).offset = 0;
+    QMAJIK_CLEAR_FAR_POINTER(item_to_clear->effects);
     return allocated_item;
 }
 /* ===== End inlined source: itempool.c ===== */
@@ -271,21 +266,21 @@ char saved_bundle_overflow_message[] = "fe1";
    pointers, 64 bytes): reuse the newest entry of the saved-bundle
    stack when one is parked there, otherwise take fresh pool bytes
    ("get_equip1" on exhaustion). */
-void far * far *allocate_equipment_slots(void)
+qmajik_equipment_slots far *allocate_equipment_slots(void)
 {
-    void far * far *allocated_bundle;
-    void far * far *bundle;
+    qmajik_equipment_slots far *allocated_bundle;
+    qmajik_item far * far *bundle;
 
     if (saved_bundle_count != 0) {
-        allocated_bundle = (void far * far *)saved_bundles[saved_bundle_count];
+        allocated_bundle = saved_bundles[saved_bundle_count];
         saved_bundles[saved_bundle_count] = 0;
         --saved_bundle_count;
     } else {
-        if ((allocated_bundle = (void far * far *)allocate_from_pool(
-                QMAJIK_EQUIPMENT_BUNDLE_BYTES)) == 0)
+        if ((allocated_bundle = (qmajik_equipment_slots far *)allocate_from_pool(
+                QMAJIK_EQUIPMENT_STORAGE_BYTES)) == 0)
             report_cell_group_failure(pointer_bundle_allocation_message);
     }
-    bundle = allocated_bundle;
+    bundle = allocated_bundle->items;
     bundle[0] = 0;
     bundle[1] = 0;
     bundle[2] = 0;
@@ -356,13 +351,13 @@ extern char saved_bundle_overflow_message[];
 /* Release a sixteen-slot equipment bundle: hand every equipped item
    chain back to the pool, then park the bundle on the saved-bundle
    stack for reuse ("fe1" when all 99 stack slots are taken). */
-int release_pointer_bundle(void far * far *bundle)
+int release_pointer_bundle(qmajik_equipment_slots far *bundle)
 {
     register int index;
-    void far * far *cursor;
+    qmajik_item far * far *cursor;
 
     if (bundle != 0) {
-        cursor = bundle;
+        cursor = bundle->items;
         for (index = 0; index < QMAJIK_EQUIPMENT_SLOT_COUNT; ++index) {
             release_item_chain(*cursor);
             ++cursor;
@@ -470,14 +465,11 @@ typedef qmajik_holder_record holder_of_creature;
 /* The event-queue / holder list head at DGROUP+0x131 (flat 0x4_06A1),
    typed per sweep for the held-record slot it inspects. */
 #define record_holders \
-    (*(holder_of_record far * far *)(QMAJIK_GAME_DATA_BASE + \
-                                            QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
+    shared_game_state.event_queue
 #define item_holders \
-    (*(holder_of_item far * far *)(QMAJIK_GAME_DATA_BASE + \
-                                          QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
+    shared_game_state.event_queue
 #define creature_holders \
-    (*(holder_of_creature far * far *)(QMAJIK_GAME_DATA_BASE + \
-                                              QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
+    shared_game_state.event_queue
 
 /* Reclaim released creature records (0x5_1584): move each one no
    holder still points at (+0x16) onto the spare-creature list at
@@ -611,14 +603,6 @@ int reclaim_freed_records(void)
     return 0;
 }
 
-struct reference_source_slot {
-    qmajik_actor far *source;
-};
-
-extern unsigned char parley_party_slots;
-#define reference_source_table \
-    ((struct reference_source_slot far *)&parley_party_slots)
-
 /* Rebuild the holder list from the source-slot table: collect a fresh
    reference list from every non-null source, unlink and discard the
    old holder links, install the collected list as the new holder
@@ -637,7 +621,7 @@ int rebuild_related_references(void)
 source_body:
     gather_square_records(&record_holders, &collected, source);
 source_condition:
-    source = reference_source_table[index].source;
+    source = parley_related_results[index];
     ++index;
     if (source != 0)
         goto source_body;
@@ -822,19 +806,17 @@ typedef qmajik_effect_record melee_effect;
 /* Eleven-byte kind entry from a class table (catalog 7). */
 /* Game-state block view; only the hero pointer at +0x143 is read. */
 
-extern unsigned char item_definition_data;
 /* The per-class kind tables at 0x4_4C67 (catalog 7). */
 #define melee_class_tables \
-    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
+    item_catalog.class_tables
 typedef int (far *melee_handler)(
     qmajik_actor far *actor, melee_effect far *record);
-extern unsigned char master_variant_table_end;
 /* The handler table at 0x4_E121, indexed by a record's +0x0a word. */
 #define melee_handlers \
-    ((melee_handler far *)(QMAJIK_MASTER_VARIANT_TAIL + QMAJIK_MASTER_HANDLER_TABLE_OFFSET))
+    ((melee_handler far *)(qmajik_effect_handler_table))
 extern char far shared_message_buffer[];
 #define melee_hands(actor) \
-    ((qmajik_equipped_hands far *)(actor)->equipment_slots)
+    (&(actor)->equipment_slots->hands)
 #define melee_effects(actor) \
     ((melee_effect far *)(actor)->effects)
 

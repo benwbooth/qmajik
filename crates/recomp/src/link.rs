@@ -3,10 +3,13 @@
 use crate::census::{
     census_manifest, effective_source_compiler_flags, ProgramCensusManifest, ProgramCensusReport,
 };
-use crate::compiler::{compile_turbo_c, object_path};
+use crate::compiler::{assemble_turbo_asm, compile_turbo_c, object_path};
 use crate::extract_omf_library_module;
 use crate::object::{compare_public, parse_omf_object, ComparedFixup, OmfObject};
-use crate::omf_link::{normalize_link_object, opaque_code_gap, slice_code_public, FixupAlias};
+use crate::omf_link::{
+    normalize_link_object, opaque_code_gap, restore_data_declaration_order, slice_code_public,
+    FixupAlias,
+};
 use crate::{mz_load_image, mz_relocation_offsets};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -1663,6 +1666,65 @@ pub fn link_whole_program(
     if source_objects.is_empty() {
         return Err("manifest declares no game-source objects".into());
     }
+    if !manifest.data_declaration_order_repairs.is_empty() {
+        let repaired_directory = output_directory.join("LAYOUT");
+        fs::create_dir_all(&repaired_directory).map_err(|error| {
+            format!(
+                "cannot create data-layout repair directory {}: {error}",
+                repaired_directory.display()
+            )
+        })?;
+        for repair in &manifest.data_declaration_order_repairs {
+            let object_name = source_object_name(
+                repair
+                    .source
+                    .to_str()
+                    .ok_or_else(|| format!("{} is not UTF-8", repair.source.display()))?,
+            )?;
+            let source_index = source_objects
+                .iter()
+                .position(|path| {
+                    path.file_name()
+                        .and_then(|name| name.to_str())
+                        .is_some_and(|name| name.eq_ignore_ascii_case(&object_name))
+                })
+                .ok_or_else(|| {
+                    format!("data-layout repair source object {object_name} is absent")
+                })?;
+            let source_object = &source_objects[source_index];
+            let repaired = restore_data_declaration_order(
+                &fs::read(source_object)
+                    .map_err(|error| format!("cannot read {}: {error}", source_object.display()))?,
+                &repair.public,
+                repair.preceding_automatic_initializer.as_bytes(),
+            )?;
+            let destination = repaired_directory.join(&object_name);
+            fs::write(&destination, repaired)
+                .map_err(|error| format!("cannot write {}: {error}", destination.display()))?;
+            source_objects[source_index] = destination;
+        }
+    }
+    let mut assembler_objects = Vec::new();
+    for assembler_source in &manifest.assembler_sources {
+        let source = assembler_source.canonicalize().map_err(|error| {
+            format!(
+                "cannot resolve assembler source {}: {error}",
+                assembler_source.display()
+            )
+        })?;
+        let object = if reuse_objects {
+            object_path(&source)?
+        } else {
+            PathBuf::from(assemble_turbo_asm(dosbox, &toolchain, &source)?.object_path)
+        };
+        if !object.is_file() {
+            return Err(format!(
+                "missing {}; run without --reuse-objects to assemble it",
+                object.display()
+            ));
+        }
+        assembler_objects.push(object);
+    }
     let mut selected_code_offsets_by_object = BTreeMap::<String, BTreeSet<usize>>::new();
     for unit in manifest
         .source_units
@@ -2333,12 +2395,18 @@ pub fn link_whole_program(
         for (_, object) in ordered_objects {
             object_arguments.push(dos_path('D', &workspace, &object)?);
         }
+        for object in &assembler_objects {
+            object_arguments.push(dos_path('D', &workspace, object)?);
+        }
     } else {
         for object in &manifest.objects {
             object_arguments.push(dos_path('C', &toolchain, object)?);
         }
         for (_, object) in ordered_source_objects {
             object_arguments.push(dos_path('D', &workspace, &object)?);
+        }
+        for object in &assembler_objects {
+            object_arguments.push(dos_path('D', &workspace, object)?);
         }
     }
     let library_arguments = manifest

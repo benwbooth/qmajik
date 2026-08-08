@@ -7,7 +7,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14068_dracolizard,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAG_LIZARD),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAG_LIZARD_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 3, /* dice count */
@@ -52,7 +52,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14080_dracobat,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAG_BAT),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAG_BAT_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 3, /* dice count */
@@ -97,7 +97,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14089_dragon_lizard,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAG_LIZARD),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAG_LIZARD_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 3, /* dice count */
@@ -142,7 +142,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14103_dragon_bat,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAG_LIZARD),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAG_LIZARD_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 2, /* dice count */
@@ -187,7 +187,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14114_green_dragon,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAGON),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 5, /* dice count */
@@ -322,7 +322,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14160_blue_dragon,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAGON),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 5, /* dice count */
@@ -412,7 +412,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14187_red_dragon,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAGON),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 8, /* dice count */
@@ -547,7 +547,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14224_black_dragon,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAGON),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 10, /* dice count */
@@ -637,7 +637,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14254_white_dragon,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAGON),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 9, /* dice count */
@@ -727,7 +727,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14285_silver_dragon,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAGON),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 15, /* dice count */
@@ -772,7 +772,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14299_nazgul_mount,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAGON),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 15, /* dice count */
@@ -862,7 +862,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14328_gold_dragon,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAGON),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 17, /* dice count */
@@ -953,7 +953,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14360_platinum_dragon,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAGON),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 18, /* dice count */
@@ -998,7 +998,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14376_hydra,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAGON),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 20, /* dice count */
@@ -1043,7 +1043,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14382_orc,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_HUMANOID),
+            &bestiary_data.form_name_indices[FORM_NAME_HUMANOID_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 2, /* dice count */
@@ -1944,7 +1944,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14573_golblin,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_HUMANOID),
+            &bestiary_data.form_name_indices[FORM_NAME_HUMANOID_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 2, /* dice count */
@@ -2845,7 +2845,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14752_skeleton,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_UNDEAD),
+            &bestiary_data.form_name_indices[FORM_NAME_UNDEAD_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 3, /* dice count */
@@ -2890,7 +2890,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14761_zombie,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_UNDEAD),
+            &bestiary_data.form_name_indices[FORM_NAME_UNDEAD_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 3, /* dice count */
@@ -2935,7 +2935,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14768_ghoul,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_UNDEAD),
+            &bestiary_data.form_name_indices[FORM_NAME_UNDEAD_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 3, /* dice count */
@@ -2980,7 +2980,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14774_mummy,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_UNDEAD),
+            &bestiary_data.form_name_indices[FORM_NAME_UNDEAD_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 3, /* dice count */
@@ -3791,7 +3791,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14970_gnome,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_HUMANOID),
+            &bestiary_data.form_name_indices[FORM_NAME_HUMANOID_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 5, /* dice count */
@@ -6674,7 +6674,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_15624_rat,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_ANIMAL),
+            &bestiary_data.form_name_indices[FORM_NAME_ANIMAL_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 1, /* dice count */
@@ -6719,7 +6719,7 @@
             /* Name fragment used in descriptions. */
             (char far *)bestiary_text_14085_bat,
             /* Optional table of adjective/age form-name indices. */
-            (qmajik_bestiary_name_index far *)((unsigned char far *)&bestiary_data + FORM_TABLE_DRAG_BAT),
+            &bestiary_data.form_name_indices[FORM_NAME_DRAG_BAT_INDEX],
             /* Hit-point roll and experience reward. */
             {
                 2, /* dice count */

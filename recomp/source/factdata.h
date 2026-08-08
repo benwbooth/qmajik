@@ -4,41 +4,11 @@
 #include "worlddef.h"
 #include "itemgen.h"
 #include "effects.h"
+#include "itemcat.h"
 
-/* Canonical typed views of the recovered item-factory data block. */
-#define item_factory_class_tables \
-    ((qmajik_item_kind far * near *) \
-        item_factory_address(QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
-#define item_property_templates \
-    (*(qmajik_generation_template near (*)[1]) \
-        item_factory_address(QMAJIK_FACTORY_PROPERTY_TABLE_OFFSET))
-#define item_enchantment_definitions \
-    (*(qmajik_enchantment_definition near (*)[1]) \
-        item_factory_address(QMAJIK_FACTORY_ENCHANTMENT_TABLE_OFFSET))
-
-#define item_generation_definitions \
-    ((qmajik_generation_definition far *) \
-        QMAJIK_MASTER_VARIANT_BASE)
-#define spell_action_definitions \
-    ((qmajik_action_definition far *) \
-        QMAJIK_MASTER_VARIANT_BASE)
-
+#define spell_action_definitions type_catalog.action_definitions
 #define item_factory_level \
-    (*(int far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
-
-#define gem_anchor_kind \
-    (*(qmajik_item_kind near *) \
-        item_factory_address(QMAJIK_GEM_CHAIN_ANCHOR_OFFSET))
-#define gem_follower_kind \
-    (*(qmajik_item_kind near *) \
-        item_factory_address(QMAJIK_GEM_CHAIN_FOLLOWER_OFFSET))
-#define gem_victory_message_one \
-    ((char far *)item_factory_address(QMAJIK_GEM_CHAIN_MESSAGE_ONE_OFFSET))
-#define gem_victory_message_two \
-    ((char far *)item_factory_address(QMAJIK_GEM_CHAIN_MESSAGE_TWO_OFFSET))
-#define gem_victory_message_three \
-    ((char far *)item_factory_address(QMAJIK_GEM_CHAIN_MESSAGE_THREE_OFFSET))
+    shared_game_state.dungeon_level
 
 extern int divine_spells[];
 extern int arcane_spells[];

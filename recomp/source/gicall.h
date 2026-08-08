@@ -92,15 +92,16 @@ int play_alternating_tones();
 int play_sound_effect();
 int play_tone_sweep();
 int player_input_loop();
-unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((qmajik_event_record far *record));
 int position_in_bounds();
 int position_is_in_view(int row, int column);
 int pray_or_sacrifice QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int prepare_direction QMAJIK_CALL_PARAMS((char far *actor, int scrambled));
-int prepare_record QMAJIK_CALL_PARAMS((int far *record, int kind, int strength, int magnitude, int tag, int handler));
-qmajik_effect_record far *prepend_contents_record QMAJIK_CALL_PARAMS((qmajik_effect_container far *owner, int kind, int strength, int magnitude, int tag, int handler));
+int prepare_record QMAJIK_CALL_PARAMS((qmajik_effect_record far *record,
+    int kind, int strength, int magnitude, int tag, int handler));
+qmajik_effect_record far *prepend_contents_record QMAJIK_CALL_PARAMS((qmajik_item far *owner, int kind, int strength, int magnitude, int tag, int handler));
 qmajik_effect_record far *prepend_effect_record(
-    qmajik_effect_container far *owner, int kind, int strength,
+    qmajik_actor far *owner, int kind, int strength,
     int magnitude, int tag, int handler);
 int quaff_item QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int random_below();
@@ -119,7 +120,7 @@ int report_cell_group_failure(char far *message);
 int roll_dice_total(int base, int rolls, int sides);
 int run_leaving_handlers QMAJIK_CALL_PARAMS((qmajik_effect_record far *owner, qmajik_effect_record far *record));
 int run_phase_turns QMAJIK_CALL_PARAMS((int clock));
-int run_tag_holder(qmajik_effect_owner far *owner, int wanted_tag);
+int run_tag_holder(qmajik_actor far *owner, int wanted_tag);
 int run_tag_items(qmajik_item far *record, int wanted_tag);
 int search_surroundings QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int select_mode_six_and_show_text();

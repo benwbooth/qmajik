@@ -178,6 +178,21 @@
   "objects": [
     "recomp/toolchains/tc201/TC/LIB/C0H.OBJ"
   ],
+  "assembler_sources": [
+    "recomp/dos/dosstate.asm"
+  ],
+  "data_declaration_order_repairs": [
+    {
+      "source": "recomp/source/gameinit.c",
+      "public": "_startup_out_of_memory_message",
+      "preceding_automatic_initializer": "you are deep in the dungeon\u0000"
+    },
+    {
+      "source": "recomp/source/worldsys.c",
+      "public": "_item_name_data",
+      "preceding_automatic_initializer": " of\u0000"
+    }
+  ],
   "module_base_overrides": [
     {
       "input": "recomp/toolchains/tc201/TC/LIB/CH.LIB",

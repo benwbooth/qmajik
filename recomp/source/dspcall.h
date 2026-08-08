@@ -27,14 +27,20 @@ int open_options_menu(void);
 int play_alternating_tones(qmajik_speaker_frequency first_frequency,
                            qmajik_speaker_frequency second_frequency,
                            qmajik_tone_delay duration, int repeats);
-int play_random_noise(qmajik_speaker_frequency base,
-                      qmajik_noise_width width,
-                      qmajik_sound_duration duration);
+/* Keep this declaration non-prototyped in the DOS ABI.  The recovered caller
+   passes unsuffixed durations above 32767 with C89's 32-bit default argument
+   width, while the callee intentionally consumes the low 16-bit duration.
+   This is part of the original Turbo C calling convention, not an address or
+   layout workaround. */
+int play_random_noise QMAJIK_CALL_PARAMS((
+    qmajik_speaker_frequency base,
+    qmajik_noise_width width,
+    qmajik_sound_duration duration));
 int play_sound_effect(qmajik_sound_effect effect);
 int play_tone_sweep(qmajik_speaker_frequency frequency,
                     qmajik_speaker_frequency end,
                     qmajik_tone_delay duration, int step);
-unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((qmajik_event_record far *record));
 int position_in_bounds();
 int random_below();
 int randomize_text QMAJIK_CALL_PARAMS((char far *text));

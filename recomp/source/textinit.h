@@ -23,9 +23,7 @@ enum text_layout_rule {
     TEXT_LAYOUT_NORMAL_REGION_SQUARES = 35,
     TEXT_LAYOUT_NORMAL_RUN_LIMIT = 78,
     TEXT_LAYOUT_ALTERNATE_REGION_SQUARES = 30,
-    TEXT_LAYOUT_ALTERNATE_RUN_LIMIT = 53,
-    TEXT_LAYOUT_HEIGHT_SAMPLE_OFFSET = 22,
-    TEXT_LAYOUT_WIDTH_SAMPLE_OFFSET = 2
+    TEXT_LAYOUT_ALTERNATE_RUN_LIMIT = 53
 };
 
 extern int near message_line_limit;
@@ -42,7 +40,6 @@ extern int near step_down;
 extern int near step_across;
 extern int near region_squares;
 extern int near run_limit;
-extern char near cga_driver_name[];
 
 #define layout_video_class video_class
 #define view_frame_left viewport_left
@@ -55,9 +52,7 @@ extern char near cga_driver_name[];
 #define layout_step_across step_across
 #define layout_region_squares region_squares
 #define layout_run_limit run_limit
-#define text_height_sample \
-    (title_continue_line + TEXT_LAYOUT_HEIGHT_SAMPLE_OFFSET)
-#define text_width_sample \
-    (cga_driver_name + TEXT_LAYOUT_WIDTH_SAMPLE_OFFSET)
+#define text_height_sample title_continue_text.parts.height_sample
+#define text_width_sample cga_driver_text.parts.width_sample
 
 #endif

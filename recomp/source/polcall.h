@@ -5,7 +5,7 @@
 
 /* Canonical C89 declarations for the pool allocation and intrusive lists Turbo C translation unit. */
 qmajik_actor far *allocate_creature_record QMAJIK_CALL_PARAMS((void));
-void far * far * allocate_equipment_slots();
+qmajik_equipment_slots far *allocate_equipment_slots QMAJIK_CALL_PARAMS((void));
 void far * allocate_from_pool();
 qmajik_item far *allocate_item_record QMAJIK_CALL_PARAMS((void));
 qmajik_effect_record far * allocate_pool_record();
@@ -31,7 +31,8 @@ int reclaim_released_items();
 int recycle_event();
 int release_creature_record QMAJIK_CALL_PARAMS((qmajik_actor far *record));
 int release_item_chain();
-int release_pointer_bundle();
+int release_pointer_bundle QMAJIK_CALL_PARAMS((
+    qmajik_equipment_slots far *bundle));
 void far * remove_actor_record();
 int remove_stale_holders QMAJIK_CALL_PARAMS((qmajik_holder_record far * far *head));
 int report_cell_group_failure(char far *message);

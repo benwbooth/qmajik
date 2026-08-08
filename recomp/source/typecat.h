@@ -1,0 +1,318 @@
+#ifndef QMAJIK_SEMANTIC_TYPE_CATALOG_H
+#define QMAJIK_SEMANTIC_TYPE_CATALOG_H
+
+#include "effects.h"
+
+enum qmajik_type_catalog_capacity {
+    QMAJIK_ACTION_DEFINITION_COUNT = 177,
+    QMAJIK_EFFECT_HANDLER_COUNT = 178,
+    QMAJIK_REACTION_MESSAGE_COUNT = 13,
+    QMAJIK_DIRECTION_OPPOSITE_COUNT = 10
+};
+
+typedef void (far *qmajik_untyped_effect_handler)();
+
+typedef union qmajik_detect_food_text {
+    char full_text[13];
+    struct {
+        char leading_text[7];
+        char food[6];
+    } parts;
+} qmajik_detect_food_text;
+
+typedef union qmajik_detect_evil_text {
+    char full_text[13];
+    struct {
+        char leading_text[8];
+        char evil[5];
+    } parts;
+} qmajik_detect_evil_text;
+
+typedef union qmajik_detect_good_text {
+    char full_text[13];
+    struct {
+        char leading_text[8];
+        char good[5];
+    } parts;
+} qmajik_detect_good_text;
+
+typedef struct qmajik_type_text_catalog {
+    char magic_mapping_text[15];
+    char detect_item_text[13];
+    qmajik_detect_food_text detect_food_text;
+    char detect_monster_text[16];
+    char detect_traps_text[14];
+    char magic_missle_text[14];
+    char bless_text[7];
+    char blessed_text[8];
+    char curse_text[7];
+    char cursed_text[7];
+    char die_command_text[13];
+    char dead_text[5];
+    char halt_command_text[14];
+    char held_text[5];
+    char quit_command_text[14];
+    char unmotivated_text[12];
+    char charm_monster_text[15];
+    char charmed_text[8];
+    char splash_monsters_text[17];
+    char drown_monster_text[15];
+    char create_water_text[14];
+    char catch_fire_text[12];
+    char light_this_loc_text[16];
+    char darken_this_loc_text[17];
+    char burning_text[9];
+    char smoke_text[7];
+    char freeze_text[8];
+    char frozen_text[7];
+    char accuracy_text[10];
+    char accurate_text[9];
+    char amplify_damage_text[16];
+    char lethal_text[7];
+    char protection_text[12];
+    char protected_text[10];
+    char displacement_text[14];
+    char elusive_text[8];
+    char transcription_text[15];
+    char weave_spell_text[13];
+    char mend_item_text[11];
+    char lightning_bolt_text[16];
+    char poison_text[8];
+    char poisoned_text[9];
+    char resist_poison_text[15];
+    char poison_resistant_text[17];
+    char stun_text[6];
+    char stunned_text[8];
+    char smoke_cloud_text[13];
+    char phase_door_text[12];
+    char spoil_food_text[12];
+    char turn_undead_text[13];
+    char cure_poison_text[13];
+    char heal_text[6];
+    char fire_bolt_text[11];
+    char paralyze_text[10];
+    char paralyzed_text[10];
+    char make_item_light_source_text[24];
+    char increase_text[9];
+    char make_item_dark_source_text[23];
+    char dim_text[4];
+    char concussion_text[12];
+    char purify_text[8];
+    char unpurify_text[10];
+    char unmask_monster_text[16];
+    char incisive_text[9];
+    char silence_text[9];
+    char silenced_text[9];
+    char acid_text[6];
+    char stink_text[7];
+    char holy_text[6];
+    char unholy_text[8];
+    char prayer_text[8];
+    char cursed_text_2[9];
+    char remove_curse_text[14];
+    char identify_item_text[15];
+    char line_of_cold_text[14];
+    char line_of_fire_text[14];
+    char line_of_lightning_text[19];
+    qmajik_detect_evil_text detect_evil_text;
+    qmajik_detect_good_text detect_good_text;
+    char tunnelling_text[12];
+    char sheet_of_cold_text[15];
+    char sheet_of_fire_text[15];
+    char sheet_of_lightning_text[20];
+    char teleportation_text[15];
+    char invisibility_text[14];
+    char invisible_text[10];
+    char see_invisible_text[15];
+    char able_to_see_invisible_text[22];
+    char protect_from_evil_text[19];
+    char protect_from_good_text[19];
+    char dispell_magic_text[15];
+    char paralyze_area_text[15];
+    char fear_text[6];
+    char afraid_text[7];
+    char remove_fear_text[13];
+    char acid_cloud_text[12];
+    char water_pool_text[12];
+    char acid_pool_text[11];
+    char see_in_dark_text[13];
+    char infra_sensitive_text[16];
+    char telekinese_object_text[19];
+    char tame_monster_text[14];
+    char fireball_text[10];
+    char lightning_ball_text[16];
+    char cold_ball_text[11];
+    char summon_monster_text[16];
+    char cure_blindness_text[16];
+    char exorcise_text[10];
+    char fly_text[5];
+    char airborne_text[9];
+    char detect_magic_text[14];
+    char levitate_text[10];
+    char buoyant_text[8];
+    char teleport_group_text[16];
+    char strike_text[7];
+    char claw_text[5];
+    char bite_text[5];
+    char sting_text[6];
+    char slime_text[6];
+    char crush_text[6];
+    char entangle_text[9];
+    char tentacle_strike_text[16];
+    char move_to_target_text[15];
+    char run_away_text[9];
+    char resist_heat_text[13];
+    char fire_resistant_text[15];
+    char resist_cold_text[13];
+    char cold_resistant_text[15];
+    char resist_lightning_text[18];
+    char lightning_resistant_text[20];
+    char resist_fear_text[13];
+    char courageous_text[11];
+    char resist_sleep_text[14];
+    char alert_text[6];
+    char trap_door_text[11];
+    char speed_text[7];
+    char fast_text[5];
+    char strength_text[10];
+    char strong_text[7];
+    char dexterity_text[11];
+    char nimble_text[7];
+    char intelligence_text[14];
+    char intelligent_text[12];
+    char wisdom_text[8];
+    char wise_text[5];
+    char constitution_text[14];
+    char sturdy_text[7];
+    char charisma_text[10];
+    char cute_text[5];
+    char slowness_text[10];
+    char slow_text[5];
+    char weakness_text[10];
+    char weak_text[5];
+    char clumsiness_text[12];
+    char clumsy_text[7];
+    char stupidity_text[11];
+    char stupid_text[7];
+    char irrationality_text[15];
+    char foolish_text[8];
+    char succuming_text[11];
+    char frail_text[6];
+    char ugliness_text[10];
+    char ugly_text[5];
+    char random_move_text[12];
+    char teleport_to_me_text[16];
+    char vamptowolf_text[12];
+    char vamptobat_text[11];
+    char vampregain_text[12];
+    char life_suck_text[11];
+    char throw_monster_text[15];
+    char summon_demon_text[14];
+    char resist_paralyze_text[17];
+    char paralyze_resistant_text[19];
+    char resist_stun_text[13];
+    char stun_resistant_text[15];
+    char see_through_walls_text[19];
+    char clairvoyant_text[12];
+    char stone_touch_text[12];
+    char fossilized_text[11];
+    char walk_through_walls_text[20];
+    char etherial_text[9];
+    char shopkeeper_text[11];
+    char slay_evil_text[11];
+    char slay_good_text[11];
+    char slay_dragon_text[13];
+    char blind_monster_text[15];
+    char blinded_text[8];
+    char confusion_text[11];
+    char confused_text[9];
+    char jump_to_target_text[15];
+    char teleport_control_text[18];
+    char able_to_control_teleport_text[25];
+    char possess_monster_text[17];
+    char mastery_text[9];
+    char dominating_text[11];
+    char monster_pray_text[14];
+    char steal_text[7];
+    char wakeup_area_text[13];
+    char throw_item_text[12];
+    char summon_undead_text[15];
+    char clone_self_text[12];
+    char restore_mana_text[14];
+    char recharging_text[12];
+    char spray_web_text[11];
+    char shield_enemy_text[14];
+    char aid_enemy_text[11];
+    char ineffective_text[12];
+    char vulnerability_text[15];
+    char vulnerable_text[11];
+    char hallucination_text[15];
+    char freaked_out_text[12];
+    char air_elemental_control_text[23];
+    char water_elemental_control_text[25];
+    char earth_elemental_control_text[25];
+    char fire_elemental_control_text[24];
+    char alchemy_text[9];
+    char breathe_water_text[15];
+    char amphibious_text[11];
+    char demon_control_text[15];
+    char enchant_to_hit_text[16];
+    char enchanted_text[10];
+    char enchant_to_dam_text[16];
+    char enchant_armor_class_text[21];
+    char monster_fly_text[12];
+    char monster_land_text[13];
+    char summon_animal_text[15];
+    char knowledge_text[11];
+    char knowledgable_text[13];
+    char stone_to_flesh_text[16];
+    char stuck_trap_text[12];
+    char stuck_text[6];
+    char fog_cloud_text[11];
+    char poison_cloud_text[14];
+    char stink_cloud_text[13];
+    char make_wall_text[11];
+    char reaction_scream_text[17];
+    char reaction_twitch_text[20];
+    char reaction_spin_text[19];
+    char reaction_jump_text[16];
+    char reaction_hiss_text[8];
+    char reaction_growl_text[8];
+    char reaction_run_text[24];
+    char reaction_sway_text[22];
+    char reaction_aggressive_text[18];
+    char reaction_flinch_text[10];
+    char reaction_tantrum_text[18];
+    char reaction_moan_text[16];
+    char reaction_charge_text[9];
+    char disguised_actor_subject_text[10];
+    char distant_actor_subject_text[3];
+    char visible_actor_subject_prefix_text[5];
+    char touch_internal_error_text[6];
+    char touch_prompt_text[12];
+    char action_aborted_text[8];
+    char target_too_far_text[24];
+    char touch_location_prompt_text[52];
+    char levitated_cannot_touch_text[46];
+    char nothing_to_touch_text[23];
+    char none_text[5];
+    /* The final "ing" follows in the next historical data segment; this
+       field is the type-system-owned beginning of "not wearing anything". */
+    char not_wearing_anything_text[17];
+} qmajik_type_text_catalog;
+
+typedef struct qmajik_type_catalog {
+    qmajik_action_definition action_definitions[
+        QMAJIK_ACTION_DEFINITION_COUNT];
+    qmajik_untyped_effect_handler effect_handlers[
+        QMAJIK_EFFECT_HANDLER_COUNT];
+    char far *reaction_messages[QMAJIK_REACTION_MESSAGE_COUNT];
+    int opposite_directions[QMAJIK_DIRECTION_OPPOSITE_COUNT];
+    int positioned_row;
+    int positioned_column;
+    qmajik_type_text_catalog text;
+} qmajik_type_catalog;
+
+extern qmajik_type_catalog type_catalog;
+
+#endif

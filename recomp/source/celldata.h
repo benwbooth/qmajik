@@ -1,29 +1,23 @@
 #ifndef QMAJIK_CELL_DATA_H
 #define QMAJIK_CELL_DATA_H
 
-/* Canonical anchors for the three per-square list tables.  Each public
-   symbol is the first byte of a four-byte far-pointer slot in CELLDATA.C.
-   Typed views belong here so individual source files never invent fallback
-   globals merely to satisfy standalone syntax checking. */
-extern unsigned char floor_list_table;
-extern unsigned char creature_list_table;
-extern unsigned char field_groups_anchor;
+#include "actors.h"
 
-#define QMAJIK_FLOOR_LIST_TABLE(type) \
-    (*(type far * far * near *)&floor_list_table)
-#define QMAJIK_CREATURE_LIST_TABLE(type) \
-    (*(type far * far * near *)&creature_list_table)
-#define QMAJIK_RECORD_LIST_TABLE(type) \
-    (*(type far * far * near *)&field_groups_anchor)
+/* A map square's record slot may own an effect chain or an item-shaped field
+   chain.  Both share the intrusive link prefix.  The union names the intended
+   view at each use without byte arithmetic or pointer-table casts. */
+typedef union qmajik_cell_record_table {
+    qmajik_link_node far * far *links;
+    qmajik_effect_record far * far *effects;
+    qmajik_pool_record far * far *pool_records;
+    qmajik_item far * far *items;
+    void far * far *objects;
+} qmajik_cell_record_table;
 
-#define QMAJIK_FLOOR_SLOT_TABLE(type) \
-    (*(type far * near *)&floor_list_table)
-#define QMAJIK_CREATURE_SLOT_TABLE(type) \
-    (*(type far * near *)&creature_list_table)
-#define QMAJIK_RECORD_SLOT_TABLE(type) \
-    (*(type far * near *)&field_groups_anchor)
-
-#define QMAJIK_CREATURE_LIST_ANCHOR \
-    (*(void far * near *)&creature_list_table)
+/* Canonical list-table roots.  These are ordinary C pointers on both targets:
+   four-byte far pointers under Turbo C and native pointers on modern hosts. */
+extern qmajik_item far * far *floor_item_lists;
+extern qmajik_actor far * far *cell_actor_lists;
+extern qmajik_cell_record_table cell_record_lists;
 
 #endif

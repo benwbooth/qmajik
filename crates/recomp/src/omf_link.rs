@@ -150,6 +150,276 @@ fn ledata_location(record_type: u8, payload: &[u8]) -> Result<(u16, u32), String
     Ok((segment, offset))
 }
 
+fn decoded_hex_bytes(bytes: &str) -> Result<Vec<u8>, String> {
+    bytes
+        .split_ascii_whitespace()
+        .map(|byte| {
+            u8::from_str_radix(byte, 16)
+                .map_err(|error| format!("invalid object byte {byte:?}: {error}"))
+        })
+        .collect()
+}
+
+fn moved_tail_offset(offset: u32, public_offset: u32, initializer_offset: u32, bytes: u32) -> u32 {
+    if offset < public_offset || offset >= initializer_offset.saturating_add(bytes) {
+        offset
+    } else if offset >= initializer_offset {
+        public_offset + (offset - initializer_offset)
+    } else {
+        offset + bytes
+    }
+}
+
+fn rewrite_moved_pubdef(
+    record_type: u8,
+    payload: &[u8],
+    target_segment: u16,
+    public_offset: u32,
+    initializer_offset: u32,
+    initializer_bytes: u32,
+) -> Result<Vec<u8>, String> {
+    let mut reader = Reader::new(payload);
+    let group = reader.index()?;
+    let segment = reader.index()?;
+    let frame = if group == 0 && segment == 0 {
+        Some(reader.take(2)?.to_vec())
+    } else {
+        None
+    };
+    let offset_bytes = if record_type == 0x91 { 4 } else { 2 };
+    let mut entries = Vec::new();
+    while reader.remaining() != 0 {
+        let name = reader.name()?;
+        let bytes = reader.take(offset_bytes)?;
+        let mut offset = bytes.iter().enumerate().fold(0u32, |value, (shift, byte)| {
+            value | (u32::from(*byte) << (shift * 8))
+        });
+        let type_index = reader.index()?;
+        if segment == target_segment {
+            offset =
+                moved_tail_offset(offset, public_offset, initializer_offset, initializer_bytes);
+        }
+        entries.push((name, offset, type_index));
+    }
+
+    let mut result = Vec::new();
+    push_index(&mut result, group);
+    push_index(&mut result, segment);
+    if let Some(frame) = frame {
+        result.extend(frame);
+    }
+    for (name, offset, type_index) in entries {
+        push_name(&mut result, &name)?;
+        if offset_bytes == 4 {
+            result.extend_from_slice(&offset.to_le_bytes());
+        } else {
+            result.extend_from_slice(
+                &u16::try_from(offset)
+                    .map_err(|_| "moved OMF public exceeds a 16-bit segment")?
+                    .to_le_bytes(),
+            );
+        }
+        push_index(&mut result, type_index);
+    }
+    Ok(result)
+}
+
+/// Restore the declaration order of a Turbo C automatic-array initializer and
+/// a later semantic data object without exposing byte offsets in recovered C.
+///
+/// Defining a large semantic object before its first use lets Turbo C compile
+/// ordinary same-segment field accesses.  An initialized automatic array in an
+/// earlier function is nevertheless emitted after that definition.  The
+/// original declaration order was the reverse.  This link-only operation
+/// identifies both objects by a public symbol and the initializer's literal,
+/// rotates the intervening initialized data, and carries every OMF
+/// target/public along.
+pub fn restore_data_declaration_order(
+    input: &[u8],
+    public_name: &str,
+    preceding_initializer: &[u8],
+) -> Result<Vec<u8>, String> {
+    if preceding_initializer.is_empty() {
+        return Err("data declaration-order initializer must not be empty".into());
+    }
+    let object = parse_omf_object(input)?;
+    let public = object
+        .publics
+        .iter()
+        .find(|public| public.name == public_name)
+        .ok_or_else(|| format!("OMF object has no data public {public_name}"))?;
+    let segment = object
+        .segments
+        .iter()
+        .find(|segment| segment.index == public.segment_index)
+        .ok_or_else(|| format!("public {public_name} has no segment"))?;
+    if segment.class_name.eq_ignore_ascii_case("CODE") {
+        return Err(format!("public {public_name} is not data"));
+    }
+    let segment_len = usize::try_from(segment.length)
+        .map_err(|_| format!("segment {} is too large", segment.name))?;
+    let initializer_len = preceding_initializer.len();
+    let public_offset = usize::try_from(public.offset)
+        .map_err(|_| format!("public {public_name} offset is too large"))?;
+    let mut segments = object
+        .segments
+        .iter()
+        .map(|segment| {
+            usize::try_from(segment.length)
+                .map(|length| (segment.index, vec![0u8; length]))
+                .map_err(|_| format!("segment {} is too large", segment.name))
+        })
+        .collect::<Result<BTreeMap<_, _>, _>>()?;
+    for data in &object.data {
+        let bytes = decoded_hex_bytes(&data.bytes_hex)?;
+        let start = usize::try_from(data.offset).map_err(|_| "OMF data offset is too large")?;
+        let end = start
+            .checked_add(bytes.len())
+            .ok_or("OMF data range overflow")?;
+        let target = segments
+            .get_mut(&data.segment_index)
+            .ok_or("OMF data references a missing segment")?;
+        target
+            .get_mut(start..end)
+            .ok_or("OMF data exceeds its segment")?
+            .copy_from_slice(&bytes);
+    }
+    if initializer_len > segment_len {
+        return Err("initializer is larger than its data segment".into());
+    }
+    let target_data = segments
+        .get(&public.segment_index)
+        .ok_or("data public segment was not materialized")?;
+    let initializer_offsets = target_data
+        .windows(initializer_len)
+        .enumerate()
+        .filter_map(|(offset, bytes)| {
+            (offset >= public_offset && bytes == preceding_initializer).then_some(offset)
+        })
+        .collect::<Vec<_>>();
+    if initializer_offsets.len() != 1 {
+        return Err(format!(
+            "expected one following initializer for {public_name}, found {}",
+            initializer_offsets.len()
+        ));
+    }
+    let initializer_offset = initializer_offsets[0];
+    if public_offset >= initializer_offset {
+        return Err(format!(
+            "public {public_name} does not precede the following initializer"
+        ));
+    }
+    let public_offset_u32 = public.offset;
+    let initializer_offset_u32 =
+        u32::try_from(initializer_offset).map_err(|_| "initializer offset is too large")?;
+    let initializer_len_u32 =
+        u32::try_from(initializer_len).map_err(|_| "initializer is too large")?;
+    let initializer_end = initializer_offset + initializer_len;
+
+    for fixup in &object.fixups {
+        if fixup.segment_index == public.segment_index
+            && usize::try_from(fixup.segment_offset)
+                .is_ok_and(|offset| offset >= public_offset && offset < initializer_end)
+        {
+            return Err(format!(
+                "cannot move data containing a fixup at {}:{:#x}",
+                fixup.segment_index, fixup.segment_offset
+            ));
+        }
+        if fixup.target != "segment"
+            || fixup.target_datum != Some(public.segment_index)
+            || !matches!(fixup.location.as_str(), "offset" | "pointer")
+        {
+            continue;
+        }
+        if fixup.target_displacement.is_some() {
+            return Err(format!(
+                "cannot move explicit OMF target displacement at {}:{:#x}",
+                fixup.segment_index, fixup.segment_offset
+            ));
+        }
+        let location =
+            usize::try_from(fixup.segment_offset).map_err(|_| "OMF fixup location is too large")?;
+        let owner = segments
+            .get_mut(&fixup.segment_index)
+            .ok_or("OMF fixup references a missing segment")?;
+        let bytes = owner
+            .get_mut(location..location + 2)
+            .ok_or("OMF fixup exceeds its segment")?;
+        let raw = u32::from(u16::from_le_bytes([bytes[0], bytes[1]]));
+        let moved = moved_tail_offset(
+            raw,
+            public_offset_u32,
+            initializer_offset_u32,
+            initializer_len_u32,
+        );
+        if moved != raw {
+            bytes.copy_from_slice(
+                &u16::try_from(moved)
+                    .map_err(|_| "moved OMF target exceeds a 16-bit segment")?
+                    .to_le_bytes(),
+            );
+        }
+    }
+    segments
+        .get_mut(&public.segment_index)
+        .ok_or("data public segment was not materialized")?[public_offset..initializer_end]
+        .rotate_right(initializer_len);
+
+    let mut position = 0usize;
+    let mut output = Vec::with_capacity(input.len());
+    while position < input.len() {
+        let header = input
+            .get(position..position + 3)
+            .ok_or("truncated OMF record header")?;
+        let record_type = header[0];
+        let record_length = usize::from(u16::from_le_bytes([header[1], header[2]]));
+        let end = position
+            .checked_add(3 + record_length)
+            .ok_or("OMF record length overflow")?;
+        let bytes = input
+            .get(position..end)
+            .ok_or_else(|| format!("truncated OMF record at {position:#x}"))?;
+        let payload = &bytes[3..bytes.len() - 1];
+        match record_type {
+            0x90 | 0x91 => output.extend(record(
+                record_type,
+                &rewrite_moved_pubdef(
+                    record_type,
+                    payload,
+                    public.segment_index,
+                    public_offset_u32,
+                    initializer_offset_u32,
+                    initializer_len_u32,
+                )?,
+            )?),
+            0xa0 | 0xa1 => {
+                let (segment_index, offset) = ledata_location(record_type, payload)?;
+                let mut reader = Reader::new(payload);
+                let _ = reader.index()?;
+                let _ = reader.take(if record_type == 0xa1 { 4 } else { 2 })?;
+                let prefix_len = reader.position;
+                let data_len = payload.len() - prefix_len;
+                let start = usize::try_from(offset).map_err(|_| "OMF data offset is too large")?;
+                let end = start
+                    .checked_add(data_len)
+                    .ok_or("OMF data range overflow")?;
+                let rewritten = segments
+                    .get(&segment_index)
+                    .and_then(|segment| segment.get(start..end))
+                    .ok_or("OMF data exceeds its segment")?;
+                let mut new_payload = payload[..prefix_len].to_vec();
+                new_payload.extend_from_slice(rewritten);
+                output.extend(record(record_type, &new_payload)?);
+            }
+            _ => output.extend_from_slice(bytes),
+        }
+        position = end;
+    }
+    parse_omf_object(&output)?;
+    Ok(output)
+}
+
 fn rewrite_fixupp(
     payload: &[u8],
     data_segment: u16,

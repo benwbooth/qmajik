@@ -40,7 +40,7 @@ int object_confusion_effect_tick();
 int phase_actor_away();
 int poison_item();
 int possibly_escape_charm();
-int prepend_effect_node QMAJIK_CALL_PARAMS((qmajik_effect_owner far *owner, qmajik_link_node far *effect));
+int prepend_effect_node QMAJIK_CALL_PARAMS((qmajik_actor far *owner, qmajik_pool_record far *effect));
 int process_flinch();
 int reduce_fear();
 int regenerate_focus_actor();

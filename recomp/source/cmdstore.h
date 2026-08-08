@@ -11,7 +11,7 @@
 /* Command messages recovered from MAJIK.EXE in original data order. */
 #include "cmddata.h"
 
-unsigned char command_message_data[2] = {0, 0};
+int default_spellcast_option = 0;
 
 char cmd_cast_unavailable[] = "can't cast spells!";
 char cmd_cast_too_dark[] = "too dark to read the spellbook!";

@@ -154,6 +154,13 @@ pub struct NativeDataCompilerRange {
     pub reason: String,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
+pub struct DataDeclarationOrderRepair {
+    pub source: PathBuf,
+    pub public: String,
+    pub preceding_automatic_initializer: String,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub struct RequiredEntrypoint {
     pub entry: String,
@@ -176,6 +183,10 @@ pub struct ProgramCensusManifest {
     pub libraries: Vec<PathBuf>,
     #[serde(default)]
     pub objects: Vec<PathBuf>,
+    #[serde(default)]
+    pub assembler_sources: Vec<PathBuf>,
+    #[serde(default)]
+    pub data_declaration_order_repairs: Vec<DataDeclarationOrderRepair>,
     #[serde(default)]
     pub module_base_overrides: Vec<ModuleBaseOverride>,
     #[serde(default)]

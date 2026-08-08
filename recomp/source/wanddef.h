@@ -15,9 +15,8 @@ enum wandering_rule {
 };
 
 #define wandering_grid \
-    (*(qmajik_map_grid_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 #define confusion_shared \
-    (*(qmajik_game_state_record far *)QMAJIK_GAME_DATA_BASE)
+    shared_game_state
 
 #endif

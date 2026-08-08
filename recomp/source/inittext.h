@@ -4,7 +4,7 @@
 /* These are ordinary file-scope strings in the historical declaration order.
    They deliberately remain separate symbols while their contiguous placement
    is checked by the exact Turbo C/TLINK build. */
-extern char startup_out_of_memory_tail[];
+extern char startup_out_of_memory_message[];
 extern char startup_monclock_not_incremented[];
 extern char startup_cannot_hear_feet[];
 extern char startup_footsteps_awoke_monster[];
@@ -54,7 +54,8 @@ extern char startup_quit_question[];
 extern char startup_run_word[];
 extern char startup_broken_stairs_message[];
 extern char startup_help_hint[];
-extern char startup_help_marker_fragment[];
+/* Recovered short internal panic code used when the event pool is empty. */
+extern char event_pool_exhausted_code[];
 extern char startup_status_effect_prefix[];
 
 #endif

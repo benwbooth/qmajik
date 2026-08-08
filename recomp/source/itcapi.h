@@ -6,7 +6,7 @@
 /* Canonical C89 declarations for item commands and invocation. */
 int appraise_actor QMAJIK_CALL_PARAMS((qmajik_actor far *actor));
 int clear_food_abuse();
-int count_record_chain QMAJIK_CALL_PARAMS((struct counted_record far *record));
+int count_record_chain QMAJIK_CALL_PARAMS((qmajik_link_node far *record));
 int feed_actor();
 int hunger_progression_turn();
 int invoke_equipped_abilities QMAJIK_CALL_PARAMS((qmajik_actor far *actor));

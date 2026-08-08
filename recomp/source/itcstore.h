@@ -13,9 +13,7 @@
    the original uninitialized state between the relocated message pointers. */
 #include "itcdata.h"
 item_command_data_layout item_command_data = {
-    {
-        0, 0, 0, 0, 0, 0,
-    },
+    { 0, 0 },
     (void far *)itcmd_text_strength,
     0,
     (void far *)itcmd_text_dexterity,
@@ -27,7 +25,7 @@ item_command_data_layout item_command_data = {
     (void far *)itcmd_text_constitution,
     0,
     (void far *)itcmd_text_charisma,
-    0,
+    0
 };
 
 char itcmd_no_applicable_objects[] = "no applicable objects";

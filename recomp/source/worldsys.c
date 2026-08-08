@@ -6,14 +6,16 @@
 
 /* Private initialized-data storage; definitions remain in this TU. */
 #include "itemdefs.h"
+
+/* Keep the semantic text catalog visible to Turbo C before its users so the
+   generated accesses remain ordinary same-segment struct references. */
+#include "itemtext.h"
+
 /* ===== Begin inlined source: terrfill.c ===== */
 #include "qapi.h"
 #include "gstate.h"
 /* Terrain conversion and conditional cell population recovered from MAJIK.EXE. */
 
-extern unsigned char floor_list_table;
-#define terrain_item_groups \
-    (*(qmajik_item far * far * far *)&floor_list_table)
 
 enum door_placement_rule {
     DOOR_ITEM_CLASS = 9,
@@ -40,13 +42,16 @@ int place_door(int input_row, int input_column, int level)
     column = input_column;
     row = input_row;
     if (position_in_bounds(row, column) != 0) {
-        if (shared_game_state.grid[row][column].terrain != QMAJIK_TERRAIN_WALL) {
-            if (shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_WALLED)
-                shared_game_state.grid[row][column].terrain = QMAJIK_TERRAIN_PLAIN;
+        if (shared_game_state.grid[row].cells[column].terrain !=
+                QMAJIK_TERRAIN_WALL) {
+            if (shared_game_state.grid[row].cells[column].terrain ==
+                    QMAJIK_TERRAIN_WALLED)
+                shared_game_state.grid[row].cells[column].terrain =
+                    QMAJIK_TERRAIN_PLAIN;
             if (level <= GUARANTEED_DOOR_LEVEL_LIMIT ||
                 random_below(DOOR_ROLL_FACES) >= DOOR_PLACEMENT_THRESHOLD) {
-                item = terrain_item_groups[
-                    shared_game_state.grid[row][column].floor_list];
+                item = floor_item_lists[
+                    shared_game_state.grid[row].cells[column].floor_list];
                 while (item != 0) {
                     if (item->item_class == DOOR_ITEM_CLASS &&
                         item->kind == DOOR_ITEM_KIND)
@@ -80,7 +85,6 @@ int place_door(int input_row, int input_column, int level)
 }
 
 
-#undef terrain_item_groups
 /* ===== End inlined source: terrfill.c ===== */
 /* ===== Begin inlined source: celllook.c ===== */
 #include "qapi.h"
@@ -88,36 +92,11 @@ int place_door(int input_row, int input_column, int level)
 #include "gstate.h"
 /* Current-cell object inspection recovered from MAJIK.EXE. */
 
-enum current_cell_inspection_data_offset {
-    QMAJIK_THRONE_KIND_OFFSET = 16214,
-    QMAJIK_STUMBLE_MESSAGE_OFFSET = 20769,
-    QMAJIK_PILE_MESSAGE_OFFSET = 20796,
-    QMAJIK_HOVER_PREFIX_OFFSET = 20820,
-    QMAJIK_STAND_PREFIX_OFFSET = 20837,
-    QMAJIK_THRONE_PROMPT_OFFSET = 20852
+enum current_cell_inspection_kind {
+    CURRENT_CELL_THRONE_KIND = 21
 };
 
-extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
-#define look_creature_lists \
-    (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
-#define look_categories \
-    ((qmajik_item_kind far * near *) \
-         item_factory_address(QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
-
-#define throne_definition \
-    (*(qmajik_item_kind near *) \
-         item_factory_address(QMAJIK_THRONE_KIND_OFFSET))
-#define stumble_message \
-    ((char far *)item_factory_address(QMAJIK_STUMBLE_MESSAGE_OFFSET))
-#define pile_message \
-    ((char far *)item_factory_address(QMAJIK_PILE_MESSAGE_OFFSET))
-#define hover_prefix \
-    ((char near *)item_factory_address(QMAJIK_HOVER_PREFIX_OFFSET))
-#define stand_prefix \
-    ((char near *)item_factory_address(QMAJIK_STAND_PREFIX_OFFSET))
-#define throne_prompt \
-    ((char far *)item_factory_address(QMAJIK_THRONE_PROMPT_OFFSET))
 
 /* Describe what lies on the hero's square: count the unconcealed items,
    report a stumble when the square
@@ -134,9 +113,9 @@ int inspect_current_cell(qmajik_item far *object,
     register int count;
 
     if (object != 0) {
-        cell_actor = look_creature_lists[
-            ((qmajik_index_row far *)shared_game_state.grid)
-                [object->row][object->column].creature];
+        cell_actor = cell_actor_lists[
+            shared_game_state.grid[object->row]
+                .cells[object->column].creature];
         if (shared_game_state.hero == cell_actor) {
             cursor = object;
             count = 0;
@@ -145,7 +124,7 @@ int inspect_current_cell(qmajik_item far *object,
                         cursor->effects, QMAJIK_EFFECT_CONCEALED_ITEM) == 0) {
                     ++count;
                     object = cursor;
-                    definition = &look_categories[cursor->item_class]
+                    definition = &item_catalog.class_tables[cursor->item_class]
                                       [cursor->kind];
                     descriptor = &definition->variants[cursor->variant];
                     if ((descriptor->flags & QMAJIK_DESCRIPTOR_ANCHORS_PILE) != 0) {
@@ -168,7 +147,7 @@ int inspect_current_cell(qmajik_item far *object,
                         }
                     }
                 } else {
-                    definition = &look_categories[cursor->item_class]
+                    definition = &item_catalog.class_tables[cursor->item_class]
                                       [cursor->kind];
                     descriptor = &definition->variants[cursor->variant];
                     if ((descriptor->flags & QMAJIK_DESCRIPTOR_ANCHORS_PILE) != 0) {
@@ -199,11 +178,13 @@ int inspect_current_cell(qmajik_item far *object,
                 if (can_see_coordinate(
                         shared_game_state.hero,
                         object->row, object->column) == 0) {
-                    write_message_line(stumble_message);
+                    write_message_line(
+                        item_name_data.you_stumble_over_something_text);
                     return 0;
                 }
                 if (count > 1) {
-                    write_message_line(pile_message);
+                    write_message_line(
+                        item_name_data.you_see_a_pile_of_stuff_text);
                     return 0;
                 }
 
@@ -215,21 +196,26 @@ int inspect_current_cell(qmajik_item far *object,
                             shared_game_state.hero,
                             object->row, object->column) == 0)
                         return 0;
-                    strcpy(shared_message_buffer, hover_prefix);
+                    strcpy(shared_message_buffer,
+                           item_name_data.you_hover_over_a_text);
                     strcat(shared_message_buffer,
                            format_item_display_name(object));
                     write_message_line(shared_message_buffer);
                     return 0;
                 }
 
-                strcpy(shared_message_buffer, stand_prefix);
+                strcpy(shared_message_buffer,
+                       item_name_data.you_stand_on_a_text);
                 strcat(shared_message_buffer,
                        format_item_display_name(object));
                 write_message_line(shared_message_buffer);
 
-                if (&look_categories[object->item_class][object->kind] ==
-                    &throne_definition) {
-                    write_message_line(throne_prompt);
+                if (&item_catalog.class_tables[object->item_class]
+                                               [object->kind] ==
+                    &item_catalog.general_item_kinds[
+                        CURRENT_CELL_THRONE_KIND]) {
+                    write_message_line(
+                        item_name_data.sit_on_the_throne_y_n_text.full_text);
                     if (read_and_echo_key() == 'y')
                         activate_special_object(shared_game_state.hero);
                 }
@@ -240,7 +226,6 @@ int inspect_current_cell(qmajik_item far *object,
 }
 
 
-#undef look_creature_lists
 /* ===== End inlined source: celllook.c ===== */
 
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_WORLD_SYSTEM
@@ -399,8 +384,7 @@ int position_in_bounds(int row, int column)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
 #define core_map_grid \
-    (*(qmajik_map_grid_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
@@ -515,18 +499,18 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned int pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(qmajik_event_record far *record)
 {
     unsigned int pointer_mask;
 
     pointer_mask = 0;
-    if (record->small != 0)
+    if (record->first_argument != 0)
         pointer_mask |= CORE_POINTER_SMALL_PRESENT;
-    if (record->medium != 0)
+    if (record->second_argument != 0)
         pointer_mask |= CORE_POINTER_MEDIUM_PRESENT;
-    if (record->large != 0)
+    if (record->third_argument != 0)
         pointer_mask |= CORE_POINTER_LARGE_PRESENT;
-    if (record->extra != 0)
+    if (record->integer_argument != 0)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
@@ -552,48 +536,8 @@ unsigned int pointer_flag_mask(struct pointer_flags far *record)
 #include <string.h>
 
 enum item_name_layout {
-    ITEM_NAME_LEVEL_OFFSET = 8,
-    ITEM_NAME_ACTOR_EFFECTS_OFFSET = 8,
-    ITEM_NAME_FORM_OFFSET = 15,
-    ITEM_NAME_FLAGS_OFFSET = 16,
-    ITEM_NAME_VARIANT_OFFSET = 18,
-    ITEM_NAME_CLASS_OFFSET = 19,
-    ITEM_NAME_EFFECTS_OFFSET = 20,
-    ITEM_NAME_ACTOR_LEVEL_OFFSET = 40,
-    ITEM_NAME_ACTOR_STATE_OFFSET = 45,
-    ITEM_NAME_EFFECT_TAG_OFFSET = 14,
-    ITEM_NAME_EFFECT_MAGNITUDE_OFFSET = 18,
-    ITEM_NAME_VARIANT_NAME_OFFSET = 5,
     ITEM_NAME_NUMBER_BUFFER_BYTES = 10,
     ITEM_NAME_DECIMAL_RADIX = 10
-};
-
-enum item_name_data_offset {
-    /* item_name_data begins here in the DOS DGROUP image.  Native linkers
-       may order the two source-level objects differently, so name-pool
-       references are rebased to that object below. */
-    ITEM_DISPLAY_NAME_OFFSET = 17130,
-    ITEM_OVERRIDE_NAMES_OFFSET = 16954,
-    ITEM_CLASS_GROUPS_OFFSET = 16775,
-    ITEM_BURNING_TEXT_OFFSET = 20877,
-    ITEM_SPACE_TEXT_OFFSET = 20886,
-    ITEM_BUNCH_TEXT_OFFSET = 20888,
-    ITEM_GROUP_TEXT_OFFSET = 20899,
-    ITEM_PILE_TEXT_OFFSET = 20910,
-    ITEM_BROKEN_TEXT_OFFSET = 20920,
-    ITEM_SILVER_TEXT_OFFSET = 20928,
-    ITEM_IRON_TEXT_OFFSET = 20936,
-    ITEM_WOODEN_TEXT_OFFSET = 20942,
-    ITEM_TIN_TEXT_OFFSET = 20950,
-    ITEM_STEEL_TEXT_OFFSET = 20955,
-    ITEM_POSITIVE_TEXT_OFFSET = 20962,
-    ITEM_LEVEL_TEXT_OFFSET = 20965,
-    ITEM_DECIMAL_FORMAT_OFFSET = 20968,
-    ITEM_COMMA_TEXT_OFFSET = 20971,
-    ITEM_OPEN_TEXT_OFFSET = 20973,
-    ITEM_CLOSE_TEXT_OFFSET = 20875,
-    ITEM_PLURAL_TEXT_OFFSET = 17729,
-    ITEM_UNPAID_TEXT_OFFSET = 20976
 };
 
 enum item_name_effect_kind {
@@ -625,47 +569,8 @@ enum item_name_rule {
 
 /* Hero pointer (game state +0x143) and the acting creature (+0x135). */
 #define hero \
-    (*(char far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
-#define acting_creature (*(char far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
-
-#define item_name_buffer_at(factory_offset) \
-    QMAJIK_ITEM_NAME_BUFFER_ADDRESS( \
-        item_name_data.item_name_bytes, &item_factory_data_base, \
-        factory_offset, QMAJIK_ITEM_NAME_DATA_OFFSET)
-#define item_name_text_at(factory_offset) \
-    QMAJIK_ITEM_NAME_TEXT_ADDRESS( \
-        item_name_data.item_name_bytes, &item_factory_data_base, \
-        factory_offset, QMAJIK_ITEM_NAME_DATA_OFFSET)
-#define item_display_name item_name_buffer_at(ITEM_DISPLAY_NAME_OFFSET)
-#define item_override_names_a \
-    ((char far * near *)item_factory_address(ITEM_OVERRIDE_NAMES_OFFSET))
-#define item_override_names_b item_override_names_a
-#define item_class_groups \
-    ((char far * near *)item_factory_address(ITEM_CLASS_GROUPS_OFFSET))
-extern unsigned char master_variant_table_end;
-/* Master variant table at 0x4_CA50 (stride 33); +0x05 of an entry is the
-   far pointer to the property's display name. */
-#define item_definitions ((char far *)QMAJIK_MASTER_VARIANT_BASE)
-
-#define burning_text item_name_text_at(ITEM_BURNING_TEXT_OFFSET)
-#define space_text item_name_text_at(ITEM_SPACE_TEXT_OFFSET)
-#define bunch_text item_name_text_at(ITEM_BUNCH_TEXT_OFFSET)
-#define group_text item_name_text_at(ITEM_GROUP_TEXT_OFFSET)
-#define pile_text item_name_text_at(ITEM_PILE_TEXT_OFFSET)
-#define broken_text item_name_text_at(ITEM_BROKEN_TEXT_OFFSET)
-#define silver_text item_name_text_at(ITEM_SILVER_TEXT_OFFSET)
-#define iron_text item_name_text_at(ITEM_IRON_TEXT_OFFSET)
-#define wooden_text item_name_text_at(ITEM_WOODEN_TEXT_OFFSET)
-#define tin_text item_name_text_at(ITEM_TIN_TEXT_OFFSET)
-#define steel_text item_name_text_at(ITEM_STEEL_TEXT_OFFSET)
-#define positive_text item_name_text_at(ITEM_POSITIVE_TEXT_OFFSET)
-#define level_text item_name_text_at(ITEM_LEVEL_TEXT_OFFSET)
-#define comma_text item_name_text_at(ITEM_COMMA_TEXT_OFFSET)
-#define open_text item_name_text_at(ITEM_OPEN_TEXT_OFFSET)
-#define close_text item_name_text_at(ITEM_CLOSE_TEXT_OFFSET)
-#define plural_text item_name_text_at(ITEM_PLURAL_TEXT_OFFSET)
-#define unpaid_text item_name_text_at(ITEM_UNPAID_TEXT_OFFSET)
-#define decimal_format item_name_text_at(ITEM_DECIMAL_FORMAT_OFFSET)
+    shared_game_state.hero
+#define acting_creature shared_game_state.focus_actor
 
 /* Compose the item's display name into the shared name buffer: burning
    state (kind 0x8012), full name overrides (0x95/0x94), quantity
@@ -677,267 +582,243 @@ extern unsigned char master_variant_table_end;
    to-hit/damage bonuses, "of X" suffixes (kind 0x2d) and charges
    (kind 12).  A confused hero (state bit 0x10 or a kind-0x89 effect)
    sees the name scrambled. */
-char far *format_item_display_name(char far *item)
+char far *format_item_display_name(qmajik_item far *item)
 {
     char far *number_text;
     char number[ITEM_NAME_NUMBER_BUFFER_BYTES];
-    char far *descriptor;
-    char far *kind_entry;
-    char far *record;
+    qmajik_item_variant far *descriptor;
+    qmajik_item_kind far *kind_entry;
+    qmajik_effect_record far *record;
     int item_level;
     char of_text[] = " of";
     register int plural;
     register int total;
 
     plural = total = 0;
-    item_display_name[0] = 0;
+    item_name_data.display_name[0] = 0;
 
-    if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(item->effects,
                                       ITEM_NAME_BURNING_EFFECT)) != 0)
-        strcat(item_display_name, burning_text);
+        strcat(item_name_data.display_name, item_name_data.burning_text);
 
-    if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(item->effects,
                                       ITEM_NAME_FIRST_OVERRIDE_EFFECT)) != 0) {
-        strcat(item_display_name, space_text);
-        strcat(item_display_name,
-               item_override_names_a[
-                   QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET)]);
+        strcat(item_name_data.display_name, item_name_data.space_text);
+        strcat(item_name_data.display_name,
+               item_catalog.name_slots.semantic.spell_page_labels[
+                   record->magnitude]);
         goto return_name;
     }
 
     /* a quantity effect above one prefixes "bunch/group/pile of N" */
-    record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    record = find_record_by_kind(item->effects,
                                  QMAJIK_EFFECT_QUANTITY);
     if (record != 0 &&
-        QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET) != 1) {
+        record->magnitude != 1) {
         if (random_below(ITEM_QUANTITY_LABEL_ROLL) <
                 ITEM_QUANTITY_LABEL_LIMIT)
-            strcat(item_display_name, bunch_text);
+            strcat(item_name_data.display_name, item_name_data.bunch_of_text);
         else if (random_below(ITEM_QUANTITY_LABEL_ROLL) <
                      ITEM_QUANTITY_LABEL_LIMIT)
-            strcat(item_display_name, group_text);
+            strcat(item_name_data.display_name, item_name_data.group_of_text);
         else
-            strcat(item_display_name, pile_text);
+            strcat(item_name_data.display_name, item_name_data.pile_of_text);
         number_text = itoa(
-            QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET), number,
+            record->magnitude, number,
             ITEM_NAME_DECIMAL_RADIX);
-        strcat(item_display_name, number_text);
-        total = strlen(item_display_name);
+        strcat(item_name_data.display_name, number_text);
+        total = strlen(item_name_data.display_name);
         plural = 1;
     }
 
-    if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(item->effects,
                                       ITEM_NAME_SECOND_OVERRIDE_EFFECT)) != 0) {
-        number_text = item_override_names_b[
-            QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET)];
-        strcat(item_display_name, number_text);
+        number_text = item_catalog.name_slots.semantic.spell_page_labels[
+            record->magnitude];
+        strcat(item_name_data.display_name, number_text);
         goto return_name;
     }
 
-    if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(item->effects,
                                       ITEM_NAME_BROKEN_EFFECT)) != 0)
-        strcat(item_display_name, broken_text);
+        strcat(item_name_data.display_name, item_name_data.broken_text);
 
-    if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(item->effects,
                                       QMAJIK_EFFECT_ENCHANTMENT)) != 0) {
-        switch (QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET)) {
+        switch (record->magnitude) {
         case ITEM_MATERIAL_SILVER:
-            strcat(item_display_name, silver_text); break;
+            strcat(item_name_data.display_name, item_name_data.silver_text.full_text); break;
         case ITEM_MATERIAL_IRON:
-            strcat(item_display_name, iron_text); break;
+            strcat(item_name_data.display_name, item_name_data.iron_text.full_text); break;
         case ITEM_MATERIAL_WOOD:
-            strcat(item_display_name, wooden_text); break;
+            strcat(item_name_data.display_name, item_name_data.wooden_text); break;
         case ITEM_MATERIAL_TIN:
-            strcat(item_display_name, tin_text); break;
+            strcat(item_name_data.display_name, item_name_data.tin_text); break;
         case ITEM_MATERIAL_STEEL:
-            strcat(item_display_name, steel_text); break;
+            strcat(item_name_data.display_name, item_name_data.steel_text); break;
         }
     }
 
     /* knowledge (kind 0xa8) at or above the item's level identifies it,
        as does an acting creature seven or more levels above it */
-    if ((record = find_record_by_kind(QMAJIK_FAR_AT(hero,
-                                             ITEM_NAME_ACTOR_EFFECTS_OFFSET),
+    if ((record = find_record_by_kind(hero->effects,
                                       ITEM_NAME_KNOWLEDGE_EFFECT)) != 0 &&
-        QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET) >=
-            QMAJIK_WORD_AT(item, ITEM_NAME_LEVEL_OFFSET))
-        QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) |= QMAJIK_ITEM_IDENTIFIED;
-    if ((int)QMAJIK_BYTE_AT(acting_creature, ITEM_NAME_ACTOR_LEVEL_OFFSET) -
+        record->magnitude >= item->level)
+        item->flags |= QMAJIK_ITEM_IDENTIFIED;
+    if ((int)acting_creature->level -
             ITEM_IDENTIFY_LEVEL_ADVANTAGE >
-            QMAJIK_WORD_AT(item, ITEM_NAME_LEVEL_OFFSET))
-        QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) |= QMAJIK_ITEM_IDENTIFIED;
+            item->level)
+        item->flags |= QMAJIK_ITEM_IDENTIFIED;
 
-    if ((QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) & QMAJIK_ITEM_IDENTIFIED) != 0 &&
-        (QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) & QMAJIK_ITEM_APPRAISED) != 0) {
+    if ((item->flags & QMAJIK_ITEM_IDENTIFIED) != 0 &&
+        (item->flags & QMAJIK_ITEM_APPRAISED) != 0) {
         /* adjective effects (kind 0x1c) name through the master table */
-        record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+        record = find_record_by_kind(item->effects,
                                      ITEM_NAME_ADJECTIVE_EFFECT);
         while (record != 0) {
-            number_text = QMAJIK_FAR_AT(item_definitions +
-                                     (unsigned int)QMAJIK_WORD_AT(
-                                         record, ITEM_NAME_EFFECT_TAG_OFFSET) *
-                                         QMAJIK_ITEM_VARIANT_BYTES,
-                                 ITEM_NAME_VARIANT_NAME_OFFSET);
-            strcat(item_display_name, number_text);
-            record = QMAJIK_FAR_AT(record, 0);
+            number_text = qmajik_action_catalog[record->tag].name;
+            strcat(item_name_data.display_name, number_text);
+            record = record->next;
             if (record != 0)
                 record = find_record_by_kind(record,
                                              ITEM_NAME_ADJECTIVE_EFFECT);
         }
 
-        if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+        if ((record = find_record_by_kind(item->effects,
                                           ITEM_NAME_CORPSE_EFFECT)) != 0) {
             number_text = format_corpse_name(item, record);
-            strcat(item_display_name, space_text);
-            strcat(item_display_name, number_text);
+            strcat(item_name_data.display_name, item_name_data.space_text);
+            strcat(item_name_data.display_name, number_text);
         } else {
             /* base name from the variant descriptor: class table entry
                (11 bytes a kind) -> descriptor (33 bytes a variant) */
-            kind_entry = item_class_groups[QMAJIK_BYTE_AT(item,
-                                                    ITEM_NAME_CLASS_OFFSET)] +
-                    (unsigned int)QMAJIK_BYTE_AT(item, ITEM_NAME_VARIANT_OFFSET) *
-                        QMAJIK_ITEM_KIND_BYTES;
-            descriptor = QMAJIK_FAR_AT(kind_entry, ITEM_NAME_VARIANT_NAME_OFFSET) +
-                         (unsigned int)QMAJIK_BYTE_AT(item, ITEM_NAME_FORM_OFFSET) *
-                             QMAJIK_ITEM_VARIANT_BYTES;
-            strcat(item_display_name, space_text);
-            strcat(item_display_name, QMAJIK_FAR_AT(descriptor, 0));
+            kind_entry = &item_catalog.class_tables[item->item_class][item->kind];
+            descriptor = &kind_entry->variants[item->variant];
+            strcat(item_name_data.display_name, item_name_data.space_text);
+            strcat(item_name_data.display_name, descriptor->name);
         }
         if (plural)
-            strcat(item_display_name, plural_text);
+            strcat(item_name_data.display_name, item_name_data.pair_of_moccocins_text.parts.plural_suffix);
 
         /* flag 0x200: sum the power effects (kind 0x9b) into one bonus */
-        if ((QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) &
+        if ((item->flags &
                 QMAJIK_ITEM_CURSED) != 0) {
             total = 0;
-            record = find_record_by_kind(QMAJIK_FAR_AT(item,
-                                                 ITEM_NAME_EFFECTS_OFFSET),
+            record = find_record_by_kind(item->effects,
                                          QMAJIK_EFFECT_POWER_BONUS);
             while (record != 0) {
-                total += QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET);
-                record = find_record_by_kind(QMAJIK_FAR_AT(record, 0),
+                total += record->magnitude;
+                record = find_record_by_kind(record->next,
                                              QMAJIK_EFFECT_POWER_BONUS);
             }
             if (total >= 0)
-                strcat(item_display_name, positive_text);
+                strcat(item_name_data.display_name, item_name_data.positive_bonus_text);
             else
-                strcat(item_display_name, space_text);
+                strcat(item_name_data.display_name, item_name_data.space_text);
             number_text = itoa(total, number, ITEM_NAME_DECIMAL_RADIX);
-            strcat(item_display_name, number_text);
+            strcat(item_name_data.display_name, number_text);
         }
 
         /* flag 0x100: sum the to-hit (tag 0x408) and damage (tag 0x409)
            bonuses separately */
-        if ((QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) &
+        if ((item->flags &
                 QMAJIK_ITEM_BLESSED) != 0) {
             total = 0;
-            record = find_record_by_tag(QMAJIK_FAR_AT(item,
-                                                ITEM_NAME_EFFECTS_OFFSET),
+            record = find_record_by_tag(item->effects,
                                         QMAJIK_TAG_TO_HIT_BONUS);
             while (record != 0) {
-                total += QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET);
-                record = find_record_by_tag(QMAJIK_FAR_AT(record, 0), QMAJIK_TAG_TO_HIT_BONUS);
+                total += record->magnitude;
+                record = find_record_by_tag(record->next, QMAJIK_TAG_TO_HIT_BONUS);
             }
             if (total >= 0)
-                strcat(item_display_name, positive_text);
+                strcat(item_name_data.display_name, item_name_data.positive_bonus_text);
             else
-                strcat(item_display_name, space_text);
+                strcat(item_name_data.display_name, item_name_data.space_text);
             number_text = itoa(total, number, ITEM_NAME_DECIMAL_RADIX);
-            strcat(item_display_name, number_text);
+            strcat(item_name_data.display_name, number_text);
 
             total = 0;
-            record = find_record_by_tag(QMAJIK_FAR_AT(item,
-                                                ITEM_NAME_EFFECTS_OFFSET),
+            record = find_record_by_tag(item->effects,
                                         QMAJIK_TAG_DAMAGE_BONUS);
             while (record != 0) {
-                total += QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET);
-                record = find_record_by_tag(QMAJIK_FAR_AT(record, 0), QMAJIK_TAG_DAMAGE_BONUS);
+                total += record->magnitude;
+                record = find_record_by_tag(record->next, QMAJIK_TAG_DAMAGE_BONUS);
             }
             if (total >= 0)
-                strcat(item_display_name, positive_text);
+                strcat(item_name_data.display_name, item_name_data.positive_bonus_text);
             else
-                strcat(item_display_name, space_text);
+                strcat(item_name_data.display_name, item_name_data.space_text);
             number_text = itoa(total, number, ITEM_NAME_DECIMAL_RADIX);
-            strcat(item_display_name, number_text);
+            strcat(item_name_data.display_name, number_text);
         }
 
         /* "of X, Y" suffixes from kind-0x2d effects; the first one also
            prints the item's level as " L%d" */
-        record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+        record = find_record_by_kind(item->effects,
                                      ITEM_NAME_SUFFIX_EFFECT);
         total = 1;
         while (record != 0) {
             if (total) {
-                strcat(item_display_name, of_text);
+                strcat(item_name_data.display_name, of_text);
                 total = 0;
                 if (record != 0) {
-                    strcat(item_display_name, level_text);
-                    item_level = QMAJIK_WORD_AT(item, ITEM_NAME_LEVEL_OFFSET);
-                    sprintf(number, decimal_format, item_level);
-                    strcat(item_display_name, number);
+                    strcat(item_name_data.display_name, item_name_data.level_marker_text);
+                    item_level = item->level;
+                    sprintf(number, item_name_data.decimal_format_text, item_level);
+                    strcat(item_name_data.display_name, number);
                 }
             } else {
-                strcat(item_display_name, comma_text);
+                strcat(item_name_data.display_name, item_name_data.comma_text);
             }
-            strcat(item_display_name,
-                   QMAJIK_FAR_AT(item_definitions +
-                              (unsigned int)QMAJIK_WORD_AT(
-                                  record, ITEM_NAME_EFFECT_TAG_OFFSET) *
-                                  QMAJIK_ITEM_VARIANT_BYTES,
-                          ITEM_NAME_VARIANT_NAME_OFFSET));
-            record = QMAJIK_FAR_AT(record, 0);
+            strcat(item_name_data.display_name,
+                   qmajik_action_catalog[record->tag].name);
+            record = record->next;
             if (record != 0)
                 record = find_record_by_kind(record, ITEM_NAME_SUFFIX_EFFECT);
         }
 
         /* charges (kind 12) print as " (N)" */
-        if ((record = find_record_by_kind(QMAJIK_FAR_AT(item, ITEM_NAME_EFFECTS_OFFSET),
+        if ((record = find_record_by_kind(item->effects,
                                           QMAJIK_EFFECT_ITEM_CHARGES)) != 0) {
-            strcat(item_display_name, open_text);
+            strcat(item_name_data.display_name, item_name_data.open_parenthesis_text);
             number_text = itoa(
-                QMAJIK_WORD_AT(record, ITEM_NAME_EFFECT_MAGNITUDE_OFFSET), number,
+                record->magnitude, number,
                 ITEM_NAME_DECIMAL_RADIX);
-            strcat(item_display_name, number_text);
-            strcat(item_display_name, close_text);
+            strcat(item_name_data.display_name, number_text);
+            strcat(item_name_data.display_name, item_name_data.sit_on_the_throne_y_n_text.parts.close_parenthesis);
         }
     } else {
-        kind_entry = item_class_groups[QMAJIK_BYTE_AT(item, ITEM_NAME_CLASS_OFFSET)] +
-                (unsigned int)QMAJIK_BYTE_AT(item, ITEM_NAME_VARIANT_OFFSET) *
-                    QMAJIK_ITEM_KIND_BYTES;
-        descriptor = QMAJIK_FAR_AT(kind_entry, ITEM_NAME_VARIANT_NAME_OFFSET) +
-                     (unsigned int)QMAJIK_BYTE_AT(item, ITEM_NAME_FORM_OFFSET) *
-                         QMAJIK_ITEM_VARIANT_BYTES;
-        number_text = QMAJIK_FAR_AT(descriptor, 0);
-        strcat(item_display_name, space_text);
-        strcat(item_display_name, number_text);
+        kind_entry = &item_catalog.class_tables[item->item_class][item->kind];
+        descriptor = &kind_entry->variants[item->variant];
+        number_text = descriptor->name;
+        strcat(item_name_data.display_name, item_name_data.space_text);
+        strcat(item_name_data.display_name, number_text);
         if (plural)
-            strcat(item_display_name, plural_text);
+            strcat(item_name_data.display_name, item_name_data.pair_of_moccocins_text.parts.plural_suffix);
     }
 
-    if ((QMAJIK_WORD_AT(item, ITEM_NAME_FLAGS_OFFSET) &
+    if ((item->flags &
             QMAJIK_ITEM_SHOP_STOCK) != 0)
-        strcat(item_display_name, unpaid_text);
+        strcat(item_name_data.display_name, item_name_data.unpaid_text);
 
-    if ((QMAJIK_BYTE_AT(hero, ITEM_NAME_ACTOR_STATE_OFFSET) &
+    if ((hero->state_flags &
             QMAJIK_CREATURE_CONFUSED) != 0 ||
-        find_record_by_kind(QMAJIK_FAR_AT(hero, ITEM_NAME_ACTOR_EFFECTS_OFFSET),
+        find_record_by_kind(hero->effects,
                             QMAJIK_EFFECT_CONFUSION) != 0)
-        randomize_text(item_display_name);
+        randomize_text(item_name_data.display_name);
 
 return_name:
-    return item_display_name;
+    return item_name_data.display_name;
 }
 
 
-#undef item_definitions
+#undef qmajik_action_catalog
 #undef item_name_text_at
 #undef item_name_buffer_at
 #undef acting_creature
 #undef hero
 /* ===== End inlined source: itemname.c ===== */
 
-/* Private initialized-data storage; definitions remain in this TU. */
-#include "itemtext.h"
 /* ===== Begin inlined source: txtrand.c ===== */
 /* Second slice of the shared coreutil.c fragment for segment 0x0d01,
    recovered from MAJIK.EXE. */
@@ -1098,8 +979,7 @@ int position_in_bounds(int row, int column)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
 #define core_map_grid \
-    (*(qmajik_map_grid_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
@@ -1214,18 +1094,18 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned int pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(qmajik_event_record far *record)
 {
     unsigned int pointer_mask;
 
     pointer_mask = 0;
-    if (record->small != 0)
+    if (record->first_argument != 0)
         pointer_mask |= CORE_POINTER_SMALL_PRESENT;
-    if (record->medium != 0)
+    if (record->second_argument != 0)
         pointer_mask |= CORE_POINTER_MEDIUM_PRESENT;
-    if (record->large != 0)
+    if (record->third_argument != 0)
         pointer_mask |= CORE_POINTER_LARGE_PRESENT;
-    if (record->extra != 0)
+    if (record->integer_argument != 0)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
@@ -1240,30 +1120,9 @@ unsigned int pointer_flag_mask(struct pointer_flags far *record)
 #include "gstate.h"
 /* Map-cell display glyph selection recovered from MAJIK.EXE. */
 
-/* Eight-byte grid entry (recomp/NAMING.md). */
-typedef qmajik_index_cell glyph_map_row[QMAJIK_MAP_COLUMNS];
-
-extern unsigned char floor_list_table;
 #define glyph_map \
-    (*(glyph_map_row far * far *) \
-         (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 #define glyph_hero shared_game_state.hero
-#define glyph_object_lists \
-    (*(qmajik_item far * far * far *)&floor_list_table)
-#define glyph_actor_lists \
-    (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
-#define glyph_field_lists \
-    (*(qmajik_pool_record far * far * far *)(&floor_list_table + 8U))
-
-#define glyph_definition_groups \
-    (*(qmajik_item_kind far * near (*)[1]) \
-         item_factory_address(QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
-#define terrain_glyph_definitions \
-    (*(qmajik_item_kind near (*)[1]) \
-         item_factory_address(QMAJIK_TERRAIN_GLYPH_TABLE_OFFSET))
-#define obscured_glyph \
-    (*(unsigned char near *) \
-         item_factory_address(QMAJIK_OBSCURED_GLYPH_OFFSET))
 
 /* Pick the glyph a map square shows: a confused hero sees a random glyph;
    a concealment effect on the square, creature, or an unburied item
@@ -1284,15 +1143,15 @@ unsigned int map_cell_glyph(register int row, int column)
         return random_below(QMAJIK_CONFUSION_GLYPH_FACES) +
             QMAJIK_CONFUSION_GLYPH_BASE;
 
-    effect = glyph_field_lists[glyph_map[row][column].record_list];
+    effect = cell_record_lists.objects[glyph_map[row].cells[column].record_list];
     if ((effect = find_record_by_tag(
              effect, QMAJIK_TAG_CONCEALED_ITEM)) != 0) {
         if (effect->magnitude == QMAJIK_RUBBLE_GLYPH)
-            return obscured_glyph;
+            return item_catalog.terrain_and_fixture_kinds[2].glyph;
         return effect->magnitude;
     }
 
-    actor = glyph_actor_lists[glyph_map[row][column].creature];
+    actor = cell_actor_lists[glyph_map[row].cells[column].creature];
     if (actor != 0) {
         resolved_glyph = 0;
         if ((actor->state_flags & QMAJIK_CREATURE_HIDDEN) == 0 ||
@@ -1302,7 +1161,8 @@ unsigned int map_cell_glyph(register int row, int column)
                  actor->effects, QMAJIK_TAG_CONCEALED_ITEM)) != 0 &&
             resolved_glyph != 0) {
             if (effect->magnitude == QMAJIK_RUBBLE_GLYPH)
-                resolved_glyph = obscured_glyph;
+                resolved_glyph =
+                    item_catalog.terrain_and_fixture_kinds[2].glyph;
             else
                 resolved_glyph = effect->magnitude;
         }
@@ -1310,13 +1170,14 @@ unsigned int map_cell_glyph(register int row, int column)
             return resolved_glyph;
     }
 
-    node = glyph_object_lists[glyph_map[row][column].floor_list];
+    node = floor_item_lists[glyph_map[row].cells[column].floor_list];
     while (node != 0) {
         if ((node->flags & QMAJIK_ITEM_IN_PILE) == 0) {
             if ((effect = find_record_by_tag(
                      node->effects, QMAJIK_TAG_CONCEALED_ITEM)) != 0) {
                 if (effect->magnitude == QMAJIK_RUBBLE_GLYPH)
-                    resolved_glyph = obscured_glyph;
+                    resolved_glyph =
+                        item_catalog.terrain_and_fixture_kinds[2].glyph;
                 else
                     return effect->magnitude;
             }
@@ -1324,24 +1185,22 @@ unsigned int map_cell_glyph(register int row, int column)
         if ((effect = find_record_by_kind(
                  node->effects, QMAJIK_EFFECT_CONCEALED_ITEM)) == 0 &&
             (node->flags & QMAJIK_ITEM_IN_PILE) == 0) {
-            definition = &glyph_definition_groups[node->item_class][node->kind];
+            definition = &item_catalog.class_tables[node->item_class]
+                                                     [node->kind];
             goto use_definition;
         }
         node = node->next;
     }
 
     terrain =
-        glyph_map[row][column].terrain;
-    definition = &terrain_glyph_definitions[terrain];
+        glyph_map[row].cells[column].terrain;
+    definition = &item_catalog.terrain_and_fixture_kinds[terrain];
 
 use_definition:
     return definition->glyph;
 }
 
 
-#undef glyph_field_lists
-#undef glyph_actor_lists
-#undef glyph_object_lists
 #undef glyph_hero
 #undef glyph_map
 /* ===== End inlined source: mapglyph.c ===== */
@@ -1418,7 +1277,7 @@ int count_table_entries(int item_class)
     int count;
     qmajik_item_kind far *entry;
 
-    entry = item_factory_class_tables[item_class];
+    entry = item_catalog.class_tables[item_class];
     count = 0;
     while (entry->glyph != 0) {
         ++entry;
@@ -1442,7 +1301,7 @@ int count_groups_within_rank(qmajik_item_variant far *descriptor,
         return 0;
     count = 0;
     while (*list_cursor != 0) {
-        property = item_property_templates + *list_cursor;
+        property = item_catalog.property_templates + *list_cursor;
         if (property->magnitude > maximum_level)
             break;
         ++count;
@@ -1488,7 +1347,7 @@ int position_of_group(qmajik_item_variant far *descriptor,
 #include "factdata.h"
 /* Randomized dungeon-item stocking recovered from MAJIK.EXE. */
 
-typedef unsigned long stock_effect_address;
+typedef qmajik_effect_record far *stock_effect_address;
 
 /* Stock a dungeon level with depth-weighted random items.  A descriptor's
    pile flag may make an item the anchor for less-prominent followers, while
@@ -1575,7 +1434,7 @@ int populate_generated_items(int level)
         if (pile_anchor == 0)
             goto first_item;
 
-        kind_entry = item_factory_class_tables[item->item_class] + item->kind;
+        kind_entry = item_catalog.class_tables[item->item_class] + item->kind;
         descriptor = kind_entry->variants + item->variant;
         if (item->appearance >= pile_anchor->appearance)
             goto place_item;
@@ -1608,9 +1467,7 @@ first_item:
                 stock_choice = QMAJIK_WALL_GLYPH;
             record = make_record(QMAJIK_EFFECT_CONCEALED_ITEM, 0, stock_choice,
                                  QMAJIK_TAG_CONCEALED_ITEM, 0);
-            /* The flat host uses the head-aware form for plain descriptors;
-               the DOS expansion retains the recovered after-node splice. */
-            QMAJIK_ATTACH_CONCEALMENT(item, record);
+            QMAJIK_INSERT_AFTER_FIRST_EFFECT(item, record);
         }
 
 place_item:
@@ -1618,7 +1475,7 @@ place_item:
 
 check_pile_anchor:
         if (pile_anchor == 0) {
-            kind_entry = item_factory_class_tables[item->item_class] + item->kind;
+            kind_entry = item_catalog.class_tables[item->item_class] + item->kind;
             descriptor = kind_entry->variants + item->variant;
             if ((descriptor->flags & QMAJIK_DESCRIPTOR_ANCHORS_PILE) != 0) {
                 pile_remaining = random_below(
@@ -1693,7 +1550,7 @@ qmajik_item far *manufacture_item(
     qmajik_item far *item_chain;
     qmajik_enchantment_definition far *enchantment;
     qmajik_generation_template far *property;
-    qmajik_effect_magnitude_view far *effect;
+    qmajik_pool_record far *effect;
     qmajik_item_kind far *kind_table;
     unsigned int far *enchantment_choice;
     unsigned int far *property_list;
@@ -1708,7 +1565,7 @@ qmajik_item far *manufacture_item(
     item_level = item_level < QMAJIK_FACTORY_MINIMUM_LEVEL
         ? QMAJIK_FACTORY_MINIMUM_LEVEL : item_level;
 
-    kind_table = item_factory_class_tables[item_class];
+    kind_table = item_catalog.class_tables[item_class];
     if (kind == QMAJIK_RANDOM_CHOICE)
         kind = random_below(count_table_entries(item_class)) - 1;
 
@@ -1777,7 +1634,7 @@ qmajik_item far *manufacture_item(
         if (descriptor->enchantments != 0) {
             enchantment_choice = descriptor->enchantments;
             enchantment_choice = enchantment_choice + enchantment_index;
-            enchantment = item_enchantment_definitions + *enchantment_choice;
+            enchantment = item_catalog.enchantment_definitions + *enchantment_choice;
             item->quality += roll_dice_total(enchantment->dice_base,
                                                 enchantment->dice_count,
                                                 enchantment->dice_faces);
@@ -1856,15 +1713,14 @@ qmajik_item far *manufacture_item(
             property_list = descriptor->properties;
             property_list = property_list + property_group;
             while (*property_list != 0) {
-                property = item_property_templates + *property_list;
+                property = item_catalog.property_templates + *property_list;
                 while (property != 0) {
                     rolled_or_master_mark =
                         property->kind & QMAJIK_MASTER_VARIANT_MARK;
-                    effect = (qmajik_effect_magnitude_view far *)
-                        create_generation_record(
+                    effect = create_generation_record(
                             property->kind,
                             rolled_or_master_mark
-                                ? item_generation_definitions[
+                                ? spell_action_definitions[
                                       property->kind &
                                       QMAJIK_MASTER_VARIANT_INDEX_MASK]
                                       .strength
@@ -1874,14 +1730,10 @@ qmajik_item far *manufacture_item(
                             property->into_tag,
                             property->into_handler);
                     if (property->chain != 0) {
-                        attach_generation_record(
-                            (qmajik_generation_record far * far *)&item->effects,
-                            (qmajik_generation_record far *)effect, 1);
-                        property = item_property_templates + property->chain;
+                        attach_generation_record(&item->effects, effect, 1);
+                        property = item_catalog.property_templates + property->chain;
                     } else {
-                        attach_generation_record(
-                            (qmajik_generation_record far * far *)&item->effects,
-                            (qmajik_generation_record far *)effect, 0);
+                        attach_generation_record(&item->effects, effect, 0);
                         property = 0;
                     }
                 }
@@ -1925,11 +1777,11 @@ finished:
 #include "itemgen.h"
 /* Effect-chain tail insertion used by item and spell generation. */
 
-int attach_generation_record(qmajik_generation_record far * far *head,
-                             qmajik_generation_record far *record,
+int attach_generation_record(qmajik_pool_record far * far *head,
+                             qmajik_pool_record far *record,
                              unsigned int flags)
 {
-    qmajik_generation_record far *cursor;
+    qmajik_pool_record far *cursor;
 
     cursor = *head;
     record->flags |= flags;
@@ -1955,9 +1807,9 @@ int attach_generation_record(qmajik_generation_record far * far *head,
 
 /*
  * Judge whether the worn item wins the game: the item itself must be
- * the first special kind (its kind entry is gem_chain_anchor_kind) at
+ * the shield-kind anchor at
  * variant seven, and exactly thirteen items of the second special kind
- * (gem_chain_follower_kind, again variant seven) must hang off its
+ * (the gem kind, again variant seven) must hang off its
  * flags-linked chain. On success the three victory messages print.
  */
 int check_gem_win_condition(qmajik_actor far *unused_actor,
@@ -1967,8 +1819,8 @@ int check_gem_win_condition(qmajik_actor far *unused_actor,
     register int follower_count;
 
     follower_count = 0;
-    if (item_factory_class_tables[item->item_class] + item->kind !=
-            &gem_anchor_kind ||
+    if (item_catalog.class_tables[item->item_class] + item->kind !=
+            &item_catalog.armour_kinds[3] ||
         item->variant != QMAJIK_GEM_CHAIN_REQUIRED_VARIANT)
         goto invalid_chain;
 
@@ -1979,17 +1831,17 @@ int check_gem_win_condition(qmajik_actor far *unused_actor,
     goto test_cursor;
 
 scan_cursor:
-    if (item_factory_class_tables[cursor->item_class] + cursor->kind !=
-            &gem_follower_kind ||
+    if (item_catalog.class_tables[cursor->item_class] + cursor->kind !=
+            &item_catalog.treasure_kinds[1] ||
         cursor->variant != QMAJIK_GEM_CHAIN_REQUIRED_VARIANT)
         goto invalid_chain;
 
     follower_count++;
     if (follower_count != QMAJIK_GEM_CHAIN_REQUIRED_FOLLOWERS)
         goto advance_cursor;
-    display_message(gem_victory_message_one);
-    display_message(gem_victory_message_two);
-    display_message(gem_victory_message_three);
+    display_message(item_name_data.you_have_collected_all_the_gems_text);
+    display_message(item_name_data.you_are_a_winner_text);
+    display_message(item_name_data.please_retire_this_character_text);
 
 invalid_chain:
     return 0;
@@ -2020,7 +1872,7 @@ test_cursor:
 
 /* Master-variant entry used to fill each spell effect's strength and
    handler.  Only the named fields are read by this module. */
-typedef unsigned long spell_record_address;
+typedef qmajik_effect_record far *spell_record_address;
 
 /* Build nine chained spellbook items.  One title record labels the chain;
    each requested level then receives randomly selected divine and/or arcane
@@ -2046,9 +1898,7 @@ qmajik_item far *manufacture_spell_library(unsigned int traditions,
             ? QMAJIK_SPELLBOOK_DIVINE_TITLE
             : QMAJIK_SPELLBOOK_ARCANE_TITLE,
         0, 0);
-    attach_generation_record(
-        (qmajik_effect_record far * far *)&item_chain->effects,
-        (qmajik_effect_record far *)record, 0);
+    attach_generation_record(&item_chain->effects, record, 0);
 
     /* Prepend title variants 7 down to 0 behind the anchor. */
     for (level = QMAJIK_SPELLBOOK_TITLE_FOLLOWERS;
@@ -2060,9 +1910,7 @@ qmajik_item far *manufacture_spell_library(unsigned int traditions,
             QMAJIK_RANDOM_CHOICE);
         record = make_record(QMAJIK_EFFECT_ITEM_NAME_OVERRIDE, 0,
                              level - 1, 0, 0);
-        attach_generation_record(
-            (qmajik_effect_record far * far *)&item->effects,
-            (qmajik_effect_record far *)record, 0);
+        attach_generation_record(&item->effects, record, 0);
 
         item->next = item_chain->next;
         item_chain->next = item;
@@ -2097,9 +1945,7 @@ add_divine_spell:
                         requested_levels, QMAJIK_TAG_SPELL_LIBRARY,
                         spell_action_definitions[
                             divine_spells[spell_index]].handler);
-                    attach_generation_record(
-                        (qmajik_effect_record far * far *)&item->effects,
-                        (qmajik_effect_record far *)record, 0);
+                    attach_generation_record(&item->effects, record, 0);
                 }
                 ++spell_index;
                 if (divine_spells[spell_index] ==
@@ -2135,9 +1981,7 @@ add_arcane_spell:
                         requested_levels, QMAJIK_TAG_SPELL_LIBRARY,
                         spell_action_definitions[
                             arcane_spells[spell_index]].handler);
-                    attach_generation_record(
-                        (qmajik_effect_record far * far *)&item->effects,
-                        (qmajik_effect_record far *)record, 0);
+                    attach_generation_record(&item->effects, record, 0);
                 }
                 ++spell_index;
                 if (arcane_spells[spell_index] ==
@@ -2170,30 +2014,7 @@ enum material_reaction_rule {
     MATERIAL_REACTION_POISON_THRESHOLD = 3
 };
 
-/* One vulnerability pairing: the effect kind that marks the creature
-   vulnerable, and the enchantment magnitude (material) that triggers it. */
-struct reaction_requirement {
-    int first_kind;
-    int second_kind;
-};
-
 extern char far shared_message_buffer[];
-
-#define reaction_requirements \
-    ((struct reaction_requirement near *) \
-         item_factory_address(QMAJIK_ITEM_NAME_DATA_OFFSET))
-#define reaction_message \
-    ((char near *)item_factory_address( \
-        QMAJIK_MATERIAL_REACTION_FORMAT_OFFSET))
-#define silver_message \
-    ((char near *)item_factory_address( \
-        QMAJIK_MATERIAL_REACTION_SILVER_TEXT_OFFSET))
-#define iron_message \
-    ((char near *)item_factory_address( \
-        QMAJIK_MATERIAL_REACTION_IRON_TEXT_OFFSET))
-#define wood_message \
-    ((char near *)item_factory_address( \
-        QMAJIK_MATERIAL_REACTION_WOOD_TEXT_OFFSET))
 
 /* Double the damage when the creature is vulnerable to the weapon's
    material (silver/iron/wood, matched through the requirement table),
@@ -2211,27 +2032,32 @@ int apply_material_reaction(qmajik_actor far *actor,
     for (index = 0; index < MATERIAL_REACTION_COUNT; ++index) {
         if ((record = find_record_by_kind(
                  actor->effects,
-                 reaction_requirements[index].first_kind)) != 0 &&
+                 item_name_data.material_reactions[index]
+                               .vulnerable_effect_kind)) != 0 &&
             (record = find_record_by_kind(source->effects,
                                           QMAJIK_EFFECT_ENCHANTMENT)) != 0 &&
-            record->magnitude == reaction_requirements[index].second_kind) {
+            record->magnitude ==
+                item_name_data.material_reactions[index].weapon_material) {
             reaction_amount = amount << 1;
             break;
         }
     }
 
     if (reaction_amount != 0) {
-        sprintf(shared_message_buffer, reaction_message,
+        sprintf(shared_message_buffer,
+                item_name_data.the_s_flinches_away_from_the_text,
                 describe_related_owner(actor));
         switch (index) {
         case 0:
-            strcat(shared_message_buffer, silver_message);
+            strcat(shared_message_buffer,
+                   item_name_data.silver_text.parts.silver);
             break;
         case 1:
-            strcat(shared_message_buffer, iron_message);
+            strcat(shared_message_buffer,
+                   item_name_data.iron_text.parts.iron);
             break;
         case 2:
-            strcat(shared_message_buffer, wood_message);
+            strcat(shared_message_buffer, item_name_data.wood_text);
             break;
         }
         write_message_line(shared_message_buffer);

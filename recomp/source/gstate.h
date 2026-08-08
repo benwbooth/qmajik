@@ -4,6 +4,7 @@
 #include "qconst.h"
 #include "maptypes.h"
 #include "actors.h"
+#include "events.h"
 
 /* Shared DGROUP-base recovery for the source recovered from MAJIK.EXE. */
 
@@ -19,28 +20,10 @@ typedef union qmajik_glyph_echo {
     unsigned char bytes[QMAJIK_GLYPH_ECHO_BYTES];
 } qmajik_glyph_echo;
 
-/* A far pointer can also be cleared a word at a time by startup code. */
-typedef union qmajik_far_pointer_value {
-    void far *pointer;
-    struct {
-        unsigned int offset;
-        unsigned int segment;
-    } words;
-} qmajik_far_pointer_value;
-
-/* The first initialized object in DGROUP owns the view dimensions and the
-   column half of the direction table. */
-typedef struct qmajik_game_initialization_data {
-    int chosen_rubble_glyph;
-    int view_width;
-    int view_height;
-    int direction_columns[QMAJIK_DIRECTION_TABLE_ENTRIES];
-} game_initialization_data;
-
 /* Pointers to the thirty-six help lines displayed by the command-summary
    screen.  These are named fields because their order is part of the
    original initialized-data image, while their meanings are not numeric. */
-typedef struct qmajik_startup_command_catalog {
+typedef struct qmajik_startup_command_names {
     char far *arrow_keys;
     char far *quit;
     char far *pick_up;
@@ -77,76 +60,17 @@ typedef struct qmajik_startup_command_catalog {
     char far *commune;
     char far *weight;
     char far *status;
+} qmajik_startup_command_names;
+
+typedef union qmajik_startup_command_catalog {
+    qmajik_startup_command_names named;
+    char far *help_lines[36];
 } qmajik_startup_command_catalog;
 
-/* Mutable game state that follows the startup help pointers.  A few bytes
-   remain named as state/scratch rather than guessed gameplay fields, but no
-   pointer or scalar is hidden inside an anonymous serialized byte array. */
-typedef struct qmajik_runtime_game_state {
-    int spare_event_count;
-    void far *view_run_image;
-    void far *view_region_buffer;
-    qmajik_map_row far *grid;
-    void far *reserved_runtime_pointer;
-    void far *view_wipe_image;
-    int view_top;
-    int view_left;
-    unsigned char view_transition_state[4];
-    int scroll_margin;
-    int game_clock;
-    int dungeon_level;
-    unsigned char event_allocator_state;
-    qmajik_far_pointer_value spare_event;
-    int reserved_startup_word;
-    int shown_top;
-    int shown_left;
-    unsigned char event_queue_state[QMAJIK_EVENT_QUEUE_STATE_BYTES];
-    void far *event_queue;
-    qmajik_actor far *focus_actor;
-    int message_line;
-    qmajik_display_row far *screen_cells;
-    qmajik_actor far *creature_list;
-    qmajik_actor far *hero;
-} qmajik_runtime_game_state;
-
-/* The initialized object beginning with the row-direction table. */
-typedef struct qmajik_startup_data {
-    int direction_rows[QMAJIK_DIRECTION_TABLE_ENTRIES];
-    qmajik_direction_turn direction_turns[QMAJIK_DIRECTION_TABLE_ENTRIES];
-    qmajik_glyph_echo glyph_echo;
-    int calendar_ticks;
-    int calendar_hour;
-    int calendar_day;
-    int calendar_month;
-    int calendar_year;
-    int map_showing;
-    qmajik_startup_command_catalog commands;
-    qmajik_runtime_game_state runtime;
-} qmajik_startup_data;
-
-/*
- * The original DGROUP begins ten bytes before its first C data object.
- * Anchor ordinary C references to that real object, then recover the group
- * base with pointer arithmetic so both compilers use the original field
- * offsets.  The native build keeps zero-initialized declarations in the data
- * section so this translation unit remains one contiguous DGROUP image.
- */
-extern game_initialization_data gameinit_data_prefix;
-extern qmajik_startup_data movement_and_startup_data;
-#define QMAJIK_GAME_DATA_BASE \
-    ((unsigned char near *)&gameinit_data_prefix - 10U)
-#define QMAJIK_GAME_DATA_ADDRESS(offset) \
-    (QMAJIK_GAME_DATA_BASE + (offset))
-
-/*
- * Canonical byte-aligned view of the shared game-state prefix at DGROUP
- * 0x40570 (NAMING-catalog.md section 11).  Recovered fragments may still
- * use narrower typed views when they need a concrete grid or actor type,
- * but code that only reads these common fields should use this definition
- * instead of declaring another copy of the layout.
- */
+/* Canonical shared game state.  It is one ordinary C object on both targets:
+   Turbo C gives its pointers the original four-byte far representation,
+   while native compilers give those same semantic fields host pointers. */
 typedef struct qmajik_game_state_record {
-    unsigned char dgroup_prefix[QMAJIK_DGROUP_PREFIX_BYTES];
     unsigned int chosen_rubble_glyph;
     int view_columns;
     int view_rows;
@@ -161,30 +85,33 @@ typedef struct qmajik_game_state_record {
     int calendar_month;
     int calendar_year;
     int map_showing;
-    char help_and_message_storage[QMAJIK_HELP_MESSAGE_STORAGE_BYTES];
+    qmajik_startup_command_catalog commands;
+    int free_event_count;
     void far *view_run_image;
     void far *view_region_buffer;
-    qmajik_map_row far *grid;
+    qmajik_map_grid_row far *grid;
     void far *reserved_runtime_pointer;
     void far *view_wipe_image;
     int view_top;
     int view_left;
-    char view_transition_state[QMAJIK_VIEW_TRANSITION_STATE_BYTES];
+    char view_transition_state[4];
+    int scroll_margin;
     int game_clock;
     int dungeon_level;
-    char event_allocator_state[QMAJIK_EVENT_ALLOCATOR_STATE_BYTES];
+    unsigned char event_allocator_state;
+    qmajik_event_record far *free_event_head;
+    int reserved_startup_word;
     int shown_top;
     int shown_left;
     char event_queue_prefix[QMAJIK_EVENT_QUEUE_STATE_BYTES];
-    void far *event_queue;
+    qmajik_event_record far *event_queue;
     qmajik_actor far *focus_actor;
     int message_line;
-    qmajik_display_row far *screen_cells;
+    qmajik_display_grid_row far *screen_cells;
     qmajik_actor far *creature_list;
     qmajik_actor far *hero;
 } qmajik_game_state_record;
 
-#define shared_game_state \
-    (*(struct qmajik_game_state_record far *)QMAJIK_GAME_DATA_BASE)
+extern qmajik_game_state_record shared_game_state;
 
 #endif

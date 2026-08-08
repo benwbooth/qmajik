@@ -56,12 +56,13 @@ int place_ten_generated_items QMAJIK_CALL_PARAMS((void));
 int play_alternating_tones();
 int play_sound_effect();
 int play_tone_sweep();
-unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((qmajik_event_record far *record));
 int populate_generated_items();
 int populate_level_actors QMAJIK_CALL_PARAMS((int depth, int reuse_one_random_kind));
 int populate_random_linked_records();
 int position_in_bounds(int row, int column);
-int prepare_record QMAJIK_CALL_PARAMS((int far *record, int kind, int strength, int magnitude, int tag, int handler));
+int prepare_record QMAJIK_CALL_PARAMS((qmajik_effect_record far *record,
+    int kind, int strength, int magnitude, int tag, int handler));
 int random_below(int upper);
 int randomize_text QMAJIK_CALL_PARAMS((char far *text));
 int raze_the_map QMAJIK_CALL_PARAMS((void));

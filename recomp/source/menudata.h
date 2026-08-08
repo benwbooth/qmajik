@@ -1,14 +1,21 @@
 #ifndef QMAJIK_MENU_DISPLAY_DATA_H
 #define QMAJIK_MENU_DISPLAY_DATA_H
 
-/* Canonical relocation-aware layout for menu state, display tables,
-   equipment metadata, prompts, and messages. */
+#include "menus.h"
+
+enum qmajik_menu_data_capacity {
+    QMAJIK_HANDSLOT_ROUTE_CAPACITY = 14
+};
+
+typedef struct qmajik_handslot_route {
+    int slot;
+    int fallback;
+} qmajik_handslot_route;
+
+/* Canonical semantic layout for menu state, equipment metadata, menu
+   entries, keyboard labels, and the screen cells hidden by a menu. */
 typedef struct menu_display_data_layout menu_display_data_layout;
 extern menu_display_data_layout menu_display_data;
-
-enum menu_display_serialized_region_size {
-    QMAJIK_MENU_BYTES_BEFORE_TEXT = 964
-};
 
 extern char menu_drop_put_prefix[];
 extern char menu_pack_article[];
@@ -150,13 +157,22 @@ extern char menu_action_e_equipment[];
 extern char menu_action_e_no_limbs[];
 
 struct menu_display_data_layout {
-    unsigned char menu_prefix[8];
-    char far *initial_menu_text[4];
-    unsigned char equipment_metadata[90];
-    char far *equipment_slot_text[16];
-    unsigned char menu_runtime_state[3392];
-    char far *menu_message_text[52];
-    unsigned char menu_text_storage[QMAJIK_MENU_BYTES_BEFORE_TEXT];
+    char outcome_suffix[8];
+    char far *put_message_prefix;
+    char far *pack_message_suffix;
+    char far *nothing_selected_message;
+    char far *action_blocked_message;
+    int object_selection_state;
+    int equipment_slot_enabled[QMAJIK_EQUIPMENT_SLOT_COUNT];
+    qmajik_handslot_route equipment_slot_routes[
+        QMAJIK_HANDSLOT_ROUTE_CAPACITY];
+    char far *equipment_slot_captions[QMAJIK_EQUIPMENT_SLOT_COUNT];
+    qmajik_menu_entry entries[QMAJIK_MENU_WORK_ENTRY_CAPACITY];
+    char far *label_templates[QMAJIK_MENU_BUFFER_CAPACITY];
+    int next_label;
+    int entry_count;
+    int saved_screen_cells[QMAJIK_SCREEN_CELL_COLUMNS]
+                          [QMAJIK_SCREEN_CELL_ROWS];
 };
 
 #endif

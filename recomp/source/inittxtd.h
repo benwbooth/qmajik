@@ -8,7 +8,6 @@
  */
 /* ===== Begin inlined source: INITTEXT.C ===== */
 #include "inittext.h"
-char startup_out_of_memory_tail[] = "o memory";
 char startup_monclock_not_incremented[] = "monclock not incd";
 char startup_cannot_hear_feet[] = "it cannot hear your feet";
 char startup_footsteps_awoke_monster[] = "your footsteps awoke the monster";
@@ -58,7 +57,6 @@ char startup_quit_question[] = "Really Quit?(y/n)";
 char startup_run_word[] = "run";
 char startup_broken_stairs_message[] = "these stairs are broken!";
 char startup_help_hint[] = "? for help";
-char startup_help_marker_fragment[] = "ge1";
-char startup_status_effect_prefix[sizeof("you are no longer as ") - 1] =
-    "you are no longer as ";
+char event_pool_exhausted_code[] = "ge1";
+char startup_status_effect_prefix[] = "you are no longer as ";
 /* ===== End inlined source: INITTEXT.C ===== */

@@ -15,15 +15,11 @@
 extern int menu_list_count;
 extern char far *right_hand_name;
 extern char far *left_hand_name;
-extern unsigned char far menu_display_data;
-#define menu_list_count \
-    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
+#define menu_list_count menu_display_data.entry_count
 #define right_hand_name \
-    (*(char far * far *) \
-         (&menu_display_data + QMAJIK_MENU_RIGHT_HAND_LABEL_OFFSET))
+    menu_display_data.equipment_slot_captions[QMAJIK_RIGHT_HAND_SLOT]
 #define left_hand_name \
-    (*(char far * far *) \
-         (&menu_display_data + QMAJIK_MENU_LEFT_HAND_LABEL_OFFSET))
+    menu_display_data.equipment_slot_captions[QMAJIK_LEFT_HAND_SLOT]
 
 
 /* List what the actor could apply -- the wielded items first, then
@@ -39,21 +35,21 @@ qmajik_item far *select_applicable_object(
 
     clear_screen_entries();
     if (actor->equipment_slots != 0) {
-        if (actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] != 0) {
+        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != 0) {
             add_text_list_entry(
-                actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT],
+                actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT],
                 right_hand_name);
-            choice = actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT];
+            choice = actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT];
         }
-        if (actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] != 0 &&
-            actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] !=
-                actor->equipment_slots[QMAJIK_SHIELD_ARM_SLOT] &&
-            actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] !=
-                actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT]) {
+        if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != 0 &&
+            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] !=
+                actor->equipment_slots->items[QMAJIK_SHIELD_ARM_SLOT] &&
+            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] !=
+                actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT]) {
             add_text_list_entry(
-                actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT],
+                actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT],
                 left_hand_name);
-            choice = actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT];
+            choice = actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT];
         }
     }
 
@@ -105,20 +101,10 @@ enum object_menu_rule {
 extern qmajik_menu_entry menu_entries[];
 extern int menu_entry_count;
 extern char far *menu_boundary_names[];
-extern unsigned char video_class;
 extern char far shared_message_buffer[];
-#define menu_display                                          \
-    (*(qmajik_display_runtime far *)                          \
-          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-extern unsigned char far menu_display_data;
-#define menu_entries \
-    ((qmajik_menu_entry far *) \
-         (&menu_display_data + QMAJIK_MENU_ENTRY_DATA_OFFSET))
-#define menu_entry_count \
-    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
-#define menu_boundary_names \
-    ((char far * far *) \
-         (&menu_display_data + QMAJIK_MENU_LABEL_DATA_OFFSET))
+#define menu_entries menu_display_data.entries
+#define menu_entry_count menu_display_data.entry_count
+#define menu_boundary_names menu_display_data.label_templates
 
 
 /* The linked prompt pieces read, in the original data: "%s%s", " [",
@@ -156,17 +142,17 @@ void far *pick_menu_object(char far *prompt)
                 /* The label (starting at its selection letter), then
                    the record's display name. */
                 sprintf(shared_message_buffer, itcmd_menu_line_format,
-                        (char far *)&menu_entries[entry_index],
+                        menu_entries[entry_index].text,
                         format_item_display_name(
                             menu_entries[entry_index].target.record));
                 /* Successive lines sit half a character height plus
                    five pixels apart, one square step down the page. */
-                draw_game_text_at(menu_display.text_colour,
-                                  menu_display.cell_width,
-                                  (menu_display.character_height /
+                draw_game_text_at(text_colour,
+                                  step_across,
+                                  (char_height /
                                        OBJECT_MENU_CHARACTER_HEIGHT_DIVISOR +
                                    OBJECT_MENU_ROW_PADDING) *
-                                      row_number++ + menu_display.cell_height,
+                                      row_number++ + step_down,
                                   shared_message_buffer);
             }
             entry_index++;
@@ -243,16 +229,9 @@ enum target_picker_layout {
     TARGET_PICKER_DIRECTION_TABLE_BYTES = 80,
     TARGET_PICKER_DRAW_STATE_BYTES = 175,
     TARGET_PICKER_POINTER_WORDS = 2,
-    TARGET_PICKER_CLOCK_EVENT_BYTES = 35,
-    TARGET_PICKER_DISPLAY_PREFIX_BYTES = 16,
-    TARGET_PICKER_PACE_REMAP_BYTES = 2423,
-    TARGET_PICKER_TEXT_METRIC_BYTES = 22,
-    TARGET_PICKER_PROMPT_DATA_OFFSET = 136,
-    TARGET_PICKER_CURSOR_DATA_OFFSET = 177
+    TARGET_PICKER_CLOCK_EVENT_BYTES = 35
 };
 
-#define TARGET_PICKER_STEP_ACROSS_OFFSET 26U
-#define TARGET_PICKER_STEP_DOWN_OFFSET 50U
 
 enum target_picker_rule {
     TARGET_PICKER_VIEW_BORDER_CELLS = 1,
@@ -270,44 +249,16 @@ typedef qmajik_actor target_actor;
 
 /* Game-state view (catalog 11). */
 
-/* Unreferenced recovered view of the display setup block (0x5_1940,
-   catalog 12), showing where the cursor spin counts and glyph steps
-   the macros below read actually live. */
-struct display_setup_layout {
-    char setup_head[TARGET_PICKER_DISPLAY_PREFIX_BYTES];
-                                    /* driver path and panel metrics */
-    unsigned int flash_spins;       /* +0x10 spins while the '+' cursor shows (option_flash_rate) */
-    unsigned int dwell_spins;       /* +0x12 spins while the square's glyph shows (option_dwell_rate) */
-    char pace_and_remap[TARGET_PICKER_PACE_REMAP_BYTES];
-                                    /* +0x14 pace through view frame */
-    unsigned int step_across;       /* +0x98b square's pixel step across (0x5_22CB) */
-    char text_metrics[TARGET_PICKER_TEXT_METRIC_BYTES];
-                                    /* +0x98d message and character metrics */
-    unsigned int step_down;         /* +0x9a3 square's pixel step down (0x5_22E3) */
-};
-
-extern unsigned char video_class;
-extern unsigned int option_flash_rate;
+extern int option_flash_rate;
 extern int option_dwell_rate;
 
 #define view_width shared_game_state.view_columns
 #define view_height shared_game_state.view_rows
-#define picker_wipe_words \
-    QMAJIK_FAR_POINTER_WORDS(shared_game_state.view_wipe_image)
-#define wipe_image_low picker_wipe_words.offset
-#define wipe_image_high picker_wipe_words.segment
 #define view_row shared_game_state.view_top
 #define view_column shared_game_state.view_left
-#define display_grid \
-    ((unsigned char (far *)[QMAJIK_TERRAIN_ROW_BYTES]) \
-        shared_game_state.screen_cells)
 #define parked_glyph shared_game_state.glyph_echo.bytes[0]
 #define cursor_flash_delay option_flash_rate
 #define cursor_glyph_delay option_dwell_rate
-#define step_across \
-    (*(unsigned int far *)(&video_class + TARGET_PICKER_STEP_ACROSS_OFFSET))
-#define step_down \
-    (*(unsigned int far *)(&video_class + TARGET_PICKER_STEP_DOWN_OFFSET))
 
 
 
@@ -341,7 +292,7 @@ int pick_map_target(target_actor far *actor,
                     step_across,
                 (*column - view_column + TARGET_PICKER_VIEW_BORDER_CELLS) *
                     step_down,
-                *((long far *)&wipe_image_low),
+                shared_game_state.view_wipe_image,
                 TARGET_PICKER_COPY_IMAGE_MODE);
             draw_game_text_at(
                 TARGET_PICKER_CURSOR_COLOUR,
@@ -358,12 +309,11 @@ int pick_map_target(target_actor far *actor,
                     step_across,
                 (*column - view_column + TARGET_PICKER_VIEW_BORDER_CELLS) *
                     step_down,
-                *((long far *)&wipe_image_low),
+                shared_game_state.view_wipe_image,
                 TARGET_PICKER_COPY_IMAGE_MODE);
 
-            if ((parked_glyph =
-                    display_grid[*row][
-                        *column * QMAJIK_TERRAIN_CELL_BYTES]) != ' ') {
+            if ((parked_glyph = shared_game_state.screen_cells[*row]
+                                    .cells[*column].glyph) != ' ') {
                 moveto(
                     (*row - view_row + TARGET_PICKER_VIEW_BORDER_CELLS) *
                         step_across,
@@ -552,27 +502,27 @@ int place_current_linked_target(qmajik_actor far *actor)
     qmajik_item far *target;
 
     if (shared_game_state.hero == actor) {
-        target = actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT];
+        target = actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT];
         if (target != 0) {
             if (run_tag_items(target, QMAJIK_TAG_FASTENED_ITEM) == 0) {
-                actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] = 0;
-                if (actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] == target)
-                    actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] = 0;
+                actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = 0;
+                if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == target)
+                    actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
             } else {
                 target = 0;
             }
         }
         if (target == 0) {
-            target = actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT];
+            target = actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT];
             if (run_tag_items(target, QMAJIK_TAG_FASTENED_ITEM) != 0)
                 return 0;
-            if (actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] ==
-                actor->equipment_slots[QMAJIK_SHIELD_ARM_SLOT]) {
+            if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] ==
+                actor->equipment_slots->items[QMAJIK_SHIELD_ARM_SLOT]) {
                 if (run_tag_items(target, QMAJIK_TAG_ON_TAKE_OFF) != 0)
                     return 0;
-                actor->equipment_slots[QMAJIK_SHIELD_ARM_SLOT] = 0;
+                actor->equipment_slots->items[QMAJIK_SHIELD_ARM_SLOT] = 0;
             }
-            actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] = 0;
+            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
         }
         if (target != 0) {
             target->row = actor->row;
@@ -593,29 +543,16 @@ int place_current_linked_target(qmajik_actor far *actor)
 
 typedef qmajik_item feeding_item;
 
-/* 33-byte variant descriptor (catalog 7): for food, the word at +0x04
-   is the nutrition added to the eater's hunger record. */
-struct feeding_descriptor {
-    char descriptor_head[4];        /* +0x00 purpose not recovered */
-    int nutrition;                  /* +0x04 */
-    char descriptor_tail[27];       /* +0x06 dice, rank, pointers, flags (catalog 7) */
-};
-
 typedef qmajik_actor feeding_actor;
 
 /* Contextual name for the canonical hunger effect. */
 typedef qmajik_effect_record feeding_record;
 
-#define feeding_map ((qmajik_index_row far *)shared_game_state.grid)
 
-extern unsigned char floor_list_table;
-extern unsigned char item_definition_data;
 /* The creature lists at 0x4_0ACE. */
-#define feeding_creature_lists \
-    (*(feeding_actor far * far * far *)(&floor_list_table + 4U))
 /* Per-class kind-table pointers (the class-table region at 0x4_4C67). */
 #define feeding_class_tables \
-    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
+    item_catalog.class_tables
 
 
 /* Handler: digest a bite. The food descriptor's nutrition raises the
@@ -628,15 +565,14 @@ int feed_actor(feeding_item far *item)
 {
     feeding_actor far *actor;
     feeding_record far *hunger;
-    struct feeding_descriptor far *food;
+    qmajik_item_variant far *food;
 
-    actor = feeding_creature_lists[
-        feeding_map[item->row][item->column].creature];
+    actor = cell_actor_lists[
+        shared_game_state.grid[item->row].cells[item->column].creature];
     hunger = find_record_by_kind(actor->effects, QMAJIK_EFFECT_HUNGER);
-    food = (struct feeding_descriptor far *)
-        feeding_class_tables[item->item_class][item->kind].variants;
+    food = feeding_class_tables[item->item_class][item->kind].variants;
     food = food + item->variant;
-    hunger->magnitude += food->nutrition;
+    hunger->magnitude += food->primary_dice_count;
 
     if (shared_game_state.hero == actor)
         write_message_line(itcmd_player_less_hungry);
@@ -867,9 +803,9 @@ enum pool_allocation_rule {
 /* The arena head opens this unit's data block (image 0x4_C590,
    catalog 15): the bump pointer at +0, the bytes left at +4. */
 #define pool_next \
-    (*(char far * near *)((unsigned char near *)&item_command_data + 0))
+    item_command_data.pool.next
 #define pool_remaining \
-    (*(unsigned int near *)((unsigned char near *)&item_command_data + 4))
+    item_command_data.pool.remaining
 
 /* Hand out the bytes (rounded up to even) from the current block,
    fetching a fresh 4 KiB block from farmalloc when the remainder runs
@@ -1044,8 +980,7 @@ int position_in_bounds(int row, int column)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
 #define core_map_grid \
-    (*(qmajik_map_grid_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
@@ -1153,18 +1088,18 @@ int decay_record(qmajik_pool_record far *owner,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned int pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(qmajik_event_record far *record)
 {
     unsigned int pointer_mask;
 
     pointer_mask = 0;
-    if (record->small != 0)
+    if (record->first_argument != 0)
         pointer_mask |= CORE_POINTER_SMALL_PRESENT;
-    if (record->medium != 0)
+    if (record->second_argument != 0)
         pointer_mask |= CORE_POINTER_MEDIUM_PRESENT;
-    if (record->large != 0)
+    if (record->third_argument != 0)
         pointer_mask |= CORE_POINTER_LARGE_PRESENT;
-    if (record->extra != 0)
+    if (record->integer_argument != 0)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
@@ -1179,13 +1114,8 @@ unsigned int pointer_flag_mask(struct pointer_flags far *record)
 /* Actor-appraisal command. Recovered from MAJIK.EXE. */
 /* Uppercase-W actor appraisal action recovered from MAJIK.EXE. */
 
-#define action_wu_map ((qmajik_index_row far *)shared_game_state.grid)
 
-extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
-#define sight_actor_lists \
-    (*(qmajik_actor far * far * far *) \
-          (&floor_list_table + 4U))
 #define hero shared_game_state.hero
 
 
@@ -1209,8 +1139,9 @@ int appraise_actor(qmajik_actor far *actor)
     row = actor->row;
     column = actor->column;
     if (pick_map_target(actor, row_pointer, column_pointer) != 0) {
-        target = sight_actor_lists[
-            action_wu_map[*row_pointer][*column_pointer].creature];
+        target = cell_actor_lists[
+            shared_game_state.grid[*row_pointer]
+                .cells[*column_pointer].creature];
         if (target == 0 ||
             find_visible_actor(hero->row, hero->column,
                                target->row, target->column) == 0) {
@@ -1231,8 +1162,6 @@ int appraise_actor(qmajik_actor far *actor)
 }
 
 #undef hero
-#undef sight_actor_lists
-#undef action_wu_map
 /* ===== End inlined source: actorval.c ===== */
 
 /* ===== Begin inlined source: wandmove.c ===== */
@@ -1305,10 +1234,10 @@ search_directions:
             if (direction == QMAJIK_DIRECTION_CENTER)
                 ++direction;
             if (wandering_grid[(unsigned int)actor->row +
-                               movement_and_startup_data.direction_rows[
+                               shared_game_state.row_steps[
                                    direction]]
                     .cells[(unsigned int)actor->column +
-                           gameinit_data_prefix.direction_columns[
+                           shared_game_state.column_steps[
                                direction]]
                     .terrain == QMAJIK_TERRAIN_OCCUPIED) {
                 action->magnitude = direction;
@@ -1335,10 +1264,8 @@ enum linked_chase_rule {
     LINKED_CHASE_RIGHT_FIRST_COUNT = 51,
     LINKED_CHASE_DIRECTION_FACES = 9
 };
-#define update_linked_actor_wandering(actor, action)                    \
-    update_actor_wandering(                                             \
-        (struct wandering_actor_record far *)(actor),                   \
-        (struct wandering_action_record far *)(action))
+#define update_linked_actor_wandering(actor, action) \
+    update_actor_wandering((actor), (action))
 
 /* Handler: one chase step toward the quarry. Already adjacent: the
    record is spent and a turn credit banked. Otherwise (the record is
@@ -1436,20 +1363,12 @@ movement_finished:
 #include "qapi.h"
 /* Count the records in a far linked list. */
 
-/*
- * Partial view of a pool record (see recomp/NAMING.md): the next
- * pointer sits first, so walking the chain is a plain dereference.
- */
-typedef struct counted_record {
-    struct counted_record far *next;
-} counted_record;
-
 /* Return how many records hang on the chain. No caller survives in the
    recovered source; the walk is kept because the original binary
    carries it. */
-int count_record_chain(counted_record far *record)
+int count_record_chain(qmajik_link_node far *record)
 {
-    counted_record far *cursor;
+    qmajik_link_node far *cursor;
     int count;
 
     count = 0;
@@ -1476,23 +1395,16 @@ int count_record_chain(counted_record far *record)
 /* Effect record (recomp/NAMING.md): searched by its kind word; the
    kind-10 quantity record keeps its count in the magnitude word. */
 /* 11-byte kind entry within a class table (catalog 7). */
-extern unsigned char floor_list_table;
-extern unsigned char item_definition_data;
 /* The floor lists at 0x4_0ACA. */
-#define special_object_lists \
-    (*(qmajik_item far * far * far *)&floor_list_table)
 /* Per-class kind-table pointers (the class-table region at 0x4_4C67). */
 #define quaff_class_tables \
-    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
+    item_catalog.class_tables
 /* The fountain's kind entry: the item on the square is a fountain when
-   its class and kind resolve here. */
-#define fountain_kind_entry \
-    (*(qmajik_item_kind far *)(&item_definition_data + 16193U))
+   its class and kind resolve to the catalog's fountain definition. */
 extern int menu_list_count;
 extern char far *action_blocked_message;
-extern unsigned char far menu_display_data;
-#define menu_list_count QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
-#define action_blocked_message QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
+#define menu_list_count menu_display_data.entry_count
+#define action_blocked_message menu_display_data.action_blocked_message
 extern char far shared_message_buffer[];
 
 
@@ -1518,11 +1430,11 @@ int quaff_item(qmajik_actor far *actor)
                    actor->effects, QMAJIK_EFFECT_CONFUSION) != 0) {
         write_message_line(itcmd_quaff_confused);
     } else {
-        item = special_object_lists[
-            shared_game_state.grid[actor->row][actor->column].floor_list];
+        item = floor_item_lists[
+            shared_game_state.grid[actor->row].cells[actor->column].floor_list];
         while (item != 0) {
             if (quaff_class_tables[item->item_class] + item->kind ==
-                &fountain_kind_entry) {
+                &item_catalog.general_item_kinds[20]) {
                 write_message_line(itcmd_quaff_fountain_prompt);
                 if (read_key_code() == 'y') {
                     activate_special_object(actor);
@@ -1546,8 +1458,8 @@ int quaff_item(qmajik_actor far *actor)
                     item->row = actor->row;
                     item->column = actor->column;
                     if (record == 0 || record->magnitude == 1) {
-                        if (actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] != item &&
-                            actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] != item) {
+                        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != item &&
+                            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != item) {
                             if (random_below(100) >
                                 total_actor_effect(
                                     actor, QMAJIK_TAG_DEXTERITY,
@@ -1557,10 +1469,10 @@ int quaff_item(qmajik_actor far *actor)
                             }
                             unlink_actor_node(actor, item);
                         }
-                        if (actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] == item)
-                            actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] = 0;
-                        if (actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] == item)
-                            actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] = 0;
+                        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] == item)
+                            actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = 0;
+                        if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == item)
+                            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
                         run_tag_items(item, QMAJIK_TAG_ITEM_SHATTER);
                         release_item_chain(item);
                     } else {
@@ -1582,9 +1494,7 @@ quaff_succeeded:
 
 #undef action_blocked_message
 #undef menu_list_count
-#undef fountain_kind_entry
 #undef quaff_class_tables
-#undef special_object_lists
 #undef special_shared
 /* ===== End inlined source: quaff.c ===== */
 #undef append_text
@@ -1606,22 +1516,16 @@ quaff_succeeded:
 
 extern char far *action_blocked_message;
 extern int menu_list_count;
-extern unsigned char far menu_display_data;
 #define action_blocked_message \
-    QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
-#define menu_list_count \
-    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
-extern unsigned char master_variant_table_end;
+    menu_display_data.action_blocked_message
+#define menu_list_count menu_display_data.entry_count
 /* The master variant table lies 4257 bytes before the type-data tail
    anchor; 5841 bytes past the table sits the handler table (0x4_E121,
    catalog 8). */
 #define master_variants \
-    ((qmajik_action_definition far *) \
-        QMAJIK_MASTER_VARIANT_BASE)
+    type_catalog.action_definitions
 #define invoke_handlers \
-    ((qmajik_invoke_handler far *) \
-        (QMAJIK_MASTER_VARIANT_BASE + \
-         QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
+    ((qmajik_invoke_handler far *)type_catalog.effect_handlers)
 
 
 
@@ -1654,7 +1558,7 @@ int invoke_equipped_abilities(qmajik_actor far *actor)
         return 0;
 
     clear_screen_entries();
-    slot = actor->equipment_slots;
+    slot = actor->equipment_slots->items;
     for (index = 0; index < QMAJIK_EQUIPMENT_SLOT_COUNT; ++index) {
         item = *slot;
         while (item != 0) {
@@ -1716,11 +1620,9 @@ done:
 
 extern char far *action_blocked_message;
 extern int menu_list_count;
-extern unsigned char far menu_display_data;
 #define action_blocked_message \
-    QMAJIK_MENU_ACTION_BLOCKED_FAR(menu_display_data)
-#define menu_list_count \
-    QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
+    menu_display_data.action_blocked_message
+#define menu_list_count menu_display_data.entry_count
 
 
 /* The I command: invoke an (i)tem or an intrinsic (a)bility. A watched

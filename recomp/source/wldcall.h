@@ -9,8 +9,8 @@ qmajik_item far *allocate_item_record QMAJIK_CALL_PARAMS((void));
 qmajik_effect_record far * allocate_pool_record();
 int apply_material_reaction QMAJIK_CALL_PARAMS((qmajik_actor far *actor, qmajik_item far *source, int amount));
 int apply_poison();
-int attach_generation_record(qmajik_generation_record far * far *head,
-                             qmajik_generation_record far *record,
+int attach_generation_record(qmajik_pool_record far * far *head,
+                             qmajik_pool_record far *record,
                              unsigned int flags);
 QMAJIK_ATTACH_EFFECT_RETURN attach_item_effect(
     qmajik_item far *item, int kind, int strength, int magnitude,
@@ -53,7 +53,7 @@ int place_door(int row, int column, int level);
 int place_on_map();
 int play_alternating_tones();
 int play_tone_sweep();
-unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((struct pointer_flags far *record));
+unsigned int pointer_flag_mask QMAJIK_CALL_PARAMS((qmajik_event_record far *record));
 int populate_generated_items(int level);
 int position_in_bounds();
 int position_of_group(qmajik_item_variant far *descriptor,

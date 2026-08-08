@@ -7,29 +7,10 @@
 /* Square record-list removal and map invalidation recovered from
    MAJIK.EXE; umbrella for the historical map-cell translation unit. */
 
-/* Grid entry (8 bytes per map square, recomp/NAMING.md). */
-/* Screen/terrain grid cell: glyph plus change/seen bits. */
-static char cellrm_prefix[2] = {'b', 'd'};
-enum cell_removal_data_offset {
-    CELL_REMOVAL_GRID_POINTER_OFFSET = 254,
-    CELL_REMOVAL_RECORD_LIST_NEAR_ADDRESS = 18,
-    CELL_REMOVAL_SCREEN_GRID_POINTER_OFFSET = 305
-};
-/* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
-#define list_grid \
-    (*(qmajik_map_grid_row far * far *) \
-        ((unsigned char far *)&gameinit_data_prefix + \
-         CELL_REMOVAL_GRID_POINTER_OFFSET))
-/* The record-list table at DS:0x12 (flat 0x4_0AD2, catalog 9);
-   the constant-address cast is byte-load-bearing. */
-#define record_lists \
-    (*(qmajik_effect_record far * far * near *) \
-        CELL_REMOVAL_RECORD_LIST_NEAR_ADDRESS)
-/* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
-#define screen_grid \
-    (*(qmajik_display_grid_row far * far *) \
-        ((unsigned char far *)&gameinit_data_prefix + \
-         CELL_REMOVAL_SCREEN_GRID_POINTER_OFFSET))
+/* Declare this translation unit's list-table storage before the first user so
+   Turbo C can address its semantic fields through the owning data segment. */
+#include "cellstor.h"
+
 #define release_chain_record free_record_chain
 
 /* Unlink a record (and the bit-1-grouped records after it) from its
@@ -54,17 +35,22 @@ int remove_cell_link(int row, int column, qmajik_effect_record far *record)
             record->previous->next = cursor->next;
         if (cursor->next != 0)
             cursor->next->previous = record->previous;
-        if (record_lists[list_grid[grid_row].cells[grid_column].record_list] ==
+        if (cell_record_lists.effects[
+                shared_game_state.grid[grid_row]
+                    .cells[grid_column].record_list] ==
             record) {
-            record_lists[list_grid[grid_row].cells[grid_column].record_list] =
+            cell_record_lists.effects[
+                shared_game_state.grid[grid_row]
+                    .cells[grid_column].record_list] =
                 cursor->next;
             if (cursor->next == 0)
-                list_grid[grid_row].cells[grid_column].record_list = 0;
+                shared_game_state.grid[grid_row]
+                    .cells[grid_column].record_list = 0;
         }
         cursor->next = 0;
         record->previous = 0;
         release_chain_record(record);
-        screen_grid[grid_row].cells[grid_column].flags |=
+        shared_game_state.screen_cells[grid_row].cells[grid_column].flags |=
             QMAJIK_TERRAIN_CHANGED;
     }
     return 1;
@@ -76,11 +62,9 @@ int remove_cell_link(int row, int column, qmajik_effect_record far *record)
 
 /* Original map-cell insertion, removal, and placement translation unit. */
 
-/* Private initialized-data storage; definitions remain in this TU. */
-#include "cellstor.h"
 /* ===== Begin inlined source: celladd.c ===== */
 #include "qapi.h"
-#include "mapaddr.h"
+#include "maprdata.h"
 #include "gstate.h"
 #include "celldata.h"
 /* Square record-list and floor-list attachment recovered from MAJIK.EXE. */
@@ -89,18 +73,14 @@ int remove_cell_link(int row, int column, qmajik_effect_record far *record)
 /* Screen/terrain grid cell: glyph plus change/seen bits. */
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define grid_cells \
-    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 /* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
 #define map_marks \
-    (*(qmajik_display_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
-/* Record-list table 0x4_0AD2 and floor-list table 0x4_0ACA (catalog 9). */
-#define cell_node_groups QMAJIK_RECORD_LIST_TABLE(qmajik_link_node)
-#define cell_object_groups QMAJIK_FLOOR_LIST_TABLE(qmajik_item)
-/* Far pointers to the table-full messages, stored in map_runtime_data's data. */
-#define cell_group_error_message \
-    (*(char far * far *)(&map_runtime_data + 34U))
+    shared_game_state.screen_cells
+/* Canonical record- and floor-list tables owned by this translation unit. */
+#define cell_group_error_message map_runtime_data.cell_group_error_text
 #define cell_object_group_error_message \
-    (*(char far * far *)(&map_runtime_data + 38U))
+    map_runtime_data.cell_object_group_error_text
 
 int report_cell_group_failure(char far *message);
 int run_tag_items(void far *chain, int flags);
@@ -119,18 +99,19 @@ int add_node_chain_to_cell(int source_row, int column,
     row = source_row;
     if (grid_cells[row].cells[column].record_list == 0) {
         group = 1;
-        while (cell_node_groups[group] != 0 && group < 999)
+        while (cell_record_lists.links[group] != 0 && group < 999)
             ++group;
         if (group < 998) {
             grid_cells[row].cells[column].record_list = group;
-            cell_node_groups[group] = chain;
+            cell_record_lists.links[group] = chain;
         } else {
             report_cell_group_failure(cell_group_error_message);
         }
     } else {
-        old_head = cell_node_groups[
+        old_head = cell_record_lists.links[
             grid_cells[row].cells[column].record_list];
-        cell_node_groups[grid_cells[row].cells[column].record_list] = chain;
+        cell_record_lists.links[
+            grid_cells[row].cells[column].record_list] = chain;
         while (chain->next != 0)
             chain = chain->next;
         chain->next = old_head;
@@ -155,11 +136,11 @@ int add_object_chain_to_cell(int row, int column,
         map_marks[row].cells[column].flags |= 1;
         if (grid_cells[row].cells[column].floor_list == 0) {
             group = 1;
-            while (cell_object_groups[group] != 0 && group < 299)
+            while (floor_item_lists[group] != 0 && group < 299)
                 ++group;
             if (group < 299) {
                 grid_cells[row].cells[column].floor_list = group;
-                cell_object_groups[group] = chain;
+                floor_item_lists[group] = chain;
                 cursor = chain;
                 while (cursor != 0) {
                     cursor->row = (unsigned char)row;
@@ -178,9 +159,9 @@ int add_object_chain_to_cell(int row, int column,
                 cursor->row = (unsigned char)row;
                 cursor->column = (unsigned char)column;
             }
-            old_head = cell_object_groups[
+            old_head = floor_item_lists[
                 grid_cells[row].cells[column].floor_list];
-            cell_object_groups[grid_cells[row].cells[column].floor_list] =
+            floor_item_lists[grid_cells[row].cells[column].floor_list] =
                 chain;
             cursor->next = old_head;
             old_head->previous = cursor;
@@ -192,7 +173,7 @@ int add_object_chain_to_cell(int row, int column,
 /* ===== End inlined source: celladd.c ===== */
 /* ===== Begin inlined source: actoradd.c ===== */
 #include "qapi.h"
-#include "mapaddr.h"
+#include "maprdata.h"
 #include "gstate.h"
 #include "celldata.h"
 /* Square creature attachment and display update recovered from MAJIK.EXE. */
@@ -204,22 +185,18 @@ enum actor_add_display_rule {
 extern int far video_class;
 extern int far inner_border_colour;
 extern int far accent_border_colour;
+extern int far step_across;
+extern int far step_down;
 #define added_shared \
     shared_game_state
-/* Floor 0x4_0ACA, creature 0x4_0ACE, record 0x4_0AD2 list tables. */
-#define added_object_groups QMAJIK_FLOOR_LIST_TABLE(qmajik_item)
-#define added_actor_groups QMAJIK_CREATURE_LIST_TABLE(qmajik_actor)
-#define added_field_groups QMAJIK_RECORD_LIST_TABLE(qmajik_item)
+/* Canonical floor, creature, and field-list tables. */
 
 /* A square's pixel steps across/down (0x5_22CB / 0x5_22E3). */
-#define added_step_across \
-    (*(int far *)((unsigned char far *)&video_class + 26U))
-#define added_step_down \
-    (*(int far *)((unsigned char far *)&video_class + 50U))
+#define added_step_across step_across
+#define added_step_down step_down
 #define added_current_color accent_border_colour
 #define added_other_color inner_border_colour
-/* Far pointer to the creature-table-full message in map_runtime_data's data. */
-#define added_group_error (*(char far * far *)(&map_runtime_data + 42U))
+#define added_group_error map_runtime_data.misc_group_error_text
 
 
 static char occupied_actor_group_error[] = "pm1";
@@ -238,16 +215,16 @@ int add_actor_to_cell(int row, int column,
     qmajik_item far *field_record;
     register int group_index_or_colour;
 
-    added_shared.screen_cells[row][column].flags |= QMAJIK_TERRAIN_CHANGED;
+    added_shared.screen_cells[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
 
-    if (added_shared.grid[row][column].creature == 0) {
+    if (added_shared.grid[row].cells[column].creature == 0) {
         group_index_or_colour = 1;
-        while (added_actor_groups[group_index_or_colour] != 0 &&
+        while (cell_actor_lists[group_index_or_colour] != 0 &&
                group_index_or_colour < QMAJIK_CREATURE_LIST_TABLE_CAPACITY)
             ++group_index_or_colour;
         if (group_index_or_colour < QMAJIK_CREATURE_LIST_TABLE_CAPACITY) {
-            added_shared.grid[row][column].creature = group_index_or_colour;
-            added_actor_groups[group_index_or_colour] = actor;
+            added_shared.grid[row].cells[column].creature = group_index_or_colour;
+            cell_actor_lists[group_index_or_colour] = actor;
         } else {
             report_cell_group_failure(added_group_error);
         }
@@ -260,22 +237,22 @@ int add_actor_to_cell(int row, int column,
     run_tag_holder(actor, QMAJIK_TAG_ENTITY_ARRIVAL);
 
     if (actor->equipment_slots != 0) {
-        if (actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] != 0) {
-            actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT]->row =
+        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != 0) {
+            actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT]->row =
                 (unsigned char)row;
-            actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT]->column =
+            actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT]->column =
                 (unsigned char)column;
-            run_tag_items(actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT],
+            run_tag_items(actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT],
                           QMAJIK_TAG_ENTITY_ARRIVAL);
         }
-        if (actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] != 0) {
-            if (actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] !=
-                actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT]) {
-                actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT]->row =
+        if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != 0) {
+            if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] !=
+                actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT]) {
+                actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT]->row =
                     (unsigned char)row;
-                actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT]->column =
+                actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT]->column =
                     (unsigned char)column;
-                run_tag_items(actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT],
+                run_tag_items(actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT],
                               QMAJIK_TAG_ENTITY_ARRIVAL);
             }
         }
@@ -313,15 +290,15 @@ int add_actor_to_cell(int row, int column,
             else
                 added_shared.glyph_echo.bytes[0] = actor->glyph;
             draw_game_text(0, added_shared.glyph_echo.bytes);
-            added_shared.screen_cells[actor->row][actor->column].flags &= QMAJIK_CLEAR_BYTE_BIT_0_MASK;
-            added_shared.screen_cells[actor->row][actor->column].glyph =
+            added_shared.screen_cells[actor->row].cells[actor->column].flags &= QMAJIK_CLEAR_BYTE_BIT_0_MASK;
+            added_shared.screen_cells[actor->row].cells[actor->column].glyph =
                 actor->glyph;
         }
 
         if ((actor->modes & QMAJIK_CREATURE_FLYING) == 0 &&
             (actor->modes & QMAJIK_CREATURE_LEVITATED) == 0) {
-            cursor = added_object_groups[
-                added_shared.grid[row][column].floor_list];
+            cursor = floor_item_lists[
+                added_shared.grid[row].cells[column].floor_list];
             while (cursor != 0) {
                 if (added_shared.hero == actor)
                     any_effect_handles(cursor->effects, QMAJIK_TAG_MAP_FIELD, actor);
@@ -329,8 +306,8 @@ int add_actor_to_cell(int row, int column,
                 cursor = cursor->next;
             }
 
-            field_record = added_field_groups[
-                added_shared.grid[row][column].record_list];
+            field_record = cell_record_lists.items[
+                added_shared.grid[row].cells[column].record_list];
             if (field_record != 0) {
                 if (added_shared.hero == actor)
                     any_effect_handles(field_record, QMAJIK_TAG_MAP_FIELD, actor);
@@ -493,8 +470,7 @@ int position_in_bounds(int row, int column)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
 #define core_map_grid \
-    (*(qmajik_map_grid_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
@@ -605,18 +581,18 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned int pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(qmajik_event_record far *record)
 {
     unsigned int pointer_mask;
 
     pointer_mask = 0;
-    if (record->small != 0)
+    if (record->first_argument != 0)
         pointer_mask |= CORE_POINTER_SMALL_PRESENT;
-    if (record->medium != 0)
+    if (record->second_argument != 0)
         pointer_mask |= CORE_POINTER_MEDIUM_PRESENT;
-    if (record->large != 0)
+    if (record->third_argument != 0)
         pointer_mask |= CORE_POINTER_LARGE_PRESENT;
-    if (record->extra != 0)
+    if (record->integer_argument != 0)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
@@ -639,7 +615,7 @@ unsigned int pointer_flag_mask(struct pointer_flags far *record)
    first; solid squares (2) keep their terrain word. */
 int reset_square(int row, int column, int unused_level)
 {
-    if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
+    if (floor_item_lists[map_object_grid[row].cells[column].floor_list] != 0)
         remove_cell_object(row, column);
     if (map_object_grid[row].cells[column].terrain != QMAJIK_TERRAIN_OCCUPIED)
         map_object_grid[row].cells[column].terrain = 6;
@@ -649,7 +625,7 @@ int reset_square(int row, int column, int unused_level)
 /* Set a square's terrain word, releasing any floor chain first. */
 int set_square_kind(int row, int column, int state, int unused_level)
 {
-    if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
+    if (floor_item_lists[map_object_grid[row].cells[column].floor_list] != 0)
         remove_cell_object(row, column);
     map_object_grid[row].cells[column].terrain = state;
     return 0;
@@ -663,8 +639,8 @@ int remove_cell_object(int row, int column)
 {
     if (map_object_grid[row].cells[column].floor_list != 0) {
         release_item_chain(
-            object_slots[map_object_grid[row].cells[column].floor_list].object);
-        object_slots[map_object_grid[row].cells[column].floor_list].object = 0;
+            floor_item_lists[map_object_grid[row].cells[column].floor_list]);
+        floor_item_lists[map_object_grid[row].cells[column].floor_list] = 0;
         map_object_grid[row].cells[column].floor_list = 0;
     }
     return 0;
@@ -679,8 +655,10 @@ int remove_map_cell_link(int row, int column)
 {
     if (map_object_grid[row].cells[column].record_list != 0) {
         free_record_chain(
-            link_slots[map_object_grid[row].cells[column].record_list].object);
-        link_slots[map_object_grid[row].cells[column].record_list].object = 0;
+            cell_record_lists.effects[
+                map_object_grid[row].cells[column].record_list]);
+        cell_record_lists.effects[
+            map_object_grid[row].cells[column].record_list] = 0;
         map_object_grid[row].cells[column].record_list = 0;
     }
     return 0;
@@ -701,9 +679,8 @@ int remove_map_cell_link(int row, int column)
 /* Grid entry (8 bytes per map square, recomp/NAMING.md). */
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define list_grid \
-    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
-/* The record-list table at 0x4_0AD2 (catalog 9). */
-#define unlink_cell_lists QMAJIK_RECORD_LIST_TABLE(qmajik_effect_record)
+    shared_game_state.grid
+/* Canonical per-square record-list table. */
 
 /* Unlink a record (and the bit-1-grouped records after it) from its
    square's record list, fixing the list-table slot and freeing it
@@ -725,8 +702,11 @@ int unlink_cell_link(qmajik_effect_record far *record, int row, int column)
         record->previous->next = cursor->next;
     if (cursor->next != 0)
         cursor->next->previous = record->previous;
-    if (unlink_cell_lists[list_grid[grid_row].cells[grid_column].record_list] == record) {
-        unlink_cell_lists[list_grid[grid_row].cells[grid_column].record_list] =
+    if (cell_record_lists.effects[
+            list_grid[grid_row].cells[grid_column].record_list] ==
+        record) {
+        cell_record_lists.effects[
+            list_grid[grid_row].cells[grid_column].record_list] =
             cursor->next;
         if (cursor->next == 0)
             list_grid[grid_row].cells[grid_column].record_list = 0;
@@ -749,35 +729,15 @@ int unlink_cell_link(qmajik_effect_record far *record, int row, int column)
 
 typedef qmajik_item object_node;
 
-/* Grid entry; only the floor-list index is used. */
-struct object_cell {
-    int floor_list;                     /* +0x00 floor-list table index */
-    char rest_of_entry[6];              /* +0x02 creature, record list, terrain */
-};
-
-struct object_row {
-    struct object_cell cells[QMAJIK_MAP_COLUMNS];
-};
-
-/* Screen/terrain grid cell: glyph plus change/seen bits. */
-/* 33-byte item variant descriptor; only the flags word is used. */
-struct object_subtype {
-    char before_flags[31];              /* +0x00 dice, value, name fields */
-    unsigned int flags;                 /* +0x1f descriptor flags; 0x8000 changes
-                                           how a pile is spanned below */
-};
-
-extern unsigned char item_definition_data;
 /* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
 #define object_display \
-    (*(qmajik_display_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
+    shared_game_state.screen_cells
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define object_grid \
-    (*(struct object_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
-/* The floor-list table at 0x4_0ACA (catalog 9). */
-#define object_groups QMAJIK_FLOOR_LIST_TABLE(object_node)
+    shared_game_state.grid
+/* Canonical floor-item list table. */
 #define object_categories \
-    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
+    item_catalog.class_tables
 
 
 char object_head_error[] = "lmi1";
@@ -793,18 +753,18 @@ char object_member_error[] = "lmi2";
 int detach_object_chain(object_node far *record)
 {
     object_node far *cursor;
-    struct object_subtype far *subtype;
+    qmajik_item_variant far *subtype;
     qmajik_item_kind far *definition;
 
     object_display[record->row].cells[record->column].flags |= 1;
     run_tag_items(record, QMAJIK_TAG_DEPARTURE);
-    cursor = object_groups[
+    cursor = floor_item_lists[
         object_grid[record->row].cells[record->column].floor_list];
     if (cursor == 0)
         report_cell_group_failure(object_head_error);
 
     if (cursor == record && cursor->next == 0) {
-        object_groups[
+        floor_item_lists[
             object_grid[record->row].cells[record->column].floor_list] = 0;
         object_grid[record->row].cells[record->column].floor_list = 0;
         record->row = 0;
@@ -816,8 +776,7 @@ int detach_object_chain(object_node far *record)
             report_cell_group_failure(object_member_error);
 
         definition = object_categories[record->item_class] + record->kind;
-        subtype = (struct object_subtype far *)definition->variants +
-                  record->variant;
+        subtype = definition->variants + record->variant;
         if ((subtype->flags & QMAJIK_DESCRIPTOR_EFFECTS_STOP) != 0) {
             while (cursor->next != 0) {
                 if ((cursor->next->flags & QMAJIK_ITEM_IN_PILE) == 0)
@@ -834,10 +793,10 @@ int detach_object_chain(object_node far *record)
         if (cursor->next != 0)
             cursor->next->previous = record->previous;
 
-        if (object_groups[
+        if (floor_item_lists[
                 object_grid[record->row].cells[record->column].floor_list]
             == record) {
-            object_groups[
+            floor_item_lists[
                 object_grid[record->row].cells[record->column].floor_list] =
                 cursor->next;
             if (cursor->next == 0)
@@ -869,36 +828,33 @@ int detach_object_chain(object_node far *record)
 
 /* Screen/terrain grid cell: glyph plus change/seen bits. */
 extern int far video_class;
+extern int far step_across;
+extern int far step_down;
 /* The screen/terrain grid pointer at DGROUP+0x13b (flat 0x4_06AB). */
 #define actor_display \
-    (*(qmajik_display_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
+    shared_game_state.screen_cells
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define actor_grid \
-    (*(qmajik_map_grid_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
-/* The creature-list table at 0x4_0ACE (catalog 9). */
-#define actor_groups QMAJIK_CREATURE_LIST_TABLE(qmajik_actor)
+    shared_game_state.grid
+/* Canonical per-square creature list table. */
 
 /* Zero until the dungeon view is on screen (DGROUP+0x6c). */
 #define map_showing \
-    (*(int far *)(QMAJIK_GAME_DATA_BASE + 108U))
+    shared_game_state.map_showing
 /* The hero pointer at DGROUP+0x143 (flat 0x4_06B3). */
 #define hero \
-    (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
+    shared_game_state.hero
 /* The map corner the view shows (DGROUP+0x114/+0x116). */
-#define view_top (*(int far *)(QMAJIK_GAME_DATA_BASE + 276U))
-#define view_left (*(int far *)(QMAJIK_GAME_DATA_BASE + 278U))
+#define view_top shared_game_state.view_top
+#define view_left shared_game_state.view_left
 /* The saved square image handed to putimage (DGROUP+0x110). */
 #define wipe_image \
-    (*(long far *)(QMAJIK_GAME_DATA_BASE + 272U))
+    shared_game_state.view_wipe_image
 /* A square's pixel steps across/down (0x5_22CB / 0x5_22E3). */
-#define step_across \
-    (*(int far *)((unsigned char far *)&video_class + 26U))
-#define step_down \
-    (*(int far *)((unsigned char far *)&video_class + 50U))
 /* The one-character string glyphs are drawn through (DGROUP+0x60). */
-#define glyph_text (*(char far *)(QMAJIK_GAME_DATA_BASE + 96U))
+#define glyph_text shared_game_state.glyph_echo.bytes[0]
 #define actor_hands(actor) \
-    ((qmajik_equipped_hands far *)(actor)->equipment_slots)
+    (&(actor)->equipment_slots->hands)
 
 
 /* "lmmx": the square's creature slot does not hold this creature. */
@@ -941,10 +897,10 @@ int detach_actor_from_cell(qmajik_actor far *actor)
         }
     }
 
-    head = actor_groups[
+    head = cell_actor_lists[
         actor_grid[actor->row].cells[actor->column].creature];
     if (head == actor) {
-        actor_groups[
+        cell_actor_lists[
             actor_grid[actor->row].cells[actor->column].creature] = 0;
         actor_grid[actor->row].cells[actor->column].creature = 0;
         actor->row = 0;
@@ -1000,7 +956,7 @@ int detach_actor_from_cell(qmajik_actor far *actor)
    first; solid squares (2) keep their terrain word. */
 int reset_square(int row, int column, int unused_level)
 {
-    if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
+    if (floor_item_lists[map_object_grid[row].cells[column].floor_list] != 0)
         remove_cell_object(row, column);
     if (map_object_grid[row].cells[column].terrain != QMAJIK_TERRAIN_OCCUPIED)
         map_object_grid[row].cells[column].terrain = 6;
@@ -1010,7 +966,7 @@ int reset_square(int row, int column, int unused_level)
 /* Set a square's terrain word, releasing any floor chain first. */
 int set_square_kind(int row, int column, int state, int unused_level)
 {
-    if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
+    if (floor_item_lists[map_object_grid[row].cells[column].floor_list] != 0)
         remove_cell_object(row, column);
     map_object_grid[row].cells[column].terrain = state;
     return 0;
@@ -1024,8 +980,8 @@ int remove_cell_object(int row, int column)
 {
     if (map_object_grid[row].cells[column].floor_list != 0) {
         release_item_chain(
-            object_slots[map_object_grid[row].cells[column].floor_list].object);
-        object_slots[map_object_grid[row].cells[column].floor_list].object = 0;
+            floor_item_lists[map_object_grid[row].cells[column].floor_list]);
+        floor_item_lists[map_object_grid[row].cells[column].floor_list] = 0;
         map_object_grid[row].cells[column].floor_list = 0;
     }
     return 0;
@@ -1040,8 +996,8 @@ int remove_map_cell_link(int row, int column)
 {
     if (map_object_grid[row].cells[column].record_list != 0) {
         free_record_chain(
-            link_slots[map_object_grid[row].cells[column].record_list].object);
-        link_slots[map_object_grid[row].cells[column].record_list].object = 0;
+            cell_record_lists.effects[map_object_grid[row].cells[column].record_list]);
+        cell_record_lists.effects[map_object_grid[row].cells[column].record_list] = 0;
         map_object_grid[row].cells[column].record_list = 0;
     }
     return 0;
@@ -1052,7 +1008,6 @@ int remove_map_cell_link(int row, int column)
 
 #define map_cell updated_map_cell
 #define map_row updated_map_row
-#define object_table updated_object_table
 /* ===== Begin inlined source: cellobj.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -1062,8 +1017,7 @@ int remove_map_cell_link(int row, int column)
 #define prepare_cell_object(object)                            \
     detach_actor_from_cell((qmajik_actor far *)(object))
 
-/* The creature-list table at 0x4_0ACE (catalog 9). */
-#define object_table QMAJIK_CREATURE_LIST_TABLE(qmajik_actor)
+/* Canonical per-square creature list table. */
 
 /* Remove and free the creature standing on a square: detach it from
    the square, unlink it from the creature list, and release its
@@ -1072,9 +1026,9 @@ int remove_creature_at(int row, int column)
 {
     qmajik_actor far *object;
 
-    if (shared_game_state.grid[row][column].creature != 0) {
-        object = object_table[
-            shared_game_state.grid[row][column].creature];
+    if (shared_game_state.grid[row].cells[column].creature != 0) {
+        object = cell_actor_lists[
+            shared_game_state.grid[row].cells[column].creature];
         prepare_cell_object(object);
         unlink_headed_node(object);
         release_creature_record(object);
@@ -1082,7 +1036,6 @@ int remove_creature_at(int row, int column)
     return 0;
 }
 /* ===== End inlined source: cellobj.c ===== */
-#undef object_table
 #undef map_row
 #undef map_cell
 
@@ -1100,7 +1053,7 @@ int remove_creature_at(int row, int column)
    first; solid squares (2) keep their terrain word. */
 int reset_square(int row, int column, int unused_level)
 {
-    if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
+    if (floor_item_lists[map_object_grid[row].cells[column].floor_list] != 0)
         remove_cell_object(row, column);
     if (map_object_grid[row].cells[column].terrain != QMAJIK_TERRAIN_OCCUPIED)
         map_object_grid[row].cells[column].terrain = 6;
@@ -1110,7 +1063,7 @@ int reset_square(int row, int column, int unused_level)
 /* Set a square's terrain word, releasing any floor chain first. */
 int set_square_kind(int row, int column, int state, int unused_level)
 {
-    if (object_slots[map_object_grid[row].cells[column].floor_list].object != 0)
+    if (floor_item_lists[map_object_grid[row].cells[column].floor_list] != 0)
         remove_cell_object(row, column);
     map_object_grid[row].cells[column].terrain = state;
     return 0;
@@ -1124,8 +1077,8 @@ int remove_cell_object(int row, int column)
 {
     if (map_object_grid[row].cells[column].floor_list != 0) {
         release_item_chain(
-            object_slots[map_object_grid[row].cells[column].floor_list].object);
-        object_slots[map_object_grid[row].cells[column].floor_list].object = 0;
+            floor_item_lists[map_object_grid[row].cells[column].floor_list]);
+        floor_item_lists[map_object_grid[row].cells[column].floor_list] = 0;
         map_object_grid[row].cells[column].floor_list = 0;
     }
     return 0;
@@ -1140,8 +1093,8 @@ int remove_map_cell_link(int row, int column)
 {
     if (map_object_grid[row].cells[column].record_list != 0) {
         free_record_chain(
-            link_slots[map_object_grid[row].cells[column].record_list].object);
-        link_slots[map_object_grid[row].cells[column].record_list].object = 0;
+            cell_record_lists.effects[map_object_grid[row].cells[column].record_list]);
+        cell_record_lists.effects[map_object_grid[row].cells[column].record_list] = 0;
         map_object_grid[row].cells[column].record_list = 0;
     }
     return 0;
@@ -1155,20 +1108,10 @@ int remove_map_cell_link(int row, int column)
 #include "gstate.h"
 /* Directional adjacent-terrain test recovered from MAJIK.EXE. */
 
-/* Grid entry; only the terrain word is used. */
-struct adjacent_cell {
-    char before_terrain[6];             /* +0x00 floor, creature, record indices */
-    int terrain;                        /* +0x06 the position's kind word */
-};
-
-struct adjacent_row {
-    struct adjacent_cell cells[QMAJIK_MAP_COLUMNS];
-};
-
 /* The per-direction step tables use numpad directions; 5 means none. */
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define adjacent_grid \
-    (*(struct adjacent_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Answer whether any square of the three-wide band two steps toward
    `direction` has terrain equal to `kind` or to 8 (wall/carved).
@@ -1180,8 +1123,8 @@ int matching_cell_near_step(register int row, register int column,
     int row_offset;
     int column_offset;
 
-    row_offset = movement_and_startup_data.direction_rows[direction] * 2;
-    column_offset = gameinit_data_prefix.direction_columns[direction] * 2;
+    row_offset = shared_game_state.row_steps[direction] * 2;
+    column_offset = shared_game_state.column_steps[direction] * 2;
 
     if (((direction == QMAJIK_DIRECTION_NORTHEAST ||
           direction == QMAJIK_DIRECTION_NORTHWEST ||
@@ -1228,9 +1171,6 @@ int matching_cell_near_step(register int row, register int column,
 /* The three per-square list tables (catalog 9): record lists at
    0x4_0AD2 (1000 slots), floor lists at 0x4_0ACA (300 slots),
    creature lists at 0x4_0ACE (65 slots). */
-#define square_record_lists QMAJIK_RECORD_LIST_TABLE(void)
-#define square_floor_lists QMAJIK_FLOOR_LIST_TABLE(void)
-#define square_creature_lists QMAJIK_CREATURE_LIST_TABLE(void)
 
 /* Null every slot of the record-, floor- and creature-list tables. */
 int clear_square_list_tables(void)
@@ -1238,13 +1178,13 @@ int clear_square_list_tables(void)
     int index;
 
     for (index = 0; index < QMAJIK_RECORD_LIST_TABLE_CAPACITY; ++index) {
-        square_record_lists[index] = 0;
+        cell_record_lists.links[index] = 0;
     }
     for (index = 0; index < QMAJIK_FLOOR_LIST_TABLE_CAPACITY; ++index) {
-        square_floor_lists[index] = 0;
+        floor_item_lists[index] = 0;
     }
     for (index = 0; index < QMAJIK_CREATURE_LIST_TABLE_CAPACITY; ++index) {
-        square_creature_lists[index] = 0;
+        cell_actor_lists[index] = 0;
     }
     return 0;
 }
@@ -1282,17 +1222,17 @@ int cell_accepts_object(int row, int column)
         goto blocked;
     if (column > QMAJIK_LAST_MAP_COLUMN)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_WALLED)
+    if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALLED)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_WALL)
+    if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
         goto blocked;
-    if (shared_game_state.grid[row][column].creature != 0)
+    if (shared_game_state.grid[row].cells[column].creature != 0)
         goto blocked;
-    if (shared_game_state.grid[row][column].floor_list == 0)
+    if (shared_game_state.grid[row].cells[column].floor_list == 0)
         goto accepted;
 
-    cursor = object_table[
-        shared_game_state.grid[row][column].floor_list];
+    cursor = floor_item_lists[
+        shared_game_state.grid[row].cells[column].floor_list];
     goto test_object;
 
 scan_object:
@@ -1335,17 +1275,17 @@ int cell_transmits_sight(int row, int column)
         goto blocked;
     if (column > QMAJIK_LAST_MAP_COLUMN)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain ==
+    if (shared_game_state.grid[row].cells[column].terrain ==
             QMAJIK_TERRAIN_WALLED)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain ==
+    if (shared_game_state.grid[row].cells[column].terrain ==
             QMAJIK_TERRAIN_WALL)
         goto blocked;
-    if (shared_game_state.grid[row][column].floor_list == 0)
+    if (shared_game_state.grid[row].cells[column].floor_list == 0)
         goto check_floor;
 
-    cursor = object_table[
-        shared_game_state.grid[row][column].floor_list];
+    cursor = floor_item_lists[
+        shared_game_state.grid[row].cells[column].floor_list];
     goto test_object;
 
 scan_object:
@@ -1358,10 +1298,10 @@ test_object:
         goto scan_object;
 
 check_floor:
-    if (shared_game_state.grid[row][column].record_list == 0)
+    if (shared_game_state.grid[row].cells[column].record_list == 0)
         goto accepted;
-    floor_object = floor_object_table[
-        shared_game_state.grid[row][column].record_list];
+    floor_object = cell_record_lists.items[
+        shared_game_state.grid[row].cells[column].record_list];
     if (floor_object == 0)
         goto accepted;
     if (find_record_by_kind(floor_object, QMAJIK_EFFECT_BLOCKS_CELL) == 0)
@@ -1383,7 +1323,7 @@ accepted:
    creature holds it; otherwise roll random in-bounds squares until
    one is open floor (terrain 2), free of creatures, and free of
    kind-0x45c floor items, and stand it there. */
-int place_cell_payload(int row, int column, void far *payload)
+int place_cell_payload(int row, int column, qmajik_actor far *payload)
 {
     int occupied;
     qmajik_item far *cursor;
@@ -1391,7 +1331,7 @@ int place_cell_payload(int row, int column, void far *payload)
     register int selected_column;
 
     if (row != 0 && column != 0 &&
-        shared_game_state.grid[row][column].creature == 0) {
+        shared_game_state.grid[row].cells[column].creature == 0) {
         add_cell_payload(row, column, payload);
     } else {
         do {
@@ -1401,11 +1341,14 @@ int place_cell_payload(int row, int column, void far *payload)
                     selected_column = random_below(QMAJIK_INTERIOR_COLUMN_CHOICES);
                 } while (position_in_bounds(selected_row, selected_column) == 0);
                 occupied = 0;
-            } while (shared_game_state.grid[selected_row][selected_column].terrain != QMAJIK_TERRAIN_OCCUPIED ||
-                     shared_game_state.grid[selected_row][selected_column].creature != 0);
+            } while (shared_game_state.grid[selected_row]
+            } while (shared_game_state.grid[selected_row].cells[selected_column].terrain != QMAJIK_TERRAIN_OCCUPIED ||
+                         QMAJIK_TERRAIN_OCCUPIED ||
+                     shared_game_state.grid[selected_row]
+                     shared_game_state.grid[selected_row].cells[selected_column].creature != 0);
 
-            if ((cursor = object_table[
-                     shared_game_state.grid[selected_row][selected_column]
+            if ((cursor = floor_item_lists[
+                     shared_game_state.grid[selected_row].cells[selected_column]
                          .floor_list]) != 0) {
                 while (cursor != 0) {
                     if (find_record_by_kind(cursor->effects, QMAJIK_EFFECT_BLOCKS_CELL) != 0)
@@ -1449,17 +1392,17 @@ int cell_accepts_object(int row, int column)
         goto blocked;
     if (column > QMAJIK_LAST_MAP_COLUMN)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_WALLED)
+    if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALLED)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_WALL)
+    if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
         goto blocked;
-    if (shared_game_state.grid[row][column].creature != 0)
+    if (shared_game_state.grid[row].cells[column].creature != 0)
         goto blocked;
-    if (shared_game_state.grid[row][column].floor_list == 0)
+    if (shared_game_state.grid[row].cells[column].floor_list == 0)
         goto accepted;
 
-    cursor = object_table[
-        shared_game_state.grid[row][column].floor_list];
+    cursor = floor_item_lists[
+        shared_game_state.grid[row].cells[column].floor_list];
     goto test_object;
 
 scan_object:
@@ -1502,17 +1445,17 @@ int cell_transmits_sight(int row, int column)
         goto blocked;
     if (column > QMAJIK_LAST_MAP_COLUMN)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain ==
+    if (shared_game_state.grid[row].cells[column].terrain ==
             QMAJIK_TERRAIN_WALLED)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain ==
+    if (shared_game_state.grid[row].cells[column].terrain ==
             QMAJIK_TERRAIN_WALL)
         goto blocked;
-    if (shared_game_state.grid[row][column].floor_list == 0)
+    if (shared_game_state.grid[row].cells[column].floor_list == 0)
         goto check_floor;
 
-    cursor = object_table[
-        shared_game_state.grid[row][column].floor_list];
+    cursor = floor_item_lists[
+        shared_game_state.grid[row].cells[column].floor_list];
     goto test_object;
 
 scan_object:
@@ -1525,10 +1468,10 @@ test_object:
         goto scan_object;
 
 check_floor:
-    if (shared_game_state.grid[row][column].record_list == 0)
+    if (shared_game_state.grid[row].cells[column].record_list == 0)
         goto accepted;
-    floor_object = floor_object_table[
-        shared_game_state.grid[row][column].record_list];
+    floor_object = cell_record_lists.items[
+        shared_game_state.grid[row].cells[column].record_list];
     if (floor_object == 0)
         goto accepted;
     if (find_record_by_kind(floor_object, QMAJIK_EFFECT_BLOCKS_CELL) == 0)
@@ -1550,7 +1493,7 @@ accepted:
    creature holds it; otherwise roll random in-bounds squares until
    one is open floor (terrain 2), free of creatures, and free of
    kind-0x45c floor items, and stand it there. */
-int place_cell_payload(int row, int column, void far *payload)
+int place_cell_payload(int row, int column, qmajik_actor far *payload)
 {
     int occupied;
     qmajik_item far *cursor;
@@ -1558,7 +1501,7 @@ int place_cell_payload(int row, int column, void far *payload)
     register int selected_column;
 
     if (row != 0 && column != 0 &&
-        shared_game_state.grid[row][column].creature == 0) {
+        shared_game_state.grid[row].cells[column].creature == 0) {
         add_cell_payload(row, column, payload);
     } else {
         do {
@@ -1568,11 +1511,14 @@ int place_cell_payload(int row, int column, void far *payload)
                     selected_column = random_below(QMAJIK_INTERIOR_COLUMN_CHOICES);
                 } while (position_in_bounds(selected_row, selected_column) == 0);
                 occupied = 0;
-            } while (shared_game_state.grid[selected_row][selected_column].terrain != QMAJIK_TERRAIN_OCCUPIED ||
-                     shared_game_state.grid[selected_row][selected_column].creature != 0);
+            } while (shared_game_state.grid[selected_row]
+            } while (shared_game_state.grid[selected_row].cells[selected_column].terrain != QMAJIK_TERRAIN_OCCUPIED ||
+                         QMAJIK_TERRAIN_OCCUPIED ||
+                     shared_game_state.grid[selected_row]
+                     shared_game_state.grid[selected_row].cells[selected_column].creature != 0);
 
-            if ((cursor = object_table[
-                     shared_game_state.grid[selected_row][selected_column]
+            if ((cursor = floor_item_lists[
+                     shared_game_state.grid[selected_row].cells[selected_column]
                          .floor_list]) != 0) {
                 while (cursor != 0) {
                     if (find_record_by_kind(cursor->effects, QMAJIK_EFFECT_BLOCKS_CELL) != 0)
@@ -1603,11 +1549,9 @@ int place_cell_payload(int row, int column, void far *payload)
 #include "celldata.h"
 /* Map-object placement and random-position search recovered from MAJIK.EXE. */
 
-#define add_object_to_cell(row, column, object)                 \
-    add_object_chain_to_cell(                                   \
-        (row), (column), (struct cell_node far *)(object))
-/* The floor-list table at 0x4_0ACA (catalog 9). */
-#define place_object_table QMAJIK_FLOOR_LIST_TABLE(qmajik_item)
+#define add_object_to_cell(row, column, object) \
+    add_object_chain_to_cell((row), (column), (object))
+/* Canonical floor-item list table. */
 
 /* Put an item down at the given square, or — when none is named —
    at a random in-bounds open-floor square (terrain 2) free of
@@ -1635,14 +1579,13 @@ int place_on_map(int row, int column,
                         occupied = 0;
                     } while (position_in_bounds(selected_row,
                                                 selected_column) == 0);
-                } while (shared_game_state
-                             .grid[selected_row][selected_column]
-                             .terrain != QMAJIK_TERRAIN_OCCUPIED);
+                } while (shared_game_state.grid[selected_row]
+                             .cells[selected_column].terrain !=
+                         QMAJIK_TERRAIN_OCCUPIED);
 
-                if ((cursor = place_object_table[
-                         shared_game_state
-                             .grid[selected_row][selected_column]
-                             .floor_list]) != 0) {
+                if ((cursor = floor_item_lists[
+                         shared_game_state.grid[selected_row]
+                             .cells[selected_column].floor_list]) != 0) {
                     while (cursor != 0) {
                         if (find_record_by_kind(cursor->effects, QMAJIK_EFFECT_BLOCKS_CELL) != 0)
                             occupied = 1;
@@ -1696,17 +1639,17 @@ int cell_accepts_object(int row, int column)
         goto blocked;
     if (column > QMAJIK_LAST_MAP_COLUMN)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_WALLED)
+    if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALLED)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain == QMAJIK_TERRAIN_WALL)
+    if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
         goto blocked;
-    if (shared_game_state.grid[row][column].creature != 0)
+    if (shared_game_state.grid[row].cells[column].creature != 0)
         goto blocked;
-    if (shared_game_state.grid[row][column].floor_list == 0)
+    if (shared_game_state.grid[row].cells[column].floor_list == 0)
         goto accepted;
 
-    cursor = object_table[
-        shared_game_state.grid[row][column].floor_list];
+    cursor = floor_item_lists[
+        shared_game_state.grid[row].cells[column].floor_list];
     goto test_object;
 
 scan_object:
@@ -1749,17 +1692,17 @@ int cell_transmits_sight(int row, int column)
         goto blocked;
     if (column > QMAJIK_LAST_MAP_COLUMN)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain ==
+    if (shared_game_state.grid[row].cells[column].terrain ==
             QMAJIK_TERRAIN_WALLED)
         goto blocked;
-    if (shared_game_state.grid[row][column].terrain ==
+    if (shared_game_state.grid[row].cells[column].terrain ==
             QMAJIK_TERRAIN_WALL)
         goto blocked;
-    if (shared_game_state.grid[row][column].floor_list == 0)
+    if (shared_game_state.grid[row].cells[column].floor_list == 0)
         goto check_floor;
 
-    cursor = object_table[
-        shared_game_state.grid[row][column].floor_list];
+    cursor = floor_item_lists[
+        shared_game_state.grid[row].cells[column].floor_list];
     goto test_object;
 
 scan_object:
@@ -1772,10 +1715,10 @@ test_object:
         goto scan_object;
 
 check_floor:
-    if (shared_game_state.grid[row][column].record_list == 0)
+    if (shared_game_state.grid[row].cells[column].record_list == 0)
         goto accepted;
-    floor_object = floor_object_table[
-        shared_game_state.grid[row][column].record_list];
+    floor_object = cell_record_lists.items[
+        shared_game_state.grid[row].cells[column].record_list];
     if (floor_object == 0)
         goto accepted;
     if (find_record_by_kind(floor_object, QMAJIK_EFFECT_BLOCKS_CELL) == 0)
@@ -1797,7 +1740,7 @@ accepted:
    creature holds it; otherwise roll random in-bounds squares until
    one is open floor (terrain 2), free of creatures, and free of
    kind-0x45c floor items, and stand it there. */
-int place_cell_payload(int row, int column, void far *payload)
+int place_cell_payload(int row, int column, qmajik_actor far *payload)
 {
     int occupied;
     qmajik_item far *cursor;
@@ -1805,7 +1748,7 @@ int place_cell_payload(int row, int column, void far *payload)
     register int selected_column;
 
     if (row != 0 && column != 0 &&
-        shared_game_state.grid[row][column].creature == 0) {
+        shared_game_state.grid[row].cells[column].creature == 0) {
         add_cell_payload(row, column, payload);
     } else {
         do {
@@ -1815,11 +1758,14 @@ int place_cell_payload(int row, int column, void far *payload)
                     selected_column = random_below(QMAJIK_INTERIOR_COLUMN_CHOICES);
                 } while (position_in_bounds(selected_row, selected_column) == 0);
                 occupied = 0;
-            } while (shared_game_state.grid[selected_row][selected_column].terrain != QMAJIK_TERRAIN_OCCUPIED ||
-                     shared_game_state.grid[selected_row][selected_column].creature != 0);
+            } while (shared_game_state.grid[selected_row]
+                         .cells[selected_column].terrain !=
+                         QMAJIK_TERRAIN_OCCUPIED ||
+                     shared_game_state.grid[selected_row]
+                         .cells[selected_column].creature != 0);
 
-            if ((cursor = object_table[
-                     shared_game_state.grid[selected_row][selected_column]
+            if ((cursor = floor_item_lists[
+                     shared_game_state.grid[selected_row].cells[selected_column]
                          .floor_list]) != 0) {
                 while (cursor != 0) {
                     if (find_record_by_kind(cursor->effects, QMAJIK_EFFECT_BLOCKS_CELL) != 0)

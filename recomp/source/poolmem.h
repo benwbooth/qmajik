@@ -7,7 +7,8 @@ extern char far *melee_health_messages[];
 
 extern int freed_record_count;
 extern int common_allocated_count;
-extern void far *saved_bundles[QMAJIK_SAVED_BUNDLE_CAPACITY];
+extern qmajik_equipment_slots far *saved_bundles[
+    QMAJIK_SAVED_BUNDLE_CAPACITY];
 extern int released_item_count;
 extern int item_record_allocated_count;
 extern int released_creature_count;

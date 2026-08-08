@@ -3,7 +3,8 @@
 
 /* Canonical runtime block for map-generation state and relocated messages. */
 typedef struct map_runtime_data_layout {
-    unsigned char map_generation_state[22];
+    int corridor_sweep_directions[10];
+    int last_message_length;
     char far *wall_collision_text;
     char far *closed_door_text;
     char far *triggered_trap_text;
@@ -13,7 +14,9 @@ typedef struct map_runtime_data_layout {
 } map_runtime_data_layout;
 
 typedef struct map_message_data_layout {
-    unsigned char reserved_prefix[10];
+    int reserved_before_floor_scatter[2];
+    int floor_scatter_enabled;
+    int reserved_after_floor_scatter[2];
 } map_message_data_layout;
 
 extern map_runtime_data_layout map_runtime_data;

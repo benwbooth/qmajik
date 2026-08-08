@@ -81,11 +81,10 @@ char deity_message_suffix[] = " is praying to ";
 
 /* The event-queue head at DGROUP+0x131 (flat 0x4_06A1). */
 #define event_queue \
-    (*(qmajik_event_record far **)(QMAJIK_GAME_DATA_BASE + \
-                                   QMAJIK_EVENT_QUEUE_HEAD_OFFSET))
+    shared_game_state.event_queue
 /* The dungeon level at DGROUP+0x120 (flat 0x4_0690). */
 #define spawn_dungeon_level \
-    (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_DUNGEON_LEVEL_OFFSET))
+    shared_game_state.dungeon_level
 
 /* Make sure the level's periodic kind-0x9b event is on the event
    queue, creating it with a period of 700 minus three per level when
@@ -129,39 +128,9 @@ int ensure_level_events(void)
  * remains the authority for types, expression ordering, and control
  * flow.
  *
- * The hero is handled through raw offsets here: +0x14 stats block
- * (stats +0x0e maximum hits, +0x10 current hits, +0x12 morale),
- * +0x24 stored moves, +0x26 variant/character class, +0x28 level,
- * +0x2b/+0x2c row/column, +0x2d state flags, +0x2f worshipped deity,
- * +0x30 modes (0x80 = cannot see).
+ * The hero is handled through the canonical qmajik_actor fields: statistics,
+ * stored moves, class, level, position, state, deity, and movement modes.
  */
-
-/* One deity: its name and its favor (the timer the tick decays). */
-struct timed_event {
-    char far *message;
-    int timer;
-};
-
-enum deity_tick_actor_offset {
-    DEITY_RECORD_PREVIOUS_OFFSET = 4,
-    DEITY_ACTOR_EFFECTS_OFFSET = 8,
-    DEITY_ACTOR_QUARRY_OFFSET = 16,
-    DEITY_ACTOR_STATS_OFFSET = 20,
-    DEITY_ACTOR_STORED_MOVES_OFFSET = 36,
-    DEITY_ACTOR_VARIANT_OFFSET = 38,
-    DEITY_ACTOR_LEVEL_OFFSET = 40,
-    DEITY_ACTOR_ROW_OFFSET = 43,
-    DEITY_ACTOR_COLUMN_OFFSET = 44,
-    DEITY_ACTOR_STATE_FLAGS_OFFSET = 45,
-    DEITY_ACTOR_DEITY_OFFSET = 47,
-    DEITY_ACTOR_MODES_OFFSET = 48
-};
-
-enum deity_tick_stat_offset {
-    DEITY_STAT_MAXIMUM_HITS_OFFSET = 14,
-    DEITY_STAT_CURRENT_HITS_OFFSET = 16,
-    DEITY_STAT_MORALE_OFFSET = 18
-};
 
 enum deity_tick_rule {
     DEITY_COUNT = 9,
@@ -214,20 +183,19 @@ enum deity_tick_priest_class {
 
 
 /* The hero pointer at DGROUP+0x143 (flat 0x4_06B3). */
-#define hero (*(char far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
+#define hero shared_game_state.hero
 extern char far *map_actor_heads;
 /* The screen/terrain grid at DGROUP+0x13b: two bytes a cell, the
    second carrying the seen (2) and changed (1) bits. */
-#define screen_cells (*(char far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
+#define screen_cells shared_game_state.screen_cells
 /* Head of the creature list at DGROUP+0x13f (flat 0x4_06AF). */
-#define creatures (*(char far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_CREATURE_LIST_OFFSET))
+#define creatures shared_game_state.creature_list
 /* The game clock (turn counter) at DGROUP+0x11e (flat 0x4_068E). */
-#define game_clock (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GAME_CLOCK_OFFSET))
+#define game_clock shared_game_state.game_clock
 /* spawn.c supplies this alias in the historical aggregate. */
 
 extern char far shared_message_buffer[];
 
-#define timed_events ((struct timed_event near *)shared_deity_events)
 #define event_damage_names shared_deity_moods
 #define active_timed_event shared_deity_selection
 
@@ -240,40 +208,40 @@ int deity_favor_tick(void)
     int far *y_address;
     int x;
     int y;
-    char far *record;
-    char far *new_actor;
-    char far *cursor;
+    qmajik_effect_record far *record;
+    qmajik_actor far *new_actor;
+    qmajik_actor far *cursor;
     register int index;
     register int player_event;
 
     player_event = 0;
     for (index = 0; index < DEITY_COUNT; ++index) {
         if (index != active_timed_event) {
-            --timed_events[index].timer;
-            timed_events[index].timer = timed_events[index].timer < 0
-                ? 0 : timed_events[index].timer;
+            --shared_deity_events[index].favor;
+            shared_deity_events[index].favor = shared_deity_events[index].favor < 0
+                ? 0 : shared_deity_events[index].favor;
         }
     }
 
-    index = timed_events[active_timed_event].timer;
-    if (QMAJIK_BYTE_AT(hero, DEITY_ACTOR_DEITY_OFFSET) == active_timed_event)
+    index = shared_deity_events[active_timed_event].favor;
+    if (hero->temperament == active_timed_event)
         player_event = 1;
 
     /* Priestly character classes hear whose god rules and its mood. */
     if (random_below(DEITY_OMEN_ROLL_FACES) < DEITY_OMEN_ROLL_UNDER &&
-        (QMAJIK_BYTE_AT(hero, DEITY_ACTOR_VARIANT_OFFSET) == DEITY_PRIEST_CLASS_6 ||
-         QMAJIK_BYTE_AT(hero, DEITY_ACTOR_VARIANT_OFFSET) == DEITY_PRIEST_CLASS_12 ||
-         QMAJIK_BYTE_AT(hero, DEITY_ACTOR_VARIANT_OFFSET) == DEITY_PRIEST_CLASS_14 ||
-         QMAJIK_BYTE_AT(hero, DEITY_ACTOR_VARIANT_OFFSET) == DEITY_PRIEST_CLASS_15 ||
-         QMAJIK_BYTE_AT(hero, DEITY_ACTOR_VARIANT_OFFSET) == DEITY_PRIEST_CLASS_20 ||
-         QMAJIK_BYTE_AT(hero, DEITY_ACTOR_VARIANT_OFFSET) == DEITY_PRIEST_CLASS_22 ||
-         QMAJIK_BYTE_AT(hero, DEITY_ACTOR_VARIANT_OFFSET) == DEITY_PRIEST_CLASS_23)) {
+        (hero->variant == DEITY_PRIEST_CLASS_6 ||
+         hero->variant == DEITY_PRIEST_CLASS_12 ||
+         hero->variant == DEITY_PRIEST_CLASS_14 ||
+         hero->variant == DEITY_PRIEST_CLASS_15 ||
+         hero->variant == DEITY_PRIEST_CLASS_20 ||
+         hero->variant == DEITY_PRIEST_CLASS_22 ||
+         hero->variant == DEITY_PRIEST_CLASS_23)) {
         if (player_event)
             write_message_line(event_first_warning);
         else
             write_message_line(event_first_detail);
         strcpy(shared_message_buffer,
-               timed_events[active_timed_event].message);
+               shared_deity_events[active_timed_event].name);
         strcat(shared_message_buffer, event_actor_message);
         strcat(shared_message_buffer, event_damage_names[index / DEITY_MOOD_FAVOR_BAND]);
         write_message_line(shared_message_buffer);
@@ -288,20 +256,17 @@ int deity_favor_tick(void)
             play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
             write_message_line(event_happens_message);
             write_message_line(event_second_warning);
-            while ((QMAJIK_BYTE_AT(hero, DEITY_ACTOR_DEITY_OFFSET) =
+            while ((hero->temperament =
                     (unsigned char)(random_below(DEITY_COUNT) - 1)) ==
                 active_timed_event)
                 ;
-            QMAJIK_WORD_AT(QMAJIK_FAR_AT(hero, DEITY_ACTOR_STATS_OFFSET), DEITY_STAT_MAXIMUM_HITS_OFFSET) -=
-                QMAJIK_WORD_AT(QMAJIK_FAR_AT(hero, DEITY_ACTOR_STATS_OFFSET),
-                        DEITY_STAT_MAXIMUM_HITS_OFFSET) /
+            hero->stats->maximum_hit_points -=
+                hero->stats->maximum_hit_points /
                     DEITY_DISOWN_HIT_POINT_DIVISOR;
-            if (QMAJIK_WORD_AT(QMAJIK_FAR_AT(hero, DEITY_ACTOR_STATS_OFFSET), DEITY_STAT_CURRENT_HITS_OFFSET) >
-                QMAJIK_WORD_AT(QMAJIK_FAR_AT(hero, DEITY_ACTOR_STATS_OFFSET), DEITY_STAT_MAXIMUM_HITS_OFFSET))
-                QMAJIK_WORD_AT(QMAJIK_FAR_AT(hero, DEITY_ACTOR_STATS_OFFSET), DEITY_STAT_CURRENT_HITS_OFFSET) =
-                    QMAJIK_WORD_AT(QMAJIK_FAR_AT(hero, DEITY_ACTOR_STATS_OFFSET), DEITY_STAT_MAXIMUM_HITS_OFFSET);
+            if (hero->stats->hit_points > hero->stats->maximum_hit_points)
+                hero->stats->hit_points = hero->stats->maximum_hit_points;
             refresh_creature_panel(hero);
-            timed_events[active_timed_event].timer = DEITY_FAVOR_AFTER_EVENT;
+            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
         }
         if (index > DEITY_REASSURANCE_FAVOR_OVER) {
             play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
@@ -312,27 +277,25 @@ int deity_favor_tick(void)
            the kind-0x30 effect stripped from the hero's chain. */
         if (index > DEITY_CURE_FAVOR_OVER &&
             random_below(DEITY_OMEN_ROLL_FACES) < DEITY_OMEN_ROLL_UNDER) {
-            if (QMAJIK_BYTE_AT(hero, DEITY_ACTOR_MODES_OFFSET) & QMAJIK_CREATURE_CANNOT_SEE) {
+            if (hero->modes & QMAJIK_CREATURE_CANNOT_SEE) {
                 write_message_line(event_fourth_warning);
-                QMAJIK_BYTE_AT(hero, DEITY_ACTOR_MODES_OFFSET) &= QMAJIK_CLEAR_BYTE_BIT_7_MASK;
+                hero->modes &= QMAJIK_CLEAR_BYTE_BIT_7_MASK;
             }
             if ((record = find_record_by_kind(
-                    *(long far *)((char far *)hero + DEITY_ACTOR_EFFECTS_OFFSET),
+                    ((qmajik_actor far *)hero)->effects,
                     DEITY_BLINDNESS_EFFECT)) != 0)
                 detach_and_free_effect(hero, record);
-            timed_events[active_timed_event].timer = DEITY_FAVOR_AFTER_EVENT;
+            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
         }
         /* Favor over seventy: a variant-0x4c blessing lands on the
            hero's square (0x8000 marks a master-variant reference). */
         if (index > DEITY_BLESSING_FAVOR_OVER &&
             random_below(DEITY_OMEN_ROLL_FACES) < DEITY_OMEN_ROLL_UNDER) {
             record = make_record(
-                DEITY_BLESSING_KIND, 0, QMAJIK_BYTE_AT(hero, DEITY_ACTOR_LEVEL_OFFSET), 0, 0);
-            *((unsigned char far *)screen_cells +
-              (unsigned int)QMAJIK_BYTE_AT(hero, DEITY_ACTOR_ROW_OFFSET) * QMAJIK_TERRAIN_ROW_BYTES +
-              (unsigned int)QMAJIK_BYTE_AT(hero, DEITY_ACTOR_COLUMN_OFFSET) * QMAJIK_TERRAIN_CELL_BYTES + QMAJIK_TERRAIN_CHANGED) |= QMAJIK_TERRAIN_SEEN;
-            execute_cell_position_callbacks(QMAJIK_BYTE_AT(hero, DEITY_ACTOR_ROW_OFFSET),
-                                            QMAJIK_BYTE_AT(hero, DEITY_ACTOR_COLUMN_OFFSET),
+                DEITY_BLESSING_KIND, 0, hero->level, 0, 0);
+            screen_cells[hero->row].cells[hero->column].flags |=
+                QMAJIK_TERRAIN_SEEN;
+            execute_cell_position_callbacks(hero->row, hero->column,
                                             record);
             free_record_chain(record);
         }
@@ -342,27 +305,23 @@ int deity_favor_tick(void)
             play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
             write_message_line(event_happens_message);
             write_message_line(event_fifth_warning);
-            QMAJIK_WORD_AT(QMAJIK_FAR_AT(hero, DEITY_ACTOR_STATS_OFFSET),
-                    DEITY_STAT_MAXIMUM_HITS_OFFSET) += DEITY_REWARD_STAT_GAIN;
-            QMAJIK_BYTE_AT(QMAJIK_FAR_AT(hero, DEITY_ACTOR_STATS_OFFSET),
-                    DEITY_STAT_MORALE_OFFSET) += DEITY_REWARD_STAT_GAIN;
-            QMAJIK_WORD_AT(QMAJIK_FAR_AT(hero, DEITY_ACTOR_STATS_OFFSET), DEITY_STAT_CURRENT_HITS_OFFSET) =
-                QMAJIK_WORD_AT(QMAJIK_FAR_AT(hero, DEITY_ACTOR_STATS_OFFSET), DEITY_STAT_MAXIMUM_HITS_OFFSET);
+            hero->stats->maximum_hit_points += DEITY_REWARD_STAT_GAIN;
+            hero->stats->maximum_mana += DEITY_REWARD_STAT_GAIN;
+            hero->stats->hit_points = hero->stats->maximum_hit_points;
             refresh_creature_panel(hero);
-            timed_events[active_timed_event].timer = DEITY_FAVOR_AFTER_EVENT;
+            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
         }
         /* Favor over ninety-five: treasure scaled to the hero's level. */
         if (index > DEITY_TREASURE_FAVOR_OVER) {
             if (random_below(DEITY_TREASURE_ROLL_FACES) <
                     DEITY_TREASURE_ROLL_UNDER) {
-                drop_hoard(QMAJIK_BYTE_AT(hero, DEITY_ACTOR_LEVEL_OFFSET),
-                                      QMAJIK_BYTE_AT(hero, DEITY_ACTOR_LEVEL_OFFSET) /
+                drop_hoard(hero->level,
+                                      hero->level /
                                           DEITY_TREASURE_LEVEL_DIVISOR + 1,
-                                      QMAJIK_BYTE_AT(hero, DEITY_ACTOR_ROW_OFFSET),
-                                      QMAJIK_BYTE_AT(hero, DEITY_ACTOR_COLUMN_OFFSET));
+                                      hero->row, hero->column);
                 write_message_line(event_sixth_warning);
             }
-            timed_events[active_timed_event].timer = DEITY_FAVOR_AFTER_EVENT;
+            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
         }
     }
 
@@ -374,10 +333,10 @@ int deity_favor_tick(void)
                 DEITY_RIVAL_STRIKE_ROLL_UNDER) {
             write_message_line(event_seventh_warning);
             record = make_record(
-                DEITY_STRIKE_KIND, 0, QMAJIK_BYTE_AT(hero, DEITY_ACTOR_LEVEL_OFFSET), 0, 0);
+                DEITY_STRIKE_KIND, 0, hero->level, 0, 0);
             resolve_strike_damage(hero, record);
             free_record_chain(record);
-            timed_events[active_timed_event].timer = DEITY_FAVOR_AFTER_EVENT;
+            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
         }
         /* Below five favor it sends a minion: a random creature fixed
            on the hero (quarry +0x10), hunting (state bit 1), with its
@@ -392,28 +351,28 @@ int deity_favor_tick(void)
                     DEITY_CREATURE_LEVEL_DIVISOR +
                     DEITY_CREATURE_LEVEL_BASE);
             if (new_actor != 0) {
-                QMAJIK_BYTE_AT(new_actor, DEITY_ACTOR_MODES_OFFSET) &= QMAJIK_CLEAR_BYTE_BIT_0_MASK;
-                QMAJIK_BYTE_AT(new_actor, DEITY_ACTOR_MODES_OFFSET) |=
+                new_actor->modes &= QMAJIK_CLEAR_BYTE_BIT_0_MASK;
+                new_actor->modes |=
                     QMAJIK_CREATURE_REJECTS_RECRUITING;
-                QMAJIK_FAR_AT(new_actor, DEITY_ACTOR_QUARRY_OFFSET) = hero;
-                QMAJIK_BYTE_AT(new_actor, DEITY_ACTOR_STATE_FLAGS_OFFSET) |=
+                new_actor->quarry = hero;
+                new_actor->state_flags |=
                     QMAJIK_CREATURE_HUNTING;
                 x_address = &x;
                 y_address = &y;
-                *x_address = QMAJIK_BYTE_AT(hero, DEITY_ACTOR_ROW_OFFSET);
-                *y_address = QMAJIK_BYTE_AT(hero, DEITY_ACTOR_COLUMN_OFFSET);
+                *x_address = hero->row;
+                *y_address = hero->column;
                 find_open_position(x_address, y_address);
                 place_cell_payload(*x_address, *y_address, new_actor);
-                QMAJIK_WORD_AT(new_actor, DEITY_ACTOR_STORED_MOVES_OFFSET) = game_clock + 1;
+                new_actor->stored_moves = game_clock + 1;
                 cursor = new_actor;
-                QMAJIK_FAR_AT(cursor, 0) = creatures;
+                cursor->next = creatures;
                 if (creatures != 0)
-                    QMAJIK_FAR_AT(QMAJIK_FAR_AT(cursor, 0), DEITY_RECORD_PREVIOUS_OFFSET) = cursor;
+                    cursor->next->previous = cursor;
                 creatures = new_actor;
                 play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
                 write_message_line(event_happens_message);
                 write_message_line(event_spawn_warning);
-            timed_events[active_timed_event].timer = DEITY_FAVOR_AFTER_EVENT;
+            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
             }
         }
     }
@@ -426,7 +385,7 @@ int deity_favor_tick(void)
         index = 0;
         while (new_actor != 0) {
             ++index;
-            new_actor = QMAJIK_FAR_AT(new_actor, 0);
+            new_actor = new_actor->next;
         }
         for (; index < DEITY_REPOPULATION_TARGET; ++index) {
             if (random_below(DEITY_REPOPULATION_ROLL_FACES) <
@@ -439,19 +398,17 @@ int deity_favor_tick(void)
                         DEITY_CREATURE_LEVEL_DIVISOR +
                         DEITY_CREATURE_LEVEL_BASE);
                 if (new_actor != 0) {
-                    QMAJIK_BYTE_AT(new_actor, DEITY_ACTOR_STATE_FLAGS_OFFSET) |=
+                    new_actor->state_flags |=
                         QMAJIK_CREATURE_HUNTING;
-                    QMAJIK_WORD_AT(new_actor, DEITY_ACTOR_STORED_MOVES_OFFSET) = game_clock + 1;
-                    QMAJIK_FAR_AT(new_actor, 0) = creatures;
+                    new_actor->stored_moves = game_clock + 1;
+                    new_actor->next = creatures;
                     if (creatures != 0)
-                        QMAJIK_FAR_AT(QMAJIK_FAR_AT(new_actor, 0),
-                               DEITY_RECORD_PREVIOUS_OFFSET) = new_actor;
+                        new_actor->next->previous = new_actor;
                     creatures = new_actor;
                     place_cell_payload(0, 0, new_actor);
-                    if (find_visible_actor(QMAJIK_BYTE_AT(hero, DEITY_ACTOR_ROW_OFFSET),
-                                           QMAJIK_BYTE_AT(hero, DEITY_ACTOR_COLUMN_OFFSET),
-                                           QMAJIK_BYTE_AT(new_actor, DEITY_ACTOR_ROW_OFFSET),
-                                           QMAJIK_BYTE_AT(new_actor, DEITY_ACTOR_COLUMN_OFFSET)) != 0)
+                    if (find_visible_actor(hero->row, hero->column,
+                                           new_actor->row,
+                                           new_actor->column) != 0)
                         play_sound_effect(QMAJIK_SOUND_PAIRS_DESCENDING);
                 }
             }
@@ -483,16 +440,17 @@ enum prayer_rule {
     PRAYER_MOVE_COST = 3
 };
 
-typedef unsigned long prayer_item_address;
+/* The recovered 16-bit code used an unsigned long only because a far pointer
+   was four bytes.  Keep the value as the item pointer it actually is so the
+   same source also represents an eight-byte native pointer correctly. */
+typedef qmajik_item far *prayer_item_address;
 
-extern unsigned char item_definition_data;
 /* The per-class kind tables at 0x4_4C67 (catalog 7). */
 #define class_tables \
-    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
+    item_catalog.class_tables
 extern char far shared_message_buffer[];
 
 
-#define prayer_deities ((qmajik_deity near *)shared_deity_events)
 #define selected_deity shared_deity_selection
 #define prayer_moods shared_deity_moods
 
@@ -511,10 +469,8 @@ int pray_or_sacrifice(qmajik_actor far *actor)
     register int input_or_item_value;
     register int favor_increment;
 
-#define SELECTED_ITEM ((qmajik_item far *)selected_item_address)
-
     strcpy(shared_message_buffer, prayer_prefix);
-    deity_name = prayer_deities[actor->temperament].name;
+    deity_name = shared_deity_events[actor->temperament].name;
     strcat(shared_message_buffer, deity_name);
     write_message_line(shared_message_buffer);
 
@@ -528,13 +484,13 @@ int pray_or_sacrifice(qmajik_actor far *actor)
         favor_increment =
             actor->level / QMAJIK_PRIEST_FAVOR_LEVEL_DIVISOR +
             QMAJIK_PRIEST_FAVOR_BASE;
-        deity_name = prayer_deities[selected_deity].name;
+        deity_name = shared_deity_events[selected_deity].name;
         strcpy(shared_message_buffer, deity_name);
         strcat(shared_message_buffer, control_suffix);
         write_message_line(shared_message_buffer);
 
-        deity_favor = prayer_deities[actor->temperament].favor;
-        strcpy(shared_message_buffer, prayer_deities[actor->temperament].name);
+        deity_favor = shared_deity_events[actor->temperament].favor;
+        strcpy(shared_message_buffer, shared_deity_events[actor->temperament].name);
         strcat(shared_message_buffer, favor_join);
         strcat(shared_message_buffer,
                prayer_moods[deity_favor / QMAJIK_DEITY_MOOD_FAVOR_BAND]);
@@ -544,7 +500,7 @@ int pray_or_sacrifice(qmajik_actor far *actor)
     }
 
     strcpy(shared_message_buffer, sacrifice_prefix);
-    strcat(shared_message_buffer, prayer_deities[actor->temperament].name);
+    strcat(shared_message_buffer, shared_deity_events[actor->temperament].name);
     strcat(shared_message_buffer, sacrifice_prompt_suffix);
     write_message_line(shared_message_buffer);
 
@@ -558,35 +514,35 @@ int pray_or_sacrifice(qmajik_actor far *actor)
         if (selected_item_address == 0L)
             goto sacrifice_done;
 
-        if (actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] != SELECTED_ITEM &&
-            actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] != SELECTED_ITEM) {
-            unlink_actor_node(actor, SELECTED_ITEM);
+        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != selected_item_address &&
+            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != selected_item_address) {
+            unlink_actor_node(actor, selected_item_address);
             goto calculate_value;
         }
 
-        if (find_record_by_kind(SELECTED_ITEM->effects,
+        if (find_record_by_kind(selected_item_address->effects,
                                 QMAJIK_EFFECT_CURSE_INVERSION) != 0) {
             write_message_line(sacrifice_cursed);
             goto prayer_finished;
         }
 
-        if (actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] == SELECTED_ITEM) {
-            run_tag_items(actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT], QMAJIK_TAG_FASTENED_ITEM);
-            actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT] = 0;
-            if (actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] == SELECTED_ITEM)
-                actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] = 0;
+        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] == selected_item_address) {
+            run_tag_items(actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT], QMAJIK_TAG_FASTENED_ITEM);
+            actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = 0;
+            if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == selected_item_address)
+                actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
         }
-        if (actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] == SELECTED_ITEM) {
+        if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == selected_item_address) {
             /* Preserve the original game's main-hand cleanup call. */
-            run_tag_items(actor->equipment_slots[QMAJIK_RIGHT_HAND_SLOT], QMAJIK_TAG_FASTENED_ITEM);
-            actor->equipment_slots[QMAJIK_LEFT_HAND_SLOT] = 0;
+            run_tag_items(actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT], QMAJIK_TAG_FASTENED_ITEM);
+            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
         }
 
 calculate_value:
         input_or_item_value =
-            class_tables[SELECTED_ITEM->item_class][SELECTED_ITEM->kind]
-                .variants[SELECTED_ITEM->variant].base_value;
-        record = SELECTED_ITEM->effects;
+            class_tables[selected_item_address->item_class][selected_item_address->kind]
+                .variants[selected_item_address->variant].base_value;
+        record = selected_item_address->effects;
         while (record != 0) {
             if ((record->kind & QMAJIK_MASTER_VARIANT_MARK) != 0)
                 input_or_item_value += PRAYER_EFFECT_VALUE;
@@ -594,8 +550,8 @@ calculate_value:
         }
 
         favor_increment += input_or_item_value / PRAYER_EFFECT_VALUE;
-        place_on_map(actor->row, actor->column, SELECTED_ITEM);
-        remove_actor_record(SELECTED_ITEM, PRAYER_REMOVE_ITEM_ANNOUNCED);
+        place_on_map(actor->row, actor->column, selected_item_address);
+        remove_actor_record(selected_item_address, PRAYER_REMOVE_ITEM_ANNOUNCED);
         write_message_line(sacrifice_vanished);
         if (input_or_item_value < PRAYER_LOW_VALUE_THRESHOLD) {
             favor_increment -= PRAYER_LOW_VALUE_PENALTY;
@@ -606,16 +562,16 @@ calculate_value:
 sacrifice_done:
     selected_deity = actor->temperament;
     if (random_below(PRAYER_FAVOR_ROLL) < PRAYER_FAVOR_ROLL_LIMIT) {
-        prayer_deities[selected_deity].favor += favor_increment;
-        prayer_deities[selected_deity].favor =
-            prayer_deities[selected_deity].favor > QMAJIK_MAXIMUM_DEITY_FAVOR
+        shared_deity_events[selected_deity].favor += favor_increment;
+        shared_deity_events[selected_deity].favor =
+            shared_deity_events[selected_deity].favor > QMAJIK_MAXIMUM_DEITY_FAVOR
                 ? QMAJIK_MAXIMUM_DEITY_FAVOR
-                : prayer_deities[selected_deity].favor;
+                : shared_deity_events[selected_deity].favor;
     }
 
 prayer_finished:
     actor->stored_moves += pace_after_effects(actor) * PRAYER_MOVE_COST;
-#undef SELECTED_ITEM
+#undef selected_item_address
     return 1;
 }
 /* ===== End inlined source: praycmd.c ===== */
@@ -648,7 +604,6 @@ enum deity_prayer_rule {
 };
 
 
-#define deity_records ((qmajik_deity near *)shared_deity_events)
 #define selected_deity shared_deity_selection
 extern char far shared_message_buffer[];
 
@@ -677,7 +632,7 @@ int update_deity_prayer(qmajik_actor far *actor)
         strcat(shared_message_buffer,
                describe_related_owner(actor));
         strcat(shared_message_buffer, deity_message_suffix);
-        deity_name = deity_records[selected_deity].name;
+        deity_name = shared_deity_events[selected_deity].name;
         strcat(shared_message_buffer, deity_name);
         write_message_line(shared_message_buffer);
     }
@@ -695,11 +650,11 @@ int update_deity_prayer(qmajik_actor far *actor)
         increment = QMAJIK_PRIEST_FAVOR_BASE;
     }
 
-    deity_records[selected_deity].favor += increment;
-    deity_records[selected_deity].favor =
-        deity_records[selected_deity].favor > QMAJIK_MAXIMUM_DEITY_FAVOR
+    shared_deity_events[selected_deity].favor += increment;
+    shared_deity_events[selected_deity].favor =
+        shared_deity_events[selected_deity].favor > QMAJIK_MAXIMUM_DEITY_FAVOR
             ? QMAJIK_MAXIMUM_DEITY_FAVOR
-            : deity_records[selected_deity].favor;
+            : shared_deity_events[selected_deity].favor;
     actor->stored_moves += pace_after_effects(actor);
     return 1;
 }

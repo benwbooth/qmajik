@@ -31,13 +31,4 @@
 #endif
 #define QMAJIK_ATTACH_EFFECT_RETURN qmajik_factory_effect_record far *
 
-/* Tags used by typed interfaces whose full private layouts remain
-   in their owning implementation fragments. */
-struct change_actor;
-struct counted_record;
-struct grouped_sequence_record;
-struct id_container;
-struct pointer_flags;
-struct sequence_record;
-
 #endif

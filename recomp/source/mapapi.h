@@ -28,7 +28,8 @@ int generate_terrain_path QMAJIK_CALL_PARAMS((int start_row, int start_column, i
 int place_surrounding_map_features QMAJIK_CALL_PARAMS((int row, int column));
 int place_ten_generated_items QMAJIK_CALL_PARAMS((void));
 int populate_random_linked_records();
-int prepare_record QMAJIK_CALL_PARAMS((int far *record, int kind, int strength, int magnitude, int tag, int handler));
+int prepare_record QMAJIK_CALL_PARAMS((qmajik_effect_record far *record,
+    int kind, int strength, int magnitude, int tag, int handler));
 int random_below();
 int raze_the_map QMAJIK_CALL_PARAMS((void));
 int report_cell_group_failure(char far *message);

@@ -37,8 +37,8 @@ typedef struct qmajik_item_variant {
     unsigned char rank;
     unsigned char grade;
     unsigned char appearance;
-    void far *enchantments;
-    void far *properties;
+    unsigned int far *enchantments;
+    unsigned int far *properties;
     unsigned int categories;
     unsigned int flags;
 } qmajik_item_variant;

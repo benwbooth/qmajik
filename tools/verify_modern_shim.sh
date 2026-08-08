@@ -2,8 +2,8 @@
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
-game=$("$repo_root/tools/build_modern_c.sh")
-python3 "$repo_root/tools/audit_modern_layout.py" "$game"
+"$repo_root/tools/check_semantic_source_access.sh"
+game=$("$repo_root/tools/build_modern64_c.sh")
 smoke_pid=
 
 cleanup_smoke() {
@@ -48,5 +48,5 @@ if [[ $quit_status -ne 1 ]]; then
     exit 1
 fi
 
-file "$game" | grep -q 'ELF 32-bit LSB'
-printf 'modern SDL shim: layout, gameplay, and quit smokes passed\n'
+file "$game" | grep -q 'ELF 64-bit LSB'
+printf 'modern x86-64 SDL shim: semantic access, gameplay, and quit smokes passed\n'

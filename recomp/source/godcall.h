@@ -21,7 +21,7 @@ void far * make_record();
 void far * notify_matching_items();
 int object_tell_time_effect();
 int pace_after_effects();
-int place_cell_payload(int row, int column, void far *payload);
+int place_cell_payload(int row, int column, qmajik_actor far *payload);
 int place_on_map();
 int play_sound_effect();
 int pray_or_sacrifice QMAJIK_CALL_PARAMS((qmajik_actor far *actor));

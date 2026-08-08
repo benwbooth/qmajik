@@ -14,36 +14,25 @@ enum relocation_rule {
 typedef struct qmajik_display_cell relocate_row[QMAJIK_MAP_COLUMNS];
 
 #define relocate_focus \
-    (*(qmajik_actor far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
+    shared_game_state.focus_actor
 #define relocate_hero \
-    (*(qmajik_actor far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
+    shared_game_state.hero
 #define relocate_screen \
-    (*(relocate_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
-#define relocate_glyph_echo \
-    (*(unsigned char far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GLYPH_ECHO_OFFSET))
+    shared_game_state.screen_cells
+#define relocate_glyph_echo shared_game_state.glyph_echo.bytes[0]
 #define relocate_view_top \
-    (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_VIEW_TOP_OFFSET))
+    shared_game_state.view_top
 #define relocate_view_left \
-    (*(int far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_VIEW_LEFT_OFFSET))
-#define relocate_wipe_image \
-    (*(long far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_VIEW_WIPE_IMAGE_OFFSET))
-#define relocate_cell_width \
-    (*(int far *)((unsigned char far *)&video_class + 26U))
-#define relocate_cell_height \
-    (*(int far *)((unsigned char far *)&video_class + 50U))
-
-extern unsigned char video_class;
+    shared_game_state.view_left
+#define relocate_wipe_image shared_game_state.view_wipe_image
+#define relocate_cell_width step_across
+#define relocate_cell_height step_down
 
 typedef qmajik_item relocated_feature;
 typedef struct qmajik_display_cell \
     relocate_dirty_row[QMAJIK_MAP_COLUMNS];
 
 #define relocate_feature_screen \
-    (*(relocate_dirty_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_TERRAIN_POINTER_OFFSET))
+    shared_game_state.screen_cells
 
 #endif

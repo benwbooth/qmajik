@@ -1,6 +1,7 @@
 #define QMAJIK_TURBO_CALL_HEADER "stacall.h"
 #include "qapi.h"
 #include "qconst.h"
+#include "inittext.h"
 /* Original actor-status and map-effect translation unit. */
 
 /* ===== Begin inlined source: statdata.c ===== */
@@ -150,7 +151,6 @@ int effect_resistance_succeeds(qmajik_actor far *actor)
 #undef effect_record
 #undef actor_record
 
-#define allocated_words effect_allocated_words
 #define guarded_record word_guarded_record
 #define positioned_record word_positioned_record
 #define target_detail word_target_detail
@@ -182,11 +182,6 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
 /* A twenty-byte pool record seen as its ten words (catalog 1): word 4
    is the kind, 5 the handler, 7 the tag, 8 the strength, 9 the
    magnitude; words 0..3 are the two chain links. */
-struct allocated_words {
-    int words[10];
-};
-
-
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Allocate a pool record and fill its header (image 0x21C29; catalog
@@ -198,18 +193,16 @@ int magnitude;
 int tag;
 int handler;
 {
-    struct allocated_words far *record;
+    qmajik_pool_record far *record;
 
     record = allocate_pool_record();
-    record->words[4] = kind;
-    record->words[8] = strength;
-    record->words[9] = magnitude;
-    record->words[7] = tag;
-    record->words[5] = handler;
-    record->words[1] = 0;
-    record->words[0] = 0;
-    record->words[3] = 0;
-    record->words[2] = 0;
+    record->kind = kind;
+    record->strength = strength;
+    record->magnitude = magnitude;
+    record->tag = tag;
+    record->handler = handler;
+    record->next = 0;
+    record->previous = 0;
     return record;
 }
 #endif
@@ -257,7 +250,7 @@ int dispatch_acting_item_success(void far *unused_target,
                                  qmajik_item far *item)
 {
     dispatch_item_action(
-        *(void far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET),
+        shared_game_state.focus_actor,
         item);
     return 1;
 }
@@ -271,7 +264,7 @@ int dispatch_acting_item_success_alt(void far *unused_target,
                                      qmajik_item far *item)
 {
     dispatch_item_action(
-        *(void far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET),
+        shared_game_state.focus_actor,
         item);
     return 1;
 }
@@ -280,8 +273,7 @@ int dispatch_acting_item_success_alt(void far *unused_target,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define acting_creature \
-    (*(void far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
+    shared_game_state.focus_actor
 /* The zero-returning sibling of the wrappers above. */
 int dispatch_acting_item_failure(void far *unused_target,
                                  qmajik_item far *item)
@@ -321,7 +313,6 @@ int apply_guarded_effect(qmajik_actor far *record,
 #undef target_detail
 #undef positioned_record
 #undef guarded_record
-#undef allocated_words
 
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_STATUS_EFFECTS
 #define QMAJIK_PART QMAJIK_PART_PRIMARY
@@ -479,8 +470,7 @@ int position_in_bounds(int row, int column)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
 #define core_map_grid \
-    (*(qmajik_map_grid_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
@@ -595,18 +585,18 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned int pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(qmajik_event_record far *record)
 {
     unsigned int pointer_mask;
 
     pointer_mask = 0;
-    if (record->small != 0)
+    if (record->first_argument != 0)
         pointer_mask |= CORE_POINTER_SMALL_PRESENT;
-    if (record->medium != 0)
+    if (record->second_argument != 0)
         pointer_mask |= CORE_POINTER_MEDIUM_PRESENT;
-    if (record->large != 0)
+    if (record->third_argument != 0)
         pointer_mask |= CORE_POINTER_LARGE_PRESENT;
-    if (record->extra != 0)
+    if (record->integer_argument != 0)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
@@ -621,20 +611,20 @@ unsigned int pointer_flag_mask(struct pointer_flags far *record)
 #include "records.h"
 /* Prepend one effect to a record's doubly-linked effect chain. */
 
-typedef qmajik_link_node inserted_effect;
+typedef qmajik_pool_record inserted_effect;
 
-typedef qmajik_effect_owner effect_chain_owner;
+typedef qmajik_actor effect_chain_owner;
 
 /* Prepend the node onto the owner's chain at +0x08, fixing the old
    head's back link. */
 int prepend_effect_node(effect_chain_owner far *owner,
                         inserted_effect far *effect)
 {
-    effect->next = (inserted_effect far *)owner->effects;
+    effect->next = owner->effects;
     effect->previous = 0;
     if (owner->effects != 0)
         effect->next->previous = effect;
-    owner->effects = (qmajik_effect_record far *)effect;
+    owner->effects = effect;
     return 0;
 }
 /* ===== End inlined source: effins.c ===== */
@@ -659,16 +649,9 @@ int insert_node_after(qmajik_link_node far *position, qmajik_link_node far *reco
 #include "gstate.h"
 /* Three-cycle map-cell blink recovered from MAJIK.EXE. */
 
-extern unsigned char video_class;
-/* Display-constants words around the public video_class: square pixel
-   width at +26, text draw mode at +40, square pixel height at +50 (the
-   same offsets redraw.c and relocate.c use). */
-#define blink_cell_width \
-    (*(unsigned int far *)(&video_class + 26U))
-#define blink_draw_mode \
-    (*(int far *)(&video_class + 40U))
-#define blink_cell_height \
-    (*(unsigned int far *)(&video_class + 50U))
+#define blink_cell_width step_across
+#define blink_draw_mode effect_glyph_colour
+#define blink_cell_height step_down
 
 /* Flash `character` over the map square three times when the hero can see
    it and it is inside the view, repainting the saved square image and the
@@ -712,7 +695,7 @@ int blink_map_position(unsigned char character, register int row,
                 (column - shared_game_state.view_left + 1) *
                     blink_cell_height);
             if ((shared_game_state.glyph_echo.bytes[0] =
-                     shared_game_state.screen_cells[row][column].glyph) != ' ')
+                     shared_game_state.screen_cells[row].cells[column].glyph) != ' ')
                 draw_game_text(0,
                                      shared_game_state.glyph_echo.bytes);
             for (delay = 1; delay <= 16000; ++delay) {
@@ -800,7 +783,7 @@ typedef qmajik_effect_record light_amount_record;
  * offsets and names follow recomp/NAMING-catalog.md section 11.
  */
 #define shared_actor_state \
-    (*(qmajik_game_state_record far *)QMAJIK_GAME_DATA_BASE)
+    shared_game_state
 
 /* Drop a factory-made light-bearing object (class 9, kind 2) on the
    square and run the light applier over it; when the acting record is
@@ -1237,9 +1220,6 @@ enum lingering_status_rule {
     LINGERING_STATUS_ROLL_FACES = 10,
     LINGERING_STATUS_MESSAGE_THRESHOLD = 6
 };
-extern unsigned char master_variant_table[];
-
-
 /* When the lingering effect belongs to the hero, say "you are still <x>"
    six times in ten, taking the status name from the 33-byte master
    variant table (+0x1b, the expiry text slot), then charge the rest. */
@@ -1251,11 +1231,9 @@ int report_lingering_status(qmajik_actor far *actor,
             LINGERING_STATUS_MESSAGE_THRESHOLD) {
             sprintf(
                 lingering_status_message_buffer, lingering_status_format,
-                *(char far * far *)(
-                    master_variant_table +
-                    (effect->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK) *
-                        QMAJIK_ACTION_DEFINITION_BYTES +
-                    QMAJIK_ACTION_GONE_TEXT_OFFSET));
+                type_catalog.action_definitions[
+                    effect->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
+                    .gone_text);
             write_message_line(lingering_status_message_buffer);
         }
     }
@@ -1284,12 +1262,10 @@ enum spell_effect_rule {
     SPELL_EXPIRY_CALLBACK = 142
 };
 
-extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define spell_definitions \
-    ((qmajik_action_definition far *) \
-         QMAJIK_MASTER_VARIANT_BASE)
+    type_catalog.action_definitions
 #define shared_spell_state shared_game_state
 
 
@@ -1577,15 +1553,11 @@ no_confused_action:
 #include "statdata.h"
 /* Spirit-removal action recovered from MAJIK.EXE. */
 
-struct spirit_entry;
-
-
-
 /* Strip the actor's spirit effect when it has one - "you see
    a dark cloud dissipate" - or report that none is found. */
 int remove_spirit(qmajik_actor far *actor)
 {
-    struct spirit_entry far *entry;
+    qmajik_effect_record far *entry;
 
     if ((entry = find_record_by_kind(actor->effects,
                                      QMAJIK_EFFECT_SPIRIT)) != 0) {
@@ -1815,8 +1787,7 @@ int position_in_bounds(int row, int column)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
 #define core_map_grid \
-    (*(qmajik_map_grid_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
@@ -1931,18 +1902,18 @@ int decay_record(qmajik_pool_record far *owner,
 #if QMAJIK_PART == QMAJIK_PART_TERTIARY
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned int pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(qmajik_event_record far *record)
 {
     unsigned int pointer_mask;
 
     pointer_mask = 0;
-    if (record->small != 0)
+    if (record->first_argument != 0)
         pointer_mask |= CORE_POINTER_SMALL_PRESENT;
-    if (record->medium != 0)
+    if (record->second_argument != 0)
         pointer_mask |= CORE_POINTER_MEDIUM_PRESENT;
-    if (record->large != 0)
+    if (record->third_argument != 0)
         pointer_mask |= CORE_POINTER_LARGE_PRESENT;
-    if (record->extra != 0)
+    if (record->integer_argument != 0)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
@@ -2002,15 +1973,8 @@ enum generated_field_rule {
     GENERATED_FIELD_EXTINGUISH_SCALE = 3
 };
 
-/* Preserve unsigned int list-table indexes while sharing the canonical grid. */
-#define field_cells ((qmajik_index_row far *)shared_game_state.grid)
-extern unsigned char floor_list_table;
 /* The owner/floor list table at 0x40aca and the creature list table at
    0x40ace (the anchor public sits at 0x40aca). */
-#define field_floor_lists \
-    (*(qmajik_pool_record far * far * far *)&floor_list_table)
-#define field_creature_lists \
-    (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
 
 
 /* On an open-floor square, douse burning records according to the source
@@ -2025,9 +1989,10 @@ int create_map_field(qmajik_pool_record far *source,
     qmajik_actor far *creature;
     qmajik_pool_record far *cursor;
 
-    if (field_cells[row][column].terrain == QMAJIK_TERRAIN_OCCUPIED) {
-        if ((cursor = field_floor_lists[
-                 field_cells[row][column].floor_list]) != 0) {
+    if (shared_game_state.grid[row].cells[column].terrain ==
+        QMAJIK_TERRAIN_OCCUPIED) {
+        if ((cursor = floor_item_lists[
+                 shared_game_state.grid[row].cells[column].floor_list]) != 0) {
             while (cursor != 0) {
                 if ((primary_or_matched_record = find_record_by_kind(
                          cursor->contents, QMAJIK_BURNING_EFFECT)) != 0 &&
@@ -2058,14 +2023,13 @@ int create_map_field(qmajik_pool_record far *source,
         link_generated_fields(position_record, upkeep_record);
         add_node_chain_to_cell(row, column, primary_or_matched_record);
 
-        if ((creature = field_creature_lists[
-                 field_cells[row][column].creature]) != 0)
+        if ((creature = cell_actor_lists[
+                 shared_game_state.grid[row].cells[column].creature]) != 0)
             apply_pool_immersion(creature, primary_or_matched_record);
     }
     return 0;
 }
 
-#undef field_cells
 /* ===== End inlined source: fieldnew.c ===== */
 #undef link_generated_fields
 #undef allocate_generated_field
@@ -2088,10 +2052,6 @@ enum grid_topology_rule {
     QMAJIK_NOTICE_DEEPEST_SCORE = 25
 };
 
-extern unsigned char floor_list_table;
-/* The topology code treats the canonical grid's list indexes as unsigned int. */
-#define grid_cells ((qmajik_index_row far *)shared_game_state.grid)
-
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_TYPE_SYSTEM
 /* Count the neighbours of a kind-2 square whose own kind word is 2,
    walking the eight directions in ring order. */
@@ -2101,14 +2061,17 @@ int count_adjacent_kind_two(int row, int column)
     register int count;
     int index;
 
-    if (grid_cells[row][column].terrain != QMAJIK_TERRAIN_OCCUPIED)
+    if (shared_game_state.grid[row].cells[column].terrain !=
+        QMAJIK_TERRAIN_OCCUPIED)
         return 0;
     direction = QMAJIK_FIRST_RING_DIRECTION;
     count = 0;
     for (index = QMAJIK_FIRST_RING_DIRECTION;
          index < QMAJIK_DIRECTION_RING_END; ++index) {
-        if (grid_cells[shared_game_state.row_steps[direction] + row]
-                [shared_game_state.column_steps[direction] + column].terrain ==
+        if (shared_game_state.grid[
+                shared_game_state.row_steps[direction] + row]
+                .cells[shared_game_state.column_steps[direction] + column]
+                .terrain ==
             QMAJIK_TERRAIN_OCCUPIED)
             ++count;
         direction = shared_game_state.direction_turns[direction].left_turn;
@@ -2126,22 +2089,23 @@ int has_four_kind_transitions(int row, int column)
     int second_kind;
     int first_kind;
 
-    if (grid_cells[row][column].terrain == QMAJIK_TERRAIN_OCCUPIED) {
+    if (shared_game_state.grid[row].cells[column].terrain ==
+        QMAJIK_TERRAIN_OCCUPIED) {
         direction = QMAJIK_FIRST_RING_DIRECTION;
         count = 0;
         for (index = QMAJIK_FIRST_RING_DIRECTION;
              index < QMAJIK_DIRECTION_RING_END; ++index) {
-            first_kind = grid_cells[
+            first_kind = shared_game_state.grid[
                              shared_game_state.row_steps[direction] + row]
-                             [shared_game_state.column_steps[direction] +
-                              column].terrain;
+                             .cells[shared_game_state.column_steps[direction] +
+                                    column].terrain;
             second_kind =
-                grid_cells[shared_game_state.row_steps[
+                shared_game_state.grid[shared_game_state.row_steps[
+                                           shared_game_state.direction_turns[
+                                               direction].left_turn] + row]
+                    .cells[shared_game_state.column_steps[
                                shared_game_state.direction_turns[direction]
-                                   .left_turn] + row]
-                    [shared_game_state.column_steps[
-                         shared_game_state.direction_turns[direction]
-                             .left_turn] + column].terrain;
+                                   .left_turn] + column].terrain;
             if (first_kind == QMAJIK_TERRAIN_OCCUPIED &&
                 (second_kind == QMAJIK_TERRAIN_WALLED ||
                  second_kind == QMAJIK_TERRAIN_WALL))
@@ -2160,8 +2124,6 @@ int has_four_kind_transitions(int row, int column)
 #endif
 
 /* The record-list table pointer at 0x40AD2 (floor_list_table + 8). */
-#define item_groups \
-    (*(qmajik_effect_record far * far * near *)(&floor_list_table + 8U))
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
 /* The noticing roll (image 0x23760, catalog 17 NOTICING_ROLL): the
@@ -2173,7 +2135,8 @@ int noticing_roll(int row, int column)
     qmajik_effect_record far *node;
     register int notice_score;
 
-    node = item_groups[grid_cells[row][column].record_list];
+    node = cell_record_lists.objects[
+        shared_game_state.grid[row].cells[column].record_list];
     notice_score = 0;
     while (node != 0) {
         if (node->kind == QMAJIK_EFFECT_CELL_LIGHT) {
@@ -2211,12 +2174,10 @@ int noticing_roll(int row, int column)
 /* Temperament-gated creature detection and quarry linking recovered from MAJIK.EXE. */
 
 #define shared_actor_state shared_game_state
-extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define effect_variants \
-    ((qmajik_action_definition far *) \
-         QMAJIK_MASTER_VARIANT_BASE)
+    type_catalog.action_definitions
 
 
 /* Detection sweep visitor: the wary and timid master effects accept
@@ -2275,13 +2236,8 @@ typedef qmajik_effect_record sensitivity_source;
  * hero pointer is read here.
  */
 #define current_actor_record \
-    (*(qmajik_game_state_record far *)QMAJIK_GAME_DATA_BASE)
-extern unsigned char master_variant_table[];
-
-
-enum sensitivity_definition_layout {
-    SENSITIVITY_EFFECT_KIND_OFFSET = 21,
-    SENSITIVITY_MESSAGE_OFFSET = 27,
+    shared_game_state
+enum sensitivity_definition_rule {
     SENSITIVITY_DURATION = 30
 };
 
@@ -2295,9 +2251,7 @@ int create_sensitivity(void far *actor, sensitivity_source far *item)
 
     effect = prepend_effect_record(
         actor,
-        *(int far *)(master_variant_table +
-                     type * QMAJIK_ITEM_VARIANT_BYTES +
-                     SENSITIVITY_EFFECT_KIND_OFFSET),
+        type_catalog.action_definitions[type].effect_kind,
         0, item->magnitude, QMAJIK_TAG_ENTITY_ARRIVAL,
         QMAJIK_HANDLER_SENSITIVITY);
     create_event_record(0, actor, (void far *)0, effect, SENSITIVITY_DURATION,
@@ -2305,9 +2259,7 @@ int create_sensitivity(void far *actor, sensitivity_source far *item)
     if (current_actor_record.hero == actor) {
         sprintf(
             sensitivity_message_buffer, sensitive_format,
-            *(char far * far *)(master_variant_table +
-                                type * QMAJIK_ITEM_VARIANT_BYTES +
-                                SENSITIVITY_MESSAGE_OFFSET));
+            type_catalog.action_definitions[type].gone_text);
         write_message_line(sensitivity_message_buffer);
     }
     return 1;
@@ -2321,7 +2273,7 @@ int create_sensitivity(void far *actor, sensitivity_source far *item)
 #include <stdio.h>
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#define out_of_memory_message ((char near *)QMAJIK_GAME_DATA_ADDRESS(355))
+#define out_of_memory_message startup_out_of_memory_message
 #endif
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM
 char still_in_pit_message[] = "you are still stuck in the pit";
@@ -2360,7 +2312,7 @@ int select_mode_six_and_show_text(void)
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define current_action \
-    (*(qmajik_actor far * near *)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
+    shared_game_state.focus_actor
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
@@ -2421,12 +2373,10 @@ enum light_effect_rule {
     LIGHT_EXPIRY_CALLBACK = 146
 };
 
-extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define light_definitions \
-    ((qmajik_action_definition far *) \
-         QMAJIK_MASTER_VARIANT_BASE)
+    type_catalog.action_definitions
 #define shared_light_state shared_game_state
 
 
@@ -2529,10 +2479,7 @@ int report_visible_effect(qmajik_item far *item,
 #include "gstate.h"
 /* Cell light-amount record updates recovered from MAJIK.EXE. */
 
-extern unsigned char floor_list_table;
 /* The record-list table at 0x40ad2 (the anchor public sits at 0x40aca). */
-#define cell_record_lists \
-    (*(void far * far * far *)(&floor_list_table + 8U))
 
 /* Raise the square's light record (kind 0x25) by the source's amount,
    creating the record when the square has none, and mark the square
@@ -2541,11 +2488,11 @@ int add_cell_light(qmajik_pool_record far *source, int row, int column)
 {
     qmajik_pool_record far *record;
 
-    shared_game_state.screen_cells[row][column].flags |=
+    shared_game_state.screen_cells[row].cells[column].flags |=
         QMAJIK_TERRAIN_CHANGED;
     if ((record = find_record_by_kind(
-             cell_record_lists[
-                 shared_game_state.grid[row][column].record_list],
+             cell_record_lists.objects[
+                 shared_game_state.grid[row].cells[column].record_list],
              QMAJIK_EFFECT_CELL_LIGHT)) != 0) {
         record->magnitude += source->magnitude;
     } else {
@@ -2563,11 +2510,11 @@ int subtract_cell_light(qmajik_pool_record far *source,
 {
     qmajik_pool_record far *record;
 
-    shared_game_state.screen_cells[row][column].flags |=
+    shared_game_state.screen_cells[row].cells[column].flags |=
         QMAJIK_TERRAIN_CHANGED;
     if ((record = find_record_by_kind(
-             cell_record_lists[
-                 shared_game_state.grid[row][column].record_list],
+             cell_record_lists.objects[
+                 shared_game_state.grid[row].cells[column].record_list],
              QMAJIK_EFFECT_CELL_LIGHT)) != 0) {
         record->magnitude += source->magnitude * -1;
     } else {
@@ -2597,23 +2544,6 @@ int subtract_cell_light(qmajik_pool_record far *source,
 #include "statdata.h"
 /* Cell-applied silence effect recovered from MAJIK.EXE. */
 
-struct record_slot {
-    void far *record;
-};
-
-/* Partial view of the list-table region at 0x40ac0 (catalog section 9). */
-struct shared_record_tables {
-    char table_head[10];                    /* +0x00: bytes ahead of the tables; role unrecorded */
-    struct record_slot far *floor_slots;    /* +0x0a: owner/floor lists at 0x40aca */
-    struct record_slot far *actor_slots;    /* +0x0e: creature lists at 0x40ace */
-    struct record_slot far *effect_slots;   /* +0x12: record lists at 0x40ad2 */
-};
-
-extern unsigned char floor_list_table;
-#define shared_record_tables \
-    (*(struct shared_record_tables far *)(&floor_list_table - 10U))
-
-
 /* Silence the square: unless it already carries a silencing-field record,
    drop one holding the strength; a hero standing there is told,
    and one caught mid-spellcast (state bit 4) has the cast muffled. */
@@ -2623,11 +2553,11 @@ int apply_cell_silence(qmajik_effect_record far *source,
     qmajik_effect_record far *effect;
     qmajik_actor far *actor;
 
-    if (shared_record_tables.effect_slots[
-            shared_game_state.grid[row][column].record_list].record != 0 &&
+    if (cell_record_lists.effects[
+            shared_game_state.grid[row].cells[column].record_list] != 0 &&
         find_record_by_kind(
-            (qmajik_effect_record far *)shared_record_tables.effect_slots[
-                shared_game_state.grid[row][column].record_list].record,
+            cell_record_lists.effects[
+                shared_game_state.grid[row].cells[column].record_list],
             QMAJIK_EFFECT_SILENCING_FIELD) != 0)
         return 1;
 
@@ -2635,9 +2565,8 @@ int apply_cell_silence(qmajik_effect_record far *source,
                          source->magnitude, 0, QMAJIK_HANDLER_NONE);
     add_node_chain_to_cell(row, column, effect);
 
-    actor = (qmajik_actor far *)
-        shared_record_tables.actor_slots[
-            shared_game_state.grid[row][column].creature].record;
+    actor = cell_actor_lists[
+        shared_game_state.grid[row].cells[column].creature];
     if (actor != 0 && actor == shared_game_state.hero) {
         write_message_line(silenced_message);
         if ((actor->state_flags & QMAJIK_CREATURE_CASTING) != 0) {
@@ -2692,12 +2621,10 @@ char still_webbed_message[] = "you are still stuck in the web";
 
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define selected_record \
-    (*(qmajik_actor far * volatile far *)(QMAJIK_GAME_DATA_BASE + \
-                                         QMAJIK_ACTIVE_ACTOR_OFFSET))
+    shared_game_state.focus_actor
 /* The hero pointer (DGROUP+0x143, 0x406B3). */
 #define active_record \
-    (*(qmajik_actor far * volatile far *)(QMAJIK_GAME_DATA_BASE + \
-                                         QMAJIK_HERO_POINTER_OFFSET))
+    shared_game_state.hero
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* Cursed-equipment message: play sound 0x13 and, when the acting
@@ -2757,8 +2684,7 @@ enum protection_temperament_rule {
 
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define selected_actor \
-    (*(qmajik_actor far * far *) \
-      (QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
+    shared_game_state.focus_actor
 
 /* Effect-total callback: when the acting creature ranks wary or above
    (temperament >= 6), add the protection record's magnitude, telling
@@ -2811,12 +2737,10 @@ enum protection_effect_rule {
     PROTECTION_EXPIRY_CALLBACK = 142
 };
 
-extern unsigned char master_variant_table_end;
 /* The 33-byte master variant table at 0x4ca50 (the anchor public sits
    4257 bytes past its base). */
 #define protection_definitions \
-    ((qmajik_action_definition far *) \
-         QMAJIK_MASTER_VARIANT_BASE)
+    type_catalog.action_definitions
 #define shared_protection_state shared_game_state
 
 
@@ -2920,7 +2844,6 @@ int apply_actor_linked_effects(qmajik_pool_record far *source)
 }
 /* ===== End inlined source: linkfx.c ===== */
 
-#define allocated_words word_allocated_words
 #define guarded_record effect_guarded_record
 #define positioned_record effect_positioned_record
 #define target_detail effect_target_detail
@@ -2952,11 +2875,6 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
 /* A twenty-byte pool record seen as its ten words (catalog 1): word 4
    is the kind, 5 the handler, 7 the tag, 8 the strength, 9 the
    magnitude; words 0..3 are the two chain links. */
-struct allocated_words {
-    int words[10];
-};
-
-
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Allocate a pool record and fill its header (image 0x21C29; catalog
@@ -2968,18 +2886,16 @@ int magnitude;
 int tag;
 int handler;
 {
-    struct allocated_words far *record;
+    qmajik_pool_record far *record;
 
     record = allocate_pool_record();
-    record->words[4] = kind;
-    record->words[8] = strength;
-    record->words[9] = magnitude;
-    record->words[7] = tag;
-    record->words[5] = handler;
-    record->words[1] = 0;
-    record->words[0] = 0;
-    record->words[3] = 0;
-    record->words[2] = 0;
+    record->kind = kind;
+    record->strength = strength;
+    record->magnitude = magnitude;
+    record->tag = tag;
+    record->handler = handler;
+    record->previous = 0;
+    record->next = 0;
     return record;
 }
 #endif
@@ -3027,7 +2943,7 @@ int dispatch_acting_item_success(void far *unused_target,
                                  qmajik_item far *item)
 {
     dispatch_item_action(
-        *(void far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET),
+        shared_game_state.focus_actor,
         item);
     return 1;
 }
@@ -3041,7 +2957,7 @@ int dispatch_acting_item_success_alt(void far *unused_target,
                                      qmajik_item far *item)
 {
     dispatch_item_action(
-        *(void far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET),
+        shared_game_state.focus_actor,
         item);
     return 1;
 }
@@ -3050,8 +2966,7 @@ int dispatch_acting_item_success_alt(void far *unused_target,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define acting_creature \
-    (*(void far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
+    shared_game_state.focus_actor
 /* The zero-returning sibling of the wrappers above. */
 int dispatch_acting_item_failure(void far *unused_target,
                                  qmajik_item far *item)
@@ -3091,7 +3006,6 @@ int apply_guarded_effect(qmajik_actor far *record,
 #undef target_detail
 #undef positioned_record
 #undef guarded_record
-#undef allocated_words
 
 #define actor_record drain_actor_record
 #define map_cell drain_map_cell
@@ -3110,10 +3024,7 @@ enum spoiled_food_drain_rule {
     QMAJIK_SPOILED_FOOD_DICE_COUNT = 1,
     QMAJIK_SPOILED_FOOD_DICE_FACES = 10
 };
-extern unsigned char floor_list_table;
 /* The creature list table at 0x40ace (the anchor public sits at 0x40aca). */
-#define creature_lists \
-    (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
 
 
 /* Make whoever stands on the square eat the spoiled food: report it,
@@ -3125,8 +3036,8 @@ int drain_positioned_actor(qmajik_item far *position,
 {
     qmajik_actor far *actor;
 
-    actor = creature_lists[
-        shared_game_state.grid[position->row][position->column].creature];
+    actor = cell_actor_lists[
+        shared_game_state.grid[position->row].cells[position->column].creature];
     if (actor == 0) {
         write_message_line(object_missing_message);
         return 0;
@@ -3163,11 +3074,6 @@ int drain_positioned_actor(qmajik_item far *position,
 #include "statdata.h"
 /* Poison application, cure, damage, and item finishing recovered from MAJIK.EXE. */
 
-enum poison_layout {
-    POISON_VARIANT_PREFIX_BYTES = 4,
-    POISON_VARIANT_GLYPH_TAIL_BYTES = 3
-};
-
 enum poison_identity {
     POISON_RESISTANCE_EFFECT = 50,
     POISON_VARIANT_MARKER_EFFECT = 28,
@@ -3194,36 +3100,7 @@ enum poison_rule {
 
 typedef int poison_resistance_percent;
 
-/* One 33-byte master variant entry (table at 0x4ca50, catalog section 7);
-   the three effect words drive the created record. */
-struct item_definition {
-    char variant_head[POISON_VARIANT_PREFIX_BYTES];
-                                        /* +0x00: role not yet recovered */
-    int glyph;                         /* +0x04: the variant's glyph word */
-    char glyph_tail[POISON_VARIANT_GLYPH_TAIL_BYTES];
-                                        /* +0x06: role not yet recovered */
-    int expiry_flags;                  /* +0x09 */
-    int strength;                      /* +0x0b */
-    int variant_handler;               /* +0x0d */
-    int on_lying_kind;                 /* +0x0f: effect run while lying on the ground */
-    int effect_type;                   /* +0x11: trailing word of the created effect */
-    int always_kind;                   /* +0x13: effect run either way */
-    int effect_kind;                   /* +0x15: the effect kind this variant applies */
-    int effect_class;                  /* +0x17: tag word of the created effect */
-    int duration;                      /* +0x19: base duration of the effect */
-    char far *gone_text;               /* +0x1b: expiry/status text */
-    int variant_tail;                  /* +0x1f: role not yet recovered */
-};
-
-extern unsigned char floor_list_table;
-/* The creature list table at 0x40ace (the anchor public sits at 0x40aca). */
-#define cell_creature_lists \
-    (*(void far * far * far *)(&floor_list_table + QMAJIK_FAR_POINTER_BYTES))
-extern unsigned char master_variant_table_end;
-/* The 33-byte master variant table at 0x4ca50 (the anchor public sits
-   4257 bytes past its base). */
-#define item_definitions \
-    ((struct item_definition far *)QMAJIK_MASTER_VARIANT_BASE)
+#define item_definitions type_catalog.action_definitions
 
 
 /* Attach the two-record item poison effect.  The first record runs during item
@@ -3255,8 +3132,8 @@ int apply_action_at_position(qmajik_item far *position,
     void far *object;
     int damage_result;
 
-    object = cell_creature_lists[
-        shared_game_state.grid[position->row][position->column].creature];
+    object = cell_actor_lists[
+        shared_game_state.grid[position->row].cells[position->column].creature];
     if (object == 0) {
         write_message_line(missing_object_message);
         return 0;
@@ -3416,8 +3293,8 @@ int finish_item_poisoning(qmajik_pool_record far *owner,
 
     poison_effect = attach_item_effect(owner, item_definitions[kind].effect_kind,
                                 0, item->magnitude,
-                                item_definitions[kind].effect_class,
-                                item_definitions[kind].effect_type);
+                                item_definitions[kind].applicability.clear_mask,
+                                item_definitions[kind].on_creature_handler);
     poison_effect->flags = POISON_RECORD_ENABLED;
     variant_marker = create_effect_record(
         POISON_VARIANT_MARKER_EFFECT, 0, POISON_RECORD_ENABLED, kind, 0);
@@ -3461,7 +3338,7 @@ int poison_item(qmajik_item far *owner, qmajik_effect_record far *item)
 #include "statdata.h"
 /* Fear application, resistance, and reduction recovered from MAJIK.EXE. */
 
-typedef qmajik_effect_owner fear_owner;
+typedef qmajik_actor fear_owner;
 
 /* Contextual name for the canonical fear effect. */
 typedef qmajik_effect_record fear_record;
@@ -3578,7 +3455,6 @@ int apply_fear(fear_actor far *actor,
 #include "gstate.h"
 /* Contiguous default-frame modules at the end of C21B3. */
 
-extern unsigned char video_class;
 
 /* ===== Begin inlined source: relact.c ===== */
 /* Actor half of relocate.c (relocate_actor), recovered from MAJIK.EXE. */
@@ -3604,7 +3480,7 @@ int relocate_feature_distant(relocated_feature far *feature)
     old_column = feature->column;
     play_sound_effect(QMAJIK_SOUND_PAIRS_DESCENDING);
     detach_object_chain(feature);
-    relocate_feature_screen[old_row][old_column].flags |=
+    relocate_feature_screen[old_row].cells[old_column].flags |=
         QMAJIK_DISPLAY_CELL_CHANGED;
 
     row = column = -1;
@@ -3682,12 +3558,12 @@ choose_random_position:
                 (old_column - relocate_view_left + 1) * relocate_cell_height,
                 relocate_wipe_image, 0);
             relocate_glyph_echo = old_glyph;
-            draw_game_text(0, (char far *)&relocate_glyph_echo);
+            draw_game_text(0, &relocate_glyph_echo);
         }
         write_message_line(relocate_depart_text);
-        relocate_screen[old_row][old_column].glyph = old_glyph;
+        relocate_screen[old_row].cells[old_column].glyph = old_glyph;
     }
-    relocate_screen[old_row][old_column].flags |=
+    relocate_screen[old_row].cells[old_column].flags |=
         QMAJIK_DISPLAY_CELL_CHANGED;
 
     do {
@@ -3746,11 +3622,6 @@ QMAJIK_RECORD_DELTA_RETURN apply_record_delta(
 /* A twenty-byte pool record seen as its ten words (catalog 1): word 4
    is the kind, 5 the handler, 7 the tag, 8 the strength, 9 the
    magnitude; words 0..3 are the two chain links. */
-struct allocated_words {
-    int words[10];
-};
-
-
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_STATUS_EFFECTS
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Allocate a pool record and fill its header (image 0x21C29; catalog
@@ -3762,18 +3633,16 @@ int magnitude;
 int tag;
 int handler;
 {
-    struct allocated_words far *record;
+    qmajik_pool_record far *record;
 
     record = allocate_pool_record();
-    record->words[4] = kind;
-    record->words[8] = strength;
-    record->words[9] = magnitude;
-    record->words[7] = tag;
-    record->words[5] = handler;
-    record->words[1] = 0;
-    record->words[0] = 0;
-    record->words[3] = 0;
-    record->words[2] = 0;
+    record->kind = kind;
+    record->strength = strength;
+    record->magnitude = magnitude;
+    record->tag = tag;
+    record->handler = handler;
+    record->previous = 0;
+    record->next = 0;
     return record;
 }
 #endif
@@ -3821,7 +3690,7 @@ int dispatch_acting_item_success(void far *unused_target,
                                  qmajik_item far *item)
 {
     dispatch_item_action(
-        *(void far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET),
+        shared_game_state.focus_actor,
         item);
     return 1;
 }
@@ -3835,7 +3704,7 @@ int dispatch_acting_item_success_alt(void far *unused_target,
                                      qmajik_item far *item)
 {
     dispatch_item_action(
-        *(void far **)(QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET),
+        shared_game_state.focus_actor,
         item);
     return 1;
 }
@@ -3844,8 +3713,7 @@ int dispatch_acting_item_success_alt(void far *unused_target,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
 #define acting_creature \
-    (*(void far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_ACTIVE_ACTOR_OFFSET))
+    shared_game_state.focus_actor
 /* The zero-returning sibling of the wrappers above. */
 int dispatch_acting_item_failure(void far *unused_target,
                                  qmajik_item far *item)
@@ -3905,7 +3773,7 @@ int relocate_feature_distant(relocated_feature far *feature)
     old_column = feature->column;
     play_sound_effect(QMAJIK_SOUND_PAIRS_DESCENDING);
     detach_object_chain(feature);
-    relocate_feature_screen[old_row][old_column].flags |=
+    relocate_feature_screen[old_row].cells[old_column].flags |=
         QMAJIK_DISPLAY_CELL_CHANGED;
 
     row = column = -1;
@@ -3983,12 +3851,12 @@ choose_random_position:
                 (old_column - relocate_view_left + 1) * relocate_cell_height,
                 relocate_wipe_image, 0);
             relocate_glyph_echo = old_glyph;
-            draw_game_text(0, (char far *)&relocate_glyph_echo);
+            draw_game_text(0, &relocate_glyph_echo);
         }
         write_message_line(relocate_depart_text);
-        relocate_screen[old_row][old_column].glyph = old_glyph;
+        relocate_screen[old_row].cells[old_column].glyph = old_glyph;
     }
-    relocate_screen[old_row][old_column].flags |=
+    relocate_screen[old_row].cells[old_column].flags |=
         QMAJIK_DISPLAY_CELL_CHANGED;
 
     do {
@@ -4026,11 +3894,6 @@ place_actor:
 /* Random actor phase-away relocation recovered from MAJIK.EXE. */
 
 #define phase_shared shared_game_state
-#define phase_screen                                                \
-    (*(qmajik_display_runtime far *)                                 \
-         ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-/* Linker anchor for the byte-addressed display-runtime block. */
-extern unsigned char video_class;
 
 static char phase_message[] = "you phase away";
 
@@ -4053,25 +3916,25 @@ int phase_actor_away(qmajik_actor far *actor)
 
     if (phase_shared.hero == actor) {
         moveto(
-            (row - phase_shared.view_top + 1) * phase_screen.cell_width,
+            (row - phase_shared.view_top + 1) * step_across,
             (column - phase_shared.view_left + 1) *
-                phase_screen.cell_height);
+                step_down);
         display_code = map_cell_glyph(row, column);
         if (position_is_in_view(row, column) != 0) {
             putimage(
-                (row - phase_shared.view_top + 1) * phase_screen.cell_width,
+                (row - phase_shared.view_top + 1) * step_across,
                 (column - phase_shared.view_left + 1) *
-                    phase_screen.cell_height,
+                    step_down,
                 phase_shared.view_wipe_image, 0);
             phase_shared.glyph_echo.bytes[0] = (unsigned char)display_code;
             draw_game_text(0, &phase_shared.glyph_echo.bytes[0]);
         }
         write_message_line(phase_message);
-        phase_shared.screen_cells[row][column].glyph =
+        phase_shared.screen_cells[row].cells[column].glyph =
             (unsigned char)display_code;
     }
 
-    phase_shared.screen_cells[row][column].flags |= 1;
+    phase_shared.screen_cells[row].cells[column].flags |= 1;
     selected_row = selected_column = -1;
     while (abs(selected_row - row) > 10 ||
            abs(selected_column - column) > 10 ||

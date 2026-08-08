@@ -4,20 +4,18 @@
 /*
  * Compile-time ABI bridge for the recovered game sources only.
  *
- * Turbo C's huge model uses a 16-bit int and 32-bit long/far pointer.  The
- * modern build is therefore an i686 executable: long and pointers naturally
- * remain 32-bit, while this final spelling restores the recovered 16-bit int.
- * The build command also reproduces Turbo C's default -a- byte packing.
- * qmajik_modern.h is included first so SDL/libc-facing declarations retain
- * normal host integer types.  The SDL adapter itself is compiled without this
- * header.
+ * Turbo C's huge model uses a 16-bit int.  Recovered scalar fields retain
+ * that width on the x86-64 build, while semantic pointer fields use ordinary
+ * 64-bit host pointers.  The build command also reproduces Turbo C's default
+ * -a- byte packing. qmajik_modern.h is included first so SDL/libc-facing
+ * declarations retain normal host integer types.  The SDL adapter itself is
+ * compiled without this header.
  */
 #include "qmajik_modern.h"
+#include "../source/qtypes.h"
 
-/* Recovered translation units still contain named spacer objects because
-   other modules address the original DGROUP layout from a public anchor.
-   Clang normally drops an unreferenced file-static object before assembly,
-   which collapses those byte offsets. */
+/* Retain file-static recovered data that is intentionally shared through a
+   semantic public catalog rather than referenced in its owning unit. */
 #define static static __attribute__((used))
 #define int short
 

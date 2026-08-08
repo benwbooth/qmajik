@@ -2,6 +2,7 @@
 #include "qapi.h"
 #include "statusui.h"
 #include "viewdata.h"
+#include "parldata.h"
 /* Creature status panels, descriptions, and related commands (C38740). */
 
 
@@ -169,7 +170,7 @@ char status_disguise_type[] = "townsperson";
 char status_level_format[] = "LEVEL:     %d";
 char status_alignment_format[] = "ALIGNMENT: %s";
 char status_condition_label[] = "CONDITION: ";
-char status_wrapped_format[] = "%s,";
+qmajik_status_wrapped_text status_wrapped_text = {"%s,"};
 char status_hungry[] = "hungry";
 
 char status_action_no_monster[] = "can't see a monster there!";
@@ -226,12 +227,8 @@ enum dungeon_heading_layout {
     DUNGEON_HEADING_BASELINE_OFFSET = 5
 };
 
-extern unsigned char video_class;
 extern char far shared_message_buffer[];
 #define shared_panel shared_game_state
-#define display_constants                                      \
-    (*(qmajik_display_runtime far *)                            \
-          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
 
 
 /* Draw the panel's first line: "Royal City" on level 1, "City Sewers"
@@ -240,23 +237,23 @@ extern char far shared_message_buffer[];
 int draw_dungeon_level_heading(void)
 {
     draw_image_run(shared_panel.view_rows +
-                         display_constants.panel_gap,
+                         panel_gap,
                      DUNGEON_HEADING_IMAGE_RUN_LENGTH);
     moveto((shared_panel.view_rows +
-                          display_constants.panel_gap) *
-                             display_constants.cell_width,
-                         display_constants.character_height /
+                          panel_gap) *
+                             step_across,
+                         char_height /
                              DUNGEON_HEADING_HEIGHT_DIVISOR +
                          DUNGEON_HEADING_BASELINE_OFFSET);
     if (shared_panel.dungeon_level == DUNGEON_HEADING_FIRST_LEVEL) {
-        draw_game_text(display_constants.text_colour, royal_city_text);
+        draw_game_text(text_colour, royal_city_text);
     } else if (shared_panel.dungeon_level ==
                DUNGEON_HEADING_SEWER_LEVEL) {
-        draw_game_text(display_constants.text_colour, city_sewers_text);
+        draw_game_text(text_colour, city_sewers_text);
     } else {
         sprintf(shared_message_buffer, dungeon_level_format,
                 shared_panel.dungeon_level);
-        draw_game_text(display_constants.text_colour, shared_message_buffer);
+        draw_game_text(text_colour, shared_message_buffer);
     }
     return 0;
 }
@@ -268,7 +265,7 @@ int draw_dungeon_level_heading(void)
 
 /* ===== Begin inlined source: statusui.c ===== */
 #include "qapi.h"
-#include "mapaddr.h"
+#include "maprdata.h"
 #include "viewdata.h"
 #include "gstate.h"
 /* Status-panel and text-input helpers recovered from MAJIK.EXE. */
@@ -325,52 +322,25 @@ typedef struct file_record {
 
 #include "fileapi.h"
 
-/* Display setup block view (video_class - 0x971 = 0x5_1940, catalog 12). */
-struct display_constants_record {
-    char before_panel_gap[STATUS_DISPLAY_PREFIX_BYTES];
-    int panel_gap;              /* +0x0e (0x5_194E) */
-    char setup_middle[STATUS_DISPLAY_SETUP_MIDDLE_BYTES];
-    unsigned int step_across;   /* +0x98b (0x5_22CB): square's pixel step across */
-    char message_x_words[STATUS_DISPLAY_MESSAGE_X_BYTES];
-    int char_width;             /* +0x995 (0x5_22D5): measured from "A" */
-    char colour_words[STATUS_DISPLAY_COLOUR_BYTES];
-    int text_color;             /* +0x99d (0x5_22DD) */
-    char more_colour_words[STATUS_DISPLAY_MORE_COLOUR_BYTES];
-    int char_height;            /* +0x9a9 (0x5_22E9) */
-};
-
-/* Text-input bookkeeping in the map_runtime_data block; only the running length
-   at +0x14 is touched. */
-struct text_input_state_record {
-    char input_state_prefix[STATUS_INPUT_STATE_PREFIX_BYTES];
-    int length;
-};
-
-extern unsigned char video_class;
 extern char far shared_message_buffer[];
-#define display_constants                                      \
-    (*(struct display_constants_record far *)                  \
-          ((unsigned char far *)&video_class - QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-#define text_input_state \
-    (*(struct text_input_state_record far *)&map_runtime_data)
 
 
 /* Panel line 2: current hit points ("HPS:%d"). */
 int draw_hit_points(qmajik_actor far *actor)
 {
     draw_image_run(shared_game_state.view_rows +
-                         display_constants.panel_gap,
+                         panel_gap,
                      STATUS_PANEL_HIT_POINTS_LINE);
     moveto((shared_game_state.view_rows +
-                          display_constants.panel_gap) *
-                             display_constants.step_across,
-                         (display_constants.char_height /
+                          panel_gap) *
+                             step_across,
+                         (char_height /
                               STATUS_TEXT_VERTICAL_DIVISOR +
                           STATUS_TEXT_BASELINE_OFFSET) *
                              STATUS_PANEL_HIT_POINTS_LINE);
     sprintf(shared_message_buffer, hit_points_format,
             actor->stats->hit_points);
-    draw_game_text(display_constants.text_color, shared_message_buffer);
+    draw_game_text(text_colour, shared_message_buffer);
     return 0;
 }
 
@@ -378,18 +348,18 @@ int draw_hit_points(qmajik_actor far *actor)
 int draw_experience(qmajik_actor far *actor)
 {
     draw_image_run(shared_game_state.view_rows +
-                         display_constants.panel_gap,
+                         panel_gap,
                      STATUS_PANEL_EXPERIENCE_LINE);
     moveto((shared_game_state.view_rows +
-                          display_constants.panel_gap) *
-                             display_constants.step_across,
-                         (display_constants.char_height /
+                          panel_gap) *
+                             step_across,
+                         (char_height /
                               STATUS_TEXT_VERTICAL_DIVISOR +
                           STATUS_TEXT_BASELINE_OFFSET) *
                              STATUS_PANEL_EXPERIENCE_LINE);
     sprintf(shared_message_buffer, energy_points_format,
             actor->stats->experience);
-    draw_game_text(display_constants.text_color, shared_message_buffer);
+    draw_game_text(text_colour, shared_message_buffer);
     return 0;
 }
 
@@ -397,17 +367,17 @@ int draw_experience(qmajik_actor far *actor)
 int draw_level(qmajik_actor far *actor)
 {
     draw_image_run(shared_game_state.view_rows +
-                         display_constants.panel_gap,
+                         panel_gap,
                      STATUS_PANEL_LEVEL_LINE);
     moveto((shared_game_state.view_rows +
-                          display_constants.panel_gap) *
-                             display_constants.step_across,
-                         (display_constants.char_height /
+                          panel_gap) *
+                             step_across,
+                         (char_height /
                               STATUS_TEXT_VERTICAL_DIVISOR +
                           STATUS_TEXT_BASELINE_OFFSET) *
                              STATUS_PANEL_LEVEL_LINE);
     sprintf(shared_message_buffer, level_format, actor->level);
-    draw_game_text(display_constants.text_color, shared_message_buffer);
+    draw_game_text(text_colour, shared_message_buffer);
     return 0;
 }
 
@@ -416,19 +386,19 @@ int draw_level(qmajik_actor far *actor)
 int draw_armor_class(qmajik_actor far *actor)
 {
     draw_image_run(shared_game_state.view_rows +
-                         display_constants.panel_gap,
+                         panel_gap,
                      STATUS_PANEL_ARMOR_LINE);
     moveto((shared_game_state.view_rows +
-                          display_constants.panel_gap) *
-                             display_constants.step_across,
-                         (display_constants.char_height /
+                          panel_gap) *
+                             step_across,
+                         (char_height /
                               STATUS_TEXT_VERTICAL_DIVISOR +
                           STATUS_TEXT_BASELINE_OFFSET) *
                              STATUS_PANEL_ARMOR_LINE);
     sprintf(shared_message_buffer, armor_format,
             total_actor_effect(actor, QMAJIK_TAG_ARMOUR_OR_POWER,
                                actor->stats->armour_base));
-    draw_game_text(display_constants.text_color, shared_message_buffer);
+    draw_game_text(text_colour, shared_message_buffer);
     return 0;
 }
 
@@ -436,17 +406,17 @@ int draw_armor_class(qmajik_actor far *actor)
 int draw_mana(qmajik_actor far *actor)
 {
     draw_image_run(shared_game_state.view_rows +
-                         display_constants.panel_gap,
+                         panel_gap,
                      STATUS_PANEL_MANA_LINE);
     moveto((shared_game_state.view_rows +
-                          display_constants.panel_gap) *
-                             display_constants.step_across,
-                         (display_constants.char_height /
+                          panel_gap) *
+                             step_across,
+                         (char_height /
                               STATUS_TEXT_VERTICAL_DIVISOR +
                           STATUS_TEXT_BASELINE_OFFSET) *
                              STATUS_PANEL_MANA_LINE);
     sprintf(shared_message_buffer, mana_format, actor->stats->mana);
-    draw_game_text(display_constants.text_color, shared_message_buffer);
+    draw_game_text(text_colour, shared_message_buffer);
     return 0;
 }
 
@@ -454,17 +424,17 @@ int draw_mana(qmajik_actor far *actor)
 int draw_time(void)
 {
     draw_image_run(shared_game_state.view_rows +
-                         display_constants.panel_gap,
+                         panel_gap,
                      STATUS_PANEL_TIME_LINE);
     moveto((shared_game_state.view_rows +
-                          display_constants.panel_gap) *
-                             display_constants.step_across,
-                         (display_constants.char_height /
+                          panel_gap) *
+                             step_across,
+                         (char_height /
                               STATUS_TEXT_VERTICAL_DIVISOR +
                           STATUS_TEXT_BASELINE_OFFSET) *
                              STATUS_PANEL_TIME_LINE);
     sprintf(shared_message_buffer, time_format, shared_game_state.game_clock);
-    draw_game_text(display_constants.text_color, shared_message_buffer);
+    draw_game_text(text_colour, shared_message_buffer);
     return 0;
 }
 
@@ -493,11 +463,11 @@ char far *read_text_input(char far *text)
         case STATUS_KEY_BACKSPACE:
             --index;
             if (index >= 0) {
-                moveto(cursor_x - display_constants.char_width + 1,
+                moveto(cursor_x - character_pixel_width + 1,
                        cursor_y);
                 putimage(getx(), cursor_y,
                          shared_game_state.view_run_image, 0);
-                --text_input_state.length;
+                --map_runtime_data.last_message_length;
             } else {
                 index = 0;
             }
@@ -506,12 +476,12 @@ char far *read_text_input(char far *text)
             text[index] = (char)key;
             ++index;
             shared_game_state.glyph_echo.bytes[0] = (char)key;
-            draw_game_text_at(display_constants.text_color,
+            draw_game_text_at(text_colour,
                               cursor_x, cursor_y,
                               &shared_game_state.glyph_echo.bytes[0]);
-            moveto(display_constants.char_width + cursor_x - 1,
+            moveto(character_pixel_width + cursor_x - 1,
                    cursor_y);
-            ++text_input_state.length;
+            ++map_runtime_data.last_message_length;
         }
     } while (key != STATUS_KEY_ESCAPE && key != STATUS_KEY_RETURN);
     return text;
@@ -529,7 +499,7 @@ int read_and_echo_key(void)
     key = read_key_code();
     if (key != STATUS_KEY_ESCAPE) {
         shared_game_state.glyph_echo.bytes[0] = (char)key;
-        draw_game_text_at(display_constants.text_color,
+        draw_game_text_at(text_colour,
                           cursor_x, cursor_y,
                           &shared_game_state.glyph_echo.bytes[0]);
     }
@@ -663,62 +633,12 @@ int decode_rumor(char far *text)
 #define status_record full_status_record
 /* ===== Begin inlined source: status.c ===== */
 #include "qapi.h"
-#include "bestaddr.h"
+#include "bestdata.h"
 #include "statusui.h"
 /* Full-screen monster status display and condition listing. */
 
-/* Display setup block view (video_class - 0x971 = 0x5_1940, catalog 12). */
-struct status_layout {
-    char setup_head[QMAJIK_DISPLAY_SETUP_PREFIX_BYTES];
-    int video_class;            /* +0x971 (0x5_22B1): 0 CGA mono, 1 EGA/VGA, 2 CGA colour */
-    char line_and_colour_words[STATUS_LAYOUT_LINE_AND_COLOUR_BYTES];
-    int column_step;            /* +0x993 (0x5_22D3): pixel step per text column
-                                   (the shims read this word as MESSAGE_X) */
-    char character_metrics[STATUS_LAYOUT_CHARACTER_METRIC_BYTES];
-    int text_colour;            /* +0x99d (0x5_22DD) */
-    char colour_words[STATUS_LAYOUT_COLOUR_WORD_BYTES];
-    int step_down;              /* +0x9a3 (0x5_22E3): square's pixel step down */
-    char run_words[STATUS_LAYOUT_RUN_WORD_BYTES];
-    int char_height;            /* +0x9a9 (0x5_22E9) */
-};
-
-/* Fifty-byte variant template (catalog 5); the name opens it. */
-struct status_class {
-    char far *name;
-    char template_body[STATUS_TEMPLATE_BODY_BYTES];
-};
-
-/* Twelve-byte species entry (bestiary_data+0x313e): name, then the far pointer
-   to the kind's variant templates. */
-struct status_species_group {
-    char far *species_name;
-    int variant_count;          /* +0x04 */
-    struct status_class far *templates; /* +0x06 */
-    int group_metadata;         /* +0x0a: remaining species-group metadata */
-};
-
-/* Master variant table entry (stride 33); the name at +0x1b is the
-   state's display text ("you are no longer as %s" uses the same slot). */
-struct status_descriptor {
-    char before_name[STATUS_DESCRIPTOR_NAME_OFFSET];
-    char far *name;             /* +0x1b */
-    char entry_tail[STATUS_DESCRIPTOR_TAIL_BYTES]; /* +0x1f */
-};
-
-extern unsigned char video_class;
-#define species_group_table_base \
-    ((unsigned char far *)&bestiary_data + STATUS_SPECIES_GROUP_TABLE_OFFSET)
-extern unsigned char master_variant_table_end;
 extern char far shared_message_buffer[];
-#define status_layout                                          \
-    (*(struct status_layout far *)                             \
-          ((unsigned char far *)&video_class - \
-           QMAJIK_DISPLAY_SETUP_PREFIX_BYTES))
-#define status_species_groups \
-    ((struct status_species_group far *)species_group_table_base)
-#define status_descriptors \
-    ((struct status_descriptor far *) \
-         QMAJIK_MASTER_VARIANT_BASE)
+#define status_species_groups bestiary_data.species
 
 
 /* Draw the full-screen MONSTER STATUS sheet: the twelve stat rows as
@@ -734,13 +654,13 @@ extern char far shared_message_buffer[];
    listing conditions. */
 int draw_monster_status_screen(qmajik_actor far *subject)
 {
-    unsigned char far *stat_bytes;
+    qmajik_stat_value far *stat_cursor;
     int maximum_or_condition_written;
     int current_or_condition_row;
     unsigned int label_padding;
     int species_known;
     int flag_value;
-    struct status_class far *template;
+    qmajik_actor_template far *template;
     qmajik_effect_record far *condition_effect;
     char formatted_detail[STATUS_SCRATCH_BUFFER_BYTES];
     register unsigned int stat_index;
@@ -748,61 +668,64 @@ int draw_monster_status_screen(qmajik_actor far *subject)
 
     cleardevice();
     draw_layered_viewport_border();
-    setcolor(status_layout.text_colour);
-    setfillstyle(STATUS_SOLID_FILL_PATTERN, status_layout.text_colour);
+    setcolor(text_colour);
+    setfillstyle(STATUS_SOLID_FILL_PATTERN, text_colour);
 
-    if (status_layout.video_class == QMAJIK_EGA_VGA_VIDEO_CLASS)
+    if (video_class == QMAJIK_EGA_VGA_VIDEO_CLASS)
         line_pad = STATUS_EGA_LINE_PADDING;
     else
         line_pad = STATUS_OTHER_LINE_PADDING;
 
     rectangle(
-        status_layout.column_step * STATUS_TITLE_BOX_LEFT_COLUMN,
-        status_layout.step_down / 2,
-        status_layout.column_step * STATUS_TITLE_BOX_RIGHT_COLUMN,
-        (status_layout.char_height / 2 + line_pad) *
+        message_x * STATUS_TITLE_BOX_LEFT_COLUMN,
+        step_down / 2,
+        message_x * STATUS_TITLE_BOX_RIGHT_COLUMN,
+        (char_height / 2 + line_pad) *
             STATUS_STATS_BOX_TOP_ROW);
     rectangle(
-        status_layout.column_step * STATUS_STATS_BOX_LEFT_COLUMN,
-        (status_layout.char_height / 2 + line_pad) *
+        message_x * STATUS_STATS_BOX_LEFT_COLUMN,
+        (char_height / 2 + line_pad) *
             STATUS_STATS_BOX_TOP_ROW,
-        status_layout.column_step * STATUS_STATS_BOX_RIGHT_COLUMN,
-        (status_layout.char_height / 2 + line_pad) *
+        message_x * STATUS_STATS_BOX_RIGHT_COLUMN,
+        (char_height / 2 + line_pad) *
             STATUS_STATS_BOX_BOTTOM_ROW);
     rectangle(
-        status_layout.column_step * STATUS_DETAILS_BOX_LEFT_COLUMN,
-        (status_layout.char_height / 2 + line_pad) *
+        message_x * STATUS_DETAILS_BOX_LEFT_COLUMN,
+        (char_height / 2 + line_pad) *
             STATUS_DETAILS_BOX_TOP_ROW,
-        status_layout.column_step * STATUS_DETAILS_BOX_RIGHT_COLUMN,
-        (status_layout.char_height / 2 + line_pad) *
+        message_x * STATUS_DETAILS_BOX_RIGHT_COLUMN,
+        (char_height / 2 + line_pad) *
             STATUS_DETAILS_BOX_BOTTOM_ROW);
     rectangle(
-        status_layout.column_step * STATUS_PROMPT_BOX_LEFT_COLUMN,
-        (status_layout.char_height / 2 + line_pad) *
+        message_x * STATUS_PROMPT_BOX_LEFT_COLUMN,
+        (char_height / 2 + line_pad) *
             STATUS_PROMPT_BOX_TOP_ROW,
-        status_layout.column_step * STATUS_PROMPT_BOX_RIGHT_COLUMN,
-        (status_layout.char_height / 2 + line_pad) *
+        message_x * STATUS_PROMPT_BOX_RIGHT_COLUMN,
+        (char_height / 2 + line_pad) *
             STATUS_PROMPT_BOX_BOTTOM_ROW);
 
-    moveto(status_layout.column_step * STATUS_TITLE_COLUMN,
-           status_layout.step_down / 2 + line_pad);
-    draw_game_text(status_layout.text_colour, status_title);
-    moveto(status_layout.column_step * STATUS_STAT_HEADING_COLUMN,
-           (status_layout.char_height / 2 + line_pad) *
+    moveto(message_x * STATUS_TITLE_COLUMN,
+           step_down / 2 + line_pad);
+    draw_game_text(text_colour, status_title);
+    moveto(message_x * STATUS_STAT_HEADING_COLUMN,
+           (char_height / 2 + line_pad) *
                STATUS_STAT_HEADING_ROW);
-    draw_game_text(status_layout.text_colour, status_current_maximum);
-    moveto(status_layout.column_step * STATUS_CONTINUE_COLUMN,
-           (status_layout.char_height / 2 + line_pad) *
+    draw_game_text(text_colour, status_current_maximum);
+    moveto(message_x * STATUS_CONTINUE_COLUMN,
+           (char_height / 2 + line_pad) *
                STATUS_CONTINUE_ROW);
-    draw_game_text(status_layout.text_colour, status_continue);
+    draw_game_text(text_colour, status_continue);
 
-    stat_bytes = (unsigned char far *)subject->stats;
+    /* The two named six-value arrays are contiguous in qmajik_actor_stats.
+       Advance one working-stat cursor while the matching base value is the
+       corresponding element in the immediately following named array. */
+    stat_cursor = subject->stats->working_stats;
     for (stat_index = 0;
          stat_index < QMAJIK_BASE_STAT_COUNT;
          ++stat_index) {
         maximum_or_condition_written = total_actor_effect(
             subject, status_attribute_keys[stat_index],
-            stat_bytes[QMAJIK_BASE_STAT_COUNT]);
+            stat_cursor[QMAJIK_BASE_STAT_COUNT]);
         for (label_padding = 0;
              label_padding < STATUS_STAT_LABEL_WIDTH - strlen(
                                 status_stat_names[stat_index]);
@@ -812,14 +735,15 @@ int draw_monster_status_screen(qmajik_actor far *subject)
         sprintf(
             shared_message_buffer, status_row_format,
             status_stat_names[stat_index], formatted_detail,
-            maximum_or_condition_written, *stat_bytes);
+            maximum_or_condition_written,
+            *stat_cursor);
         moveto(
-            status_layout.column_step * STATUS_STAT_COLUMN,
-            (status_layout.char_height / 2 + line_pad) * stat_index +
-                (status_layout.char_height / 2 + line_pad) *
+            message_x * STATUS_STAT_COLUMN,
+            (char_height / 2 + line_pad) * stat_index +
+                (char_height / 2 + line_pad) *
                     STATUS_FIRST_STAT_ROW);
-        draw_game_text(status_layout.text_colour, shared_message_buffer);
-        ++stat_bytes;
+        draw_game_text(text_colour, shared_message_buffer);
+        ++stat_cursor;
     }
 
     while (stat_index < STATUS_STAT_ROW_COUNT) {
@@ -865,18 +789,18 @@ summed_secondary_stat:
             status_stat_names[stat_index], formatted_detail,
             current_or_condition_row, maximum_or_condition_written);
         moveto(
-            status_layout.column_step * STATUS_STAT_COLUMN,
-            (status_layout.char_height / 2 + line_pad) * stat_index +
-                (status_layout.char_height / 2 + line_pad) *
+            message_x * STATUS_STAT_COLUMN,
+            (char_height / 2 + line_pad) * stat_index +
+                (char_height / 2 + line_pad) *
                     STATUS_FIRST_STAT_ROW);
-        draw_game_text(status_layout.text_colour, shared_message_buffer);
+        draw_game_text(text_colour, shared_message_buffer);
         ++stat_index;
     }
 
-    moveto(status_layout.column_step * STATUS_DETAIL_COLUMN,
-           (status_layout.char_height / 2 + line_pad) *
+    moveto(message_x * STATUS_DETAIL_COLUMN,
+           (char_height / 2 + line_pad) *
                STATUS_SPECIES_ROW);
-    template = status_species_groups[subject->kind_index].templates;
+    template = status_species_groups[subject->kind_index].variants;
     template += subject->variant;
 
 species_retry:
@@ -896,10 +820,10 @@ species_retry:
         sprintf(shared_message_buffer,
                 status_species_format,
                 status_disguise_species);
-        draw_game_text(status_layout.text_colour, shared_message_buffer);
+        draw_game_text(text_colour, shared_message_buffer);
         moveto(
-            status_layout.column_step * STATUS_DETAIL_COLUMN,
-            (status_layout.char_height / 2 + line_pad) *
+            message_x * STATUS_DETAIL_COLUMN,
+            (char_height / 2 + line_pad) *
                 STATUS_TYPE_ROW);
         sprintf(shared_message_buffer,
                 status_type_format,
@@ -907,32 +831,32 @@ species_retry:
     } else {
         sprintf(
             shared_message_buffer, status_species_format,
-            status_species_groups[subject->kind_index].species_name);
-        draw_game_text(status_layout.text_colour, shared_message_buffer);
+            status_species_groups[subject->kind_index].name);
+        draw_game_text(text_colour, shared_message_buffer);
         moveto(
-            status_layout.column_step * STATUS_DETAIL_COLUMN,
-            (status_layout.char_height / 2 + line_pad) *
+            message_x * STATUS_DETAIL_COLUMN,
+            (char_height / 2 + line_pad) *
                 STATUS_TYPE_ROW);
         sprintf(shared_message_buffer,
                 status_type_format, template->name);
     }
-    draw_game_text(status_layout.text_colour, shared_message_buffer);
+    draw_game_text(text_colour, shared_message_buffer);
 
-    moveto(status_layout.column_step * STATUS_DETAIL_COLUMN,
-           (status_layout.char_height / 2 + line_pad) * STATUS_LEVEL_ROW);
+    moveto(message_x * STATUS_DETAIL_COLUMN,
+           (char_height / 2 + line_pad) * STATUS_LEVEL_ROW);
     sprintf(shared_message_buffer,
             status_level_format, subject->level);
-    draw_game_text(status_layout.text_colour, shared_message_buffer);
+    draw_game_text(text_colour, shared_message_buffer);
 
-    moveto(status_layout.column_step * STATUS_DETAIL_COLUMN,
-           (status_layout.char_height / 2 + line_pad) *
+    moveto(message_x * STATUS_DETAIL_COLUMN,
+           (char_height / 2 + line_pad) *
                STATUS_ALIGNMENT_ROW);
     sprintf(shared_message_buffer, status_alignment_format,
             choose_related_record(subject));
-    draw_game_text(status_layout.text_colour, shared_message_buffer);
+    draw_game_text(text_colour, shared_message_buffer);
 
-    moveto(status_layout.column_step * STATUS_DETAIL_COLUMN,
-           (status_layout.char_height / 2 + line_pad) *
+    moveto(message_x * STATUS_DETAIL_COLUMN,
+           (char_height / 2 + line_pad) *
                STATUS_CONDITION_ROW);
     sprintf(shared_message_buffer, status_condition_label);
     if (species_known == 0)
@@ -953,23 +877,23 @@ species_retry:
             continue;
         strcpy(
             formatted_detail,
-            status_descriptors[
+            type_catalog.action_definitions[
                 status_flag_conditions[stat_index].descriptor &
-                    QMAJIK_MASTER_VARIANT_INDEX_MASK].name);
+                    QMAJIK_MASTER_VARIANT_INDEX_MASK].gone_text);
         if (strlen(shared_message_buffer) +
                 strlen(formatted_detail) > STATUS_CONDITION_TEXT_COLUMNS) {
-            draw_game_text(status_layout.text_colour,
+            draw_game_text(text_colour,
                            shared_message_buffer);
             moveto(
-                status_layout.column_step * STATUS_CONDITION_WRAP_COLUMN,
-                (status_layout.char_height / 2 + line_pad) *
+                message_x * STATUS_CONDITION_WRAP_COLUMN,
+                (char_height / 2 + line_pad) *
                     current_or_condition_row);
             ++current_or_condition_row;
             sprintf(shared_message_buffer,
-                    status_wrapped_format, formatted_detail);
+                    status_wrapped_text.full, formatted_detail);
         } else {
             strcat(shared_message_buffer, formatted_detail);
-            strcat(shared_message_buffer, status_comma);
+            strcat(shared_message_buffer, status_wrapped_text.parts.comma);
         }
         maximum_or_condition_written = 1;
     }
@@ -986,22 +910,22 @@ species_retry:
             continue;
         strcpy(
             formatted_detail,
-            status_descriptors[
-                status_effect_descriptors[stat_index]].name);
+            type_catalog.action_definitions[
+                status_effect_descriptors[stat_index]].gone_text);
         if (strlen(shared_message_buffer) +
                 strlen(formatted_detail) > STATUS_CONDITION_TEXT_COLUMNS) {
-            draw_game_text(status_layout.text_colour,
+            draw_game_text(text_colour,
                            shared_message_buffer);
             moveto(
-                status_layout.column_step * STATUS_CONDITION_WRAP_COLUMN,
-                (status_layout.char_height / 2 + line_pad) *
+                message_x * STATUS_CONDITION_WRAP_COLUMN,
+                (char_height / 2 + line_pad) *
                     current_or_condition_row);
             ++current_or_condition_row;
             sprintf(shared_message_buffer,
-                    status_wrapped_format, formatted_detail);
+                    status_wrapped_text.full, formatted_detail);
         } else {
             strcat(shared_message_buffer, formatted_detail);
-            strcat(shared_message_buffer, status_comma);
+            strcat(shared_message_buffer, status_wrapped_text.parts.comma);
         }
         maximum_or_condition_written = 1;
     }
@@ -1011,17 +935,17 @@ species_retry:
         condition_effect->magnitude < STATUS_FULLNESS_HUNGRY_BELOW) {
         if (strlen(shared_message_buffer) +
                 strlen(status_hungry) > STATUS_CONDITION_TEXT_COLUMNS) {
-            draw_game_text(status_layout.text_colour,
+            draw_game_text(text_colour,
                            shared_message_buffer);
             moveto(
-                status_layout.column_step * STATUS_CONDITION_WRAP_COLUMN,
-                (status_layout.char_height / 2 + line_pad) *
+                message_x * STATUS_CONDITION_WRAP_COLUMN,
+                (char_height / 2 + line_pad) *
                     current_or_condition_row);
             ++current_or_condition_row;
-            draw_game_text(status_layout.text_colour, status_hungry);
+            draw_game_text(text_colour, status_hungry);
         } else {
             strcat(shared_message_buffer, status_hungry);
-            draw_game_text(status_layout.text_colour,
+            draw_game_text(text_colour,
                            shared_message_buffer);
         }
         maximum_or_condition_written = 0;
@@ -1034,7 +958,7 @@ species_retry:
         strlen(shared_message_buffer) - 1] = 0;
 
 render_conditions:
-    draw_game_text(status_layout.text_colour, shared_message_buffer);
+    draw_game_text(text_colour, shared_message_buffer);
 
 wait_for_key:
     read_and_echo_key();
@@ -1054,14 +978,6 @@ wait_for_key:
 
 typedef qmajik_actor status_action_actor;
 
-extern unsigned char floor_list_table;
-#define status_action_map \
-    ((qmajik_index_row far *)shared_game_state.grid)
-#define status_action_creature_lists \
-    (*(status_action_actor far * far * far *) \
-          (&floor_list_table + 4U))
-
-
 
 /* The S (monster status) action: pick a target square and require a
    visible creature there; its status screen shows when it is the hero,
@@ -1078,8 +994,9 @@ int show_monster_status(status_action_actor far *actor)
     row_pointer = &row;
     column_pointer = &column;
     if (pick_map_target(actor, row_pointer, column_pointer) != 0) {
-        actor = status_action_creature_lists[
-            status_action_map[*row_pointer][*column_pointer].creature];
+        actor = cell_actor_lists[
+            shared_game_state.grid[*row_pointer]
+                .cells[*column_pointer].creature];
         if (actor == 0 ||
             find_visible_actor(shared_game_state.hero->row,
                                shared_game_state.hero->column,
@@ -1106,7 +1023,6 @@ int show_monster_status(status_action_actor far *actor)
     return 0;
 }
 
-#undef status_action_map
 /* ===== End inlined source: monstat.c ===== */
 /* ===== Begin inlined source: newgame.c ===== */
 #include "qapi.h"
@@ -1117,24 +1033,13 @@ int show_monster_status(status_action_actor far *actor)
 /* Contextual name for a canonical starting-inventory item. */
 typedef qmajik_item newgame_item;
 
-extern unsigned char video_class;
-extern unsigned char parley_party_slots;
 extern char far shared_message_buffer[];
 /* Display setup words (base 0x5_1940): message x, char height, text colour. */
-#define newgame_message_x (*(int far *)(&video_class + 34U))
-#define newgame_char_height (*(int far *)(&video_class + 56U))
-#define newgame_text_color (*(int far *)(&video_class + 44U))
+#define newgame_message_x message_x
+#define newgame_char_height char_height
+#define newgame_text_color text_colour
 #define hero \
-    (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
-/* Party slot array (parley.c): slot 0 carries the player, slot 1 is
-   zeroed to end the list. */
-#define player_actor \
-    (*(qmajik_actor far * far *)(&parley_party_slots + 0U))
-#define party_list_terminator \
-    (*(unsigned long far *)(&parley_party_slots + 4U))
-
-
-
+    shared_game_state.hero
 /* Show the title menu ((s)tart / escape to the exit panel), then build
    the hero: kind zero with one of sixteen starting variants, hunting
    (state bit 1) with ten turn credits, experience seeded at 50 doubled
@@ -1144,7 +1049,7 @@ extern char far shared_message_buffer[];
    hero lands in the hero pointer and the first party slot. */
 int setup_new_game(void)
 {
-    unsigned long experience_points;
+    uint32_t experience_points;
     qmajik_actor far *hero_actor;
     newgame_item far *pack_item;
     register int loop_index;
@@ -1252,8 +1157,8 @@ create_hero:
     }
 
     hero = hero_actor;
-    player_actor = hero;
-    party_list_terminator = 0;
+    parley_related_results[0] = hero;
+    parley_related_results[1] = 0;
     initialize_graphics_text_layout();
     return 0;
 }
@@ -1263,11 +1168,10 @@ create_hero:
 #include "viewdata.h"
 /* Six-line game-over/exit panel recovered from MAJIK.EXE. */
 
-extern unsigned char video_class;
 /* Display setup words (base 0x5_1940): message x, char height, text colour. */
-#define panel_message_x (*(int far *)(&video_class + 34U))
-#define panel_char_height (*(int far *)(&video_class + 56U))
-#define panel_text_color (*(int far *)(&video_class + 44U))
+#define panel_message_x message_x
+#define panel_char_height char_height
+#define panel_text_color text_colour
 
 
 
@@ -1315,8 +1219,7 @@ enum get_pack_layout {
     GET_DESCRIPTOR_FLAG_BYTES = 2,
     GET_DEFINITION_HEADER_BYTES = 5,
     GET_DEFINITION_TAIL_BYTES = 2,
-    GET_AMOUNT_INPUT_BYTES = 8,
-    GET_PACK_SUFFIX_POINTER_OFFSET = 12
+    GET_AMOUNT_INPUT_BYTES = 8
 };
 
 enum get_hand_state {
@@ -1344,26 +1247,17 @@ enum get_hand_state {
 #define GET_HANDS_SHARE_ITEM_BIT 0x08
 #define GET_TWO_HANDED_CATEGORY 0x0800
 
-/* Effect record view; the magnitude holds the quantity. */
-struct get_record {
-    struct get_record far *next;
-    char record_middle[GET_RECORD_MIDDLE_BYTES];
-    int magnitude;              /* +0x12 */
-};
-
 /* 33-byte variant descriptor; the categories word carries the
    two-handed bit (0x800). */
 /* Eleven-byte kind entry from a class table (catalog 7). */
-extern unsigned char item_definition_data;
 #define definition_groups \
-    ((qmajik_item_kind far * far *)(&item_definition_data + QMAJIK_ITEM_CLASS_POINTER_TABLE_OFFSET))
+    item_catalog.class_tables
 extern char far shared_message_buffer[];
 extern char far *pack_suffix;
 extern int far menu_list_count;
-extern unsigned char far menu_display_data;
-/* " is put in the pack." caption (menu_display_data+12) and the text-list count. */
-#define pack_suffix (*(char far * far *)(&menu_display_data + GET_PACK_SUFFIX_POINTER_OFFSET))
-#define menu_list_count QMAJIK_MENU_LIST_COUNT_FAR(menu_display_data)
+/* The pack-placement suffix and the number of collected choices. */
+#define pack_suffix menu_display_data.pack_message_suffix
+#define menu_list_count menu_display_data.entry_count
 
 
 
@@ -1381,13 +1275,11 @@ int get_item_from_pack(qmajik_actor far *actor)
     qmajik_item far *selected;
     qmajik_item far *copy;
     qmajik_equipped_hands far *hands;
-    struct get_record far *amount_record;
+    qmajik_effect_record far *amount_record;
     qmajik_item_variant far *descriptor;
     char input[GET_AMOUNT_INPUT_BYTES];
     register int hand_state;
     register int amount;
-
-#define SELECTED ((qmajik_item far *)selected)
 
     if (actor->equipment_slots == 0) {
         write_message_line(get_no_hands);
@@ -1403,13 +1295,13 @@ int get_item_from_pack(qmajik_actor far *actor)
 
     clear_screen_entries();
     while (selected != 0) {
-        if ((SELECTED->flags & QMAJIK_ITEM_IN_PILE) == 0)
-            add_text_list_entry(SELECTED, 0);
-        while (SELECTED->next != 0 &&
-               (SELECTED->flags & QMAJIK_ITEM_CHAINED) != 0)
-            selected = SELECTED->next;
+        if ((selected->flags & QMAJIK_ITEM_IN_PILE) == 0)
+            add_text_list_entry(selected, 0);
+        while (selected->next != 0 &&
+               (selected->flags & QMAJIK_ITEM_CHAINED) != 0)
+            selected = selected->next;
         if (selected != 0)
-            selected = SELECTED->next;
+            selected = selected->next;
     }
     if (menu_list_count == 0) {
 nothing_in_pack:
@@ -1423,9 +1315,9 @@ nothing_in_pack:
 
     amount = 1;
     if ((amount_record = find_record_by_kind(
-             SELECTED->effects, QMAJIK_EFFECT_QUANTITY)) != 0 &&
+             selected->effects, QMAJIK_EFFECT_QUANTITY)) != 0 &&
         amount_record->magnitude > 1) {
-        write_message_line(format_item_display_name(SELECTED));
+        write_message_line(format_item_display_name(selected));
         sprintf(shared_message_buffer, get_amount_prompt,
                        amount_record->magnitude);
         write_message_line(shared_message_buffer);
@@ -1437,11 +1329,11 @@ nothing_in_pack:
         }
     }
 
-    hands = (qmajik_equipped_hands far *)actor->equipment_slots;
+    hands = &actor->equipment_slots->hands;
     descriptor =
-        definition_groups[SELECTED->item_class][SELECTED->kind]
+        definition_groups[selected->item_class][selected->kind]
             .variants;
-    descriptor = descriptor + SELECTED->variant;
+    descriptor = descriptor + selected->variant;
 
     hand_state = GET_HANDS_EMPTY;
     if (hands->right_hand != 0)
@@ -1455,7 +1347,7 @@ nothing_in_pack:
 
     if (amount_record != 0 && amount_record->magnitude > amount) {
         /* split the stack: the clone leaves the pack with the amount */
-        copy = clone_object_record(SELECTED);
+        copy = clone_object_record(selected);
         copy->row = actor->row;
         copy->column = actor->column;
         run_tag_items(copy, QMAJIK_TAG_ENTITY_ARRIVAL);
@@ -1468,7 +1360,7 @@ nothing_in_pack:
                 detach_and_free_object_run(copy, amount_record);
         }
         selected = copy;
-    } else if (unlink_actor_node(actor, SELECTED) != 0) {
+    } else if (unlink_actor_node(actor, selected) != 0) {
         report_cell_group_failure(get_error_one);
     }
 
@@ -1481,7 +1373,7 @@ nothing_in_pack:
             report_cell_group_failure(get_error_two);
 
         strcpy(shared_message_buffer, get_article);
-        strcat(shared_message_buffer, format_item_display_name(SELECTED));
+        strcat(shared_message_buffer, format_item_display_name(selected));
         strcat(shared_message_buffer, get_two_hands);
         write_message_line(shared_message_buffer);
 
@@ -1518,11 +1410,11 @@ nothing_in_pack:
                         format_item_display_name(hands->shield_arm));
             strcat(shared_message_buffer, get_remove_suffix);
             write_message_line(shared_message_buffer);
-            insert_inventory_chain(actor, SELECTED);
+            insert_inventory_chain(actor, selected);
             return 0;
         }
-        hands->left_hand = SELECTED;
-        hands->right_hand = SELECTED;
+        hands->left_hand = selected;
+        hands->right_hand = selected;
         goto item_taken;
     }
 
@@ -1535,14 +1427,14 @@ nothing_in_pack:
 
     if (hand_state == GET_HANDS_RIGHT_OCCUPIED ||
         hand_state == GET_HANDS_RIGHT_AND_LEFT_SHIELD)
-        hands->left_hand = SELECTED;
+        hands->left_hand = selected;
     if (hand_state == GET_HANDS_EMPTY ||
         hand_state == GET_HANDS_LEFT_OCCUPIED ||
         hand_state == GET_HANDS_LEFT_EQUALS_SHIELD ||
         hand_state == GET_HANDS_LEFT_OCCUPIED_SHIELD ||
         hand_state == GET_HANDS_LEFT_EQUALS_RIGHT ||
         hand_state == GET_HANDS_LEFT_SHIELD_AND_SHARED)
-        hands->right_hand = SELECTED;
+        hands->right_hand = selected;
 
     if (hand_state == GET_HANDS_BOTH_WITH_LEFT_SHIELD) {
         if (run_tag_items(hands->right_hand, QMAJIK_TAG_FASTENED_ITEM) != 0)
@@ -1553,7 +1445,7 @@ nothing_in_pack:
                     format_item_display_name(hands->right_hand));
         strcat(shared_message_buffer, pack_suffix);
         write_message_line(shared_message_buffer);
-        hands->right_hand = SELECTED;
+        hands->right_hand = selected;
     }
 
     if (hand_state == GET_HANDS_BOTH_SEPARATE) {
@@ -1569,7 +1461,7 @@ nothing_in_pack:
                         format_item_display_name(hands->right_hand));
             strcat(shared_message_buffer, pack_suffix);
             write_message_line(shared_message_buffer);
-            hands->right_hand = SELECTED;
+            hands->right_hand = selected;
         } else if (hands->left_hand == copy) {
             if (run_tag_items(hands->left_hand,
                                             QMAJIK_TAG_FASTENED_ITEM) != 0)
@@ -1580,9 +1472,9 @@ nothing_in_pack:
                         format_item_display_name(hands->left_hand));
             strcat(shared_message_buffer, pack_suffix);
             write_message_line(shared_message_buffer);
-            hands->left_hand = SELECTED;
+            hands->left_hand = selected;
         } else {
-            insert_inventory_chain(actor, SELECTED);
+            insert_inventory_chain(actor, selected);
             write_message_line(get_aborted);
             return 0;
         }
@@ -1591,7 +1483,7 @@ nothing_in_pack:
     if (hand_state == GET_HANDS_BOTH_SHARED) {
         if (run_tag_items(hands->left_hand, QMAJIK_TAG_FASTENED_ITEM) != 0) {
 restore_selected:
-            insert_inventory_chain(actor, SELECTED);
+            insert_inventory_chain(actor, selected);
             goto action_finished;
         }
         insert_inventory_chain(actor, hands->left_hand);
@@ -1600,19 +1492,19 @@ restore_selected:
                     format_item_display_name(hands->left_hand));
         strcat(shared_message_buffer, pack_suffix);
         write_message_line(shared_message_buffer);
-        hands->right_hand = SELECTED;
+        hands->right_hand = selected;
         hands->left_hand = 0;
     }
 
 item_taken:
     play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
     strcpy(shared_message_buffer, get_article);
-    strcat(shared_message_buffer, format_item_display_name(SELECTED));
+    strcat(shared_message_buffer, format_item_display_name(selected));
     strcat(shared_message_buffer, get_taken_suffix);
     write_message_line(shared_message_buffer);
-    SELECTED->row = actor->row;
-    SELECTED->column = actor->column;
-    walk_mutating_effects(SELECTED, QMAJIK_TAG_ON_PICK_UP);
+    selected->row = actor->row;
+    selected->column = actor->column;
+    walk_mutating_effects(selected, QMAJIK_TAG_ON_PICK_UP);
 
 action_finished:
     actor->stored_moves += pace_after_effects(actor);
@@ -1622,7 +1514,7 @@ nothing_removed:
     write_message_line(get_nothing_removed);
     return 0;
 
-#undef SELECTED
+#undef selected
 }
 
 #undef pack_suffix

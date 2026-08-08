@@ -92,173 +92,57 @@ bestiary_data_layout bestiary_data = {
     {
 #include "btemp.h"
     },
-    /* Category anchors and kind groups. */
+    /* Creature species: display name, metadata, variants, and count. */
     {
-        /* category anchor name */ (char far *)bestiary_text_16583_human,
-        /* category anchor value */ 0
+        {bestiary_text_16583_human, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_HUMAN], 26},
+        {bestiary_text_15479_mold, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_MOLD], 9},
+        {bestiary_text_16589_animal, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_ANIMAL], 20},
+        {bestiary_text_16596_undead, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_UNDEAD], 7},
+        {bestiary_text_14917_lich, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_LICH], 6},
+        {bestiary_text_15341_vampire, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_VAMPIRE], 8},
+        {bestiary_text_15236_wraith, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_WRAITH], 8},
+        {bestiary_text_16603_demon, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_DEMON], 13},
+        {bestiary_text_15163_devil, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_DEVIL], 9},
+        {bestiary_text_14891_ghost, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_GHOST], 8},
+        {bestiary_text_16609_insect, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_INSECT], 18},
+        {bestiary_text_16616_dragon, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_DRAGON], 23},
+        {bestiary_text_16623_giant, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_GIANT], 10},
+        {bestiary_text_16629_orc, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_ORC], 6},
+        {bestiary_text_16633_goblin, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_GOBLIN], 7},
+        {bestiary_text_16640_frog, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_FROG], 10},
+        {bestiary_text_16645_fairy, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_FAIRY], 13},
+        {bestiary_text_16651_carnivorous_plant, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_CARNIVOROUS_PLANT], 7},
+        {bestiary_text_16669_troll, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_TROLL], 14},
+        {bestiary_text_16675_jelly, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_JELLY], 8},
+        {bestiary_text_16681_elemental, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_ELEMENTAL], 4},
+        {bestiary_text_16691_angel, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_ANGEL], 4},
+        {bestiary_text_16697_fish, 0,
+         &bestiary_data.actor_templates[KIND_TEMPLATE_FISH], 9}
     },
-    {
-        /* 15479_mold: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_MOLD),
-            /* variant count */ 26,
-            /* kind display name */ (char far *)bestiary_text_15479_mold,
-            /* kind metadata */ 0
-        },
-        /* 16589_animal: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_ANIMAL),
-            /* variant count */ 9,
-            /* kind display name */ (char far *)bestiary_text_16589_animal,
-            /* kind metadata */ 0
-        },
-        /* 16596_undead: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_UNDEAD),
-            /* variant count */ 20,
-            /* kind display name */ (char far *)bestiary_text_16596_undead,
-            /* kind metadata */ 0
-        },
-        /* 14917_lich: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_LICH),
-            /* variant count */ 7,
-            /* kind display name */ (char far *)bestiary_text_14917_lich,
-            /* kind metadata */ 0
-        },
-        /* 15341_vampire: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_VAMPIRE),
-            /* variant count */ 6,
-            /* kind display name */ (char far *)bestiary_text_15341_vampire,
-            /* kind metadata */ 0
-        },
-        /* 15236_wraith: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_WRAITH),
-            /* variant count */ 8,
-            /* kind display name */ (char far *)bestiary_text_15236_wraith,
-            /* kind metadata */ 0
-        },
-        /* 16603_demon: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_DEMON),
-            /* variant count */ 8,
-            /* kind display name */ (char far *)bestiary_text_16603_demon,
-            /* kind metadata */ 0
-        },
-        /* 15163_devil: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_DEVIL),
-            /* variant count */ 13,
-            /* kind display name */ (char far *)bestiary_text_15163_devil,
-            /* kind metadata */ 0
-        },
-        /* 14891_ghost: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_GHOST),
-            /* variant count */ 9,
-            /* kind display name */ (char far *)bestiary_text_14891_ghost,
-            /* kind metadata */ 0
-        },
-        /* 16609_insect: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_INSECT),
-            /* variant count */ 8,
-            /* kind display name */ (char far *)bestiary_text_16609_insect,
-            /* kind metadata */ 0
-        },
-        /* 16616_dragon: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_DRAGON),
-            /* variant count */ 18,
-            /* kind display name */ (char far *)bestiary_text_16616_dragon,
-            /* kind metadata */ 0
-        },
-        /* 16623_giant: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_GIANT),
-            /* variant count */ 23,
-            /* kind display name */ (char far *)bestiary_text_16623_giant,
-            /* kind metadata */ 0
-        },
-        /* 16629_orc: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_ORC),
-            /* variant count */ 10,
-            /* kind display name */ (char far *)bestiary_text_16629_orc,
-            /* kind metadata */ 0
-        },
-        /* 16633_goblin: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_GOBLIN),
-            /* variant count */ 6,
-            /* kind display name */ (char far *)bestiary_text_16633_goblin,
-            /* kind metadata */ 0
-        },
-        /* 16640_frog: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_FROG),
-            /* variant count */ 7,
-            /* kind display name */ (char far *)bestiary_text_16640_frog,
-            /* kind metadata */ 0
-        },
-        /* 16645_fairy: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_FAIRY),
-            /* variant count */ 10,
-            /* kind display name */ (char far *)bestiary_text_16645_fairy,
-            /* kind metadata */ 0
-        },
-        /* 16651_carnivorous_plant: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_CARNIVOROUS_PLANT),
-            /* variant count */ 13,
-            /* kind display name */ (char far *)bestiary_text_16651_carnivorous_plant,
-            /* kind metadata */ 0
-        },
-        /* 16669_troll: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_TROLL),
-            /* variant count */ 7,
-            /* kind display name */ (char far *)bestiary_text_16669_troll,
-            /* kind metadata */ 0
-        },
-        /* 16675_jelly: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_JELLY),
-            /* variant count */ 14,
-            /* kind display name */ (char far *)bestiary_text_16675_jelly,
-            /* kind metadata */ 0
-        },
-        /* 16681_elemental: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_ELEMENTAL),
-            /* variant count */ 8,
-            /* kind display name */ (char far *)bestiary_text_16681_elemental,
-            /* kind metadata */ 0
-        },
-        /* 16691_angel: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_ANGEL),
-            /* variant count */ 4,
-            /* kind display name */ (char far *)bestiary_text_16691_angel,
-            /* kind metadata */ 0
-        },
-        /* 16697_fish: variants, count, display label, metadata. */
-        {
-            /* variant table */ (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_FISH),
-            /* variant count */ 4,
-            /* kind display name */ (char far *)bestiary_text_16697_fish,
-            /* kind metadata */ 0
-        },
-    },
-    /* one-past-the-last kind table anchor */
-    (qmajik_actor_template far *)((unsigned char far *)&bestiary_data + KIND_TABLE_END),
     /* Class grant tables and relationship data. */
     {
-        /* Two-byte prefix emitted before the grant tables. */
-        9,
         /* first_attribute_table: sixteen kind/handler/tag grants. */
         {
             { 32839, 0, QMAJIK_TAG_CORPSE_DEFAULT_EFFECT }, /* slot 0; master variant 71 */
@@ -447,6 +331,7 @@ bestiary_data_layout bestiary_data = {
         (char far *)death_phrase_ex_monster /* death phrase 6 */
     },
     {
+        {
         REL_MASTER_144, /* related-effect sweep slot 0 */
         REL_WANDERING, /* related-effect sweep slot 1 */
         REL_MASTER_140, /* related-effect sweep slot 2 */
@@ -458,14 +343,17 @@ bestiary_data_layout bestiary_data = {
         REL_MASTER_156, /* related-effect sweep slot 8 */
         REL_DISGUISE, /* related-effect sweep slot 9 */
         REL_MASTER_40 /* related-effect sweep slot 10 */
-    },
+        },
     /* Reserved relationship words; the recovered game leaves all 60 zero. */
-    {
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    },
+        {
+            {
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+            }
+        }
+    }
 };
 
 /* Literal-backed bestiary text, in original link order. */

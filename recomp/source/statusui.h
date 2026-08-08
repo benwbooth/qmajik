@@ -20,9 +20,18 @@ extern char status_disguise_type[];
 extern char status_level_format[];
 extern char status_alignment_format[];
 extern char status_condition_label[];
-extern char status_wrapped_format[];
+typedef struct qmajik_status_wrapped_parts {
+    char format[2];
+    char comma[2];
+} qmajik_status_wrapped_parts;
+
+typedef union qmajik_status_wrapped_text {
+    char full[4];
+    qmajik_status_wrapped_parts parts;
+} qmajik_status_wrapped_text;
+
+extern qmajik_status_wrapped_text status_wrapped_text;
 extern char status_hungry[];
-#define status_comma (status_wrapped_format + 2)
 
 extern char status_name_strength[];
 extern char status_name_dexterity[];

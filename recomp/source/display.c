@@ -16,7 +16,7 @@
 
 enum graphics_storage_layout {
     GRAPHICS_CHARACTER_MAP_ENTRIES = 256,
-    GRAPHICS_TILE_SET_AND_LAYER_BYTES = 2105,
+    GRAPHICS_TILE_SET_NAME_BYTES = 5,
     GRAPHICS_TILE_IMAGE_COUNT = 6,
     GRAPHICS_PACKED_PICTURE_KINDS = 70,
     GRAPHICS_PACKED_PICTURE_PLANES = 3,
@@ -115,7 +115,6 @@ enum graphics_image_rule {
     GRAPHICS_MESSAGE_TOP_PADDING = 5,
     GRAPHICS_MESSAGE_LINE_COUNT = 5,
     GRAPHICS_REGION_BOTTOM_ADJUSTMENT = 1,
-    GRAPHICS_WIDTH_SAMPLE_OFFSET = 2,
     GRAPHICS_INVALID_FILE_HANDLE = -1
 };
 
@@ -128,8 +127,8 @@ enum graphics_image_rule {
    60 in the 640-pixel-wide modes, 35 in CGA colour. */
 int message_line_limit = GRAPHICS_WIDE_MESSAGE_LIMIT;
 /* PANEL_GAP (0x5194E): two by default; the CGA colour path sets one. */
-static int panel_gap = GRAPHICS_DEFAULT_PANEL_GAP;
-unsigned int option_flash_rate = GRAPHICS_OPTION_DELAY;
+int panel_gap = GRAPHICS_DEFAULT_PANEL_GAP;
+int option_flash_rate = GRAPHICS_OPTION_DELAY;
 int option_dwell_rate = GRAPHICS_OPTION_DELAY;
 /* Only ever holds its initial zero (0x51954). */
 static int option_reserved_zero = 0;
@@ -144,12 +143,11 @@ unsigned int machine_pace = 1U;
 /* Colours for the three glyph planes (LAYER_COLOURS, 0x5195E):
    15/4/1 on EGA/VGA, 3/2/1 in CGA colour, 1/1/1 in CGA mono.
    draw_packed_glyph reaches them through glyph_plane_colors. */
-int glyph_primary_plane_colour =
-    GRAPHICS_PRIMARY_PLANE_DEFAULT_COLOUR;
-int glyph_secondary_plane_colour =
-    GRAPHICS_SECONDARY_PLANE_DEFAULT_COLOUR;
-int glyph_tertiary_plane_colour =
-    GRAPHICS_TERTIARY_PLANE_DEFAULT_COLOUR;
+int glyph_plane_colours[GRAPHICS_PACKED_PICTURE_PLANES] = {
+    GRAPHICS_PRIMARY_PLANE_DEFAULT_COLOUR,
+    GRAPHICS_SECONDARY_PLANE_DEFAULT_COLOUR,
+    GRAPHICS_TERTIARY_PLANE_DEFAULT_COLOUR
+};
 /* Per-character remap into the packed glyph table (KIND_REMAP, 0x51964):
    256 bytes taking the game's sparse character codes to glyph indices;
    glyph.c reads it as glyph_kind_remap. */
@@ -186,13 +184,11 @@ int viewport_bottom = 0;
 /* Tile image being read from the tile file (LOADED_PICTURE, 0x51A70). */
 static void far *loaded_picture = 0;
 
-/* Tile-set base name ("cga"/"cgah"/"ega"/"vga"; NAME_PREFIX, 0x51A74).
-   From byte five on, the same buffer holds the glyph layer table
-   (LAYER_TABLE, 0x51A79): seventy kinds times three ten-byte layers,
-   filled by picload.c and read through the anchor macros in glyph.c.
-   Both names denote the same buffer in the recovered code. */
-char tile_set_name[GRAPHICS_TILE_SET_AND_LAYER_BYTES] = {0};
-#define tile_set_base tile_set_name
+/* Tile-set base name and its decoded three-plane glyph catalog. */
+char tile_set_name[GRAPHICS_TILE_SET_NAME_BYTES] = {0};
+qmajik_packed_bitmap
+    picture_records[GRAPHICS_PACKED_PICTURE_KINDS]
+                   [GRAPHICS_PACKED_PICTURE_PLANES] = {{{0}}};
 
 /* Mode-local region buffer, swapped with GAME_DATA+0x104. */
 void far *mode_region_image = 0;
@@ -208,9 +204,9 @@ int region_squares = 0;    /* squares across the region (REGION_SQUARES, 0x522CD
 void far *mode_cell_wipe_image = 0;
 int message_x = 0; /* x where message text starts (MESSAGE_X, 0x522D3) */
 /* Width of the sample "A" plus one (CHAR_WIDTH, 0x522D5). */
-static int character_pixel_width = 0;
+int character_pixel_width = 0;
 static int cleared_colour_word_one = 0; /* only ever cleared (0x522D7) */
-static int effect_glyph_colour = 0;         /* RING_COLOUR, 0x522D9 */
+int effect_glyph_colour = 0;         /* RING_COLOUR, 0x522D9 */
 int deep_border_colour = 0;         /* INNER_COLOUR, 0x522DB */
 int text_colour = 0;                /* TEXT/OUTER_COLOUR, 0x522DD */
 static char cleared_word_after_text_colour[GRAPHICS_CLEARED_WORD_BYTES] = {0}; /* gap word, 0x522DF */
@@ -226,7 +222,7 @@ static char graphics_driver_path[] = "..";
 static char graphics_error_format[] = "graphics error: %s\n";
 static char graphics_error_suffix[] =
     "You must use CGA or VGA 640x480 or EGA HIRES\n";
-char cga_driver_name[] = "CGA";
+qmajik_cga_driver_text cga_driver_text = {"CGA"};
 static char cga_colour_prompt[] = "turn on CGA color?(y/n)\n";
 char picture_name_format[] = "%s";
 char cga_tile_set[] = "cga";
@@ -316,7 +312,7 @@ int initialize_graphics_resources(void)
     }
 
     driver_name = getdrivername();
-    expected_driver_name[0] = cga_driver_name;
+    expected_driver_name[0] = cga_driver_text.full;
     if (text_different(driver_name, expected_driver_name[0]) == 0) {
         panel_gap = GRAPHICS_SCALE_UNIT;
         printf(cga_colour_prompt);
@@ -335,8 +331,8 @@ int initialize_graphics_resources(void)
             initialize_graph_backing_buffers();
             sprintf(tile_set_name, picture_name_format,
                     cga_tile_set);
-            glyph_primary_plane_colour = GRAPHICS_CGA_PRIMARY_PLANE;
-            glyph_secondary_plane_colour = GRAPHICS_CGA_SECONDARY_PLANE;
+            glyph_plane_colours[0] = GRAPHICS_CGA_PRIMARY_PLANE;
+            glyph_plane_colours[1] = GRAPHICS_CGA_SECONDARY_PLANE;
         } else {
             viewport_left = GRAPHICS_CGA_MONO_FRAME_LEFT;
             viewport_right = GRAPHICS_CGA_MONO_FRAME_RIGHT;
@@ -349,10 +345,10 @@ int initialize_graphics_resources(void)
             video_class = GRAPHICS_CGA_MONO_CLASS;
             sprintf(tile_set_name, picture_name_format,
                     cga_hires_tile_set);
-            glyph_primary_plane_colour = GRAPHICS_MONO_PLANE;
-            glyph_secondary_plane_colour = GRAPHICS_MONO_PLANE;
+            glyph_plane_colours[0] = GRAPHICS_MONO_PLANE;
+            glyph_plane_colours[1] = GRAPHICS_MONO_PLANE;
         }
-        glyph_tertiary_plane_colour = GRAPHICS_MONO_PLANE;
+        glyph_plane_colours[2] = GRAPHICS_MONO_PLANE;
         load_packed_pictures();
         deep_border_colour = 0;
         inner_border_colour = 0;
@@ -437,7 +433,7 @@ int initialize_graphics_resources(void)
                                    GRAPHICS_IMAGE_ORIGIN,
                                    step_across, step_down);
     sprintf(shared_message_buffer, picture_name_format,
-            tile_set_base);
+            tile_set_name);
     strcat(shared_message_buffer, tile_file_extension);
     /* Turbo C open flags: O_RDWR|O_BINARY, S_IREAD|S_IWRITE. */
     tile_file_handle = open(shared_message_buffer,
@@ -478,7 +474,7 @@ int initialize_graphics_resources(void)
                  GRAPHICS_MESSAGE_TOP_PADDING,
              shared_run_image);
     character_pixel_width =
-        textwidth(cga_driver_name + GRAPHICS_WIDTH_SAMPLE_OFFSET) + 1;
+        textwidth(cga_driver_text.parts.width_sample) + 1;
     if (video_class == GRAPHICS_CGA_MONO_CLASS)
         region_squares = GRAPHICS_CGA_MONO_REGION_SQUARES;
     else if (video_class == GRAPHICS_CGA_COLOUR_CLASS)
@@ -773,15 +769,7 @@ int load_reaction_resource(char far *name, int x, int y,
 /* Game-options command. Recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
-enum option_data_offset {
-    OPTION_DEFAULT_SPELLCAST_OFFSET = 0
-};
-/* The option word at the head of the cast-command block (command_message_data,
-   flat 0x4BA10). */
-#define default_spellcast_option \
-    QMAJIK_COMMAND_WORD(OPTION_DEFAULT_SPELLCAST_OFFSET)
-
-extern unsigned int near option_flash_rate;
+extern int near option_flash_rate;
 extern int near option_dwell_rate;
 extern int near option_scroll_early;
 extern int near option_sound_enabled;
@@ -943,7 +931,7 @@ enum map_text_draw_rule {
 
 /* The chosen rubble glyph as a word (CHOSEN_RUBBLE, GAME_DATA+0x0a,
    flat 0x4057A); it picks which rubble tile stands in for 0xfa. */
-#define chosen_rubble_word (*(int far *)(QMAJIK_GAME_DATA_BASE + 10U))
+#define chosen_rubble_word shared_game_state.chosen_rubble_glyph
 
 extern void far * near tile_images[MAP_TEXT_RUBBLE_TILE_COUNT + 1];
 extern int near text_colour;
@@ -1173,7 +1161,7 @@ static char address_line[] = "  4206 Scott Dr.";
 static char city_line[] = "  Rowlett, TX";
 /* The trailing 'E' doubles as the text-height sample in graphbuf.c
    and textinit.c. */
-char title_continue_line[] = "HIT ANY KEY TO CONTINUE";
+qmajik_continue_text title_continue_text = {"HIT ANY KEY TO CONTINUE"};
 
 /*
  * The mode/copyright screen: border art, the supported-modes lines,
@@ -1200,7 +1188,7 @@ int show_title_information(void)
     moveto(title_origin_x, title_line_height * 13);
     draw_title_text(title_text_color, city_line);
     moveto(title_origin_x, title_line_height * 15);
-    draw_title_text(title_text_color, title_continue_line);
+    draw_title_text(title_text_color, title_continue_text.full);
 
     while (bioskey(1) == 0)
         play_sound_effect(QMAJIK_SOUND_PATTERN_NOISE);
@@ -1979,8 +1967,7 @@ int position_in_bounds(int row, int column)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
 #define core_map_grid \
-    (*(qmajik_map_grid_row far * far *) \
-        (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
+    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
@@ -2090,18 +2077,18 @@ int decay_record(qmajik_pool_record far *owner,
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 /* Build a nibble-spaced mask of which of the record's three pointers
    and trailing word are set. */
-unsigned int pointer_flag_mask(struct pointer_flags far *record)
+unsigned int pointer_flag_mask(qmajik_event_record far *record)
 {
     unsigned int pointer_mask;
 
     pointer_mask = 0;
-    if (record->small != 0)
+    if (record->first_argument != 0)
         pointer_mask |= CORE_POINTER_SMALL_PRESENT;
-    if (record->medium != 0)
+    if (record->second_argument != 0)
         pointer_mask |= CORE_POINTER_MEDIUM_PRESENT;
-    if (record->large != 0)
+    if (record->third_argument != 0)
         pointer_mask |= CORE_POINTER_LARGE_PRESENT;
-    if (record->extra != 0)
+    if (record->integer_argument != 0)
         pointer_mask |= CORE_POINTER_EXTRA_PRESENT;
     return pointer_mask;
 }
@@ -2357,9 +2344,7 @@ enum graph_buffer_rule {
     GRAPH_BUFFER_REGION_COLUMNS = 30,
     GRAPH_BUFFER_MESSAGE_LINES = 5,
     GRAPH_BUFFER_REGION_BOTTOM_ADJUSTMENT = 1,
-    GRAPH_BUFFER_FIXED_CELL_PIXELS = 9,
-    GRAPH_BUFFER_HEIGHT_SAMPLE_OFFSET = 22,
-    GRAPH_BUFFER_WIDTH_SAMPLE_OFFSET = 2
+    GRAPH_BUFFER_FIXED_CELL_PIXELS = 9
 };
 
 extern void far * near mode_run_image;
@@ -2373,17 +2358,6 @@ extern int near step_across;
 extern int near step_down;
 extern int near message_x;
 extern int near char_height;
-extern char near cga_driver_name[];
-
-/* The original reuses characters already present in the title/driver
-   text: continue_line+22 is the final 'E' of the HIT-ANY-KEY line and
-   cga_driver_name+2 the 'A' of "CGA". */
-#define graph_height_sample \
-    (title_continue_line + GRAPH_BUFFER_HEIGHT_SAMPLE_OFFSET)
-#define graph_width_sample \
-    (cga_driver_name + GRAPH_BUFFER_WIDTH_SAMPLE_OFFSET)
-
-
 /*
  * CGA-colour companion to initialize_graphics_resources: switch to
  * graph mode 4 (the 640x200 layout), measure the character cell from
@@ -2407,8 +2381,8 @@ int initialize_graph_backing_buffers(void)
     settextstyle(GRAPH_BUFFER_DEFAULT_FONT, GRAPH_BUFFER_HORIZONTAL_TEXT,
                  GRAPH_BUFFER_DEFAULT_TEXT_SIZE);
 
-    step_down = textheight(graph_height_sample) + 1;
-    step_across = textwidth(graph_width_sample) + 1;
+    step_down = textheight(title_continue_text.parts.height_sample) + 1;
+    step_across = textwidth(cga_driver_text.parts.width_sample) + 1;
     char_height = step_down;
     message_x = step_across;
 
@@ -2459,10 +2433,6 @@ int initialize_graph_backing_buffers(void)
 #include "gfxdata.h"
 /* Packed picture-record loading recovered from MAJIK.EXE. */
 
-/* The DOS image stores this table five bytes into tile_set_name.  The
-   portability header selects an ordinary typed table for the flat host. */
-QMAJIK_DECLARE_NATIVE_PICTURE_RECORDS
-#define picture_records QMAJIK_PICTURE_RECORDS(tile_set_name)
 #define continue_picture_loading video_class
 
 extern char far shared_message_buffer[];
@@ -2541,15 +2511,8 @@ done:
 /* Three-plane packed glyph drawing recovered from MAJIK.EXE. */
 
 enum packed_glyph_layout {
-    PACKED_GLYPH_LAYER_BYTES = 10,
-    PACKED_GLYPH_SCALAR_TAIL_BYTES = 8,
-    PACKED_GLYPH_POINTER_TAIL_BYTES = 6,
     PACKED_GLYPH_PLANE_COUNT = 3,
     PACKED_GLYPH_KIND_COUNT = 256,
-    PACKED_GLYPH_ENABLED_OFFSET = 5,
-    PACKED_GLYPH_WIDTH_OFFSET = 7,
-    PACKED_GLYPH_HEIGHT_OFFSET = 9,
-    PACKED_GLYPH_BITS_OFFSET = 11,
     PACKED_GLYPH_BITS_PER_BYTE = 8,
     PACKED_GLYPH_MONO_VIDEO_CLASS = 0
 };
@@ -2557,46 +2520,10 @@ enum packed_glyph_layout {
 #define PACKED_GLYPH_HIGH_BIT_MASK 0x80
 #define PACKED_GLYPH_ODD_BYTE_MASK 0x01
 
-/*
- * TU view of the glyph layer table (LAYER_TABLE, 0x51A79): three
- * ten-byte layers per glyph kind, anchored five bytes into the
- * tile-set name buffer in gfxinit.c.  Each slot struct picks one
- * word (or far pointer) out of a layer; rest_of_layer spans the
- * remainder of the ten-byte stride.  Layer fields: size at +0,
- * width at +2, height at +4, packed bits at +6.
- */
-struct glyph_scalar_slot {
-    int scalar;
-    char rest_of_layer[PACKED_GLYPH_SCALAR_TAIL_BYTES];
-};
-
-struct glyph_pointer_slot {
-    unsigned char far *bits;
-    char rest_of_layer[PACKED_GLYPH_POINTER_TAIL_BYTES];
-};
-
 /* The per-character glyph remap (KIND_REMAP, 0x51964). */
 #define glyph_kind_remap (graphics_character_map)
 /* Video class zero (CGA mono) draws only the first glyph plane. */
 #define glyph_display_mode video_class
-#define glyph_plane_colors ((int near *)(char near *)&glyph_primary_plane_colour)
-#define glyph_enabled_slots \
-    ((struct glyph_scalar_slot near (*)[PACKED_GLYPH_PLANE_COUNT]) \
-         (tile_set_name + PACKED_GLYPH_ENABLED_OFFSET))
-#define glyph_width_slots \
-    ((struct glyph_scalar_slot near (*)[PACKED_GLYPH_PLANE_COUNT]) \
-         (tile_set_name + PACKED_GLYPH_WIDTH_OFFSET))
-#define glyph_height_slots \
-    ((struct glyph_scalar_slot near (*)[PACKED_GLYPH_PLANE_COUNT]) \
-         (tile_set_name + PACKED_GLYPH_HEIGHT_OFFSET))
-#define glyph_bits_slots \
-    ((struct glyph_pointer_slot near (*)[PACKED_GLYPH_PLANE_COUNT]) \
-         (tile_set_name + PACKED_GLYPH_BITS_OFFSET))
-#define GLYPH_ENABLED(glyph, plane) QMAJIK_GLYPH_ENABLED(glyph, plane)
-#define GLYPH_WIDTH(glyph, plane) QMAJIK_GLYPH_WIDTH(glyph, plane)
-#define GLYPH_HEIGHT(glyph, plane) QMAJIK_GLYPH_HEIGHT(glyph, plane)
-#define GLYPH_BITS(glyph, plane) QMAJIK_GLYPH_BITS(glyph, plane)
-#define GLYPH_PLANE_COLOR(plane) QMAJIK_GLYPH_PLANE_COLOR(plane)
 
 /*
  * Draw one glyph at (current_x, y).  The character is first remapped
@@ -2626,12 +2553,12 @@ unsigned char glyph;
     original_y = y;
 
     for (plane = 0; plane < PACKED_GLYPH_PLANE_COUNT; ++plane) {
-        if (GLYPH_ENABLED(glyph, plane) != 0) {
-            color = GLYPH_PLANE_COLOR(plane);
-            width = GLYPH_WIDTH(glyph, plane);
-            height = GLYPH_HEIGHT(glyph, plane);
+        if (picture_records[glyph][plane].byte_count != 0) {
+            color = glyph_plane_colours[plane];
+            width = picture_records[glyph][plane].width;
+            height = picture_records[glyph][plane].height;
             start_x = current_x;
-            bits = GLYPH_BITS(glyph, plane);
+            bits = picture_records[glyph][plane].bits;
 
             for (row = 0; row < height; ++row) {
                 row_active = 1;

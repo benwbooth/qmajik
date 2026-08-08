@@ -24,40 +24,19 @@ typedef struct qmajik_generation_template {
     unsigned int chain;
 } qmajik_generation_template;
 
-/* Master-definition fields interpreted by item generation. */
-typedef struct qmajik_generation_definition {
-    char entry_header[QMAJIK_MASTER_HEADER_BYTES];
-    unsigned char generation_level;
-    char glyph_name_and_flags[QMAJIK_MASTER_DETAIL_BYTES];
-    int strength;
-    int handler;
-    char dispatch_and_expiry_fields[QMAJIK_MASTER_DISPATCH_BYTES];
-} qmajik_generation_definition;
-
 /* Sixteen-byte enchantment entry from the item-factory table. */
 typedef struct qmajik_enchantment_definition {
     int magnitude;
-    char effect_template_fields[QMAJIK_ENCHANTMENT_FIELDS_BYTES];
+    /* These three words are present in every recovered table entry but the
+       item factory never reads them.  Keeping them as words documents their
+       real representation without inventing a meaning. */
+    int unused_rule_word_1;
+    int unused_rule_word_2;
+    int unused_rule_word_3;
     int dice_count;
     int dice_faces;
     int dice_base;
-    char entry_tail[QMAJIK_ENCHANTMENT_TAIL_BYTES];
+    int unused_trailing_word;
 } qmajik_enchantment_definition;
-
-/* Narrow magnitude-only view retained because curse inversion treats the
-   word as unsigned int when it flips the sign bit. */
-typedef struct qmajik_effect_magnitude_view {
-    char record_head[QMAJIK_EFFECT_MAGNITUDE_OFFSET];
-    unsigned int magnitude;
-} qmajik_effect_magnitude_view;
-
-/* Effect-chain view used while linking generated property records. */
-typedef struct qmajik_generation_record {
-    struct qmajik_generation_record far *next;
-    struct qmajik_generation_record far *previous;
-    char kind_and_handler[QMAJIK_EFFECT_KIND_HANDLER_BYTES];
-    unsigned int flags;
-} qmajik_generation_record;
-
 
 #endif

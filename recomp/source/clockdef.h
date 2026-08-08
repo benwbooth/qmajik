@@ -20,9 +20,9 @@ enum calendar_rule {
 
 /* Keep the original near-data access while sharing one canonical layout. */
 #define calendar_state \
-    (*(qmajik_game_state_record near *)QMAJIK_GAME_DATA_BASE)
+    shared_game_state
 #define tell_time_state \
-    (*(qmajik_game_state_record near *)QMAJIK_GAME_DATA_BASE)
+    shared_game_state
 
 extern char far shared_message_buffer[];
 #define tell_time_buffer shared_message_buffer
