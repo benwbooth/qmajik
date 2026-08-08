@@ -762,17 +762,19 @@ int apply_entity_pending_command(pending_entity far *entity)
 #include "typeview.h"
 #define dispatch_item_definitions ((char near *)QMAJIK_TYPE_BYTES)
 #define dispatch_item_handlers ((item_handler near *)(QMAJIK_TYPE_BYTES + QMAJIK_TYPE_HANDLER_TABLE_OFFSET))
-#define invalid_actor_message ((char near *)ITEM_ACTION_INVALID_ACTOR_MESSAGE)
-#define current_actor_message ((char near *)ITEM_ACTION_CURRENT_ACTOR_MESSAGE)
-#define invalid_target_message ((char near *)ITEM_ACTION_INVALID_TARGET_MESSAGE)
-#define retry_action_message ((char near *)ITEM_ACTION_CURRENT_ACTOR_MESSAGE)
-#define selection_failed_message ((char near *)ITEM_ACTION_SELECTION_FAILED_MESSAGE)
-#define blocked_action_message ((char near *)ITEM_ACTION_BLOCKED_MESSAGE)
-#define missing_action_message ((char near *)ITEM_ACTION_MISSING_HANDLER_MESSAGE)
-#define no_object_message ((char near *)ITEM_ACTION_NO_OBJECT_MESSAGE)
-#define allocation_message ((char near *)ITEM_ACTION_ALLOCATION_MESSAGE)
-#define clone_message ((char near *)ITEM_ACTION_CLONE_MESSAGE)
-#define selection_prompt ((char near *)ITEM_ACTION_CURRENT_ACTOR_MESSAGE)
+#define TYPE_ACTION_MESSAGE(offset)                                  \
+    QMAJIK_MODULE_NEAR_STRING(QMAJIK_TYPE_BYTES + (offset), (offset))
+#define invalid_actor_message TYPE_ACTION_MESSAGE(ITEM_ACTION_INVALID_ACTOR_MESSAGE)
+#define current_actor_message TYPE_ACTION_MESSAGE(ITEM_ACTION_CURRENT_ACTOR_MESSAGE)
+#define invalid_target_message TYPE_ACTION_MESSAGE(ITEM_ACTION_INVALID_TARGET_MESSAGE)
+#define retry_action_message TYPE_ACTION_MESSAGE(ITEM_ACTION_CURRENT_ACTOR_MESSAGE)
+#define selection_failed_message TYPE_ACTION_MESSAGE(ITEM_ACTION_SELECTION_FAILED_MESSAGE)
+#define blocked_action_message TYPE_ACTION_MESSAGE(ITEM_ACTION_BLOCKED_MESSAGE)
+#define missing_action_message TYPE_ACTION_MESSAGE(ITEM_ACTION_MISSING_HANDLER_MESSAGE)
+#define no_object_message TYPE_ACTION_MESSAGE(ITEM_ACTION_NO_OBJECT_MESSAGE)
+#define allocation_message TYPE_ACTION_MESSAGE(ITEM_ACTION_ALLOCATION_MESSAGE)
+#define clone_message TYPE_ACTION_MESSAGE(ITEM_ACTION_CLONE_MESSAGE)
+#define selection_prompt TYPE_ACTION_MESSAGE(ITEM_ACTION_CURRENT_ACTOR_MESSAGE)
 
 
 /* Aim an item at an adjacent square and run its master-variant handlers
@@ -1045,7 +1047,7 @@ extern unsigned char floor_list_table;
     (*(unsigned long far * near *)(&floor_list_table + 4U))
 
 #define unavailable_apply_message \
-    ((char near *)QMAJIK_TYPE_ACTION_ABORTED_MESSAGE_ADDRESS)
+    TYPE_ACTION_MESSAGE(QMAJIK_TYPE_ACTION_ABORTED_MESSAGE_ADDRESS)
 
 /* Apply a definition-dispatched action: resolve the target square, walk
    the visible line toward it with strength 10 * effect-adjusted stat
@@ -1153,7 +1155,7 @@ int apply_actor_action(qmajik_actor far *actor,
 #define target_kinds ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
 
 #define aborted_message \
-    ((char near *)QMAJIK_TYPE_ACTION_ABORTED_MESSAGE_ADDRESS)
+    TYPE_ACTION_MESSAGE(QMAJIK_TYPE_ACTION_ABORTED_MESSAGE_ADDRESS)
 
 /* Begin a touch action: resolve the target square, then trace the grid
    effect from the actor's square toward it with strength 10 * effect-
@@ -1509,8 +1511,12 @@ int mark_line_path(int start_row, int start_column,
 #include "typeview.h"
 
 /* The shared "where the chain landed" words at type bytes +6625/+6627. */
-#define positioned_row (*(int near *)QMAJIK_TYPE_SHARED_ROW_OFFSET)
-#define positioned_column (*(int near *)QMAJIK_TYPE_SHARED_COLUMN_OFFSET)
+#define positioned_row                                                   \
+    QMAJIK_MODULE_NEAR_VALUE(int, QMAJIK_TYPE_BYTES,                    \
+                             QMAJIK_TYPE_SHARED_ROW_OFFSET)
+#define positioned_column                                                \
+    QMAJIK_MODULE_NEAR_VALUE(int, QMAJIK_TYPE_BYTES,                    \
+                             QMAJIK_TYPE_SHARED_COLUMN_OFFSET)
 
 /* Apply every record of a chain at the position's square: each is
    spread over a radius of its amount divided by its variant's divisor;
@@ -2942,14 +2948,16 @@ typedef qmajik_effect_record action_item;
 #include "typeview.h"
 #define action_definitions ((qmajik_action_definition near *)QMAJIK_TYPE_BYTES)
 #define action_aborted_message \
-    ((char near *)QMAJIK_TYPE_ACTION_ABORTED_MESSAGE_ADDRESS)
+    TYPE_ACTION_MESSAGE(QMAJIK_TYPE_ACTION_ABORTED_MESSAGE_ADDRESS)
 
 /* The shared "where the action landed" words at type bytes
    +6625/+6627. */
 #define action_destination_row \
-    (*(int near *)QMAJIK_TYPE_SHARED_ROW_OFFSET)
+    QMAJIK_MODULE_NEAR_VALUE(int, QMAJIK_TYPE_BYTES,                    \
+                             QMAJIK_TYPE_SHARED_ROW_OFFSET)
 #define action_destination_column \
-    (*(int near *)QMAJIK_TYPE_SHARED_COLUMN_OFFSET)
+    QMAJIK_MODULE_NEAR_VALUE(int, QMAJIK_TYPE_BYTES,                    \
+                             QMAJIK_TYPE_SHARED_COLUMN_OFFSET)
 
 /* The hero pointer at game-state +0x143 (catalog 11). */
 #define action_focus_actor \
@@ -3178,9 +3186,11 @@ int walk_visible_coordinate_line(int far *row_pointer,
 
 /* The shared "where the chain landed" words at type bytes +6625/+6627. */
 #define positioned_actor_row \
-    (*(int near *)QMAJIK_TYPE_SHARED_ROW_OFFSET)
+    QMAJIK_MODULE_NEAR_VALUE(int, QMAJIK_TYPE_BYTES,                    \
+                             QMAJIK_TYPE_SHARED_ROW_OFFSET)
 #define positioned_actor_column \
-    (*(int near *)QMAJIK_TYPE_SHARED_COLUMN_OFFSET)
+    QMAJIK_MODULE_NEAR_VALUE(int, QMAJIK_TYPE_BYTES,                    \
+                             QMAJIK_TYPE_SHARED_COLUMN_OFFSET)
 
 /* Apply every record of a chain at the actor's own square: each is
    spread over a radius of its amount divided by its variant's divisor;
@@ -3219,5 +3229,6 @@ int apply_actor_effect_chain(qmajik_actor far *actor,
 #undef type_definition
 #undef effect_record
 #undef actor_record
+#undef TYPE_ACTION_MESSAGE
 
 /* ===== End inlined source: effall.c ===== */

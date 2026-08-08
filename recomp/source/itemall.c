@@ -470,7 +470,8 @@ int update_timed_effect(qmajik_actor far *actor,
 /* ===== End inlined source: effecttm.c ===== */
 
 #define effect_message_buffer \
-    ((char near *)QMAJIK_ITEM_MESSAGE_BUFFER_DGROUP_ADDRESS)
+    QMAJIK_MODULE_NEAR_STRING(                                      \
+        shared_message_buffer, QMAJIK_ITEM_MESSAGE_BUFFER_DGROUP_ADDRESS)
 /* ===== Begin inlined source: effapply.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -1612,7 +1613,8 @@ int create_item_in_empty_cell(qmajik_pool_record far *source,
 /* ===== End inlined source: cellmake.c ===== */
 
 #define craft_message_buffer \
-    ((char near *)QMAJIK_ITEM_MESSAGE_BUFFER_DGROUP_ADDRESS)
+    QMAJIK_MODULE_NEAR_STRING(                                      \
+        shared_message_buffer, QMAJIK_ITEM_MESSAGE_BUFFER_DGROUP_ADDRESS)
 /* ===== Begin inlined source: itemcrft.c ===== */
 #include "qapi.h"
 #include "actors.h"

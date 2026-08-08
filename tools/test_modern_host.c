@@ -16,12 +16,15 @@ int main(void)
         0, 128, 0, 0
     };
     unsigned char captured[22];
+    unsigned char wipe_image[294];
     SDL_Event event;
     SDL_KeyboardEvent key_event;
     SDL_ScaleMode texture_scale;
     int key;
     int sample;
     int file;
+    int x;
+    int y;
     Uint64 input_wait_started;
     Uint64 speaker_delay_started;
 
@@ -41,6 +44,17 @@ int main(void)
     assert(qmajik_host_imagesize(0, 0, 20, 23) == 294);
     qmajik_host_cleardevice();
     assert(host_frame_dirty);
+    memset(wipe_image, 0, sizeof(wipe_image));
+    qmajik_host_getimage(1, 1, 20, 23, wipe_image);
+    for (y = 50; y < 73; ++y)
+        for (x = 40; x < 60; ++x)
+            qmajik_host_putpixel(x, y, 14);
+    qmajik_host_putpixel(60, 72, 14);
+    qmajik_host_putimage(40, 50, wipe_image, 0);
+    for (y = 50; y < 73; ++y)
+        for (x = 40; x < 60; ++x)
+            assert(host_get_colour_index(x, y) == 0);
+    assert(host_get_colour_index(60, 72) == 14);
     qmajik_host_putimage(0, 0, red_plane_image, 0);
     assert(host_frame_dirty);
     host_present_if_dirty();
@@ -58,6 +72,10 @@ int main(void)
            QMAJIK_HOST_BIOS_UP_SCAN << QMAJIK_HOST_BIOS_SCAN_SHIFT);
     key_event.key = SDLK_A;
     assert((host_key_value(&key_event) & QMAJIK_HOST_BIOS_ASCII_MASK) == 'a');
+    key_event.key = SDLK_Q;
+    key_event.mod = SDL_KMOD_SHIFT;
+    assert((host_key_value(&key_event) & QMAJIK_HOST_BIOS_ASCII_MASK) == 'Q');
+    key_event.mod = 0;
     key_event.key = SDLK_KP_8;
     assert(host_key_value(&key_event) ==
            QMAJIK_HOST_BIOS_UP_SCAN << QMAJIK_HOST_BIOS_SCAN_SHIFT);
@@ -77,6 +95,17 @@ int main(void)
     memset(&event, 0, sizeof(event));
     event.type = SDL_EVENT_KEY_DOWN;
     event.key.type = SDL_EVENT_KEY_DOWN;
+    event.key.key = SDLK_LEFT;
+    event.key.repeat = true;
+    assert(SDL_PushEvent(&event));
+    key = qmajik_host_bioskey(1);
+    assert(key == QMAJIK_HOST_BIOS_LEFT_SCAN <<
+                  QMAJIK_HOST_BIOS_SCAN_SHIFT);
+    assert(qmajik_host_bioskey(0) == key);
+
+    memset(&event, 0, sizeof(event));
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.type = SDL_EVENT_KEY_DOWN;
     event.key.key = SDLK_RIGHT;
     assert(SDL_PushEvent(&event));
     input_wait_started = SDL_GetTicks();
@@ -84,6 +113,14 @@ int main(void)
     assert(SDL_GetTicks() - input_wait_started < 50);
     assert(qmajik_host_bioskey(0) ==
            QMAJIK_HOST_BIOS_RIGHT_SCAN << QMAJIK_HOST_BIOS_SCAN_SHIFT);
+
+    qmajik_host_putpixel(5, 5, 2);
+    assert(host_frame_dirty);
+    input_wait_started = SDL_GetTicks();
+    qmajik_host_spin_delay(2000);
+    assert(SDL_GetTicks() - input_wait_started >= 100);
+    assert(SDL_GetTicks() - input_wait_started < 300);
+    assert(!host_frame_dirty);
 
     file = qmajik_host_file_open("DRAG1.EGA", 0);
     assert(file > 0);
@@ -93,9 +130,9 @@ int main(void)
     host_audio_buffer_count = 0;
     host_sound_sample_remainder = 0;
     qmajik_host_sound(440);
-    assert(host_audio_buffer_count == 4);
+    assert(host_audio_buffer_count == 7);
     qmajik_host_sound(440);
-    assert(host_audio_buffer_count == 9);
+    assert(host_audio_buffer_count == 15);
     speaker_delay_started = SDL_GetTicks();
     qmajik_host_delay(100);
     /* Tone duration belongs to the timestamped audio queue.  Sleeping here

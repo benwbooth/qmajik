@@ -28,6 +28,10 @@ source_common=(
     -Dfar= -Dnear= -Dhuge= -Dinterrupt= -Dpascal= -Dcdecl=
     -D__HUGE__=1 -D__TURBOC__=0x0201
     -fpack-struct=1 -fshort-enums
+    # Turbo C keeps each translation unit's initialized and zero-initialized
+    # DGROUP declarations in source order.  Keep Clang from separating zero
+    # initializers into BSS, which would invalidate recovered field offsets.
+    -fno-common -fno-zero-initialized-in-bss
     -Wno-int-conversion -Wno-incompatible-pointer-types
     -Wno-unknown-pragmas
     -include "$repo_root/recomp/modern/qmajik_dos_abi.h"

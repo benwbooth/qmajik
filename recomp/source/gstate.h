@@ -127,20 +127,14 @@ typedef struct qmajik_startup_data {
 /*
  * The original DGROUP begins ten bytes before its first C data object.
  * Anchor ordinary C references to that real object, then recover the group
- * base with pointer arithmetic so Turbo C emits the original field offsets.
- * A native process has no linker-created DGROUP, so the SDL host supplies a
- * contiguous backing region instead.  Keeping that choice here means every
- * recovered translation unit still observes the same historical offsets.
+ * base with pointer arithmetic so both compilers use the original field
+ * offsets.  The native build keeps zero-initialized declarations in the data
+ * section so this translation unit remains one contiguous DGROUP image.
  */
 extern game_initialization_data gameinit_data_prefix;
 extern qmajik_startup_data movement_and_startup_data;
-#ifdef QMAJIK_MODERN
-extern unsigned char qmajik_modern_game_data[65536];
-#define QMAJIK_GAME_DATA_BASE qmajik_modern_game_data
-#else
 #define QMAJIK_GAME_DATA_BASE \
     ((unsigned char near *)&gameinit_data_prefix - 10U)
-#endif
 #define QMAJIK_GAME_DATA_ADDRESS(offset) \
     (QMAJIK_GAME_DATA_BASE + (offset))
 

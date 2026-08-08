@@ -8,15 +8,6 @@
  */
 #ifdef QMAJIK_MODERN
 
-#define QMAJIK_INITIALIZE_NATIVE_GAME_DATA(prefix, startup)            \
-    do {                                                               \
-        memcpy(QMAJIK_GAME_DATA_ADDRESS(QMAJIK_DGROUP_PREFIX_BYTES),   \
-               &(prefix), sizeof(prefix));                             \
-        memcpy(QMAJIK_GAME_DATA_ADDRESS(                               \
-                   QMAJIK_INITIAL_DIRECTION_DATA_OFFSET),              \
-               &(startup), sizeof(startup));                           \
-    } while (0)
-
 /* Turbo C passes a far pointer as separate offset and segment words at the
    four recovered wipe-image call sites.  Reassemble those words explicitly
    for the flat i686 host instead of making putimage guess from a pointer's
@@ -39,6 +30,17 @@
    count to elapsed time and presents each animation phase first. */
 #define QMAJIK_SPIN_DELAY(counter, iterations)                          \
     qmajik_host_spin_delay((iterations))
+
+/* Native code can name the recovered timing variables directly.  Turbo C
+   must retain the original DGROUP-relative expression so its relocation and
+   instruction bytes remain identical to MAJIK.EXE. */
+#define QMAJIK_CURSOR_DELAY(anchor, offset, value) (value)
+
+/* A Turbo near pointer is an offset inside the owning translation unit's
+   data segment.  Flat native code must use the corresponding C object. */
+#define QMAJIK_MODULE_NEAR_STRING(symbol, offset) (symbol)
+#define QMAJIK_MODULE_NEAR_VALUE(type, base, offset)                    \
+    (*(type near *)((unsigned char near *)(base) + (offset)))
 
 /* Movement must become visible before the rest of the turn is simulated.
    DOS draws directly to video memory; SDL needs an explicit logical frame
@@ -99,13 +101,18 @@
 
 #else
 
-#define QMAJIK_INITIALIZE_NATIVE_GAME_DATA(prefix, startup)
 #define QMAJIK_PUT_FAR_IMAGE(x, y, offset, segment, operation)         \
     putimage((x), (y), (offset), (segment), (operation))
 #define QMAJIK_RETURN_IF_AUDIO_UNAVAILABLE()
 #define QMAJIK_SPIN_DELAY(counter, iterations)                          \
     for ((counter) = 0; (counter) < (iterations); ++(counter))         \
         ;
+#define QMAJIK_CURSOR_DELAY(anchor, offset, value)                      \
+    (*(int far *)((unsigned char far *)&(anchor) - (offset)))
+#define QMAJIK_MODULE_NEAR_STRING(symbol, offset)                       \
+    ((char near *)(offset))
+#define QMAJIK_MODULE_NEAR_VALUE(type, base, offset)                    \
+    (*(type near *)(offset))
 #define QMAJIK_PRESENT_COMPLETED_FRAME()
 #define QMAJIK_ITEM_NAME_BUFFER_ADDRESS(data_array, factory_address, factory_offset, pool_offset) \
     ((char far *)((char near *)(factory_address) + (factory_offset)))

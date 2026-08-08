@@ -38,11 +38,10 @@ enum {
        recovered speaker effect. */
     QMAJIK_HOST_AUDIO_MAX_QUEUED_SAMPLES = QMAJIK_HOST_AUDIO_RATE / 4,
     QMAJIK_HOST_AUDIO_WAIT_TIMEOUT_MS = 5000,
-    /* A timestamped run of the original executable spent 94.5 microseconds
-       per sound() call in its tight noise loops.  At 48 kHz that is 4.53
-       samples; 9/2 is the closest small rational and keeps those loops within
-       one percent of the DOS recording. */
-    QMAJIK_HOST_SOUND_SAMPLE_NUMERATOR = 9,
+    /* The original rising-complex intro ends with 900 random sound() calls
+       over 139.5 ms.  At 48 kHz that is 7.44 samples per call; 15/2 keeps
+       the recovered CPU-timed noise within one percent of the DOS trace. */
+    QMAJIK_HOST_SOUND_SAMPLE_NUMERATOR = 15,
     QMAJIK_HOST_SOUND_SAMPLE_DENOMINATOR = 2,
     /* The original adjustable cursor delay is an empty 16-bit loop.  This
        conversion gives its default value of 2000 a visible 125 ms phase. */
@@ -141,9 +140,6 @@ static char host_driver_name[] = "EGAVGA";
 static char host_graph_errors[96];
 
 static void host_pump(void);
-
-/* Native replacement for the contiguous DOS DGROUP data image. */
-unsigned char qmajik_modern_game_data[65536];
 
 static const Uint32 host_palette[16] = {
     0xff000000UL, 0xff0000aaUL, 0xff00aa00UL, 0xff00aaaaUL,
@@ -562,8 +558,7 @@ static void host_pump(void)
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT)
             host_quit_requested = 1;
-        else if (event.type == SDL_EVENT_KEY_DOWN &&
-                 event.key.repeat == 0) {
+        else if (event.type == SDL_EVENT_KEY_DOWN) {
             key = host_key_value(&event.key);
             host_queue_key(key);
         }

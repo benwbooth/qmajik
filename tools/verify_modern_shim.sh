@@ -3,6 +3,7 @@ set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
 game=$("$repo_root/tools/build_modern_c.sh")
+python3 "$repo_root/tools/audit_modern_layout.py" "$game"
 smoke_pid=
 
 cleanup_smoke() {
@@ -23,7 +24,7 @@ smoke_pid=$!
 # the first player turn.  Reaching the next blocking turn without exiting
 # proves the recovered source, data files, map generator, and host boundary
 # survived together.
-sleep 2
+sleep 5
 if ! kill -0 "$smoke_pid" 2>/dev/null; then
     wait "$smoke_pid"
     echo "modern C gameplay smoke exited early" >&2
@@ -32,5 +33,18 @@ fi
 
 cleanup_smoke
 smoke_pid=
+
+# Cross both intro waits, create the hero, enter the Shift+Q path, confirm it,
+# and dismiss the farewell panel.  The game exits with its recovered status 1.
+set +e
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+QMAJIK_AUTOMATED_INPUT='xxsQy ' timeout 20s "$game"
+quit_status=$?
+set -e
+if [[ $quit_status -ne 1 ]]; then
+    echo "modern C quit smoke returned $quit_status instead of 1" >&2
+    exit 1
+fi
+
 file "$game" | grep -q 'ELF 32-bit LSB'
-printf 'modern SDL shim: 32-bit build and gameplay smoke passed\n'
+printf 'modern SDL shim: layout, gameplay, and quit smokes passed\n'

@@ -2001,6 +2001,12 @@ int arcane_spells[] = {
 char less_tired_message[] = "you are less tired";
 
 char jump_prefix[] = "the ";
+enum navigation_data_offset {
+    NAVIGATION_ACTOR_PREFIX_NEAR_OFFSET = 293
+};
+#define navigation_actor_prefix                                        \
+    QMAJIK_MODULE_NEAR_STRING(jump_prefix,                             \
+                              NAVIGATION_ACTOR_PREFIX_NEAR_OFFSET)
 char jump_towards_player[] = " jumps towards you";
 char jump_suffix[] = " jumps";
 
@@ -2132,7 +2138,7 @@ enum pool_immersion_rule {
     (*(qmajik_actor far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_HERO_POINTER_OFFSET))
 #define wound_message_buffer ((char far *)shared_message_buffer)
 
-#define wound_subject_prefix ((char near *)293)
+#define wound_subject_prefix navigation_actor_prefix
 char wound_start_message[] = "you are in a pool!";
 char wound_zero_message[] = "your feet get wet";
 char wound_one_message[] = "your knees get wet";
@@ -2250,7 +2256,7 @@ int apply_pool_immersion(qmajik_actor far *actor,
 /* This call ABI carries the shared DGROUP buffer as a near offset. */
 extern char far shared_message_buffer[];
 
-#define theft_actor_prefix ((char near *)293)
+#define theft_actor_prefix navigation_actor_prefix
 char theft_tug_message[] = "you feel a tug on your pack!";
 char theft_attempt_message[] = "you attempt to steal!";
 char theft_success_prefix[] = "you steal a";
@@ -2330,7 +2336,7 @@ int resolve_actor_theft(qmajik_actor far *victim)
 
 static char active_follow_prefix[] = "you hear a ";
 static char active_follow_suffix[] = " bellow!";
-#define actor_follow_prefix ((char near *)293)
+#define actor_follow_prefix navigation_actor_prefix
 static char actor_follow_suffix[] = " wakes up!!";
 
 /* The acting creature's noise reaches this actor.  Only masterless
@@ -2441,8 +2447,8 @@ static char nothing_worn[] = "not wearing anything";
 static char takeoff_prompt[] = "Take off what?";
 static char nothing_to_fast[] = "there is nothing to fasten it to!";
 static char no_place_to_put[] = "no place to put it";
-/* The "the " string inside the game-state block (DGROUP offset 293). */
-#define article ((char near *)293)
+/* Shared actor article from this navigation translation unit's text pool. */
+#define article navigation_actor_prefix
 static char puts_the[] = " puts the";
 static char in_pack[] = "in it's pack";
 static char puts_on[] = " puts on the";
@@ -2692,6 +2698,8 @@ finished:
 #undef menu_list_count
 #undef message_buffer
 #undef definition_groups
+#undef article
+#undef navigation_actor_prefix
 /* ===== End inlined source: actslave.c ===== */
 /* ===== Begin inlined source: targdraw.c ===== */
 #include "qapi.h"

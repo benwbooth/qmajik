@@ -113,11 +113,6 @@ QMAJIK_MAIN_RETURN main(void)
     register int row;
     register int column;
 
-    /* Native builds seed their flat DGROUP image from these same typed
-       initializers; the exact DOS adapter expands to no source tokens. */
-    QMAJIK_INITIALIZE_NATIVE_GAME_DATA(
-        gameinit_data_prefix, movement_and_startup_data);
-
     /* 100 x 50 grid of 8-byte entries. */
     gameinit_grid = (qmajik_map_row far *)
         allocate_game_storage(QMAJIK_MAP_STORAGE_BYTES);
@@ -2415,10 +2410,16 @@ enum input_game_data_offset {
 #define input_step_down \
     (*(int far *)((unsigned char far *)&video_class + INPUT_STEP_DOWN_OFFSET))
 /* Cursor-blink spin counts in the display setup block (0x51950/0x51952). */
-#define first_cursor_delay \
-    (*(int far *)((unsigned char far *)&video_class - INPUT_FIRST_CURSOR_DELAY_BACK_OFFSET))
-#define second_cursor_delay \
-    (*(int far *)((unsigned char far *)&video_class - INPUT_SECOND_CURSOR_DELAY_BACK_OFFSET))
+extern unsigned int near option_flash_rate;
+extern int near option_dwell_rate;
+#define first_cursor_delay                                                \
+    QMAJIK_CURSOR_DELAY(video_class,                                     \
+                        INPUT_FIRST_CURSOR_DELAY_BACK_OFFSET,             \
+                        option_flash_rate)
+#define second_cursor_delay                                               \
+    QMAJIK_CURSOR_DELAY(video_class,                                      \
+                        INPUT_SECOND_CURSOR_DELAY_BACK_OFFSET,            \
+                        option_dwell_rate)
 
 /* Linker anchor for the byte-addressed display-runtime block. */
 extern unsigned char video_class;
