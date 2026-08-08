@@ -33,10 +33,11 @@ enum {
     QMAJIK_HOST_PRESENT_INTERVAL_MS = 16,
     QMAJIK_HOST_AUDIO_RATE = 48000,
     QMAJIK_HOST_AUDIO_BUFFER_SAMPLES = 1024,
-    /* Keep generation close to playback while retaining every transition.
-       A full queue applies backpressure instead of discarding part of a
-       recovered speaker effect. */
-    QMAJIK_HOST_AUDIO_MAX_QUEUED_SAMPLES = QMAJIK_HOST_AUDIO_RATE / 4,
+    /* Keep two to three device quanta queued.  This prevents starvation
+       without adding the quarter-second latency that made movement sounds
+       trail their completed actions. */
+    QMAJIK_HOST_AUDIO_MAX_QUEUED_SAMPLES =
+        QMAJIK_HOST_AUDIO_BUFFER_SAMPLES * 3,
     QMAJIK_HOST_AUDIO_WAIT_TIMEOUT_MS = 5000,
     /* The original rising-complex intro ends with 900 random sound() calls
        over 139.5 ms.  At 48 kHz that is 7.44 samples per call; 15/2 keeps
@@ -131,6 +132,7 @@ static unsigned host_audio_phase;
 static unsigned host_audio_frequency;
 static unsigned host_sound_sample_remainder;
 static int host_audio_enabled;
+static int host_audio_timeline_active;
 static int host_clock_calls;
 static unsigned long host_random_state = 1UL;
 static Uint64 host_last_present;
@@ -1207,11 +1209,24 @@ int qmajik_host_fflush(void *stream)
 
 void qmajik_host_delay(unsigned milliseconds)
 {
+    if (host_audio_timeline_active) {
+        /* sound(), delay(), and nosound() describe one timestamped speaker
+           timeline.  Queue both tones and intentional silence while earlier
+           samples are pending; sleeping here would let the previous tone
+           consume the rest and then append the next tone without that rest. */
+        if (!host_audio_enabled && host_audio_buffer_count == 0 &&
+            (host_audio_stream == 0 ||
+             SDL_GetAudioStreamQueued(host_audio_stream) <= 0)) {
+            host_audio_timeline_active = 0;
+        } else {
+            host_queue_audio_milliseconds(milliseconds);
+            host_maybe_present();
+            host_pump();
+            return;
+        }
+    }
     if (host_audio_enabled) {
-        /* A DOS speaker keeps sounding while delay() spins.  Queue that
-           complete interval immediately so short notes join without host
-           scheduling gaps; the quarter-second queue limit above supplies
-           wall-clock backpressure for longer sequences. */
+        host_audio_timeline_active = 1;
         host_queue_audio_milliseconds(milliseconds);
         host_maybe_present();
         host_pump();
@@ -1259,6 +1274,8 @@ void qmajik_host_sound(unsigned frequency)
 
     host_audio_frequency = frequency;
     host_audio_enabled = frequency != 0;
+    if (host_audio_stream != 0)
+        host_audio_timeline_active = 1;
     /* Explicit delay() calls add their exact recovered duration.  Tight
        noise loops have no delay, so assign each sound() call the instruction-
        timing quantum measured from the original executable. */
@@ -1274,11 +1291,13 @@ void qmajik_host_sound(unsigned frequency)
 
 void qmajik_host_nosound(void)
 {
-    /* Synchronize CPU-generated noise with wall-clock playback before the
-       recovered program starts the following silence or visual phase. */
-    host_wait_for_audio();
+    /* Gate the speaker at the current emulated timestamp, but keep already
+       generated samples queued.  Draining here inserted a host scheduling
+       gap at every noise component, turning one footstep into several knocks
+       and adding clicks between the intro's short notes. */
     host_audio_enabled = 0;
     host_audio_frequency = 0;
+    host_flush_audio_buffer();
 }
 
 long qmajik_host_clock(void)
@@ -1565,7 +1584,7 @@ void qmajik_host_shutdown(void)
             fclose(host_files[index]);
             host_files[index] = 0;
         }
-    host_flush_audio_buffer();
+    host_wait_for_audio();
     if (host_audio_stream != 0)
         SDL_DestroyAudioStream(host_audio_stream);
     if (host_texture != 0)
@@ -1583,6 +1602,7 @@ void qmajik_host_shutdown(void)
     host_sound_sample_remainder = 0;
     host_audio_enabled = 0;
     host_audio_frequency = 0;
+    host_audio_timeline_active = 0;
     host_started = 0;
     free(host_pixels);
     free(host_colour_indices);
