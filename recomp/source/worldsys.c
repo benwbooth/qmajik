@@ -102,25 +102,22 @@ extern char far shared_message_buffer[];
 #define look_creature_lists \
     (*(qmajik_actor far * far * far *)(&floor_list_table + 4U))
 #define look_categories \
-    ((qmajik_item_kind far * near *)((unsigned char near *) \
-         &item_factory_data_base + QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
+    ((qmajik_item_kind far * near *) \
+         item_factory_address(QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
 
 #define throne_definition \
-    (*(qmajik_item_kind near *)((unsigned char near *) \
-         &item_factory_data_base + QMAJIK_THRONE_KIND_OFFSET))
+    (*(qmajik_item_kind near *) \
+         item_factory_address(QMAJIK_THRONE_KIND_OFFSET))
 #define stumble_message \
-    ((char far *)((char near *)&item_factory_data_base + \
-                  QMAJIK_STUMBLE_MESSAGE_OFFSET))
+    ((char far *)item_factory_address(QMAJIK_STUMBLE_MESSAGE_OFFSET))
 #define pile_message \
-    ((char far *)((char near *)&item_factory_data_base + \
-                  QMAJIK_PILE_MESSAGE_OFFSET))
+    ((char far *)item_factory_address(QMAJIK_PILE_MESSAGE_OFFSET))
 #define hover_prefix \
-    ((char near *)&item_factory_data_base + QMAJIK_HOVER_PREFIX_OFFSET)
+    ((char near *)item_factory_address(QMAJIK_HOVER_PREFIX_OFFSET))
 #define stand_prefix \
-    ((char near *)&item_factory_data_base + QMAJIK_STAND_PREFIX_OFFSET)
+    ((char near *)item_factory_address(QMAJIK_STAND_PREFIX_OFFSET))
 #define throne_prompt \
-    ((char far *)((char near *)&item_factory_data_base + \
-                  QMAJIK_THRONE_PROMPT_OFFSET))
+    ((char far *)item_factory_address(QMAJIK_THRONE_PROMPT_OFFSET))
 
 /* Describe what lies on the hero's square: count the unconcealed items,
    report a stumble when the square
@@ -575,7 +572,6 @@ enum item_name_data_offset {
     /* item_name_data begins here in the DOS DGROUP image.  Native linkers
        may order the two source-level objects differently, so name-pool
        references are rebased to that object below. */
-    ITEM_NAME_DATA_FACTORY_OFFSET = 17118,
     ITEM_DISPLAY_NAME_OFFSET = 17130,
     ITEM_OVERRIDE_NAMES_OFFSET = 16954,
     ITEM_CLASS_GROUPS_OFFSET = 16775,
@@ -635,15 +631,17 @@ enum item_name_rule {
 #define item_name_buffer_at(factory_offset) \
     QMAJIK_ITEM_NAME_BUFFER_ADDRESS( \
         item_name_data.item_name_bytes, &item_factory_data_base, \
-        factory_offset, ITEM_NAME_DATA_FACTORY_OFFSET)
+        factory_offset, QMAJIK_ITEM_NAME_DATA_OFFSET)
 #define item_name_text_at(factory_offset) \
     QMAJIK_ITEM_NAME_TEXT_ADDRESS( \
         item_name_data.item_name_bytes, &item_factory_data_base, \
-        factory_offset, ITEM_NAME_DATA_FACTORY_OFFSET)
+        factory_offset, QMAJIK_ITEM_NAME_DATA_OFFSET)
 #define item_display_name item_name_buffer_at(ITEM_DISPLAY_NAME_OFFSET)
-#define item_override_names_a ((char far * near *)((unsigned char near *)&item_factory_data_base + ITEM_OVERRIDE_NAMES_OFFSET))
-#define item_override_names_b ((char far * near *)((unsigned char near *)&item_factory_data_base + ITEM_OVERRIDE_NAMES_OFFSET))
-#define item_class_groups ((char far * near *)((unsigned char near *)&item_factory_data_base + ITEM_CLASS_GROUPS_OFFSET))
+#define item_override_names_a \
+    ((char far * near *)item_factory_address(ITEM_OVERRIDE_NAMES_OFFSET))
+#define item_override_names_b item_override_names_a
+#define item_class_groups \
+    ((char far * near *)item_factory_address(ITEM_CLASS_GROUPS_OFFSET))
 extern unsigned char master_variant_table_end;
 /* Master variant table at 0x4_CA50 (stride 33); +0x05 of an entry is the
    far pointer to the property's display name. */
@@ -1259,16 +1257,13 @@ extern unsigned char floor_list_table;
 
 #define glyph_definition_groups \
     (*(qmajik_item_kind far * near (*)[1]) \
-         ((unsigned char near *)&item_factory_data_base + \
-          QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
+         item_factory_address(QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
 #define terrain_glyph_definitions \
     (*(qmajik_item_kind near (*)[1]) \
-         ((unsigned char near *)&item_factory_data_base + \
-          QMAJIK_TERRAIN_GLYPH_TABLE_OFFSET))
+         item_factory_address(QMAJIK_TERRAIN_GLYPH_TABLE_OFFSET))
 #define obscured_glyph \
     (*(unsigned char near *) \
-         ((unsigned char near *)&item_factory_data_base + \
-          QMAJIK_OBSCURED_GLYPH_OFFSET))
+         item_factory_address(QMAJIK_OBSCURED_GLYPH_OFFSET))
 
 /* Pick the glyph a map square shows: a confused hero sees a random glyph;
    a concealment effect on the square, creature, or an unburied item
@@ -2184,11 +2179,21 @@ struct reaction_requirement {
 
 extern char far shared_message_buffer[];
 
-#define reaction_requirements ((struct reaction_requirement near *)((unsigned char near *)&item_factory_data_base + 17118))
-#define reaction_message ((char near *)&item_factory_data_base + 21067)
-#define silver_message ((char near *)&item_factory_data_base + 20929)
-#define iron_message ((char near *)&item_factory_data_base + 20937)
-#define wood_message ((char near *)&item_factory_data_base + 21098)
+#define reaction_requirements \
+    ((struct reaction_requirement near *) \
+         item_factory_address(QMAJIK_ITEM_NAME_DATA_OFFSET))
+#define reaction_message \
+    ((char near *)item_factory_address( \
+        QMAJIK_MATERIAL_REACTION_FORMAT_OFFSET))
+#define silver_message \
+    ((char near *)item_factory_address( \
+        QMAJIK_MATERIAL_REACTION_SILVER_TEXT_OFFSET))
+#define iron_message \
+    ((char near *)item_factory_address( \
+        QMAJIK_MATERIAL_REACTION_IRON_TEXT_OFFSET))
+#define wood_message \
+    ((char near *)item_factory_address( \
+        QMAJIK_MATERIAL_REACTION_WOOD_TEXT_OFFSET))
 
 /* Double the damage when the creature is vulnerable to the weapon's
    material (silver/iron/wood, matched through the requirement table),

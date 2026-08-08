@@ -8,16 +8,13 @@
 /* Canonical typed views of the recovered item-factory data block. */
 #define item_factory_class_tables \
     ((qmajik_item_kind far * near *) \
-        ((unsigned char near *)&item_factory_data_base + \
-         QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
+        item_factory_address(QMAJIK_FACTORY_CLASS_TABLE_OFFSET))
 #define item_property_templates \
     (*(qmajik_generation_template near (*)[1]) \
-        ((unsigned char near *)&item_factory_data_base + \
-         QMAJIK_FACTORY_PROPERTY_TABLE_OFFSET))
+        item_factory_address(QMAJIK_FACTORY_PROPERTY_TABLE_OFFSET))
 #define item_enchantment_definitions \
     (*(qmajik_enchantment_definition near (*)[1]) \
-        ((unsigned char near *)&item_factory_data_base + \
-         QMAJIK_FACTORY_ENCHANTMENT_TABLE_OFFSET))
+        item_factory_address(QMAJIK_FACTORY_ENCHANTMENT_TABLE_OFFSET))
 
 #define item_generation_definitions \
     ((qmajik_generation_definition far *) \
@@ -32,21 +29,16 @@
 
 #define gem_anchor_kind \
     (*(qmajik_item_kind near *) \
-        ((unsigned char near *)&item_factory_data_base + \
-         QMAJIK_GEM_CHAIN_ANCHOR_OFFSET))
+        item_factory_address(QMAJIK_GEM_CHAIN_ANCHOR_OFFSET))
 #define gem_follower_kind \
     (*(qmajik_item_kind near *) \
-        ((unsigned char near *)&item_factory_data_base + \
-         QMAJIK_GEM_CHAIN_FOLLOWER_OFFSET))
+        item_factory_address(QMAJIK_GEM_CHAIN_FOLLOWER_OFFSET))
 #define gem_victory_message_one \
-    ((char far *)((char near *)&item_factory_data_base + \
-                  QMAJIK_GEM_CHAIN_MESSAGE_ONE_OFFSET))
+    ((char far *)item_factory_address(QMAJIK_GEM_CHAIN_MESSAGE_ONE_OFFSET))
 #define gem_victory_message_two \
-    ((char far *)((char near *)&item_factory_data_base + \
-                  QMAJIK_GEM_CHAIN_MESSAGE_TWO_OFFSET))
+    ((char far *)item_factory_address(QMAJIK_GEM_CHAIN_MESSAGE_TWO_OFFSET))
 #define gem_victory_message_three \
-    ((char far *)((char near *)&item_factory_data_base + \
-                  QMAJIK_GEM_CHAIN_MESSAGE_THREE_OFFSET))
+    ((char far *)item_factory_address(QMAJIK_GEM_CHAIN_MESSAGE_THREE_OFFSET))
 
 extern int divine_spells[];
 extern int arcane_spells[];

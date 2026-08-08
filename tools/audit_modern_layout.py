@@ -5,6 +5,7 @@ import re
 import struct
 import subprocess
 import sys
+from pathlib import Path
 
 
 def load_symbols(executable):
@@ -26,7 +27,7 @@ def require_distance(symbols, later, earlier, expected):
         )
 
 
-def load_data_word(executable, virtual_address):
+def load_data_bytes(executable, virtual_address, count):
     sections = subprocess.check_output(
         ["readelf", "-SW", executable], text=True
     )
@@ -41,11 +42,27 @@ def load_data_word(executable, virtual_address):
         int(value, 16) for value in match.groups()
     )
     relative_address = virtual_address - section_address
-    if relative_address < 0 or relative_address + 4 > section_size:
+    if relative_address < 0 or relative_address + count > section_size:
         raise SystemExit("native layout audit address lies outside .data")
     with open(executable, "rb") as binary:
         binary.seek(file_offset + relative_address)
-        return struct.unpack("<I", binary.read(4))[0]
+        return binary.read(count)
+
+
+def load_data_word(executable, virtual_address):
+    return struct.unpack(
+        "<I", load_data_bytes(executable, virtual_address, 4)
+    )[0]
+
+
+def require_data_string(executable, address, expected):
+    actual = load_data_bytes(executable, address, len(expected) + 1)
+    wanted = expected.encode("ascii") + b"\0"
+    if actual != wanted:
+        raise SystemExit(
+            f"native layout mismatch: expected {expected!r} at "
+            f"0x{address:x}, found {actual!r}"
+        )
 
 
 def main():
@@ -89,6 +106,41 @@ def main():
             raise SystemExit(
                 f"native layout mismatch: map message slot {offset} "
                 f"does not point to {message}"
+            )
+
+    # The DOS linker concatenates the item-definition block and the following
+    # name/message pool.  They are independent C objects in the native ELF and
+    # currently appear in the opposite order, so gameplay must address the
+    # pool through item_name_data rather than walking beyond
+    # item_definition_data.  Verify representative intermittent message paths
+    # and reject any reintroduction of the unsafe source expression.
+    item_name_data = symbols["item_name_data"]
+    item_name_pool_offset = 17118
+    factory_messages = (
+        (20769, "You stumble over something"),
+        (20796, "You see a pile of stuff"),
+        (20820, "You hover over a"),
+        (20837, "You stand on a"),
+        (20852, "sit on the throne? (y/n)"),
+        (20985, "you have collected all the gems!"),
+        (21067, "the %s flinches away from the "),
+        (21098, "wood"),
+    )
+    for factory_offset, message in factory_messages:
+        require_data_string(
+            sys.argv[1],
+            item_name_data + factory_offset - item_name_pool_offset,
+            message,
+        )
+
+    source_root = Path(__file__).resolve().parents[1] / "recomp" / "source"
+    unsafe_factory_walk = re.compile(r"&item_factory_data_base\s*\+")
+    for source_name in ("worldsys.c", "factdata.h"):
+        source_text = (source_root / source_name).read_text()
+        if unsafe_factory_walk.search(source_text):
+            raise SystemExit(
+                f"native layout mismatch: {source_name} still walks beyond "
+                "item_factory_data_base"
             )
     print("modern native layout: recovered DGROUP offsets preserved")
 

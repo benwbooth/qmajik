@@ -35,10 +35,12 @@ cleanup_smoke
 smoke_pid=
 
 # Cross both intro waits, create the hero, enter the Shift+Q path, confirm it,
-# and dismiss the farewell panel.  The game exits with its recovered status 1.
+# and dismiss the farewell panel.  The dummy audio backend paces the complete
+# recovered intro tune in real time, so leave enough margin for loaded hosts.
+# The game exits with its recovered status 1.
 set +e
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-QMAJIK_AUTOMATED_INPUT='xxsQy ' timeout 20s "$game"
+QMAJIK_AUTOMATED_INPUT='xxsQy ' timeout 40s "$game"
 quit_status=$?
 set -e
 if [[ $quit_status -ne 1 ]]; then

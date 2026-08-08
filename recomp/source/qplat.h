@@ -56,6 +56,16 @@
 #define QMAJIK_ITEM_NAME_TEXT_ADDRESS(data_array, factory_address, factory_offset, pool_offset) \
     ((char far *)&(data_array)[(factory_offset) - (pool_offset)])
 
+/* DOS presents the factory definitions and the following item-name pool as
+   one DGROUP byte range.  Native compilers may place the two C objects in
+   either order, so select the real owner on the modern build instead of
+   walking out of one object into unrelated storage. */
+#define QMAJIK_ITEM_FACTORY_ADDRESS(definition_data, name_bytes, factory_offset, name_pool_offset) \
+    ((unsigned char far *)((factory_offset) >= (name_pool_offset)       \
+        ? &(name_bytes)[(factory_offset) - (name_pool_offset)]         \
+        : (unsigned char far *)&(definition_data) +                    \
+              (factory_offset) - QMAJIK_FACTORY_ENCHANTMENT_TABLE_OFFSET))
+
 #define QMAJIK_CALCULATE_TARGET_DISTANCE(distance, actor)               \
     do {                                                               \
         if ((actor)->quarry == 0) {                                    \
@@ -118,6 +128,8 @@
     ((char far *)((char near *)(factory_address) + (factory_offset)))
 #define QMAJIK_ITEM_NAME_TEXT_ADDRESS(data_array, factory_address, factory_offset, pool_offset) \
     ((char near *)(factory_address) + (factory_offset))
+#define QMAJIK_ITEM_FACTORY_ADDRESS(definition_data, name_bytes, factory_offset, name_pool_offset) \
+    ((unsigned char near *)&item_factory_data_base + (factory_offset))
 
 #define QMAJIK_CALCULATE_TARGET_DISTANCE(distance, actor)               \
     (distance) = abs((actor)->row - (actor)->quarry->row);              \
