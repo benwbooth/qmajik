@@ -351,8 +351,7 @@ int pick_map_target(target_actor far *actor,
                     step_down,
                 itcmd_target_cursor_text);
 
-            for (delay = 0; delay < cursor_flash_delay; ++delay)
-                ;
+            QMAJIK_SPIN_DELAY(delay, cursor_flash_delay);
 
             putimage(
                 (*row - view_row + TARGET_PICKER_VIEW_BORDER_CELLS) *
@@ -374,8 +373,7 @@ int pick_map_target(target_actor far *actor,
                                &parked_glyph);
             }
 
-            for (delay = 0; delay < cursor_glyph_delay; ++delay)
-                ;
+            QMAJIK_SPIN_DELAY(delay, cursor_glyph_delay);
         }
 
         if (bioskey(TARGET_PICKER_KEY_READY_QUERY) == 0)
@@ -1307,9 +1305,11 @@ search_directions:
             if (direction == QMAJIK_DIRECTION_CENTER)
                 ++direction;
             if (wandering_grid[(unsigned int)actor->row +
-                               direction_row_delta[direction]]
+                               movement_and_startup_data.direction_rows[
+                                   direction]]
                     .cells[(unsigned int)actor->column +
-                           direction_column_delta[direction]]
+                           gameinit_data_prefix.direction_columns[
+                               direction]]
                     .terrain == QMAJIK_TERRAIN_OCCUPIED) {
                 action->magnitude = direction;
                 return 1;

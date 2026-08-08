@@ -248,8 +248,6 @@ QMAJIK_MAIN_RETURN main(void)
 
 /* Contiguous standard-frame initialization modules. */
 
-unsigned char level_message_data_prefix = 0;
-
 /* ===== Begin inlined source: levelini.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -2517,8 +2515,8 @@ int player_input_loop(char far *actor)
                     (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) -
                          input_view_left + 1) * input_step_down,
                     input_wipe_offset, input_wipe_segment, 0);
-                for (pace_or_response = 0; pace_or_response < first_cursor_delay; ++pace_or_response)
-                    ;
+                QMAJIK_SPIN_DELAY(pace_or_response,
+                                  first_cursor_delay);
                 moveto(
                     (QMAJIK_BYTE_AT(actor, INPUT_ACTOR_ROW_OFFSET) -
                          input_view_top + 1) * input_step_across,
@@ -2531,8 +2529,8 @@ int player_input_loop(char far *actor)
                          (unsigned int)QMAJIK_BYTE_AT(actor, INPUT_ACTOR_COLUMN_OFFSET) *
                              QMAJIK_TERRAIN_CELL_BYTES)) != ' ')
                     draw_game_text(0, &input_glyph_char);
-                for (pace_or_response = 0; pace_or_response < second_cursor_delay; ++pace_or_response)
-                    ;
+                QMAJIK_SPIN_DELAY(pace_or_response,
+                                  second_cursor_delay);
             }
         }
 

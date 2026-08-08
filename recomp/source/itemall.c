@@ -2513,8 +2513,7 @@ int projectile_fly_to_target(qmajik_item far *projectile,
                 &projectile_runtime.glyph_echo.bytes[0]);
 
             under_glyph = projectile_runtime.screen_cells[row][column].glyph;
-            for (delay = 0; delay < option_dwell_rate; ++delay)
-                ;
+            QMAJIK_SPIN_DELAY(delay, option_dwell_rate);
 
             moveto(
                 (row - projectile_runtime.view_top +

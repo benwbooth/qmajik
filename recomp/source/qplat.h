@@ -34,6 +34,12 @@
             return 0;                                                  \
     } while (0)
 
+/* DOS used configurable empty-loop counts for cursor flash/dwell timing.
+   Native compilers remove those loops, so the host converts the recovered
+   count to elapsed time and presents each animation phase first. */
+#define QMAJIK_SPIN_DELAY(counter, iterations)                          \
+    qmajik_host_spin_delay((iterations))
+
 #define QMAJIK_CALCULATE_TARGET_DISTANCE(distance, actor)               \
     do {                                                               \
         if ((actor)->quarry == 0) {                                    \
@@ -83,6 +89,9 @@
 #define QMAJIK_PUT_FAR_IMAGE(x, y, offset, segment, operation)         \
     putimage((x), (y), (offset), (segment), (operation))
 #define QMAJIK_RETURN_IF_AUDIO_UNAVAILABLE()
+#define QMAJIK_SPIN_DELAY(counter, iterations)                          \
+    for ((counter) = 0; (counter) < (iterations); ++(counter))         \
+        ;
 
 #define QMAJIK_CALCULATE_TARGET_DISTANCE(distance, actor)               \
     (distance) = abs((actor)->row - (actor)->quarry->row);              \

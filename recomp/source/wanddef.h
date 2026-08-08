@@ -20,9 +20,4 @@ enum wandering_rule {
 #define confusion_shared \
     (*(qmajik_game_state_record far *)QMAJIK_GAME_DATA_BASE)
 
-extern unsigned char movement_and_startup_data;
-#define direction_column_delta \
-    ((int far *)(QMAJIK_GAME_DATA_BASE + 16U))
-#define direction_row_delta ((int far *)&movement_and_startup_data)
-
 #endif

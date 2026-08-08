@@ -1165,12 +1165,7 @@ struct adjacent_row {
     struct adjacent_cell cells[QMAJIK_MAP_COLUMNS];
 };
 
-extern unsigned char movement_and_startup_data;
-/* The per-direction step tables at 0x4_0594 / 0x4_0580 (catalog 10);
-   directions are numpad-style, 5 meaning none. */
-#define adjacent_row_offsets ((int far *)&movement_and_startup_data)
-#define adjacent_column_offsets \
-    ((int far *)(QMAJIK_GAME_DATA_BASE + 16U))
+/* The per-direction step tables use numpad directions; 5 means none. */
 /* The 100x50 grid pointer at DGROUP+0x108 (flat 0x4_0678). */
 #define adjacent_grid \
     (*(struct adjacent_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
@@ -1185,8 +1180,8 @@ int matching_cell_near_step(register int row, register int column,
     int row_offset;
     int column_offset;
 
-    row_offset = adjacent_row_offsets[direction] * 2;
-    column_offset = adjacent_column_offsets[direction] * 2;
+    row_offset = movement_and_startup_data.direction_rows[direction] * 2;
+    column_offset = gameinit_data_prefix.direction_columns[direction] * 2;
 
     if (((direction == QMAJIK_DIRECTION_NORTHEAST ||
           direction == QMAJIK_DIRECTION_NORTHWEST ||

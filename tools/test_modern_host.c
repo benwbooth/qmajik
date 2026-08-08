@@ -18,12 +18,15 @@ int main(void)
     unsigned char captured[22];
     SDL_Event event;
     SDL_KeyboardEvent key_event;
+    SDL_ScaleMode texture_scale;
     int key;
     int sample;
     int file;
 
     assert(host_start());
     assert(qmajik_host_audio_available());
+    assert(SDL_GetTextureScaleMode(host_texture, &texture_scale));
+    assert(texture_scale == SDL_SCALEMODE_NEAREST);
 
     qmajik_host_settextstyle(0, 0, 0);
     qmajik_host_setusercharsize(17, 48, 6, 10);
@@ -49,16 +52,20 @@ int main(void)
            QMAJIK_HOST_BIOS_UP_SCAN << QMAJIK_HOST_BIOS_SCAN_SHIFT);
     key_event.key = SDLK_A;
     assert((host_key_value(&key_event) & QMAJIK_HOST_BIOS_ASCII_MASK) == 'a');
+    key_event.key = SDLK_KP_8;
+    assert(host_key_value(&key_event) ==
+           QMAJIK_HOST_BIOS_UP_SCAN << QMAJIK_HOST_BIOS_SCAN_SHIFT);
 
     /* Exercise SDL event delivery through the polling and BIOS-key queues,
        not just the keycode conversion helper. */
     memset(&event, 0, sizeof(event));
     event.type = SDL_EVENT_KEY_DOWN;
     event.key.type = SDL_EVENT_KEY_DOWN;
-    event.key.key = SDLK_A;
+    event.key.key = SDLK_KP_1;
     assert(SDL_PushEvent(&event));
     key = qmajik_host_bioskey(1);
-    assert((key & QMAJIK_HOST_BIOS_ASCII_MASK) == 'a');
+    assert(key == QMAJIK_HOST_BIOS_END_SCAN <<
+                  QMAJIK_HOST_BIOS_SCAN_SHIFT);
     assert(qmajik_host_bioskey(0) == key);
 
     file = qmajik_host_file_open("DRAG1.EGA", 0);

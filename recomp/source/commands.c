@@ -949,11 +949,8 @@ enum operate_message_offset {
     OPERATE_NOTHING_MESSAGE_OFFSET = 650
 };
 
-extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
 extern char far shared_message_buffer[];
-#define operate_column_delta ((int far *)(&movement_and_startup_data - 20))
-#define operate_row_delta ((int far *)(&movement_and_startup_data))
 #define operate_map \
     (*(qmajik_index_row far * far *) \
         (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
@@ -987,9 +984,9 @@ int operate_adjacent_object(qmajik_actor far *actor)
     if (key == 0)
         goto failed;
 
-    target_row = actor->row + operate_row_delta[key];
+    target_row = actor->row + movement_and_startup_data.direction_rows[key];
     target_column = actor->column +
-                    operate_column_delta[key];
+                    gameinit_data_prefix.direction_columns[key];
 
     if (glyph_actor_lists[
             operate_map[target_row][target_column].creature] != 0) {
@@ -1063,8 +1060,6 @@ failed:
 #undef glyph_actor_lists
 #undef special_object_lists
 #undef operate_map
-#undef operate_row_delta
-#undef operate_column_delta
 /* ===== End inlined source: operate.c ===== */
 #undef special_object_lists
 #undef special_shared
@@ -1085,10 +1080,7 @@ typedef qmajik_index_cell search_map_row[QMAJIK_MAP_COLUMNS];
 /* One screen cell: glyph plus change/seen flag bits. */
 typedef struct qmajik_display_cell search_visibility_row[QMAJIK_MAP_COLUMNS];
 
-extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
-#define search_column_delta ((int far *)(&movement_and_startup_data - 20))
-#define search_row_delta ((int far *)(&movement_and_startup_data))
 #define search_map \
     (*(search_map_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 #define search_visibility \
@@ -1114,8 +1106,9 @@ int search_surroundings(qmajik_actor far *actor)
          direction < QMAJIK_DIRECTION_TABLE_ENTRIES; ++direction) {
         if (direction == QMAJIK_DIRECTION_CENTER)
             continue;
-        row = actor->row + search_row_delta[direction];
-        column = actor->column + search_column_delta[direction];
+        row = actor->row + movement_and_startup_data.direction_rows[direction];
+        column = actor->column +
+                 gameinit_data_prefix.direction_columns[direction];
         if (position_in_bounds(row, column) != 0 &&
             (object = glyph_object_lists[
                 search_map[row][column].floor_list]) != 0) {
@@ -1148,8 +1141,6 @@ int search_surroundings(qmajik_actor far *actor)
 #undef glyph_object_lists
 #undef search_visibility
 #undef search_map
-#undef search_row_delta
-#undef search_column_delta
 /* ===== End inlined source: search.c ===== */
 /* ===== Begin inlined source: openlock.c ===== */
 #include "qapi.h"
@@ -1512,8 +1503,7 @@ int eat_item(qmajik_actor far *actor)
 enum bash_layout {
     BASH_SHARED_PREFIX_BYTES = 16,
     BASH_SHARED_IMAGE_STATE_BYTES = 208,
-    BASH_SHARED_VIEW_EVENT_BYTES = 47,
-    BASH_COLUMN_DELTA_BYTES = 20
+    BASH_SHARED_VIEW_EVENT_BYTES = 47
 };
 
 enum bash_message_offset {
@@ -1557,11 +1547,7 @@ enum bash_effect_identity {
 
 #define BASH_DESTROY_ANNOUNCE_SOURCE ((void far *)1L)
 
-extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
-#define bash_column_delta \
-    ((int far *)(&movement_and_startup_data - BASH_COLUMN_DELTA_BYTES))
-#define bash_row_delta ((int far *)(&movement_and_startup_data))
 #define bash_map \
     (*(qmajik_index_row far * far *) \
         (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
@@ -1606,9 +1592,11 @@ int bash_direction(qmajik_actor far *actor)
     if (direction_or_candidate_count == BASH_CANCELLED_DIRECTION)
         goto bash_failed;
 
-    target_row = actor->row + bash_row_delta[direction_or_candidate_count];
+    target_row = actor->row + movement_and_startup_data.direction_rows[
+                                    direction_or_candidate_count];
     target_column =
-        actor->column + bash_column_delta[direction_or_candidate_count];
+        actor->column + gameinit_data_prefix.direction_columns[
+                            direction_or_candidate_count];
 
     if ((target_actor = special_actor_lists[
              bash_map[target_row][target_column].creature]) != 0) {
@@ -1766,8 +1754,6 @@ action_done:
 #undef special_object_lists
 #undef bash_display_map
 #undef bash_map
-#undef bash_row_delta
-#undef bash_column_delta
 /* ===== End inlined source: bash.c ===== */
 #undef special_actor_lists
 #undef special_object_lists
@@ -1784,7 +1770,6 @@ enum kick_layout {
     KICK_VIEW_EVENT_BYTES = 47
 };
 
-#define KICK_COLUMN_DELTA_BYTES 20
 #define KICK_ACTOR_LIST_POINTER_OFFSET 4U
 #define KICK_DESTROY_SOURCE ((void far *)1L)
 
@@ -1820,11 +1805,7 @@ enum kick_rule {
     KICK_SINGLE_CANDIDATE = 1
 };
 
-extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
-#define kick_column_delta \
-    ((int far *)(&movement_and_startup_data - KICK_COLUMN_DELTA_BYTES))
-#define kick_row_delta ((int far *)(&movement_and_startup_data))
 #define kick_map \
     (*(qmajik_index_row far * far *) \
         (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
@@ -1877,9 +1858,11 @@ int kick_direction(qmajik_actor far *actor)
     kick_direction_index = direction_or_candidate_count;
     if (direction_or_candidate_count == 0)
         goto kick_failed;
-    target_row = actor->row + kick_row_delta[direction_or_candidate_count];
+    target_row = actor->row + movement_and_startup_data.direction_rows[
+                                    direction_or_candidate_count];
     target_column =
-        actor->column + kick_column_delta[direction_or_candidate_count];
+        actor->column + gameinit_data_prefix.direction_columns[
+                            direction_or_candidate_count];
 
     if ((target_actor = special_actor_lists[
              kick_map[target_row][target_column].creature]) != 0) {
@@ -1946,9 +1929,10 @@ kick_selected_item:
     kicked_item->column = (unsigned char)target_column;
     direction_or_candidate_count = 0;
     while (position_in_bounds(target_row, target_column) != 0) {
-        target_row += kick_row_delta[kick_direction_index];
+        target_row += movement_and_startup_data.direction_rows[
+                          kick_direction_index];
         target_column +=
-            kick_column_delta[kick_direction_index];
+            gameinit_data_prefix.direction_columns[kick_direction_index];
     }
     start_item_flight(actor, kicked_item, target_row, target_column);
 
@@ -2003,8 +1987,6 @@ action_done:
 #undef kick_hero
 #undef kick_display_map
 #undef kick_map
-#undef kick_row_delta
-#undef kick_column_delta
 /* ===== End inlined source: kickcmd.c ===== */
 #undef special_actor_lists
 #undef special_object_lists
@@ -2387,10 +2369,7 @@ enum disarm_message_offset {
     DISARM_SUCCESS_MESSAGE_OFFSET = 2014
 };
 
-extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
-#define disarm_column_delta ((int far *)(&movement_and_startup_data - 20))
-#define disarm_row_delta ((int far *)(&movement_and_startup_data))
 #define disarm_map \
     (*(qmajik_index_row far * far *) \
         (QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
@@ -2430,9 +2409,9 @@ int disarm_trap(qmajik_actor far *actor)
         direction = choose_actor_direction(actor);
         if (direction != 0) {
             target_row = actor->row +
-                         disarm_row_delta[direction];
+                         movement_and_startup_data.direction_rows[direction];
             target_column = actor->column +
-                            disarm_column_delta[direction];
+                            gameinit_data_prefix.direction_columns[direction];
             direction = 0;
             item = special_object_lists[
                 disarm_map[target_row][target_column].floor_list];
@@ -2493,8 +2472,6 @@ selected_trap:
 #undef special_object_lists
 #undef disarm_hero
 #undef disarm_map
-#undef disarm_row_delta
-#undef disarm_column_delta
 /* ===== End inlined source: disarm.c ===== */
 #undef special_object_lists
 #undef special_shared

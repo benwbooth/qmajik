@@ -39,6 +39,10 @@ enum {
        transitions matches asynchronous DOS speaker control more closely than
        allowing an SDL stream backlog to stall keyboard event processing. */
     QMAJIK_HOST_AUDIO_MAX_QUEUED_SAMPLES = QMAJIK_HOST_AUDIO_RATE / 4,
+    /* The original adjustable cursor delay is an empty 16-bit loop.  This
+       conversion gives its default value of 2000 a visible 125 ms phase. */
+    QMAJIK_HOST_SPIN_ITERATIONS_PER_MS = 16,
+    QMAJIK_HOST_MAX_SPIN_DELAY_MS = 500,
     QMAJIK_HOST_BIOS_ASCII_MASK = 255,
     QMAJIK_HOST_BIOS_SCAN_SHIFT = 8,
     QMAJIK_HOST_BIOS_UP_SCAN = 72,
@@ -309,8 +313,11 @@ static void host_resize(int width, int height)
         host_texture = SDL_CreateTexture(
             host_renderer, SDL_PIXELFORMAT_ARGB8888,
             SDL_TEXTUREACCESS_STREAMING, width, height);
+        if (host_texture != 0)
+            SDL_SetTextureScaleMode(host_texture, SDL_SCALEMODE_NEAREST);
         SDL_SetRenderLogicalPresentation(
-            host_renderer, width, height, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+            host_renderer, width, height,
+            SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
     }
 }
 
@@ -440,6 +447,20 @@ static int host_key_value(const SDL_KeyboardEvent *event)
     case SDLK_BACKSPACE: return host_bios_key(14, '\b');
     case SDLK_TAB: return host_bios_key(15, '\t');
     case SDLK_SPACE: return host_bios_key(57, ' ');
+    /* With Num Lock off, DOS reports the keypad as the same navigation
+       scan codes as Home/arrow/PgUp/Insert/Delete.  Treat the physical
+       keypad consistently regardless of the desktop Num Lock state. */
+    case SDLK_KP_7: return host_bios_key(QMAJIK_HOST_BIOS_HOME_SCAN, 0);
+    case SDLK_KP_8: return host_bios_key(QMAJIK_HOST_BIOS_UP_SCAN, 0);
+    case SDLK_KP_9: return host_bios_key(QMAJIK_HOST_BIOS_PAGE_UP_SCAN, 0);
+    case SDLK_KP_4: return host_bios_key(QMAJIK_HOST_BIOS_LEFT_SCAN, 0);
+    case SDLK_KP_6: return host_bios_key(QMAJIK_HOST_BIOS_RIGHT_SCAN, 0);
+    case SDLK_KP_1: return host_bios_key(QMAJIK_HOST_BIOS_END_SCAN, 0);
+    case SDLK_KP_2: return host_bios_key(QMAJIK_HOST_BIOS_DOWN_SCAN, 0);
+    case SDLK_KP_3: return host_bios_key(QMAJIK_HOST_BIOS_PAGE_DOWN_SCAN, 0);
+    case SDLK_KP_0: return host_bios_key(QMAJIK_HOST_BIOS_INSERT_SCAN, 0);
+    case SDLK_KP_PERIOD:
+        return host_bios_key(QMAJIK_HOST_BIOS_DELETE_SCAN, 0);
     case SDLK_MINUS: return host_bios_key(12, shifted ? '_' : '-');
     case SDLK_EQUALS: return host_bios_key(13, shifted ? '+' : '=');
     case SDLK_LEFTBRACKET: return host_bios_key(26, shifted ? '{' : '[');
@@ -1160,6 +1181,23 @@ void qmajik_host_delay(unsigned milliseconds)
     qmajik_host_present();
     SDL_Delay(milliseconds);
     host_pump();
+}
+
+void qmajik_host_spin_delay(qmajik_dos_int iterations)
+{
+    unsigned milliseconds;
+
+    if (iterations <= 0) {
+        qmajik_host_present();
+        host_pump();
+        return;
+    }
+    milliseconds = ((unsigned)iterations +
+                    QMAJIK_HOST_SPIN_ITERATIONS_PER_MS - 1) /
+                   QMAJIK_HOST_SPIN_ITERATIONS_PER_MS;
+    if (milliseconds > QMAJIK_HOST_MAX_SPIN_DELAY_MS)
+        milliseconds = QMAJIK_HOST_MAX_SPIN_DELAY_MS;
+    qmajik_host_delay(milliseconds);
 }
 
 int qmajik_host_audio_available(void)

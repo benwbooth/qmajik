@@ -70,6 +70,7 @@ int qmajik_host_kbhit(void);
 int qmajik_host_getc(void *stream);
 int qmajik_host_fflush(void *stream);
 void qmajik_host_delay(unsigned milliseconds);
+void qmajik_host_spin_delay(qmajik_dos_int iterations);
 int qmajik_host_audio_available(void);
 void qmajik_host_sound(unsigned frequency);
 void qmajik_host_nosound(void);

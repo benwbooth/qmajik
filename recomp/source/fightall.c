@@ -1125,11 +1125,7 @@ typedef qmajik_effect_record drift_position;
 static char drift_missing_position[] = "dcl";
 static char drift_missing_new_position[] = "dcl2";
 
-extern unsigned char movement_and_startup_data;
-/* The per-direction step tables (0x40580/0x40594), the same pair gameutil.c
-   reaches as direction_columns/direction_rows. */
-#define drift_column_delta ((int far *)(&movement_and_startup_data - 20))
-#define drift_row_delta ((int far *)(&movement_and_startup_data))
+/* The canonical numpad-direction step tables. */
 
 /* One tick of a drifting field (gas cloud style): on most rolls it loses a
    third of its magnitude plus one -- under two it is unlinked, recycled and
@@ -1171,8 +1167,8 @@ int update_decaying_record(drift_record far *record)
             do {
                 direction = random_below(9);
             } while (direction == QMAJIK_DIRECTION_CENTER);
-            new_row = drift_row_delta[direction] + row;
-            new_column = drift_column_delta[direction] + column;
+            new_row = movement_and_startup_data.direction_rows[direction] + row;
+            new_column = gameinit_data_prefix.direction_columns[direction] + column;
             if (position_in_bounds(new_row, new_column) != 0) {
                 terrain_kind =
                     shared_game_state.grid[new_row][new_column].terrain;
@@ -1541,10 +1537,6 @@ int process_collision_effect(collision_item far *actor,
 #include "actors.h"
 #include "gstate.h"
 
-extern unsigned char movement_and_startup_data;
-#define direction_columns ((int far *)(&movement_and_startup_data - 20))
-#define direction_rows ((int far *)(&movement_and_startup_data))
-
 /* Step a square `distance` cells along a direction and clamp the result
    toward the playable area.  (Sic: the original writes the row cell
    when the column overflows high, and re-checks the row instead of the
@@ -1552,8 +1544,10 @@ extern unsigned char movement_and_startup_data;
 int offset_position(int row, int column, int far *answer_row,
                     int far *answer_column, int distance, int direction)
 {
-    *answer_row = direction_rows[direction] * distance + row;
-    *answer_column = direction_columns[direction] * distance + column;
+    *answer_row = movement_and_startup_data.direction_rows[direction] *
+                  distance + row;
+    *answer_column = gameinit_data_prefix.direction_columns[direction] *
+                     distance + column;
     if (*answer_row >= 99)
         *answer_row = 98;
     if (*answer_row <= 0)

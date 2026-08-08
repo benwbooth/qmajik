@@ -813,7 +813,6 @@ enum step_rule {
 #define STEP_DIGGING_TOOL_OFFSET 16226U
 #define STEP_CELL_TRANSITION_MODE 1L
 
-extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
 extern unsigned char item_definition_data;
 /* Per-direction steps (0x4_0580/0x4_0594); direction 5 is "stay". */
@@ -1076,10 +1075,7 @@ charged_success:
 /* Contextual row name for the canonical index-cell grid. */
 typedef qmajik_index_cell movement_row[QMAJIK_MAP_COLUMNS];
 
-extern unsigned char movement_and_startup_data;
 extern unsigned char floor_list_table;
-#define movement_column_delta ((int far *)(&movement_and_startup_data - 20))
-#define movement_row_delta ((int far *)(&movement_and_startup_data))
 #define movement_map \
     (*(movement_row far * far *)(QMAJIK_GAME_DATA_BASE + QMAJIK_GRID_POINTER_OFFSET))
 #define movement_hero \
@@ -1194,8 +1190,8 @@ int move_actor_direction(qmajik_actor far *actor, int direction)
                 break;
         }
 
-        column = movement_column_delta[direction] + column;
-        row = movement_row_delta[direction] + row;
+        column = gameinit_data_prefix.direction_columns[direction] + column;
+        row = movement_and_startup_data.direction_rows[direction] + row;
         if (cell_transmits_sight(row, column) != 0)
             continue;
 
@@ -1255,8 +1251,6 @@ int move_actor_direction(qmajik_actor far *actor, int direction)
 #undef movement_floor_lists
 #undef movement_hero
 #undef movement_map
-#undef movement_row_delta
-#undef movement_column_delta
 /* ===== End inlined source: actmove.c ===== */
 #undef QMAJIK_SEGMENT
 
