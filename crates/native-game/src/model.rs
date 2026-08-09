@@ -104,6 +104,21 @@ impl Arena<EffectRecord> {
         None
     }
 
+    pub fn find_by_tag(
+        &self,
+        mut cursor: Option<Id<EffectRecord>>,
+        tag: EffectTag,
+    ) -> Option<Id<EffectRecord>> {
+        while let Some(record_id) = cursor {
+            let record = self.get(record_id);
+            if record.tag == tag {
+                return Some(record_id);
+            }
+            cursor = record.next;
+        }
+        None
+    }
+
     pub fn prepend(
         &mut self,
         head: &mut Option<Id<EffectRecord>>,
@@ -168,7 +183,12 @@ pub struct ItemFlags(pub GameWord);
 
 impl ItemFlags {
     pub const CHAINED: GameWord = 1;
+    pub const IDENTIFIED: GameWord = 2;
+    pub const SHOP_STOCK: GameWord = 4;
+    pub const APPRAISED: GameWord = 8;
     pub const IN_PILE: GameWord = 16;
+    pub const BLESSED: GameWord = 256;
+    pub const CURSED: GameWord = 512;
 
     pub const fn contains(self, flags: GameWord) -> bool {
         self.0 & flags != 0
@@ -203,6 +223,9 @@ impl ActorStateFlags {
     pub const HUNTING: u8 = 1;
     pub const ASLEEP: u8 = 2;
     pub const CASTING: u8 = 4;
+    pub const CONFUSED: u8 = 16;
+    pub const HIDDEN: u8 = 32;
+    pub const SEES_HIDDEN: u8 = 64;
     pub const GONE: u8 = 128;
 
     pub const fn contains(self, flags: u8) -> bool {
@@ -233,6 +256,8 @@ pub struct ActorModes(pub u8);
 impl ActorModes {
     pub const NEVER_NOTICES: u8 = 1;
     pub const REJECTS_RECRUITING: u8 = 2;
+    pub const FLYING: u8 = 16;
+    pub const LEVITATED: u8 = 32;
     pub const CANNOT_SEE: u8 = 128;
 
     pub const fn contains(self, flags: u8) -> bool {
@@ -422,7 +447,9 @@ pub struct GameState {
     pub game_clock: GameClock,
     pub dungeon_level: GameInt,
     pub calendar: Calendar,
+    pub map: MapGrid,
     pub item_catalog: ItemCatalog,
+    pub type_catalog: TypeCatalog,
 }
 
 impl GameState {
@@ -454,6 +481,7 @@ pub enum ItemKindRole {
     Ordinary,
     GemChainAnchor,
     GemChainFollower,
+    Throne,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -493,10 +521,79 @@ pub struct GenerationTemplate {
     pub chained_template: Option<PropertyTemplateId>,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EnchantmentDefinition {
+    pub magnitude: GameInt,
+    pub dice: Dice,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ActionDefinition {
+    pub name: String,
+    pub spell_level: u8,
+    pub strength: GameWord,
+    pub handler: GameInt,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct TypeCatalog {
+    pub actions: Vec<ActionDefinition>,
+    pub divine_spells: Vec<usize>,
+    pub arcane_spells: Vec<usize>,
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ItemCatalog {
     pub class_tables: Vec<Vec<ItemKind>>,
     pub property_templates: Vec<GenerationTemplate>,
+    pub enchantment_definitions: Vec<EnchantmentDefinition>,
+    pub terrain_and_fixture_kinds: Vec<ItemKind>,
+    pub name_slots: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct TerrainKind(pub GameWord);
+
+impl TerrainKind {
+    pub const OCCUPIED: Self = Self(2);
+    pub const WALLED: Self = Self(3);
+    pub const PLAIN: Self = Self(6);
+    pub const WALL: Self = Self(8);
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct MapCell {
+    pub terrain: TerrainKind,
+    pub floor_items: Option<Id<Item>>,
+    pub actor: Option<Id<Actor>>,
+    pub effects: Option<Id<EffectRecord>>,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct MapGrid {
+    cells: Vec<Vec<MapCell>>,
+}
+
+impl MapGrid {
+    pub fn new(rows: usize, columns: usize) -> Self {
+        Self {
+            cells: vec![vec![MapCell::default(); columns]; rows],
+        }
+    }
+
+    pub fn cell(&self, position: Position) -> &MapCell {
+        &self.cells[usize::from(position.row)][usize::from(position.column)]
+    }
+
+    pub fn cell_mut(&mut self, position: Position) -> &mut MapCell {
+        &mut self.cells[usize::from(position.row)][usize::from(position.column)]
+    }
+
+    pub fn contains(&self, position: Position) -> bool {
+        self.cells
+            .get(usize::from(position.row))
+            .is_some_and(|row| row.get(usize::from(position.column)).is_some())
+    }
 }
 
 impl ItemCatalog {
