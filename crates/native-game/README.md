@@ -44,6 +44,7 @@ nix develop path:.#modern64-c -c tools/test_native_effacts_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_typeall_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_itemall_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_fightall_oracle.sh
+nix develop path:.#modern64-c -c tools/test_native_statall_oracle.sh
 ```
 
 Current checked-in coverage is deliberately reported by the audit rather than
