@@ -81,12 +81,24 @@ impl NativeRuntime {
     }
 
     pub fn seed_random_from_system_clock(&mut self) {
-        let elapsed = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default();
-        let hundredths = elapsed.as_millis() / 10;
-        let seed = (hundredths as u32) ^ (hundredths >> 32) as u32;
-        self.backend.seed_random(seed);
+        let seed = std::env::var("QMAJIK_RANDOM_SEED")
+            .ok()
+            .and_then(|value| value.parse::<u16>().ok())
+            .unwrap_or_else(|| {
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs() as u16
+            });
+        // Turbo C declares `srand` with an unsigned-short seed.  Keep that
+        // truncation even though the native LCG itself uses a 32-bit state.
+        self.backend.seed_random(u32::from(seed));
+    }
+
+    fn trace_runtime_marker(marker: &str) {
+        if std::env::var_os("QMAJIK_RUNTIME_TRACE").is_some() {
+            eprintln!("QMAJIK_RUNTIME {marker}");
+        }
     }
 
     fn allocator(&self) -> PoolState {
@@ -128,7 +140,9 @@ impl NativeRuntime {
     }
 
     fn with_stat_state<T>(&mut self, action: impl FnOnce(&mut StatState, &mut Self) -> T) -> T {
-        let mut state = std::mem::take(&mut self.stat);
+        let mut replacement = StatState::default();
+        replacement.fight.item.command.pool = self.allocator();
+        let mut state = std::mem::replace(&mut self.stat, replacement);
         let result = action(&mut state, self);
         self.stat = state;
         result
@@ -166,19 +180,19 @@ impl NativeRuntime {
     }
 
     fn map_pixel(&self, game: &GameState, position: Position) -> PixelPoint {
-        let across = i16::from(position.column) - i16::from(game.viewport.left);
-        let down = i16::from(position.row) - i16::from(game.viewport.top);
+        let across = i16::from(position.row) - i16::from(game.viewport.top) + 1;
+        let down = i16::from(position.column) - i16::from(game.viewport.left) + 1;
         PixelPoint::new(
-            self.display.viewport_scale.left + across * self.display.step_across,
-            self.display.viewport_scale.top + down * self.display.step_down,
+            across * self.display.step_across,
+            down * self.display.step_down,
         )
     }
 
     fn draw_text_page(&mut self, prompt: &str, entries: impl IntoIterator<Item = String>) {
         self.backend.clear_screen();
         display::draw_layered_viewport_border(&self.display, &mut self.backend);
-        let x = self.display.viewport_scale.left + self.display.step_across;
-        let mut y = self.display.viewport_scale.top + self.display.step_down;
+        let x = self.display.step_across;
+        let mut y = self.display.step_down;
         display::draw_game_text_at(
             &self.display,
             &GameState::default(),
@@ -202,27 +216,19 @@ impl NativeRuntime {
         self.backend.present();
     }
 
-    fn flash_map_glyph(&mut self, game: &GameState, position: Position, glyph: u8, colour: u8) {
+    fn flash_map_glyph(&mut self, game: &GameState, position: Position, glyph: u8, _colour: u8) {
         let pixel = self.map_pixel(game, position);
-        display::draw_game_text_at(
-            &self.display,
-            game,
-            &mut self.backend,
-            colour,
-            pixel,
-            &char::from(glyph).to_string(),
-        );
+        self.backend
+            .blit_bgi_image(pixel, &self.display.view_wipe_image);
+        display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
         self.backend.present();
         self.backend.delay_ms(self.display.flash_rate);
         let restored = game.map.cell(position).screen.glyph;
-        display::draw_game_text_at(
-            &self.display,
-            game,
-            &mut self.backend,
-            self.display.text_colour,
-            pixel,
-            &char::from(restored).to_string(),
-        );
+        self.backend
+            .blit_bgi_image(pixel, &self.display.view_wipe_image);
+        if restored != b' ' {
+            display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, restored);
+        }
         self.backend.present();
     }
 }
@@ -237,7 +243,17 @@ impl RandomSource for NativeRuntime {
 
 impl MessageSink for NativeRuntime {
     fn write_message_line(&mut self, text: &str) {
-        self.backend.write_message_line(text);
+        let line_limit = usize::from(self.display.message_line_limit);
+        let scroll_early = self.display.scroll_early;
+        self.with_game_init_state(|state, services| {
+            qmajik_native::mapall::write_message_line(
+                &mut state.map,
+                services,
+                text,
+                line_limit,
+                scroll_early,
+            );
+        });
     }
 }
 
@@ -250,6 +266,22 @@ impl KeyInput for NativeRuntime {
 impl SoundSink for NativeRuntime {
     fn play_sound_effect(&mut self, effect: SoundEffect) {
         display::play_sound_effect(&self.display, &mut self.backend, effect);
+    }
+}
+
+impl qmajik_native::display::OptionsBackend for NativeRuntime {
+    fn clear_options_message_area(&mut self) {
+        self.backend.clear_message_area();
+        self.backend.present();
+        self.with_game_init_state(|state, _services| {
+            state.map.message_line = 0;
+            state.map.last_message_length = 0;
+        });
+    }
+
+    fn echo_options_key(&mut self, key: u8) {
+        self.backend.echo_key(key);
+        self.backend.present();
     }
 }
 
@@ -303,9 +335,9 @@ impl PoolGameServices for NativeRuntime {
     }
 
     fn remove_actor_item(&mut self, game: &mut GameState, item: Id<Item>, announce: bool) {
-        let mut state = std::mem::take(&mut self.stat);
-        qmajik_native::fightall::remove_actor_record(&mut state.fight, game, self, item, announce);
-        self.stat = state;
+        self.with_fight_state(|state, services| {
+            qmajik_native::fightall::remove_actor_record(state, game, services, item, announce);
+        });
     }
 
     fn resolve_actor_attack(
@@ -411,8 +443,8 @@ impl MapGameServices for NativeRuntime {
         self.backend.present();
     }
 
-    fn scroll_message_panel(&mut self, _previous_line_width: usize) {
-        self.backend.scroll_message_panel();
+    fn scroll_message_panel(&mut self, previous_line_width: usize) {
+        self.backend.scroll_message_panel(previous_line_width);
     }
 
     fn clear_message_run(&mut self, column: GameInt, row: GameInt, expanded: bool) {
@@ -437,18 +469,34 @@ impl MapGameServices for NativeRuntime {
 }
 
 impl StatViewGameServices for NativeRuntime {
-    fn render_status_panel_line(&mut self, line: u8, text: &str) {
-        let x = self.display.viewport_scale.right + self.display.step_across;
-        let y = self.display.viewport_scale.top
-            + i16::from(line) * self.display.character_height.max(8);
-        let width = usize::from(self.display.message_line_limit.max(20));
+    fn render_status_panel_line(&mut self, game: &GameState, line: u8, text: &str) {
+        const STANDARD_RUN_LIMIT: usize = 53;
+        const EXPANDED_RUN_LIMIT: usize = 62;
+        const RUN_COLUMN_SCALE: usize = 2;
+        let panel_column = usize::from(game.viewport.rows) + usize::from(self.display.panel_gap);
+        let x = panel_column as i16 * self.display.step_across;
+        let line_height = self.display.character_height / 2 + 5;
+        let y = i16::from(line) * line_height;
+        let mut run_limit = usize::from(self.display.run_limit);
+        if usize::from(game.viewport.rows) <= panel_column && run_limit == STANDARD_RUN_LIMIT {
+            run_limit = EXPANDED_RUN_LIMIT;
+        }
+        let clear_left = usize::try_from(x + self.display.message_x).unwrap_or(0);
+        let clear_width = run_limit.saturating_sub(panel_column * RUN_COLUMN_SCALE)
+            * usize::try_from(self.display.message_x).unwrap_or(0);
+        self.backend.clear_pixel_region(
+            usize::try_from(y).unwrap_or(0),
+            usize::try_from(y + line_height).unwrap_or(0),
+            clear_left,
+            clear_left + clear_width,
+        );
         display::draw_game_text_at(
             &self.display,
             &GameState::default(),
             &mut self.backend,
             self.display.text_colour,
             PixelPoint::new(x, y),
-            &format!("{text:<width$}"),
+            text,
         );
         self.backend.present();
     }
@@ -556,7 +604,13 @@ impl StatViewGameServices for NativeRuntime {
         _actor: Id<Actor>,
         choices: &[Id<Item>],
     ) -> Option<Id<Item>> {
-        ItemCommandGameServices::select_item_from_menu(self, game, "choose item", choices, false)
+        ItemCommandGameServices::select_item_from_menu(
+            self,
+            game,
+            "Get what from pack?",
+            choices,
+            true,
+        )
     }
 
     fn clone_item_record(
@@ -717,15 +771,15 @@ impl CommandGameServices for NativeRuntime {
         actor: Id<Actor>,
         master_variant: GameWord,
     ) {
-        let mut state = std::mem::take(&mut self.stat);
-        let _ = qmajik_native::itemall::create_actor_attachment(
-            &mut state.fight.item,
-            game,
-            self,
-            actor,
-            master_variant,
-        );
-        self.stat = state;
+        self.with_item_state(|state, services| {
+            let _ = qmajik_native::itemall::create_actor_attachment(
+                state,
+                game,
+                services,
+                actor,
+                master_variant,
+            );
+        });
     }
 
     fn dispatch_pending_effect(
@@ -750,21 +804,17 @@ impl CommandGameServices for NativeRuntime {
         actor: Id<Actor>,
         effect: Id<EffectRecord>,
     ) {
-        let mut state = std::mem::take(&mut self.stat);
-        let _ = qmajik_native::itemall::apply_definition_effect(
-            &mut state.fight.item,
-            game,
-            self,
-            actor,
-            effect,
-        );
-        self.stat = state;
+        self.with_item_state(|state, services| {
+            let _ = qmajik_native::itemall::apply_definition_effect(
+                state, game, services, actor, effect,
+            );
+        });
     }
 
     fn remove_item_record(&mut self, game: &mut GameState, item: Id<Item>, announce: bool) {
-        let mut state = std::mem::take(&mut self.stat);
-        qmajik_native::fightall::remove_actor_record(&mut state.fight, game, self, item, announce);
-        self.stat = state;
+        self.with_fight_state(|state, services| {
+            qmajik_native::fightall::remove_actor_record(state, game, services, item, announce);
+        });
     }
 
     fn move_actor_along_line(
@@ -773,15 +823,11 @@ impl CommandGameServices for NativeRuntime {
         actor: Id<Actor>,
         movement: Id<EffectRecord>,
     ) {
-        let mut state = std::mem::take(&mut self.stat);
-        let _ = qmajik_native::itemall::move_actor_along_line(
-            &mut state.fight.item,
-            game,
-            self,
-            actor,
-            movement,
-        );
-        self.stat = state;
+        self.with_item_state(|state, services| {
+            let _ = qmajik_native::itemall::move_actor_along_line(
+                state, game, services, actor, movement,
+            );
+        });
     }
 
     fn blink_visible_actor(&mut self, game: &GameState, actor: Id<Actor>) {
@@ -1072,23 +1118,21 @@ impl FightGameServices for NativeRuntime {
         restored_character: u8,
     ) {
         let pixel = self.map_pixel(game, position);
-        display::draw_game_text_at(
+        display::draw_game_glyph_at(
             &self.display,
             game,
             &mut self.backend,
-            true_glyph.colour,
             pixel,
-            &char::from(true_glyph.character).to_string(),
+            true_glyph.character,
         );
         self.backend.present();
         self.backend.delay_ms(self.display.flash_rate);
-        display::draw_game_text_at(
+        display::draw_game_glyph_at(
             &self.display,
             game,
             &mut self.backend,
-            self.display.text_colour,
             pixel,
-            &char::from(restored_character).to_string(),
+            restored_character,
         );
         self.backend.present();
     }
@@ -1103,7 +1147,7 @@ impl FightGameServices for NativeRuntime {
         let colour = if effect_coloured {
             self.display.effect_glyph_colour
         } else {
-            self.display.text_colour
+            0
         };
         self.flash_map_glyph(game, position, glyph, colour);
     }
@@ -1435,7 +1479,9 @@ impl CellGameServices for NativeRuntime {
     fn map_cell_glyph(&mut self, game: &GameState, position: Position) -> RenderedGlyph {
         RenderedGlyph {
             character: worldsys::map_cell_glyph(game, self, position) as u8,
-            colour: self.display.text_colour,
+            // Map symbols use the recovered packed-glyph/tile renderer.  The
+            // text colour is its sentinel for ordinary ROM-font text.
+            colour: 0,
         }
     }
 
@@ -1444,33 +1490,27 @@ impl CellGameServices for NativeRuntime {
         game: &GameState,
         position: Position,
         glyph: u8,
-        style: ActorDisplayStyle,
+        _style: ActorDisplayStyle,
     ) {
-        let colour = match style {
-            ActorDisplayStyle::Allied => 10,
-            ActorDisplayStyle::Hostile => 12,
-        };
         let pixel = self.map_pixel(game, position);
-        display::draw_game_text_at(
-            &self.display,
-            game,
-            &mut self.backend,
-            colour,
-            pixel,
-            &char::from(glyph).to_string(),
-        );
+        self.backend
+            .blit_bgi_image(pixel, &self.display.view_wipe_image);
+        display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
     }
 
     fn draw_map_cell(&mut self, game: &GameState, position: Position, glyph: RenderedGlyph) {
         let pixel = self.map_pixel(game, position);
-        display::draw_game_text_at(
-            &self.display,
-            game,
-            &mut self.backend,
-            glyph.colour,
-            pixel,
-            &char::from(glyph.character).to_string(),
-        );
+        self.backend
+            .blit_bgi_image(pixel, &self.display.view_wipe_image);
+        if glyph.character != b' ' {
+            display::draw_game_glyph_at(
+                &self.display,
+                game,
+                &mut self.backend,
+                pixel,
+                glyph.character,
+            );
+        }
     }
 }
 
@@ -1526,9 +1566,9 @@ impl WorldGameServices for NativeRuntime {
         let mut allocator = self.allocator();
         let source = allocate_pool_record(&mut allocator, game);
         *game.effects.get_mut(source) = effect;
-        let mut state = std::mem::take(&mut self.stat);
-        let _ = statall::apply_poison(&mut state, game, self, actor, source);
-        self.stat = state;
+        self.with_stat_state(|state, services| {
+            let _ = statall::apply_poison(state, game, services, actor, source);
+        });
         free_record_chain(&mut allocator, &mut game.effects, Some(source));
     }
 
@@ -1573,7 +1613,14 @@ impl ActorGameServices for NativeRuntime {
         actor: Id<Actor>,
         action: Id<EffectRecord>,
     ) -> bool {
-        qmajik_native::typeall::execute_selected_action(game, self, actor, Some(action))
+        let handler = game.effects.get(action).handler;
+        qmajik_native::typeall::TypeGameServices::dispatch_definition_handler(
+            self,
+            game,
+            handler,
+            ActionTarget::Actor(actor),
+            action,
+        ) != 0
     }
 
     fn pick_map_target(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Position> {
@@ -1618,9 +1665,9 @@ impl ItemCommandGameServices for NativeRuntime {
             open_full_page_immediately,
         );
         self.command = command;
-        selected.and_then(|target| match target {
-            MenuTarget::Item(item) => Some(item),
-            _ => None,
+        selected.map(|target| match target {
+            MenuTarget::Item(item) => item,
+            other => panic!("item menu returned incompatible target {other:?}"),
         })
     }
 
@@ -1663,7 +1710,8 @@ impl ItemCommandGameServices for NativeRuntime {
     }
 
     fn flash_target_cursor(&mut self, game: &GameState, position: Position) {
-        self.flash_map_glyph(game, position, b'X', self.display.accent_border_colour);
+        self.flash_map_glyph(game, position, b'+', 0);
+        self.backend.delay_ms(self.display.dwell_rate);
     }
 
     fn redraw_map_viewport(&mut self, game: &mut GameState) {
@@ -1753,45 +1801,62 @@ impl ItemCommandGameServices for NativeRuntime {
 
 impl MenuGameServices for NativeRuntime {
     fn clear_menu_rows(&mut self, rows: usize) {
-        let blank = " ".repeat(24);
         for row in 1..=rows {
+            for column in 0..24 {
+                self.backend.blit_bgi_image(
+                    PixelPoint::new(
+                        self.display.step_across * (column + 1),
+                        self.display.step_down * row as i16,
+                    ),
+                    &self.display.view_wipe_image,
+                );
+            }
+        }
+        self.backend.present();
+    }
+
+    fn render_menu_page(&mut self, prompt: &str, entries: &[RenderedMenuEntry]) {
+        let line_height = self.display.character_height / 2 + 5;
+        for (index, entry) in entries.iter().enumerate() {
             display::draw_game_text_at(
                 &self.display,
                 &GameState::default(),
                 &mut self.backend,
                 self.display.text_colour,
                 PixelPoint::new(
-                    self.display.viewport_scale.left + self.display.step_across,
-                    self.display.viewport_scale.top + self.display.step_down * row as i16,
+                    self.display.step_across,
+                    self.display.step_down + line_height * (index as i16 + 1),
                 ),
-                &blank,
+                &format!("{}{}", entry.caption, entry.detail),
             );
         }
+        MessageSink::write_message_line(self, prompt);
+        self.backend.present();
     }
 
-    fn render_menu_page(&mut self, prompt: &str, entries: &[RenderedMenuEntry]) {
-        self.draw_text_page(
-            prompt,
-            entries
-                .iter()
-                .map(|entry| format!("{}{}", entry.caption, entry.detail)),
-        );
-    }
-
-    fn restore_menu_rows(&mut self, rows: usize, saved_cells: &[Vec<u8>]) {
-        for (row, cells) in saved_cells.iter().take(rows).enumerate() {
-            for (column, glyph) in cells.iter().enumerate() {
-                display::draw_game_text_at(
-                    &self.display,
-                    &GameState::default(),
-                    &mut self.backend,
-                    self.display.text_colour,
-                    PixelPoint::new(
-                        self.display.viewport_scale.left + self.display.step_across * column as i16,
-                        self.display.viewport_scale.top + self.display.step_down * row as i16,
-                    ),
-                    &char::from(*glyph).to_string(),
+    fn restore_menu_rows(&mut self, game: &GameState, rows: usize, saved_cells: &[Vec<u8>]) {
+        for row in 0..rows {
+            for column in 0..24 {
+                let position = PixelPoint::new(
+                    self.display.step_across * (column as i16 + 1),
+                    self.display.step_down * (row as i16 + 1),
                 );
+                self.backend
+                    .blit_bgi_image(position, &self.display.view_wipe_image);
+                let glyph = saved_cells
+                    .get(column)
+                    .and_then(|cells| cells.get(row))
+                    .copied()
+                    .unwrap_or(b' ');
+                if glyph != b' ' {
+                    display::draw_game_glyph_at(
+                        &self.display,
+                        game,
+                        &mut self.backend,
+                        position,
+                        glyph,
+                    );
+                }
             }
         }
         self.backend.present();
@@ -1846,16 +1911,11 @@ impl MenuGameServices for NativeRuntime {
         item: Id<Item>,
         target: Position,
     ) {
-        let mut state = std::mem::take(&mut self.stat);
-        let _ = qmajik_native::fightall::start_item_flight(
-            &mut state.fight,
-            game,
-            self,
-            actor,
-            item,
-            target,
-        );
-        self.stat = state;
+        self.with_fight_state(|state, services| {
+            let _ = qmajik_native::fightall::start_item_flight(
+                state, game, services, actor, item, target,
+            );
+        });
     }
 
     fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>) {
@@ -1894,27 +1954,24 @@ impl MenuGameServices for NativeRuntime {
         source: MenuTarget,
         _actor: Id<Actor>,
     ) {
-        let MenuTarget::Item(item) = source else {
-            return;
+        let item = match source {
+            MenuTarget::Item(item) => item,
+            other => panic!("actor-effect menu requires an item, received {other:?}"),
         };
         let Some(effect) = game.items.get(item).effects else {
             return;
         };
-        let mut state = std::mem::take(&mut self.stat);
-        let _ = qmajik_native::itemall::apply_actor_effect(
-            &mut state.fight.item,
-            game,
-            self,
-            item,
-            effect,
-        );
-        self.stat = state;
+        self.with_item_state(|state, services| {
+            let _ = qmajik_native::itemall::apply_actor_effect(state, game, services, item, effect);
+        });
     }
 
     fn apply_mode_four_action(&mut self, game: &mut GameState, source: MenuTarget, item: Id<Item>) {
-        if let MenuTarget::Item(owner) = source {
-            let _ = qmajik_native::commands::apply_mode_four_action(game, self, owner, item);
-        }
+        let owner = match source {
+            MenuTarget::Item(owner) => owner,
+            other => panic!("mode-four action requires an item, received {other:?}"),
+        };
+        let _ = qmajik_native::commands::apply_mode_four_action(game, self, owner, item);
     }
 }
 
@@ -1926,6 +1983,14 @@ impl GameInitServices for NativeRuntime {
     fn initialize_graphics_resources(&mut self) {
         display::initialize_graphics_resources(&mut self.display, &mut self.backend)
             .unwrap_or_else(|error| panic!("cannot initialize native graphics resources: {error}"));
+        let line_height = usize::try_from(self.display.character_height / 2 + 5).unwrap_or(1);
+        let message_y = (qmajik_native::gameinit::VIEW_COLUMNS + 1) * self.display.step_down;
+        self.backend.configure_message_layout(
+            PixelPoint::new(self.display.message_x, message_y),
+            line_height,
+            usize::try_from(self.display.message_x).unwrap_or(1),
+            usize::from(self.display.run_limit),
+        );
     }
 
     fn clear_screen(&mut self) {
@@ -1956,7 +2021,14 @@ impl GameInitServices for NativeRuntime {
         self.with_effect_state(|effects, services| {
             qmajik_native::statview::setup_new_game(pool, game, &mut effects.parley, services);
         });
+        // The new-game prompt is emitted through MessageSink while this
+        // translated setup call owns `state`.  Carry its canonical message
+        // cursor back into that same translation-unit state before the outer
+        // game loop resumes.
+        state.map.message_line = self.game_init.map.message_line;
+        state.map.last_message_length = self.game_init.map.last_message_length;
         self.game_init = state.clone();
+        Self::trace_runtime_marker("new-game-ready");
     }
 
     fn advance_calendar_clock(&mut self, game: &mut GameState) {
@@ -1973,6 +2045,7 @@ impl GameInitServices for NativeRuntime {
 
     fn generate_level_map(&mut self, state: &mut MapState, game: &mut GameState) {
         qmajik_native::mapall::generate_level_map(state, game, self);
+        Self::trace_runtime_marker("level-generated");
     }
 
     fn replant_party(&mut self, game: &mut GameState, offset: Position) {
@@ -2241,7 +2314,9 @@ impl GameInitServices for NativeRuntime {
                 false
             }
             PlayerCommand::Options => {
-                display::open_options_menu(&mut self.display, game, &mut self.backend);
+                let mut display_state = self.display.clone();
+                display::open_options_menu(&mut display_state, game, self);
+                self.display = display_state;
                 false
             }
             PlayerCommand::GetFromPack => qmajik_native::statview::get_item_from_pack(
@@ -2296,12 +2371,15 @@ impl GameInitServices for NativeRuntime {
         actor: Id<Actor>,
         direction: Direction,
     ) -> bool {
-        qmajik_native::menuall::object_attempt_step(game, self, actor, direction)
+        let moved = qmajik_native::menuall::object_attempt_step(game, self, actor, direction);
+        Self::trace_runtime_marker("player-step-complete");
+        moved
     }
 
     fn update_actor_rest(&mut self, game: &mut GameState, actor: Id<Actor>) {
         let mut pool = self.allocator();
         let _ = qmajik_native::navall::update_actor_rest(&mut pool, game, self, actor);
+        Self::trace_runtime_marker("player-rest-complete");
     }
 
     fn keyboard_key_ready(&mut self) -> bool {
@@ -2317,14 +2395,7 @@ impl GameInitServices for NativeRuntime {
         self.backend.delay_ms(self.display.flash_rate);
         let glyph = game.map.cell(position).screen.glyph;
         if glyph != b' ' {
-            display::draw_game_text_at(
-                &self.display,
-                game,
-                &mut self.backend,
-                self.display.text_colour,
-                pixel,
-                &char::from(glyph).to_string(),
-            );
+            display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
             self.backend.present();
         }
         self.backend.delay_ms(self.display.dwell_rate);
@@ -2352,14 +2423,7 @@ impl GameInitServices for NativeRuntime {
         self.backend
             .blit_bgi_image(pixel, &self.display.view_wipe_image);
         if let Some(glyph) = glyph {
-            display::draw_game_text_at(
-                &self.display,
-                game,
-                &mut self.backend,
-                self.display.text_colour,
-                pixel,
-                &char::from(glyph).to_string(),
-            );
+            display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
         }
     }
 
@@ -2408,6 +2472,7 @@ impl GameInitServices for NativeRuntime {
     }
 
     fn terminate_game(&mut self, _game: &GameState) -> ! {
+        Self::trace_runtime_marker("quit-confirmed");
         qmajik_native::statview::draw_six_line_panel(self)
     }
 

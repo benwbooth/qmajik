@@ -5,15 +5,19 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 description = "Native 64-bit Rust executable and SDL composition for Quik Majik Adventure."
+build = "build.rs"
 
 [lib]
 name = "qmajik_native_app"
 path = "src/lib.rs"
 
 [dependencies]
-dos = { path = "../dos" }
 host = { path = "../host" }
 qmajik-native = { path = "../native-game" }
+video = { path = "../video" }
+
+[build-dependencies]
+pkg-config = "0.3"
 
 [lints]
 workspace = true

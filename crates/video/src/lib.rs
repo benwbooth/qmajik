@@ -16,6 +16,8 @@
 //! This crate knows nothing about DOS, the game, or the host. It models the
 //! chip and decodes its planes into indexed pixels.
 
+pub mod rom_font;
+
 /// The EGA's four colour planes, each 64 KB.
 pub const PLANE_BYTES: usize = 0x10000;
 pub const PLANES: usize = 4;

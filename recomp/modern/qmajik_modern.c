@@ -50,6 +50,7 @@ enum {
     QMAJIK_HOST_INPUT_POLL_INTERVAL_MS = 4,
     QMAJIK_HOST_BIOS_ASCII_MASK = 255,
     QMAJIK_HOST_BIOS_SCAN_SHIFT = 8,
+    QMAJIK_HOST_EXTENDED_KEY_BASE = 256,
     QMAJIK_HOST_BIOS_UP_SCAN = 72,
     QMAJIK_HOST_BIOS_DOWN_SCAN = 80,
     QMAJIK_HOST_BIOS_LEFT_SCAN = 75,
@@ -118,7 +119,13 @@ static int host_key_head;
 static int host_key_tail;
 static int host_pending_getch_scan;
 static int host_automated_keys;
+static int host_automated_fast;
 static const char *host_automated_input;
+static int *host_automated_key_codes;
+static size_t host_automated_key_code_count;
+static size_t host_automated_key_code_cursor;
+static const char *host_frame_dump_path;
+static int host_frame_dumped;
 static FILE *host_files[QMAJIK_HOST_MAX_FILES];
 
 struct qmajik_host_text_file {
@@ -213,6 +220,10 @@ static void host_flush_audio_buffer(void)
     int maximum_queued_bytes;
     Uint64 wait_deadline;
 
+    if (host_automated_fast) {
+        host_audio_buffer_count = 0;
+        return;
+    }
     if (host_audio_stream == 0 || host_audio_buffer_count == 0)
         return;
     buffer_bytes = host_audio_buffer_count * (int)sizeof(float);
@@ -240,7 +251,7 @@ static void host_wait_for_audio(void)
 {
     Uint64 wait_deadline;
 
-    if (host_audio_stream == 0)
+    if (host_automated_fast || host_audio_stream == 0)
         return;
     host_flush_audio_buffer();
     wait_deadline = SDL_GetTicks() + QMAJIK_HOST_AUDIO_WAIT_TIMEOUT_MS;
@@ -258,7 +269,7 @@ static void host_queue_audio_sample(unsigned frequency)
 {
     float sample;
 
-    if (host_audio_stream == 0)
+    if (host_automated_fast || host_audio_stream == 0)
         return;
     if (frequency == 0) {
         sample = 0.0f;
@@ -397,9 +408,58 @@ static void host_initialize_state(void)
     host_view_bottom = host_height - 1;
 }
 
+static void host_parse_automated_key_codes(const char *text)
+{
+    char *end;
+    long value;
+    size_t capacity;
+    int *resized;
+
+    if (text == 0 || *text == '\0')
+        return;
+    capacity = 16;
+    host_automated_key_codes =
+        (int *)malloc(capacity * sizeof(*host_automated_key_codes));
+    if (host_automated_key_codes == 0) {
+        fprintf(stderr, "cannot allocate automated key-code queue\n");
+        exit(2);
+    }
+    while (*text != '\0') {
+        while (*text == ' ' || *text == '\t' || *text == ',')
+            ++text;
+        if (*text == '\0')
+            break;
+        value = strtol(text, &end, 10);
+        if (end == text || value < 0 || value > 511) {
+            fprintf(stderr,
+                    "invalid QMAJIK_AUTOMATED_KEY_CODES value near: %s\n",
+                    text);
+            exit(2);
+        }
+        if (host_automated_key_code_count == capacity) {
+            capacity *= 2;
+            resized = (int *)realloc(
+                host_automated_key_codes,
+                capacity * sizeof(*host_automated_key_codes));
+            if (resized == 0) {
+                fprintf(stderr, "cannot grow automated key-code queue\n");
+                exit(2);
+            }
+            host_automated_key_codes = resized;
+        }
+        if (value > QMAJIK_HOST_BIOS_ASCII_MASK)
+            value = (value - QMAJIK_HOST_EXTENDED_KEY_BASE) <<
+                    QMAJIK_HOST_BIOS_SCAN_SHIFT;
+        host_automated_key_codes[host_automated_key_code_count++] =
+            (int)value;
+        text = end;
+    }
+}
+
 static int host_start(void)
 {
     const char *automated_keys;
+    const char *automated_key_codes;
     SDL_AudioSpec audio_spec;
 
     if (host_started)
@@ -409,7 +469,11 @@ static int host_start(void)
     automated_keys = getenv("QMAJIK_AUTOMATED_KEYS");
     if (automated_keys != 0)
         host_automated_keys = atoi(automated_keys);
+    automated_key_codes = getenv("QMAJIK_AUTOMATED_KEY_CODES");
+    host_parse_automated_key_codes(automated_key_codes);
+    host_automated_fast = getenv("QMAJIK_AUTOMATED_FAST") != 0;
     host_automated_input = getenv("QMAJIK_AUTOMATED_INPUT");
+    host_frame_dump_path = getenv("QMAJIK_FRAME_DUMP");
 
     /* Video is required for the game window.  Audio is optional on modern
        hosts, so do not let an unavailable audio backend force the graphics
@@ -1119,12 +1183,39 @@ int qmajik_host_bioskey(int command)
     host_pump();
     if (command != 0) {
         host_maybe_present();
+        if (host_automated_key_code_cursor <
+                host_automated_key_code_count)
+            return host_automated_key_codes[
+                host_automated_key_code_cursor];
         if (host_automated_input != 0 && *host_automated_input != '\0')
             return (unsigned char)*host_automated_input;
         if (host_automated_keys > 0)
             return ' ';
         if (host_key_head != host_key_tail)
             return host_keys[host_key_head];
+        if (!host_frame_dumped && host_frame_dump_path != 0 &&
+            *host_frame_dump_path != '\0' && host_colour_indices != 0) {
+            FILE *frame_file;
+
+            frame_file = fopen(host_frame_dump_path, "wb");
+            if (frame_file == 0) {
+                fprintf(stderr, "cannot write frame dump %s\n",
+                        host_frame_dump_path);
+                exit(2);
+            }
+            fprintf(frame_file, "P5\n%d %d\n255\n", host_width, host_height);
+            if (fwrite(host_colour_indices, 1,
+                       (size_t)host_width * (size_t)host_height,
+                       frame_file) !=
+                (size_t)host_width * (size_t)host_height) {
+                fprintf(stderr, "cannot complete frame dump %s\n",
+                        host_frame_dump_path);
+                fclose(frame_file);
+                exit(2);
+            }
+            fclose(frame_file);
+            host_frame_dumped = 1;
+        }
         /* DOS cursor animation used calibrated busy loops.  Yield briefly on
            a native host so an idle player turn does not consume a core.  The
            same poll is also the final flush point for a frame drawn faster
@@ -1133,6 +1224,8 @@ int qmajik_host_bioskey(int command)
         return 0;
     }
     host_present_if_dirty();
+    if (host_automated_key_code_cursor < host_automated_key_code_count)
+        return host_automated_key_codes[host_automated_key_code_cursor++];
     if (host_automated_input != 0 && *host_automated_input != '\0')
         return (unsigned char)*host_automated_input++;
     if (host_automated_keys > 0) {
@@ -1188,7 +1281,8 @@ int qmajik_host_getch(void)
 int qmajik_host_kbhit(void)
 {
     host_pump();
-    return host_pending_getch_scan != 0 || host_key_head != host_key_tail;
+    return host_automated_key_code_cursor < host_automated_key_code_count ||
+           host_pending_getch_scan != 0 || host_key_head != host_key_tail;
 }
 
 int qmajik_host_getc(void *stream)
@@ -1208,6 +1302,11 @@ int qmajik_host_fflush(void *stream)
 
 void qmajik_host_delay(unsigned milliseconds)
 {
+    if (host_automated_fast) {
+        host_pump();
+        host_present_if_dirty();
+        return;
+    }
     if (host_audio_timeline_active) {
         /* sound(), delay(), and nosound() describe one timestamped speaker
            timeline.  Queue both tones and intentional silence while earlier
@@ -1335,6 +1434,11 @@ int qmajik_host_rand(void)
 
 void qmajik_host_srand(unsigned short seed)
 {
+    const char *fixed_seed;
+
+    fixed_seed = getenv("QMAJIK_RANDOM_SEED");
+    if (fixed_seed != 0 && *fixed_seed != '\0')
+        seed = (unsigned short)strtoul(fixed_seed, (char **)0, 10);
     host_random_state = (unsigned long)seed;
 }
 
@@ -1609,6 +1713,13 @@ void qmajik_host_shutdown(void)
     host_audio_enabled = 0;
     host_audio_frequency = 0;
     host_audio_timeline_active = 0;
+    host_automated_fast = 0;
+    free(host_automated_key_codes);
+    host_automated_key_codes = 0;
+    host_automated_key_code_count = 0;
+    host_automated_key_code_cursor = 0;
+    host_frame_dump_path = 0;
+    host_frame_dumped = 0;
     host_quit_requested = 0;
     host_started = 0;
     free(host_pixels);

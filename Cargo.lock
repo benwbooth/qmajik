@@ -174,9 +174,10 @@ version = "0.1.0"
 name = "qmajik-native-app"
 version = "0.1.0"
 dependencies = [
- "dos",
  "host",
+ "pkg-config",
  "qmajik-native",
+ "video",
 ]
 
 [[package]]

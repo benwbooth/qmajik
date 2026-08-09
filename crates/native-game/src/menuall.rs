@@ -97,7 +97,7 @@ pub struct RenderedMenuEntry {
 pub trait MenuGameServices: ItemCommandGameServices {
     fn clear_menu_rows(&mut self, rows: usize);
     fn render_menu_page(&mut self, prompt: &str, entries: &[RenderedMenuEntry]);
-    fn restore_menu_rows(&mut self, rows: usize, saved_cells: &[Vec<u8>]);
+    fn restore_menu_rows(&mut self, game: &GameState, rows: usize, saved_cells: &[Vec<u8>]);
     fn echo_menu_key(&mut self, key: u8);
     fn resolve_actor_attack(
         &mut self,
@@ -230,8 +230,13 @@ pub fn copy_visible_terrain(state: &mut MenuState, game: &GameState, width: usiz
 
 /// C: `menuall.c::redraw_screen_rows`.
 // @c-function redraw_screen_rows
-pub fn redraw_screen_rows(state: &MenuState, services: &mut impl MenuGameServices, rows: usize) {
-    services.restore_menu_rows(rows, &state.saved_screen_cells);
+pub fn redraw_screen_rows(
+    state: &MenuState,
+    game: &GameState,
+    services: &mut impl MenuGameServices,
+    rows: usize,
+) {
+    services.restore_menu_rows(game, rows, &state.saved_screen_cells);
 }
 
 /// C: `menuall.c::select_menu_list_record`.
@@ -251,15 +256,16 @@ pub fn select_menu_list_record(
         KEY_FULL_PAGE
     } else {
         services.write_message_line(&format!(
-            "{prompt}[{} - {} ? <ESC>]",
+            "{prompt} [{} - {} ? esc] ",
             char::from(state.entries[0].key),
             char::from(state.entries[state.entries.len() - 1].key)
         ));
-        services.read_key_code()
+        let key = services.read_key_code();
+        if key <= u16::from(u8::MAX) {
+            MenuGameServices::echo_menu_key(services, key as u8);
+        }
+        key
     };
-    if key <= u16::from(u8::MAX) {
-        MenuGameServices::echo_menu_key(services, key as u8);
-    }
     let mut first = 0usize;
     let mut last = state.entries.len().saturating_sub(1).min(MENU_PAGE_ENTRIES);
     let page_rows = if state.entries.len() > MENU_PAGING_THRESHOLD {
@@ -287,9 +293,9 @@ pub fn select_menu_list_record(
             char::from(state.entries[last].key)
         );
         if state.entries.len() > MENU_PAGING_THRESHOLD {
-            page_prompt.push_str(", <SPACE> next page, - previous page,");
+            page_prompt.push_str(", <SPACE> next pg, - prev pg,");
         }
-        page_prompt.push_str(" <ESC> ]");
+        page_prompt.push_str(" <ESC>]");
         services.render_menu_page(&page_prompt, &rendered);
         key = services.read_key_code();
         if key <= u16::from(u8::MAX) {
@@ -324,7 +330,7 @@ pub fn select_menu_list_record(
         .find(|entry| u16::from(entry.key) == key)
         .map(|entry| entry.target);
     if full_page_opened {
-        redraw_screen_rows(state, services, page_rows);
+        redraw_screen_rows(state, game, services, page_rows);
     }
     selected
 }
@@ -379,7 +385,7 @@ pub fn select_ability_from_menu(
             _ => None,
         });
     if displayed {
-        redraw_screen_rows(state, services, page_rows);
+        redraw_screen_rows(state, game, services, page_rows);
     }
     selected
 }

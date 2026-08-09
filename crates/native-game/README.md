@@ -35,11 +35,14 @@ The generator compiles a development-only C dumper, reads named fields and
 typed table links, and emits fully named Rust struct literals. The shipped Rust
 crate neither links to C nor parses serialized DOS memory.
 
-Routine checks for the current translated slice are:
+Routine checks for the complete translation are:
 
 ```sh
 cargo test -p qmajik-native
 cargo clippy -p qmajik-native --all-targets -- -D warnings
+tools/check_native_rust_port.py --require-complete
+tools/test_native_rust_runtime.sh
+tools/test_native_rust_frame_parity.sh
 nix develop path:.#modern64-c -c tools/test_native_worldsys_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_deitysys_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_poolmem_oracle.sh
@@ -61,9 +64,11 @@ nix develop path:.#modern64-c -c tools/test_native_mapall_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_gameinit_oracle.sh
 ```
 
-Current checked-in coverage is deliberately reported by the audit rather than
-by prose. The crate does not yet provide a game executable.
+Checked-in coverage is reported by the audit rather than maintained by prose.
+The executable composition is `qmajik-native-app` in `../native-qmajik`; it
+links this crate to the SDL host without linking the C game or the DOS
+emulator.
 
-Completion additionally requires the existing full modern-C gameplay/quit
-smokes, the exact DOS checksum gate, and replay comparisons between the native
-Rust binary and the modern C oracle.
+The exact DOS checksum gate, all nineteen semantic source-unit oracles, native
+runtime smokes, and deterministic modern-C/Rust framebuffer replays remain the
+acceptance gates for changes.

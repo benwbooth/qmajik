@@ -3,9 +3,9 @@
 //! The gameplay translation follows the nineteen C translation units in
 //! `recomp/source` one-for-one. Shared C headers become the semantic Rust
 //! model in [`model`]; platform calls are explicit traits rather than global
-//! DOS or SDL functions. Modules are exposed only when they contain real
-//! translated behavior, so a compiling crate never implies that a pending
-//! translation unit has been implemented.
+//! DOS or SDL functions. Every compiled C function has a tagged Rust
+//! counterpart; the totality check in `tools/check_native_rust_port.py` keeps
+//! that correspondence machine-verifiable.
 
 pub mod actorsys;
 pub mod catalogs;

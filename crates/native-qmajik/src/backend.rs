@@ -112,7 +112,7 @@ impl IndexedFrame {
         colour: u8,
         scale: (usize, usize),
     ) {
-        let Some(glyph) = dos::rom_font::ROM_FONT_8X8.get(
+        let Some(glyph) = video::rom_font::ROM_FONT_8X8.get(
             usize::from(character) * FONT_HEIGHT
                 ..usize::from(character) * FONT_HEIGHT + FONT_HEIGHT,
         ) else {
@@ -199,6 +199,19 @@ impl IndexedFrame {
         }
         rgb
     }
+
+    fn scroll_rows(&mut self, top: usize, line_height: usize, lines: usize, width: usize) {
+        let bottom = (top + line_height * lines).min(self.height);
+        let right = width.min(self.width);
+        if top + line_height >= bottom || right == 0 {
+            return;
+        }
+        for y in top..bottom - line_height {
+            let source = (y + line_height) * self.width;
+            let destination = y * self.width;
+            self.pixels.copy_within(source..source + right, destination);
+        }
+    }
 }
 
 pub struct NativeBackend {
@@ -210,14 +223,21 @@ pub struct NativeBackend {
     dirty: bool,
     pen: PixelPoint,
     text_scale: (usize, usize),
-    message_line: usize,
+    message_origin: PixelPoint,
+    message_line_height: usize,
+    message_cell_width: usize,
+    message_run_limit: usize,
     random_state: u32,
     current_tone: u16,
     sound_sample_remainder: usize,
+    automated_fast: bool,
+    frame_dump_path: Option<PathBuf>,
+    frame_dumped: bool,
 }
 
 impl NativeBackend {
     pub fn new(game_root: PathBuf) -> Result<Self, String> {
+        let keys = scripted_key_queue()?;
         let host = Host::new(
             "Quik Majik Adventure - Native Rust",
             DEFAULT_WIDTH as u32,
@@ -229,15 +249,21 @@ impl NativeBackend {
             host,
             frame: IndexedFrame::new(DEFAULT_WIDTH, DEFAULT_HEIGHT),
             game_root,
-            keys: VecDeque::new(),
+            keys,
             quit_requested: false,
             dirty: true,
             pen: PixelPoint::default(),
             text_scale: (1, 1),
-            message_line: 0,
+            message_origin: PixelPoint::default(),
+            message_line_height: FONT_HEIGHT,
+            message_cell_width: FONT_WIDTH,
+            message_run_limit: 60,
             random_state: 1,
             current_tone: 0,
             sound_sample_remainder: 0,
+            automated_fast: std::env::var_os("QMAJIK_AUTOMATED_FAST").is_some(),
+            frame_dump_path: std::env::var_os("QMAJIK_FRAME_DUMP").map(PathBuf::from),
+            frame_dumped: false,
         })
     }
 
@@ -260,50 +286,72 @@ impl NativeBackend {
     }
 
     pub fn render_message_line(&mut self, line: usize, text: &str) {
-        let (_, line_height) = self.text_cell_size();
-        let first_line = self.frame.height.saturating_sub(line_height * 5);
         if line >= 5 {
             return;
         }
-        let row_start = (first_line + line * line_height) * self.frame.width;
-        let row_end = (row_start + line_height * self.frame.width).min(self.frame.pixels.len());
-        self.frame.pixels[row_start..row_end].fill(0);
+        self.clear_message_cells(0, line, self.message_run_limit);
         self.draw_text_internal(
             15,
-            PixelPoint::new(8, (first_line + line * line_height) as i16),
+            PixelPoint::new(
+                self.message_origin.x,
+                self.message_origin.y + (line * self.message_line_height) as i16,
+            ),
             text,
         );
-        self.message_line = self.message_line.max(line + 1);
         self.present();
     }
 
-    pub fn scroll_message_panel(&mut self) {
-        let (_, line_height) = self.text_cell_size();
-        let first_line = self.frame.height.saturating_sub(line_height * 5);
-        let width = self.frame.width;
-        self.frame.pixels.copy_within(
-            first_line * width + line_height * width..,
-            first_line * width,
+    pub fn scroll_message_panel(&mut self, previous_line_width: usize) {
+        self.frame.scroll_rows(
+            usize::try_from(self.message_origin.y).unwrap_or(0),
+            self.message_line_height,
+            5,
+            usize::try_from(self.message_origin.x).unwrap_or(0)
+                + self.message_cell_width * self.message_run_limit,
         );
-        self.frame.pixels[(self.frame.height - line_height) * width..].fill(0);
-        self.message_line = 4;
         self.dirty = true;
+        self.clear_message_cells(0, 4, previous_line_width + 3);
         self.present();
     }
 
     pub fn clear_message_cells(&mut self, column: usize, line: usize, count: usize) {
-        let (cell_width, line_height) = self.text_cell_size();
-        let first_line = self.frame.height.saturating_sub(line_height * 5);
         if line >= 5 {
             return;
         }
-        let left = 8 + column * cell_width;
-        let right = (left + count * cell_width).min(self.frame.width);
-        for y in first_line + line * line_height..first_line + (line + 1) * line_height {
+        let left =
+            usize::try_from(self.message_origin.x).unwrap_or(0) + column * self.message_cell_width;
+        let right = (left + count * self.message_cell_width).min(self.frame.width);
+        let top =
+            usize::try_from(self.message_origin.y).unwrap_or(0) + line * self.message_line_height;
+        let bottom = (top + self.message_line_height).min(self.frame.height);
+        for y in top..bottom {
             self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right].fill(0);
         }
         self.dirty = true;
         self.present();
+    }
+
+    pub fn configure_message_layout(
+        &mut self,
+        origin: PixelPoint,
+        line_height: usize,
+        cell_width: usize,
+        run_limit: usize,
+    ) {
+        self.message_origin = origin;
+        self.message_line_height = line_height;
+        self.message_cell_width = cell_width;
+        self.message_run_limit = run_limit;
+    }
+
+    pub fn clear_pixel_region(&mut self, top: usize, bottom: usize, left: usize, right: usize) {
+        let bottom = bottom.min(self.frame.height);
+        let left = left.min(self.frame.width);
+        let right = right.min(self.frame.width).max(left);
+        for y in top.min(bottom)..bottom {
+            self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right].fill(0);
+        }
+        self.dirty = true;
     }
 
     fn pump_events(&mut self) {
@@ -366,6 +414,9 @@ impl NativeBackend {
     }
 
     fn queue_noise_sample_run(&mut self, frequency: u16) {
+        if self.automated_fast {
+            return;
+        }
         self.sound_sample_remainder += NOISE_SAMPLE_NUMERATOR;
         let samples = self.sound_sample_remainder / NOISE_SAMPLE_DENOMINATOR;
         self.sound_sample_remainder %= NOISE_SAMPLE_DENOMINATOR;
@@ -376,12 +427,52 @@ impl NativeBackend {
     }
 
     fn wait_for_audio_below(&mut self, target: usize) {
+        if self.automated_fast {
+            return;
+        }
         let deadline = Instant::now() + AUDIO_WAIT_TIMEOUT;
         while self.host.queued_sample_count() > target && Instant::now() < deadline {
             self.pump_events();
             self.present();
             std::thread::sleep(Duration::from_millis(1));
         }
+    }
+
+    fn dump_frame_once(&mut self) {
+        if self.frame_dumped {
+            return;
+        }
+        let Some(path) = self.frame_dump_path.as_ref() else {
+            return;
+        };
+        let mut bytes =
+            format!("P5\n{} {}\n255\n", self.frame.width, self.frame.height).into_bytes();
+        bytes.extend_from_slice(&self.frame.pixels);
+        std::fs::write(path, bytes)
+            .unwrap_or_else(|error| panic!("cannot write frame dump {}: {error}", path.display()));
+        self.frame_dumped = true;
+    }
+}
+
+fn parse_scripted_key_codes(input: &str) -> Result<VecDeque<KeyCode>, String> {
+    input
+        .split(',')
+        .filter(|field| !field.trim().is_empty())
+        .map(|field| {
+            field.trim().parse::<KeyCode>().map_err(|error| {
+                format!("invalid QMAJIK_AUTOMATED_KEY_CODES value {field:?}: {error}")
+            })
+        })
+        .collect()
+}
+
+fn scripted_key_queue() -> Result<VecDeque<KeyCode>, String> {
+    if let Ok(input) = std::env::var("QMAJIK_AUTOMATED_KEY_CODES") {
+        parse_scripted_key_codes(&input)
+    } else {
+        Ok(std::env::var("QMAJIK_AUTOMATED_INPUT")
+            .map(|input| input.bytes().map(KeyCode::from).collect())
+            .unwrap_or_default())
     }
 }
 
@@ -396,20 +487,7 @@ fn game_key_code(bios_key: u16) -> KeyCode {
 
 impl MessageSink for NativeBackend {
     fn write_message_line(&mut self, text: &str) {
-        let (_, line_height) = self.text_cell_size();
-        let first_line = self.frame.height.saturating_sub(line_height * 5);
-        if self.message_line >= 5 {
-            let width = self.frame.width;
-            self.frame
-                .pixels
-                .copy_within(first_line + line_height * width.., first_line * width);
-            self.frame.pixels[(self.frame.height - line_height) * width..].fill(0);
-            self.message_line = 4;
-        }
-        let position = PixelPoint::new(8, (first_line + self.message_line * line_height) as i16);
-        self.draw_text_internal(15, position, text);
-        self.message_line += 1;
-        self.present();
+        self.render_message_line(0, text);
     }
 }
 
@@ -455,23 +533,20 @@ impl DisplayBackend for NativeBackend {
             .resize(width as u32, height as u32)
             .expect("SDL must resize the native logical framebuffer");
         self.pen = PixelPoint::default();
-        self.message_line = 0;
         self.dirty = true;
     }
 
     fn clear_screen(&mut self) {
         self.frame.clear(0);
         self.pen = PixelPoint::default();
-        self.message_line = 0;
         self.dirty = true;
         self.present();
     }
 
     fn clear_message_area(&mut self) {
-        let (_, line_height) = self.text_cell_size();
-        let first_line = self.frame.height.saturating_sub(line_height * 5);
-        self.frame.pixels[first_line * self.frame.width..].fill(0);
-        self.message_line = 0;
+        for line in 0..5 {
+            self.clear_message_cells(0, line, self.message_run_limit);
+        }
         self.dirty = true;
     }
 
@@ -549,6 +624,9 @@ impl DisplayBackend for NativeBackend {
 
     fn key_ready(&mut self) -> bool {
         self.pump_events();
+        if self.keys.is_empty() {
+            self.dump_frame_once();
+        }
         !self.keys.is_empty() || self.quit_requested
     }
 
@@ -573,6 +651,11 @@ impl DisplayBackend for NativeBackend {
     }
 
     fn delay_ms(&mut self, duration_ms: u16) {
+        if self.automated_fast {
+            self.pump_events();
+            self.present();
+            return;
+        }
         if self.current_tone != 0 && self.host.audio_available() {
             self.host
                 .queue_tone_milliseconds(f32::from(self.current_tone), duration_ms);
@@ -602,6 +685,15 @@ mod tests {
     }
 
     #[test]
+    fn scripted_key_codes_accept_bios_style_extended_game_keys() {
+        assert_eq!(
+            parse_scripted_key_codes("120, 328,333").unwrap(),
+            VecDeque::from([120, 328, 333])
+        );
+        assert!(parse_scripted_key_codes("120,north").is_err());
+    }
+
+    #[test]
     fn bgi_capture_and_blit_preserve_all_four_colour_bits() {
         let mut source = IndexedFrame::new(16, 2);
         for colour in 0..16 {
@@ -622,5 +714,27 @@ mod tests {
         assert!(frame.pixels.contains(&15));
         assert!(frame.pixels.contains(&0));
         assert!(frame.pixels.iter().all(|pixel| *pixel == 0 || *pixel == 15));
+    }
+
+    #[test]
+    fn message_scroll_moves_complete_pixel_rows_and_preserves_the_last_line() {
+        let mut frame = IndexedFrame::new(4, 14);
+        for row in 0..frame.height {
+            frame.pixels[row * frame.width..(row + 1) * frame.width].fill(row as u8);
+        }
+
+        frame.scroll_rows(4, 2, 5, 4);
+
+        for row in 0..12 {
+            let expected = if row < 4 { row as u8 } else { (row + 2) as u8 };
+            assert!(frame.pixels[row * frame.width..(row + 1) * frame.width]
+                .iter()
+                .all(|pixel| *pixel == expected));
+        }
+        for row in 12..14 {
+            assert!(frame.pixels[row * frame.width..(row + 1) * frame.width]
+                .iter()
+                .all(|pixel| *pixel == row as u8));
+        }
     }
 }

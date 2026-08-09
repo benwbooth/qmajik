@@ -1,12 +1,40 @@
-# Quik Majik Adventure — hybrid emulate-and-replace port
+# Quik Majik Adventure — reconstructed C and native Rust ports
 
-A Rust port of *Quik Majik Adventure* (1991, Turbo C 2.0, 16-bit DOS), built by running the
-**original binary as the oracle** and replacing it one function at a time.
+This repository contains a checksum-exact Turbo C reconstruction of *Quik
+Majik Adventure* (1991), a 64-bit modern-C/SDL port, and a direct native Rust
+translation. The Rust gameplay modules map one-for-one to the nineteen C
+translation units and do not execute, link, or parse `MAJIK.EXE`.
 
-The game is playable at every commit. It starts at 100% emulated / 0% ported and ends at
-0% emulated / 100% ported. At no point is the completion percentage a matter of opinion.
+The original executable and the emulator remain verification oracles. The
+recovered DOS build is required to remain byte-identical, all 520 compiled C
+functions have machine-audited Rust counterparts, each source unit has a
+semantic C/Rust oracle, and deterministic SDL replays compare complete indexed
+framebuffers between the modern C and Rust games.
 
-## Why it is built this way
+## Native 64-bit Rust game
+
+From the repository's Nix development shell:
+
+```sh
+nix develop
+cargo run --release -p qmajik-native-app -- original/game/qmajik
+```
+
+The executable uses the original game data files through semantic file I/O,
+SDL2 for its window, keyboard, timing, and PC-speaker audio, and ordinary
+64-bit Rust pointers and collections for game state. The direct translation is
+in `crates/native-game`; `crates/native-qmajik` is the host composition.
+
+The principal completion gates are:
+
+```sh
+tools/check_native_rust_port.py --require-complete
+tools/test_native_rust_runtime.sh
+tools/test_native_rust_frame_parity.sh
+tools/verify_exact.sh
+```
+
+## Why the original-binary oracle exists
 
 Three earlier attempts stalled at a local maximum. Each declared functions "verified" against
 *models* of the original — Python mirrors with stubbed callees, synthetic environments, difftests
@@ -112,7 +140,10 @@ crates/x86/     hand-written 8086 interpreter + flat memory bus. No DOS, no game
 crates/video/   EGA planar hardware: latches, write modes, decode to indexed pixels.
 crates/dos/     MZ loader, PSP/BDA/IVT, INT shims, deterministic clock and disk.
 crates/host/    SDL2 window, keyboard, PC-speaker audio. Knows nothing about DOS.
-crates/qmajik/  the playable binary.
+crates/qmajik/  the playable emulator-oracle binary.
+crates/native-game/   one Rust module per recovered C translation unit.
+crates/native-qmajik/ native 64-bit SDL2 executable and runtime composition.
+recomp/         checksum-exact Turbo C source plus the modern-C host shim.
 original/       untouched game files. Ground truth, never modified.
 ```
 
@@ -122,11 +153,13 @@ rather than sitting empty.
 ### Playing it
 
 ```sh
-cargo run --release -p qmajik
+cargo run --release -p qmajik-native-app -- original/game/qmajik  # direct Rust port
+cargo run --release -p qmajik                                    # emulator oracle
 ```
 
-Movement is vi-style — `h` `j` `k` `l` — and `s` starts the game from the menu. `QMAJIK_SPEED=4`
-runs it faster than a 4.77 MHz 8088 if the pacing feels slow.
+The native game accepts the recovered DOS key bindings, including the arrow
+keys and numeric keypad. `s` starts the game from the menu. `QMAJIK_SPEED=4`
+applies only to the emulator oracle.
 
 `cargo run --release -p dos --example session -- out/` plays a fixed key script with no display
 attached and writes a screenshot at each step. Everything is deterministic, so the same script
@@ -143,7 +176,8 @@ the order the work happens in and nothing gets silently faked.
 
 ```sh
 nix develop                      # toolchain: rustc, ghidra, radare2, python+unicorn, SDL2
-cargo run --release -p qmajik    # play the game
+cargo run --release -p qmajik-native-app -- original/game/qmajik
+cargo test --workspace
 cargo test -p x86                # 8086 quirk tests; run everywhere, no download needed
 ./tools/fetch-cpu-tests.sh       # 792 MB of hardware test vectors -> testdata/ (gitignored)
 cargo test -p x86 --release conformance -- --nocapture   # the full corpus gate

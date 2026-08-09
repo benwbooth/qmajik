@@ -229,7 +229,7 @@ pub struct MonsterStatusScreen {
 /// coordinates do not cross this boundary: the SDL backend receives complete
 /// panel lines and a semantic status sheet.
 pub trait StatViewGameServices: ActorGameServices {
-    fn render_status_panel_line(&mut self, line: u8, text: &str);
+    fn render_status_panel_line(&mut self, game: &GameState, line: u8, text: &str);
     fn echo_input_glyph(&mut self, glyph: u8);
     fn erase_input_glyph(&mut self);
     fn load_text_resource(&mut self, name: &str) -> Option<String>;
@@ -343,7 +343,7 @@ pub fn draw_dungeon_level_heading(game: &GameState, services: &mut impl StatView
         2 => "City Sewers".to_owned(),
         level => format!("DunLev {level}"),
     };
-    services.render_status_panel_line(1, &text);
+    services.render_status_panel_line(game, 1, &text);
 }
 
 /// C: `statview.c::draw_hit_points`.
@@ -354,6 +354,7 @@ pub fn draw_hit_points(
     actor: Id<Actor>,
 ) {
     services.render_status_panel_line(
+        game,
         STATUS_PANEL_HIT_POINTS_LINE,
         &format!("HPS:{}", game.actors.get(actor).stats.hit_points),
     );
@@ -367,6 +368,7 @@ pub fn draw_experience(
     actor: Id<Actor>,
 ) {
     services.render_status_panel_line(
+        game,
         STATUS_PANEL_EXPERIENCE_LINE,
         &format!("EPS:{}", game.actors.get(actor).stats.experience),
     );
@@ -376,6 +378,7 @@ pub fn draw_experience(
 // @c-function draw_level
 pub fn draw_level(game: &GameState, services: &mut impl StatViewGameServices, actor: Id<Actor>) {
     services.render_status_panel_line(
+        game,
         STATUS_PANEL_LEVEL_LINE,
         &format!("LEV:{}", game.actors.get(actor).level),
     );
@@ -390,13 +393,14 @@ pub fn draw_armor_class(
 ) {
     let armour_base = GameInt::from(game.actors.get(actor).stats.armour_base);
     let armour = services.total_actor_effect(game, actor, TAG_ARMOUR_OR_POWER, armour_base);
-    services.render_status_panel_line(STATUS_PANEL_ARMOR_LINE, &format!("AC:{armour}"));
+    services.render_status_panel_line(game, STATUS_PANEL_ARMOR_LINE, &format!("AC:{armour}"));
 }
 
 /// C: `statview.c::draw_mana`.
 // @c-function draw_mana
 pub fn draw_mana(game: &GameState, services: &mut impl StatViewGameServices, actor: Id<Actor>) {
     services.render_status_panel_line(
+        game,
         STATUS_PANEL_MANA_LINE,
         &format!("MANA:{}", game.actors.get(actor).stats.mana),
     );
@@ -405,7 +409,11 @@ pub fn draw_mana(game: &GameState, services: &mut impl StatViewGameServices, act
 /// C: `statview.c::draw_time`.
 // @c-function draw_time
 pub fn draw_time(game: &GameState, services: &mut impl StatViewGameServices) {
-    services.render_status_panel_line(STATUS_PANEL_TIME_LINE, &format!("TIME:{}", game.game_clock));
+    services.render_status_panel_line(
+        game,
+        STATUS_PANEL_TIME_LINE,
+        &format!("TIME:{}", game.game_clock),
+    );
 }
 
 /// C: `statview.c::read_text_input`.

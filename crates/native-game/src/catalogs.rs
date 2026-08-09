@@ -35236,4 +35236,32 @@ mod tests {
         assert!(fountain.contains(ItemKindCapabilities::FOUNTAIN));
         assert!(fountain.contains(ItemKindCapabilities::SPECIAL_ACTIVATOR));
     }
+
+    #[test]
+    fn definition_handlers_use_their_recovered_call_abis() {
+        const SPECIAL_ABI_HANDLERS: [crate::model::GameInt; 4] = [4, 131, 144, 145];
+        let catalog = type_catalog();
+        for (index, action) in catalog.actions.iter().enumerate() {
+            for (field, handler) in [
+                ("handler", action.handler),
+                ("on_creature_handler", action.on_creature_handler),
+                ("on_lying_handler", action.on_lying_handler),
+                ("always_handler", action.always_handler),
+            ] {
+                assert!(
+                    !SPECIAL_ABI_HANDLERS.contains(&handler),
+                    "action {index} routes {field}={handler} through the definition ABI"
+                );
+                assert!(
+                    (0..=177).contains(&handler),
+                    "action {index} has unknown {field} selector {handler}"
+                );
+            }
+            assert!(
+                (0..=177).contains(&action.created_record_handler),
+                "action {index} has unknown created-record selector {}",
+                action.created_record_handler
+            );
+        }
+    }
 }

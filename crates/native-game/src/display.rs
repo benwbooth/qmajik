@@ -279,6 +279,15 @@ pub trait DisplayBackend: MessageSink + KeyInput {
     fn delay_ms(&mut self, duration_ms: u16);
 }
 
+/// The small semantic host surface used by the recovered options menu.
+/// Keeping it separate from graphics drawing lets the composed runtime route
+/// messages through `mapall.c`'s canonical scrolling state while the SDL
+/// backend continues to own keys and pixels.
+pub trait OptionsBackend: MessageSink + KeyInput {
+    fn clear_options_message_area(&mut self);
+    fn echo_options_key(&mut self, key: u8);
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DisplayState {
     pub message_line_limit: u16,
@@ -663,19 +672,15 @@ pub fn draw_packed_glyph(
     }
 }
 
-fn draw_game_text_at_position(
+/// Draw one game map symbol without converting its original byte identity to
+/// UTF-8.  DOS glyph codes above 127 are resource selectors, not Unicode text.
+pub fn draw_game_glyph_at(
     state: &DisplayState,
     game: &GameState,
     backend: &mut impl DisplayBackend,
-    colour: u8,
     position: PixelPoint,
-    text: &str,
+    character: u8,
 ) {
-    if colour == state.text_colour {
-        backend.draw_text_at(colour, position, text);
-        return;
-    }
-    let character = text.as_bytes().first().copied().unwrap_or(0);
     let tile = if character == RUBBLE_GLYPH || RUBBLE_VARIANTS.contains(&character) {
         Some(rubble_tile_index(game.chosen_rubble_glyph))
     } else if character == WALL_GLYPH {
@@ -690,6 +695,27 @@ fn draw_game_text_at_position(
     } else {
         draw_packed_glyph(state, backend, position, character);
     }
+}
+
+fn draw_game_text_at_position(
+    state: &DisplayState,
+    game: &GameState,
+    backend: &mut impl DisplayBackend,
+    colour: u8,
+    position: PixelPoint,
+    text: &str,
+) {
+    if colour == state.text_colour {
+        backend.draw_text_at(colour, position, text);
+        return;
+    }
+    draw_game_glyph_at(
+        state,
+        game,
+        backend,
+        position,
+        text.as_bytes().first().copied().unwrap_or(0),
+    );
 }
 
 /// C: `display.c::draw_game_text`.
@@ -834,16 +860,16 @@ pub fn load_reaction_resource(
     true
 }
 
-fn read_and_echo_key(backend: &mut impl DisplayBackend) -> KeyCode {
+fn read_and_echo_key(backend: &mut impl OptionsBackend) -> KeyCode {
     let key = backend.read_key_code();
     if let Ok(character) = u8::try_from(key) {
-        backend.echo_key(character);
+        backend.echo_options_key(character);
     }
     key
 }
 
 fn choose_rate(
-    backend: &mut impl DisplayBackend,
+    backend: &mut impl OptionsBackend,
     rate: &mut u16,
     value_label: &str,
     key_help: &str,
@@ -869,7 +895,7 @@ fn choose_rate(
 pub fn open_options_menu(
     state: &mut DisplayState,
     game: &mut GameState,
-    backend: &mut impl DisplayBackend,
+    backend: &mut impl OptionsBackend,
 ) {
     backend.write_message_line("toggle message screen type? (y/n)");
     match backend.read_key_code() {
@@ -878,7 +904,7 @@ pub fn open_options_menu(
         _ => {}
     }
 
-    backend.clear_message_area();
+    backend.clear_options_message_area();
     backend.write_message_line("set flashrate? (y/n)");
     match backend.read_key_code() {
         key if key == u16::from(b'y') => choose_rate(
@@ -1869,6 +1895,16 @@ mod tests {
 
         fn delay_ms(&mut self, duration_ms: u16) {
             self.audio.push(AudioEvent::Delay(duration_ms));
+        }
+    }
+
+    impl OptionsBackend for TestBackend {
+        fn clear_options_message_area(&mut self) {
+            DisplayBackend::clear_message_area(self);
+        }
+
+        fn echo_options_key(&mut self, key: u8) {
+            DisplayBackend::echo_key(self, key);
         }
     }
 

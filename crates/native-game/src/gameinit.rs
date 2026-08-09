@@ -27,8 +27,8 @@ const MAP_ROWS: usize = 100;
 const MAP_COLUMNS: usize = 50;
 const LAST_MAP_ROW: GameInt = 99;
 const LAST_MAP_COLUMN: GameInt = 49;
-const VIEW_ROWS: GameInt = 24;
-const VIEW_COLUMNS: GameInt = 16;
+pub const VIEW_ROWS: GameInt = 24;
+pub const VIEW_COLUMNS: GameInt = 16;
 const MAXIMUM_VIEW_TOP: GameInt = 76;
 const MAXIMUM_VIEW_LEFT: GameInt = 34;
 const INITIAL_SCROLL_MARGIN: GameInt = 4;
@@ -300,7 +300,7 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
 }
 
 fn initialized_game_state() -> GameState {
-    GameState {
+    let mut game = GameState {
         map: MapGrid::new(MAP_ROWS, MAP_COLUMNS),
         viewport: Viewport {
             rows: VIEW_ROWS as u8,
@@ -316,7 +316,12 @@ fn initialized_game_state() -> GameState {
             year: 1_000,
         },
         ..GameState::default()
-    }
+    };
+    // The DOS executable's typed definition objects are initialized by the C
+    // runtime before `main`.  Native Rust constructs the same ordinary values
+    // explicitly at the equivalent boundary.
+    crate::catalogs::initialize_game_catalogs(&mut game);
+    game
 }
 
 /// C: `gameinit.c::main`.
