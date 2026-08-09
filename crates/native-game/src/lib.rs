@@ -10,5 +10,6 @@
 pub mod deitysys;
 pub mod model;
 pub mod platform;
+pub mod poolmem;
 pub mod source_units;
 pub mod worldsys;

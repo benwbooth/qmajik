@@ -217,6 +217,7 @@ pub fn ensure_level_events(game: &mut GameState) {
         repeat_period: periodic,
         callback: EventCallback::LevelPeriodic,
         integer_argument: 0,
+        ..EventRecord::default()
     });
     game.event_queue.insert(0, periodic_event);
 
@@ -230,6 +231,7 @@ pub fn ensure_level_events(game: &mut GameState) {
             repeat_period: deep,
             callback: EventCallback::LevelDeep,
             integer_argument: 0,
+            ..EventRecord::default()
         });
         game.event_queue.insert(0, deep_event);
     }

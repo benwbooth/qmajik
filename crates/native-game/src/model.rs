@@ -161,6 +161,16 @@ pub struct Dice {
 pub struct EffectFlags(pub GameWord);
 
 impl EffectFlags {
+    pub const FREED: GameWord = 128;
+
+    pub const fn contains(self, flags: GameWord) -> bool {
+        self.0 & flags != 0
+    }
+
+    pub fn replace(&mut self, flags: GameWord) {
+        self.0 = flags;
+    }
+
     pub fn insert(&mut self, flags: GameWord) {
         self.0 |= flags;
     }
@@ -189,6 +199,7 @@ impl ItemFlags {
     pub const IN_PILE: GameWord = 16;
     pub const BLESSED: GameWord = 256;
     pub const CURSED: GameWord = 512;
+    pub const FREED: GameWord = 128;
 
     pub const fn contains(self, flags: GameWord) -> bool {
         self.0 & flags != 0
@@ -196,6 +207,10 @@ impl ItemFlags {
 
     pub fn insert(&mut self, flags: GameWord) {
         self.0 |= flags;
+    }
+
+    pub fn replace(&mut self, flags: GameWord) {
+        self.0 = flags;
     }
 }
 
@@ -432,6 +447,9 @@ pub struct EventRecord {
     pub repeat_period: GameInt,
     pub callback: EventCallback,
     pub integer_argument: GameInt,
+    pub held_effect: Option<Id<EffectRecord>>,
+    pub held_item: Option<Id<Item>>,
+    pub held_actor: Option<Id<Actor>>,
 }
 
 #[derive(Clone, Debug, Default)]
