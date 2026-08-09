@@ -726,6 +726,7 @@ pub enum ItemKindRole {
     Door,
     LockTool,
     Throwable,
+    SpecialActivator,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -782,6 +783,10 @@ pub struct ActionDefinition {
     pub spell_level: u8,
     pub strength: GameWord,
     pub handler: GameInt,
+    /// Optional actor-kind and actor-variant gate used by definition-driven
+    /// effects such as taming.
+    pub required_actor_kind: Option<u8>,
+    pub required_actor_variant: Option<u8>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

@@ -1,0 +1,1820 @@
+//! Direct translation of `recomp/source/effacts.c`.
+//!
+//! The recovered unit owns targeted effects, follower orders, teleportation,
+//! draining, potion mixing, and special-map-object activation.  Native Rust
+//! keeps effect chains and event references typed while retaining the exact
+//! command and AI decisions of the C translation unit.
+
+use crate::actorsys::{
+    create_creature, describe_related_owner, destroy_actor, find_open_position, populate_actors,
+    ActorGameServices, ActorPopulationRequest,
+};
+use crate::cellrm::{
+    cell_accepts_object, detach_actor_from_cell, place_cell_payload, place_on_map, CellGameServices,
+};
+use crate::commands::CommandGameServices;
+use crate::itemcmd::{text_different, ItemCommandGameServices};
+use crate::menuall::{unlink_actor_node, MenuGameServices};
+use crate::model::{
+    Actor, ActorModes, ActorStateFlags, Direction, EffectFlags, EffectRecord, GameInt, GameState,
+    GameWord, Id, Item, ItemKindRole, Position,
+};
+use crate::navall::direction_from_delta;
+use crate::parley::{
+    collect_party, detach_party_for_transit, replant_party, resolve_actor_attack,
+    ParleyGameServices, ParleyState,
+};
+use crate::platform::{KeyCode, SoundEffect};
+use crate::poolmem::{allocate_pool_record, free_record_chain, PoolState};
+use crate::worldsys::{format_item_display_name, manufacture_item, ItemManufactureRequest};
+
+const MASTER_VARIANT_MARK: GameWord = 32_768;
+const MASTER_VARIANT_INDEX_MASK: GameWord = 32_767;
+const EFFECT_TAMED_ORDER: GameWord = 88;
+const EFFECT_FOLLOWER_DURATION: GameWord = 89;
+const EFFECT_CURSE_INVERSION: GameWord = 128;
+const EFFECT_FOLLOWER_BOND: GameWord = 129;
+const EFFECT_CONFUSION: GameWord = 137;
+const EFFECT_GROUP_TELEPORT: GameWord = 138;
+const EFFECT_SILENCING_FIELD: GameWord = 152;
+const EFFECT_CREATURE_TOUCH: GameWord = 165;
+
+const TAG_ON_PICK_UP: GameWord = 1_004;
+const TAG_TOUCH_PRIMARY: GameWord = 1_029;
+const TAG_STRENGTH: GameWord = 1_030;
+const TAG_TO_HIT_BONUS: GameWord = 1_032;
+const TAG_DAMAGE_BONUS: GameWord = 1_033;
+const TAG_TOUCH_SECONDARY: GameWord = 1_035;
+const TAG_TOUCH_RESISTANCE: GameWord = 1_038;
+const TAG_SEEING: GameWord = 1_040;
+const TAG_ACTION_PHASE: GameWord = 1_044;
+const TAG_ITEM_SHATTER: GameWord = 1_052;
+const TAG_PRE_ACTION_PHASE: GameWord = 1_022;
+const TAG_ITEM_USE: GameWord = 1_023;
+
+const KEY_ESCAPE: KeyCode = 27;
+const STAT_STRENGTH: usize = 0;
+const STAT_DEXTERITY: usize = 1;
+const STAT_CONSTITUTION: usize = 2;
+const STAT_INTELLIGENCE: usize = 3;
+const STAT_WISDOM: usize = 4;
+
+#[derive(Clone, Debug, Default)]
+pub struct EffectActionState {
+    pub pool: PoolState,
+    pub parley: ParleyState,
+}
+
+/// Real cross-unit operations used by `effacts.c`.  The finished game
+/// composition connects these to the translated item, command, type, display,
+/// and SDL modules.
+pub trait EffectActionGameServices: CommandGameServices + ParleyGameServices {
+    fn create_effect_event(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        effect: Id<EffectRecord>,
+        delay: GameInt,
+        callback: GameInt,
+    );
+    fn dispatch_item_action(&mut self, game: &mut GameState, actor: Id<Actor>, item: Id<Item>);
+    fn choose_random_action(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        effect: Id<EffectRecord>,
+    ) -> bool;
+    fn run_actor_ai_turn(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn try_actor_direction_fallbacks(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        direction: Direction,
+    ) -> bool;
+    fn create_actor_position_record(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn exchange_object(
+        &mut self,
+        game: &mut GameState,
+        source: Id<Actor>,
+        destination: Id<Actor>,
+    ) -> Option<Id<Item>>;
+    fn cast_spell_for(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool;
+    fn get_item_from_pack(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn wear_item_for(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn take_off_item_for(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn draw_dungeon_level_heading(&mut self, game: &GameState);
+    fn redraw_map_viewport(&mut self, game: &GameState, force: bool);
+    fn adjust_scrolling_view(&mut self, game: &mut GameState, actor: Id<Actor>, mode: GameInt);
+    fn execute_cell_position_callbacks(
+        &mut self,
+        game: &mut GameState,
+        position: Position,
+        effect: Id<EffectRecord>,
+    );
+    fn cure_poison(&mut self, game: &mut GameState, actor: Id<Actor>, effect: Id<EffectRecord>);
+}
+
+fn pace(game: &GameState, services: &mut impl EffectActionGameServices, actor: Id<Actor>) -> u16 {
+    ActorGameServices::pace_after_effects(services, game, actor)
+}
+
+fn prepend_actor_effect(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    actor: Id<Actor>,
+    mut record: EffectRecord,
+) -> Id<EffectRecord> {
+    let id = allocate_pool_record(&mut state.pool, game);
+    let head = game.actors.get(actor).effects;
+    record.previous = None;
+    record.next = head;
+    *game.effects.get_mut(id) = record;
+    if let Some(head) = head {
+        game.effects.get_mut(head).previous = Some(id);
+    }
+    game.actors.get_mut(actor).effects = Some(id);
+    id
+}
+
+fn prepend_item_effect(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    item: Id<Item>,
+    mut record: EffectRecord,
+) -> Id<EffectRecord> {
+    let id = allocate_pool_record(&mut state.pool, game);
+    let head = game.items.get(item).effects;
+    record.previous = None;
+    record.next = head;
+    *game.effects.get_mut(id) = record;
+    if let Some(head) = head {
+        game.effects.get_mut(head).previous = Some(id);
+    }
+    game.items.get_mut(item).effects = Some(id);
+    id
+}
+
+fn insert_effect_after(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    after: Id<EffectRecord>,
+    mut record: EffectRecord,
+) -> Id<EffectRecord> {
+    let id = allocate_pool_record(&mut state.pool, game);
+    let next = game.effects.get(after).next;
+    record.previous = Some(after);
+    record.next = next;
+    *game.effects.get_mut(id) = record;
+    game.effects.get_mut(after).next = Some(id);
+    if let Some(next) = next {
+        game.effects.get_mut(next).previous = Some(id);
+    }
+    id
+}
+
+fn detach_actor_effect(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    actor: Id<Actor>,
+    effect: Id<EffectRecord>,
+) {
+    let mut head = game.actors.get(actor).effects;
+    game.effects.detach(&mut head, effect);
+    game.actors.get_mut(actor).effects = head;
+    free_record_chain(&mut state.pool, &mut game.effects, Some(effect));
+}
+
+fn detach_item_effect(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    item: Id<Item>,
+    effect: Id<EffectRecord>,
+) {
+    let mut head = game.items.get(item).effects;
+    game.effects.detach(&mut head, effect);
+    game.items.get_mut(item).effects = head;
+    free_record_chain(&mut state.pool, &mut game.effects, Some(effect));
+}
+
+fn mark_actor_square_dirty(game: &mut GameState, actor: Id<Actor>) {
+    let position = game.actors.get(actor).position;
+    if game.map.contains(position) {
+        game.map.cell_mut(position).screen.display_dirty = true;
+    }
+}
+
+/// C: `effacts.c::create_actor_touch_effect`.
+// @c-function create_actor_touch_effect
+pub fn create_actor_touch_effect(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+    source: Id<EffectRecord>,
+) -> bool {
+    const TOUCH_SECONDARY_MAGNITUDE: GameInt = 5;
+    const TOUCH_RESISTANCE_MAGNITUDE: GameInt = 1;
+    const TOUCH_DURATION_PER_LEVEL: GameInt = 10;
+    const TOUCH_DAMAGE_DIVISOR: GameInt = 3;
+    const TOUCH_BASE_DAMAGE: GameInt = 1;
+    const TOUCH_EXPIRY_HANDLER: GameInt = 142;
+    const TOUCH_SECONDARY_HANDLER: GameInt = 131;
+
+    let level = game.effects.get(source).magnitude;
+    let primary = prepend_actor_effect(
+        state,
+        game,
+        actor,
+        EffectRecord {
+            kind: EFFECT_CREATURE_TOUCH,
+            magnitude: level,
+            tag: TAG_TOUCH_PRIMARY,
+            handler: TOUCH_EXPIRY_HANDLER,
+            flags: EffectFlags(EffectFlags::CHAINED),
+            ..EffectRecord::default()
+        },
+    );
+    insert_effect_after(
+        state,
+        game,
+        primary,
+        EffectRecord {
+            kind: EFFECT_CREATURE_TOUCH,
+            magnitude: TOUCH_SECONDARY_MAGNITUDE,
+            tag: TAG_TOUCH_SECONDARY,
+            handler: TOUCH_SECONDARY_HANDLER,
+            ..EffectRecord::default()
+        },
+    );
+    services.create_effect_event(
+        game,
+        actor,
+        primary,
+        level * TOUCH_DURATION_PER_LEVEL,
+        TOUCH_EXPIRY_HANDLER,
+    );
+    insert_effect_after(
+        state,
+        game,
+        primary,
+        EffectRecord {
+            kind: EFFECT_CREATURE_TOUCH,
+            magnitude: TOUCH_RESISTANCE_MAGNITUDE,
+            tag: TAG_TOUCH_RESISTANCE,
+            flags: EffectFlags(EffectFlags::CHAINED),
+            ..EffectRecord::default()
+        },
+    );
+    insert_effect_after(
+        state,
+        game,
+        primary,
+        EffectRecord {
+            kind: EFFECT_CREATURE_TOUCH,
+            magnitude: level,
+            tag: TAG_TO_HIT_BONUS,
+            flags: EffectFlags(EffectFlags::CHAINED),
+            ..EffectRecord::default()
+        },
+    );
+    insert_effect_after(
+        state,
+        game,
+        primary,
+        EffectRecord {
+            kind: EFFECT_CREATURE_TOUCH,
+            magnitude: level / TOUCH_DAMAGE_DIVISOR + TOUCH_BASE_DAMAGE,
+            tag: TAG_DAMAGE_BONUS,
+            ..EffectRecord::default()
+        },
+    );
+    services.blink_map_position(game, b'+', game.actors.get(actor).position);
+    false
+}
+
+/// C: `effacts.c::remove_item_curse`.
+// @c-function remove_item_curse
+pub fn remove_item_curse(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    item: Id<Item>,
+    source: Id<EffectRecord>,
+) -> bool {
+    let mut remaining = game.effects.get(source).magnitude;
+    let mut curse = game
+        .effects
+        .find_by_kind(game.items.get(item).effects, EFFECT_CURSE_INVERSION);
+    while let Some(record) = curse {
+        if remaining <= 0 {
+            break;
+        }
+        remaining -= game.effects.get(record).magnitude;
+        if remaining >= 0 {
+            detach_item_effect(state, game, item, record);
+            curse = game
+                .effects
+                .find_by_kind(game.items.get(item).effects, EFFECT_CURSE_INVERSION);
+        } else {
+            break;
+        }
+    }
+    if game.focus_actor == game.hero {
+        services.write_message_line(if curse.is_none() {
+            "item is uncursed"
+        } else {
+            "item is still cursed"
+        });
+    }
+    false
+}
+
+/// C: `effacts.c::create_curse_effects`.
+// @c-function create_curse_effects
+pub fn create_curse_effects(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    owner: Id<Item>,
+    source: Id<EffectRecord>,
+) -> bool {
+    const CURSE_MARK_HANDLER: GameInt = 125;
+    const CURSE_STRENGTH_DIVISOR: GameInt = 5;
+    const CURSE_SEEING_MULTIPLIER: GameInt = 5;
+    const CURSE_PENALTY_BASE: GameInt = 1;
+    let magnitude = game.effects.get(source).magnitude;
+    let mark = prepend_item_effect(
+        state,
+        game,
+        owner,
+        EffectRecord {
+            kind: EFFECT_CURSE_INVERSION,
+            magnitude,
+            tag: TAG_ON_PICK_UP,
+            handler: CURSE_MARK_HANDLER,
+            flags: EffectFlags(EffectFlags::CHAINED),
+            ..EffectRecord::default()
+        },
+    );
+    let strength = insert_effect_after(
+        state,
+        game,
+        mark,
+        EffectRecord {
+            kind: EFFECT_CURSE_INVERSION,
+            magnitude: -magnitude / CURSE_STRENGTH_DIVISOR - CURSE_PENALTY_BASE,
+            tag: TAG_STRENGTH,
+            flags: EffectFlags(EffectFlags::CHAINED),
+            ..EffectRecord::default()
+        },
+    );
+    insert_effect_after(
+        state,
+        game,
+        strength,
+        EffectRecord {
+            kind: EFFECT_CURSE_INVERSION,
+            magnitude: magnitude * -CURSE_SEEING_MULTIPLIER / CURSE_STRENGTH_DIVISOR
+                - CURSE_PENALTY_BASE,
+            tag: TAG_SEEING,
+            ..EffectRecord::default()
+        },
+    );
+    false
+}
+
+/// C: `effacts.c::show_if_selected_record`.
+// @c-function show_if_selected_record
+pub fn show_if_selected_record(
+    game: &GameState,
+    services: &mut impl EffectActionGameServices,
+) -> bool {
+    services.play_sound_effect(SoundEffect::PairsRepeated);
+    if game.focus_actor == game.hero {
+        services.write_message_line("it welds itself on, you are cursed!");
+    }
+    false
+}
+
+/// C: `effacts.c::dispatch_acting_item_success_alt`.
+// @c-function dispatch_acting_item_success_alt
+pub fn dispatch_acting_item_success_alt(
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    item: Id<Item>,
+) -> bool {
+    if let Some(actor) = game.focus_actor {
+        services.dispatch_item_action(game, actor, item);
+    }
+    true
+}
+
+/// C: `effacts.c::tame_monster`.
+// @c-function tame_monster
+pub fn tame_monster(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    monster: Option<Id<Actor>>,
+    _gate_effect: Option<Id<EffectRecord>>,
+) -> bool {
+    const STANDOFF_MINIMUM: GameInt = 1;
+    const STANDOFF_MAXIMUM: GameInt = 10;
+    const FOLLOWER_DURATION: GameInt = 400;
+    const POSITIVE_LEVEL_DELAY_SCALE: GameInt = 1_000;
+    const POSITIVE_LEVEL_DELAY_BASE: GameInt = 30;
+    const NEGATIVE_LEVEL_DELAY_SCALE: GameInt = 30;
+    const EVENT_DELAY_BASE: GameInt = 1;
+    const FOLLOWER_DURATION_HANDLER: GameInt = 118;
+    const FOLLOWER_POSITION_HANDLER: GameInt = 148;
+    const RELEASE_BOUND_ACTOR_HANDLER: GameInt = 147;
+
+    let Some(monster) = monster else {
+        services.write_message_line("no monster");
+        return false;
+    };
+    if game.focus_actor == Some(monster) {
+        services.write_message_line("you can't tame yourself");
+        return true;
+    }
+    if game.actors.get(monster).leader.is_some() {
+        services.write_message_line("monster already tamed");
+        return true;
+    }
+    if game
+        .actors
+        .get(monster)
+        .modes
+        .contains(ActorModes::REJECTS_RECRUITING)
+    {
+        services.write_message_line("it seems to have no effect!");
+        return true;
+    }
+
+    let leader = game
+        .focus_actor
+        .expect("taming requires the acting creature");
+    game.actors.get_mut(monster).leader = Some(leader);
+    game.actors.get_mut(monster).quarry = None;
+    if game.focus_actor == game.hero {
+        services.write_message_line("it is tamed");
+    }
+    services.write_message_line("enter standoff distance  <= 10 steps ");
+    let distance = MenuGameServices::read_text_input(services, 80)
+        .trim()
+        .parse::<GameInt>()
+        .unwrap_or_default()
+        .clamp(STANDOFF_MINIMUM, STANDOFF_MAXIMUM);
+    let order = prepend_actor_effect(
+        state,
+        game,
+        monster,
+        EffectRecord {
+            kind: EFFECT_TAMED_ORDER,
+            magnitude: distance,
+            tag: TAG_ACTION_PHASE,
+            handler: FOLLOWER_POSITION_HANDLER,
+            ..EffectRecord::default()
+        },
+    );
+    insert_effect_after(
+        state,
+        game,
+        order,
+        EffectRecord {
+            kind: EFFECT_FOLLOWER_DURATION,
+            magnitude: FOLLOWER_DURATION,
+            tag: TAG_PRE_ACTION_PHASE,
+            handler: FOLLOWER_DURATION_HANDLER,
+            ..EffectRecord::default()
+        },
+    );
+    let level_delta = GameInt::from(game.actors.get(leader).level)
+        - GameInt::from(game.actors.get(monster).level);
+    let delay = if level_delta >= 0 {
+        level_delta * POSITIVE_LEVEL_DELAY_SCALE + POSITIVE_LEVEL_DELAY_BASE
+    } else {
+        level_delta * -NEGATIVE_LEVEL_DELAY_SCALE
+    };
+    services.create_effect_event(
+        game,
+        monster,
+        order,
+        delay + EVENT_DELAY_BASE,
+        RELEASE_BOUND_ACTOR_HANDLER,
+    );
+    let record = game.actors.get_mut(monster);
+    record.quarry = None;
+    record
+        .state_flags
+        .set_exclusive_mode(ActorStateFlags::HUNTING);
+    mark_actor_square_dirty(game, monster);
+    true
+}
+
+/// C: `effacts.c::apply_effect_if_type_matches`.
+// @c-function apply_effect_if_type_matches
+pub fn apply_effect_if_type_matches(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+    effect: Id<EffectRecord>,
+) -> bool {
+    let index = usize::from(game.effects.get(effect).kind & MASTER_VARIANT_INDEX_MASK);
+    let Some(definition) = game.type_catalog.actions.get(index) else {
+        return true;
+    };
+    let record = game.actors.get(actor);
+    let matches = definition.required_actor_kind == Some(record.kind_index)
+        && definition
+            .required_actor_variant
+            .is_none_or(|variant| variant == record.variant.0);
+    if matches {
+        game.actors
+            .get_mut(actor)
+            .modes
+            .remove(ActorModes::REJECTS_RECRUITING);
+        tame_monster(state, game, services, Some(actor), Some(effect));
+    }
+    true
+}
+
+/// C: `effacts.c::release_bound_actor`.
+// @c-function release_bound_actor
+pub fn release_bound_actor(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+    triggering_effect: Option<Id<EffectRecord>>,
+) -> bool {
+    let actor_record = game.actors.get(actor);
+    let already_freed = triggering_effect
+        .is_some_and(|effect| game.effects.get(effect).flags.0 == EffectFlags::FREED);
+    if actor_record.state_flags.contains(ActorStateFlags::GONE)
+        || actor_record.leader.is_none()
+        || already_freed
+    {
+        return true;
+    }
+    {
+        let actor_record = game.actors.get_mut(actor);
+        actor_record
+            .state_flags
+            .set_exclusive_mode(ActorStateFlags::HUNTING);
+        actor_record.leader = None;
+        actor_record.quarry = None;
+    }
+    services.write_message_line("it is freed");
+    for kind in [
+        EFFECT_TAMED_ORDER,
+        EFFECT_FOLLOWER_DURATION,
+        EFFECT_FOLLOWER_BOND,
+    ] {
+        if let Some(effect) = game
+            .effects
+            .find_by_kind(game.actors.get(actor).effects, kind)
+        {
+            detach_actor_effect(state, game, actor, effect);
+        }
+    }
+    mark_actor_square_dirty(game, actor);
+    true
+}
+
+fn squared_actor_distance(game: &GameState, first: Id<Actor>, second: Id<Actor>) -> i32 {
+    let first = game.actors.get(first).position;
+    let second = game.actors.get(second).position;
+    let row = i32::from(first.row) - i32::from(second.row);
+    let column = i32::from(first.column) - i32::from(second.column);
+    row * row + column * column
+}
+
+/// C: `effacts.c::tamed_follower_turn`.
+// @c-function tamed_follower_turn
+pub fn tamed_follower_turn(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+    order: Id<EffectRecord>,
+) -> bool {
+    const MAXIMUM_DISTANCE_SQUARED: i32 = 225;
+    const MINIMUM_TARGETING_INTELLIGENCE: u8 = 10;
+    let confused = game
+        .effects
+        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .is_some();
+    if confused && !services.choose_random_action(game, actor, order) {
+        ActorGameServices::update_actor_rest(services, game, actor);
+        return true;
+    }
+    let Some(leader) = game.actors.get(actor).leader else {
+        ActorGameServices::update_actor_rest(services, game, actor);
+        return true;
+    };
+    if squared_actor_distance(game, actor, leader) > MAXIMUM_DISTANCE_SQUARED {
+        release_bound_actor(state, game, services, actor, Some(order));
+        ActorGameServices::update_actor_rest(services, game, actor);
+        return true;
+    }
+    if !game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::HUNTING)
+    {
+        ActorGameServices::update_actor_rest(services, game, actor);
+        return true;
+    }
+
+    if let Some(selected) = game.actors.get(actor).quarry {
+        services.run_actor_ai_turn(game, actor);
+        if game
+            .actors
+            .get(selected)
+            .state_flags
+            .contains(ActorStateFlags::GONE)
+        {
+            game.actors.get_mut(actor).quarry = None;
+        }
+        if game.actors.get(actor).quarry.is_some() {
+            return true;
+        }
+        let Some(hero) = game.hero else {
+            return true;
+        };
+        let hero_position = game.actors.get(hero).position;
+        if !CellGameServices::actor_is_visible_from(services, game, hero_position, actor)
+            || game.actors.get(actor).stats.base_stats[STAT_INTELLIGENCE]
+                < MINIMUM_TARGETING_INTELLIGENCE
+        {
+            return true;
+        }
+        let name = describe_related_owner(&mut state.pool, game, services, actor);
+        services.write_message_line(&format!("the {name} yells that he needs a target!"));
+        MenuGameServices::refresh_actor_view_edges(services, game, hero);
+        if let Some(position) = ActorGameServices::pick_map_target(services, game, hero) {
+            match game.map.cell(position).actor {
+                None => services.write_message_line("can't see 'em boss!"),
+                Some(target) if target != hero && target != actor => {
+                    game.actors.get_mut(actor).quarry = Some(target);
+                }
+                Some(_) => game.actors.get_mut(actor).quarry = None,
+            }
+        } else {
+            game.actors.get_mut(actor).quarry = None;
+        }
+        return true;
+    }
+
+    let actor_position = game.actors.get(actor).position;
+    let leader_position = game.actors.get(leader).position;
+    let row_delta = i16::from(leader_position.row) - i16::from(actor_position.row);
+    let column_delta = i16::from(leader_position.column) - i16::from(actor_position.column);
+    let standoff = game.effects.get(order).magnitude;
+    let direction = if row_delta.abs() > standoff || column_delta.abs() > standoff {
+        direction_from_delta(row_delta, column_delta)
+    } else if row_delta.abs() >= standoff && column_delta.abs() >= standoff {
+        ActorGameServices::update_actor_rest(services, game, actor);
+        return true;
+    } else {
+        direction_from_delta(-row_delta, -column_delta)
+    };
+    if let Some(direction) = direction {
+        services.try_actor_direction_fallbacks(game, actor, direction);
+    }
+    true
+}
+
+/// C: `effacts.c::npc_seek_wander_tick`.
+// @c-function npc_seek_wander_tick
+pub fn npc_seek_wander_tick(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+    record: Id<EffectRecord>,
+) -> bool {
+    const MAXIMUM_DISTANCE_SQUARED: i32 = 225;
+    const QUARRY_STANDOFF: GameInt = 2;
+    const FOLLOWER_POSITION_HANDLER: GameInt = 148;
+    if game
+        .effects
+        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .is_some()
+    {
+        return services.choose_random_action(game, actor, record);
+    }
+    let Some(leader) = game.actors.get(actor).leader else {
+        ActorGameServices::update_actor_rest(services, game, actor);
+        return true;
+    };
+    if squared_actor_distance(game, actor, leader) > MAXIMUM_DISTANCE_SQUARED {
+        release_bound_actor(state, game, services, actor, Some(record));
+        game.actors.get_mut(actor).stored_moves =
+            game.actors.get(actor).stored_moves.wrapping_add(1);
+        return true;
+    }
+    if game.actors.get(actor).quarry.is_some_and(|quarry| {
+        game.actors
+            .get(quarry)
+            .state_flags
+            .contains(ActorStateFlags::GONE)
+    }) {
+        game.actors.get_mut(actor).quarry = None;
+    }
+    if game.actors.get(actor).quarry.is_some() {
+        let effect = game.effects.get_mut(record);
+        effect.handler = FOLLOWER_POSITION_HANDLER;
+        effect.magnitude = QUARRY_STANDOFF;
+        game.actors.get_mut(actor).stored_moves =
+            game.actors.get(actor).stored_moves.wrapping_add(1);
+        return true;
+    }
+    let magnitude = game.effects.get(record).magnitude;
+    if magnitude != 0
+        && game
+            .actors
+            .get(actor)
+            .state_flags
+            .contains(ActorStateFlags::HUNTING)
+    {
+        let target = Position::new(
+            (magnitude as u16 & 255) as u8,
+            ((magnitude as u16) >> 8) as u8,
+        );
+        let position = game.actors.get(actor).position;
+        if let Some(direction) = direction_from_delta(
+            i16::from(target.row) - i16::from(position.row),
+            i16::from(target.column) - i16::from(position.column),
+        ) {
+            services.try_actor_direction_fallbacks(game, actor, direction);
+        }
+        if game.actors.get(actor).position == target {
+            game.effects.get_mut(record).magnitude = 0;
+        }
+    } else {
+        ActorGameServices::update_actor_rest(services, game, actor);
+    }
+    true
+}
+
+/// C: `effacts.c::redraw_current_game_screen`.
+// @c-function redraw_current_game_screen
+pub fn redraw_current_game_screen(game: &GameState, services: &mut impl EffectActionGameServices) {
+    services.draw_dungeon_level_heading(game);
+    if let Some(hero) = game.hero {
+        ActorGameServices::refresh_creature_panel(services, game, hero);
+    }
+    EffectActionGameServices::redraw_map_viewport(services, game, true);
+}
+
+/// C: `effacts.c::select_mode_six_and_show_text`.
+// @c-function select_mode_six_and_show_text
+pub fn select_mode_six_and_show_text(services: &mut impl EffectActionGameServices) -> bool {
+    services.play_sound_effect(SoundEffect::AlternatingRise);
+    services.write_message_line("you almost fall through a trap door!");
+    true
+}
+
+/// C: `effacts.c::apply_current_action_pair`.
+// @c-function apply_current_action_pair
+pub fn apply_current_action_pair(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    item: Id<Item>,
+) -> bool {
+    spawn_timed_context_effect(state, game, services, item);
+    true
+}
+
+/// C: `effacts.c::teleport_actor`.
+// @c-function teleport_actor
+pub fn teleport_actor(
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    const SCROLL_MODE: GameInt = 4;
+    let Some(focus) = game.focus_actor else {
+        return false;
+    };
+    let old_position = game.actors.get(actor).position;
+    let focus_position = game.actors.get(focus).position;
+    if i16::from(focus_position.row) - i16::from(old_position.row) < 2
+        || i16::from(focus_position.column) - i16::from(old_position.column) < 2
+    {
+        return false;
+    }
+    services.play_sound_effect(SoundEffect::PairsDescending);
+    detach_actor_from_cell(game, services, actor);
+    if game.hero == Some(actor) {
+        let glyph = CellGameServices::map_cell_glyph(services, game, old_position);
+        game.map.cell_mut(old_position).screen.glyph = glyph.character;
+        CellGameServices::draw_map_cell(services, game, old_position, glyph);
+        services.write_message_line("you teleport");
+    }
+    game.map.cell_mut(old_position).screen.display_dirty = true;
+    let destination = find_open_position(game, services, focus_position)
+        .expect("teleport search must find an open square");
+    place_cell_payload(game, services, Some(destination), actor);
+    if game.hero == Some(actor) {
+        if !CellGameServices::position_is_in_view(services, game, game.actors.get(actor).position) {
+            services.adjust_scrolling_view(game, actor, SCROLL_MODE);
+        }
+        MenuGameServices::refresh_actor_view_edges(services, game, actor);
+    }
+    true
+}
+
+fn change_focus_glyph(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    glyph: u8,
+    suffix: &str,
+) -> bool {
+    const ROLL_FACES: GameInt = 10;
+    const CHANGE_AT_OR_ABOVE: GameInt = 6;
+    let Some(actor) = game.focus_actor else {
+        return false;
+    };
+    if game.actors.get(actor).glyph == glyph
+        || services.random_below(ROLL_FACES) < CHANGE_AT_OR_ABOVE
+    {
+        return false;
+    }
+    game.actors.get_mut(actor).glyph = glyph;
+    let position = game.actors.get(actor).position;
+    let visible = game.hero.is_some_and(|hero| {
+        CellGameServices::position_is_in_view(services, game, position)
+            && CellGameServices::can_see_coordinate(services, game, hero, position)
+    });
+    if visible {
+        let owner = describe_related_owner(&mut state.pool, game, services, actor);
+        services.write_message_line(&format!("the {owner}{suffix}"));
+    }
+    mark_actor_square_dirty(game, actor);
+    let cost = pace(game, services, actor);
+    game.actors.get_mut(actor).stored_moves =
+        game.actors.get(actor).stored_moves.wrapping_add(cost);
+    true
+}
+
+/// C: `effacts.c::change_focus_glyph_b`.
+// @c-function change_focus_glyph_b
+pub fn change_focus_glyph_b(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+) -> bool {
+    change_focus_glyph(state, game, services, b'b', " turns into a bat!")
+}
+
+/// C: `effacts.c::change_focus_glyph_v`.
+// @c-function change_focus_glyph_v
+pub fn change_focus_glyph_v(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+) -> bool {
+    change_focus_glyph(state, game, services, b'V', " regains his form!")
+}
+
+/// C: `effacts.c::change_focus_glyph_a`.
+// @c-function change_focus_glyph_a
+pub fn change_focus_glyph_a(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+) -> bool {
+    change_focus_glyph(state, game, services, b'a', " turns into a wolf!")
+}
+
+fn class_in(character_class: u8, classes: &[u8]) -> bool {
+    classes.contains(&character_class)
+}
+
+fn lose_stat_pair(game: &mut GameState, actor: Id<Actor>, stat: usize) {
+    let stats = &mut game.actors.get_mut(actor).stats;
+    stats.working_stats[stat] = stats.working_stats[stat].wrapping_sub(1);
+    stats.base_stats[stat] = stats.base_stats[stat].wrapping_sub(1);
+}
+
+/// C: `effacts.c::drain_experience_level`.
+// @c-function drain_experience_level
+pub fn drain_experience_level(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    victim: Id<Actor>,
+    source: Id<EffectRecord>,
+) -> bool {
+    const THRESHOLD_LEVEL_ADJUSTMENT: u8 = 2;
+    const REQUIREMENT_INCREMENT: u32 = 262_144;
+    const MAGNITUDE_DIVISOR: GameInt = 10;
+    const BASE_LOSS: GameInt = 1;
+    const EXPERIENCE_SCALE: u32 = 1_000;
+    const STAT_ROLL: GameInt = 20;
+    const COMMON_LIMIT: GameInt = 6;
+    const UNCOMMON_LIMIT: GameInt = 3;
+    const STAT_DIVISOR: GameInt = 3;
+    const CASTER_CLASSES: [u8; 5] = [12, 14, 15, 6, 20];
+    const STRENGTH_CLASSES: [u8; 8] = [1, 21, 4, 5, 3, 13, 15, 6];
+    const INTELLIGENCE_CLASSES: [u8; 6] = [2, 7, 8, 9, 3, 21];
+    const DEXTERITY_CLASSES: [u8; 4] = [6, 11, 5, 13];
+
+    services.play_sound_effect(SoundEffect::HissContinuous);
+    let Some(attacker) = game.focus_actor else {
+        return true;
+    };
+    let attacker_name = describe_related_owner(&mut state.pool, game, services, attacker);
+    services.write_message_line(&format!("the {attacker_name} leans closer!"));
+    if !resolve_actor_attack(game, services, attacker, victim) {
+        return true;
+    }
+    if game.hero == Some(victim) {
+        services.write_message_line("your life force fades!");
+    }
+    let old_experience = game.actors.get(victim).stats.experience;
+    let magnitude = game.effects.get(source).magnitude;
+    let loss = (magnitude / MAGNITUDE_DIVISOR + BASE_LOSS) as u32 * EXPERIENCE_SCALE;
+    // `threshold` was unsigned long in Turbo C, so underflow wraps and the
+    // recovered `threshold < 0L` branch is intentionally unreachable.
+    let threshold = old_experience.wrapping_sub(loss);
+    let transferred = old_experience.wrapping_sub(threshold);
+    game.actors.get_mut(attacker).stats.experience = game
+        .actors
+        .get(attacker)
+        .stats
+        .experience
+        .wrapping_add(transferred);
+    game.actors.get_mut(victim).stats.experience = threshold;
+
+    let character_class = game.actors.get(victim).variant.0;
+    loop {
+        let level = game.actors.get(victim).level;
+        let mut requirement = if level == 1 {
+            0
+        } else {
+            game.bestiary
+                .experience_requirements
+                .get(usize::from(character_class))
+                .copied()
+                .unwrap_or_default()
+        };
+        for _ in 0..level.saturating_sub(THRESHOLD_LEVEL_ADJUSTMENT) {
+            requirement = if requirement < REQUIREMENT_INCREMENT {
+                requirement.wrapping_add(requirement)
+            } else {
+                requirement.wrapping_add(REQUIREMENT_INCREMENT)
+            };
+        }
+        if game.actors.get(victim).stats.experience >= requirement {
+            break;
+        }
+        game.actors.get_mut(victim).level = level.wrapping_sub(1);
+        if game.hero != Some(victim) {
+            continue;
+        }
+        services.write_message_line("You lose an experience level!");
+        services.write_message_line("you lose some mana!");
+        let mana_stat = if class_in(character_class, &CASTER_CLASSES) {
+            STAT_WISDOM
+        } else {
+            STAT_INTELLIGENCE
+        };
+        let mana_roll = GameInt::from(game.actors.get(victim).stats.working_stats[mana_stat]);
+        let mana_loss = services.random_below(mana_roll) / STAT_DIVISOR + BASE_LOSS;
+        game.actors.get_mut(victim).stats.maximum_mana = game
+            .actors
+            .get(victim)
+            .stats
+            .maximum_mana
+            .wrapping_sub(mana_loss as u8);
+
+        for (classes, stat, message) in [
+            (&STRENGTH_CLASSES[..], STAT_STRENGTH, "you feel weaker!"),
+            (
+                &INTELLIGENCE_CLASSES[..],
+                STAT_INTELLIGENCE,
+                "you feel stupider!",
+            ),
+            (&CASTER_CLASSES[..], STAT_WISDOM, "you feel foolish!"),
+            (&DEXTERITY_CLASSES[..], STAT_DEXTERITY, "you feel clumsier!"),
+        ] {
+            if class_in(character_class, classes) && services.random_below(STAT_ROLL) < COMMON_LIMIT
+            {
+                services.write_message_line(message);
+                lose_stat_pair(game, victim, stat);
+            }
+        }
+        let constitution =
+            GameInt::from(game.actors.get(victim).stats.working_stats[STAT_CONSTITUTION]);
+        let hit_point_loss = services.random_below(constitution) / STAT_DIVISOR;
+        game.actors.get_mut(victim).stats.maximum_hit_points = game
+            .actors
+            .get(victim)
+            .stats
+            .maximum_hit_points
+            .wrapping_sub(hit_point_loss);
+        let constitution_limit = if class_in(character_class, &STRENGTH_CLASSES) {
+            COMMON_LIMIT
+        } else {
+            UNCOMMON_LIMIT
+        };
+        if services.random_below(STAT_ROLL) < constitution_limit {
+            services.write_message_line("you feel feeble");
+            lose_stat_pair(game, victim, STAT_CONSTITUTION);
+        }
+        ActorGameServices::draw_level(services, game, victim);
+        ActorGameServices::refresh_creature_panel(services, game, victim);
+    }
+    if game.hero == Some(victim) {
+        ActorGameServices::draw_experience(services, game, victim);
+    }
+    true
+}
+
+/// C: `effacts.c::summon_monster_by_name`.
+// @c-function summon_monster_by_name
+pub fn summon_monster_by_name(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    _summoning_actor: Id<Actor>,
+    effect: Id<EffectRecord>,
+) -> bool {
+    services.write_message_line("summon monster: which one? ");
+    let requested_name = MenuGameServices::read_text_input(services, 80);
+    let mut selected = None;
+    'species: for (kind, species) in game.bestiary.species.iter().enumerate() {
+        for (variant, template) in species.variants.iter().enumerate() {
+            if !text_different(&template.name, &requested_name) {
+                selected = Some((kind, variant));
+                break 'species;
+            }
+        }
+    }
+    if let Some((kind, variant)) = selected {
+        let focus = game
+            .focus_actor
+            .expect("named summoning requires the acting creature");
+        let origin = game.actors.get(focus).position;
+        let strength = game.effects.get(effect).magnitude;
+        populate_actors(
+            &mut state.pool,
+            game,
+            services,
+            ActorPopulationRequest {
+                kind,
+                variant: Some(variant),
+                strength,
+                requested: Some(1),
+                origin,
+            },
+        );
+    } else {
+        services.write_message_line("no such monster");
+    }
+    true
+}
+
+/// C: `effacts.c::drain_aura_bearer`.
+// @c-function drain_aura_bearer
+pub fn drain_aura_bearer(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+    effect: Id<EffectRecord>,
+) -> bool {
+    const HOLY_AURA_SELECTOR: GameWord = 62;
+    const HOLY_AURA_EFFECT: GameWord = 125;
+    const UNHOLY_AURA_EFFECT: GameWord = 164;
+    const DRAIN_DIVISOR: GameInt = 6;
+    const DRAIN_BONUS: GameInt = 1;
+    let aura = if game.effects.get(effect).kind == HOLY_AURA_SELECTOR {
+        HOLY_AURA_EFFECT
+    } else {
+        UNHOLY_AURA_EFFECT
+    };
+    if game
+        .effects
+        .find_by_kind(game.actors.get(actor).effects, aura)
+        .is_none()
+    {
+        return false;
+    }
+    if game.focus_actor == game.hero {
+        let quality = if aura == HOLY_AURA_EFFECT {
+            "holyness"
+        } else {
+            "unholyness"
+        };
+        services.write_message_line(&format!("the monster screams in rage at the {quality}"));
+    }
+    let hit_points = game.actors.get(actor).stats.hit_points;
+    game.actors.get_mut(actor).stats.hit_points =
+        hit_points.wrapping_sub(hit_points / DRAIN_DIVISOR + DRAIN_BONUS);
+    if game.actors.get(actor).stats.hit_points < 0 {
+        services.write_message_line("it is banished!");
+        destroy_actor(&mut state.pool, game, services, actor);
+        return true;
+    }
+    false
+}
+
+/// C: `effacts.c::spawn_timed_context_effect`.
+// @c-function spawn_timed_context_effect
+pub fn spawn_timed_context_effect(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    _item: Id<Item>,
+) -> bool {
+    const TIMED_KIND: usize = 7;
+    const LEVEL_ROLL: GameInt = 10;
+    const LEVEL_BASE: GameInt = 20;
+    let level = services.random_below(LEVEL_ROLL) + LEVEL_BASE;
+    let Some(created) = create_creature(
+        &mut state.pool,
+        game,
+        services,
+        Some(TIMED_KIND),
+        None,
+        None,
+        level,
+    ) else {
+        services.write_message_line("nothing arrives, WHEW!");
+        return true;
+    };
+    let focus = game
+        .focus_actor
+        .expect("timed spawning requires the acting creature");
+    let focus_position = game.actors.get(focus).position;
+    if game.hero.is_some_and(|hero| {
+        CellGameServices::can_see_coordinate(services, game, hero, focus_position)
+    }) {
+        services.write_message_line("you feel the air displace");
+    }
+    let destination = find_open_position(game, services, focus_position)
+        .expect("timed spawn must find an open square");
+    game.actors
+        .get_mut(created)
+        .state_flags
+        .set_exclusive_mode(ActorStateFlags::HUNTING);
+    let created_pace = pace(game, services, created);
+    game.actors.get_mut(created).stored_moves = (game.game_clock as u16).wrapping_add(created_pace);
+    if game.focus_actor != game.hero {
+        let cost = pace(game, services, focus);
+        game.actors.get_mut(focus).stored_moves =
+            game.actors.get(focus).stored_moves.wrapping_add(cost);
+    }
+    place_cell_payload(game, services, Some(destination), created);
+    game.prepend_creature(created);
+    true
+}
+
+/// C: `effacts.c::apply_conditional_damage`.
+// @c-function apply_conditional_damage
+pub fn apply_conditional_damage(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+    effect: Id<EffectRecord>,
+) -> bool {
+    const HIGH_TEMPERAMENT_EFFECT: GameWord = MASTER_VARIANT_MARK | 135;
+    const LOW_TEMPERAMENT_EFFECT: GameWord = MASTER_VARIANT_MARK | 136;
+    const KIND_VULNERABILITY_EFFECT: GameWord = MASTER_VARIANT_MARK | 137;
+    const HIGH_TEMPERAMENT_MINIMUM: u8 = 6;
+    const LOW_TEMPERAMENT_MAXIMUM: u8 = 2;
+    const VULNERABLE_KIND: u8 = 11;
+    const RETREAT_HEALTH_DIVISOR: GameInt = 3;
+    const DAMAGE_BASE: GameInt = 5;
+    let source = game.effects.get(effect).clone();
+    let actor_record = game.actors.get(actor);
+    match source.kind {
+        HIGH_TEMPERAMENT_EFFECT
+            if actor_record.disposition.temperament() < HIGH_TEMPERAMENT_MINIMUM =>
+        {
+            return false;
+        }
+        LOW_TEMPERAMENT_EFFECT
+            if actor_record.disposition.temperament() > LOW_TEMPERAMENT_MAXIMUM =>
+        {
+            return false;
+        }
+        KIND_VULNERABILITY_EFFECT if actor_record.kind_index != VULNERABLE_KIND => {
+            return false;
+        }
+        KIND_VULNERABILITY_EFFECT
+            if actor_record.stats.hit_points
+                < actor_record.stats.maximum_hit_points / RETREAT_HEALTH_DIVISOR =>
+        {
+            services.write_message_line("it quits fighting you");
+            game.actors.get_mut(actor).quarry = None;
+            game.actors
+                .get_mut(actor)
+                .modes
+                .insert(ActorModes::NEVER_NOTICES);
+        }
+        _ => {}
+    }
+    let damage = services.random_below(source.magnitude) + DAMAGE_BASE;
+    game.actors.get_mut(actor).stats.hit_points =
+        game.actors.get(actor).stats.hit_points.wrapping_sub(damage);
+    services.write_message_line(if game.hero == Some(actor) {
+        "it burns like fire!"
+    } else {
+        "it wails at the pain!"
+    });
+    if game.actors.get(actor).stats.hit_points < 0 {
+        destroy_actor(&mut state.pool, game, services, actor);
+    }
+    false
+}
+
+/// C: `effacts.c::clear_blindness_status`.
+// @c-function clear_blindness_status
+pub fn clear_blindness_status(
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    if game
+        .actors
+        .get(actor)
+        .modes
+        .contains(ActorModes::CANNOT_SEE)
+    {
+        services.write_message_line(if game.hero == Some(actor) {
+            "you can see again!"
+        } else {
+            "the monster can see again"
+        });
+        game.actors
+            .get_mut(actor)
+            .modes
+            .remove(ActorModes::CANNOT_SEE);
+        return true;
+    }
+    services.write_message_line(if game.hero == Some(actor) {
+        "you were not blind!"
+    } else {
+        "it was not blind!"
+    });
+    false
+}
+
+/// C: `effacts.c::mix_carried_potions`.
+// @c-function mix_carried_potions
+pub fn mix_carried_potions(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    const TIME_MULTIPLIER: u16 = 3;
+    const LEVEL_DIVISOR: GameInt = 3;
+    const EXPLOSION_FACES: GameInt = 6;
+    const RESULT_ITEM_CLASS: u8 = 1;
+    const RESULT_KIND: usize = 14;
+    const RESULT_LEVEL_BONUS: GameInt = 1;
+    if game.hero != Some(actor) {
+        return false;
+    }
+    if game
+        .actors
+        .get(actor)
+        .modes
+        .contains(ActorModes::ACTION_BLOCKED)
+    {
+        let message = ItemCommandGameServices::action_blocked_message(services).to_owned();
+        services.write_message_line(&message);
+        return false;
+    }
+    let Some(equipment) = game.actors.get(actor).equipment.as_ref() else {
+        services.write_message_line("you must have two potions!");
+        return false;
+    };
+    let (Some(first), Some(second)) = (equipment.right_hand(), equipment.left_hand()) else {
+        services.write_message_line("you must have two potions!");
+        return false;
+    };
+    let Some(first_potency) = game
+        .effects
+        .find_by_tag(game.items.get(first).effects, TAG_ITEM_SHATTER)
+    else {
+        services.write_message_line("you must have two potions!");
+        return false;
+    };
+    let Some(second_potency) = game
+        .effects
+        .find_by_tag(game.items.get(second).effects, TAG_ITEM_SHATTER)
+    else {
+        services.write_message_line("you must have two potions!");
+        return false;
+    };
+    services.write_message_line("you mix the potions together");
+    services.write_message_line("you mutter several arcane incantations...");
+    services.write_message_line("...XOTLY...ZORAMAFUS...DANEEN!");
+    services.play_sound_effect(SoundEffect::RisingComplex);
+    let cost = pace(game, services, actor).wrapping_mul(TIME_MULTIPLIER);
+    game.actors.get_mut(actor).stored_moves =
+        game.actors.get(actor).stored_moves.wrapping_add(cost);
+    let level = GameInt::from(game.actors.get(actor).level);
+    let threshold = level / LEVEL_DIVISOR + level;
+    if threshold <= game.effects.get(first_potency).magnitude
+        || threshold <= game.effects.get(second_potency).magnitude
+    {
+        services.write_message_line("you hear a rumbling sound...");
+        services.play_sound_effect(SoundEffect::CrackleDescending);
+        services.write_message_line("the potions explode!");
+        let damage = services.random_below(EXPLOSION_FACES);
+        game.actors.get_mut(actor).stats.hit_points =
+            game.actors.get(actor).stats.hit_points.wrapping_sub(damage);
+        if game.actors.get(actor).stats.hit_points < 0 {
+            destroy_actor(&mut state.pool, game, services, actor);
+            return false;
+        }
+    } else {
+        let position = game.actors.get(actor).position;
+        let slots = game
+            .actors
+            .get_mut(actor)
+            .equipment
+            .as_mut()
+            .expect("potion mixing requires equipment slots");
+        slots.set_right_hand(None);
+        slots.set_left_hand(None);
+        place_on_map(game, services, Some(position), Some(first));
+        services.remove_item_record(game, first, true);
+        place_on_map(game, services, Some(position), Some(second));
+        services.remove_item_record(game, second, true);
+        let result = manufacture_item(
+            game,
+            services,
+            ItemManufactureRequest {
+                item_class: RESULT_ITEM_CLASS,
+                kind: Some(RESULT_KIND),
+                variant: None,
+                level: level + RESULT_LEVEL_BONUS,
+                enchantment: None,
+                property_group: None,
+            },
+        );
+        game.actors
+            .get_mut(actor)
+            .equipment
+            .as_mut()
+            .expect("potion mixing requires equipment slots")
+            .set_right_hand(result);
+    }
+    true
+}
+
+/// C: `effacts.c::activate_special_object`.
+// @c-function activate_special_object
+pub fn activate_special_object(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    const MINIMUM_LEVEL: GameInt = 5;
+    const SELECTION_ROLL: GameInt = 10;
+    const ATTACHMENT_VARIANT: GameWord = 50;
+    const FIXED_EFFECT: GameWord = MASTER_VARIANT_MARK | 156;
+    const RANDOM_EFFECT_FIRST: GameWord = MASTER_VARIANT_MARK | 104;
+    const RANDOM_EFFECT_COUNT: GameInt = 13;
+    const FINAL_EFFECT: GameWord = MASTER_VARIANT_MARK | 65;
+    let position = game.actors.get(actor).position;
+    let mut cursor = game.map.cell(position).floor_items;
+    let mut special = None;
+    while let Some(item) = cursor {
+        let record = game.items.get(item);
+        if game.item_catalog.kind(record.item_class, record.kind).role
+            == ItemKindRole::SpecialActivator
+        {
+            special = Some(item);
+            break;
+        }
+        cursor = record.next;
+    }
+    let Some(object) = special else {
+        return false;
+    };
+    if game.items.get(object).level < MINIMUM_LEVEL {
+        services.write_message_line("Woweee!");
+        return false;
+    }
+    let object_level = game.items.get(object).level;
+    let generated = allocate_pool_record(&mut state.pool, game);
+    *game.effects.get_mut(generated) = EffectRecord {
+        magnitude: object_level,
+        ..EffectRecord::default()
+    };
+    match services.random_below(SELECTION_ROLL) {
+        1 => services.create_actor_attachment(game, actor, ATTACHMENT_VARIANT),
+        2 => {
+            let poison = game.effects.get(generated).clone();
+            crate::worldsys::WorldGameServices::apply_poison(services, game, actor, poison);
+        }
+        3 => services.cure_poison(game, actor, generated),
+        selection @ 4..=7 => {
+            game.effects.get_mut(generated).kind = match selection {
+                4 => FIXED_EFFECT,
+                5 | 6 => RANDOM_EFFECT_FIRST + services.random_below(RANDOM_EFFECT_COUNT) as u16,
+                _ => FINAL_EFFECT,
+            };
+            game.map.cell_mut(position).screen.display_dirty = true;
+            services.execute_cell_position_callbacks(game, position, generated);
+        }
+        _ => {
+            services.write_message_line("Hmmmmm...");
+            let name = format_item_display_name(game, services, object);
+            services.write_message_line(&format!("the{name} disappears!"));
+            services.remove_item_record(game, object, true);
+        }
+    }
+    free_record_chain(&mut state.pool, &mut game.effects, Some(generated));
+    false
+}
+
+/// C: `effacts.c::teleport_group_action`.
+// @c-function teleport_group_action
+pub fn teleport_group_action(
+    state: &mut EffectActionState,
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    const SCROLL_MODE: GameInt = 4;
+    let hero = game.hero.expect("group teleport requires the hero");
+    let mut destination = Position::default();
+    if game
+        .effects
+        .find_by_kind(game.actors.get(hero).effects, EFFECT_GROUP_TELEPORT)
+        .is_some()
+    {
+        services.write_message_line("teleport group to where?");
+        destination = ActorGameServices::pick_map_target(services, game, hero)
+            .unwrap_or(game.actors.get(hero).position);
+        if !cell_accepts_object(
+            game,
+            GameInt::from(destination.row),
+            GameInt::from(destination.column),
+        ) {
+            destination = Position::default();
+            services.write_message_line("sorry...");
+        }
+    }
+    services.play_sound_effect(SoundEffect::PairsDescending);
+    collect_party(&mut state.parley, game, hero);
+    let old_position = game.actors.get(hero).position;
+    detach_party_for_transit(&mut state.parley, game, services);
+    let glyph = CellGameServices::map_cell_glyph(services, game, old_position);
+    game.map.cell_mut(old_position).screen.glyph = glyph.character;
+    game.map.cell_mut(old_position).screen.display_dirty = true;
+    if CellGameServices::position_is_in_view(services, game, old_position) {
+        CellGameServices::draw_map_cell(services, game, old_position, glyph);
+    }
+    replant_party(
+        &mut state.parley,
+        game,
+        services,
+        GameInt::from(destination.row),
+        GameInt::from(destination.column),
+    );
+    if !CellGameServices::position_is_in_view(services, game, game.actors.get(hero).position) {
+        services.adjust_scrolling_view(game, hero, SCROLL_MODE);
+    }
+    MenuGameServices::refresh_actor_view_edges(services, game, hero);
+    let cost = pace(game, services, actor);
+    game.actors.get_mut(actor).stored_moves =
+        game.actors.get(actor).stored_moves.wrapping_add(cost);
+    true
+}
+
+fn charge_yell_action(
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+) {
+    const MOVE_DIVISOR: u16 = 6;
+    const MOVE_BONUS: u16 = 1;
+    let cost = pace(game, services, actor) / MOVE_DIVISOR + MOVE_BONUS;
+    game.actors.get_mut(actor).stored_moves =
+        game.actors.get(actor).stored_moves.wrapping_add(cost);
+}
+
+fn retask_follower_order(
+    game: &mut GameState,
+    actor: Id<Actor>,
+    handler: GameInt,
+    magnitude: GameInt,
+) {
+    if let Some(order) = game
+        .effects
+        .find_by_kind(game.actors.get(actor).effects, EFFECT_TAMED_ORDER)
+    {
+        let record = game.effects.get_mut(order);
+        record.handler = handler;
+        record.magnitude = magnitude;
+    }
+}
+
+fn targeted_actor(
+    game: &GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+) -> Option<(Position, Option<Id<Actor>>)> {
+    ActorGameServices::pick_map_target(services, game, actor)
+        .map(|position| (position, game.map.cell(position).actor))
+}
+
+/// C: `effacts.c::yell_at_tamed_monster`.
+// @c-function yell_at_tamed_monster
+pub fn yell_at_tamed_monster(
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    const ATTACK_OR_FOLLOW_HANDLER: GameInt = 148;
+    const MOVE_TO_POSITION_HANDLER: GameInt = 149;
+    const DEFAULT_STANDOFF: GameInt = 2;
+    const ADJACENT_DISTANCE: i16 = 1;
+    const STANDOFF_MINIMUM: GameInt = 2;
+    const STANDOFF_MAXIMUM: GameInt = 10;
+    const TARGET_COLUMN_SHIFT: u32 = 8;
+    const MONSTER_EATS_CATEGORY: GameWord = 16_384;
+
+    if game
+        .effects
+        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .is_some()
+    {
+        services.write_message_line("you are too confused!");
+        return false;
+    }
+    services.write_message_line("yell at who?");
+    let Some((_, Some(tamed_monster))) = targeted_actor(game, services, actor) else {
+        services.write_message_line("no monster here");
+        return false;
+    };
+    let monster_position = game.actors.get(tamed_monster).position;
+    let actor_position = game.actors.get(actor).position;
+    let silenced = [monster_position, actor_position]
+        .into_iter()
+        .any(|position| {
+            game.effects
+                .find_by_kind(game.map.cell(position).effects, EFFECT_SILENCING_FIELD)
+                .is_some()
+        });
+    if silenced {
+        services.write_message_line("he can't hear you above the silence!");
+        return false;
+    }
+    if let Some(hero) = game.hero {
+        services.create_actor_position_record(game, hero);
+    }
+    if game.actors.get(tamed_monster).leader != Some(actor) && game.hero != Some(tamed_monster) {
+        services.write_message_line("monster not tamed to you!");
+        if !game
+            .actors
+            .get(tamed_monster)
+            .state_flags
+            .contains(ActorStateFlags::ASLEEP)
+        {
+            return false;
+        }
+        services.write_message_line("he wakes up!");
+        game.actors
+            .get_mut(tamed_monster)
+            .state_flags
+            .set_exclusive_mode(ActorStateFlags::HUNTING);
+        return false;
+    }
+    if game
+        .actors
+        .get(tamed_monster)
+        .state_flags
+        .contains(ActorStateFlags::ASLEEP)
+        && game.hero != Some(tamed_monster)
+    {
+        services.write_message_line("he wakes up");
+        game.actors
+            .get_mut(tamed_monster)
+            .state_flags
+            .set_exclusive_mode(ActorStateFlags::HUNTING);
+    }
+    if game
+        .effects
+        .find_by_kind(game.actors.get(tamed_monster).effects, EFFECT_CONFUSION)
+        .is_some()
+    {
+        services.write_message_line("he's too confused");
+        return false;
+    }
+
+    if game.hero == Some(tamed_monster) {
+        services.write_message_line("target all tamed to who?");
+        let target = targeted_actor(game, services, actor).and_then(|(_, target)| target);
+        let target = target.filter(|target| Some(*target) != game.hero);
+        let mut confirmed_clear = false;
+        if target.is_none() {
+            services.write_message_line("clear all tamed monsters' targets? (y/n)");
+            confirmed_clear = services.read_key_code() == u16::from(b'y');
+            if !confirmed_clear {
+                return false;
+            }
+        }
+        for follower in game.creature_ids() {
+            if game.actors.get(follower).leader == game.hero && Some(follower) != target {
+                game.actors.get_mut(follower).quarry = target;
+                retask_follower_order(game, follower, ATTACK_OR_FOLLOW_HANDLER, DEFAULT_STANDOFF);
+            }
+        }
+        if !confirmed_clear {
+            services.write_message_line("they all move to attack");
+        }
+        charge_yell_action(game, services, actor);
+        return true;
+    }
+
+    services.write_message_line("select target");
+    let selected = targeted_actor(game, services, actor);
+    let (target_position, target_actor) =
+        selected.unwrap_or((game.actors.get(tamed_monster).position, None));
+
+    if game.actors.get(tamed_monster).leader == target_actor {
+        let actor_position = game.actors.get(actor).position;
+        let follower_position = game.actors.get(tamed_monster).position;
+        if (i16::from(actor_position.row) - i16::from(follower_position.row)).abs()
+            > ADJACENT_DISTANCE
+            || (i16::from(actor_position.column) - i16::from(follower_position.column)).abs()
+                > ADJACENT_DISTANCE
+        {
+            services.write_message_line("slave too far for exchange of goods");
+            return false;
+        }
+
+        let mut next_choice = None;
+        loop {
+            if next_choice.is_none() {
+                services.write_message_line("Exchange goods with slave");
+                services.write_message_line("(g)ive, (t)ake <esc>");
+            }
+            let key = next_choice
+                .take()
+                .unwrap_or_else(|| services.read_key_code());
+            let (source, destination) = match key as u8 {
+                b'g' => (actor, tamed_monster),
+                b't' => (tamed_monster, actor),
+                _ => {
+                    services.write_message_line("exchange nothing");
+                    retask_follower_order(
+                        game,
+                        tamed_monster,
+                        ATTACK_OR_FOLLOW_HANDLER,
+                        DEFAULT_STANDOFF,
+                    );
+                    redraw_current_game_screen(game, services);
+                    return false;
+                }
+            };
+            let transferred = services.exchange_object(game, source, destination);
+            if let Some(item) = transferred {
+                if destination == tamed_monster {
+                    let record = game.items.get(item);
+                    let descriptor = &game.item_catalog.class_tables
+                        [usize::from(record.item_class)][usize::from(record.kind)]
+                    .variants[usize::from(record.variant)];
+                    if descriptor.categories & MONSTER_EATS_CATEGORY != 0 {
+                        unlink_actor_node(game, services, destination, item);
+                        let position = game.actors.get(tamed_monster).position;
+                        game.items.get_mut(item).row = position.row;
+                        game.items.get_mut(item).column = position.column;
+                        ItemCommandGameServices::run_item_tag_until_handled(
+                            services,
+                            game,
+                            item,
+                            TAG_ITEM_USE,
+                        );
+                        let name = format_item_display_name(game, services, item);
+                        services.write_message_line(&format!("it eats the{name}"));
+                        place_on_map(game, services, Some(position), Some(item));
+                        CommandGameServices::remove_item_record(services, game, item, true);
+                    }
+                }
+            } else {
+                services.write_message_line("Quit (y/n/<esc>)?");
+                if services.read_key_code() != u16::from(b'n') {
+                    redraw_current_game_screen(game, services);
+                    retask_follower_order(
+                        game,
+                        tamed_monster,
+                        ATTACK_OR_FOLLOW_HANDLER,
+                        DEFAULT_STANDOFF,
+                    );
+                    game.actors.get_mut(actor).stored_moves =
+                        game.actors.get(actor).stored_moves.wrapping_add(1);
+                    return true;
+                }
+            }
+            charge_yell_action(game, services, actor);
+            services.write_message_line("More (y/n/<esc>)?");
+            let key = services.read_key_code();
+            if key == KEY_ESCAPE {
+                redraw_current_game_screen(game, services);
+                retask_follower_order(
+                    game,
+                    tamed_monster,
+                    ATTACK_OR_FOLLOW_HANDLER,
+                    DEFAULT_STANDOFF,
+                );
+                game.actors.get_mut(actor).stored_moves =
+                    game.actors.get(actor).stored_moves.wrapping_add(1);
+                return true;
+            }
+            if key != u16::from(b'n') {
+                next_choice = Some(key);
+            }
+        }
+    }
+
+    let Some(standing_order) = game
+        .effects
+        .find_by_kind(game.actors.get(tamed_monster).effects, EFFECT_TAMED_ORDER)
+    else {
+        return false;
+    };
+    if target_actor == Some(tamed_monster) {
+        services.write_message_line("(c)ast (g)et (w)ear (t)akeoff (CR to untarget) <esc> ");
+        let key = services.read_key_code();
+        services.echo_command_key(key as u8);
+        match key as u8 {
+            b'c' => {
+                services.cast_spell_for(game, tamed_monster);
+            }
+            command @ (b'g' | b'w' | b't') => loop {
+                match command {
+                    b'g' => services.get_item_from_pack(game, tamed_monster),
+                    b'w' => services.wear_item_for(game, tamed_monster),
+                    _ => services.take_off_item_for(game, tamed_monster),
+                }
+                charge_yell_action(game, services, actor);
+                services.write_message_line("more? ");
+                let more = services.read_key_code();
+                services.echo_command_key(more as u8);
+                if more != u16::from(b'y') {
+                    return true;
+                }
+            },
+            _ if key == KEY_ESCAPE => {
+                game.actors.get_mut(actor).stored_moves =
+                    game.actors.get(actor).stored_moves.wrapping_add(1);
+                services.write_message_line("aborted");
+                return false;
+            }
+            _ => {
+                services.write_message_line("monster is untargeted");
+                game.actors.get_mut(tamed_monster).quarry = None;
+                charge_yell_action(game, services, actor);
+                services.write_message_line("monster moves to follow");
+                game.effects.get_mut(standing_order).handler = ATTACK_OR_FOLLOW_HANDLER;
+                services.write_message_line("enter standoff distance  < 10 steps ");
+                let distance = MenuGameServices::read_text_input(services, 80)
+                    .trim()
+                    .parse::<GameInt>()
+                    .unwrap_or_default()
+                    .clamp(STANDOFF_MINIMUM, STANDOFF_MAXIMUM);
+                game.effects.get_mut(standing_order).magnitude = distance;
+                return true;
+            }
+        }
+    } else if let Some(target) = target_actor {
+        services.write_message_line("it moves to attack");
+        let order = game.effects.get_mut(standing_order);
+        order.handler = ATTACK_OR_FOLLOW_HANDLER;
+        order.magnitude = DEFAULT_STANDOFF;
+        let follower_position = game.actors.get(tamed_monster).position;
+        if !CellGameServices::actor_is_visible_from(services, game, follower_position, target) {
+            services.write_message_line("it can't seem to see the enemy!");
+        }
+        game.actors.get_mut(tamed_monster).quarry = Some(target);
+    } else {
+        services.write_message_line("it moves to the location");
+        let packed = (GameWord::from(target_position.column) << TARGET_COLUMN_SHIFT)
+            | GameWord::from(target_position.row);
+        let order = game.effects.get_mut(standing_order);
+        order.handler = MOVE_TO_POSITION_HANDLER;
+        order.magnitude = packed as GameInt;
+    }
+    charge_yell_action(game, services, actor);
+    true
+}

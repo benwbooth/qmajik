@@ -2070,6 +2070,8 @@ mod tests {
             spell_level: 1,
             strength: 12,
             handler: 34,
+            required_actor_kind: None,
+            required_actor_variant: None,
         }];
         game.type_catalog.divine_spells = vec![0];
         let mut random_values = vec![1; 9];
