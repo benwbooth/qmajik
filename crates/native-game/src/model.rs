@@ -783,6 +783,18 @@ pub struct ActionDefinition {
     pub spell_level: u8,
     pub strength: GameWord,
     pub handler: GameInt,
+    /// Travelling/area glyph and semantic handler selectors from the master
+    /// action definition. The selectors are dispatched by `typeall`, never
+    /// cast back into host function pointers.
+    pub glyph: u8,
+    pub on_creature_handler: GameInt,
+    pub on_lying_handler: GameInt,
+    pub always_handler: GameInt,
+    /// The original table stores the radius/amount divisor in one byte.
+    pub amount_divisor: u8,
+    /// Signed 16-bit effect identifier from the original `int` field.
+    pub effect_kind: GameInt,
+    pub flags: GameWord,
     /// Optional actor-kind and actor-variant gate used by definition-driven
     /// effects such as taming.
     pub required_actor_kind: Option<u8>,
@@ -794,6 +806,8 @@ pub struct TypeCatalog {
     pub actions: Vec<ActionDefinition>,
     pub divine_spells: Vec<usize>,
     pub arcane_spells: Vec<usize>,
+    /// Scratch origin used while a positioned chained action is expanded.
+    pub positioned_effect_origin: Position,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -819,6 +833,8 @@ impl TerrainKind {
 pub struct ScreenCell {
     pub glyph: u8,
     pub display_dirty: bool,
+    /// Scratch mark used by bounded and spreading effect line passes.
+    pub effect_marked: bool,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

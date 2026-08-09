@@ -2070,6 +2070,13 @@ mod tests {
             spell_level: 1,
             strength: 12,
             handler: 34,
+            glyph: 0,
+            on_creature_handler: 0,
+            on_lying_handler: 0,
+            always_handler: 0,
+            amount_divisor: 0,
+            effect_kind: 0,
+            flags: 0,
             required_actor_kind: None,
             required_actor_variant: None,
         }];
