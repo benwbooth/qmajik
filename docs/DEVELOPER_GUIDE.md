@@ -137,21 +137,29 @@ tables are all borrowed static definitions. `ItemCatalog::name_slots` remains
 are explicit runtime scratch/override values. The fixture definitions are not
 duplicated merely to hold the current rubble glyph.
 
-The generated module begins with a schema guide. Action IDs, handler selectors,
-effect kinds, tags, item categories, and descriptor behaviors use named typed
-values. Property recipes and actor grants are embedded directly rather than
-selected by opaque table numbers or masks. Class thresholds, species,
-temperament descriptions, and equipment routes are key/value definitions, so
-their meaning does not depend on declaration order. Glyphs and true numeric
-magnitudes retain inline interpretations. `tools/generate_native_catalogs.py`
-is the source of those explanations, so regeneration cannot silently discard
-them.
+The generated module begins with a schema guide. `ActionId`, `EffectKindId`,
+`EffectTagId`, `ItemEnchantment`, `ItemProperty`, and `DefinitionHandler` are
+enums because each names one member of a closed recovered set. Property recipes
+and actor grants are embedded directly rather than selected by opaque table
+numbers or masks. Class thresholds, species, temperament descriptions, and
+equipment routes are key/value definitions, so their meaning does not depend on
+declaration order. Glyphs and true numeric magnitudes retain inline
+interpretations. `tools/generate_native_catalogs.py` is the source of those
+explanations, so regeneration cannot silently discard them.
 
 Catalog effect identities use `CatalogEffect::Kind(key)` for a direct record
 kind and `CatalogEffect::Action(key)` for an action-definition reference. The
 source catalog therefore never exposes the DOS convention that packed an action ID
 into the low fifteen bits of a kind word with the high bit set. Packing occurs
 only when immutable catalog data is materialized as a live `EffectRecord`.
+
+The live record's `tag` word has two meanings. Most effects store a trigger,
+stacking, or lookup family, represented by
+`CatalogRecordTag::Family(EffectTagId::...)`. Item adjective and suffix records
+instead store an action key so item naming can fetch that action's text; those
+rows use `CatalogRecordTag::ActionName(ActionId::...)`. Zero is the explicit
+`CatalogRecordTag::None`. This distinction removes the misleading collection of
+numeric "unresolved tag" aliases that previously represented item-name keys.
 
 ## Constants, enums, flags, and numeric types
 
@@ -162,6 +170,8 @@ The source follows these rules:
 - A combinable bit field stays a small newtype with named bit constants, such
   as `ActorStateFlags` and `ActorModes`. A C-style enum would falsely suggest
   that only one bit can be present.
+- Immutable slices and compound lookup tables stay `const` or `static`; an enum
+  can name a table identity but cannot replace the table's stored rows.
 - A numeric value with a domain meaning uses a semantic alias such as
   `HitPoints`, `Experience`, `EffectKind`, `EffectTag`, `StoredMoves`, or
   `ItemQuantity`. These aliases document interchange boundaries while retaining

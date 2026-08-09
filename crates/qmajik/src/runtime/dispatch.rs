@@ -27,7 +27,7 @@ const NO_DIRECTION_KEY: KeyCode = 0;
 /// indices and therefore must remain stable.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(i16)]
-enum DefinitionHandler {
+pub(crate) enum DefinitionHandler {
     // Core spell, collision, status, and field handlers.
     NoOperation = 0,
     ApplyBlessing = 1,
@@ -214,7 +214,7 @@ enum DefinitionHandler {
 
 impl DefinitionHandler {
     /// Convert the typed selector back to the catalog-compatible 16-bit ID.
-    const fn id(self) -> GameInt {
+    pub(crate) const fn id(self) -> GameInt {
         self as GameInt
     }
 }

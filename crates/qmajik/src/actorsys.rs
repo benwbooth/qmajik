@@ -11,8 +11,8 @@ use crate::cellrm::{
 };
 use crate::model::{
     ActionDefinitionId, Actor, ActorGrant, ActorModes, ActorStateFlags, ActorTemperament,
-    ActorTemplate, CatalogEffect, CharacterClass, EffectKind, EffectRecord, GameInt, GameState,
-    GameWord, Id, Item, Position,
+    ActorTemplate, CatalogEffect, CatalogRecordTag, CharacterClass, EffectKind, EffectRecord,
+    GameInt, GameState, GameWord, Id, Item, Position,
 };
 use crate::platform::{KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
 use crate::poolmem::{
@@ -465,7 +465,7 @@ pub fn add_described_entry(
     *game.effects.get_mut(entry) = EffectRecord {
         kind: descriptor.effect.record_kind(),
         magnitude,
-        tag: descriptor.tag,
+        tag: descriptor.tag.record_tag(),
         handler: if descriptor.handler != 0 {
             descriptor.handler
         } else {
@@ -493,7 +493,7 @@ pub fn add_default_entry(pool: &mut PoolState, game: &mut GameState, owner: Id<A
     let grant = ActorGrant {
         effect: CatalogEffect::Action(DEFAULT_ACTION_ID),
         handler: action.handler,
-        tag: DEFAULT_ACTION_TAG,
+        tag: CatalogRecordTag::Family(DEFAULT_ACTION_TAG),
     };
     add_described_entry(pool, game, owner, grant, level);
     set_actor_state(game, owner, ActorStateFlags::HUNTING);

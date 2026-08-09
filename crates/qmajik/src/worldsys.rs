@@ -390,7 +390,7 @@ fn append_property_chain(
             } else {
                 template.magnitude
             },
-            tag: template.into_tag,
+            tag: template.into_tag.record_tag(),
             handler: template.into_handler,
             ..EffectRecord::default()
         });
@@ -1940,7 +1940,7 @@ mod tests {
         let suffix_recipe = test_catalog_slice(vec![GenerationTemplate {
             effect: CatalogEffect::Kind(EFFECT_SUFFIX),
             magnitude: 6,
-            into_tag: 0,
+            into_tag: crate::model::CatalogRecordTag::None,
             ..GenerationTemplate::default()
         }]);
         game.item_catalog.classes = test_item_classes(vec![vec![ItemKind {

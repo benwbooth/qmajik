@@ -4,7 +4,7 @@
 //! owns the former translation-unit globals and routes every recovered
 //! cross-unit call to its semantic Rust implementation.
 
-mod dispatch;
+pub(crate) mod dispatch;
 
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};

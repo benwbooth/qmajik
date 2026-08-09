@@ -87,6 +87,37 @@ CHARACTER_CLASS_NAMES = {
     21: "samurai",
 }
 
+# Meanings established by the handler that consumes the record even though no
+# translated gameplay module compares the raw kind directly.
+RECOVERED_EFFECT_NAMES = {
+    166: "EFFECT_RUMOR_SOURCE",
+    167: "EFFECT_TIME_TELLING_ITEM",
+    1_113: "EFFECT_ACTOR_REGENERATION_TICK",
+    1_117: "EFFECT_CLOSED_DOOR_COLLISION",
+}
+
+# These two high tags distinguish how an action-definition reference entered a
+# live effect chain. Unlike event tags such as ON_WEAR, they group generated
+# item properties and innate actor actions for equality/stacking checks.
+RECOVERED_TAG_NAMES = {
+    1: "TAG_RESERVED_INNATE_EFFECT_FAMILY",
+    1_010: "TAG_ITEM_PROPERTY_ACTION",
+    1_011: "TAG_INNATE_ACTOR_ACTION",
+}
+
+RECOVERED_TAG_EXPLANATIONS = {
+    1: (
+        "reserved family word (1), present only on innate actor grants of "
+        "effect kinds 125 and 164; no translated rule compares it"
+    ),
+    1_010: "generated item-property action family (1010)",
+    1_011: "innate actor-action family (1011)",
+}
+
+# These kinds overload the live `tag` word with an action-definition key whose
+# text becomes an item's adjective or "of ..." suffix.
+ACTION_NAME_TAG_EFFECTS = {28, 45}
+
 
 def decoded(encoded: str) -> str:
     return bytes.fromhex(encoded).decode("latin-1") if encoded else ""
@@ -172,6 +203,27 @@ def screaming_snake(value: str) -> str:
     value = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value)
     value = re.sub(r"[^A-Za-z0-9]+", "_", value).strip("_").upper()
     return value or "UNNAMED"
+
+
+def rust_variant_name(symbol: str, prefix: str) -> str:
+    """Convert one generated SCREAMING_SNAKE identity to a Rust enum variant."""
+    stem = symbol.removeprefix(prefix)
+    variant = "".join(part.title() for part in stem.lower().split("_") if part)
+    if not variant:
+        variant = "Unnamed"
+    if variant[0].isdigit():
+        variant = "Value" + variant
+    # Rust reserves these spellings even in type/variant position.
+    if variant.lower() in {
+        "as", "break", "const", "continue", "crate", "else", "enum", "extern",
+        "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod",
+        "move", "mut", "pub", "ref", "return", "self", "static", "struct", "super",
+        "trait", "true", "type", "unsafe", "use", "where", "while", "async", "await",
+        "dyn", "abstract", "become", "box", "do", "final", "macro", "override", "priv",
+        "typeof", "unsized", "virtual", "yield", "try",
+    }:
+        variant += "Value"
+    return variant
 
 
 def unique_symbol_names(values: list[int], candidate: Callable[[int], str]) -> dict[int, str]:
@@ -267,7 +319,9 @@ class CatalogSymbols:
             packed = int(row[2]) & 0xFFFF
             if not packed & 32_768:
                 effect_values.append(packed)
-            tag_values.append(int(row[4]) & 0xFFFF)
+            tag = int(row[4]) & 0xFFFF
+            if tag != 0 and (packed & 32_768 or packed not in ACTION_NAME_TAG_EFFECTS):
+                tag_values.append(tag)
             handler_values.append(int(row[3]))
         for row in records["A"]:
             packed = int(row[14]) & 0xFFFF
@@ -281,7 +335,9 @@ class CatalogSymbols:
             if not packed & 32_768:
                 effect_values.append(packed)
             handler_values.append(int(row[4]))
-            tag_values.append(int(row[5]) & 0xFFFF)
+            tag = int(row[5]) & 0xFFFF
+            if tag != 0:
+                tag_values.append(tag)
         for row in records["BE"]:
             packed = int(row[2]) & 0xFFFF
             if not packed & 32_768:
@@ -298,20 +354,56 @@ class CatalogSymbols:
             known = SEMANTIC_VALUE_NAMES["EFFECT"].get(value)
             if known:
                 return min(known, key=lambda name: (len(name), name))
+            if value in RECOVERED_EFFECT_NAMES:
+                return RECOVERED_EFFECT_NAMES[value]
             if action_effect_names.get(value):
                 return "EFFECT_" + screaming_snake(action_effect_names[value][0])
             return f"EFFECT_UNRESOLVED_{value}"
+
+        self.effect_names = unique_symbol_names(effect_values, effect_candidate)
+
+        tag_contexts: dict[int, set[str]] = defaultdict(set)
+        for row in used_property_rows:
+            packed = int(row[2]) & 0xFFFF
+            tag = int(row[4]) & 0xFFFF
+            if tag == 0 or (not packed & 32_768 and packed in ACTION_NAME_TAG_EFFECTS):
+                continue
+            identity = (
+                self.action_names[packed & 32_767]
+                if packed & 32_768
+                else self.effect_names[packed]
+            )
+            tag_contexts[tag].add(identity)
+        for row in used_grant_rows:
+            packed = int(row[3]) & 0xFFFF
+            tag = int(row[5]) & 0xFFFF
+            if tag == 0:
+                continue
+            identity = (
+                self.action_names[packed & 32_767]
+                if packed & 32_768
+                else self.effect_names[packed]
+            )
+            tag_contexts[tag].add(identity)
 
         def tag_candidate(value: int) -> str:
             known = SEMANTIC_VALUE_NAMES["TAG"].get(value)
             if known:
                 return min(known, key=lambda name: (len(name), name))
-            return f"TAG_UNRESOLVED_{value}"
+            if value in RECOVERED_TAG_NAMES:
+                return RECOVERED_TAG_NAMES[value]
+            contexts = sorted(tag_contexts[value], key=lambda name: (len(name), name))
+            if contexts:
+                stem = contexts[0].removeprefix("ACTION_").removeprefix("EFFECT_")
+                return f"TAG_{stem}_FAMILY"
+            return f"TAG_RECOVERED_FAMILY_{value}"
 
-        self.effect_names = unique_symbol_names(effect_values, effect_candidate)
         self.tag_names = unique_symbol_names(tag_values, tag_candidate)
+        self.tag_contexts = {
+            value: sorted(contexts) for value, contexts in tag_contexts.items()
+        }
         self.handler_names = {
-            value: "HANDLER_" + screaming_snake(HANDLER_NAMES.get(value, f"unresolved_{value}"))
+            value: HANDLER_NAMES.get(value, f"Unresolved{value}")
             for value in sorted(set(handler_values))
         }
 
@@ -319,59 +411,151 @@ class CatalogSymbols:
         """Render a packed effect identity without exposing its high bit."""
         value &= 0xFFFF
         if value & 32_768:
-            return f"CatalogEffect::Action({self.action_names[value & 32_767]})"
-        return f"CatalogEffect::Kind({self.effect_names[value]})"
+            name = rust_variant_name(self.action_names[value & 32_767], "ACTION_")
+            return f"CatalogEffect::Action(ActionId::{name}.id())"
+        name = rust_variant_name(self.effect_names[value], "EFFECT_")
+        return f"CatalogEffect::Kind(EffectKindId::{name}.id())"
 
     def action(self, value: int) -> str:
-        return self.action_names[value]
+        name = rust_variant_name(self.action_names[value], "ACTION_")
+        return f"ActionId::{name}.id()"
 
     def tag(self, value: int) -> str:
-        return self.tag_names[value & 0xFFFF]
+        """Render an ordinary family tag used by an immutable catalog row."""
+        if value == 0:
+            return "CatalogRecordTag::None"
+        name = rust_variant_name(self.tag_names[value & 0xFFFF], "TAG_")
+        return f"CatalogRecordTag::Family(EffectTagId::{name}.id())"
+
+    def property_tag(self, packed_effect: int, value: int) -> str:
+        """Render the tag word, including its item-name-reference overload."""
+        packed_effect &= 0xFFFF
+        if not packed_effect & 32_768 and packed_effect in ACTION_NAME_TAG_EFFECTS:
+            name = rust_variant_name(self.action_names[value], "ACTION_")
+            return f"CatalogRecordTag::ActionName(ActionId::{name}.id())"
+        return self.tag(value)
 
     def handler(self, value: int) -> str:
-        return self.handler_names[value]
+        return f"DefinitionHandler::{self.handler_names[value]}.id()"
 
     def applicability(self, action_id: int) -> str:
-        return self.applicability_names[action_id]
+        name = rust_variant_name(self.action_names[action_id], "ACTION_")
+        return f"ActionId::{name}.clear_mask()"
 
     def module_source(self) -> str:
         """Emit the single documented numeric mapping boundary."""
         lines = [
-            "//! Stable named identities used by the generated native catalogs.",
+            "//! Stable enum identities used by the generated native catalogs.",
             "//!",
             "//! Numeric values appear only at this protocol boundary. Most names are",
             "//! confirmed by translated gameplay code or player-facing action text.",
-            "//! `UNRESOLVED` names deliberately preserve unknown recovered identities",
-            "//! without inventing behavior; each remains distinct and searchable.",
+            "//! A variant remains explicitly `Unresolved` only where neither translated",
+            "//! gameplay nor the consuming handler proves a narrower meaning.",
             "",
-            "use crate::model::{ActionDefinitionId, EffectHandler, EffectKind, EffectTag, GameWord};",
+            "use crate::model::{ActionDefinitionId, EffectKind, EffectTag, GameWord};",
             "",
-            "// Direct effect-record kinds.",
+            "/// Direct effect-record identities present in immutable catalog data.",
+            "#[derive(Clone, Copy, Debug, Eq, PartialEq)]",
+            "#[repr(u16)]",
+            "pub(crate) enum EffectKindId {",
         ]
         for value, name in self.effect_names.items():
-            lines.append(f"pub(crate) const {name}: EffectKind = {value};")
-        lines.extend(["", "// Action definitions addressed by spells and packed effects."])
-        for value in sorted(self.used_action_values):
-            lines.append(
-                f"pub(crate) const {self.action_names[value]}: ActionDefinitionId = {value};"
-            )
+            variant = rust_variant_name(name, "EFFECT_")
+            if value in RECOVERED_EFFECT_NAMES:
+                explanation = (
+                    f"{name.removeprefix('EFFECT_').replace('_', ' ').lower()} "
+                    f"record kind ({value}), identified by its consuming handler"
+                )
+            elif name.startswith("EFFECT_UNRESOLVED_"):
+                explanation = semantic_value_explanation("EFFECT", value)
+            elif value not in SEMANTIC_VALUE_NAMES["EFFECT"]:
+                explanation = (
+                    f"{name.removeprefix('EFFECT_').replace('_', ' ').lower()} "
+                    f"record kind ({value}), named by the action definition that creates it"
+                )
+            else:
+                explanation = semantic_value_explanation("EFFECT", value)
+            lines.append(f"    /// {explanation}.")
+            lines.append(f"    {variant} = {value},")
         lines.extend([
+            "}",
             "",
-            "// Handler-specific words carried in the action applicability union.",
-            "// Their low byte is consumed as an actor-state clear mask by some",
-            "// handlers; other handlers copy the complete word into an effect.",
+            "impl EffectKindId {",
+            "    /// Return the exact word stored in a live effect record.",
+            "    pub(crate) const fn id(self) -> EffectKind {",
+            "        self as EffectKind",
+            "    }",
+            "}",
+            "",
+            "/// Stable keys of definitions in the master action catalog.",
+            "#[derive(Clone, Copy, Debug, Eq, PartialEq)]",
+            "#[repr(u16)]",
+            "pub(crate) enum ActionId {",
         ])
-        for action_id, name in self.applicability_names.items():
-            lines.append(
-                f"pub(crate) const {name}: GameWord = {self.applicability_values[action_id]};"
-            )
-        lines.extend(["", "// Effect stacking, trigger, and query families."])
+        for value in sorted(self.used_action_values):
+            name = self.action_names[value]
+            variant = rust_variant_name(name, "ACTION_")
+            lines.append(f"    /// {name.removeprefix('ACTION_').replace('_', ' ').title()} (definition {value}).")
+            lines.append(f"    {variant} = {value},")
+        lines.extend([
+            "}",
+            "",
+            "impl ActionId {",
+            "    /// Return the exact key stored in a live action reference.",
+            "    pub(crate) const fn id(self) -> ActionDefinitionId {",
+            "        self as ActionDefinitionId",
+            "    }",
+            "",
+            "    /// Return the handler-specific word carried by this action's",
+            "    /// applicability union, or zero when it carries no such word.",
+            "    pub(crate) const fn clear_mask(self) -> GameWord {",
+            "        match self {",
+        ])
+        for action_id, value in self.applicability_values.items():
+            name = rust_variant_name(self.action_names[action_id], "ACTION_")
+            lines.append(f"            Self::{name} => {value},")
+        lines.extend([
+            "            _ => 0,",
+            "        }",
+            "    }",
+            "}",
+            "",
+            "/// Equality families used to trigger, query, replace, or stack effects.",
+            "///",
+            "/// A tag has no behavior by itself. Gameplay code compares it while",
+            "/// walking effect chains; the selected handler gives the record behavior.",
+            "/// Item adjective and suffix action-name references are absent here:",
+            "/// `CatalogRecordTag` represents that separate use of the overloaded",
+            "/// live-record word.",
+            "#[derive(Clone, Copy, Debug, Eq, PartialEq)]",
+            "#[repr(u16)]",
+            "pub(crate) enum EffectTagId {",
+        ])
         for value, name in self.tag_names.items():
-            lines.append(f"pub(crate) const {name}: EffectTag = {value};")
-        lines.extend(["", "// Selectors for the typed native dispatch table."])
-        for value, name in self.handler_names.items():
-            lines.append(f"pub(crate) const {name}: EffectHandler = {value};")
-        lines.append("")
+            variant = rust_variant_name(name, "TAG_")
+            contexts = self.tag_contexts.get(value, [])
+            context_text = ", ".join(
+                context.removeprefix("ACTION_").removeprefix("EFFECT_").replace("_", " ").lower()
+                for context in contexts
+            )
+            explanation = RECOVERED_TAG_EXPLANATIONS.get(
+                value, semantic_value_explanation("TAG", value)
+            )
+            lines.append(f"    /// {explanation}.")
+            if context_text:
+                lines.append(f"    /// Catalog contexts: {context_text}.")
+            lines.append(f"    {variant} = {value},")
+        lines.extend([
+            "}",
+            "",
+            "impl EffectTagId {",
+            "    /// Return the exact family word stored in a live effect record.",
+            "    pub(crate) const fn id(self) -> EffectTag {",
+            "        self as EffectTag",
+            "    }",
+            "}",
+            "",
+        ])
         return "\n".join(lines)
 
 
@@ -656,10 +840,10 @@ def generate_items(
         first = property_by_id[root]
         packed_effect = int(first[2]) & 0xFFFF
         if packed_effect & 32_768:
-            effect_stem = symbols.action(packed_effect & 32_767).removeprefix("ACTION_")
+            effect_stem = symbols.action_names[packed_effect & 32_767].removeprefix("ACTION_")
         else:
             effect_stem = symbols.effect_names[packed_effect].removeprefix("EFFECT_")
-        handler_stem = symbols.handler(int(first[3])).removeprefix("HANDLER_")
+        handler_stem = screaming_snake(symbols.handler_names[int(first[3])])
         base = f"PROPERTY_{effect_stem}"
         if handler_stem != "NO_OPERATION":
             base += f"_{handler_stem}"
@@ -670,47 +854,91 @@ def generate_items(
         recipe_names[root] = base
 
     lines = [
+        "/// Built-in material or magic enchantments available during item manufacture.",
+        "#[derive(Clone, Copy, Debug, Eq, PartialEq)]",
+        "enum ItemEnchantment {",
+    ]
+    for enchantment_id in referenced_enchantments:
+        name = enchantment_names[enchantment_id]
+        variant = rust_variant_name(name, "ENCHANTMENT_")
+        lines.append(
+            f"    /// {name.removeprefix('ENCHANTMENT_').replace('_', ' ').title()} "
+            f"(recovered enchantment {enchantment_id})."
+        )
+        lines.append(f"    {variant},")
+    lines.extend([
+        "}",
+        "",
+        "impl ItemEnchantment {",
+        "    /// Expand this identity into the magnitude and quality roll used by manufacture.",
+        "    const fn definition(self) -> EnchantmentDefinition {",
+        "        match self {",
+    ])
+    for enchantment_id in referenced_enchantments:
+        _, _, magnitude, count, faces, base = enchantment_by_id[enchantment_id]
+        variant = rust_variant_name(enchantment_names[enchantment_id], "ENCHANTMENT_")
+        lines.extend([
+            f"            Self::{variant} => EnchantmentDefinition {{",
+            f"                magnitude: {magnitude},",
+            f"                dice: Dice {{ count: {count}, faces: {faces}, base: {base} }},",
+            "            },",
+        ])
+    lines.extend([
+        "        }",
+        "    }",
+        "}",
+        "",
+        "/// Named generated-property alternatives referenced by item variants.",
+        "#[derive(Clone, Copy, Debug, Eq, PartialEq)]",
+        "enum ItemProperty {",
+    ])
+    for root in referenced_properties:
+        recipe_name = recipe_names[root]
+        variant = rust_variant_name(recipe_name, "PROPERTY_")
+        chain = property_chain(root)
+        lines.append(
+            f"    /// {recipe_name.removeprefix('PROPERTY_').replace('_', ' ').title()}: "
+            f"{len(chain)} attached effect record(s)."
+        )
+        lines.append(f"    {variant},")
+    lines.extend([
+        "}",
+        "",
+        "impl ItemProperty {",
+        "    /// Expand this semantic property into its complete attached effect chain.",
+        "    const fn recipe(self) -> PropertyRecipe {",
+        "        match self {",
+    ])
+    for root in referenced_properties:
+        recipe_name = recipe_names[root]
+        variant = rust_variant_name(recipe_name, "PROPERTY_")
+        chain = property_chain(root)
+        # An inline const gives the recipe array static storage. Ordinary
+        # temporary promotion deliberately rejects arrays containing const-fn
+        # calls, even though every field is compile-time data.
+        lines.append(f"            Self::{variant} => const {{ &[")
+        for row in chain:
+            _, _, kind, handler, tag, magnitude, _ = row
+            lines.extend([
+                "                GenerationTemplate {",
+                f"                    effect: {symbols.effect(int(kind))},",
+                f"                    into_handler: {symbols.handler(int(handler))},",
+                f"                    into_tag: {symbols.property_tag(int(kind), int(tag))},",
+                f"                    magnitude: {magnitude},",
+                "                },",
+            ])
+        lines.append("            ] },")
+    lines.extend([
+        "        }",
+        "    }",
+        "}",
+        "",
         "/// Build item families, concrete variants, and the property recipes used",
         "/// by `worldsys::manufacture_item`.",
         "///",
         "/// Variants contain their enchantments and property alternatives directly;",
         "/// there are no numeric references into parallel definition tables.",
         "pub fn item_catalog() -> ItemCatalog {",
-        "    // A built-in enchantment records material/magic identity in the item",
-        "    // enchantment effect and adds the accompanying quality roll.",
-    ]
-    for enchantment_id in referenced_enchantments:
-        _, _, magnitude, count, faces, base = enchantment_by_id[enchantment_id]
-        name = enchantment_names[enchantment_id]
-        lines.extend([
-            f"    const {name}: EnchantmentDefinition = EnchantmentDefinition {{",
-            f"        magnitude: {magnitude},",
-            f"        dice: Dice {{ count: {count}, faces: {faces}, base: {base} }},",
-            "    };",
-        ])
-    lines.extend(["", "    // Each property recipe is the complete effect-record chain attached", "    // when that named alternative wins its random generation group."])
-    for root in referenced_properties:
-        recipe_name = recipe_names[root]
-        chain = property_chain(root)
-        lines.extend(rust_comments(
-            "    ",
-            f"{recipe_name.removeprefix('PROPERTY_').replace('_', ' ').title()}: "
-            f"{len(chain)} effect record(s), in attachment order.",
-        ))
-        lines.append(f"    const {recipe_name}: PropertyRecipe = &[")
-        for row in chain:
-            _, _, kind, handler, tag, magnitude, _ = row
-            lines.extend([
-                "        GenerationTemplate {",
-                f"            effect: {symbols.effect(int(kind))},",
-                f"            into_handler: {symbols.handler(int(handler))},",
-                f"            into_tag: {symbols.tag(int(tag))},",
-                f"            magnitude: {magnitude},",
-                "        },",
-            ])
-        lines.append("    ];")
-    lines.extend([
-        "",
         "    // Portable items are addressed as class -> kind -> variant. Each class",
         "    // is keyed explicitly, so declaration order cannot retarget a live record. A kind",
         "    // supplies the shared map glyph and semantic capabilities; a variant",
@@ -784,7 +1012,8 @@ def generate_items(
                 if enchantment_ids:
                     lines.append("                        enchantments: &[")
                     for enchantment in enchantment_ids:
-                        lines.append(f"                            {enchantment_names[enchantment]},")
+                        variant = rust_variant_name(enchantment_names[enchantment], "ENCHANTMENT_")
+                        lines.append(f"                            ItemEnchantment::{variant}.definition(),")
                     lines.append("                        ],")
                 else:
                     lines.append("                        enchantments: &[],")
@@ -794,7 +1023,8 @@ def generate_items(
                     for group in variant_groups:
                         lines.append("                            &[")
                         for property_index in group:
-                            lines.append(f"                                {recipe_names[property_index]},")
+                            variant = rust_variant_name(recipe_names[property_index], "PROPERTY_")
+                            lines.append(f"                                ItemProperty::{variant}.recipe(),")
                         lines.append("                            ],")
                     lines.append("                        ],")
                 else:
@@ -913,19 +1143,19 @@ def generate_actions(
         "    TypeCatalog {",
         "        actions: ACTIONS,",
         "        // Ordered action keys written into generated divine spellbooks.",
-        "        divine_spells: &[",
+        "        divine_spells: const { &[",
     ])
     for index in divine:
         lines.append(f"            {symbols.action(index)}, // {comment_text(action_names[index], 'unnamed action')}.")
     lines.extend([
-        "        ],",
+        "        ] },",
         "        // Ordered action keys written into generated arcane spellbooks.",
-        "        arcane_spells: &[",
+        "        arcane_spells: const { &[",
     ])
     for index in arcane:
         lines.append(f"            {symbols.action(index)}, // {comment_text(action_names[index], 'unnamed action')}.")
     lines.extend([
-        "        ],",
+        "        ] },",
         "        // Runtime scratch coordinate; no recovered pointer alias is retained.",
         "        positioned_effect_origin: Position::default(),",
         "    }",
@@ -1185,10 +1415,10 @@ def generate_bestiary(
     lines.extend(["        ],", "        death_phrases: &["])
     for _, _, value in sorted(records["BD"], key=lambda row: int(row[1])):
         lines.append(f"            {rust_string(decoded(value))},")
-    lines.extend(["        ],", "        related_effects: &["])
+    lines.extend(["        ],", "        related_effects: const { &["])
     for _, _, value in sorted(records["BE"], key=lambda row: int(row[1])):
         lines.append(f"            {symbols.effect(int(value))},")
-    lines.extend(["        ],", "    }", "}", ""])
+    lines.extend(["        ] },", "    }", "}", ""])
     return lines
 
 
@@ -1274,10 +1504,16 @@ def generate(records: dict[str, list[list[str]]], symbols: CatalogSymbols) -> st
         "//!",
         "//! * `Dice { count, faces, base }` means `count` rolls with `faces` sides plus",
         "//!   `base`; zero count/faces denotes a fixed value.",
-        "//! * Handlers use named constants for the exact `DefinitionHandler` selector",
-        "//!   used by native dispatch.",
-        "//! * Effect kinds and tags use named protocol constants shared by saved records",
-        "//!   and rules. Names marked `UNRESOLVED` are honest recovery boundaries.",
+        "//! * Handlers use the `DefinitionHandler` enum variant selected by native",
+        "//!   dispatch.",
+        "//! * Effect kinds, action definitions, tags, item enchantments, and property",
+        "//!   recipes use enums. Their numeric representations appear only at the",
+        "//!   recovered data boundary. Variants marked `Unresolved` are honest recovery",
+        "//!   boundaries rather than invented meanings.",
+        "//! * The live effect `tag` word is overloaded. Ordinary values select an event",
+        "//!   or equality family; adjective and suffix records instead hold an action key",
+        "//!   whose text is displayed as part of the item's name. `CatalogRecordTag`",
+        "//!   makes that distinction explicit here.",
         "//!   `CatalogEffect::Kind(key)` is direct; `CatalogEffect::Action(key)` refers",
         "//!   to an action definition without exposing the DOS high-bit packing.",
         "//! * Flags are combinable masks. Comments decode confirmed bits and explicitly",
@@ -1298,7 +1534,7 @@ def generate(records: dict[str, list[list[str]]], symbols: CatalogSymbols) -> st
         "    ActorGeneration, ActorGrant, ActorModes, ActorSpecies, ActorSpeciesKind,",
         "    ActorTemperament, ActorTemplate, ActorTemplateAttributes,",
         "    ActorTemplateGrant, ActorTemplateHitDice, ActorVariant, BestiaryCatalog,",
-        "    BestiaryNameEntry, CatalogEffect, ClassExperienceRequirement, CraftAttachmentKind, Dice,",
+        "    BestiaryNameEntry, CatalogEffect, CatalogRecordTag, ClassExperienceRequirement, CraftAttachmentKind, Dice,",
         "    EnchantmentDefinition, EquipmentSlot, EquipmentSlotDefinition, EquipmentSlotRoute,",
         "    GameState, GenerationTemplate, ItemCatalog, ItemCategoryFlags, ItemClass,",
         "    ItemClassDefinition, ItemDescriptorFlags, ItemKind, ItemKindCapabilities, ItemVariant,",
@@ -1306,6 +1542,7 @@ def generate(records: dict[str, list[list[str]]], symbols: CatalogSymbols) -> st
         "    TypeCatalog, WearCategory,",
         "};",
         "use crate::catalog_symbols::*;",
+        "use crate::runtime::dispatch::DefinitionHandler;",
         "",
     ]
     lines.extend(generate_items(records, symbols))
@@ -1336,7 +1573,7 @@ def generate(records: dict[str, list[list[str]]], symbols: CatalogSymbols) -> st
         "        let actions = type_catalog();",
         "        assert_eq!(actions.actions.len(), 177);",
         "        assert!(actions.actions.windows(2).all(|pair| pair[0].id < pair[1].id));",
-        "        assert_eq!(actions.required_action(ACTION_MAGIC_MAPPING).name, \" magic mapping\");",
+        "        assert_eq!(actions.required_action(ActionId::MagicMapping.id()).name, \" magic mapping\");",
         "",
         "        let bestiary = bestiary_catalog();",
         "        assert_eq!(bestiary.species.len(), 23);",

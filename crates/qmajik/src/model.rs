@@ -103,6 +103,35 @@ impl Default for CatalogEffect {
     }
 }
 
+/// Semantic value written to the overloaded `tag` word of a live effect.
+///
+/// Most records use this word as an event, stacking, or lookup family. Item
+/// adjective and suffix records instead store an action-definition key there;
+/// the naming code follows that key to obtain player-facing text. Keeping the
+/// alternatives distinct prevents those action keys from masquerading as
+/// unexplained effect tags in immutable catalog data.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum CatalogRecordTag {
+    /// No family or display-name reference is attached.
+    #[default]
+    None,
+    /// An ordinary trigger, stacking, or lookup family.
+    Family(EffectTag),
+    /// Action text used as an item's adjective or `of ...` suffix.
+    ActionName(ActionDefinitionId),
+}
+
+impl CatalogRecordTag {
+    /// Convert the semantic catalog value to the overloaded live-record word.
+    pub const fn record_tag(self) -> EffectTag {
+        match self {
+            Self::None => 0,
+            Self::Family(tag) => tag,
+            Self::ActionName(action) => action,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 /// Row and column of one cell in the generated dungeon.
 pub struct Position {
@@ -1438,8 +1467,8 @@ pub struct ActorGrant {
     pub effect: CatalogEffect,
     /// Effect dispatcher selector.
     pub handler: EffectHandler,
-    /// Effect family tag.
-    pub tag: EffectTag,
+    /// Trigger/stacking family, or an explicitly typed overloaded tag value.
+    pub tag: CatalogRecordTag,
 }
 
 /// Base experience threshold keyed by actor/class variant.
@@ -1768,8 +1797,8 @@ pub struct GenerationTemplate {
     pub effect: CatalogEffect,
     /// Dispatcher to invoke when the property is transferred into an effect.
     pub into_handler: EffectHandler,
-    /// Family tag written to the generated effect.
-    pub into_tag: EffectTag,
+    /// Semantic value written to the generated effect's overloaded tag word.
+    pub into_tag: CatalogRecordTag,
     /// Primary signed magnitude interpreted by the selected effect.
     pub magnitude: GameInt,
 }

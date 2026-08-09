@@ -1,580 +1,689 @@
-//! Stable named identities used by the generated native catalogs.
+//! Stable enum identities used by the generated native catalogs.
 //!
 //! Numeric values appear only at this protocol boundary. Most names are
 //! confirmed by translated gameplay code or player-facing action text.
-//! `UNRESOLVED` names deliberately preserve unknown recovered identities
-//! without inventing behavior; each remains distinct and searchable.
+//! A variant remains explicitly `Unresolved` only where neither translated
+//! gameplay nor the consuming handler proves a narrower meaning.
 
-use crate::model::{ActionDefinitionId, EffectHandler, EffectKind, EffectTag, GameWord};
+use crate::model::{ActionDefinitionId, EffectKind, EffectTag, GameWord};
 
-// Direct effect-record kinds.
-pub(crate) const EFFECT_NONE: EffectKind = 0;
-pub(crate) const EFFECT_FIRE_RESISTANCE: EffectKind = 9;
-pub(crate) const EFFECT_ITEM_CHARGES: EffectKind = 12;
-pub(crate) const EFFECT_MAGIC_MISSLE: EffectKind = 13;
-pub(crate) const EFFECT_WANDERING: EffectKind = 26;
-pub(crate) const EFFECT_ADJECTIVE: EffectKind = 28;
-pub(crate) const EFFECT_GRIP_RESISTANCE: EffectKind = 29;
-pub(crate) const EFFECT_CELL_LIGHT: EffectKind = 37;
-pub(crate) const EFFECT_BLIND_MONSTER: EffectKind = 38;
-pub(crate) const EFFECT_FEAR_RESISTANCE: EffectKind = 42;
-pub(crate) const EFFECT_SUFFIX: EffectKind = 45;
-pub(crate) const EFFECT_CHARM_MONSTER: EffectKind = 48;
-pub(crate) const EFFECT_POISON_RESISTANCE: EffectKind = 50;
-pub(crate) const EFFECT_TRUE_SIGHT: EffectKind = 57;
-pub(crate) const EFFECT_SPOILED_ITEM: EffectKind = 60;
-pub(crate) const EFFECT_POISON_FINISHER: EffectKind = 61;
-pub(crate) const EFFECT_POISON_ITEM_COMPANION: EffectKind = 62;
-pub(crate) const EFFECT_COLD_RESISTANCE: EffectKind = 65;
-pub(crate) const EFFECT_HAZARD_TRIGGER: EffectKind = 66;
-pub(crate) const EFFECT_ACID_RESISTANCE: EffectKind = 68;
-pub(crate) const EFFECT_STUNNED: EffectKind = 74;
-pub(crate) const EFFECT_PARALYZED: EffectKind = 75;
-pub(crate) const EFFECT_HERO_FIRST_POWER: EffectKind = 80;
-pub(crate) const EFFECT_CONTAINER: EffectKind = 83;
-pub(crate) const EFFECT_CLOSED_CONTAINER: EffectKind = 84;
-pub(crate) const EFFECT_CONCEALED_ITEM: EffectKind = 85;
-pub(crate) const EFFECT_HAZARD: EffectKind = 86;
-pub(crate) const EFFECT_LOCK: EffectKind = 87;
-pub(crate) const EFFECT_INVISIBILITY: EffectKind = 91;
-pub(crate) const EFFECT_SEE_INVISIBLE: EffectKind = 92;
-pub(crate) const EFFECT_WATER_BREATHING: EffectKind = 93;
-pub(crate) const EFFECT_PARALYSIS_RECOVERY: EffectKind = 94;
-pub(crate) const EFFECT_RESIST_SLEEP: EffectKind = 98;
-pub(crate) const EFFECT_UNRESOLVED_101: EffectKind = 101;
-pub(crate) const EFFECT_STRENGTH: EffectKind = 110;
-pub(crate) const EFFECT_DEXTERITY: EffectKind = 111;
-pub(crate) const EFFECT_CONSTITUTION: EffectKind = 112;
-pub(crate) const EFFECT_INTELLIGENCE: EffectKind = 113;
-pub(crate) const EFFECT_WISDOM: EffectKind = 114;
-pub(crate) const EFFECT_CHARISMA: EffectKind = 115;
-pub(crate) const EFFECT_SPEED: EffectKind = 120;
-pub(crate) const EFFECT_UNRESOLVED_125: EffectKind = 125;
-pub(crate) const EFFECT_REVIVAL: EffectKind = 126;
-pub(crate) const EFFECT_ACTOR_CURSE: EffectKind = 128;
-pub(crate) const EFFECT_CELL_VALUE: EffectKind = 130;
-pub(crate) const EFFECT_STUCK_TRAP: EffectKind = 131;
-pub(crate) const EFFECT_SEE_THROUGH_WALLS: EffectKind = 133;
-pub(crate) const EFFECT_STAT_DRAIN: EffectKind = 134;
-pub(crate) const EFFECT_WALL_PASSAGE: EffectKind = 135;
-pub(crate) const EFFECT_CONFUSION: EffectKind = 137;
-pub(crate) const EFFECT_GROUP_TELEPORT: EffectKind = 138;
-pub(crate) const EFFECT_SPIRIT: EffectKind = 139;
-pub(crate) const EFFECT_FLY: EffectKind = 140;
-pub(crate) const EFFECT_AIRBORNE_HIT_PENALTY: EffectKind = 143;
-pub(crate) const EFFECT_LEVITATE: EffectKind = 144;
-pub(crate) const EFFECT_DOOR_GUARD: EffectKind = 145;
-pub(crate) const EFFECT_ACTIVE_CELL_VALUE: EffectKind = 147;
-pub(crate) const EFFECT_HALLUCINATION: EffectKind = 150;
-pub(crate) const EFFECT_TO_HIT_BONUS: EffectKind = 153;
-pub(crate) const EFFECT_DAMAGE_BONUS: EffectKind = 154;
-pub(crate) const EFFECT_POWER_BONUS: EffectKind = 155;
-pub(crate) const EFFECT_PROTECT_FROM_GOOD: EffectKind = 157;
-pub(crate) const EFFECT_PROTECT_FROM_EVIL: EffectKind = 158;
-pub(crate) const EFFECT_UNRESOLVED_159: EffectKind = 159;
-pub(crate) const EFFECT_UNRESOLVED_160: EffectKind = 160;
-pub(crate) const EFFECT_SHIELD_ENEMY: EffectKind = 161;
-pub(crate) const EFFECT_AID_ENEMY: EffectKind = 162;
-pub(crate) const EFFECT_VULNERABILITY: EffectKind = 163;
-pub(crate) const EFFECT_UNRESOLVED_164: EffectKind = 164;
-pub(crate) const EFFECT_UNRESOLVED_166: EffectKind = 166;
-pub(crate) const EFFECT_UNRESOLVED_167: EffectKind = 167;
-pub(crate) const EFFECT_KNOWLEDGE: EffectKind = 168;
-pub(crate) const EFFECT_WEAKNESS: EffectKind = 170;
-pub(crate) const EFFECT_CLUMSINESS: EffectKind = 171;
-pub(crate) const EFFECT_SUCCUMING: EffectKind = 172;
-pub(crate) const EFFECT_STUPIDITY: EffectKind = 173;
-pub(crate) const EFFECT_IRRATIONALITY: EffectKind = 174;
-pub(crate) const EFFECT_UGLINESS: EffectKind = 175;
-pub(crate) const EFFECT_SLOWNESS: EffectKind = 176;
-pub(crate) const EFFECT_FOG_CLOUD: EffectKind = 177;
-pub(crate) const EFFECT_CREATURE_DISGUISE: EffectKind = 1085;
-pub(crate) const EFFECT_UNRESOLVED_1113: EffectKind = 1113;
-pub(crate) const EFFECT_SEE_IN_DARK: EffectKind = 1115;
-pub(crate) const EFFECT_BLOCKS_CELL: EffectKind = 1116;
-pub(crate) const EFFECT_UNRESOLVED_1117: EffectKind = 1117;
+/// Direct effect-record identities present in immutable catalog data.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u16)]
+pub(crate) enum EffectKindId {
+    /// effect 0: EFFECT_NONE.
+    None = 0,
+    /// effect 9: EFFECT_FIRE_RESISTANCE / EFFECT_HERO_THIRD_POWER.
+    FireResistance = 9,
+    /// effect 12: EFFECT_ITEM_CHARGES.
+    ItemCharges = 12,
+    /// magic missle record kind (13), named by the action definition that creates it.
+    MagicMissle = 13,
+    /// effect 26: EFFECT_REMOVED_ON_HIT / EFFECT_WANDERING.
+    Wandering = 26,
+    /// effect 28: EFFECT_ADJECTIVE / EFFECT_FORM_NAME / EFFECT_POISON_VARIANT_MARKER.
+    Adjective = 28,
+    /// effect 29: EFFECT_GRIP_RESISTANCE.
+    GripResistance = 29,
+    /// effect 37: EFFECT_CELL_LIGHT.
+    CellLight = 37,
+    /// blind monster record kind (38), named by the action definition that creates it.
+    BlindMonster = 38,
+    /// effect 42: EFFECT_FEAR_RESISTANCE.
+    FearResistance = 42,
+    /// effect 45: EFFECT_SUFFIX.
+    Suffix = 45,
+    /// charm monster record kind (48), named by the action definition that creates it.
+    CharmMonster = 48,
+    /// effect 50: EFFECT_POISON_RESISTANCE.
+    PoisonResistance = 50,
+    /// effect 57: EFFECT_TRUE_SIGHT.
+    TrueSight = 57,
+    /// effect 60: EFFECT_ITEM_USE_ACTION / EFFECT_SPOILED_ITEM.
+    SpoiledItem = 60,
+    /// effect 61: EFFECT_POISON_FINISHER.
+    PoisonFinisher = 61,
+    /// effect 62: EFFECT_POISON_ITEM_COMPANION.
+    PoisonItemCompanion = 62,
+    /// effect 65: EFFECT_COLD_RESISTANCE / EFFECT_HERO_SECOND_POWER.
+    ColdResistance = 65,
+    /// effect 66: EFFECT_HAZARD_TRIGGER.
+    HazardTrigger = 66,
+    /// effect 68: EFFECT_ACID_RESISTANCE.
+    AcidResistance = 68,
+    /// effect 74: EFFECT_HELPLESS_SECONDARY / EFFECT_STUNNED.
+    Stunned = 74,
+    /// effect 75: EFFECT_HELPLESS_PRIMARY / EFFECT_PARALYZED.
+    Paralyzed = 75,
+    /// effect 80: EFFECT_HERO_FIRST_POWER.
+    HeroFirstPower = 80,
+    /// effect 83: EFFECT_CONTAINER / EFFECT_OPEN_CONTAINER.
+    Container = 83,
+    /// effect 84: EFFECT_CLOSED_CONTAINER.
+    ClosedContainer = 84,
+    /// effect 85: EFFECT_CONCEALED_ITEM / EFFECT_SEE_THROUGH_OBSTACLE.
+    ConcealedItem = 85,
+    /// effect 86: EFFECT_HAZARD.
+    Hazard = 86,
+    /// effect 87: EFFECT_LOCK.
+    Lock = 87,
+    /// invisibility record kind (91), named by the action definition that creates it.
+    Invisibility = 91,
+    /// see invisible record kind (92), named by the action definition that creates it.
+    SeeInvisible = 92,
+    /// effect 93: EFFECT_WATER_BREATHING.
+    WaterBreathing = 93,
+    /// effect 94: EFFECT_PARALYSIS_RECOVERY.
+    ParalysisRecovery = 94,
+    /// resist sleep record kind (98), named by the action definition that creates it.
+    ResistSleep = 98,
+    /// effect 101: unnamed stable record kind compared directly by gameplay rules.
+    Unresolved101 = 101,
+    /// strength record kind (110), named by the action definition that creates it.
+    Strength = 110,
+    /// dexterity record kind (111), named by the action definition that creates it.
+    Dexterity = 111,
+    /// constitution record kind (112), named by the action definition that creates it.
+    Constitution = 112,
+    /// intelligence record kind (113), named by the action definition that creates it.
+    Intelligence = 113,
+    /// wisdom record kind (114), named by the action definition that creates it.
+    Wisdom = 114,
+    /// charisma record kind (115), named by the action definition that creates it.
+    Charisma = 115,
+    /// speed record kind (120), named by the action definition that creates it.
+    Speed = 120,
+    /// effect 125: unnamed stable record kind compared directly by gameplay rules.
+    Unresolved125 = 125,
+    /// effect 126: EFFECT_REVIVAL.
+    Revival = 126,
+    /// effect 128: EFFECT_ACTOR_CURSE / EFFECT_CURSED_ITEM / EFFECT_CURSE_INVERSION.
+    ActorCurse = 128,
+    /// effect 130: EFFECT_CELL_VALUE.
+    CellValue = 130,
+    /// stuck trap record kind (131), named by the action definition that creates it.
+    StuckTrap = 131,
+    /// see through walls record kind (133), named by the action definition that creates it.
+    SeeThroughWalls = 133,
+    /// effect 134: EFFECT_STAT_DRAIN.
+    StatDrain = 134,
+    /// effect 135: EFFECT_WALL_PASSAGE.
+    WallPassage = 135,
+    /// effect 137: EFFECT_CONFUSION.
+    Confusion = 137,
+    /// effect 138: EFFECT_GROUP_TELEPORT.
+    GroupTeleport = 138,
+    /// effect 139: EFFECT_SPIRIT.
+    Spirit = 139,
+    /// fly record kind (140), named by the action definition that creates it.
+    Fly = 140,
+    /// effect 143: EFFECT_AIRBORNE_HIT_PENALTY.
+    AirborneHitPenalty = 143,
+    /// levitate record kind (144), named by the action definition that creates it.
+    Levitate = 144,
+    /// effect 145: EFFECT_DOOR_GUARD.
+    DoorGuard = 145,
+    /// effect 147: EFFECT_ACTIVE_CELL_VALUE.
+    ActiveCellValue = 147,
+    /// hallucination record kind (150), named by the action definition that creates it.
+    Hallucination = 150,
+    /// effect 153: EFFECT_TO_HIT_BONUS.
+    ToHitBonus = 153,
+    /// effect 154: EFFECT_DAMAGE_BONUS.
+    DamageBonus = 154,
+    /// effect 155: EFFECT_POWER_BONUS.
+    PowerBonus = 155,
+    /// protect from good record kind (157), named by the action definition that creates it.
+    ProtectFromGood = 157,
+    /// protect from evil record kind (158), named by the action definition that creates it.
+    ProtectFromEvil = 158,
+    /// effect 159: unnamed stable record kind compared directly by gameplay rules.
+    Unresolved159 = 159,
+    /// effect 160: unnamed stable record kind compared directly by gameplay rules.
+    Unresolved160 = 160,
+    /// shield enemy record kind (161), named by the action definition that creates it.
+    ShieldEnemy = 161,
+    /// aid enemy record kind (162), named by the action definition that creates it.
+    AidEnemy = 162,
+    /// vulnerability record kind (163), named by the action definition that creates it.
+    Vulnerability = 163,
+    /// effect 164: unnamed stable record kind compared directly by gameplay rules.
+    Unresolved164 = 164,
+    /// rumor source record kind (166), identified by its consuming handler.
+    RumorSource = 166,
+    /// time telling item record kind (167), identified by its consuming handler.
+    TimeTellingItem = 167,
+    /// effect 168: EFFECT_KNOWLEDGE / EFFECT_MONSTER_KNOWLEDGE.
+    Knowledge = 168,
+    /// weakness record kind (170), named by the action definition that creates it.
+    Weakness = 170,
+    /// clumsiness record kind (171), named by the action definition that creates it.
+    Clumsiness = 171,
+    /// succuming record kind (172), named by the action definition that creates it.
+    Succuming = 172,
+    /// stupidity record kind (173), named by the action definition that creates it.
+    Stupidity = 173,
+    /// irrationality record kind (174), named by the action definition that creates it.
+    Irrationality = 174,
+    /// ugliness record kind (175), named by the action definition that creates it.
+    Ugliness = 175,
+    /// slowness record kind (176), named by the action definition that creates it.
+    Slowness = 176,
+    /// fog cloud record kind (177), named by the action definition that creates it.
+    FogCloud = 177,
+    /// effect 1085: EFFECT_CREATURE_DISGUISE.
+    CreatureDisguise = 1085,
+    /// actor regeneration tick record kind (1113), identified by its consuming handler.
+    ActorRegenerationTick = 1113,
+    /// see in dark record kind (1115), named by the action definition that creates it.
+    SeeInDark = 1115,
+    /// effect 1116: EFFECT_BLOCKS_CELL.
+    BlocksCell = 1116,
+    /// closed door collision record kind (1117), identified by its consuming handler.
+    ClosedDoorCollision = 1117,
+}
 
-// Action definitions addressed by spells and packed effects.
-pub(crate) const ACTION_MAGIC_MAPPING: ActionDefinitionId = 0;
-pub(crate) const ACTION_DETECT_ITEM: ActionDefinitionId = 1;
-pub(crate) const ACTION_DETECT_FOOD: ActionDefinitionId = 2;
-pub(crate) const ACTION_DETECT_MONSTER: ActionDefinitionId = 3;
-pub(crate) const ACTION_DETECT_TRAPS: ActionDefinitionId = 4;
-pub(crate) const ACTION_MAGIC_MISSLE: ActionDefinitionId = 5;
-pub(crate) const ACTION_BLESS: ActionDefinitionId = 6;
-pub(crate) const ACTION_CURSE: ActionDefinitionId = 7;
-pub(crate) const ACTION_DIE_COMMAND: ActionDefinitionId = 8;
-pub(crate) const ACTION_HALT_COMMAND: ActionDefinitionId = 9;
-pub(crate) const ACTION_QUIT_COMMAND: ActionDefinitionId = 10;
-pub(crate) const ACTION_CHARM_MONSTER: ActionDefinitionId = 11;
-pub(crate) const ACTION_SPLASH_MONSTERS: ActionDefinitionId = 12;
-pub(crate) const ACTION_DROWN_MONSTER: ActionDefinitionId = 13;
-pub(crate) const ACTION_CREATE_WATER: ActionDefinitionId = 14;
-pub(crate) const ACTION_CATCH_FIRE: ActionDefinitionId = 15;
-pub(crate) const ACTION_LIGHT_THIS_LOC: ActionDefinitionId = 16;
-pub(crate) const ACTION_DARKEN_THIS_LOC: ActionDefinitionId = 17;
-pub(crate) const ACTION_BURNING: ActionDefinitionId = 18;
-pub(crate) const ACTION_SMOKE: ActionDefinitionId = 19;
-pub(crate) const ACTION_FREEZE: ActionDefinitionId = 20;
-pub(crate) const ACTION_ACCURACY: ActionDefinitionId = 21;
-pub(crate) const ACTION_AMPLIFY_DAMAGE: ActionDefinitionId = 22;
-pub(crate) const ACTION_PROTECTION: ActionDefinitionId = 23;
-pub(crate) const ACTION_DISPLACEMENT: ActionDefinitionId = 24;
-pub(crate) const ACTION_TRANSCRIPTION: ActionDefinitionId = 25;
-pub(crate) const ACTION_WEAVE_SPELL: ActionDefinitionId = 26;
-pub(crate) const ACTION_MEND_ITEM: ActionDefinitionId = 27;
-pub(crate) const ACTION_LIGHTNING_BOLT: ActionDefinitionId = 28;
-pub(crate) const ACTION_POISON: ActionDefinitionId = 29;
-pub(crate) const ACTION_RESIST_POISON: ActionDefinitionId = 30;
-pub(crate) const ACTION_STUN: ActionDefinitionId = 31;
-pub(crate) const ACTION_SMOKE_CLOUD: ActionDefinitionId = 32;
-pub(crate) const ACTION_PHASE_DOOR: ActionDefinitionId = 33;
-pub(crate) const ACTION_SPOIL_FOOD: ActionDefinitionId = 34;
-pub(crate) const ACTION_TURN_UNDEAD: ActionDefinitionId = 35;
-pub(crate) const ACTION_CURE_POISON: ActionDefinitionId = 36;
-pub(crate) const ACTION_HEAL: ActionDefinitionId = 37;
-pub(crate) const ACTION_FIRE_BOLT: ActionDefinitionId = 38;
-pub(crate) const ACTION_PARALYZE: ActionDefinitionId = 39;
-pub(crate) const ACTION_MAKE_ITEM_LIGHT_SOURCE: ActionDefinitionId = 40;
-pub(crate) const ACTION_MAKE_ITEM_DARK_SOURCE: ActionDefinitionId = 41;
-pub(crate) const ACTION_CONCUSSION: ActionDefinitionId = 42;
-pub(crate) const ACTION_PURIFY: ActionDefinitionId = 43;
-pub(crate) const ACTION_UNPURIFY: ActionDefinitionId = 44;
-pub(crate) const ACTION_UNMASK_MONSTER: ActionDefinitionId = 45;
-pub(crate) const ACTION_SILENCE: ActionDefinitionId = 46;
-pub(crate) const ACTION_ACID: ActionDefinitionId = 47;
-pub(crate) const ACTION_STINK: ActionDefinitionId = 48;
-pub(crate) const ACTION_HOLY: ActionDefinitionId = 49;
-pub(crate) const ACTION_UNHOLY: ActionDefinitionId = 50;
-pub(crate) const ACTION_PRAYER: ActionDefinitionId = 51;
-pub(crate) const ACTION_CURSED: ActionDefinitionId = 52;
-pub(crate) const ACTION_REMOVE_CURSE: ActionDefinitionId = 53;
-pub(crate) const ACTION_IDENTIFY_ITEM: ActionDefinitionId = 54;
-pub(crate) const ACTION_LINE_OF_COLD: ActionDefinitionId = 55;
-pub(crate) const ACTION_LINE_OF_FIRE: ActionDefinitionId = 56;
-pub(crate) const ACTION_LINE_OF_LIGHTNING: ActionDefinitionId = 57;
-pub(crate) const ACTION_DETECT_EVIL: ActionDefinitionId = 58;
-pub(crate) const ACTION_DETECT_GOOD: ActionDefinitionId = 59;
-pub(crate) const ACTION_TUNNELLING: ActionDefinitionId = 60;
-pub(crate) const ACTION_SHEET_OF_COLD: ActionDefinitionId = 61;
-pub(crate) const ACTION_SHEET_OF_FIRE: ActionDefinitionId = 62;
-pub(crate) const ACTION_SHEET_OF_LIGHTNING: ActionDefinitionId = 63;
-pub(crate) const ACTION_TELEPORTATION: ActionDefinitionId = 64;
-pub(crate) const ACTION_INVISIBILITY: ActionDefinitionId = 65;
-pub(crate) const ACTION_SEE_INVISIBLE: ActionDefinitionId = 66;
-pub(crate) const ACTION_PROTECT_FROM_EVIL: ActionDefinitionId = 67;
-pub(crate) const ACTION_PROTECT_FROM_GOOD: ActionDefinitionId = 68;
-pub(crate) const ACTION_DISPELL_MAGIC: ActionDefinitionId = 69;
-pub(crate) const ACTION_PARALYZE_AREA: ActionDefinitionId = 70;
-pub(crate) const ACTION_FEAR: ActionDefinitionId = 71;
-pub(crate) const ACTION_REMOVE_FEAR: ActionDefinitionId = 72;
-pub(crate) const ACTION_ACID_CLOUD: ActionDefinitionId = 73;
-pub(crate) const ACTION_WATER_POOL: ActionDefinitionId = 74;
-pub(crate) const ACTION_ACID_POOL: ActionDefinitionId = 75;
-pub(crate) const ACTION_SEE_IN_DARK: ActionDefinitionId = 76;
-pub(crate) const ACTION_TELEKINESE_OBJECT: ActionDefinitionId = 77;
-pub(crate) const ACTION_TAME_MONSTER: ActionDefinitionId = 78;
-pub(crate) const ACTION_FIREBALL: ActionDefinitionId = 79;
-pub(crate) const ACTION_LIGHTNING_BALL: ActionDefinitionId = 80;
-pub(crate) const ACTION_COLD_BALL: ActionDefinitionId = 81;
-pub(crate) const ACTION_SUMMON_MONSTER: ActionDefinitionId = 82;
-pub(crate) const ACTION_CURE_BLINDNESS: ActionDefinitionId = 83;
-pub(crate) const ACTION_EXORCISE: ActionDefinitionId = 84;
-pub(crate) const ACTION_FLY: ActionDefinitionId = 85;
-pub(crate) const ACTION_DETECT_MAGIC: ActionDefinitionId = 86;
-pub(crate) const ACTION_LEVITATE: ActionDefinitionId = 87;
-pub(crate) const ACTION_TELEPORT_GROUP: ActionDefinitionId = 88;
-pub(crate) const ACTION_STRIKE: ActionDefinitionId = 89;
-pub(crate) const ACTION_CLAW: ActionDefinitionId = 90;
-pub(crate) const ACTION_BITE: ActionDefinitionId = 91;
-pub(crate) const ACTION_STING: ActionDefinitionId = 92;
-pub(crate) const ACTION_SLIME: ActionDefinitionId = 93;
-pub(crate) const ACTION_CRUSH: ActionDefinitionId = 94;
-pub(crate) const ACTION_ENTANGLE: ActionDefinitionId = 95;
-pub(crate) const ACTION_TENTACLE_STRIKE: ActionDefinitionId = 96;
-pub(crate) const ACTION_MOVE_TO_TARGET: ActionDefinitionId = 97;
-pub(crate) const ACTION_RUN_AWAY: ActionDefinitionId = 98;
-pub(crate) const ACTION_RESIST_HEAT: ActionDefinitionId = 99;
-pub(crate) const ACTION_RESIST_COLD: ActionDefinitionId = 100;
-pub(crate) const ACTION_RESIST_LIGHTNING: ActionDefinitionId = 101;
-pub(crate) const ACTION_RESIST_FEAR: ActionDefinitionId = 102;
-pub(crate) const ACTION_RESIST_SLEEP: ActionDefinitionId = 103;
-pub(crate) const ACTION_TRAP_DOOR: ActionDefinitionId = 104;
-pub(crate) const ACTION_SPEED: ActionDefinitionId = 105;
-pub(crate) const ACTION_STRENGTH: ActionDefinitionId = 106;
-pub(crate) const ACTION_DEXTERITY: ActionDefinitionId = 107;
-pub(crate) const ACTION_INTELLIGENCE: ActionDefinitionId = 108;
-pub(crate) const ACTION_WISDOM: ActionDefinitionId = 109;
-pub(crate) const ACTION_CONSTITUTION: ActionDefinitionId = 110;
-pub(crate) const ACTION_CHARISMA: ActionDefinitionId = 111;
-pub(crate) const ACTION_SLOWNESS: ActionDefinitionId = 112;
-pub(crate) const ACTION_WEAKNESS: ActionDefinitionId = 113;
-pub(crate) const ACTION_CLUMSINESS: ActionDefinitionId = 114;
-pub(crate) const ACTION_STUPIDITY: ActionDefinitionId = 115;
-pub(crate) const ACTION_IRRATIONALITY: ActionDefinitionId = 116;
-pub(crate) const ACTION_SUCCUMING: ActionDefinitionId = 117;
-pub(crate) const ACTION_UGLINESS: ActionDefinitionId = 118;
-pub(crate) const ACTION_RANDOM_MOVE: ActionDefinitionId = 119;
-pub(crate) const ACTION_TELEPORT_TO_ME: ActionDefinitionId = 120;
-pub(crate) const ACTION_VAMPTOWOLF: ActionDefinitionId = 121;
-pub(crate) const ACTION_VAMPTOBAT: ActionDefinitionId = 122;
-pub(crate) const ACTION_VAMPREGAIN: ActionDefinitionId = 123;
-pub(crate) const ACTION_LIFE_SUCK: ActionDefinitionId = 124;
-pub(crate) const ACTION_THROW_MONSTER: ActionDefinitionId = 125;
-pub(crate) const ACTION_SUMMON_DEMON: ActionDefinitionId = 126;
-pub(crate) const ACTION_RESIST_PARALYZE: ActionDefinitionId = 127;
-pub(crate) const ACTION_RESIST_STUN: ActionDefinitionId = 128;
-pub(crate) const ACTION_NO_OPERATION: ActionDefinitionId = 129;
-pub(crate) const ACTION_SEE_THROUGH_WALLS: ActionDefinitionId = 130;
-pub(crate) const ACTION_STONE_TOUCH: ActionDefinitionId = 131;
-pub(crate) const ACTION_WALK_THROUGH_WALLS: ActionDefinitionId = 132;
-pub(crate) const ACTION_FOOD: ActionDefinitionId = 133;
-pub(crate) const ACTION_SHOPKEEPER: ActionDefinitionId = 134;
-pub(crate) const ACTION_SLAY_EVIL: ActionDefinitionId = 135;
-pub(crate) const ACTION_SLAY_GOOD: ActionDefinitionId = 136;
-pub(crate) const ACTION_SLAY_DRAGON: ActionDefinitionId = 137;
-pub(crate) const ACTION_BLIND_MONSTER: ActionDefinitionId = 138;
-pub(crate) const ACTION_CONFUSION: ActionDefinitionId = 139;
-pub(crate) const ACTION_JUMP_TO_TARGET: ActionDefinitionId = 140;
-pub(crate) const ACTION_TELEPORT_CONTROL: ActionDefinitionId = 141;
-pub(crate) const ACTION_POSSESS_MONSTER: ActionDefinitionId = 142;
-pub(crate) const ACTION_MASTERY: ActionDefinitionId = 143;
-pub(crate) const ACTION_MONSTER_PRAY: ActionDefinitionId = 144;
-pub(crate) const ACTION_STEAL: ActionDefinitionId = 145;
-pub(crate) const ACTION_WAKEUP_AREA: ActionDefinitionId = 146;
-pub(crate) const ACTION_THROW_ITEM: ActionDefinitionId = 147;
-pub(crate) const ACTION_SUMMON_UNDEAD: ActionDefinitionId = 148;
-pub(crate) const ACTION_CLONE_SELF: ActionDefinitionId = 149;
-pub(crate) const ACTION_RESTORE_MANA: ActionDefinitionId = 150;
-pub(crate) const ACTION_RECHARGING: ActionDefinitionId = 151;
-pub(crate) const ACTION_SPRAY_WEB: ActionDefinitionId = 152;
-pub(crate) const ACTION_SHIELD_ENEMY: ActionDefinitionId = 153;
-pub(crate) const ACTION_AID_ENEMY: ActionDefinitionId = 154;
-pub(crate) const ACTION_VULNERABILITY: ActionDefinitionId = 155;
-pub(crate) const ACTION_HALLUCINATION: ActionDefinitionId = 156;
-pub(crate) const ACTION_AIR_ELEMENTAL_CONTROL: ActionDefinitionId = 157;
-pub(crate) const ACTION_WATER_ELEMENTAL_CONTROL: ActionDefinitionId = 158;
-pub(crate) const ACTION_EARTH_ELEMENTAL_CONTROL: ActionDefinitionId = 159;
-pub(crate) const ACTION_FIRE_ELEMENTAL_CONTROL: ActionDefinitionId = 160;
-pub(crate) const ACTION_ALCHEMY: ActionDefinitionId = 161;
-pub(crate) const ACTION_BREATHE_WATER: ActionDefinitionId = 162;
-pub(crate) const ACTION_DEMON_CONTROL: ActionDefinitionId = 163;
-pub(crate) const ACTION_ENCHANT_TO_HIT: ActionDefinitionId = 164;
-pub(crate) const ACTION_ENCHANT_TO_DAM: ActionDefinitionId = 165;
-pub(crate) const ACTION_ENCHANT_ARMOR_CLASS: ActionDefinitionId = 166;
-pub(crate) const ACTION_MONSTER_FLY: ActionDefinitionId = 167;
-pub(crate) const ACTION_MONSTER_LAND: ActionDefinitionId = 168;
-pub(crate) const ACTION_SUMMON_ANIMAL: ActionDefinitionId = 169;
-pub(crate) const ACTION_KNOWLEDGE: ActionDefinitionId = 170;
-pub(crate) const ACTION_STONE_TO_FLESH: ActionDefinitionId = 171;
-pub(crate) const ACTION_STUCK_TRAP: ActionDefinitionId = 172;
-pub(crate) const ACTION_FOG_CLOUD: ActionDefinitionId = 173;
-pub(crate) const ACTION_POISON_CLOUD: ActionDefinitionId = 174;
-pub(crate) const ACTION_STINK_CLOUD: ActionDefinitionId = 175;
-pub(crate) const ACTION_MAKE_WALL: ActionDefinitionId = 176;
+impl EffectKindId {
+    /// Return the exact word stored in a live effect record.
+    pub(crate) const fn id(self) -> EffectKind {
+        self as EffectKind
+    }
+}
 
-// Handler-specific words carried in the action applicability union.
-// Their low byte is consumed as an actor-state clear mask by some
-// handlers; other handlers copy the complete word into an effect.
-pub(crate) const ACTION_CHARM_MONSTER_CLEAR_MASK: GameWord = 1022;
-pub(crate) const ACTION_FREEZE_CLEAR_MASK: GameWord = 1022;
-pub(crate) const ACTION_ACCURACY_CLEAR_MASK: GameWord = 1032;
-pub(crate) const ACTION_AMPLIFY_DAMAGE_CLEAR_MASK: GameWord = 1033;
-pub(crate) const ACTION_PROTECTION_CLEAR_MASK: GameWord = 1034;
-pub(crate) const ACTION_STUN_CLEAR_MASK: GameWord = 1044;
-pub(crate) const ACTION_PARALYZE_CLEAR_MASK: GameWord = 1022;
-pub(crate) const ACTION_HOLY_CLEAR_MASK: GameWord = 1026;
-pub(crate) const ACTION_INVISIBILITY_CLEAR_MASK: GameWord = 32;
-pub(crate) const ACTION_SEE_INVISIBLE_CLEAR_MASK: GameWord = 64;
-pub(crate) const ACTION_PARALYZE_AREA_CLEAR_MASK: GameWord = 1044;
-pub(crate) const ACTION_SEE_IN_DARK_CLEAR_MASK: GameWord = 1040;
-pub(crate) const ACTION_FLY_CLEAR_MASK: GameWord = 16;
-pub(crate) const ACTION_LEVITATE_CLEAR_MASK: GameWord = 32;
-pub(crate) const ACTION_SPEED_CLEAR_MASK: GameWord = 1048;
-pub(crate) const ACTION_STRENGTH_CLEAR_MASK: GameWord = 1030;
-pub(crate) const ACTION_DEXTERITY_CLEAR_MASK: GameWord = 1054;
-pub(crate) const ACTION_INTELLIGENCE_CLEAR_MASK: GameWord = 1051;
-pub(crate) const ACTION_WISDOM_CLEAR_MASK: GameWord = 1120;
-pub(crate) const ACTION_CONSTITUTION_CLEAR_MASK: GameWord = 1121;
-pub(crate) const ACTION_CHARISMA_CLEAR_MASK: GameWord = 1122;
-pub(crate) const ACTION_SLOWNESS_CLEAR_MASK: GameWord = 1048;
-pub(crate) const ACTION_WEAKNESS_CLEAR_MASK: GameWord = 1030;
-pub(crate) const ACTION_CLUMSINESS_CLEAR_MASK: GameWord = 1054;
-pub(crate) const ACTION_STUPIDITY_CLEAR_MASK: GameWord = 1051;
-pub(crate) const ACTION_IRRATIONALITY_CLEAR_MASK: GameWord = 1120;
-pub(crate) const ACTION_SUCCUMING_CLEAR_MASK: GameWord = 1121;
-pub(crate) const ACTION_UGLINESS_CLEAR_MASK: GameWord = 1122;
-pub(crate) const ACTION_SEE_THROUGH_WALLS_CLEAR_MASK: GameWord = 8;
-pub(crate) const ACTION_STONE_TOUCH_CLEAR_MASK: GameWord = 1022;
-pub(crate) const ACTION_BLIND_MONSTER_CLEAR_MASK: GameWord = 128;
-pub(crate) const ACTION_POSSESS_MONSTER_CLEAR_MASK: GameWord = 1022;
-pub(crate) const ACTION_MASTERY_CLEAR_MASK: GameWord = 1047;
-pub(crate) const ACTION_SHIELD_ENEMY_CLEAR_MASK: GameWord = 1032;
-pub(crate) const ACTION_AID_ENEMY_CLEAR_MASK: GameWord = 1033;
-pub(crate) const ACTION_VULNERABILITY_CLEAR_MASK: GameWord = 1034;
-pub(crate) const ACTION_HALLUCINATION_CLEAR_MASK: GameWord = 16;
-pub(crate) const ACTION_AIR_ELEMENTAL_CONTROL_CLEAR_MASK: GameWord = 20;
-pub(crate) const ACTION_WATER_ELEMENTAL_CONTROL_CLEAR_MASK: GameWord = 20;
-pub(crate) const ACTION_EARTH_ELEMENTAL_CONTROL_CLEAR_MASK: GameWord = 20;
-pub(crate) const ACTION_FIRE_ELEMENTAL_CONTROL_CLEAR_MASK: GameWord = 20;
-pub(crate) const ACTION_BREATHE_WATER_CLEAR_MASK: GameWord = 2;
-pub(crate) const ACTION_DEMON_CONTROL_CLEAR_MASK: GameWord = 7;
-pub(crate) const ACTION_ENCHANT_TO_HIT_CLEAR_MASK: GameWord = 1032;
-pub(crate) const ACTION_ENCHANT_TO_DAM_CLEAR_MASK: GameWord = 1033;
-pub(crate) const ACTION_ENCHANT_ARMOR_CLASS_CLEAR_MASK: GameWord = 1034;
-pub(crate) const ACTION_STUCK_TRAP_CLEAR_MASK: GameWord = 64;
+/// Stable keys of definitions in the master action catalog.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u16)]
+pub(crate) enum ActionId {
+    /// Magic Mapping (definition 0).
+    MagicMapping = 0,
+    /// Detect Item (definition 1).
+    DetectItem = 1,
+    /// Detect Food (definition 2).
+    DetectFood = 2,
+    /// Detect Monster (definition 3).
+    DetectMonster = 3,
+    /// Detect Traps (definition 4).
+    DetectTraps = 4,
+    /// Magic Missle (definition 5).
+    MagicMissle = 5,
+    /// Bless (definition 6).
+    Bless = 6,
+    /// Curse (definition 7).
+    Curse = 7,
+    /// Die Command (definition 8).
+    DieCommand = 8,
+    /// Halt Command (definition 9).
+    HaltCommand = 9,
+    /// Quit Command (definition 10).
+    QuitCommand = 10,
+    /// Charm Monster (definition 11).
+    CharmMonster = 11,
+    /// Splash Monsters (definition 12).
+    SplashMonsters = 12,
+    /// Drown Monster (definition 13).
+    DrownMonster = 13,
+    /// Create Water (definition 14).
+    CreateWater = 14,
+    /// Catch Fire (definition 15).
+    CatchFire = 15,
+    /// Light This Loc (definition 16).
+    LightThisLoc = 16,
+    /// Darken This Loc (definition 17).
+    DarkenThisLoc = 17,
+    /// Burning (definition 18).
+    Burning = 18,
+    /// Smoke (definition 19).
+    Smoke = 19,
+    /// Freeze (definition 20).
+    Freeze = 20,
+    /// Accuracy (definition 21).
+    Accuracy = 21,
+    /// Amplify Damage (definition 22).
+    AmplifyDamage = 22,
+    /// Protection (definition 23).
+    Protection = 23,
+    /// Displacement (definition 24).
+    Displacement = 24,
+    /// Transcription (definition 25).
+    Transcription = 25,
+    /// Weave Spell (definition 26).
+    WeaveSpell = 26,
+    /// Mend Item (definition 27).
+    MendItem = 27,
+    /// Lightning Bolt (definition 28).
+    LightningBolt = 28,
+    /// Poison (definition 29).
+    Poison = 29,
+    /// Resist Poison (definition 30).
+    ResistPoison = 30,
+    /// Stun (definition 31).
+    Stun = 31,
+    /// Smoke Cloud (definition 32).
+    SmokeCloud = 32,
+    /// Phase Door (definition 33).
+    PhaseDoor = 33,
+    /// Spoil Food (definition 34).
+    SpoilFood = 34,
+    /// Turn Undead (definition 35).
+    TurnUndead = 35,
+    /// Cure Poison (definition 36).
+    CurePoison = 36,
+    /// Heal (definition 37).
+    Heal = 37,
+    /// Fire Bolt (definition 38).
+    FireBolt = 38,
+    /// Paralyze (definition 39).
+    Paralyze = 39,
+    /// Make Item Light Source (definition 40).
+    MakeItemLightSource = 40,
+    /// Make Item Dark Source (definition 41).
+    MakeItemDarkSource = 41,
+    /// Concussion (definition 42).
+    Concussion = 42,
+    /// Purify (definition 43).
+    Purify = 43,
+    /// Unpurify (definition 44).
+    Unpurify = 44,
+    /// Unmask Monster (definition 45).
+    UnmaskMonster = 45,
+    /// Silence (definition 46).
+    Silence = 46,
+    /// Acid (definition 47).
+    Acid = 47,
+    /// Stink (definition 48).
+    Stink = 48,
+    /// Holy (definition 49).
+    Holy = 49,
+    /// Unholy (definition 50).
+    Unholy = 50,
+    /// Prayer (definition 51).
+    Prayer = 51,
+    /// Cursed (definition 52).
+    Cursed = 52,
+    /// Remove Curse (definition 53).
+    RemoveCurse = 53,
+    /// Identify Item (definition 54).
+    IdentifyItem = 54,
+    /// Line Of Cold (definition 55).
+    LineOfCold = 55,
+    /// Line Of Fire (definition 56).
+    LineOfFire = 56,
+    /// Line Of Lightning (definition 57).
+    LineOfLightning = 57,
+    /// Detect Evil (definition 58).
+    DetectEvil = 58,
+    /// Detect Good (definition 59).
+    DetectGood = 59,
+    /// Tunnelling (definition 60).
+    Tunnelling = 60,
+    /// Sheet Of Cold (definition 61).
+    SheetOfCold = 61,
+    /// Sheet Of Fire (definition 62).
+    SheetOfFire = 62,
+    /// Sheet Of Lightning (definition 63).
+    SheetOfLightning = 63,
+    /// Teleportation (definition 64).
+    Teleportation = 64,
+    /// Invisibility (definition 65).
+    Invisibility = 65,
+    /// See Invisible (definition 66).
+    SeeInvisible = 66,
+    /// Protect From Evil (definition 67).
+    ProtectFromEvil = 67,
+    /// Protect From Good (definition 68).
+    ProtectFromGood = 68,
+    /// Dispell Magic (definition 69).
+    DispellMagic = 69,
+    /// Paralyze Area (definition 70).
+    ParalyzeArea = 70,
+    /// Fear (definition 71).
+    Fear = 71,
+    /// Remove Fear (definition 72).
+    RemoveFear = 72,
+    /// Acid Cloud (definition 73).
+    AcidCloud = 73,
+    /// Water Pool (definition 74).
+    WaterPool = 74,
+    /// Acid Pool (definition 75).
+    AcidPool = 75,
+    /// See In Dark (definition 76).
+    SeeInDark = 76,
+    /// Telekinese Object (definition 77).
+    TelekineseObject = 77,
+    /// Tame Monster (definition 78).
+    TameMonster = 78,
+    /// Fireball (definition 79).
+    Fireball = 79,
+    /// Lightning Ball (definition 80).
+    LightningBall = 80,
+    /// Cold Ball (definition 81).
+    ColdBall = 81,
+    /// Summon Monster (definition 82).
+    SummonMonster = 82,
+    /// Cure Blindness (definition 83).
+    CureBlindness = 83,
+    /// Exorcise (definition 84).
+    Exorcise = 84,
+    /// Fly (definition 85).
+    Fly = 85,
+    /// Detect Magic (definition 86).
+    DetectMagic = 86,
+    /// Levitate (definition 87).
+    Levitate = 87,
+    /// Teleport Group (definition 88).
+    TeleportGroup = 88,
+    /// Strike (definition 89).
+    Strike = 89,
+    /// Claw (definition 90).
+    Claw = 90,
+    /// Bite (definition 91).
+    Bite = 91,
+    /// Sting (definition 92).
+    Sting = 92,
+    /// Slime (definition 93).
+    Slime = 93,
+    /// Crush (definition 94).
+    Crush = 94,
+    /// Entangle (definition 95).
+    Entangle = 95,
+    /// Tentacle Strike (definition 96).
+    TentacleStrike = 96,
+    /// Move To Target (definition 97).
+    MoveToTarget = 97,
+    /// Run Away (definition 98).
+    RunAway = 98,
+    /// Resist Heat (definition 99).
+    ResistHeat = 99,
+    /// Resist Cold (definition 100).
+    ResistCold = 100,
+    /// Resist Lightning (definition 101).
+    ResistLightning = 101,
+    /// Resist Fear (definition 102).
+    ResistFear = 102,
+    /// Resist Sleep (definition 103).
+    ResistSleep = 103,
+    /// Trap Door (definition 104).
+    TrapDoor = 104,
+    /// Speed (definition 105).
+    Speed = 105,
+    /// Strength (definition 106).
+    Strength = 106,
+    /// Dexterity (definition 107).
+    Dexterity = 107,
+    /// Intelligence (definition 108).
+    Intelligence = 108,
+    /// Wisdom (definition 109).
+    Wisdom = 109,
+    /// Constitution (definition 110).
+    Constitution = 110,
+    /// Charisma (definition 111).
+    Charisma = 111,
+    /// Slowness (definition 112).
+    Slowness = 112,
+    /// Weakness (definition 113).
+    Weakness = 113,
+    /// Clumsiness (definition 114).
+    Clumsiness = 114,
+    /// Stupidity (definition 115).
+    Stupidity = 115,
+    /// Irrationality (definition 116).
+    Irrationality = 116,
+    /// Succuming (definition 117).
+    Succuming = 117,
+    /// Ugliness (definition 118).
+    Ugliness = 118,
+    /// Random Move (definition 119).
+    RandomMove = 119,
+    /// Teleport To Me (definition 120).
+    TeleportToMe = 120,
+    /// Vamptowolf (definition 121).
+    Vamptowolf = 121,
+    /// Vamptobat (definition 122).
+    Vamptobat = 122,
+    /// Vampregain (definition 123).
+    Vampregain = 123,
+    /// Life Suck (definition 124).
+    LifeSuck = 124,
+    /// Throw Monster (definition 125).
+    ThrowMonster = 125,
+    /// Summon Demon (definition 126).
+    SummonDemon = 126,
+    /// Resist Paralyze (definition 127).
+    ResistParalyze = 127,
+    /// Resist Stun (definition 128).
+    ResistStun = 128,
+    /// No Operation (definition 129).
+    NoOperation = 129,
+    /// See Through Walls (definition 130).
+    SeeThroughWalls = 130,
+    /// Stone Touch (definition 131).
+    StoneTouch = 131,
+    /// Walk Through Walls (definition 132).
+    WalkThroughWalls = 132,
+    /// Food (definition 133).
+    Food = 133,
+    /// Shopkeeper (definition 134).
+    Shopkeeper = 134,
+    /// Slay Evil (definition 135).
+    SlayEvil = 135,
+    /// Slay Good (definition 136).
+    SlayGood = 136,
+    /// Slay Dragon (definition 137).
+    SlayDragon = 137,
+    /// Blind Monster (definition 138).
+    BlindMonster = 138,
+    /// Confusion (definition 139).
+    Confusion = 139,
+    /// Jump To Target (definition 140).
+    JumpToTarget = 140,
+    /// Teleport Control (definition 141).
+    TeleportControl = 141,
+    /// Possess Monster (definition 142).
+    PossessMonster = 142,
+    /// Mastery (definition 143).
+    Mastery = 143,
+    /// Monster Pray (definition 144).
+    MonsterPray = 144,
+    /// Steal (definition 145).
+    Steal = 145,
+    /// Wakeup Area (definition 146).
+    WakeupArea = 146,
+    /// Throw Item (definition 147).
+    ThrowItem = 147,
+    /// Summon Undead (definition 148).
+    SummonUndead = 148,
+    /// Clone Self (definition 149).
+    CloneSelf = 149,
+    /// Restore Mana (definition 150).
+    RestoreMana = 150,
+    /// Recharging (definition 151).
+    Recharging = 151,
+    /// Spray Web (definition 152).
+    SprayWeb = 152,
+    /// Shield Enemy (definition 153).
+    ShieldEnemy = 153,
+    /// Aid Enemy (definition 154).
+    AidEnemy = 154,
+    /// Vulnerability (definition 155).
+    Vulnerability = 155,
+    /// Hallucination (definition 156).
+    Hallucination = 156,
+    /// Air Elemental Control (definition 157).
+    AirElementalControl = 157,
+    /// Water Elemental Control (definition 158).
+    WaterElementalControl = 158,
+    /// Earth Elemental Control (definition 159).
+    EarthElementalControl = 159,
+    /// Fire Elemental Control (definition 160).
+    FireElementalControl = 160,
+    /// Alchemy (definition 161).
+    Alchemy = 161,
+    /// Breathe Water (definition 162).
+    BreatheWater = 162,
+    /// Demon Control (definition 163).
+    DemonControl = 163,
+    /// Enchant To Hit (definition 164).
+    EnchantToHit = 164,
+    /// Enchant To Dam (definition 165).
+    EnchantToDam = 165,
+    /// Enchant Armor Class (definition 166).
+    EnchantArmorClass = 166,
+    /// Monster Fly (definition 167).
+    MonsterFly = 167,
+    /// Monster Land (definition 168).
+    MonsterLand = 168,
+    /// Summon Animal (definition 169).
+    SummonAnimal = 169,
+    /// Knowledge (definition 170).
+    Knowledge = 170,
+    /// Stone To Flesh (definition 171).
+    StoneToFlesh = 171,
+    /// Stuck Trap (definition 172).
+    StuckTrap = 172,
+    /// Fog Cloud (definition 173).
+    FogCloud = 173,
+    /// Poison Cloud (definition 174).
+    PoisonCloud = 174,
+    /// Stink Cloud (definition 175).
+    StinkCloud = 175,
+    /// Make Wall (definition 176).
+    MakeWall = 176,
+}
 
-// Effect stacking, trigger, and query families.
-pub(crate) const TAG_NONE: EffectTag = 0;
-pub(crate) const TAG_UNRESOLVED_1: EffectTag = 1;
-pub(crate) const TAG_UNRESOLVED_3: EffectTag = 3;
-pub(crate) const TAG_UNRESOLVED_20: EffectTag = 20;
-pub(crate) const TAG_UNRESOLVED_21: EffectTag = 21;
-pub(crate) const TAG_UNRESOLVED_22: EffectTag = 22;
-pub(crate) const TAG_UNRESOLVED_23: EffectTag = 23;
-pub(crate) const TAG_UNRESOLVED_24: EffectTag = 24;
-pub(crate) const TAG_UNRESOLVED_28: EffectTag = 28;
-pub(crate) const TAG_UNRESOLVED_29: EffectTag = 29;
-pub(crate) const TAG_UNRESOLVED_32: EffectTag = 32;
-pub(crate) const TAG_UNRESOLVED_36: EffectTag = 36;
-pub(crate) const TAG_UNRESOLVED_37: EffectTag = 37;
-pub(crate) const TAG_UNRESOLVED_38: EffectTag = 38;
-pub(crate) const TAG_UNRESOLVED_39: EffectTag = 39;
-pub(crate) const TAG_UNRESOLVED_40: EffectTag = 40;
-pub(crate) const TAG_UNRESOLVED_42: EffectTag = 42;
-pub(crate) const TAG_UNRESOLVED_43: EffectTag = 43;
-pub(crate) const TAG_UNRESOLVED_45: EffectTag = 45;
-pub(crate) const TAG_UNRESOLVED_46: EffectTag = 46;
-pub(crate) const TAG_UNRESOLVED_49: EffectTag = 49;
-pub(crate) const TAG_UNRESOLVED_50: EffectTag = 50;
-pub(crate) const TAG_UNRESOLVED_52: EffectTag = 52;
-pub(crate) const TAG_UNRESOLVED_53: EffectTag = 53;
-pub(crate) const TAG_UNRESOLVED_54: EffectTag = 54;
-pub(crate) const TAG_UNRESOLVED_55: EffectTag = 55;
-pub(crate) const TAG_UNRESOLVED_56: EffectTag = 56;
-pub(crate) const TAG_UNRESOLVED_57: EffectTag = 57;
-pub(crate) const TAG_UNRESOLVED_60: EffectTag = 60;
-pub(crate) const TAG_UNRESOLVED_64: EffectTag = 64;
-pub(crate) const TAG_UNRESOLVED_65: EffectTag = 65;
-pub(crate) const TAG_UNRESOLVED_66: EffectTag = 66;
-pub(crate) const TAG_UNRESOLVED_67: EffectTag = 67;
-pub(crate) const TAG_UNRESOLVED_68: EffectTag = 68;
-pub(crate) const TAG_UNRESOLVED_69: EffectTag = 69;
-pub(crate) const TAG_UNRESOLVED_76: EffectTag = 76;
-pub(crate) const TAG_UNRESOLVED_78: EffectTag = 78;
-pub(crate) const TAG_UNRESOLVED_79: EffectTag = 79;
-pub(crate) const TAG_UNRESOLVED_81: EffectTag = 81;
-pub(crate) const TAG_UNRESOLVED_83: EffectTag = 83;
-pub(crate) const TAG_UNRESOLVED_84: EffectTag = 84;
-pub(crate) const TAG_UNRESOLVED_85: EffectTag = 85;
-pub(crate) const TAG_UNRESOLVED_87: EffectTag = 87;
-pub(crate) const TAG_UNRESOLVED_88: EffectTag = 88;
-pub(crate) const TAG_UNRESOLVED_99: EffectTag = 99;
-pub(crate) const TAG_UNRESOLVED_100: EffectTag = 100;
-pub(crate) const TAG_UNRESOLVED_101: EffectTag = 101;
-pub(crate) const TAG_UNRESOLVED_102: EffectTag = 102;
-pub(crate) const TAG_UNRESOLVED_103: EffectTag = 103;
-pub(crate) const TAG_UNRESOLVED_105: EffectTag = 105;
-pub(crate) const TAG_UNRESOLVED_106: EffectTag = 106;
-pub(crate) const TAG_UNRESOLVED_107: EffectTag = 107;
-pub(crate) const TAG_UNRESOLVED_108: EffectTag = 108;
-pub(crate) const TAG_UNRESOLVED_109: EffectTag = 109;
-pub(crate) const TAG_UNRESOLVED_110: EffectTag = 110;
-pub(crate) const TAG_UNRESOLVED_111: EffectTag = 111;
-pub(crate) const TAG_UNRESOLVED_112: EffectTag = 112;
-pub(crate) const TAG_UNRESOLVED_113: EffectTag = 113;
-pub(crate) const TAG_UNRESOLVED_114: EffectTag = 114;
-pub(crate) const TAG_UNRESOLVED_115: EffectTag = 115;
-pub(crate) const TAG_UNRESOLVED_116: EffectTag = 116;
-pub(crate) const TAG_UNRESOLVED_117: EffectTag = 117;
-pub(crate) const TAG_UNRESOLVED_118: EffectTag = 118;
-pub(crate) const TAG_UNRESOLVED_126: EffectTag = 126;
-pub(crate) const TAG_UNRESOLVED_127: EffectTag = 127;
-pub(crate) const TAG_UNRESOLVED_128: EffectTag = 128;
-pub(crate) const TAG_UNRESOLVED_130: EffectTag = 130;
-pub(crate) const TAG_UNRESOLVED_132: EffectTag = 132;
-pub(crate) const TAG_UNRESOLVED_135: EffectTag = 135;
-pub(crate) const TAG_UNRESOLVED_136: EffectTag = 136;
-pub(crate) const TAG_UNRESOLVED_137: EffectTag = 137;
-pub(crate) const TAG_UNRESOLVED_138: EffectTag = 138;
-pub(crate) const TAG_UNRESOLVED_139: EffectTag = 139;
-pub(crate) const TAG_UNRESOLVED_141: EffectTag = 141;
-pub(crate) const TAG_UNRESOLVED_143: EffectTag = 143;
-pub(crate) const TAG_UNRESOLVED_150: EffectTag = 150;
-pub(crate) const TAG_UNRESOLVED_151: EffectTag = 151;
-pub(crate) const TAG_UNRESOLVED_152: EffectTag = 152;
-pub(crate) const TAG_UNRESOLVED_153: EffectTag = 153;
-pub(crate) const TAG_UNRESOLVED_154: EffectTag = 154;
-pub(crate) const TAG_UNRESOLVED_155: EffectTag = 155;
-pub(crate) const TAG_UNRESOLVED_156: EffectTag = 156;
-pub(crate) const TAG_UNRESOLVED_157: EffectTag = 157;
-pub(crate) const TAG_UNRESOLVED_158: EffectTag = 158;
-pub(crate) const TAG_UNRESOLVED_159: EffectTag = 159;
-pub(crate) const TAG_UNRESOLVED_160: EffectTag = 160;
-pub(crate) const TAG_UNRESOLVED_162: EffectTag = 162;
-pub(crate) const TAG_UNRESOLVED_163: EffectTag = 163;
-pub(crate) const TAG_UNRESOLVED_164: EffectTag = 164;
-pub(crate) const TAG_UNRESOLVED_165: EffectTag = 165;
-pub(crate) const TAG_UNRESOLVED_166: EffectTag = 166;
-pub(crate) const TAG_UNRESOLVED_170: EffectTag = 170;
-pub(crate) const TAG_UNRESOLVED_173: EffectTag = 173;
-pub(crate) const TAG_UNRESOLVED_174: EffectTag = 174;
-pub(crate) const TAG_UNRESOLVED_175: EffectTag = 175;
-pub(crate) const TAG_UNRESOLVED_176: EffectTag = 176;
-pub(crate) const TAG_ON_WEAR: EffectTag = 1001;
-pub(crate) const TAG_ON_TAKE_OFF: EffectTag = 1002;
-pub(crate) const TAG_FASTENED_ITEM: EffectTag = 1003;
-pub(crate) const TAG_ON_PICK_UP: EffectTag = 1004;
-pub(crate) const TAG_ON_OPERATE: EffectTag = 1005;
-pub(crate) const TAG_ARRIVAL: EffectTag = 1009;
-pub(crate) const TAG_UNRESOLVED_1010: EffectTag = 1010;
-pub(crate) const TAG_UNRESOLVED_1011: EffectTag = 1011;
-pub(crate) const TAG_ON_READ: EffectTag = 1020;
-pub(crate) const TAG_PRE_ACTION_PHASE: EffectTag = 1022;
-pub(crate) const TAG_ITEM_USE: EffectTag = 1023;
-pub(crate) const TAG_ITEM_IMPACT: EffectTag = 1026;
-pub(crate) const TAG_FIELD_UPKEEP: EffectTag = 1043;
-pub(crate) const TAG_ACTION_PHASE: EffectTag = 1044;
-pub(crate) const TAG_TAUGHT_SPELL: EffectTag = 1047;
-pub(crate) const TAG_ITEM_SHATTER: EffectTag = 1052;
-pub(crate) const TAG_MAP_FIELD: EffectTag = 1118;
-pub(crate) const TAG_POST_TRIGGER: EffectTag = 1119;
+impl ActionId {
+    /// Return the exact key stored in a live action reference.
+    pub(crate) const fn id(self) -> ActionDefinitionId {
+        self as ActionDefinitionId
+    }
 
-// Selectors for the typed native dispatch table.
-pub(crate) const HANDLER_NO_OPERATION: EffectHandler = 0;
-pub(crate) const HANDLER_APPLY_BLESSING: EffectHandler = 1;
-pub(crate) const HANDLER_APPLY_ACTOR_CURSE: EffectHandler = 2;
-pub(crate) const HANDLER_UPDATE_PARALYZED_ACTOR: EffectHandler = 3;
-pub(crate) const HANDLER_APPLY_DEFINITION_SPELL: EffectHandler = 5;
-pub(crate) const HANDLER_PROCESS_FLINCH: EffectHandler = 6;
-pub(crate) const HANDLER_CREATE_MAP_FIELD: EffectHandler = 7;
-pub(crate) const HANDLER_APPLY_RANGE_GATED_EFFECT: EffectHandler = 8;
-pub(crate) const HANDLER_RESOLVE_ACTOR_CAST: EffectHandler = 9;
-pub(crate) const HANDLER_THROW_ACTOR_ITEM: EffectHandler = 10;
-pub(crate) const HANDLER_PROCESS_TARGET_INTERACTION: EffectHandler = 11;
-pub(crate) const HANDLER_CONFUSED_WANDER_OR_PURSUE_TICK: EffectHandler = 12;
-pub(crate) const HANDLER_APPLY_FEAR: EffectHandler = 13;
-pub(crate) const HANDLER_CREATE_POISON_EFFECTS: EffectHandler = 14;
-pub(crate) const HANDLER_GENERATE_MAP_FIELD: EffectHandler = 15;
-pub(crate) const HANDLER_CREATE_DEFINITION_FIELD: EffectHandler = 16;
-pub(crate) const HANDLER_APPLY_POOL_IMMERSION: EffectHandler = 17;
-pub(crate) const HANDLER_UPDATE_ACTOR_SMOKE_DAMAGE: EffectHandler = 18;
-pub(crate) const HANDLER_RESOLVE_WEAPON_IMPACT: EffectHandler = 19;
-pub(crate) const HANDLER_APPLY_NOXIOUS_GAS: EffectHandler = 20;
-pub(crate) const HANDLER_APPLY_SCALED_EFFECT_ONE: EffectHandler = 21;
-pub(crate) const HANDLER_ADD_CELL_LIGHT: EffectHandler = 22;
-pub(crate) const HANDLER_SUBTRACT_CELL_LIGHT: EffectHandler = 23;
-pub(crate) const HANDLER_APPLY_SCALED_EFFECT_TWO: EffectHandler = 24;
-pub(crate) const HANDLER_APPLY_LIGHT: EffectHandler = 25;
-pub(crate) const HANDLER_RELOCATE_ACTOR: EffectHandler = 26;
-pub(crate) const HANDLER_RELOCATE_FEATURE_DISTANT: EffectHandler = 27;
-pub(crate) const HANDLER_REDUCE_FEAR: EffectHandler = 28;
-pub(crate) const HANDLER_FINISH_ITEM_POISONING: EffectHandler = 29;
-pub(crate) const HANDLER_APPLY_ACTOR_LINKED_EFFECTS: EffectHandler = 30;
-pub(crate) const HANDLER_POISON_ITEM: EffectHandler = 31;
-pub(crate) const HANDLER_CREATE_RECORD_EFFECT: EffectHandler = 32;
-pub(crate) const HANDLER_CREATE_ACTOR_TOUCH_EFFECT: EffectHandler = 33;
-pub(crate) const HANDLER_PHASE_ACTOR_AWAY: EffectHandler = 34;
-pub(crate) const HANDLER_RESOLVE_STRIKE_DAMAGE: EffectHandler = 35;
-pub(crate) const HANDLER_APPLY_DEFINITION_EFFECT: EffectHandler = 36;
-pub(crate) const HANDLER_POSSIBLY_ESCAPE_CHARM: EffectHandler = 37;
-pub(crate) const HANDLER_UPDATE_ACTOR_REVIVAL: EffectHandler = 39;
-pub(crate) const HANDLER_REMOVE_ITEM_CURSE: EffectHandler = 40;
-pub(crate) const HANDLER_CREATE_CURSE_EFFECTS: EffectHandler = 41;
-pub(crate) const HANDLER_APPLY_ACTOR_IMPACT: EffectHandler = 42;
-pub(crate) const HANDLER_PROCESS_COLLISION_EFFECT: EffectHandler = 43;
-pub(crate) const HANDLER_APPLY_ACTOR_RESOURCE_DRAIN: EffectHandler = 45;
-pub(crate) const HANDLER_ATTACH_SCHEDULED_ITEM_EFFECT: EffectHandler = 46;
-pub(crate) const HANDLER_UPDATE_MAP_DISPLAY_CELL: EffectHandler = 48;
-pub(crate) const HANDLER_REFRESH_EMPTY_MAPCHAR: EffectHandler = 49;
-pub(crate) const HANDLER_REFRESH_OBJECT_CELL: EffectHandler = 50;
-pub(crate) const HANDLER_CHOOSE_RETREAT_DIRECTION: EffectHandler = 51;
-pub(crate) const HANDLER_TAME_MONSTER: EffectHandler = 52;
-pub(crate) const HANDLER_FEED_ACTOR: EffectHandler = 53;
-pub(crate) const HANDLER_REVEAL_HIDDEN_HAZARD: EffectHandler = 54;
-pub(crate) const HANDLER_SELECT_MODE_SIX_AND_SHOW_TEXT: EffectHandler = 55;
-pub(crate) const HANDLER_CLEAR_MAP_HAZARD: EffectHandler = 56;
-pub(crate) const HANDLER_APPLY_POISON: EffectHandler = 57;
-pub(crate) const HANDLER_SPLIT_SOURCE_RECORDS_FIRST_ALIAS: EffectHandler = 58;
-pub(crate) const HANDLER_SPLIT_SOURCE_RECORDS_SECOND_ALIAS: EffectHandler = 59;
-pub(crate) const HANDLER_SPLIT_SOURCE_RECORDS_THIRD_ALIAS: EffectHandler = 60;
-pub(crate) const HANDLER_CHOOSE_RANDOM_ACTION: EffectHandler = 61;
-pub(crate) const HANDLER_TELEPORT_ACTOR: EffectHandler = 62;
-pub(crate) const HANDLER_CHANGE_FOCUS_GLYPH_B: EffectHandler = 63;
-pub(crate) const HANDLER_CHANGE_FOCUS_GLYPH_V: EffectHandler = 64;
-pub(crate) const HANDLER_CHANGE_FOCUS_GLYPH_A: EffectHandler = 65;
-pub(crate) const HANDLER_REGENERATE_FOCUS_ACTOR: EffectHandler = 66;
-pub(crate) const HANDLER_DRAIN_EXPERIENCE_LEVEL: EffectHandler = 67;
-pub(crate) const HANDLER_APPLY_AGE_DISPLACEMENT: EffectHandler = 68;
-pub(crate) const HANDLER_SUMMON_MONSTER_BY_NAME: EffectHandler = 69;
-pub(crate) const HANDLER_SPAWN_TIMED_CONTEXT_EFFECT: EffectHandler = 70;
-pub(crate) const HANDLER_MOVE_SELECTED_OBJECT: EffectHandler = 71;
-pub(crate) const HANDLER_DRAIN_AURA_BEARER: EffectHandler = 72;
-pub(crate) const HANDLER_IDENTIFY_ITEM_BY_LEVEL: EffectHandler = 73;
-pub(crate) const HANDLER_APPLY_PIT_TRAP: EffectHandler = 75;
-pub(crate) const HANDLER_SHOPKEEPER_TRACK_CUSTOMER: EffectHandler = 76;
-pub(crate) const HANDLER_APPLY_CONDITIONAL_DAMAGE: EffectHandler = 77;
-pub(crate) const HANDLER_CLEAR_BLINDNESS_STATUS: EffectHandler = 78;
-pub(crate) const HANDLER_UPDATE_ACTOR_JUMP: EffectHandler = 79;
-pub(crate) const HANDLER_OBJECT_CONFUSION_EFFECT_TICK: EffectHandler = 80;
-pub(crate) const HANDLER_REMOVE_SPIRIT: EffectHandler = 81;
-pub(crate) const HANDLER_UPDATE_DEITY_PRAYER: EffectHandler = 82;
-pub(crate) const HANDLER_CRAFT_ITEM_ATTACHMENT: EffectHandler = 83;
-pub(crate) const HANDLER_RESOLVE_ACTOR_THEFT: EffectHandler = 84;
-pub(crate) const HANDLER_WAKE_ON_NOISE: EffectHandler = 85;
-pub(crate) const HANDLER_APPLY_ACTOR_BOOST: EffectHandler = 86;
-pub(crate) const HANDLER_APPLY_RANDOM_FOCUS_ACTION: EffectHandler = 87;
-pub(crate) const HANDLER_APPLY_SOURCE_FOCUS_ACTION: EffectHandler = 88;
-pub(crate) const HANDLER_CREATE_SENSITIVITY: EffectHandler = 89;
-pub(crate) const HANDLER_APPLY_RANK_GATED_FOCUS_LINK: EffectHandler = 90;
-pub(crate) const HANDLER_APPLY_PROTECTION: EffectHandler = 91;
-pub(crate) const HANDLER_TRIGGER_CELL_TRANSITION: EffectHandler = 92;
-pub(crate) const HANDLER_APPLY_FLEEING_IF_VULNERABLE: EffectHandler = 93;
-pub(crate) const HANDLER_CURE_POISON: EffectHandler = 94;
-pub(crate) const HANDLER_APPLY_HEALING_OR_PAIN: EffectHandler = 95;
-pub(crate) const HANDLER_REFRESH_OBJECT_GLYPH: EffectHandler = 96;
-pub(crate) const HANDLER_ADD_SCALED_CHARGE: EffectHandler = 97;
-pub(crate) const HANDLER_PROCESS_CHARGED_WAND: EffectHandler = 98;
-pub(crate) const HANDLER_CREATE_ITEM_IN_EMPTY_CELL: EffectHandler = 99;
-pub(crate) const HANDLER_APPLY_EFFECT_IF_TYPE_MATCHES: EffectHandler = 100;
-pub(crate) const HANDLER_MIX_CARRIED_POTIONS: EffectHandler = 101;
-pub(crate) const HANDLER_CONSUME_ELIGIBLE_EFFECT: EffectHandler = 102;
-pub(crate) const HANDLER_APPLY_VISIBLE_IMPACT: EffectHandler = 103;
-pub(crate) const HANDLER_APPLY_PROBABILISTIC_ACTOR_DAMAGE: EffectHandler = 104;
-pub(crate) const HANDLER_EXECUTE_POSITION_CALLBACKS: EffectHandler = 110;
-pub(crate) const HANDLER_EXECUTE_ITEM_CALLBACKS: EffectHandler = 111;
-pub(crate) const HANDLER_APPLY_POSITIONED_CHAIN: EffectHandler = 112;
-pub(crate) const HANDLER_DISPATCH_KIND_DESCRIPTOR: EffectHandler = 114;
-pub(crate) const HANDLER_DISPATCH_ITEM_ACTION: EffectHandler = 117;
-pub(crate) const HANDLER_SHOW_WALL_COLLISION_MESSAGE: EffectHandler = 120;
-pub(crate) const HANDLER_SHOW_CLOSED_DOOR_MESSAGE: EffectHandler = 121;
-pub(crate) const HANDLER_APPLY_ACTOR_EFFECT: EffectHandler = 123;
-pub(crate) const HANDLER_SHOW_TRIGGERED_TRAP_MESSAGE: EffectHandler = 124;
-pub(crate) const HANDLER_SHOW_CURSED_ITEM_MESSAGE: EffectHandler = 125;
-pub(crate) const HANDLER_DISPATCH_ACTING_ITEM_SUCCESS: EffectHandler = 126;
-pub(crate) const HANDLER_APPLY_CURRENT_ACTION_PAIR: EffectHandler = 127;
-pub(crate) const HANDLER_DRAIN_POSITIONED_ACTOR: EffectHandler = 128;
-pub(crate) const HANDLER_APPLY_TWO_OPERATIONS: EffectHandler = 129;
-pub(crate) const HANDLER_APPLY_WEB_TO_ACTOR: EffectHandler = 130;
-pub(crate) const HANDLER_DISPATCH_ACTING_ITEM_SUCCESS_ALT: EffectHandler = 132;
-pub(crate) const HANDLER_APPLY_ACTOR_ACTION: EffectHandler = 135;
-pub(crate) const HANDLER_EXECUTE_SELECTED_ACTION: EffectHandler = 136;
-pub(crate) const HANDLER_BEGIN_ACTOR_TOUCH: EffectHandler = 137;
-pub(crate) const HANDLER_APPLY_ACTOR_EFFECT_CHAIN: EffectHandler = 138;
-pub(crate) const HANDLER_APPLY_RANDOM_INTOXICATION: EffectHandler = 141;
-pub(crate) const HANDLER_TOTAL_EFFECT_ACCUMULATOR_SECONDARY: EffectHandler = 144;
-pub(crate) const HANDLER_TOTAL_EFFECT_ACCUMULATOR_TERTIARY: EffectHandler = 145;
-pub(crate) const HANDLER_APPLY_CELL_SILENCE: EffectHandler = 156;
-pub(crate) const HANDLER_TELEPORT_GROUP_ACTION: EffectHandler = 157;
-pub(crate) const HANDLER_SHOW_IF_SELECTED_RECORD: EffectHandler = 160;
-pub(crate) const HANDLER_SHOW_RUMOR_EVENT: EffectHandler = 161;
-pub(crate) const HANDLER_APPLY_POTION_TO_HELD_ITEM: EffectHandler = 162;
-pub(crate) const HANDLER_TRANSFER_SELECTED_ITEM: EffectHandler = 163;
-pub(crate) const HANDLER_UPDATE_ACTOR_WANDERING: EffectHandler = 165;
-pub(crate) const HANDLER_OBJECT_TELL_TIME_EFFECT: EffectHandler = 167;
-pub(crate) const HANDLER_START_FLYING: EffectHandler = 168;
-pub(crate) const HANDLER_POSSIBLY_LAND: EffectHandler = 169;
-pub(crate) const HANDLER_UPDATE_FOCUSED_ACTOR: EffectHandler = 170;
-pub(crate) const HANDLER_RESTORE_ACTOR_RESOURCES: EffectHandler = 171;
-pub(crate) const HANDLER_MARK_WALL_CELL: EffectHandler = 175;
-pub(crate) const HANDLER_WARN_ABOUT_FOG: EffectHandler = 176;
+    /// Return the handler-specific word carried by this action's
+    /// applicability union, or zero when it carries no such word.
+    pub(crate) const fn clear_mask(self) -> GameWord {
+        match self {
+            Self::CharmMonster => 1022,
+            Self::Freeze => 1022,
+            Self::Accuracy => 1032,
+            Self::AmplifyDamage => 1033,
+            Self::Protection => 1034,
+            Self::Stun => 1044,
+            Self::Paralyze => 1022,
+            Self::Holy => 1026,
+            Self::Invisibility => 32,
+            Self::SeeInvisible => 64,
+            Self::ParalyzeArea => 1044,
+            Self::SeeInDark => 1040,
+            Self::Fly => 16,
+            Self::Levitate => 32,
+            Self::Speed => 1048,
+            Self::Strength => 1030,
+            Self::Dexterity => 1054,
+            Self::Intelligence => 1051,
+            Self::Wisdom => 1120,
+            Self::Constitution => 1121,
+            Self::Charisma => 1122,
+            Self::Slowness => 1048,
+            Self::Weakness => 1030,
+            Self::Clumsiness => 1054,
+            Self::Stupidity => 1051,
+            Self::Irrationality => 1120,
+            Self::Succuming => 1121,
+            Self::Ugliness => 1122,
+            Self::SeeThroughWalls => 8,
+            Self::StoneTouch => 1022,
+            Self::BlindMonster => 128,
+            Self::PossessMonster => 1022,
+            Self::Mastery => 1047,
+            Self::ShieldEnemy => 1032,
+            Self::AidEnemy => 1033,
+            Self::Vulnerability => 1034,
+            Self::Hallucination => 16,
+            Self::AirElementalControl => 20,
+            Self::WaterElementalControl => 20,
+            Self::EarthElementalControl => 20,
+            Self::FireElementalControl => 20,
+            Self::BreatheWater => 2,
+            Self::DemonControl => 7,
+            Self::EnchantToHit => 1032,
+            Self::EnchantToDam => 1033,
+            Self::EnchantArmorClass => 1034,
+            Self::StuckTrap => 64,
+            _ => 0,
+        }
+    }
+}
+
+/// Equality families used to trigger, query, replace, or stack effects.
+///
+/// A tag has no behavior by itself. Gameplay code compares it while
+/// walking effect chains; the selected handler gives the record behavior.
+/// Item adjective and suffix action-name references are absent here:
+/// `CatalogRecordTag` represents that separate use of the overloaded
+/// live-record word.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u16)]
+pub(crate) enum EffectTagId {
+    /// reserved family word (1), present only on innate actor grants of effect kinds 125 and 164; no translated rule compares it.
+    /// Catalog contexts: unresolved 125, unresolved 164.
+    ReservedInnateEffectFamily = 1,
+    /// tag 1001: TAG_ON_WEAR.
+    /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, breathe water, charisma, clumsiness, constitution, dexterity, displacement, fly, hallucination, intelligence, invisibility, irrationality, knowledge, levitate, protection, resist cold, resist fear, resist heat, resist lightning, resist paralyze, resist sleep, resist stun, see invisible, see in dark, see through walls, shield enemy, slowness, speed, strength, stupidity, succuming, teleport control, ugliness, unmask monster, vulnerability, walk through walls, weakness, wisdom, actor curse.
+    OnWear = 1001,
+    /// tag 1002: TAG_ON_TAKE_OFF.
+    /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, breathe water, charisma, clumsiness, constitution, dexterity, displacement, fly, hallucination, intelligence, invisibility, irrationality, knowledge, levitate, protection, resist cold, resist fear, resist heat, resist lightning, resist paralyze, resist sleep, resist stun, see invisible, see in dark, see through walls, shield enemy, slowness, speed, strength, stupidity, succuming, teleport control, ugliness, unmask monster, vulnerability, walk through walls, weakness, wisdom, actor curse.
+    OnTakeOff = 1002,
+    /// tag 1003: TAG_FASTENED_ITEM.
+    /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, fly, mastery, see through walls, shield enemy, unmask monster, vulnerability, walk through walls, weakness, actor curse.
+    FastenedItem = 1003,
+    /// tag 1004: TAG_ON_PICK_UP.
+    /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, fly, make item light source, mastery, see through walls, shield enemy, unmask monster, vulnerability, walk through walls, weakness, actor curse, time telling item.
+    OnPickUp = 1004,
+    /// tag 1005: TAG_ON_OPERATE.
+    /// Catalog contexts: closed door collision, hazard trigger.
+    OnOperate = 1005,
+    /// tag 1009: TAG_ARRIVAL / TAG_FIELD_CREATURE_EFFECT.
+    /// Catalog contexts: active cell value.
+    Arrival = 1009,
+    /// generated item-property action family (1010).
+    /// Catalog contexts: detect item, detect monster, enchant armor class, enchant to dam, enchant to hit, identify item, magic mapping, make item light source, paralyze, recharging, restore mana, summon demon, teleportation, teleport group, rumor source.
+    ItemPropertyAction = 1010,
+    /// innate actor-action family (1011).
+    /// Catalog contexts: acid cloud, alchemy, bite, blind monster, burning, charm monster, claw, clone self, cold ball, concussion, confusion, crush, curse, drown monster, entangle, fear, fireball, fire bolt, fog cloud, hallucination, jump to target, levitate, life suck, lightning ball, lightning bolt, line of cold, magic missle, make item dark source, make item light source, monster fly, monster land, monster pray, move to target, paralyze, phase door, poison, poison cloud, possess monster, random move, run away, shopkeeper, silence, slime, spray web, steal, sting, stink, stink cloud, stone touch, strike, summon demon, summon undead, telekinese object, teleportation, teleport to me, tentacle strike, throw monster, vampregain, vamptobat, vamptowolf, creature disguise, none.
+    InnateActorAction = 1011,
+    /// tag 1020: TAG_ON_READ.
+    /// Catalog contexts: air elemental control, cold ball, confusion, dispell magic, earth elemental control, exorcise, fireball, fire bolt, fire elemental control, fog cloud, heal, invisibility, line of cold, line of fire, line of lightning, make wall, poison cloud, protect from evil, protect from good, purify, remove curse, see invisible, silence, smoke cloud, spray web, stink cloud, summon demon, tame monster, teleportation, teleport group, tunnelling, walk through walls, water elemental control.
+    OnRead = 1020,
+    /// tag 1022: TAG_PRE_ACTION_PHASE.
+    /// Catalog contexts: actor regeneration tick.
+    PreActionPhase = 1022,
+    /// tag 1023: TAG_ITEM_USE.
+    /// Catalog contexts: food, hallucination, invisibility, poison, see invisible, spoiled item.
+    ItemUse = 1023,
+    /// tag 1026: TAG_ITEM_IMPACT.
+    /// Catalog contexts: concussion, fire bolt, heal, lightning bolt, line of cold, paralyze, slay dragon, slay evil, slay good, poison finisher, poison item companion.
+    ItemImpact = 1026,
+    /// tag 1043: TAG_CONCEALED_ITEM / TAG_FIELD_UPKEEP.
+    /// Catalog contexts: active cell value, concealed item, door guard.
+    FieldUpkeep = 1043,
+    /// tag 1044: TAG_ACTION_PHASE.
+    /// Catalog contexts: wandering.
+    ActionPhase = 1044,
+    /// tag 1047: TAG_TAUGHT_SPELL.
+    /// Catalog contexts: demon control, fireball, fire bolt, lightning bolt, line of cold, line of fire, throw item, tunnelling.
+    TaughtSpell = 1047,
+    /// tag 1052: TAG_ITEM_SHATTER.
+    /// Catalog contexts: blind monster, charisma, clumsiness, confusion, constitution, cure blindness, cure poison, detect item, detect monster, dexterity, hallucination, intelligence, irrationality, knowledge, paralyze, poison, resist cold, resist fear, resist heat, resist lightning, resist sleep, see in dark, slowness, speed, strength, stupidity, succuming, ugliness, weakness, wisdom.
+    ItemShatter = 1052,
+    /// tag 1118: TAG_MAP_FIELD.
+    /// Catalog contexts: acid cloud, cold ball, fireball, smoke cloud, teleportation, teleport group, trap door, water pool, active cell value, cell value, hazard.
+    MapField = 1118,
+    /// tag 1119: TAG_POST_TRIGGER.
+    /// Catalog contexts: concussion, trap door, hazard.
+    PostTrigger = 1119,
+}
+
+impl EffectTagId {
+    /// Return the exact family word stored in a live effect record.
+    pub(crate) const fn id(self) -> EffectTag {
+        self as EffectTag
+    }
+}
