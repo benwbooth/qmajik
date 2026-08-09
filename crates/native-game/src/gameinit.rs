@@ -1,0 +1,2171 @@
+//! Direct translation of `recomp/source/gameinit.c`.
+//!
+//! This is the recovered program entry translation unit. It owns startup,
+//! phase turns, perception, player input, deferred events, and the small list
+//! helpers historically linked beside them. Native Rust keeps the original
+//! ordering and decisions while replacing segmented pointers with typed arena
+//! identities and presenting semantic drawing operations to the host.
+
+use crate::cellrm::{cell_accepts_object, cell_transmits_sight};
+use crate::mapall::{
+    clear_terrain_grid as clear_native_terrain_grid, mark_terrain_grid as mark_native_terrain_grid,
+    position_in_bounds, MapState,
+};
+use crate::model::{
+    Actor, ActorModes, ActorStateFlags, Calendar, Direction, EffectFlags, EffectHandler,
+    EffectKind, EffectRecord, EffectTag, EventCallback, EventRecord, GameClock, GameInt, GameState,
+    GameWord, Id, Item, ItemFlags, MapGrid, Position, TerrainKind, Viewport,
+};
+use crate::platform::{KeyCode, KeyInput, MessageSink, RandomSource};
+use crate::poolmem::{allocate_pool_record, free_record_chain, PoolState};
+use crate::statall::noticing_roll;
+
+const MAP_ROWS: usize = 100;
+const MAP_COLUMNS: usize = 50;
+const LAST_MAP_ROW: GameInt = 99;
+const LAST_MAP_COLUMN: GameInt = 49;
+const VIEW_ROWS: GameInt = 24;
+const VIEW_COLUMNS: GameInt = 16;
+const MAXIMUM_VIEW_TOP: GameInt = 76;
+const MAXIMUM_VIEW_LEFT: GameInt = 34;
+const INITIAL_SCROLL_MARGIN: GameInt = 4;
+const INITIAL_DUNGEON_LEVEL: GameInt = 75;
+const INITIAL_WORLD_EVENT_DELAY: GameInt = 5_000;
+const INITIAL_WORLD_EVENT_KIND: GameInt = 177;
+const STARTUP_DELAY_MILLISECONDS: u32 = 1;
+
+const CONSTITUTION_STAT: usize = 2;
+const INTELLIGENCE_STAT: usize = 3;
+const REGENERATION_ROLL_FACES: GameInt = 10;
+const REGENERATION_ROLL_UNDER: GameInt = 2;
+const REGENERATION_STAT_DIVISOR: GameInt = 6;
+const TAG_PRE_ACTION_PHASE: EffectTag = 1_022;
+const TAG_ACTION_PHASE: EffectTag = 1_044;
+
+const DIRECTION_RETRY_LIMIT: usize = 16;
+const DIRECTION_ROLL_FACES: GameInt = 9;
+const CENTER_DIRECTION: GameInt = 5;
+
+const SIGHT_RADIUS: GameInt = 12;
+const PERCENT_SCALE: GameInt = 100;
+const EFFECT_BLOCKS_CELL: EffectKind = 1_116;
+const EFFECT_SEE_THROUGH_OBSTACLE: EffectKind = 85;
+const EFFECT_SILENCING_FIELD: EffectKind = 152;
+
+const AWARENESS_LEVEL_DIVISOR: GameInt = 2;
+const AWARENESS_HEARING_BASE: GameInt = 10;
+const WAKE_ROLL_FACES: GameInt = 40;
+const WAKE_ROLL_UNDER: GameInt = 2;
+const FOOTSTEP_RANGE_SQUARED: GameInt = 100;
+const CLOSE_RANGE_SQUARED: GameInt = 9;
+const RECONSIDER_ROLL_FACES: GameInt = 20;
+const RECONSIDER_ROLL_UNDER: GameInt = 5;
+const TIMID_HERO_LIMIT: u8 = 5;
+const WARY_HERO_MINIMUM: u8 = 3;
+
+const TEMPERAMENT_TIMID: u8 = 0;
+const TEMPERAMENT_RECONSIDERS: u8 = 2;
+const TEMPERAMENT_ALWAYS_HUNTS_ONE: u8 = 7;
+const TEMPERAMENT_ALWAYS_HUNTS_TWO: u8 = 8;
+const TEMPERAMENT_ALWAYS_HUNTS_THREE: u8 = 4;
+const TEMPERAMENT_ALWAYS_HUNTS_FOUR: u8 = 5;
+const TEMPERAMENT_WARY: u8 = 6;
+
+const VIEW_CENTER_DIVISOR: GameInt = 2;
+const SCROLL_STEP: GameInt = 3;
+const LEVEL_VIEW_ROW_MARGIN: GameInt = 12;
+const LEVEL_VIEW_COLUMN_MARGIN: GameInt = 8;
+
+const EFFECT_TIMED_HERO_MARKER: EffectKind = 73;
+const DEFINITION_INVALIDATES_ACTORS: GameWord = 512;
+const DEFINITION_INVALIDATES_TERRAIN: GameWord = 1_024;
+const DEFINITION_MODIFIES_STATE: GameWord = 16_384;
+const EXPIRY_CLEARS_MODES: GameWord = 32_768;
+const TAG_DEPARTURE: EffectTag = 1_006;
+const DESCRIPTOR_EFFECTS_STOP: GameWord = 32_768;
+
+const EVENT_HAS_FIRST_ARGUMENT: GameWord = 1;
+const EVENT_HAS_SECOND_ARGUMENT: GameWord = 16;
+const EVENT_HAS_THIRD_ARGUMENT: GameWord = 256;
+const EVENT_HAS_INTEGER_ARGUMENT: GameWord = 512;
+
+const INPUT_KEY_CTRL_T: KeyCode = 20;
+const INPUT_KEY_ESCAPE: KeyCode = 27;
+const INPUT_KEY_HOME: KeyCode = 327;
+const INPUT_KEY_UP: KeyCode = 328;
+const INPUT_KEY_PAGE_UP: KeyCode = 329;
+const INPUT_KEY_LEFT: KeyCode = 331;
+const INPUT_KEY_RIGHT: KeyCode = 333;
+const INPUT_KEY_END: KeyCode = 335;
+const INPUT_KEY_DOWN: KeyCode = 336;
+const INPUT_KEY_PAGE_DOWN: KeyCode = 337;
+const INPUT_KEY_INSERT: KeyCode = 338;
+const INPUT_KEY_DELETE: KeyCode = 339;
+const INPUT_KEY_PERIOD: KeyCode = b'.' as KeyCode;
+
+const OVERSPEED_WARNING_ROLL: GameInt = 20;
+const OVERSPEED_WARNING_LIMIT: GameInt = 8;
+const OVERSPEED_PACE: GameWord = 27;
+const VIEW_ROW_PAN: GameInt = 10;
+const VIEW_COLUMN_PAN: GameInt = 5;
+const RUN_DIRECTION_EFFECT: EffectKind = 26;
+const RUN_DIRECTION_HANDLER: EffectHandler = 105;
+
+const HELP_LINES: [&str; 36] = [
+    "arrowkeys - take a step",
+    "(Q)uit",
+    "(p)ickup",
+    "(c)ast",
+    "(i)nventory list",
+    "(P)ut in pack",
+    "(g)et from pack",
+    "(w)ear",
+    "(T)akeoff",
+    "(q)uaff",
+    "(z)ap",
+    "(E)at",
+    "(r)un",
+    "(.)wait",
+    "(?)help",
+    "(o)perate Item(door/chest/etc)",
+    "(shift arrows) move Map",
+    "(INSERT KEY) center screen",
+    "(Y)ell at Tamed",
+    "(O)ption selection",
+    "(e)quipment list",
+    "(d)rop",
+    "(t)hrow",
+    "e(x)amine location",
+    "(s)earch",
+    "(B)ash",
+    "(>) go downstairs",
+    "(<) go upstairs",
+    "(H)old parley",
+    "(D)isarm trap",
+    "(k)ick",
+    "(j)ump",
+    "(n)ame Monster or Item",
+    "(C)ommune with Gods",
+    "(W)eight check",
+    "(S)tatus Screen",
+];
+
+#[derive(Clone, Debug, Default)]
+pub struct GameInitState {
+    pub map: MapState,
+    free_events: Vec<Id<EventRecord>>,
+}
+
+impl GameInitState {
+    pub fn free_event_count(&self) -> usize {
+        self.free_events.len()
+    }
+}
+
+fn pool(state: &mut GameInitState) -> &mut PoolState {
+    &mut state.map.stat.fight.item.command.pool
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EffectContext {
+    Actor(Id<Actor>),
+    Item(Id<Item>),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlayerCommand {
+    NameTarget,
+    PickUp,
+    Throw,
+    ReadScroll,
+    Eat,
+    Bash,
+    Kick,
+    Jump,
+    Invoke,
+    Wear,
+    Appraise,
+    TakeOff,
+    Yell,
+    Zap,
+    Operate,
+    Quaff,
+    ListPack,
+    StowHeldItem,
+    Cast,
+    PrayOrSacrifice,
+    Search,
+    Examine,
+    MonsterStatus,
+    Options,
+    GetFromPack,
+    ListEquipment,
+    Drop,
+    Disarm,
+    Parley,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ViewportCell {
+    pub across: u8,
+    pub down: u8,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GameExit {
+    HostRequested,
+}
+
+/// Cross-unit calls and host presentation used by the recovered entry unit.
+/// Integer handler selectors remain data; the final composition dispatches
+/// them to the matching translated Rust function.
+pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
+    fn game_loop_should_continue(&mut self) -> bool;
+    fn initialize_graphics_resources(&mut self);
+    fn clear_screen(&mut self);
+    fn startup_delay(&mut self, milliseconds: u32);
+    fn seed_random_from_clock(&mut self);
+    fn run_modal_wait(&mut self);
+    fn show_title_information(&mut self);
+    fn setup_new_game(&mut self, state: &mut GameInitState, game: &mut GameState);
+    fn advance_calendar_clock(&mut self, game: &mut GameState);
+    fn draw_dungeon_level_heading(&mut self, game: &GameState);
+    fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>);
+    fn generate_level_map(&mut self, state: &mut MapState, game: &mut GameState);
+    fn replant_party(&mut self, game: &mut GameState, offset: Position);
+    fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn draw_hit_points(&mut self, game: &GameState, actor: Id<Actor>);
+    fn draw_mana(&mut self, game: &GameState, actor: Id<Actor>);
+    fn draw_time(&mut self, game: &GameState);
+    fn pace_after_effects(&mut self, game: &mut GameState, actor: Id<Actor>) -> GameWord;
+    fn effective_seeing(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt;
+    fn describe_actor(&mut self, game: &GameState, actor: Id<Actor>) -> String;
+    fn object_ai_turn(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn dispatch_phase_effect(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        effect: Id<EffectRecord>,
+    ) -> GameInt;
+    fn dispatch_pending_action(&mut self, game: &mut GameState, actor: Id<Actor>) -> GameInt;
+    fn dispatch_event(&mut self, game: &mut GameState, event: Id<EventRecord>) -> GameInt;
+    fn dispatch_effect_handler(
+        &mut self,
+        game: &mut GameState,
+        context: EffectContext,
+        effect: Id<EffectRecord>,
+    ) -> GameInt;
+    fn execute_player_command(
+        &mut self,
+        state: &mut GameInitState,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        command: PlayerCommand,
+    ) -> bool;
+    fn choose_actor_direction(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Direction>;
+    fn update_actor_directed_walk(
+        &mut self,
+        state: &mut GameInitState,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        effect: Id<EffectRecord>,
+    );
+    fn object_attempt_step(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        direction: Direction,
+    ) -> bool;
+    fn update_actor_rest(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn keyboard_key_ready(&mut self) -> bool;
+    fn blink_player_cursor(&mut self, game: &GameState, actor: Id<Actor>);
+    fn present_completed_frame(&mut self);
+    fn clear_message_area(&mut self, state: &mut MapState);
+    fn render_viewport_cell(
+        &mut self,
+        screen: ViewportCell,
+        map_position: Option<Position>,
+        glyph: Option<u8>,
+    );
+    fn draw_layered_viewport_border(&mut self);
+    fn render_help_screen(&mut self, title: &str, entries: &[&str]);
+    fn render_continue_prompt(&mut self, prompt: &str);
+    fn terminate_game(&mut self, game: &GameState) -> !;
+    fn out_of_memory(&mut self, message: &str) -> !;
+    fn report_event_failure(&mut self, code: &str) -> !;
+}
+
+fn initialized_game_state() -> GameState {
+    GameState {
+        map: MapGrid::new(MAP_ROWS, MAP_COLUMNS),
+        viewport: Viewport {
+            rows: VIEW_ROWS as u8,
+            columns: VIEW_COLUMNS as u8,
+            ..Viewport::default()
+        },
+        dungeon_level: INITIAL_DUNGEON_LEVEL,
+        calendar: Calendar {
+            ticks: 10,
+            hour: 23,
+            day: 14,
+            month: 0,
+            year: 1_000,
+        },
+        ..GameState::default()
+    }
+}
+
+/// C: `gameinit.c::main`.
+// @c-function main
+pub fn main(state: &mut GameInitState, services: &mut impl GameInitServices) -> GameExit {
+    let mut game = initialized_game_state();
+    services.startup_delay(STARTUP_DELAY_MILLISECONDS);
+    services.initialize_graphics_resources();
+    services.clear_screen();
+    services.seed_random_from_clock();
+    clear_terrain_grid(&mut game);
+    services.run_modal_wait();
+    services.show_title_information();
+    services.setup_new_game(state, &mut game);
+    initialize_level(state, &mut game, services);
+    create_event_record(
+        state,
+        &mut game,
+        0,
+        None,
+        None,
+        None,
+        INITIAL_WORLD_EVENT_DELAY,
+        EventCallback::Other(INITIAL_WORLD_EVENT_KIND),
+        0,
+    );
+    game.map_showing = true;
+
+    while services.game_loop_should_continue() {
+        let clock = game.game_clock;
+        dispatch_deferred_events(state, &mut game, services, clock);
+        run_phase_turns(state, &mut game, services, clock);
+        game.game_clock = game.game_clock.wrapping_add(1);
+        services.advance_calendar_clock(&mut game);
+    }
+    GameExit::HostRequested
+}
+
+/// C: `gameinit.c::initialize_level`.
+// @c-function initialize_level
+pub fn initialize_level(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+) {
+    services.clear_screen();
+    services.draw_dungeon_level_heading(game);
+    let hero = game.hero.expect("new-game setup creates the hero");
+    services.refresh_creature_panel(game, hero);
+    let saved_display_updates = game.map_showing;
+    game.map_showing = false;
+    clear_terrain_grid(game);
+    services.generate_level_map(&mut state.map, game);
+    services.replant_party(game, Position::default());
+    services.draw_dungeon_level_heading(game);
+    services.write_message_line("you are deep in the dungeon");
+
+    game.viewport.top =
+        clamp_view_top(GameInt::from(game.actors.get(hero).position.row) - LEVEL_VIEW_ROW_MARGIN)
+            as u8;
+    game.viewport.left = clamp_view_left(
+        GameInt::from(game.actors.get(hero).position.column) - LEVEL_VIEW_COLUMN_MARGIN,
+    ) as u8;
+    redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, true);
+    crate::deitysys::ensure_level_events(game);
+    services.refresh_actor_view_edges(game, hero);
+    game.map_showing = saved_display_updates;
+}
+
+/// C: `gameinit.c::out_of_memory_exit`.
+// @c-function out_of_memory_exit
+pub fn out_of_memory_exit(services: &mut impl GameInitServices) -> ! {
+    services.clear_screen();
+    services.out_of_memory("no memory")
+}
+
+fn next_record_after_run(game: &GameState, first: Id<EffectRecord>) -> Option<Id<EffectRecord>> {
+    let mut tail = first;
+    while game.effects.get(tail).flags.contains(EffectFlags::CHAINED) {
+        let Some(next) = game.effects.get(tail).next else {
+            break;
+        };
+        tail = next;
+    }
+    game.effects.get(tail).next
+}
+
+/// C: `gameinit.c::run_phase_turns`.
+// @c-function run_phase_turns
+pub fn run_phase_turns(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    clock: GameClock,
+) {
+    let mut actor = game.creature_head;
+    while let Some(actor_id) = actor {
+        if game.actors.get(actor_id).stored_moves != clock as GameWord {
+            actor = game.actors.get(actor_id).next;
+            continue;
+        }
+
+        let mut handler_result = 0;
+        let mut player_result = 0;
+        game.focus_actor = Some(actor_id);
+
+        if services.random_below(REGENERATION_ROLL_FACES) < REGENERATION_ROLL_UNDER {
+            let recovered =
+                GameInt::from(game.actors.get(actor_id).stats.base_stats[CONSTITUTION_STAT])
+                    / REGENERATION_STAT_DIVISOR
+                    + 1;
+            let stats = &mut game.actors.get_mut(actor_id).stats;
+            stats.hit_points = stats
+                .hit_points
+                .wrapping_add(recovered)
+                .min(stats.maximum_hit_points);
+            if game.hero == Some(actor_id) {
+                services.draw_hit_points(game, actor_id);
+            }
+        }
+        if services.random_below(REGENERATION_ROLL_FACES) < REGENERATION_ROLL_UNDER {
+            let recovered =
+                GameInt::from(game.actors.get(actor_id).stats.base_stats[INTELLIGENCE_STAT])
+                    / REGENERATION_STAT_DIVISOR
+                    + 1;
+            let stats = &mut game.actors.get_mut(actor_id).stats;
+            stats.mana = GameInt::from(stats.mana)
+                .wrapping_add(recovered)
+                .min(GameInt::from(stats.maximum_mana)) as u8;
+            if game.hero == Some(actor_id) {
+                services.draw_mana(game, actor_id);
+            }
+        }
+
+        let hero = game.hero.expect("phase turns require the hero");
+        let shown_hero_hit_points = game.actors.get(hero).stats.hit_points;
+        let mut record = game
+            .effects
+            .find_by_tag(game.actors.get(actor_id).effects, TAG_PRE_ACTION_PHASE);
+        while let Some(effect) = record {
+            let after_run = next_record_after_run(game, effect);
+            if game.effects.get(effect).handler != 0 {
+                handler_result = services.dispatch_phase_effect(game, actor_id, effect);
+                if handler_result != 0 {
+                    break;
+                }
+            }
+            if handler_result != 0 && game.effects.get(effect).flags.0 != EffectFlags::FREED {
+                let _ = detach_and_free_effect(state, game, services, actor_id, Some(effect));
+            }
+            record = game.effects.find_by_tag(after_run, TAG_PRE_ACTION_PHASE);
+        }
+
+        if handler_result == 0 {
+            let mut action_record = game
+                .effects
+                .find_by_tag(game.actors.get(actor_id).effects, TAG_ACTION_PHASE);
+            if action_record.is_none() {
+                if game
+                    .actors
+                    .get(actor_id)
+                    .state_flags
+                    .contains(ActorStateFlags::CASTING)
+                {
+                    if game.actors.get(actor_id).pending_action.is_some() {
+                        let _ = services.dispatch_pending_action(game, actor_id);
+                    }
+                } else if game.hero == Some(actor_id) {
+                    player_result = player_input_loop(state, game, services, actor_id);
+                } else {
+                    creature_turn(state, game, services, actor_id);
+                }
+            } else {
+                if game
+                    .actors
+                    .get(actor_id)
+                    .state_flags
+                    .contains(ActorStateFlags::CASTING)
+                    && game.actors.get(actor_id).pending_action.is_some()
+                {
+                    handler_result = services.dispatch_pending_action(game, actor_id);
+                }
+                while handler_result == 0 {
+                    let Some(effect) = action_record else {
+                        break;
+                    };
+                    let next = game.effects.get(effect).next;
+                    if game.effects.get(effect).handler != 0 {
+                        handler_result = services.dispatch_phase_effect(game, actor_id, effect);
+                        if handler_result != 0 {
+                            break;
+                        }
+                    }
+                    action_record = game.effects.find_by_tag(next, TAG_ACTION_PHASE);
+                }
+            }
+
+            let current_hit_points = game.actors.get(hero).stats.hit_points;
+            if current_hit_points != shown_hero_hit_points {
+                services.draw_hit_points(game, hero);
+            }
+        }
+
+        if player_result == 0
+            && !game
+                .actors
+                .get(actor_id)
+                .state_flags
+                .contains(ActorStateFlags::GONE)
+            && game.actors.get(actor_id).stored_moves == clock as GameWord
+        {
+            services.write_message_line("monclock not incd");
+            let pace = services.pace_after_effects(game, actor_id);
+            game.actors.get_mut(actor_id).stored_moves =
+                game.actors.get(actor_id).stored_moves.wrapping_add(pace);
+        }
+        actor = game.creature_head;
+    }
+}
+
+/// C: `gameinit.c::direction_from_delta`.
+// @c-function direction_from_delta
+pub fn direction_from_delta(row_delta: GameInt, column_delta: GameInt) -> Option<Direction> {
+    let row_sign = row_delta.signum();
+    let column_sign = column_delta.signum();
+    Direction::ALL.into_iter().find(|direction| {
+        direction.row_step() == row_sign && direction.column_step() == column_sign
+    })
+}
+
+fn direction_step(direction: Option<Direction>) -> (GameInt, GameInt) {
+    direction
+        .map(|direction| (direction.row_step(), direction.column_step()))
+        .unwrap_or((0, 0))
+}
+
+/// C: `gameinit.c::choose_direction_away`.
+// @c-function choose_direction_away
+pub fn choose_direction_away(
+    game: &GameState,
+    services: &mut impl GameInitServices,
+    actor: Id<Actor>,
+    target: Id<Actor>,
+) -> Option<Direction> {
+    let actor_position = game.actors.get(actor).position;
+    let target_position = game.actors.get(target).position;
+    let mut direction = direction_from_delta(
+        GameInt::from(actor_position.row) - GameInt::from(target_position.row),
+        GameInt::from(actor_position.column) - GameInt::from(target_position.column),
+    );
+    let mut attempts = 0;
+    loop {
+        let (row_step, column_step) = direction_step(direction);
+        let accepts = cell_accepts_object(
+            game,
+            GameInt::from(actor_position.row) + row_step,
+            GameInt::from(actor_position.column) + column_step,
+        );
+        if accepts || attempts >= DIRECTION_RETRY_LIMIT {
+            break;
+        }
+
+        // The recovered expression only exits its inner loop when the odd
+        // transformed d9 result is five. Thus every retry chooses the centre
+        // square, which remains occupied by the actor, before trying again.
+        loop {
+            let zero_based = services.random_below(DIRECTION_ROLL_FACES) - 1;
+            if zero_based.wrapping_mul(2).wrapping_add(1) == CENTER_DIRECTION {
+                direction = None;
+                break;
+            }
+        }
+        attempts += 1;
+    }
+    (attempts < DIRECTION_RETRY_LIMIT)
+        .then_some(direction)
+        .flatten()
+}
+
+fn cell_has_effect(game: &GameState, position: Position, kind: EffectKind) -> bool {
+    game.effects
+        .find_by_kind(game.map.cell(position).effects, kind)
+        .is_some()
+}
+
+/// C: `gameinit.c::update_actor_awareness`.
+// @c-function update_actor_awareness
+pub fn update_actor_awareness(
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    actor: Id<Actor>,
+) -> bool {
+    if game
+        .actors
+        .get(actor)
+        .modes
+        .contains(ActorModes::NEVER_NOTICES)
+    {
+        return false;
+    }
+    let hero = game.hero.expect("awareness checks require the hero");
+    let actor_position = game.actors.get(actor).position;
+    let hero_position = game.actors.get(hero).position;
+    let hearing_radius = GameInt::from(game.actors.get(actor).level) / AWARENESS_LEVEL_DIVISOR
+        + AWARENESS_HEARING_BASE;
+    let row_difference = GameInt::from(hero_position.row) - GameInt::from(actor_position.row);
+    let column_difference =
+        GameInt::from(hero_position.column) - GameInt::from(actor_position.column);
+    let distance_squared = row_difference.wrapping_mul(row_difference)
+        + column_difference.wrapping_mul(column_difference);
+    if hearing_radius.wrapping_mul(hearing_radius) <= distance_squared {
+        return false;
+    }
+
+    if services.random_below(WAKE_ROLL_FACES) < WAKE_ROLL_UNDER
+        && distance_squared <= FOOTSTEP_RANGE_SQUARED
+        && game
+            .actors
+            .get(actor)
+            .state_flags
+            .contains(ActorStateFlags::ASLEEP)
+        && !cell_has_effect(game, hero_position, EFFECT_SILENCING_FIELD)
+        && !game.actors.get(hero).modes.contains(ActorModes::FLYING)
+    {
+        game.actors
+            .get_mut(actor)
+            .state_flags
+            .set_exclusive_mode(ActorStateFlags::HUNTING);
+    }
+
+    if game.actors.get(actor).quarry.is_some_and(|quarry| {
+        !game
+            .actors
+            .get(quarry)
+            .state_flags
+            .contains(ActorStateFlags::GONE)
+    }) {
+        game.actors
+            .get_mut(actor)
+            .state_flags
+            .set_exclusive_mode(ActorStateFlags::HUNTING);
+    }
+
+    if distance_squared <= CLOSE_RANGE_SQUARED
+        && game
+            .actors
+            .get(actor)
+            .state_flags
+            .contains(ActorStateFlags::ASLEEP)
+    {
+        if cell_has_effect(game, hero_position, EFFECT_SILENCING_FIELD)
+            || cell_has_effect(game, actor_position, EFFECT_SILENCING_FIELD)
+        {
+            if find_visible_actor(game, services, hero_position, actor_position).is_some() {
+                services.write_message_line("it cannot hear your feet");
+            }
+            return false;
+        }
+        if find_visible_actor(game, services, actor_position, hero_position).is_some()
+            && !game.actors.get(hero).modes.contains(ActorModes::FLYING)
+        {
+            services.write_message_line("your footsteps awoke the monster");
+            game.actors
+                .get_mut(actor)
+                .state_flags
+                .set_exclusive_mode(ActorStateFlags::HUNTING);
+        }
+    }
+
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::ASLEEP)
+    {
+        return false;
+    }
+
+    let temperament = game.actors.get(actor).disposition.temperament();
+    let always_hunts = matches!(
+        temperament,
+        TEMPERAMENT_ALWAYS_HUNTS_ONE
+            | TEMPERAMENT_ALWAYS_HUNTS_TWO
+            | TEMPERAMENT_ALWAYS_HUNTS_THREE
+            | TEMPERAMENT_ALWAYS_HUNTS_FOUR
+    );
+    if !always_hunts {
+        let timid_rejects = temperament != TEMPERAMENT_TIMID
+            || game.actors.get(hero).disposition.temperament() <= TIMID_HERO_LIMIT;
+        let wary_rejects = temperament != TEMPERAMENT_WARY
+            || game.actors.get(hero).disposition.temperament() >= WARY_HERO_MINIMUM;
+        if timid_rejects && wary_rejects {
+            if temperament == TEMPERAMENT_RECONSIDERS
+                || temperament == TEMPERAMENT_ALWAYS_HUNTS_FOUR
+            {
+                if services.random_below(RECONSIDER_ROLL_FACES) < RECONSIDER_ROLL_UNDER {
+                    return false;
+                }
+            } else {
+                return false;
+            }
+        }
+    }
+
+    if let Some(spotted_hero) = find_visible_actor(game, services, actor_position, hero_position) {
+        game.actors.get_mut(actor).quarry = Some(spotted_hero);
+        if find_visible_actor(game, services, hero_position, actor_position).is_some() {
+            let description = services.describe_actor(game, actor);
+            services.write_message_line(&format!("the {description} sees you."));
+        }
+        return true;
+    }
+    false
+}
+
+#[derive(Clone, Copy)]
+enum LineShape {
+    Diagonal,
+    SingleRow,
+    SingleColumn,
+    ColumnMajor,
+    RowMajor,
+}
+
+fn line_shape(row_delta: GameInt, column_delta: GameInt) -> LineShape {
+    let row_distance = row_delta.abs();
+    let column_distance = column_delta.abs();
+    let mut shape = if row_distance == column_distance {
+        LineShape::Diagonal
+    } else if column_distance > row_distance {
+        LineShape::ColumnMajor
+    } else {
+        LineShape::RowMajor
+    };
+    if row_distance == 0 {
+        shape = LineShape::SingleRow;
+    }
+    if column_distance == 0 {
+        shape = LineShape::SingleColumn;
+    }
+    shape
+}
+
+#[derive(Clone, Copy)]
+struct LineEquation {
+    shape: LineShape,
+    row_step: GameInt,
+    column_step: GameInt,
+    original_row_delta: GameInt,
+    original_column_delta: GameInt,
+    line_constant: GameInt,
+}
+
+impl LineEquation {
+    fn new(row: GameInt, column: GameInt, target: Position) -> Self {
+        let original_row_delta = GameInt::from(target.row) - row;
+        let original_column_delta = GameInt::from(target.column) - column;
+        Self {
+            shape: line_shape(original_row_delta, original_column_delta),
+            row_step: if original_row_delta > 0 { 1 } else { -1 },
+            column_step: if original_column_delta > 0 { 1 } else { -1 },
+            original_row_delta,
+            original_column_delta,
+            line_constant: -original_column_delta * row + original_row_delta * column,
+        }
+    }
+
+    fn advance(self, row: &mut GameInt, column: &mut GameInt) {
+        match self.shape {
+            LineShape::Diagonal => {
+                *row += self.row_step;
+                *column += self.column_step;
+            }
+            LineShape::SingleRow => *column += self.column_step,
+            LineShape::SingleColumn => *row += self.row_step,
+            LineShape::ColumnMajor => {
+                *column += self.column_step;
+                *row = (self.line_constant - self.original_row_delta * *column)
+                    / -self.original_column_delta;
+            }
+            LineShape::RowMajor => {
+                *row += self.row_step;
+                *column = (self.original_column_delta * *row + self.line_constant)
+                    / self.original_row_delta;
+            }
+        }
+    }
+}
+
+/// C: `gameinit.c::find_visible_actor`.
+// @c-function find_visible_actor
+pub fn find_visible_actor(
+    game: &GameState,
+    services: &mut impl GameInitServices,
+    start: Position,
+    target: Position,
+) -> Option<Id<Actor>> {
+    let source_actor = game.map.cell(start).actor?;
+    let mut row = GameInt::from(start.row);
+    let mut column = GameInt::from(start.column);
+    let target_row = GameInt::from(target.row);
+    let target_column = GameInt::from(target.column);
+    if (target_row - row).abs() > SIGHT_RADIUS
+        || (target_column - column).abs() > SIGHT_RADIUS
+        || game
+            .actors
+            .get(source_actor)
+            .modes
+            .contains(ActorModes::CANNOT_SEE)
+    {
+        return None;
+    }
+    let ignores_obstacles = game
+        .actors
+        .get(source_actor)
+        .state_flags
+        .contains(ActorStateFlags::SEES_THROUGH_WALLS);
+    let threshold = PERCENT_SCALE - services.effective_seeing(game, source_actor);
+    let line = LineEquation::new(row, column, target);
+    let mut remaining_row = line.original_row_delta;
+    let mut remaining_column = line.original_column_delta;
+    while remaining_row != 0 || remaining_column != 0 {
+        line.advance(&mut row, &mut column);
+        if !game.map.contains(Position::new(row as u8, column as u8)) {
+            return None;
+        }
+        if !ignores_obstacles
+            && !cell_transmits_sight(game, row, column)
+            && (row != target_row || column != target_column)
+        {
+            return None;
+        }
+        remaining_row = target_row - row;
+        remaining_column = target_column - column;
+    }
+    let target_actor = game.map.cell(target).actor?;
+    if noticing_roll(game, target) < threshold {
+        return None;
+    }
+    if game
+        .actors
+        .get(target_actor)
+        .state_flags
+        .contains(ActorStateFlags::HIDDEN)
+        && !game
+            .actors
+            .get(source_actor)
+            .state_flags
+            .contains(ActorStateFlags::SEES_HIDDEN)
+    {
+        return None;
+    }
+    Some(target_actor)
+}
+
+fn item_chain_blocks_sight(game: &GameState, mut item: Option<Id<Item>>) -> bool {
+    while let Some(item_id) = item {
+        let effects = game.items.get(item_id).effects;
+        if game
+            .effects
+            .find_by_kind(effects, EFFECT_BLOCKS_CELL)
+            .is_some()
+            && game
+                .effects
+                .find_by_kind(effects, EFFECT_SEE_THROUGH_OBSTACLE)
+                .is_none()
+        {
+            return true;
+        }
+        item = game.items.get(item_id).next;
+    }
+    false
+}
+
+/// C: `gameinit.c::can_see_coordinate`.
+// @c-function can_see_coordinate
+pub fn can_see_coordinate(
+    game: &GameState,
+    services: &mut impl GameInitServices,
+    actor: Id<Actor>,
+    target: Position,
+) -> bool {
+    let origin = game.actors.get(actor).position;
+    let mut row = GameInt::from(origin.row);
+    let mut column = GameInt::from(origin.column);
+    let target_row = GameInt::from(target.row);
+    let target_column = GameInt::from(target.column);
+    if !position_in_bounds(row, column)
+        || (target_row - row).abs() > SIGHT_RADIUS
+        || (target_column - column).abs() > SIGHT_RADIUS
+        || game
+            .actors
+            .get(actor)
+            .modes
+            .contains(ActorModes::CANNOT_SEE)
+    {
+        return false;
+    }
+    let threshold = PERCENT_SCALE - services.effective_seeing(game, actor);
+    if noticing_roll(game, target) < threshold {
+        return false;
+    }
+    let ignores_obstacles = game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::SEES_THROUGH_WALLS);
+    let line = LineEquation::new(row, column, target);
+    let mut remaining_row = line.original_row_delta;
+    let mut remaining_column = line.original_column_delta;
+    while remaining_row != 0 || remaining_column != 0 {
+        line.advance(&mut row, &mut column);
+        if row < 0 || column < 0 {
+            return false;
+        }
+        let position = Position::new(row as u8, column as u8);
+        if !game.map.contains(position) {
+            return false;
+        }
+        remaining_row = target_row - row;
+        remaining_column = target_column - column;
+        let cell = game.map.cell(position);
+        let blocks = (!ignores_obstacles
+            && (game
+                .effects
+                .find_by_kind(cell.effects, EFFECT_BLOCKS_CELL)
+                .is_some()
+                || item_chain_blocks_sight(game, cell.floor_items)
+                || cell.terrain == TerrainKind::WALLED))
+            || cell.terrain == TerrainKind::WALL;
+        if blocks {
+            return remaining_row == 0 && remaining_column == 0;
+        }
+    }
+    true
+}
+
+/// C: `gameinit.c::creature_turn`.
+// @c-function creature_turn
+pub fn creature_turn(
+    _state: &mut GameInitState,
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    actor: Id<Actor>,
+) {
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::ASLEEP)
+    {
+        let _ = update_actor_awareness(game, services, actor);
+        let pace = services.pace_after_effects(game, actor);
+        game.actors.get_mut(actor).stored_moves =
+            game.actors.get(actor).stored_moves.wrapping_add(pace);
+        return;
+    }
+    if game.actors.get(actor).quarry.is_none() {
+        let _ = update_actor_awareness(game, services, actor);
+    }
+    services.object_ai_turn(game, actor);
+}
+
+/// C: `gameinit.c::clear_terrain_grid`.
+// @c-function clear_terrain_grid
+pub fn clear_terrain_grid(game: &mut GameState) {
+    clear_native_terrain_grid(game);
+}
+
+/// C: `gameinit.c::mark_terrain_grid`.
+// @c-function mark_terrain_grid
+pub fn mark_terrain_grid(game: &mut GameState) {
+    mark_native_terrain_grid(game);
+}
+
+/// Historical C name: this clamps the viewport's left map coordinate.
+/// C: `gameinit.c::clamp_panel_row`.
+// @c-function clamp_panel_row
+pub fn clamp_panel_row(panel_row: GameInt) -> GameInt {
+    panel_row.clamp(0, MAXIMUM_VIEW_LEFT)
+}
+
+/// Historical C name: this clamps the viewport's top map coordinate.
+/// C: `gameinit.c::clamp_panel_column`.
+// @c-function clamp_panel_column
+pub fn clamp_panel_column(panel_column: GameInt) -> GameInt {
+    panel_column.clamp(0, MAXIMUM_VIEW_TOP)
+}
+
+pub fn clamp_view_left(view_left: GameInt) -> GameInt {
+    clamp_panel_row(view_left)
+}
+
+pub fn clamp_view_top(view_top: GameInt) -> GameInt {
+    clamp_panel_column(view_top)
+}
+
+/// C: `gameinit.c::roll_dice_total`.
+// @c-function roll_dice_total
+pub fn roll_dice_total(
+    services: &mut impl RandomSource,
+    base: GameInt,
+    rolls: GameInt,
+    sides: GameInt,
+) -> GameInt {
+    if sides == 0 {
+        return base;
+    }
+    let mut total = 0i16;
+    for _ in 0..rolls.max(0) {
+        total = total.wrapping_add(services.random_below(sides));
+    }
+    base.wrapping_add(total)
+}
+
+/// C: `gameinit.c::pointer_flag_mask`.
+// @c-function pointer_flag_mask
+pub fn pointer_flag_mask(record: &EventRecord) -> GameWord {
+    let mut mask = 0;
+    if record.held_actor.is_some() {
+        mask |= EVENT_HAS_FIRST_ARGUMENT;
+    }
+    if record.held_item.is_some() {
+        mask |= EVENT_HAS_SECOND_ARGUMENT;
+    }
+    if record.held_effect.is_some() {
+        mask |= EVENT_HAS_THIRD_ARGUMENT;
+    }
+    if record.integer_argument != 0 {
+        mask |= EVENT_HAS_INTEGER_ARGUMENT;
+    }
+    mask
+}
+
+fn key_scrolls_toward_far_column(key: KeyCode) -> bool {
+    matches!(key, INPUT_KEY_DOWN | INPUT_KEY_END | INPUT_KEY_PAGE_DOWN)
+}
+
+fn key_scrolls_toward_near_column(key: KeyCode) -> bool {
+    matches!(key, INPUT_KEY_UP | INPUT_KEY_HOME | INPUT_KEY_PAGE_UP)
+}
+
+fn key_scrolls_toward_far_row(key: KeyCode) -> bool {
+    matches!(
+        key,
+        INPUT_KEY_PAGE_UP | INPUT_KEY_RIGHT | INPUT_KEY_PAGE_DOWN
+    )
+}
+
+fn key_scrolls_toward_near_row(key: KeyCode) -> bool {
+    matches!(key, INPUT_KEY_LEFT | INPUT_KEY_HOME | INPUT_KEY_END)
+}
+
+/// C: `gameinit.c::adjust_scrolling_view`.
+// @c-function adjust_scrolling_view
+pub fn adjust_scrolling_view(
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    position: Position,
+    key: KeyCode,
+    margin: GameInt,
+) -> bool {
+    let Some(focus_creature) = game.map.cell(position).actor else {
+        return false;
+    };
+    if !record_is_in_view(game, focus_creature) {
+        let focus = game.actors.get(focus_creature).position;
+        game.viewport.top =
+            clamp_view_top(GameInt::from(focus.row) - VIEW_ROWS / VIEW_CENTER_DIVISOR) as u8;
+        game.viewport.left =
+            clamp_view_left(GameInt::from(focus.column) - VIEW_COLUMNS / VIEW_CENTER_DIVISOR) as u8;
+        redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, false);
+        return true;
+    }
+
+    let row = GameInt::from(position.row);
+    let column = GameInt::from(position.column);
+    let top = GameInt::from(game.viewport.top);
+    let left = GameInt::from(game.viewport.left);
+    let rows = GameInt::from(game.viewport.rows);
+    let columns = GameInt::from(game.viewport.columns);
+    let mut redraw = false;
+    if column >= left + columns - margin && key_scrolls_toward_far_column(key) {
+        let next = left + columns - margin * SCROLL_STEP;
+        game.viewport.left = next.min(MAP_COLUMNS as GameInt - columns / VIEW_CENTER_DIVISOR) as u8;
+        redraw = game.viewport.drawn_left != game.viewport.left;
+    }
+    if !redraw && column <= left + margin && key_scrolls_toward_near_column(key) {
+        game.viewport.left = clamp_view_left(margin * SCROLL_STEP + left - columns) as u8;
+        redraw = game.viewport.drawn_left != game.viewport.left;
+    }
+    if !redraw && row >= top + rows - margin && key_scrolls_toward_far_row(key) {
+        let next = top + rows - margin * SCROLL_STEP;
+        game.viewport.top = next.min(MAP_ROWS as GameInt - rows / VIEW_CENTER_DIVISOR) as u8;
+        redraw = game.viewport.drawn_top != game.viewport.top;
+    }
+    if !redraw && row <= top + margin && key_scrolls_toward_near_row(key) {
+        game.viewport.top = clamp_view_top(margin * SCROLL_STEP + top - rows) as u8;
+        redraw = game.viewport.drawn_top != game.viewport.top;
+    }
+    if redraw {
+        redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, false);
+    }
+    redraw
+}
+
+/// C: `gameinit.c::wait_for_continue_key`.
+// @c-function wait_for_continue_key
+pub fn wait_for_continue_key(services: &mut impl GameInitServices) {
+    services.render_continue_prompt(" - strike <RETURN> to continue - ");
+    let _ = read_key_code(services);
+}
+
+fn map_glyph(game: &GameState, row: GameInt, column: GameInt) -> Option<u8> {
+    if !(0..=LAST_MAP_ROW).contains(&row) || !(0..=LAST_MAP_COLUMN).contains(&column) {
+        return None;
+    }
+    Some(
+        game.map
+            .cell(Position::new(row as u8, column as u8))
+            .screen
+            .glyph,
+    )
+}
+
+/// C: `gameinit.c::redraw_map_viewport`.
+// @c-function redraw_map_viewport
+pub fn redraw_map_viewport(
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    source_row_start: u8,
+    source_column_start: u8,
+    force_redraw: bool,
+) {
+    let rows = game.viewport.rows;
+    let columns = game.viewport.columns;
+    for row_offset in 0..rows {
+        for column_offset in 0..columns {
+            let source_row = GameInt::from(source_row_start) + GameInt::from(row_offset);
+            let source_column = GameInt::from(source_column_start) + GameInt::from(column_offset);
+            let glyph = map_glyph(game, source_row, source_column);
+            let old_glyph = map_glyph(
+                game,
+                GameInt::from(game.viewport.drawn_top) + GameInt::from(row_offset),
+                GameInt::from(game.viewport.drawn_left) + GameInt::from(column_offset),
+            );
+            let changed = force_redraw || glyph.is_none() || glyph != old_glyph;
+            if changed {
+                let visible_glyph = glyph.filter(|character| *character != b' ');
+                let map_position =
+                    glyph.map(|_| Position::new(source_row as u8, source_column as u8));
+                services.render_viewport_cell(
+                    ViewportCell {
+                        across: row_offset,
+                        down: column_offset,
+                    },
+                    map_position,
+                    visible_glyph,
+                );
+            }
+        }
+    }
+    game.viewport.drawn_top = game.viewport.top;
+    game.viewport.drawn_left = game.viewport.left;
+    if force_redraw {
+        services.draw_layered_viewport_border();
+    }
+}
+
+/// C: `gameinit.c::record_is_in_view`.
+// @c-function record_is_in_view
+pub fn record_is_in_view(game: &GameState, actor: Id<Actor>) -> bool {
+    position_is_in_view(game, game.actors.get(actor).position)
+}
+
+/// C: `gameinit.c::position_is_in_view`.
+// @c-function position_is_in_view
+pub fn position_is_in_view(game: &GameState, position: Position) -> bool {
+    let row = GameInt::from(position.row);
+    let column = GameInt::from(position.column);
+    row >= GameInt::from(game.viewport.top)
+        && row < GameInt::from(game.viewport.top) + GameInt::from(game.viewport.rows)
+        && column >= GameInt::from(game.viewport.left)
+        && column < GameInt::from(game.viewport.left) + GameInt::from(game.viewport.columns)
+}
+
+/// C: `gameinit.c::help_screen`.
+// @c-function help_screen
+pub fn help_screen(game: &mut GameState, services: &mut impl GameInitServices) {
+    services.clear_screen();
+    services.draw_layered_viewport_border();
+    services.render_help_screen("MAJIK Command Summary", &HELP_LINES);
+    let _ = read_key_code(services);
+    services.clear_screen();
+    services.draw_layered_viewport_border();
+    redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, true);
+    let hero = game.hero.expect("help screen requires the hero");
+    services.refresh_creature_panel(game, hero);
+    services.draw_dungeon_level_heading(game);
+}
+
+fn direction_from_roll(roll: GameInt) -> Option<Direction> {
+    match roll {
+        1 => Some(Direction::SouthWest),
+        2 => Some(Direction::South),
+        3 => Some(Direction::SouthEast),
+        4 => Some(Direction::West),
+        6 => Some(Direction::East),
+        7 => Some(Direction::NorthWest),
+        8 => Some(Direction::North),
+        9 => Some(Direction::NorthEast),
+        _ => None,
+    }
+}
+
+/// C: `gameinit.c::prepare_direction`.
+// @c-function prepare_direction
+pub fn prepare_direction(
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    actor: Id<Actor>,
+    scrambled: bool,
+) -> bool {
+    if !scrambled {
+        return false;
+    }
+    let direction = loop {
+        let roll = services.random_below(DIRECTION_ROLL_FACES);
+        if roll != CENTER_DIRECTION {
+            break direction_from_roll(roll).expect("non-centre d9 result is a direction");
+        }
+    };
+    let _ = services.object_attempt_step(game, actor, direction);
+    true
+}
+
+fn movement_direction(key: KeyCode) -> Option<Direction> {
+    match key {
+        INPUT_KEY_HOME => Some(Direction::NorthWest),
+        INPUT_KEY_END => Some(Direction::SouthWest),
+        INPUT_KEY_PAGE_UP => Some(Direction::NorthEast),
+        INPUT_KEY_PAGE_DOWN => Some(Direction::SouthEast),
+        INPUT_KEY_LEFT => Some(Direction::West),
+        INPUT_KEY_RIGHT => Some(Direction::East),
+        INPUT_KEY_UP => Some(Direction::North),
+        INPUT_KEY_DOWN => Some(Direction::South),
+        _ => None,
+    }
+}
+
+fn player_command(key: KeyCode) -> Option<(PlayerCommand, bool)> {
+    match key as u8 {
+        b'n' => Some((PlayerCommand::NameTarget, false)),
+        b'p' => Some((PlayerCommand::PickUp, true)),
+        b't' => Some((PlayerCommand::Throw, true)),
+        b'R' => Some((PlayerCommand::ReadScroll, true)),
+        b'E' => Some((PlayerCommand::Eat, true)),
+        b'B' => Some((PlayerCommand::Bash, true)),
+        b'k' => Some((PlayerCommand::Kick, true)),
+        b'j' => Some((PlayerCommand::Jump, true)),
+        b'I' => Some((PlayerCommand::Invoke, true)),
+        b'w' => Some((PlayerCommand::Wear, true)),
+        b'W' => Some((PlayerCommand::Appraise, false)),
+        b'T' => Some((PlayerCommand::TakeOff, true)),
+        b'Y' => Some((PlayerCommand::Yell, false)),
+        b'z' => Some((PlayerCommand::Zap, true)),
+        b'o' => Some((PlayerCommand::Operate, true)),
+        b'q' => Some((PlayerCommand::Quaff, true)),
+        b'i' => Some((PlayerCommand::ListPack, false)),
+        b'P' => Some((PlayerCommand::StowHeldItem, false)),
+        b'c' => Some((PlayerCommand::Cast, true)),
+        b'C' => Some((PlayerCommand::PrayOrSacrifice, true)),
+        b's' => Some((PlayerCommand::Search, true)),
+        b'x' => Some((PlayerCommand::Examine, false)),
+        b'S' => Some((PlayerCommand::MonsterStatus, false)),
+        b'O' => Some((PlayerCommand::Options, false)),
+        b'g' => Some((PlayerCommand::GetFromPack, true)),
+        b'e' => Some((PlayerCommand::ListEquipment, false)),
+        b'd' => Some((PlayerCommand::Drop, true)),
+        b'D' => Some((PlayerCommand::Disarm, true)),
+        b'H' => Some((PlayerCommand::Parley, false)),
+        _ => None,
+    }
+}
+
+fn is_scroll_adjustment_key(key: KeyCode) -> bool {
+    movement_direction(key).is_some() || matches!(key, INPUT_KEY_CTRL_T | INPUT_KEY_PERIOD)
+}
+
+fn pan_viewport(game: &mut GameState, key: KeyCode) -> bool {
+    let top = GameInt::from(game.viewport.top);
+    let left = GameInt::from(game.viewport.left);
+    let (next_top, next_left) = match key as u8 {
+        b'7' => (top - VIEW_ROW_PAN, left - VIEW_COLUMN_PAN),
+        b'1' => (top - VIEW_ROW_PAN, left + VIEW_COLUMN_PAN),
+        b'9' => (top + VIEW_ROW_PAN, left - VIEW_COLUMN_PAN),
+        b'3' => (top + VIEW_ROW_PAN, left + VIEW_COLUMN_PAN),
+        b'4' => (top - VIEW_ROW_PAN, left),
+        b'6' => (top + VIEW_ROW_PAN, left),
+        b'8' => (top, left - VIEW_COLUMN_PAN),
+        b'2' => (top, left + VIEW_COLUMN_PAN),
+        _ => return false,
+    };
+    game.viewport.top = clamp_view_top(next_top) as u8;
+    game.viewport.left = clamp_view_left(next_left) as u8;
+    true
+}
+
+/// C: `gameinit.c::player_input_loop`.
+// @c-function player_input_loop
+pub fn player_input_loop(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    actor: Id<Actor>,
+) -> GameInt {
+    if services.random_below(OVERSPEED_WARNING_ROLL) < OVERSPEED_WARNING_LIMIT
+        && services.pace_after_effects(game, actor) > OVERSPEED_PACE
+    {
+        loop {
+            services.write_message_line("your speed is over 27!!");
+            services.write_message_line("die or wait out infinity?...die? (y/n)");
+            match read_key_code(services) as u8 {
+                b'y' => services.terminate_game(game),
+                b'n' => break,
+                _ => {}
+            }
+        }
+    }
+
+    services.draw_time(game);
+    let movement_scrambled = game
+        .effects
+        .find_by_kind(game.actors.get(actor).effects, 137)
+        .is_some();
+    if !record_is_in_view(game, actor) {
+        let position = game.actors.get(actor).position;
+        let _ = adjust_scrolling_view(game, services, position, 0, INITIAL_SCROLL_MARGIN);
+    }
+    services.refresh_actor_view_edges(game, actor);
+
+    loop {
+        if record_is_in_view(game, actor) {
+            while !services.keyboard_key_ready() {
+                services.blink_player_cursor(game, actor);
+            }
+        }
+        let key = read_key_code(services);
+        let mut turn_spent = false;
+        let mut interacted = false;
+
+        if key == b'Q' as KeyCode {
+            services.clear_message_area(&mut state.map);
+            loop {
+                services.write_message_line("Really Quit?(y/n)");
+                match read_key_code(services) as u8 {
+                    b'y' => services.terminate_game(game),
+                    b'n' => break,
+                    _ => {}
+                }
+            }
+        } else if key == b'r' as KeyCode {
+            services.write_message_line("run");
+            if let Some(direction) = services.choose_actor_direction(game, actor) {
+                let effect = prepend_effect_record(
+                    state,
+                    game,
+                    actor,
+                    EffectRecord {
+                        kind: RUN_DIRECTION_EFFECT,
+                        magnitude: direction as GameInt,
+                        tag: TAG_ACTION_PHASE,
+                        handler: RUN_DIRECTION_HANDLER,
+                        ..EffectRecord::default()
+                    },
+                );
+                services.update_actor_directed_walk(state, game, actor, effect);
+                turn_spent = true;
+            }
+        } else if let Some(direction) = movement_direction(key) {
+            if !prepare_direction(game, services, actor, movement_scrambled) {
+                let _ = services.object_attempt_step(game, actor, direction);
+            }
+            turn_spent = true;
+        } else if pan_viewport(game, key) {
+            redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, false);
+        } else if matches!(key, INPUT_KEY_DELETE | INPUT_KEY_PERIOD) {
+            services.update_actor_rest(game, actor);
+            interacted = key == INPUT_KEY_PERIOD;
+            turn_spent = true;
+        } else if matches!(key as u8, b'<' | b'>') {
+            services.write_message_line("these stairs are broken!");
+        } else if key == INPUT_KEY_INSERT {
+            let position = game.actors.get(actor).position;
+            game.viewport.top =
+                clamp_view_top(GameInt::from(position.row) - LEVEL_VIEW_ROW_MARGIN) as u8;
+            game.viewport.left =
+                clamp_view_left(GameInt::from(position.column) - LEVEL_VIEW_COLUMN_MARGIN) as u8;
+            redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, false);
+        } else if key == b'?' as KeyCode {
+            help_screen(game, services);
+        } else if key != INPUT_KEY_ESCAPE {
+            if let Some((command, command_interacted)) = player_command(key) {
+                turn_spent = services.execute_player_command(state, game, actor, command);
+                interacted = command_interacted;
+            } else {
+                services.write_message_line("? for help");
+            }
+        }
+
+        if interacted {
+            services.refresh_creature_panel(game, actor);
+        }
+        if is_scroll_adjustment_key(key) {
+            let position = game.actors.get(actor).position;
+            let _ = adjust_scrolling_view(game, services, position, key, INITIAL_SCROLL_MARGIN);
+        }
+        if turn_spent {
+            services.present_completed_frame();
+            return 0;
+        }
+    }
+}
+
+/// C: `gameinit.c::prepend_effect_record`.
+// @c-function prepend_effect_record
+pub fn prepend_effect_record(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    owner: Id<Actor>,
+    mut record: EffectRecord,
+) -> Id<EffectRecord> {
+    let id = allocate_pool_record(pool(state), game);
+    let old_head = game.actors.get(owner).effects;
+    record.previous = None;
+    record.next = old_head;
+    *game.effects.get_mut(id) = record;
+    if let Some(old_head) = old_head {
+        game.effects.get_mut(old_head).previous = Some(id);
+    }
+    game.actors.get_mut(owner).effects = Some(id);
+    id
+}
+
+/// C: `gameinit.c::prepend_contents_record`.
+// @c-function prepend_contents_record
+pub fn prepend_contents_record(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    owner: Id<Item>,
+    mut record: EffectRecord,
+) -> Id<EffectRecord> {
+    let id = allocate_pool_record(pool(state), game);
+    let old_head = game.items.get(owner).effects;
+    record.previous = None;
+    record.next = old_head;
+    *game.effects.get_mut(id) = record;
+    if let Some(old_head) = old_head {
+        game.effects.get_mut(old_head).previous = Some(id);
+    }
+    game.items.get_mut(owner).effects = Some(id);
+    id
+}
+
+/// C: `gameinit.c::find_item_by_variant`.
+// @c-function find_item_by_variant
+pub fn find_item_by_variant(
+    game: &GameState,
+    mut item: Option<Id<Item>>,
+    variant: u8,
+) -> Option<Id<Item>> {
+    while let Some(item_id) = item {
+        if game.items.get(item_id).variant == variant {
+            return Some(item_id);
+        }
+        item = game.items.get(item_id).next;
+    }
+    None
+}
+
+/// C: `gameinit.c::find_record_by_kind`.
+// @c-function find_record_by_kind
+pub fn find_record_by_kind(
+    game: &GameState,
+    record: Option<Id<EffectRecord>>,
+    kind: EffectKind,
+) -> Option<Id<EffectRecord>> {
+    game.effects.find_by_kind(record, kind)
+}
+
+/// C: `gameinit.c::find_record_by_tag`.
+// @c-function find_record_by_tag
+pub fn find_record_by_tag(
+    game: &GameState,
+    record: Option<Id<EffectRecord>>,
+    tag: EffectTag,
+) -> Option<Id<EffectRecord>> {
+    game.effects.find_by_tag(record, tag)
+}
+
+/// C: `gameinit.c::create_event_record`.
+// @c-function create_event_record
+#[allow(clippy::too_many_arguments)]
+pub fn create_event_record(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    repeat_period: GameInt,
+    held_actor: Option<Id<Actor>>,
+    held_item: Option<Id<Item>>,
+    held_effect: Option<Id<EffectRecord>>,
+    delay: GameInt,
+    callback: EventCallback,
+    integer_argument: GameInt,
+) -> Id<EventRecord> {
+    let record = allocate_event_record(state, game);
+    *game.event_records.get_mut(record) = EventRecord {
+        due_tick: game.game_clock.wrapping_add(delay),
+        repeat_period,
+        callback,
+        integer_argument,
+        held_effect,
+        held_item,
+        held_actor,
+    };
+    enqueue_event(game, record);
+    record
+}
+
+/// C: `gameinit.c::allocate_event_record`.
+// @c-function allocate_event_record
+pub fn allocate_event_record(state: &mut GameInitState, game: &mut GameState) -> Id<EventRecord> {
+    if let Some(event) = state.free_events.pop() {
+        *game.event_records.get_mut(event) = EventRecord::default();
+        event
+    } else {
+        game.event_records.insert(EventRecord::default())
+    }
+}
+
+/// C: `gameinit.c::enqueue_event`.
+// @c-function enqueue_event
+pub fn enqueue_event(game: &mut GameState, record: Id<EventRecord>) {
+    if !game.event_queue.contains(&record) {
+        game.event_queue.insert(0, record);
+    }
+}
+
+/// C: `gameinit.c::recycle_event`.
+// @c-function recycle_event
+pub fn recycle_event(state: &mut GameInitState, game: &mut GameState, record: Id<EventRecord>) {
+    if let Some(index) = game.event_queue.iter().position(|event| *event == record) {
+        game.event_queue.remove(index);
+    }
+    free_event(state, game, record);
+}
+
+/// C: `gameinit.c::free_event`.
+// @c-function free_event
+pub fn free_event(state: &mut GameInitState, game: &mut GameState, record: Id<EventRecord>) {
+    *game.event_records.get_mut(record) = EventRecord::default();
+    if !state.free_events.contains(&record) {
+        state.free_events.push(record);
+    }
+}
+
+fn detach_effect_run(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    mut owner_head: Option<Id<EffectRecord>>,
+    run_head: Id<EffectRecord>,
+) -> Option<Id<EffectRecord>> {
+    let mut tail = run_head;
+    while game.effects.get(tail).flags.contains(EffectFlags::CHAINED) {
+        let Some(next) = game.effects.get(tail).next else {
+            break;
+        };
+        tail = next;
+    }
+    let previous = game.effects.get(run_head).previous;
+    let after = game.effects.get(tail).next;
+    if let Some(previous) = previous {
+        game.effects.get_mut(previous).next = after;
+    } else if owner_head == Some(run_head) {
+        owner_head = after;
+    }
+    if let Some(after) = after {
+        game.effects.get_mut(after).previous = previous;
+    }
+    game.effects.get_mut(tail).next = None;
+    game.effects.get_mut(run_head).previous = None;
+    free_record_chain(pool(state), &mut game.effects, Some(run_head));
+    owner_head
+}
+
+/// C: `gameinit.c::detach_and_free_effect`.
+// @c-function detach_and_free_effect
+pub fn detach_and_free_effect(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    actor: Id<Actor>,
+    node: Option<Id<EffectRecord>>,
+) -> bool {
+    let Some(run_head) = node else {
+        return true;
+    };
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::GONE)
+        || game.effects.get(run_head).flags.0 == EffectFlags::FREED
+    {
+        return true;
+    }
+
+    let mut current = Some(run_head);
+    while let Some(effect) = current {
+        let record = game.effects.get(effect).clone();
+        if game.hero == Some(actor) && record.kind == EFFECT_TIMED_HERO_MARKER {
+            let definition = game.type_catalog.actions[record.magnitude as usize].clone();
+            let clear_mask = definition.applicability.clear_mask() as u8;
+            if definition.flags & DEFINITION_MODIFIES_STATE != 0 {
+                game.actors.get_mut(actor).state_flags.remove(clear_mask);
+            }
+            if definition.flags & EXPIRY_CLEARS_MODES != 0 {
+                game.actors.get_mut(actor).modes.remove(clear_mask);
+            }
+            if !definition.condition_text.is_empty() {
+                services.write_message_line(&format!(
+                    "you are no longer as {}",
+                    definition.condition_text
+                ));
+                if definition.flags & DEFINITION_INVALIDATES_ACTORS != 0 {
+                    for actor_id in game.creature_ids() {
+                        let position = game.actors.get(actor_id).position;
+                        game.map.cell_mut(position).screen.display_dirty = true;
+                    }
+                }
+                if definition.flags & DEFINITION_INVALIDATES_TERRAIN != 0 {
+                    mark_terrain_grid(game);
+                }
+            }
+        }
+        if !record.flags.contains(EffectFlags::CHAINED) {
+            break;
+        }
+        current = record.next;
+    }
+    let head = detach_effect_run(state, game, game.actors.get(actor).effects, run_head);
+    game.actors.get_mut(actor).effects = head;
+    if game.hero == Some(actor) {
+        services.refresh_creature_panel(game, actor);
+    }
+    false
+}
+
+/// C: `gameinit.c::detach_and_free_object_run`.
+// @c-function detach_and_free_object_run
+pub fn detach_and_free_object_run(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    owner: Id<Item>,
+    node: Option<Id<EffectRecord>>,
+) -> bool {
+    if game.items.get(owner).flags.0 == ItemFlags::FREED {
+        return true;
+    }
+    let Some(run_head) = node else {
+        return false;
+    };
+    if game.effects.get(run_head).flags.0 == EffectFlags::FREED {
+        return true;
+    }
+    let head = detach_effect_run(state, game, game.items.get(owner).effects, run_head);
+    game.items.get_mut(owner).effects = head;
+    false
+}
+
+/// C: `gameinit.c::run_leaving_handlers`.
+// @c-function run_leaving_handlers
+pub fn run_leaving_handlers(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    owner: Id<Item>,
+    record: Option<Id<EffectRecord>>,
+) -> bool {
+    if game.items.get(owner).flags.0 == ItemFlags::FREED {
+        return true;
+    }
+    let Some(chain_head) = record else {
+        return false;
+    };
+    if game.effects.get(chain_head).flags.0 == EffectFlags::FREED {
+        return true;
+    }
+    let mut current = Some(chain_head);
+    while let Some(effect) = current {
+        let node = game.effects.get(effect).clone();
+        if node.tag == TAG_DEPARTURE {
+            let _ = services.dispatch_effect_handler(game, EffectContext::Item(owner), effect);
+        }
+        if !node.flags.contains(EffectFlags::CHAINED) {
+            break;
+        }
+        current = node.next;
+    }
+    let _ = detach_and_free_object_run(state, game, owner, Some(chain_head));
+    false
+}
+
+fn callback_is_missing(callback: EventCallback) -> bool {
+    callback == EventCallback::Other(0)
+}
+
+/// C: `gameinit.c::dispatch_deferred_events`.
+// @c-function dispatch_deferred_events
+pub fn dispatch_deferred_events(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    clock: GameClock,
+) {
+    let traversal = game.event_queue.clone();
+    for event in traversal {
+        if !game.event_queue.contains(&event) || game.event_records.get(event).due_tick != clock {
+            continue;
+        }
+        if callback_is_missing(game.event_records.get(event).callback) {
+            services.report_event_failure("pe1");
+        }
+        let dispatch_result = services.dispatch_event(game, event);
+        let repeat_period = game.event_records.get(event).repeat_period;
+        if dispatch_result == 0 && repeat_period != 0 {
+            game.event_records.get_mut(event).due_tick = clock.wrapping_add(repeat_period);
+        } else {
+            recycle_event(state, game, event);
+        }
+    }
+}
+
+/// C: `gameinit.c::read_key_code`.
+// @c-function read_key_code
+pub fn read_key_code(services: &mut impl KeyInput) -> KeyCode {
+    services.read_key_code()
+}
+
+/// C: `gameinit.c::any_effect_handles`.
+// @c-function any_effect_handles
+pub fn any_effect_handles(
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    mut node: Option<Id<EffectRecord>>,
+    wanted_tag: EffectTag,
+    context: EffectContext,
+) -> bool {
+    while let Some(effect) = node {
+        let next = game.effects.get(effect).next;
+        let mut after_run = next;
+        while let Some(candidate) = after_run {
+            if !game
+                .effects
+                .get(candidate)
+                .flags
+                .contains(EffectFlags::CHAINED)
+            {
+                break;
+            }
+            after_run = game.effects.get(candidate).next;
+        }
+        if let Some(last) = after_run {
+            after_run = game.effects.get(last).next;
+        }
+        let record = game.effects.get(effect).clone();
+        if record.tag == wanted_tag
+            && record.handler != 0
+            && services.dispatch_effect_handler(game, context, effect) != 0
+        {
+            return true;
+        }
+        node = if next.is_some_and(|next| game.effects.get(next).flags.0 != EffectFlags::FREED) {
+            next
+        } else {
+            after_run
+        };
+    }
+    false
+}
+
+/// C: `gameinit.c::run_tag_items`.
+// @c-function run_tag_items
+pub fn run_tag_items(
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    mut record: Option<Id<Item>>,
+    wanted_tag: EffectTag,
+) -> bool {
+    let Some(first) = record else {
+        return false;
+    };
+    let first_item = game.items.get(first);
+    let stop = game
+        .item_catalog
+        .kind(first_item.item_class, first_item.kind)
+        .variants[usize::from(first_item.variant)]
+    .flags
+        & DESCRIPTOR_EFFECTS_STOP
+        != 0;
+    let mut tag_result = false;
+    while let Some(item) = record {
+        tag_result = any_effect_handles(
+            game,
+            services,
+            game.items.get(item).effects,
+            wanted_tag,
+            EffectContext::Item(item),
+        );
+        let item_record = game.items.get(item).clone();
+        if item_record.flags.0 == ItemFlags::FREED
+            || stop
+            || !item_record.flags.contains(ItemFlags::CHAINED)
+        {
+            break;
+        }
+        record = item_record.next;
+    }
+    tag_result
+}
+
+/// C: `gameinit.c::run_tag_holder`.
+// @c-function run_tag_holder
+pub fn run_tag_holder(
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    owner: Id<Actor>,
+    wanted_tag: EffectTag,
+) {
+    let _ = any_effect_handles(
+        game,
+        services,
+        game.actors.get(owner).effects,
+        wanted_tag,
+        EffectContext::Actor(owner),
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::VecDeque;
+
+    #[derive(Default)]
+    struct Services {
+        random: VecDeque<GameInt>,
+        keys: VecDeque<KeyCode>,
+        messages: Vec<String>,
+        viewport_draws: Vec<(ViewportCell, Option<Position>, Option<u8>)>,
+        event_result: GameInt,
+        effect_result: GameInt,
+    }
+
+    impl RandomSource for Services {
+        fn random_below(&mut self, upper: GameInt) -> GameInt {
+            self.random.pop_front().unwrap_or(upper)
+        }
+    }
+
+    impl MessageSink for Services {
+        fn write_message_line(&mut self, text: &str) {
+            self.messages.push(text.to_owned());
+        }
+    }
+
+    impl KeyInput for Services {
+        fn read_key_code(&mut self) -> KeyCode {
+            self.keys.pop_front().unwrap_or(INPUT_KEY_ESCAPE)
+        }
+    }
+
+    impl GameInitServices for Services {
+        fn game_loop_should_continue(&mut self) -> bool {
+            false
+        }
+        fn initialize_graphics_resources(&mut self) {}
+        fn clear_screen(&mut self) {}
+        fn startup_delay(&mut self, _milliseconds: u32) {}
+        fn seed_random_from_clock(&mut self) {}
+        fn run_modal_wait(&mut self) {}
+        fn show_title_information(&mut self) {}
+        fn setup_new_game(&mut self, _state: &mut GameInitState, _game: &mut GameState) {}
+        fn advance_calendar_clock(&mut self, _game: &mut GameState) {}
+        fn draw_dungeon_level_heading(&mut self, _game: &GameState) {}
+        fn refresh_creature_panel(&mut self, _game: &GameState, _actor: Id<Actor>) {}
+        fn generate_level_map(&mut self, _state: &mut MapState, _game: &mut GameState) {}
+        fn replant_party(&mut self, _game: &mut GameState, _offset: Position) {}
+        fn refresh_actor_view_edges(&mut self, _game: &mut GameState, _actor: Id<Actor>) {}
+        fn draw_hit_points(&mut self, _game: &GameState, _actor: Id<Actor>) {}
+        fn draw_mana(&mut self, _game: &GameState, _actor: Id<Actor>) {}
+        fn draw_time(&mut self, _game: &GameState) {}
+        fn pace_after_effects(&mut self, _game: &mut GameState, _actor: Id<Actor>) -> GameWord {
+            1
+        }
+        fn effective_seeing(&mut self, _game: &GameState, _actor: Id<Actor>) -> GameInt {
+            100
+        }
+        fn describe_actor(&mut self, game: &GameState, actor: Id<Actor>) -> String {
+            game.actors.get(actor).name.clone()
+        }
+        fn object_ai_turn(&mut self, _game: &mut GameState, _actor: Id<Actor>) {}
+        fn dispatch_phase_effect(
+            &mut self,
+            _game: &mut GameState,
+            _actor: Id<Actor>,
+            _effect: Id<EffectRecord>,
+        ) -> GameInt {
+            self.effect_result
+        }
+        fn dispatch_pending_action(&mut self, _game: &mut GameState, _actor: Id<Actor>) -> GameInt {
+            self.effect_result
+        }
+        fn dispatch_event(&mut self, _game: &mut GameState, _event: Id<EventRecord>) -> GameInt {
+            self.event_result
+        }
+        fn dispatch_effect_handler(
+            &mut self,
+            _game: &mut GameState,
+            _context: EffectContext,
+            _effect: Id<EffectRecord>,
+        ) -> GameInt {
+            self.effect_result
+        }
+        fn execute_player_command(
+            &mut self,
+            _state: &mut GameInitState,
+            _game: &mut GameState,
+            _actor: Id<Actor>,
+            _command: PlayerCommand,
+        ) -> bool {
+            true
+        }
+        fn choose_actor_direction(
+            &mut self,
+            _game: &GameState,
+            _actor: Id<Actor>,
+        ) -> Option<Direction> {
+            Some(Direction::North)
+        }
+        fn update_actor_directed_walk(
+            &mut self,
+            _state: &mut GameInitState,
+            _game: &mut GameState,
+            _actor: Id<Actor>,
+            _effect: Id<EffectRecord>,
+        ) {
+        }
+        fn object_attempt_step(
+            &mut self,
+            _game: &mut GameState,
+            _actor: Id<Actor>,
+            _direction: Direction,
+        ) -> bool {
+            true
+        }
+        fn update_actor_rest(&mut self, _game: &mut GameState, _actor: Id<Actor>) {}
+        fn keyboard_key_ready(&mut self) -> bool {
+            true
+        }
+        fn blink_player_cursor(&mut self, _game: &GameState, _actor: Id<Actor>) {}
+        fn present_completed_frame(&mut self) {}
+        fn clear_message_area(&mut self, _state: &mut MapState) {}
+        fn render_viewport_cell(
+            &mut self,
+            screen: ViewportCell,
+            map_position: Option<Position>,
+            glyph: Option<u8>,
+        ) {
+            self.viewport_draws.push((screen, map_position, glyph));
+        }
+        fn draw_layered_viewport_border(&mut self) {}
+        fn render_help_screen(&mut self, _title: &str, _entries: &[&str]) {}
+        fn render_continue_prompt(&mut self, _prompt: &str) {}
+        fn terminate_game(&mut self, _game: &GameState) -> ! {
+            panic!("terminated")
+        }
+        fn out_of_memory(&mut self, message: &str) -> ! {
+            panic!("{message}")
+        }
+        fn report_event_failure(&mut self, code: &str) -> ! {
+            panic!("{code}")
+        }
+    }
+
+    fn map_game() -> GameState {
+        GameState {
+            map: MapGrid::new(MAP_ROWS, MAP_COLUMNS),
+            viewport: Viewport {
+                rows: VIEW_ROWS as u8,
+                columns: VIEW_COLUMNS as u8,
+                ..Viewport::default()
+            },
+            ..GameState::default()
+        }
+    }
+
+    #[test]
+    fn deltas_map_to_semantic_directions() {
+        assert_eq!(direction_from_delta(-8, 0), Some(Direction::West));
+        assert_eq!(direction_from_delta(9, -2), Some(Direction::NorthEast));
+        assert_eq!(direction_from_delta(0, 0), None);
+    }
+
+    #[test]
+    fn event_pool_reuses_typed_records_and_preserves_head_order() {
+        let mut state = GameInitState::default();
+        let mut game = map_game();
+        let first = create_event_record(
+            &mut state,
+            &mut game,
+            0,
+            None,
+            None,
+            None,
+            4,
+            EventCallback::Other(8),
+            0,
+        );
+        let second = create_event_record(
+            &mut state,
+            &mut game,
+            0,
+            None,
+            None,
+            None,
+            5,
+            EventCallback::Other(9),
+            0,
+        );
+        assert_eq!(game.event_queue, [second, first]);
+        recycle_event(&mut state, &mut game, second);
+        assert_eq!(state.free_event_count(), 1);
+        assert_eq!(allocate_event_record(&mut state, &mut game), second);
+    }
+
+    #[test]
+    fn pointer_mask_reports_semantic_event_arguments() {
+        let mut game = map_game();
+        let actor = game.actors.insert(Actor::default());
+        let item = game.items.insert(Item::default());
+        let effect = game.effects.insert(EffectRecord::default());
+        let event = EventRecord {
+            held_actor: Some(actor),
+            held_item: Some(item),
+            held_effect: Some(effect),
+            integer_argument: 1,
+            ..EventRecord::default()
+        };
+        assert_eq!(pointer_flag_mask(&event), 785);
+    }
+
+    #[test]
+    fn line_of_sight_allows_the_blocking_target_but_not_beyond_it() {
+        let mut game = map_game();
+        game.dungeon_level = 1;
+        let viewer = game.actors.insert(Actor {
+            position: Position::new(10, 10),
+            ..Actor::default()
+        });
+        game.map.cell_mut(Position::new(10, 10)).actor = Some(viewer);
+        game.map.cell_mut(Position::new(12, 10)).terrain = TerrainKind::WALL;
+        let mut services = Services::default();
+        assert!(can_see_coordinate(
+            &game,
+            &mut services,
+            viewer,
+            Position::new(12, 10)
+        ));
+        assert!(!can_see_coordinate(
+            &game,
+            &mut services,
+            viewer,
+            Position::new(13, 10)
+        ));
+    }
+
+    #[test]
+    fn detach_effect_removes_only_the_selected_run() {
+        let mut state = GameInitState::default();
+        let mut game = map_game();
+        let actor = game.actors.insert(Actor::default());
+        let after = game.effects.insert(EffectRecord {
+            kind: 3,
+            ..EffectRecord::default()
+        });
+        let tail = game.effects.insert(EffectRecord {
+            flags: EffectFlags(0),
+            next: Some(after),
+            ..EffectRecord::default()
+        });
+        let head = game.effects.insert(EffectRecord {
+            flags: EffectFlags(EffectFlags::CHAINED),
+            next: Some(tail),
+            ..EffectRecord::default()
+        });
+        game.effects.get_mut(tail).previous = Some(head);
+        game.effects.get_mut(after).previous = Some(tail);
+        game.actors.get_mut(actor).effects = Some(head);
+        let mut services = Services::default();
+        assert!(!detach_and_free_effect(
+            &mut state,
+            &mut game,
+            &mut services,
+            actor,
+            Some(head)
+        ));
+        assert_eq!(game.actors.get(actor).effects, Some(after));
+        assert_eq!(game.effects.get(after).previous, None);
+        assert_eq!(game.effects.get(head).flags.0, EffectFlags::FREED);
+        assert_eq!(game.effects.get(tail).flags.0, EffectFlags::FREED);
+        assert_eq!(game.effects.get(after).kind, 3);
+    }
+
+    #[test]
+    fn repeating_event_is_rescheduled_and_one_shot_is_recycled() {
+        let mut state = GameInitState::default();
+        let mut game = map_game();
+        let repeat = create_event_record(
+            &mut state,
+            &mut game,
+            7,
+            None,
+            None,
+            None,
+            0,
+            EventCallback::Other(1),
+            0,
+        );
+        let one_shot = create_event_record(
+            &mut state,
+            &mut game,
+            0,
+            None,
+            None,
+            None,
+            0,
+            EventCallback::Other(2),
+            0,
+        );
+        let mut services = Services::default();
+        dispatch_deferred_events(&mut state, &mut game, &mut services, 0);
+        assert_eq!(game.event_records.get(repeat).due_tick, 7);
+        assert_eq!(game.event_queue, [repeat]);
+        assert_eq!(state.free_event_count(), 1);
+        assert_eq!(state.free_events[0], one_shot);
+    }
+}

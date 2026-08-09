@@ -38,6 +38,17 @@ pub enum Direction {
 }
 
 impl Direction {
+    pub const ALL: [Self; 8] = [
+        Self::SouthWest,
+        Self::South,
+        Self::SouthEast,
+        Self::West,
+        Self::East,
+        Self::NorthWest,
+        Self::North,
+        Self::NorthEast,
+    ];
+
     pub const fn row_step(self) -> i16 {
         match self {
             Self::SouthWest | Self::West | Self::NorthWest => -1,
@@ -314,6 +325,10 @@ impl ActorStateFlags {
 
     pub fn insert(&mut self, flags: u8) {
         self.0 |= flags;
+    }
+
+    pub fn remove(&mut self, flags: u8) {
+        self.0 &= !flags;
     }
 
     pub fn set_exclusive_mode(&mut self, mode: u8) {
@@ -617,6 +632,12 @@ pub struct Viewport {
     pub left: u8,
     pub rows: u8,
     pub columns: u8,
+    /// Origin represented by the cells currently painted by the host.
+    /// Keeping this distinct from the desired origin preserves the recovered
+    /// renderer's unchanged-cell suppression without storing a second screen
+    /// image or performing pointer arithmetic.
+    pub drawn_top: u8,
+    pub drawn_left: u8,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

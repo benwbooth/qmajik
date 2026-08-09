@@ -14,6 +14,7 @@ pub mod deitysys;
 pub mod display;
 pub mod effacts;
 pub mod fightall;
+pub mod gameinit;
 pub mod itemall;
 pub mod itemcmd;
 pub mod mapall;
