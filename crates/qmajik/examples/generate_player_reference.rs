@@ -359,30 +359,30 @@ fn write_item_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
         for (kind_index, kind) in kinds.iter().enumerate() {
             let asset_name = format!(
                 "class-{class_index:02}-kind-{kind_index:02}-{}.svg",
-                slug(&kind.name)
+                slug(kind.name)
             );
             write_svg(
                 &asset_dir.join(&asset_name),
                 art.glyph(kind.glyph),
-                &kind.name,
+                kind.name,
             )?;
-            let image = format!("<img src=\"../assets/player-guide/items/{asset_name}\" width=\"60\" height=\"69\" alt=\"{}\">", escape_xml(&kind.name));
+            let image = format!("<img src=\"../assets/player-guide/items/{asset_name}\" width=\"60\" height=\"69\" alt=\"{}\">", escape_xml(kind.name));
             if kind.variants.is_empty() {
                 writeln!(
                     markdown,
                     "| {image} | {} | *(no generated variants)* | — | — | — | — | — | {} | — |",
-                    escape_markdown_cell(&kind.name),
+                    escape_markdown_cell(kind.name),
                     capability_text(kind.capabilities)
                 )
                 .unwrap();
                 rows += 1;
             }
-            for variant in &kind.variants {
+            for variant in kind.variants {
                 writeln!(
                     markdown,
                     "| {image} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
-                    escape_markdown_cell(&kind.name),
-                    escape_markdown_cell(&variant.name),
+                    escape_markdown_cell(kind.name),
+                    escape_markdown_cell(variant.name),
                     variant.rank,
                     variant.grade,
                     variant.base_value,
@@ -408,10 +408,10 @@ fn full_monster_name(catalog: &BestiaryCatalog, template: &ActorTemplate) -> Str
         .iter()
         .filter_map(|index| catalog.name_entries.get(*index))
         .filter(|entry| !entry.name.is_empty())
-        .map(|entry| entry.name.as_str())
+        .map(|entry| entry.name)
         .collect::<Vec<_>>();
     if forms.is_empty() {
-        template.name.clone()
+        template.name.to_owned()
     } else {
         format!("{} ({})", template.name, forms.join(", "))
     }
@@ -456,7 +456,7 @@ fn write_monster_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
             let display_name = full_monster_name(&catalog, template);
             let asset_name = format!(
                 "species-{species_index:02}-variant-{variant_index:02}-{}.svg",
-                slug(&template.name)
+                slug(template.name)
             );
             write_svg(
                 &asset_dir.join(&asset_name),
@@ -644,12 +644,12 @@ fn write_spell_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
         let condition = if action.condition_text.is_empty() {
             "—"
         } else {
-            action.condition_text.as_str()
+            action.condition_text
         };
         writeln!(
             markdown,
             "| {image} | {index} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
-            escape_markdown_cell(&action.name),
+            escape_markdown_cell(action.name),
             spell_membership(*index, &arcane, &divine),
             action.spell_level,
             action.mana_cost,
@@ -696,24 +696,24 @@ fn write_map_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
     );
     markdown
         .push_str("| Picture | Fixture family | Variants | Gameplay role |\n|---|---|---|---|\n");
-    for (kind_index, kind) in catalog.terrain_and_fixture_kinds.iter().enumerate() {
-        let asset_name = format!("fixture-{kind_index:02}-{}.svg", slug(&kind.name));
+    for (kind_index, kind) in catalog.class_tables[9].iter().enumerate() {
+        let asset_name = format!("fixture-{kind_index:02}-{}.svg", slug(kind.name));
         write_svg(
             &asset_dir.join(&asset_name),
             art.glyph(kind.glyph),
-            &kind.name,
+            kind.name,
         )?;
         let variants = kind
             .variants
             .iter()
-            .map(|variant| variant.name.as_str())
+            .map(|variant| variant.name)
             .collect::<Vec<_>>()
             .join(", ");
         writeln!(
             markdown,
             "| <img src=\"../assets/player-guide/map/{asset_name}\" width=\"60\" height=\"69\" alt=\"{}\"> | {} | {} | {} |",
-            escape_xml(&kind.name),
-            escape_markdown_cell(&kind.name),
+            escape_xml(kind.name),
+            escape_markdown_cell(kind.name),
             escape_markdown_cell(&variants),
             capability_text(kind.capabilities),
         )
@@ -740,7 +740,7 @@ fn write_map_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
         .unwrap();
     }
     write_markdown(root.join("docs/reference/map-symbols.md"), markdown)?;
-    Ok(catalog.terrain_and_fixture_kinds.len() + 6)
+    Ok(catalog.class_tables[9].len() + 6)
 }
 
 /// Write generated Markdown with exactly one trailing newline.

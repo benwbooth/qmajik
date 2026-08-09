@@ -36,7 +36,6 @@ const EFFECT_TO_HIT_BONUS: u16 = 153;
 const EFFECT_DAMAGE_BONUS: u16 = 154;
 const BURNING_EFFECT: u16 = 32_768 | 18;
 const MASTER_VARIANT_MARK: u16 = 32_768;
-const MASTER_VARIANT_INDEX_MASK: u16 = 32_767;
 
 const TAG_TO_HIT_BONUS: u16 = 1_032;
 const TAG_DAMAGE_BONUS: u16 = 1_033;
@@ -70,7 +69,6 @@ const COMMON_PROPERTY_THRESHOLD: GameInt = 15;
 
 const RUBBLE_GLYPH: GameInt = 250;
 const WALL_GLYPH: GameInt = 219;
-const RUBBLE_FIXTURE_KIND: usize = 2;
 const CONFUSION_GLYPH_FACES: GameInt = 58;
 const CONFUSION_GLYPH_BASE: GameInt = 64;
 
@@ -156,27 +154,27 @@ const WOOD_VULNERABILITY_EFFECT: u16 = 160;
 /// translation units. Tests supply observable implementations; the completed
 /// game wires these methods to their same-named Rust modules.
 pub trait WorldGameServices: RandomSource + MessageSink + KeyInput {
-    /// Perform the position in bounds operation.
+    /// Test whether a position lies inside the allocated dungeon map.
     fn position_in_bounds(&mut self, game: &GameState, position: Position) -> bool;
-    /// Perform the place item operation.
+    /// Link an item into the floor-object chain at its stored position.
     fn place_item(&mut self, game: &mut GameState, item: Id<Item>, position: Option<Position>);
-    /// Return whether this value can see coordinate.
+    /// Test line of sight from an actor to a map coordinate.
     fn can_see_coordinate(
         &mut self,
         game: &GameState,
         actor: Id<Actor>,
         position: Position,
     ) -> bool;
-    /// Perform the activate special object operation.
+    /// Trigger the context-sensitive action attached to a special object.
     fn activate_special_object(&mut self, game: &mut GameState, actor: Id<Actor>);
-    /// Perform the format corpse name operation.
+    /// Produce the display name for a corpse and its original actor form.
     fn format_corpse_name(
         &mut self,
         game: &GameState,
         item: Id<Item>,
         effect: Id<EffectRecord>,
     ) -> String;
-    /// Perform the describe actor operation.
+    /// Produce the observer-facing name of an actor.
     fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
     /// Apply poison.
     fn apply_poison(&mut self, game: &mut GameState, actor: Id<Actor>, effect: EffectRecord);
@@ -191,7 +189,7 @@ pub const GEM_VICTORY_MESSAGES: [&str; 3] = [
     "please retire this character",
 ];
 
-/// Clear bytes using the recovered rules.
+/// The item factory's byte clear (image 0xD5D1; catalog 17).
 /// C: `worldsys.c::clear_bytes`.
 ///
 /// The C function accepted a pointer and byte count. A mutable slice carries
@@ -201,7 +199,8 @@ pub fn clear_bytes(bytes: &mut [u8]) {
     bytes.fill(0);
 }
 
-/// Implement the recovered randomize text operation.
+/// Replace every character of a string with a random one from the
+/// 58-character run starting at '@' (image 0xDECF).
 /// C: `worldsys.c::randomize_text`.
 ///
 /// Replace every byte of the logical string with the original 58-character
@@ -215,7 +214,7 @@ pub fn randomize_text(random: &mut impl RandomSource, text: &mut [u8]) {
     }
 }
 
-/// Implement the recovered no op item factory callback operation.
+/// Accept an item-factory callback invocation that intentionally needs no work.
 /// C: `worldsys.c::no_op_item_factory_callback`.
 ///
 /// This is a genuine recovered callback whose contract is to accept the
@@ -225,7 +224,7 @@ pub const fn no_op_item_factory_callback(_callback_context: GameInt) -> GameInt 
     0
 }
 
-/// Count entries within rank using the recovered rules.
+/// Count the leading variants whose rank is available at `maximum_rank`.
 /// C: `worldsys.c::count_entries_within_rank`.
 // @c-function count_entries_within_rank
 pub fn count_entries_within_rank(
@@ -240,7 +239,7 @@ pub fn count_entries_within_rank(
         .count()
 }
 
-/// Count paired entries using the recovered rules.
+/// Return the number of structured enchantment choices on a variant.
 /// C: `worldsys.c::count_paired_entries`.
 ///
 /// The C catalog stored every enchantment choice as a word followed by a
@@ -251,14 +250,14 @@ pub fn count_paired_entries(descriptor: &ItemVariant, _generation_level: GameInt
     descriptor.enchantments.len()
 }
 
-/// Count table entries using the recovered rules.
+/// Return the number of item kinds defined for one top-level class.
 /// C: `worldsys.c::count_table_entries`.
 // @c-function count_table_entries
 pub fn count_table_entries(catalog: &ItemCatalog, item_class: u8) -> usize {
     catalog.class_tables[usize::from(item_class)].len()
 }
 
-/// Count groups within rank using the recovered rules.
+/// Count property groups whose first template is within the item level.
 /// C: `worldsys.c::count_groups_within_rank`.
 ///
 /// Property groups remain ordered by minimum rank. As in C, the first group
@@ -280,7 +279,7 @@ pub fn count_groups_within_rank(
         .count()
 }
 
-/// Implement the recovered position of group operation.
+/// Return the word offset of one property group in the zero-ended list.
 /// C: `worldsys.c::position_of_group`.
 ///
 /// C returned an offset into a zero-delimited word array. The native catalog
@@ -291,10 +290,10 @@ pub fn position_of_group(descriptor: &ItemVariant, wanted_group: usize) -> Optio
     wanted_group
         .checked_sub(1)
         .and_then(|index| descriptor.property_groups.get(index))
-        .map(Vec::as_slice)
+        .copied()
 }
 
-/// Implement the recovered attach generation record operation.
+/// Effect-chain tail insertion used by item and spell generation.
 /// C: `worldsys.c::attach_generation_record`.
 ///
 /// Append an effect at the tail of an intrusive chain and retain the supplied
@@ -322,7 +321,7 @@ pub fn attach_generation_record(
     records.get_mut(tail).next = Some(record);
 }
 
-/// Implement the recovered attach item effect operation.
+/// Allocate and prepend one effect record in pool-header field order.
 /// C: `worldsys.c::attach_item_effect`.
 ///
 /// Allocate one effect and prepend it to the item's intrusive effect chain.
@@ -377,17 +376,14 @@ fn append_property_chain(
     let mut template_id = Some(first_template);
     while let Some(current_id) = template_id {
         let template = game.item_catalog.property_templates[current_id];
-        let master_variant = template.kind & MASTER_VARIANT_MARK != 0;
-        let action_index = usize::from(template.kind & MASTER_VARIANT_INDEX_MASK);
-        let strength = if master_variant {
-            game.type_catalog.actions[action_index].strength as GameInt
-        } else {
-            0
-        };
+        let action = template
+            .effect
+            .action_definition()
+            .map(|index| &game.type_catalog.actions[usize::from(index)]);
         let effect = game.effects.insert(EffectRecord {
-            kind: template.kind,
-            strength,
-            magnitude: if master_variant {
+            kind: template.effect.record_kind(),
+            strength: action.map_or(0, |definition| definition.strength as GameInt),
+            magnitude: if action.is_some() {
                 item_level
             } else {
                 template.magnitude
@@ -404,7 +400,7 @@ fn append_property_chain(
     }
 }
 
-/// Manufacture item using the recovered rules.
+/// Build one concrete item and its generated effect/property chains.
 /// C: `worldsys.c::manufacture_item`.
 ///
 /// The C API used `-1` for random selections and offsets into serialized word
@@ -412,22 +408,22 @@ fn append_property_chain(
 /// indices for variants, enchantments, and property groups.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ItemManufactureRequest {
-    /// Semantic item class value.
+    /// Top-level catalog family, such as weapons, armour, or fixtures.
     pub item_class: u8,
     /// Semantic kind discriminator used by the recovered rules.
     pub kind: Option<usize>,
     /// Catalog variant selecting the concrete form.
     pub variant: Option<usize>,
-    /// Semantic level value.
+    /// Generation strength used to filter rank-gated variants and properties.
     pub level: GameInt,
-    /// Semantic enchantment value.
+    /// Forced enchantment choice, or `None` to use the recovered random table.
     pub enchantment: Option<usize>,
-    /// Semantic property group value.
+    /// Forced generated-property group, or `None` to select by rank and RNG.
     pub property_group: Option<usize>,
 }
 
 // @c-function manufacture_item
-/// Perform the manufacture item operation.
+/// Resolve random request members, allocate the item, and attach catalog effects.
 pub fn manufacture_item(
     game: &mut GameState,
     services: &mut impl WorldGameServices,
@@ -446,8 +442,8 @@ pub fn manufacture_item(
     let chosen_variant = match request.variant {
         Some(index) => index,
         None => {
-            let limit = usize::from(kind_entry.rank_flags);
-            let available = count_entries_within_rank(&kind_entry.variants, item_level, limit);
+            let limit = usize::from(kind_entry.random_variant_limit);
+            let available = count_entries_within_rank(kind_entry.variants, item_level, limit);
             if available == 0 {
                 return None;
             }
@@ -600,7 +596,7 @@ pub fn manufacture_item(
             if let Some(group) =
                 selected_group.and_then(|index| descriptor.property_groups.get(index))
             {
-                for template in group {
+                for template in *group {
                     append_property_chain(game, item, *template, item_level);
                 }
             }
@@ -631,7 +627,10 @@ pub fn manufacture_item(
     Some(item)
 }
 
-/// Implement the recovered place door operation.
+/// Carve a doorway square (terrain 3 becomes plain 6, walls 8 are left
+/// alone) and usually furnish it with a door item (class 9, kind 4):
+/// deep levels skip it one time in five; on shallow levels the door's
+/// property group is forced to the common group three times in four.
 /// C: `worldsys.c::place_door`.
 // @c-function place_door
 pub fn place_door(
@@ -690,7 +689,12 @@ pub fn place_door(
     }
 }
 
-/// Implement the recovered map cell glyph operation.
+/// Pick the glyph a map square shows: a confused hero sees a random glyph;
+/// a concealment effect on the square, creature, or an unburied item
+/// substitutes its magnitude (the rubble marker selects the shared glyph);
+/// otherwise the visible
+/// creature's glyph, the first unconcealed item's kind glyph, or the
+/// terrain's glyph entry decides.
 /// C: `worldsys.c::map_cell_glyph`.
 // @c-function map_cell_glyph
 pub fn map_cell_glyph(
@@ -712,9 +716,7 @@ pub fn map_cell_glyph(
     if let Some(effect) = game.effects.find_by_tag(cell.effects, TAG_CONCEALED_ITEM) {
         let magnitude = game.effects.get(effect).magnitude;
         if magnitude == RUBBLE_GLYPH {
-            return u16::from(
-                game.item_catalog.terrain_and_fixture_kinds[RUBBLE_FIXTURE_KIND].glyph,
-            );
+            return u16::from(game.chosen_rubble_glyph);
         }
         return magnitude as u16;
     }
@@ -739,9 +741,7 @@ pub fn map_cell_glyph(
             {
                 let magnitude = game.effects.get(effect).magnitude;
                 glyph = if magnitude == RUBBLE_GLYPH {
-                    u16::from(
-                        game.item_catalog.terrain_and_fixture_kinds[RUBBLE_FIXTURE_KIND].glyph,
-                    )
+                    u16::from(game.chosen_rubble_glyph)
                 } else {
                     magnitude as u16
                 };
@@ -775,10 +775,19 @@ pub fn map_cell_glyph(
     }
 
     let terrain = usize::from(cell.terrain.0);
-    u16::from(game.item_catalog.terrain_and_fixture_kinds[terrain].glyph)
+    u16::from(game.item_catalog.class_tables[9][terrain].glyph)
 }
 
-/// Format item display name using the recovered rules.
+/// Compose the item's display name into the shared name buffer: burning
+/// state (kind 0x8012), full name overrides (0x95/0x94), quantity
+/// prefix (kind 10), broken state (0x8e), material (enchantment kind 4,
+/// magnitude 0x36 silver / 0x2e iron / 0x24 wooden / 0 tin / 2 steel),
+/// then - once identified (flag 2, granted by the shared_game_state.hero's kind-0xa8
+/// knowledge effect or by the acting creature's level) and appraised
+/// (flag 8) - adjectives (kind 0x1c), corpse names (0x8d), power and
+/// to-hit/damage bonuses, "of X" suffixes (kind 0x2d) and charges
+/// (kind 12).  A confused shared_game_state.hero (state bit 0x10 or a kind-0x89 effect)
+/// sees the name scrambled.
 /// C: `worldsys.c::format_item_display_name`.
 // @c-function format_item_display_name
 pub fn format_item_display_name(
@@ -879,7 +888,7 @@ pub fn format_item_display_name(
         let mut cursor = item_snapshot.effects;
         while let Some(effect) = game.effects.find_by_kind(cursor, EFFECT_ADJECTIVE) {
             display_name.push_str(
-                &game.type_catalog.actions[usize::from(game.effects.get(effect).tag)].name,
+                game.type_catalog.actions[usize::from(game.effects.get(effect).tag)].name,
             );
             cursor = game.effects.get(effect).next;
         }
@@ -894,8 +903,7 @@ pub fn format_item_display_name(
         } else {
             display_name.push(' ');
             display_name.push_str(
-                &game
-                    .item_catalog
+                game.item_catalog
                     .kind(item_snapshot.item_class, item_snapshot.kind)
                     .variants[usize::from(item_snapshot.variant)]
                 .name,
@@ -933,7 +941,7 @@ pub fn format_item_display_name(
                 display_name.push(',');
             }
             display_name.push_str(
-                &game.type_catalog.actions[usize::from(game.effects.get(effect).tag)].name,
+                game.type_catalog.actions[usize::from(game.effects.get(effect).tag)].name,
             );
             suffix_cursor = game.effects.get(effect).next;
         }
@@ -949,8 +957,7 @@ pub fn format_item_display_name(
     } else {
         display_name.push(' ');
         display_name.push_str(
-            &game
-                .item_catalog
+            game.item_catalog
                 .kind(item_snapshot.item_class, item_snapshot.kind)
                 .variants[usize::from(item_snapshot.variant)]
             .name,
@@ -988,7 +995,11 @@ fn advance_past_chained_items(game: &GameState, mut item: Option<Id<Item>>) -> O
     None
 }
 
-/// Implement the recovered inspect current cell operation.
+/// Describe what lies on the hero's square: count the unconcealed items,
+/// report a stumble when the square
+/// cannot be reached, a pile when more than one shows, otherwise name
+/// the single item ("hover over" when the hero is airborne) and offer
+/// the sit prompt when its kind entry is the throne's.
 /// C: `worldsys.c::inspect_current_cell`.
 // @c-function inspect_current_cell
 pub fn inspect_current_cell(
@@ -1107,7 +1118,9 @@ fn insert_effect_after_head(game: &mut GameState, item: Id<Item>, effect: Effect
     }
 }
 
-/// Populate generated items using the recovered rules.
+/// Stock a dungeon level with depth-weighted random items.  A descriptor's
+/// pile flag may make an item the anchor for less-prominent followers, while
+/// some first items receive a rubble/wall concealment effect.
 /// C: `worldsys.c::populate_generated_items`.
 // @c-function populate_generated_items
 pub fn populate_generated_items(
@@ -1265,7 +1278,7 @@ pub fn populate_generated_items(
     }
 }
 
-/// Implement the recovered drop hoard operation.
+/// Random record placement loop recovered from MAJIK.EXE.
 /// C: `worldsys.c::drop_hoard`.
 // @c-function drop_hoard
 pub fn drop_hoard(
@@ -1316,7 +1329,9 @@ fn append_effect_to_item(game: &mut GameState, item: Id<Item>, effect: EffectRec
     game.items.get_mut(item).effects = head;
 }
 
-/// Manufacture spell library using the recovered rules.
+/// Build nine chained spellbook items.  One title record labels the chain;
+/// each requested level then receives randomly selected divine and/or arcane
+/// spell records from the corresponding level band.
 /// C: `worldsys.c::manufacture_spell_library`.
 // @c-function manufacture_spell_library
 pub fn manufacture_spell_library(
@@ -1394,14 +1409,14 @@ pub fn manufacture_spell_library(
     for level in 1..=requested_levels {
         let page_id = page.expect("spell library has one page for each requested level");
         let traditions_and_spells = [
-            (SPELLBOOK_DIVINE, game.type_catalog.divine_spells.clone()),
-            (SPELLBOOK_ARCANE, game.type_catalog.arcane_spells.clone()),
+            (SPELLBOOK_DIVINE, game.type_catalog.divine_spells),
+            (SPELLBOOK_ARCANE, game.type_catalog.arcane_spells),
         ];
         for (tradition, spells) in traditions_and_spells {
             if traditions & tradition == 0 {
                 continue;
             }
-            for spell_index in spells {
+            for spell_index in spells.iter().copied() {
                 let action = &game.type_catalog.actions[spell_index];
                 if usize::from(action.spell_level) != level {
                     continue;
@@ -1427,7 +1442,10 @@ pub fn manufacture_spell_library(
     Some(anchor)
 }
 
-/// Apply material reaction using the recovered rules.
+/// Double the damage when the creature is vulnerable to the weapon's
+/// material (silver/iron/wood, matched through the requirement table),
+/// print the flinch message, and one time in twenty also poison the
+/// creature at the weapon's level.  Returns the adjusted amount.
 /// C: `worldsys.c::apply_material_reaction`.
 // @c-function apply_material_reaction
 pub fn apply_material_reaction(
@@ -1473,7 +1491,11 @@ pub fn apply_material_reaction(
     amount.wrapping_mul(2)
 }
 
-/// Check gem win condition using the recovered rules.
+/// Judge whether the worn item wins the game: the item itself must be
+/// the shield-kind anchor at
+/// variant seven, and exactly thirteen items of the second special kind
+/// (the gem kind, again variant seven) must hang off its
+/// flags-linked chain. On success the three victory messages print.
 /// C: `worldsys.c::check_gem_win_condition`.
 ///
 /// Validate the touchstone/gem chain and emit the original victory messages.
@@ -1534,8 +1556,9 @@ fn is_gem_win_chain(items: &Arena<Item>, catalog: &ItemCatalog, item: Id<Item>) 
 mod tests {
     use super::*;
     use crate::model::{
-        ActionApplicability, ActionDefinition, ActionExpiry, Dice, EnchantmentDefinition,
-        GenerationTemplate, ItemFlags, ItemKind, MapGrid,
+        test_catalog_slice, test_item_classes, ActionApplicability, ActionDefinition, ActionExpiry,
+        CatalogEffect, Dice, EnchantmentDefinition, GenerationTemplate, ItemFlags, ItemKind,
+        MapGrid,
     };
     use std::collections::VecDeque;
 
@@ -1694,16 +1717,16 @@ mod tests {
         game
     }
 
-    fn plain_kind(name: &str) -> ItemKind {
+    fn plain_kind(name: &'static str) -> ItemKind {
         ItemKind {
             glyph: b'!',
-            name: name.to_owned(),
-            variants: vec![ItemVariant {
-                name: name.to_owned(),
+            name,
+            variants: test_catalog_slice(vec![ItemVariant {
+                name,
                 rank: 1,
                 ..ItemVariant::default()
-            }],
-            rank_flags: 1,
+            }]),
+            random_variant_limit: 1,
             ..ItemKind::default()
         }
     }
@@ -1740,7 +1763,7 @@ mod tests {
     #[test]
     fn property_groups_use_named_templates_not_serialized_offsets() {
         let catalog = ItemCatalog {
-            property_templates: vec![
+            property_templates: test_catalog_slice(vec![
                 GenerationTemplate {
                     magnitude: 2,
                     ..GenerationTemplate::default()
@@ -1753,11 +1776,15 @@ mod tests {
                     magnitude: 9,
                     ..GenerationTemplate::default()
                 },
-            ],
+            ]),
             ..ItemCatalog::default()
         };
         let descriptor = ItemVariant {
-            property_groups: vec![vec![0], vec![1, 0], vec![2]],
+            property_groups: test_catalog_slice(vec![
+                test_catalog_slice(vec![0]),
+                test_catalog_slice(vec![1, 0]),
+                test_catalog_slice(vec![2]),
+            ]),
             ..ItemVariant::default()
         };
         assert_eq!(count_groups_within_rank(&catalog, &descriptor, 6), 2);
@@ -1781,18 +1808,19 @@ mod tests {
 
     #[test]
     fn thirteen_matching_followers_emit_the_original_win_messages() {
-        let mut catalog = ItemCatalog {
-            class_tables: vec![Vec::new()],
+        let catalog = ItemCatalog {
+            class_tables: test_item_classes(vec![vec![
+                ItemKind {
+                    capabilities: ItemKindCapabilities::GEM_CHAIN_ANCHOR,
+                    ..ItemKind::default()
+                },
+                ItemKind {
+                    capabilities: ItemKindCapabilities::GEM_CHAIN_FOLLOWER,
+                    ..ItemKind::default()
+                },
+            ]]),
             ..Default::default()
         };
-        catalog.class_tables[0].push(ItemKind {
-            capabilities: ItemKindCapabilities::GEM_CHAIN_ANCHOR,
-            ..ItemKind::default()
-        });
-        catalog.class_tables[0].push(ItemKind {
-            capabilities: ItemKindCapabilities::GEM_CHAIN_FOLLOWER,
-            ..ItemKind::default()
-        });
 
         let mut items = Arena::default();
         let anchor = items.insert(Item {
@@ -1833,13 +1861,13 @@ mod tests {
     #[test]
     fn wrong_follower_rejects_the_chain_without_messages() {
         let catalog = ItemCatalog {
-            class_tables: vec![vec![
+            class_tables: test_item_classes(vec![vec![
                 ItemKind {
                     capabilities: ItemKindCapabilities::GEM_CHAIN_ANCHOR,
                     ..Default::default()
                 },
                 ItemKind::default(),
-            ]],
+            ]]),
             ..Default::default()
         };
         let mut items = Arena::default();
@@ -1892,9 +1920,9 @@ mod tests {
     #[test]
     fn item_factory_builds_quality_and_semantic_effect_chains() {
         let mut game = GameState::default();
-        game.item_catalog.class_tables = vec![vec![ItemKind {
-            variants: vec![ItemVariant {
-                name: "blade".to_owned(),
+        game.item_catalog.class_tables = test_item_classes(vec![vec![ItemKind {
+            variants: test_catalog_slice(vec![ItemVariant {
+                name: "blade",
                 primary_dice: Dice {
                     base: 1,
                     count: 1,
@@ -1902,28 +1930,29 @@ mod tests {
                 },
                 rank: 1,
                 grade: 20,
-                enchantments: vec![0],
-                property_groups: vec![vec![0]],
+                enchantments: test_catalog_slice(vec![0]),
+                property_groups: test_catalog_slice(vec![test_catalog_slice(vec![0])]),
                 flags: DESCRIPTOR_HAS_ARMOUR_DICE | DESCRIPTOR_HAS_QUANTITY_DICE | 2,
                 ..ItemVariant::default()
-            }],
-            rank_flags: 1,
+            }]),
+            random_variant_limit: 1,
             ..ItemKind::default()
-        }]];
-        game.item_catalog.enchantment_definitions = vec![EnchantmentDefinition {
-            magnitude: 54,
-            dice: Dice {
-                base: 1,
-                count: 1,
-                faces: 4,
-            },
-        }];
-        game.item_catalog.property_templates = vec![GenerationTemplate {
-            kind: EFFECT_SUFFIX,
+        }]]);
+        game.item_catalog.enchantment_definitions =
+            test_catalog_slice(vec![EnchantmentDefinition {
+                magnitude: 54,
+                dice: Dice {
+                    base: 1,
+                    count: 1,
+                    faces: 4,
+                },
+            }]);
+        game.item_catalog.property_templates = test_catalog_slice(vec![GenerationTemplate {
+            effect: CatalogEffect::Kind(EFFECT_SUFFIX),
             magnitude: 6,
             into_tag: 0,
             ..GenerationTemplate::default()
-        }];
+        }]);
         let mut services = TestServices::with_random([3, 2, 4, 1, 2, 20]);
         let item = manufacture_item(
             &mut game,
@@ -1966,30 +1995,35 @@ mod tests {
     #[test]
     fn door_placement_carves_walled_terrain_and_selects_common_properties() {
         let mut game = game_with_hero();
-        game.item_catalog.class_tables = vec![Vec::new(); 10];
-        game.item_catalog.property_templates = vec![
+        game.item_catalog.property_templates = test_catalog_slice(vec![
             GenerationTemplate {
-                kind: 70,
+                effect: CatalogEffect::Kind(70),
                 magnitude: 1,
                 ..GenerationTemplate::default()
             },
             GenerationTemplate {
-                kind: 71,
+                effect: CatalogEffect::Kind(71),
                 magnitude: 1,
                 ..GenerationTemplate::default()
             },
-        ];
-        game.item_catalog.class_tables[9] = vec![plain_kind("unused"); 5];
-        game.item_catalog.class_tables[9][4] = ItemKind {
-            variants: vec![ItemVariant {
-                name: "door".to_owned(),
+        ]);
+        let mut fixtures = vec![plain_kind("unused"); 5];
+        fixtures[4] = ItemKind {
+            variants: test_catalog_slice(vec![ItemVariant {
+                name: "door",
                 rank: 1,
-                property_groups: vec![vec![0], vec![1]],
+                property_groups: test_catalog_slice(vec![
+                    test_catalog_slice(vec![0]),
+                    test_catalog_slice(vec![1]),
+                ]),
                 ..ItemVariant::default()
-            }],
-            rank_flags: 1,
+            }]),
+            random_variant_limit: 1,
             ..ItemKind::default()
         };
+        let mut classes = vec![Vec::new(); 10];
+        classes[9] = fixtures;
+        game.item_catalog.class_tables = test_item_classes(classes);
         let position = Position::new(2, 2);
         game.map.cell_mut(position).terrain = TerrainKind::WALLED;
         let mut services = TestServices::with_random([1, 1, 1]);
@@ -2008,8 +2042,7 @@ mod tests {
     #[test]
     fn map_glyph_uses_the_rubble_fixture_for_cell_concealment() {
         let mut game = game_with_hero();
-        game.item_catalog.terrain_and_fixture_kinds = vec![ItemKind::default(); 9];
-        game.item_catalog.terrain_and_fixture_kinds[2].glyph = b'#';
+        game.chosen_rubble_glyph = b'#';
         let concealment = game.effects.insert(EffectRecord {
             tag: TAG_CONCEALED_ITEM,
             magnitude: RUBBLE_GLYPH,
@@ -2026,7 +2059,7 @@ mod tests {
     #[test]
     fn item_name_formats_quantity_material_plural_and_shop_state() {
         let mut game = game_with_hero();
-        game.item_catalog.class_tables = vec![vec![plain_kind("sword")]];
+        game.item_catalog.class_tables = test_item_classes(vec![vec![plain_kind("sword")]]);
         let item = game.items.insert(Item {
             item_class: 0,
             kind: 0,
@@ -2047,7 +2080,7 @@ mod tests {
         let mut game = game_with_hero();
         let mut throne = plain_kind("throne");
         throne.capabilities = ItemKindCapabilities::THRONE;
-        game.item_catalog.class_tables = vec![vec![throne]];
+        game.item_catalog.class_tables = test_item_classes(vec![vec![throne]]);
         let item = game.items.insert(Item {
             row: 1,
             column: 1,
@@ -2095,18 +2128,19 @@ mod tests {
     #[test]
     fn spell_library_builds_nine_ordered_pages_and_selected_spells() {
         let mut game = GameState::default();
-        game.item_catalog.class_tables = vec![Vec::new(); 2];
-        game.item_catalog.class_tables[1] = vec![plain_kind("unused"); 12];
+        let mut classes = vec![Vec::new(); 2];
+        classes[1] = vec![plain_kind("unused"); 12];
         let mut variants = vec![ItemVariant::default(); 4];
-        variants[0].name = "library".to_owned();
-        variants[3].name = "page".to_owned();
-        game.item_catalog.class_tables[1][11] = ItemKind {
-            variants,
+        variants[0].name = "library";
+        variants[3].name = "page";
+        classes[1][11] = ItemKind {
+            variants: test_catalog_slice(variants),
             ..ItemKind::default()
         };
-        game.type_catalog.actions = vec![ActionDefinition {
-            name: "spark".to_owned(),
-            condition_text: String::new(),
+        game.item_catalog.class_tables = test_item_classes(classes);
+        game.type_catalog.actions = test_catalog_slice(vec![ActionDefinition {
+            name: "spark",
+            condition_text: "",
             action_cost: 0,
             mana_cost: 0,
             spell_level: 1,
@@ -2122,8 +2156,8 @@ mod tests {
             applicability: ActionApplicability::None,
             expiry: ActionExpiry::None,
             created_record_handler: 0,
-        }];
-        game.type_catalog.divine_spells = vec![0];
+        }]);
+        game.type_catalog.divine_spells = test_catalog_slice(vec![0]);
         let mut random_values = vec![1; 9];
         random_values.push(51);
         let mut services = TestServices::with_random(random_values);
@@ -2153,7 +2187,7 @@ mod tests {
     #[test]
     fn oversized_hoards_collapse_to_one_placed_item() {
         let mut game = game_with_hero();
-        game.item_catalog.class_tables = vec![vec![plain_kind("coin")]];
+        game.item_catalog.class_tables = test_item_classes(vec![vec![plain_kind("coin")]]);
         let mut services = TestServices::with_random([1, 1, 1, 1]);
         drop_hoard(&mut game, &mut services, 3, 9, Position::new(2, 2));
         assert_eq!(services.placed.len(), 1);
@@ -2164,7 +2198,8 @@ mod tests {
     fn stock_generation_places_the_recovered_base_ten_items() {
         let mut game = game_with_hero();
         game.dungeon_level = 10;
-        game.item_catalog.class_tables = vec![Vec::new(), vec![plain_kind("stock")]];
+        game.item_catalog.class_tables =
+            test_item_classes(vec![Vec::new(), vec![plain_kind("stock")]]);
         let mut services = TestServices::with_random(vec![1; 80]);
         populate_generated_items(&mut game, &mut services, 0);
         assert_eq!(services.placed.len(), 10);

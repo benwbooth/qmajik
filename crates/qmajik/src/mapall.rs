@@ -47,18 +47,17 @@ const FIELD_UPKEEP_MAGNITUDE: GameInt = 167;
 
 const CORRIDOR_SWEEP_DIRECTIONS: [u8; 10] = [0, 2, 3, 6, 1, 5, 9, 4, 7, 8];
 const RUBBLE_GLYPHS: [u8; 5] = [250, 242, 243, 244, 245];
-const RUBBLE_FIXTURE_KIND: usize = 2;
 
 /// Persistent data that belonged to the map translation unit in the DOS
 /// executable.  Message cursor state and record allocation are semantic
 /// values rather than offsets into one initialized data segment.
 #[derive(Clone, Debug, Default)]
 pub struct MapState {
-    /// Semantic stat value.
+    /// Nested status/combat state used while generation invokes item effects.
     pub stat: StatState,
-    /// Semantic message line value.
+    /// Next row in the five-line scrolling message panel.
     pub message_line: usize,
-    /// Semantic last message length value.
+    /// Width of the prior line, needed to erase stale trailing glyphs.
     pub last_message_length: usize,
 }
 
@@ -71,24 +70,24 @@ fn pool(state: &mut MapState) -> &mut PoolState {
 pub trait MapGameServices: ActorGameServices + PoolGameServices {
     /// Clear message panel.
     fn clear_message_panel(&mut self);
-    /// Perform the scroll message panel operation.
+    /// Move existing message rows upward and clear space for the next line.
     fn scroll_message_panel(&mut self, previous_line_width: usize);
     /// Clear message run.
     fn clear_message_run(&mut self, column: GameInt, row: GameInt, expanded: bool);
     /// Render message line.
     fn render_message_line(&mut self, line: usize, text: &str);
-    /// Perform the report map generation failure operation.
+    /// Abort after a procedural-generation invariant cannot be satisfied.
     fn report_map_generation_failure(&mut self, marker: &str) -> !;
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Closed set of semantic vein style choices.
+/// Direction set used while carving one procedural dungeon vein.
 pub enum VeinStyle {
-    /// Use the rook case.
+    /// Permit only orthogonal movement.
     Rook,
-    /// Use the bishop case.
+    /// Permit only diagonal movement.
     Bishop,
-    /// Use the all directions case.
+    /// Permit all eight neighbouring cells.
     AllDirections,
 }
 
@@ -151,7 +150,8 @@ fn carve_if_not_occupied(
     }
 }
 
-/// Clear message area using the recovered rules.
+/// Wipe all five message lines below the view with the wipe tile and
+/// rewind the message-line counter.
 /// C: `mapall.c::clear_message_area`.
 // @c-function clear_message_area
 pub fn clear_message_area(state: &mut MapState, services: &mut impl MapGameServices) {
@@ -160,7 +160,10 @@ pub fn clear_message_area(state: &mut MapState, services: &mut impl MapGameServi
     state.last_message_length = 0;
 }
 
-/// Implement the recovered scroll message area operation.
+/// Make room for another message (MAJIK+0x0757E): on the early-scroll
+/// style, hold `"<spacebar for more>"` until spacebar dismisses it and wipe
+/// the whole area; otherwise lift the lower lines up one with a
+/// saved-region blit and wipe the freed line.
 /// C: `mapall.c::scroll_message_area`.
 // @c-function scroll_message_area
 pub fn scroll_message_area(
@@ -182,7 +185,9 @@ pub fn scroll_message_area(
     }
 }
 
-/// Draw image run using the recovered rules.
+/// Run the wipe tile across a panel line from the given cell to the run
+/// limit (MAJIK+0x0774E; the shims' draw_image_run). The 53-column
+/// style widens the run to 62 past the panel limit.
 /// C: `mapall.c::draw_image_run`.
 // @c-function draw_image_run
 pub fn draw_image_run(
@@ -223,7 +228,10 @@ fn ensure_message_room(
     }
 }
 
-/// Write message line using the recovered rules.
+/// Print one message line (MAJIK+0x077EB; the shims' show_message). A
+/// line at or past the character limit is broken at the last space and
+/// the tail printed as its own line; the area scrolls when full - at
+/// line 4 on the early-scroll style, at line 5 otherwise.
 /// C: `mapall.c::write_message_line`.
 // @c-function write_message_line
 pub fn write_message_line(
@@ -247,7 +255,7 @@ pub fn write_message_line(
     }
 }
 
-/// Show wall collision message using the recovered rules.
+/// Beep (sound effect 5) and show "You run into the wall!".
 /// C: `mapall.c::show_wall_collision_message`.
 // @c-function show_wall_collision_message
 pub fn show_wall_collision_message(services: &mut impl MapGameServices) {
@@ -255,7 +263,7 @@ pub fn show_wall_collision_message(services: &mut impl MapGameServices) {
     MessageSink::write_message_line(services, "You run into the wall!");
 }
 
-/// Show closed door message using the recovered rules.
+/// Beep (sound effect 5) and show "The door is closed!".
 /// C: `mapall.c::show_closed_door_message`.
 // @c-function show_closed_door_message
 pub fn show_closed_door_message(services: &mut impl MapGameServices) {
@@ -263,14 +271,15 @@ pub fn show_closed_door_message(services: &mut impl MapGameServices) {
     MessageSink::write_message_line(services, "The door is closed!");
 }
 
-/// Show triggered trap message using the recovered rules.
+/// Show "A trap went off!", silently.
 /// C: `mapall.c::show_triggered_trap_message`.
 // @c-function show_triggered_trap_message
 pub fn show_triggered_trap_message(services: &mut impl MapGameServices) {
     MessageSink::write_message_line(services, "A trap went off!");
 }
 
-/// Show cursed item message using the recovered rules.
+/// Play sound effect 1 and report a cursed, irremovable item; answers 1
+/// where the other messages answer 0.
 /// C: `mapall.c::show_cursed_item_message`.
 // @c-function show_cursed_item_message
 pub fn show_cursed_item_message(services: &mut impl MapGameServices) -> bool {
@@ -279,21 +288,22 @@ pub fn show_cursed_item_message(services: &mut impl MapGameServices) -> bool {
     true
 }
 
-/// Choose a random below using the recovered rules.
+/// The die roll everything draws from (MAJIK+0x07A53): 1..upper, and an
+/// upper of nought answers 1.
 /// C: `mapall.c::random_below`.
 // @c-function random_below
 pub fn random_below(services: &mut impl RandomSource, upper: GameInt) -> GameInt {
     services.random_below(upper)
 }
 
-/// Implement the recovered centred roll operation.
+/// A roll of the given width centred on base (MAJIK+0x07A8D).
 /// C: `mapall.c::centred_roll`.
 // @c-function centred_roll
 pub fn centred_roll(services: &mut impl RandomSource, base: GameInt, width: GameInt) -> GameInt {
     services.random_below(width) + base - width / 2
 }
 
-/// Implement the recovered prepare record operation.
+/// Initialize a pool record's semantic fields and clear both chain links.
 /// C: `mapall.c::prepare_record`.
 // @c-function prepare_record
 pub fn prepare_record(
@@ -313,7 +323,8 @@ pub fn prepare_record(
     record.previous = None;
 }
 
-/// Report cell group failure using the recovered rules.
+/// The give-up path: print `"PNC!-<marker>"` through the shared buffer,
+/// wait for a key, and exit.
 /// C: `mapall.c::report_cell_group_failure`.
 // @c-function report_cell_group_failure
 pub fn report_cell_group_failure(services: &mut impl MapGameServices, name: &str) -> ! {
@@ -322,7 +333,7 @@ pub fn report_cell_group_failure(services: &mut impl MapGameServices, name: &str
     services.report_map_generation_failure(name)
 }
 
-/// Implement the recovered position in bounds operation.
+/// Test whether coordinates lie inside the playable border wall.
 /// C: `mapall.c::position_in_bounds`.
 // @c-function position_in_bounds
 pub const fn position_in_bounds(row: GameInt, column: GameInt) -> bool {
@@ -332,7 +343,9 @@ pub const fn position_in_bounds(row: GameInt, column: GameInt) -> bool {
         && column <= LAST_INTERIOR_COLUMN
 }
 
-/// Clear all cells using the recovered rules.
+/// Flood the whole 100x50 grid open: mark_square marks every square
+/// occupied floor (kind 2); its extra argument is ignored by the
+/// callee.
 /// C: `mapall.c::clear_all_cells`.
 // @c-function clear_all_cells
 pub fn clear_all_cells(game: &mut GameState) {
@@ -343,7 +356,10 @@ pub fn clear_all_cells(game: &mut GameState) {
     }
 }
 
-/// Implement the recovered wall the border operation.
+/// Wall the border (MAJIK+0x097C6; the shims' wall_the_border, the
+/// mapall TU's set_map_border_walls): write the carved-wall kind (8)
+/// along all four edges. The dungeon level rides along as an extra
+/// argument the callee ignores.
 /// C: `mapall.c::wall_the_border`.
 // @c-function wall_the_border
 pub fn wall_the_border(state: &mut MapState, game: &mut GameState) {
@@ -396,7 +412,7 @@ fn is_wall_like(terrain: TerrainKind) -> bool {
     matches!(terrain, TerrainKind::WALLED | TerrainKind::WALL)
 }
 
-/// Implement the recovered map has opposite open neighbors operation.
+/// Detect an open north/south or east/west passage through a candidate cell.
 /// C: `mapall.c::map_has_opposite_open_neighbors`.
 // @c-function map_has_opposite_open_neighbors
 pub fn map_has_opposite_open_neighbors(game: &GameState, row: GameInt, column: GameInt) -> bool {
@@ -406,7 +422,7 @@ pub fn map_has_opposite_open_neighbors(game: &GameState, row: GameInt, column: G
             && is_wall_like(terrain_at(game, row, column - 1)))
 }
 
-/// Implement the recovered normalize map state six operation.
+/// Rewrite every kind-6 (plain) square to kind 2.
 /// C: `mapall.c::normalize_map_state_six`.
 // @c-function normalize_map_state_six
 pub fn normalize_map_state_six(game: &mut GameState) {
@@ -420,7 +436,7 @@ pub fn normalize_map_state_six(game: &mut GameState) {
     }
 }
 
-/// Implement the recovered normalize inner map state eight operation.
+/// Rewrite every kind-8 square inside the map border to kind 3.
 /// C: `mapall.c::normalize_inner_map_state_eight`.
 // @c-function normalize_inner_map_state_eight
 pub fn normalize_inner_map_state_eight(game: &mut GameState) {
@@ -434,7 +450,11 @@ pub fn normalize_inner_map_state_eight(game: &mut GameState) {
     }
 }
 
-/// Implement the recovered raze the map operation.
+/// Raze the map (MAJIK+0x095AB; the shims' raze_the_map, the mapall TU's
+/// initialize_map_grid): write the walled kind (3) over every square and
+/// release whatever hangs off it - the floor chain, the room-slot record
+/// chain, and the creature entry, each through its own list table - then
+/// let rebuild_related_references settle what pointed at them.
 /// C: `mapall.c::raze_the_map`.
 // @c-function raze_the_map
 pub fn raze_the_map(
@@ -457,13 +477,16 @@ pub fn raze_the_map(
     rebuild_related_references(pool(state), game, services, &[None]);
 }
 
-/// Select rubble glyph using the recovered rules.
+/// Choose the level's rubble glyph (MAJIK+0x0AEA5; the shims'
+/// choose_rubble_glyph): a d5 picks one of the five recovered rubble glyphs
+/// and stores it in the runtime presentation state. The fixture catalog stays
+/// immutable; [`GameState::chosen_rubble_glyph`] is the semantic per-level
+/// override used by the renderer and concealment rules.
 /// C: `mapall.c::choose_rubble_glyph`.
 // @c-function choose_rubble_glyph
 pub fn choose_rubble_glyph(game: &mut GameState, services: &mut impl RandomSource) -> u8 {
     let glyph = RUBBLE_GLYPHS[(services.random_below(RUBBLE_GLYPHS.len() as GameInt) - 1) as usize];
     game.chosen_rubble_glyph = glyph;
-    game.item_catalog.terrain_and_fixture_kinds[RUBBLE_FIXTURE_KIND].glyph = glyph;
     glyph
 }
 
@@ -503,7 +526,13 @@ fn carve_mirrored_disk_point(
     hit
 }
 
-/// Implement the recovered carve random map rectangle operation.
+/// Carve a rectangular room around a point (MAJIK+0x07F04; the mapall
+/// TU's carve_random_room): each edge spreads by its own d7+2, clamped
+/// to the map, and every square inside is reset to plain. Answers
+/// whether any square was already marked (kind 2). A depth roll (d30
+/// under the dungeon level) turns on pillar scatter: one inner square in
+/// ten is written carved (kind 8) instead, which the closing passes turn
+/// into a wall standing in the room.
 /// C: `mapall.c::carve_random_map_rectangle`.
 // @c-function carve_random_map_rectangle
 pub fn carve_random_map_rectangle(
@@ -554,7 +583,16 @@ pub fn carve_random_map_rectangle(
     found_occupied
 }
 
-/// Implement the recovered blast wide circle operation.
+/// Blast a circle around a point (MAJIK+0x08063; the shims'
+/// blast_wide_circle, the mapall TU's carve_circular_room). The reach is
+/// four to nine squares, or ten to nineteen one time in twenty. One
+/// quadrant is walked and mirrored into four - the same squared distance
+/// decides all four sides - resetting every square inside to plain;
+/// already-marked squares (kind 2) set the answer without stopping the
+/// pass. The scatter block at the end is dead in the original: the loop
+/// indices have already passed the radius when its guard is read, so it
+/// can never run - but the density roll before the loops still moves the
+/// shared generator on, which is why it is kept.
 /// C: `mapall.c::blast_wide_circle`.
 // @c-function blast_wide_circle
 pub fn blast_wide_circle(
@@ -591,7 +629,17 @@ pub fn blast_wide_circle(
     hit_something
 }
 
-/// Implement the recovered blast circle operation.
+/// Blast a circle around a point (MAJIK+0x083A2; the shims'
+/// blast_circle, the mapall TU's carve_disk_with_pillars). Two passes
+/// over two radii, each walking one quadrant and mirroring it into four
+/// in a fixed order - every mirrored square draws, so the order is part
+/// of the seed sequence. The first pass (radius d5+4, bound inclusive)
+/// resets every square inside to plain, noting already-marked squares
+/// (kind 2). The second rolls a smaller radius within the first less
+/// three - falling back to one rather than dividing by zero - and
+/// rewrites that inner circle carved (kind 8, bound exclusive: the two
+/// passes really do disagree, as the original does). What is seen is
+/// always at least as wide as what is rewritten.
 /// C: `mapall.c::blast_circle`.
 // @c-function blast_circle
 pub fn blast_circle(
@@ -634,7 +682,13 @@ pub fn blast_circle(
     hit_something
 }
 
-/// Implement the recovered carve room operation.
+/// Carve a room around a point (MAJIK+0x0869B; the shims' carve_room,
+/// the mapall TU's carve_rect_room_with_block). Three passes whose draw
+/// order is what makes a seed reproduce a dungeon: the widest extent -
+/// four separate d6+2 draws, one per edge - is reset to plain, noting
+/// any square already marked (kind 2); each edge then shrinks back by
+/// its own roll; and what is left is filled carved (kind 8). The area
+/// cleared is therefore always at least as large as the area carved.
 /// C: `mapall.c::carve_room`.
 // @c-function carve_room
 pub fn carve_room(
@@ -680,7 +734,17 @@ pub fn carve_room(
     found_occupied
 }
 
-/// Implement the recovered blast close circle operation.
+/// Blast a small circle around a point (MAJIK+0x087E9; the shims'
+/// blast_close_circle, the mapall TU's carve_small_circular_room).
+/// Reach is d4+3; one quadrant is walked and mirrored into four,
+/// resetting every square inside to plain and noting already-marked
+/// squares (kind 2). The spread only stretches the column loop's bound -
+/// the squared-distance test still cuts at the radius, so the shape
+/// stays a circle - and, like the density roll, is otherwise only read
+/// by the scatter block at the end, which is dead in the original: its
+/// guard is read after the loop indices have passed their bounds. Both
+/// rolls still move the shared generator on, which is why they are
+/// kept.
 /// C: `mapall.c::blast_close_circle`.
 // @c-function blast_close_circle
 pub fn blast_close_circle(
@@ -710,7 +774,16 @@ pub fn blast_close_circle(
     hit_something
 }
 
-/// Implement the recovered dig corridor operation.
+/// Dig a corridor (MAJIK+0x08BCA; the shims' dig_corridor, the mapall
+/// TU's carve_directional_wedge). Direction and size are optional: a
+/// direction of nought is rolled from eighteen faces halved, and a size
+/// of nought rolls the segment reach and the segment count separately
+/// (d10+10 each); a given size fixes them at twice the size and the
+/// size. Segment origins step in the asked direction while each segment
+/// sweeps in the sub-direction the table gives, two squares shorter per
+/// segment - which is what makes the dig bend. Squares already marked
+/// (kind 2) set the answer and are left alone; everything else along the
+/// way is reset to plain.
 /// C: `mapall.c::dig_corridor`.
 // @c-function dig_corridor
 pub fn dig_corridor(
@@ -775,7 +848,12 @@ pub fn dig_corridor(
     hit_something
 }
 
-/// Implement the recovered place surrounding map features operation.
+/// Dig four corridors out of a point at right angles and drop a hoard
+/// there (the mapall TU's carve_radial_wedges_and_scatter). The reach is
+/// d5+5 and the first direction a d9 with the middle rerolled; each
+/// further arm is the ring's next-of-next. The hoard (drop_hoard,
+/// the dropper at 1511:172C) is level/20+1 pieces made at level+2.
+/// Answers whether any arm met something already marked.
 /// C: `mapall.c::place_surrounding_map_features`.
 // @c-function place_surrounding_map_features
 pub fn place_surrounding_map_features(
@@ -823,7 +901,16 @@ fn random_non_center_direction(services: &mut impl RandomSource) -> GameInt {
     }
 }
 
-/// Implement the recovered blast around operation.
+/// Blast the squares around a point (MAJIK+0x08DE5; the shims'
+/// blast_around, the mapall TU's carve_spoke_room). The shape is rolled:
+/// the three-by-three core always goes - and is reset without a bounds
+/// check, exactly as the original does it - then one coin decides
+/// whether the blast runs out along the axes or the diagonals (an X or a
+/// cross, never both), over a reach of d5+4. A second coin has every
+/// in-bounds square throw two sparks into neighbouring squares (d9
+/// direction, the middle rerolled; a spark that would land off the map
+/// is rerolled rather than dropped). Already-marked squares (kind 2)
+/// set the answer without being rewritten.
 /// C: `mapall.c::blast_around`.
 // @c-function blast_around
 pub fn blast_around(
@@ -893,7 +980,15 @@ pub fn blast_around(
     hit_something
 }
 
-/// Implement the recovered generate terrain path operation.
+/// Dig a corridor from start to target, stepping one square at a time
+/// along the longer remaining axis (the mapall TU's
+/// carve_bresenham_corridor). Carving - marking each square occupied
+/// (kind 2) - only begins once the path first crosses a walled square
+/// (kind 3). Doors (place_door, the placer at 1511:000D) go
+/// on the first axis-flanked square, on one flanked walled square in
+/// door_rarity, and on the last flanked square when the path meets
+/// stop_kind and ends early. One walk in twenty also throws two sparks
+/// (d9 direction, 5 rerolled) beside every carved step.
 /// C: `mapall.c::generate_terrain_path`.
 // @c-function generate_terrain_path
 pub fn generate_terrain_path(
@@ -1004,7 +1099,13 @@ fn find_rarity(depth: GameInt) -> GameInt {
     }
 }
 
-/// Implement the recovered generate expanding map paths operation.
+/// Carve a bouncing corridor maze (MAJIK+0x093B0; the generator's style
+/// one). From (1,25) it walks runs of d20/level+1 steps, marking each
+/// square occupied (kind 2) and burying a find (place_door,
+/// the placer at 1511:000D) one step in 100/200/6000 by depth. Hitting
+/// the border ends the run and advances the bounce direction through the
+/// reflection table; after each run the walk alternates between that
+/// bounce direction and a fresh roll.
 /// C: `mapall.c::generate_expanding_map_paths`.
 // @c-function generate_expanding_map_paths
 pub fn generate_expanding_map_paths(game: &mut GameState, services: &mut impl MapGameServices) {
@@ -1082,7 +1183,18 @@ fn roll_vein_direction(services: &mut impl MapGameServices, style: VeinStyle) ->
     }
 }
 
-/// Implement the recovered trace veins operation.
+/// Trace a vein (MAJIK+0x09073; the shims' trace_veins): a self-avoiding
+/// walk from the grid's centre (50,25) marking squares occupied until
+/// the budget - level*50+100 unless a count was asked - runs out. Each
+/// step is probed first (matching_cell_near_step, 0x0C5B3): a blocked step
+/// marks nothing, re-rolls the direction in the caller's style, and
+/// still counts. Every seventeenth blocked step in total drops the
+/// walker onto a random marked square whose floor slot is empty, burying
+/// a find there when the count was defaulted. A taken step marks the
+/// square, rolls the level's find rarity (100/200/6000) to bury a find,
+/// and re-aims three draws in ten. Styles: 1 rook-wise (even
+/// directions), 2 bishop-wise (odd, middle rerolled), 3 any of the nine
+/// (middle rerolled).
 /// C: `mapall.c::trace_veins`.
 // @c-function trace_veins
 pub fn trace_veins(
@@ -1159,7 +1271,14 @@ pub fn trace_veins(
     }
 }
 
-/// Implement the recovered wall enclosure operation.
+/// Wall an eleven-by-eleven enclosure around a point (MAJIK+0x099E4; the
+/// shims' wall_enclosure): the outer box is written walled (kind 3) and
+/// the nine-by-nine inside reset to plain, so the wall that remains is
+/// the one-square ring between them; carved squares (kind 8) are left
+/// alone by both passes. On the first dungeon level only, an entrance
+/// (place_door, the placer at 1511:000D) lands in the middle
+/// of a side wall - column plus five when entrance_side is nought, minus
+/// five otherwise.
 /// C: `mapall.c::wall_enclosure`.
 // @c-function wall_enclosure
 pub fn wall_enclosure(
@@ -1209,7 +1328,7 @@ pub fn wall_enclosure(
     }
 }
 
-/// Implement the recovered stock enclosure room operation.
+/// Populate an enclosed room with its depth-scaled actors, hoard, and fixtures.
 /// C: `mapall.c::stock_enclosure_room`.
 // @c-function stock_enclosure_room
 pub fn stock_enclosure_room(
@@ -1271,7 +1390,16 @@ pub fn stock_enclosure_room(
     false
 }
 
-/// Populate random linked records using the recovered rules.
+/// Scatter three-record chains over twenty-five open-floor squares (the
+/// mapall TU's scatter_random_object_groups; run for the rare
+/// floor-scatter maps only). Each chain - built by make_record
+/// with (kind, strength, magnitude, tag, handler) - is a map-field
+/// record (tag QMAJIK_TAG_MAP_FIELD, map-field handler, magnitude d10), a
+/// position record
+/// whose magnitude packs the square as (row << 8) | column, and a
+/// field-upkeep record with the recovered upkeep magnitude and tag; the
+/// first two get their low flag bit set as they attach. Past dungeon
+/// level twenty, half the squares also get a chained cell entity.
 /// C: `mapall.c::populate_random_linked_records`.
 // @c-function populate_random_linked_records
 pub fn populate_random_linked_records(
@@ -1344,7 +1472,9 @@ pub fn populate_random_linked_records(
     }
 }
 
-/// Implement the recovered place ten generated items operation.
+/// Make ten class-9, kind-7 things at the dungeon level - the maker's
+/// variant and both choices left to it (-1) - and set each down on the
+/// map; row and column nought let the placement search roam.
 /// C: `mapall.c::place_ten_generated_items`.
 // @c-function place_ten_generated_items
 pub fn place_ten_generated_items(game: &mut GameState, services: &mut impl MapGameServices) {
@@ -1369,7 +1499,16 @@ pub fn place_ten_generated_items(game: &mut GameState, services: &mut impl MapGa
     }
 }
 
-/// Implement the recovered darken rooms operation.
+/// Darken the dungeon's rooms (MAJIK+0x09C9F; the shims' darken_rooms;
+/// its one caller only enters past dungeon level twenty). One region per
+/// twenty levels plus one: each region rolls the whole map for a plain
+/// (kind 6) base square, then lands regions-times-three marks on plain,
+/// in-bounds squares within the region's band of the base. A mark finds
+/// the square's cell-light record on the room-slot chain
+/// (find_record_by_kind walks the kind word) - making and attaching an
+/// empty one when there is none, and sinks its magnitude by 120 per ten
+/// levels of depth. Both search loops look at square (0,0) before their
+/// first roll, exactly as the original jumps straight to its tests.
 /// C: `mapall.c::darken_rooms`.
 // @c-function darken_rooms
 pub fn darken_rooms(
@@ -1420,7 +1559,9 @@ pub fn darken_rooms(
     }
 }
 
-/// Implement the recovered wall fixed map rectangle operation.
+/// Write the walled kind (3) over the fixed sixteen-by-fifteen block at
+/// rows 46..61, columns 6..20. No caller survives in the recovered
+/// source; the pass is kept because the original binary carries it.
 /// C: `mapall.c::wall_fixed_map_rectangle`.
 // @c-function wall_fixed_map_rectangle
 pub fn wall_fixed_map_rectangle(state: &mut MapState, game: &mut GameState) {
@@ -1440,7 +1581,10 @@ pub fn wall_fixed_map_rectangle(state: &mut MapState, game: &mut GameState) {
     }
 }
 
-/// Implement the recovered spawn level supplies operation.
+/// Make four class-9 things at the given level - two of kind 6 and two
+/// of kind 5, the maker's variant and both choices left to it (-1) - and
+/// set each down on the map; row and column nought let the placement
+/// search roam. Runs once per generated level, after the actors.
 /// C: `mapall.c::spawn_level_supplies`.
 // @c-function spawn_level_supplies
 pub fn spawn_level_supplies(
@@ -1469,12 +1613,19 @@ pub fn spawn_level_supplies(
 }
 
 #[derive(Clone, Copy)]
+/// Precomputed edges and midpoints for one rectangular dungeon building.
 struct BuildingDimensions {
+    /// Number of rows visited from the feature's base coordinate.
     row_span: GameInt,
+    /// Number of columns visited from the feature's base coordinate.
     column_span: GameInt,
+    /// Offset of the far wall from the base row.
     last_row: GameInt,
+    /// Offset of the far wall from the base column.
     last_column: GameInt,
+    /// Row offset used for a forced fallback door.
     middle_row: GameInt,
+    /// Column offset used for a forced fallback door.
     middle_column: GameInt,
 }
 
@@ -1545,7 +1696,9 @@ fn place_four_fallback_doors(
     }
 }
 
-/// Implement the recovered build square map feature operation.
+/// Outline a ten-by-ten building: its walls are written walled (kind 3)
+/// and each wall square rolls a d20 under 2 for a forced-depth door.
+/// A doorless building gets one forced into the middle of each wall.
 /// C: `mapall.c::build_square_map_feature`.
 // @c-function build_square_map_feature
 pub fn build_square_map_feature(
@@ -1568,7 +1721,9 @@ pub fn build_square_map_feature(
     }
 }
 
-/// Implement the recovered build large map feature operation.
+/// Outline a twenty-by-ten building the same way, but its wall doors are
+/// rolled at depth 41 - past the placer's deep threshold, so some are
+/// skipped - while the four fallback doors use the forced depth.
 /// C: `mapall.c::build_large_map_feature`.
 // @c-function build_large_map_feature
 pub fn build_large_map_feature(
@@ -1591,7 +1746,10 @@ pub fn build_large_map_feature(
     }
 }
 
-/// Implement the recovered build small map feature operation.
+/// Outline a six-by-six building with optional wall doors and one forced
+/// fallback door, then drop a hoard (drop_hoard, the
+/// dropper at 1511:172C) of level/5+1 pieces made at the dungeon level
+/// in its middle.
 /// C: `mapall.c::build_small_map_feature`.
 // @c-function build_small_map_feature
 pub fn build_small_map_feature(
@@ -1634,7 +1792,14 @@ pub fn build_small_map_feature(
     );
 }
 
-/// Implement the recovered scatter small map features operation.
+/// Build the structured map (the mapall TU's build_structured_map): wall
+/// the border, then walk a four-by-nine lattice of ten-square blocks.
+/// Six in ten blocks (while the column allows the double width) take a
+/// large twenty-by-ten building - sometimes with a small one inside and
+/// another in the next block, which is skipped. The rest roll for a
+/// square building (sixteen in twenty) and a small one (eight in
+/// twenty). Plain squares (kind 6) are folded back to open floor at the
+/// end.
 /// C: `mapall.c::scatter_small_map_features`.
 // @c-function scatter_small_map_features
 pub fn scatter_small_map_features(
@@ -1713,7 +1878,9 @@ pub fn scatter_small_map_features(
     normalize_map_state_six(game);
 }
 
-/// Create random map paths using the recovered rules.
+/// Dig level+10 corridors between random in-bounds points (no stop
+/// kind), then fold the plain squares (kind 6) back to open floor. The
+/// corridor-only layout is built from this alone.
 /// C: `mapall.c::create_random_map_paths`.
 // @c-function create_random_map_paths
 pub fn create_random_map_paths(
@@ -1738,7 +1905,22 @@ pub fn create_random_map_paths(
     normalize_map_state_six(game);
 }
 
-/// Implement the recovered generate large map operation.
+/// Build the varied dungeon (the mapall TU's build_varied_map). After
+/// the border, a d4 picks the corridor pass: the bouncing maze, or a
+/// vein walk in one of its three styles (rook-wise, bishop-wise, any of
+/// nine). A centred roll of twenty around twenty plans that many rooms
+/// on the five-by-eight lattice (duplicates collapse); each planned room
+/// clamps its position into the map and rolls a d9 shape - rectangle,
+/// wide circle blast, two-pass circle, bent corridor, carve-and-shrink
+/// room, star blast, four corridor arms with a hoard, close circle
+/// blast, or (past level seven) the stocked enclosure. Every shape
+/// answers whether it touched something already dug; if none did, the
+/// first planned room is tied by corridor to a random marked square,
+/// and every untouched room is then tied to its nearest connected
+/// neighbour. The closing passes darken rooms past level twenty
+/// (darken_rooms binds to the darkening pass), fold
+/// plain squares to open floor, open the inner carved walls, and - past
+/// level ten, three times in forty - scatter the floor object groups.
 /// C: `mapall.c::generate_large_map`.
 // @c-function generate_large_map
 pub fn generate_large_map(
@@ -1874,7 +2056,15 @@ pub fn generate_large_map(
     }
 }
 
-/// Implement the recovered generate level map operation.
+/// Roll which of the three layouts this level gets, and build it. Two in
+/// twenty: the structured town - rubble forced to the primary rubble glyph,
+/// (raze_the_map binds to the razing pass), every square flooded
+/// open, and the walled buildings laid out. Otherwise two in twenty of
+/// the rest: the corridor web over a razed map. Everything else: the
+/// varied dungeon (generate_large_map binds to generate_large_map). Each
+/// path stocks the level's items - the structured town skips
+/// populate_generated_items and passes mode 1 to the stocker - and
+/// every path ends by placing the four origin things.
 /// C: `mapall.c::generate_level_map`.
 // @c-function generate_level_map
 pub fn generate_level_map(
@@ -1890,7 +2080,6 @@ pub fn generate_level_map(
     if services.random_below(LAYOUT_ROLL_FACES) < RARE_LAYOUT_LIMIT {
         let glyph = RUBBLE_GLYPHS[0];
         game.chosen_rubble_glyph = glyph;
-        game.item_catalog.terrain_and_fixture_kinds[RUBBLE_FIXTURE_KIND].glyph = glyph;
         raze_the_map(state, game, services);
         clear_all_cells(game);
         scatter_small_map_features(state, game, services);

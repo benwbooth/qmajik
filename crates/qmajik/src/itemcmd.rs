@@ -65,22 +65,22 @@ const STAT_DEXTERITY: usize = 1;
 const POOL_BLOCK_BYTES: usize = 4_096;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-/// Semantic data carried by object menu entry.
+/// One typed choice in an inventory/effect selection page.
 pub struct ObjectMenuEntry<T> {
-    /// Semantic key value.
+    /// Keyboard label assigned by the menu builder.
     pub key: u8,
-    /// Semantic target value.
+    /// Item or effect identity returned when this row is chosen.
     pub target: T,
-    /// Semantic text value.
+    /// Fully formatted label shown to the player.
     pub text: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-/// Semantic data carried by object menu page entry.
+/// Host-facing key and text for a rendered object-menu row.
 pub struct ObjectMenuPageEntry {
-    /// Semantic key value.
+    /// Selection key displayed beside the row.
     pub key: u8,
-    /// Semantic text value.
+    /// Row contents after item naming and detail formatting.
     pub text: String,
 }
 
@@ -105,13 +105,13 @@ pub trait ItemCommandGameServices: ActorGameServices {
         choices: &[Id<EffectRecord>],
         show_details: bool,
     ) -> Option<Id<EffectRecord>>;
-    /// Perform the echo menu key operation.
+    /// Echo a command key in the item-selection menu.
     fn echo_menu_key(&mut self, key: u8);
-    /// Perform the target key ready operation.
+    /// Report whether a targeting key is waiting without blocking.
     fn target_key_ready(&mut self) -> bool;
-    /// Perform the flash target cursor operation.
+    /// Flash the targeting cursor at its current map coordinate.
     fn flash_target_cursor(&mut self, game: &GameState, position: Position);
-    /// Perform the redraw map viewport operation.
+    /// Redraw every cell in the visible map viewport.
     fn redraw_map_viewport(&mut self, game: &mut GameState);
     /// Run item tag until handled.
     fn run_item_tag_until_handled(
@@ -120,18 +120,18 @@ pub trait ItemCommandGameServices: ActorGameServices {
         item: Id<Item>,
         tag: GameWord,
     ) -> bool;
-    /// Perform the blink map position operation.
+    /// Blink a cursor or highlight at a visible map coordinate.
     fn blink_map_position(&mut self, game: &GameState, glyph: u8, position: Position);
-    /// Perform the release bound actor operation.
+    /// Remove the effect that binds an actor in place.
     fn release_bound_actor(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         record: Id<EffectRecord>,
     );
-    /// Perform the actor weight operation.
+    /// Compute the total carried and equipped weight for an actor.
     fn actor_weight(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt;
-    /// Perform the total actor effect operation.
+    /// Sum matching active and equipment effects on an actor.
     fn total_actor_effect(
         &mut self,
         game: &GameState,
@@ -139,7 +139,7 @@ pub trait ItemCommandGameServices: ActorGameServices {
         effect_or_tag: GameWord,
         base: GameInt,
     ) -> GameInt;
-    /// Perform the object attempt step operation.
+    /// Resolve one actor step, including blockers, combat, and cell effects.
     fn object_attempt_step(
         &mut self,
         game: &mut GameState,
@@ -153,7 +153,7 @@ pub trait ItemCommandGameServices: ActorGameServices {
         actor: Id<Actor>,
         effect: Id<EffectRecord>,
     );
-    /// Perform the action blocked message operation.
+    /// Explain why the selected item action cannot currently proceed.
     fn action_blocked_message(&self) -> &str;
 }
 
@@ -185,7 +185,11 @@ fn item_menu_entry(
     }
 }
 
-/// Select applicable object using the recovered rules.
+/// List what the actor could apply -- the wielded items first, then
+/// every pack item not buried in a pile -- and put the choice to the
+/// menu ("Which one: "). A single candidate is returned without asking;
+/// none at all reports "no applicable objects". The kind argument is
+/// never read.
 /// C: `itemcmd.c::select_applicable_object`.
 // @c-function select_applicable_object
 pub fn select_applicable_object(
@@ -259,7 +263,10 @@ pub fn select_applicable_object(
     }
 }
 
-/// Implement the recovered pick menu object operation.
+/// Draw the collected menu entries a page at a time (entries first
+/// through last, paged by fourteen with SPACE and '-'), prompt with the
+/// page's first and last selection letters, and return the record whose
+/// letter was pressed -- null when none matches or ESC backed out.
 /// C: `itemcmd.c::pick_menu_object`.
 // @c-function pick_menu_object
 pub fn pick_menu_object<T: Copy>(
@@ -344,7 +351,13 @@ fn move_cursor_axis(
     }
 }
 
-/// Implement the recovered pick map target operation.
+/// Flash a '+' cursor over the map and let the player steer it with the
+/// arrow and diagonal keys, scrolling the view when the cursor pushes
+/// its corner; the picked square comes back through the row/column out
+/// parameters. Enter, '.', or Del accepts (returns 1); ESC puts the
+/// cursor back on the creature's own square and refuses (returns 0).
+/// The map's row axis runs along the pixel step across, its column axis
+/// along the step down.
 /// C: `itemcmd.c::pick_map_target`.
 // @c-function pick_map_target
 pub fn pick_map_target(
@@ -420,7 +433,11 @@ pub fn pick_map_target(
     }
 }
 
-/// Implement the recovered place current linked target operation.
+/// When the actor is the hero, pick the first (else second/third)
+/// equipment-slot item whose fastened-item check comes back clear,
+/// empty the slot, stamp the item with the hero's square, run its
+/// departure action, and drop it onto the square's floor
+/// chain.
 /// C: `itemcmd.c::place_current_linked_target`.
 // @c-function place_current_linked_target
 pub fn place_current_linked_target(
@@ -517,7 +534,12 @@ fn detach_actor_effect(
     free_record_chain(pool, &mut game.effects, Some(effect));
 }
 
-/// Implement the recovered feed actor operation.
+/// Handler: digest a bite. The food descriptor's nutrition raises the
+/// fullness of the eater's hunger record. Past 600 the eater
+/// chokes -- fatal on four rolls in ten (returning 1), coughed up
+/// otherwise; past 500 it is bloated, gaining the bloated marker
+/// if absent and a magnitude-1 pace effect; past 400 it is merely
+/// stuffed.
 /// C: `itemcmd.c::feed_actor`.
 // @c-function feed_actor
 pub fn feed_actor(
@@ -612,7 +634,9 @@ pub fn feed_actor(
     false
 }
 
-/// Clear food abuse using the recovered rules.
+/// Handler: once the hunger record's fullness is back inside the normal range,
+/// strip every food-abuse effect, telling the hero
+/// when he is the owner (the original tests the hero twice).
 /// C: `itemcmd.c::clear_food_abuse`.
 // @c-function clear_food_abuse
 pub fn clear_food_abuse(
@@ -649,7 +673,16 @@ fn hero_or_tame(game: &GameState, actor: Id<Actor>) -> (bool, bool) {
     (hero, tame)
 }
 
-/// Implement the recovered hunger progression turn operation.
+/// Handler: hunger progression for one creature turn (the public keeps
+/// its historical yellow-fungus name; every path is about starvation).
+/// Positive fullness ticks down on nine rolls in twenty, else nothing
+/// happens. Under 10 the creature starves: hit points drain, and death
+/// destroys it (returning 1); a starving tame monster may also shed its
+/// kind-0x58 bond (one roll in ten). Under 40 it is famished, then weak
+/// -- gaining the kind-0x81 abuse marker if absent and a magnitude -1
+/// tag-0x406 strength effect; under 60 very hungry; under 100 merely
+/// hungry. A suffering tame monster's square blinks its glyph ('+' when
+/// starving).
 /// C: `itemcmd.c::hunger_progression_turn`.
 // @c-function hunger_progression_turn
 pub fn hunger_progression_turn(
@@ -782,13 +815,13 @@ pub fn hunger_progression_turn(
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Semantic data carried by byte allocation.
+/// Slice allocated from the grow-only menu text block pool.
 pub struct ByteAllocation {
-    /// Semantic block value.
+    /// Index of the backing allocation block.
     pub block: usize,
-    /// Semantic start value.
+    /// First owned byte within the block.
     pub start: usize,
-    /// Semantic length value.
+    /// Number of bytes reserved for the caller.
     pub length: usize,
 }
 
@@ -801,14 +834,16 @@ pub struct ItemCommandState {
 }
 
 impl ItemCommandState {
-    /// Perform the bytes mut operation.
+    /// Expose the packed menu page as mutable bytes for recovered text edits.
     pub fn bytes_mut(&mut self, allocation: ByteAllocation) -> &mut [u8] {
         let end = allocation.start + allocation.length;
         &mut self.blocks[allocation.block][allocation.start..end]
     }
 }
 
-/// Implement the recovered allocate from pool operation.
+/// Hand out the bytes (rounded up to even) from the current block,
+/// fetching a fresh 4 KiB block from farmalloc when the remainder runs
+/// short; a failed fetch reports "out of memory" as fatal text.
 /// C: `itemcmd.c::allocate_from_pool`.
 // @c-function allocate_from_pool
 pub fn allocate_from_pool(
@@ -839,7 +874,7 @@ pub fn allocate_from_pool(
     Ok(allocation)
 }
 
-/// Implement the recovered strcpy operation.
+/// Replace a native string with the complete recovered far-string source.
 /// C: `itemcmd.c::strcpy` (`qmajik_far_strcpy` in the symbol map).
 // @c-function qmajik_far_strcpy
 pub fn qmajik_far_strcpy(destination: &mut String, source: &str) {
@@ -847,28 +882,32 @@ pub fn qmajik_far_strcpy(destination: &mut String, source: &str) {
     destination.push_str(source);
 }
 
-/// Implement the recovered strcat operation.
+/// Append a recovered far-string source to a native string.
 /// C: `itemcmd.c::strcat` (`qmajik_far_strcat` in the symbol map).
 // @c-function qmajik_far_strcat
 pub fn qmajik_far_strcat(destination: &mut String, source: &str) {
     destination.push_str(source);
 }
 
-/// Implement the recovered strlen operation.
+/// Return the byte length used by the original single-byte text routines.
 /// C: `itemcmd.c::strlen` (`qmajik_far_strlen` in the symbol map).
 // @c-function qmajik_far_strlen
 pub fn qmajik_far_strlen(text: &str) -> usize {
     text.len()
 }
 
-/// Implement the recovered text different operation.
+/// Far string comparison: zero when equal, one otherwise.
 /// C: `itemcmd.c::text_different`.
 // @c-function text_different
 pub fn text_different(left: &str, right: &str) -> bool {
     left != right
 }
 
-/// Implement the recovered appraise actor operation.
+/// The W command: pick a square with the map cursor and appraise the
+/// creature standing there. Nothing there, or no line of sight from the
+/// shared_game_state.hero, complains; otherwise its weight is reported, then a carrying
+/// capacity of ten pounds per point of strength (tag-0x406 effects over
+/// the first base stat) plus fifty. Never costs a turn.
 /// C: `itemcmd.c::appraise_actor`.
 // @c-function appraise_actor
 pub fn appraise_actor(
@@ -912,7 +951,14 @@ fn direction_position(position: Position, direction: Direction) -> Option<Positi
         .map(|()| Position::new(row as u8, column as u8))
 }
 
-/// Update actor wandering using the recovered rules.
+/// Wander tick: an asleep/banked creature with no leader rolls its
+/// awareness and drops the wander effect once it notices something.
+/// Otherwise it keeps walking the direction stored in the effect's
+/// magnitude word, re-rolling a non-5 direction when the stored one is
+/// out of range, banking a move on a blocked step, and -- one time in
+/// five after a successful step -- looking for an open-floor (kind 2)
+/// neighbour to turn toward, or dropping the effect when it has a
+/// leader or has noticed something.
 /// C: `itemcmd.c::update_actor_wandering`.
 // @c-function update_actor_wandering
 pub fn update_actor_wandering(
@@ -981,7 +1027,13 @@ pub fn update_actor_wandering(
     true
 }
 
-/// Move toward linked actor using the recovered rules.
+/// Handler: one chase step toward the quarry. Already adjacent: the
+/// record is spent and a turn credit banked. Otherwise (the record is
+/// dropped on 34 rolls in 100 so a chase can lapse) try the direct
+/// direction, then the neighbour directions in a random order, then the
+/// second-order neighbours the same way; if every step is refused,
+/// attach a wandering action with a random direction and run it once.
+/// Always reports a turn taken.
 /// C: `itemcmd.c::move_toward_linked_actor`.
 // @c-function move_toward_linked_actor
 pub fn move_toward_linked_actor(
@@ -1057,7 +1109,9 @@ pub fn move_toward_linked_actor(
     update_actor_wandering(pool, game, services, actor, wandering)
 }
 
-/// Count record chain using the recovered rules.
+/// Return how many records hang on the chain. No caller survives in the
+/// recovered source; the walk is kept because the original binary
+/// carries it.
 /// C: `itemcmd.c::count_record_chain`.
 // @c-function count_record_chain
 pub fn count_record_chain(game: &GameState, mut record: Option<Id<EffectRecord>>) -> usize {
@@ -1175,7 +1229,16 @@ fn unlink_inventory_chain(
     game.items.get_mut(first).previous = None;
 }
 
-/// Implement the recovered quaff item operation.
+/// The q command: quaff. A shop-restricted hero is scolded; a
+/// confused one cannot pour. A fountain on the
+/// square offers a drink first ('y' runs the fountain's special
+/// action). Otherwise the quaffable carried items (mask 0x2000) are
+/// listed and the chosen potion's tag-0x41c records -- the drink's
+/// effects -- are run. A potion drunk from the pack risks a fumble
+/// (effect 0x41e over the second base stat, times six, against a d100:
+/// a twitch drops what the hero holds) and is unlinked from the pack;
+/// the record is freed when its kind-10 quantity runs out, else one
+/// dose is decremented. Success costs a turn of action credit.
 /// C: `itemcmd.c::quaff_item`.
 // @c-function quaff_item
 pub fn quaff_item(
@@ -1302,7 +1365,15 @@ fn invoked_item_choices(game: &GameState, actor: Id<Actor>) -> Vec<Id<Item>> {
     choices
 }
 
-/// Implement the recovered invoke equipped abilities operation.
+/// Invoke a carried item. A watched hero is scolded (modes bit 0x4), a
+/// confused one (kind-0x89 effect) refused. Every item in the sixteen
+/// equipment slots carrying a tag-0x417 invocation effect is listed;
+/// the chosen item's chain of them runs in order: each effect's kind
+/// indexes the master variant table for the name announced and the mana
+/// cost -- too little mana stops the chain, and the cost is deducted
+/// after the handler runs (0 prints the inv1 diagnostic). A handler
+/// that destroys the invoker (state flag 0x80) ends the turn at once.
+/// Costs half the actor's minimum action value plus one.
 /// C: `itemcmd.c::invoke_equipped_abilities`.
 // @c-function invoke_equipped_abilities
 pub fn invoke_equipped_abilities(
@@ -1347,7 +1418,7 @@ pub fn invoke_equipped_abilities(
     while let Some(current) = effect {
         let index = usize::from(game.effects.get(current).kind & MASTER_VARIANT_INDEX_MASK);
         let action = game.type_catalog.actions[index].clone();
-        services.write_message_line(&action.name);
+        services.write_message_line(action.name);
         if game.actors.get(actor).stats.mana < action.mana_cost {
             services.write_message_line("not enuff mana!");
             break;
@@ -1395,7 +1466,12 @@ fn intrinsic_ability_choices(game: &GameState, actor: Id<Actor>) -> Vec<Id<Effec
     choices
 }
 
-/// Implement the recovered invoke item or ability operation.
+/// The I command: invoke an (i)tem or an intrinsic (a)bility. A watched
+/// hero is scolded (modes bit 0x4); ESC backs out; 'i' defers to
+/// invoke_equipped_abilities. 'a' lists the creature's own effect records
+/// whose kind carries the master-variant bit (0x8000) and runs the
+/// chosen ability's handler (0 prints the inv9 diagnostic). Costs half
+/// the actor's minimum action value plus one.
 /// C: `itemcmd.c::invoke_item_or_ability`.
 // @c-function invoke_item_or_ability
 pub fn invoke_item_or_ability(

@@ -100,19 +100,19 @@ const EXCHANGE_ABORTED: &str = "exchange aborted";
 /// The unused 400-byte linker-layout spacer has no native representation.
 #[derive(Clone, Debug)]
 pub struct ParleyState {
-    /// Semantic shared buffer value.
+    /// Reusable byte storage for generated dialogue and menu text.
     pub shared_buffer: Vec<u8>,
-    /// Semantic shared buffer size value.
+    /// Requested capacity retained across allocation retries.
     pub shared_buffer_size: usize,
-    /// Semantic shared buffer cursor value.
+    /// Next byte to consume while decoding or assembling shared text.
     pub shared_buffer_cursor: usize,
-    /// Semantic shared buffer ready value.
+    /// Whether `shared_buffer` currently contains a complete message.
     pub shared_buffer_ready: bool,
-    /// Semantic party slots value.
+    /// Hero and follower identities in collection/transit order.
     pub party_slots: Vec<Id<Actor>>,
-    /// Semantic transit event records value.
+    /// Events temporarily detached while their owning party changes levels.
     pub transit_event_records: Vec<Id<EventRecord>>,
-    /// Semantic transit creature head value.
+    /// First actor in the party chain being replanted on another level.
     pub transit_creature_head: Option<Id<Actor>>,
 }
 
@@ -134,7 +134,7 @@ impl Default for ParleyState {
 /// Implementations in the finished game connect these methods to translated
 /// modules and the SDL platform rather than silently accepting work.
 pub trait ParleyGameServices: CellGameServices + WorldGameServices + SoundSink {
-    /// Perform the total actor effect operation.
+    /// Sum matching active and equipment effects on an actor.
     fn total_actor_effect(
         &mut self,
         game: &GameState,
@@ -150,9 +150,9 @@ pub trait ParleyGameServices: CellGameServices + WorldGameServices + SoundSink {
         effect: Id<EffectRecord>,
         running_to_hit: GameInt,
     ) -> GameInt;
-    /// Perform the pace after effects operation.
+    /// Compute scheduler pace after active and equipment modifiers.
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> u16;
-    /// Perform the describe related owner operation.
+    /// Describe the actor or item that owns a conversation-related effect.
     fn describe_related_owner(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
     /// Select applicable object.
     fn select_applicable_object(
@@ -160,7 +160,7 @@ pub trait ParleyGameServices: CellGameServices + WorldGameServices + SoundSink {
         game: &mut GameState,
         actor: Id<Actor>,
     ) -> Option<Id<Item>>;
-    /// Perform the item effects handle operation.
+    /// Return the mutable effect-chain head associated with an item.
     fn item_effects_handle(
         &mut self,
         game: &mut GameState,
@@ -176,13 +176,13 @@ pub trait ParleyGameServices: CellGameServices + WorldGameServices + SoundSink {
         actor: Id<Actor>,
         item: Id<Item>,
     ) -> bool;
-    /// Perform the unlink inventory chain operation.
+    /// Detach an item chain from an actor's inventory or equipment.
     fn unlink_inventory_chain(&mut self, game: &mut GameState, actor: Id<Actor>, item: Id<Item>);
     /// Read text input.
     fn read_text_input(&mut self) -> String;
-    /// Perform the try allocate shared buffer operation.
+    /// Reserve the temporary shared workspace used by the parley transaction.
     fn try_allocate_shared_buffer(&mut self, size: usize) -> Option<Vec<u8>>;
-    /// Perform the report cell group failure operation.
+    /// Abort after detecting an impossible cell-chain ownership invariant.
     fn report_cell_group_failure(&mut self, code: &str) -> !;
 }
 
@@ -207,7 +207,8 @@ fn item_variant(game: &GameState, item: Id<Item>) -> &crate::model::ItemVariant 
         [usize::from(item.variant)]
 }
 
-/// Implement the recovered effective seeing operation.
+/// Effective "seeing" score: effect 0x410 totalled over the stats byte
+/// at +0x1a; sight.c turns 100 minus this into its notice threshold.
 /// C: `parley.c::effective_seeing`.
 // @c-function effective_seeing
 pub fn effective_seeing(
@@ -224,7 +225,8 @@ pub fn effective_seeing(
     )
 }
 
-/// Run to hit handlers using the recovered rules.
+/// Let every kind-0x408 record on the owner's effect chain run its
+/// handler over the running value, then add a 1..2 roll (3 minus a d2).
 /// C: `parley.c::run_to_hit_handlers`.
 // @c-function run_to_hit_handlers
 pub fn run_to_hit_handlers(
@@ -263,7 +265,15 @@ fn add_weapon_to_hit(
     ))
 }
 
-/// Resolve actor attack using the recovered rules.
+/// Roll the attack: a helpless target (kind 0x4b or 0x4a effect) is hit
+/// at 91%; otherwise chance = effective to-hit (effect 0x408 over the
+/// +0x0c seed) plus each held weapon's to-hit dice (descriptor flag
+/// 0x100), plus the attacker's effective dexterity minus the target's,
+/// plus the target's kind-0x411 modifier, +20 when the target cannot
+/// see the attacker, minus a kind-0x8f penalty and 10 more when the
+/// target is airborne, clamped to 6..95.  The shared_game_state.hero's swing prints its
+/// message, a sleeping target wakes with banked move credit, and the
+/// target fixes on its attacker.  Returns 1 on a hit.
 /// C: `parley.c::resolve_actor_attack`.
 // @c-function resolve_actor_attack
 pub fn resolve_actor_attack(
@@ -396,7 +406,10 @@ pub fn resolve_actor_attack(
     attack_hit
 }
 
-/// Implement the recovered attack speed tier operation.
+/// Tier 1..5 from effective dexterity (breaks at 11/18/25/32), adjusted
+/// by the held item's grade against effective strength: one tier up when
+/// twice the grade is under the strength, one down when the grade is
+/// exactly double it, floored to tier 1 when heavier still.
 /// C: `parley.c::attack_speed_tier`.
 // @c-function attack_speed_tier
 pub fn attack_speed_tier(
@@ -451,7 +464,9 @@ pub fn attack_speed_tier(
     tier.max(SPEED_TIER_MINIMUM)
 }
 
-/// Implement the recovered place near actor operation.
+/// Walk rings of growing radius (1..7) around the actor's square -
+/// right/left columns first, then bottom/top rows - and drop the
+/// payload on the first accepting cell; with no taker it lands at 0,0.
 /// C: `parley.c::place_near_actor`.
 // @c-function place_near_actor
 pub fn place_near_actor(
@@ -505,7 +520,9 @@ fn item_chain_ids(game: &GameState, mut item: Option<Id<Item>>) -> Vec<Id<Item>>
     records
 }
 
-/// Implement the recovered gather square records operation.
+/// Drain every matching node for the square from the owner itself, from
+/// each of its sixteen equipment slots, and from its pack, appending
+/// each taken result to the output chain.
 /// C: `parley.c::gather_square_records`.
 // @c-function gather_square_records
 pub fn gather_square_records(
@@ -542,7 +559,13 @@ pub fn gather_square_records(
     }
 }
 
-/// Implement the recovered appraise item operation.
+/// Appraise an item: start from its descriptor's base value; per-unit
+/// kinds multiply it by the quantity effect's magnitude; otherwise each
+/// master-table property record (kind bit 0x8000) adds 500 per
+/// magnitude point, skipping flag-chained continuation records.  The
+/// appraiser's effective charisma (effect 0x462 over base +0x0b) above
+/// twelve then adjusts the price by (charisma - 24) twelfths - the
+/// second subtraction is in the original.
 /// C: `parley.c::appraise_item`.
 // @c-function appraise_item
 pub fn appraise_item(
@@ -596,7 +619,9 @@ pub fn appraise_item(
     appraised_value
 }
 
-/// Implement the recovered give parley change operation.
+/// Pay an amount out in coins: one class-7 kind-2 item per denomination
+/// (variants 3..0 = 1000/100/10/1), its quantity effect (kind 10) set
+/// to the coin count, inserted into the actor's pack.
 /// C: `parley.c::give_parley_change`.
 // @c-function give_parley_change
 pub fn give_parley_change(
@@ -638,7 +663,9 @@ pub fn give_parley_change(
     }
 }
 
-/// Implement the recovered collect party operation.
+/// Gather a creature and every live creature owned by it (its party)
+/// into the shared slot array - at most twenty-four - clearing each
+/// one's quarry; the slot after the last is zeroed.  Returns the count.
 /// C: `parley.c::collect_party`.
 // @c-function collect_party
 pub fn collect_party(state: &mut ParleyState, game: &mut GameState, leader: Id<Actor>) -> usize {
@@ -660,7 +687,7 @@ pub fn collect_party(state: &mut ParleyState, game: &mut GameState, leader: Id<A
     state.party_slots.len()
 }
 
-/// Prepend node using the recovered rules.
+/// Push a record onto the front of a doubly-linked list.
 /// C: `parley.c::prepend_node`.
 // @c-function prepend_node
 pub fn prepend_node(actors: &mut Arena<Actor>, head: &mut Option<Id<Actor>>, record: Id<Actor>) {
@@ -673,7 +700,7 @@ pub fn prepend_node(actors: &mut Arena<Actor>, head: &mut Option<Id<Actor>>, rec
     *head = Some(record);
 }
 
-/// Unlink node from using the recovered rules.
+/// Unlink a record from a doubly-linked list and clear its links.
 /// C: `parley.c::unlink_node_from`.
 // @c-function unlink_node_from
 pub fn unlink_node_from(
@@ -696,7 +723,10 @@ pub fn unlink_node_from(
     actors.get_mut(record).next = None;
 }
 
-/// Detach party for transit using the recovered rules.
+/// Empty the collected party slots into the transit lists: each record
+/// is unlinked from the live-creature chain, detached from its square,
+/// pushed onto second_source_head, and its holder records are drained
+/// into first_source_head.
 /// C: `parley.c::detach_party_for_transit`.
 // @c-function detach_party_for_transit
 pub fn detach_party_for_transit(
@@ -715,7 +745,10 @@ pub fn detach_party_for_transit(
     }
 }
 
-/// Implement the recovered replant party operation.
+/// Replant the carried party: the first slot record lands on the given
+/// square, the rest ring outward around it via place_near_actor, all
+/// rejoin the live-creature chain, and the drained holder records are
+/// spliced back onto the front of the holders list.
 /// C: `parley.c::replant_party`.
 // @c-function replant_party
 pub fn replant_party(
@@ -747,7 +780,8 @@ pub fn replant_party(
     }
 }
 
-/// Find name template by letter using the recovered rules.
+/// Return the index of the first of the fifty-two template strings whose
+/// first character matches; falls off the table (52) with no match.
 /// C: `parley.c::find_name_template_by_letter`.
 // @c-function find_name_template_by_letter
 pub fn find_name_template_by_letter(game: &GameState, command: u8) -> usize {
@@ -810,7 +844,11 @@ fn parse_c_integer(text: &str) -> GameInt {
     sign.wrapping_mul(value) as GameInt
 }
 
-/// Implement the recovered exchange object operation.
+/// Move one chosen item from the source to the recipient: a stacked item
+/// (quantity effect, kind 10) may be split by a typed amount, an item in
+/// a hand first asks its kind-0x3eb handlers (a nonzero return vetoes
+/// letting go), and the hero's side of the exchange is reported.
+/// Returns the item handed over, or null.
 /// C: `parley.c::exchange_object`.
 // @c-function exchange_object
 pub fn exchange_object(
@@ -908,7 +946,7 @@ pub fn exchange_object(
     Some(item)
 }
 
-/// Implement the recovered pad line to forty operation.
+/// Pad the string with spaces through one complete display line.
 /// C: `parley.c::pad_line_to_forty`.
 // @c-function pad_line_to_forty
 pub fn pad_line_to_forty(text: &mut String) {
@@ -917,7 +955,9 @@ pub fn pad_line_to_forty(text: &mut String) {
     }
 }
 
-/// Implement the recovered allocate shared far buffer operation.
+/// Claim the shared far buffer: try 32000 bytes and halve on failure;
+/// under a thousand bytes the "gb1" failure is reported.  The cursor
+/// starts at the base and the ready flag is cleared.
 /// C: `parley.c::allocate_shared_far_buffer`.
 // @c-function allocate_shared_far_buffer
 pub fn allocate_shared_far_buffer(state: &mut ParleyState, services: &mut impl ParleyGameServices) {
@@ -940,7 +980,8 @@ mod tests {
     use super::*;
     use crate::cellrm::{ActorDisplayStyle, RenderedGlyph};
     use crate::model::{
-        ActorStats, Dice, EffectFlags, EquipmentSlots, ItemCatalog, ItemKind, ItemVariant, MapGrid,
+        test_catalog_slice, test_catalog_text, test_item_classes, ActorStats, Dice, EffectFlags,
+        EquipmentSlots, ItemCatalog, ItemKind, ItemVariant, MapGrid,
     };
     use crate::platform::{KeyInput, MessageSink, RandomSource};
     use std::collections::VecDeque;
@@ -1173,11 +1214,11 @@ mod tests {
         GameState {
             map: MapGrid::new(66, 66),
             item_catalog: ItemCatalog {
-                class_tables: vec![vec![ItemKind {
-                    name: "test item".to_owned(),
+                class_tables: test_item_classes(vec![vec![ItemKind {
+                    name: "test item",
                     capabilities,
-                    variants: vec![ItemVariant {
-                        name: "test item".to_owned(),
+                    variants: test_catalog_slice(vec![ItemVariant {
+                        name: "test item",
                         base_value,
                         primary_dice: Dice {
                             base: 2,
@@ -1185,9 +1226,9 @@ mod tests {
                             faces: 6,
                         },
                         ..ItemVariant::default()
-                    }],
+                    }]),
                     ..ItemKind::default()
-                }]],
+                }]]),
                 ..ItemCatalog::default()
             },
             ..GameState::default()
@@ -1289,8 +1330,7 @@ mod tests {
         let mut services = TestServices::default();
         assert_eq!(appraise_item(&game, &mut services, actor, item), 1_100);
 
-        game.item_catalog.class_tables[0][0].capabilities = ItemKindCapabilities::COIN;
-        game.item_catalog.class_tables[0][0].variants[0].base_value = 10;
+        game.item_catalog = game_with_item_kind(ItemKindCapabilities::COIN, 10).item_catalog;
         let quantity = game.effects.insert(EffectRecord {
             kind: EFFECT_QUANTITY,
             magnitude: 23,
@@ -1336,10 +1376,12 @@ mod tests {
     #[test]
     fn text_and_buffer_helpers_preserve_limits() {
         let mut game = GameState::default();
-        game.menu_catalog.label_templates = (b'A'..=b'Z')
-            .chain(b'a'..=b'z')
-            .map(|letter| char::from(letter).to_string())
-            .collect();
+        game.menu_catalog.label_templates = test_catalog_slice(
+            (b'A'..=b'Z')
+                .chain(b'a'..=b'z')
+                .map(|letter| test_catalog_text(char::from(letter).to_string()))
+                .collect(),
+        );
         assert_eq!(find_name_template_by_letter(&game, b'c'), 28);
         assert_eq!(find_name_template_by_letter(&game, b'?'), 52);
 

@@ -1,4 +1,17 @@
 //! Native Rust translation and SDL runtime for Quik Majik Adventure.
+//!
+//! The crate has three deliberately separate layers:
+//!
+//! - the same-named gameplay modules translate the recovered C translation
+//!   units and preserve their rules;
+//! - [`model`] and [`catalogs`] give recovered records and static game data
+//!   semantic Rust types; and
+//! - [`runtime`] composes those units over the SDL implementation in
+//!   [`backend`].
+//!
+//! [`source_units`] records the file-for-file C-to-Rust mapping used by the
+//! completeness checks. The original DOS sources remain a separate,
+//! checksum-preserving build and are not compiled into this crate.
 
 #![warn(missing_docs)]
 

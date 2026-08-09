@@ -83,7 +83,7 @@ const WALL_GLYPH: u8 = 219;
 #[derive(Clone, Debug, Default)]
 /// Persistent state for fight operations.
 pub struct FightState {
-    /// Semantic item value.
+    /// Nested item/command state used by projectile and impact handlers.
     pub item: ItemState,
     /// Runtime strength used by the definition-linked persistent field.
     pub map_field_base_strength: GameInt,
@@ -101,9 +101,9 @@ pub trait FightGameServices: ItemGameServices {
         effect: Id<EffectRecord>,
         running_total: GameInt,
     ) -> GameInt;
-    /// Perform the place current linked target operation.
+    /// Place the actor currently selected through the combat link context.
     fn place_current_linked_target(&mut self, game: &mut GameState, actor: Id<Actor>);
-    /// Perform the flash visible impact operation.
+    /// Flash an impact marker when its target cell is visible.
     fn flash_visible_impact(
         &mut self,
         game: &GameState,
@@ -111,7 +111,7 @@ pub trait FightGameServices: ItemGameServices {
         true_glyph: RenderedGlyph,
         restored_character: u8,
     );
-    /// Perform the blink map item operation.
+    /// Blink an item's glyph when its map position is visible.
     fn blink_map_item(
         &mut self,
         game: &GameState,
@@ -119,7 +119,7 @@ pub trait FightGameServices: ItemGameServices {
         glyph: u8,
         effect_coloured: bool,
     );
-    /// Perform the deep border colour operation.
+    /// Select the recovered deep-level colour used for a combat border.
     fn deep_border_colour(&self) -> u8;
 }
 
@@ -248,7 +248,12 @@ fn detach_single_actor_effect(
     detach_actor_effect(&mut state.item.command.pool, game, actor, effect);
 }
 
-/// Remove actor record using the recovered rules.
+/// Destroy a record and everything chained behind it: detach it from its
+/// square when it stands on one, announce `"The <name> is destroyed"` when
+/// asked to and the hero has line of sight, blank the forty-byte name slot
+/// of every chained record that carries a name-slot effect, and hand
+/// the whole chain back to the pool.  A freed record (+0x10 flags == 0x80)
+/// is left alone.
 /// C: `fightall.c::remove_actor_record`.
 // @c-function remove_actor_record
 pub fn remove_actor_record(
@@ -285,7 +290,13 @@ pub fn remove_actor_record(
     release_item_chain(&mut state.item.command.pool, game, Some(item));
 }
 
-/// Apply visible impact using the recovered rules.
+/// An impact reaches a lying thing: a third of the force plus one may come
+/// off its quality, and when the square is on view with the hero holding
+/// line of sight, the square's glyph is flashed (wipe image, true glyph,
+/// spin, wipe image, tilde).  At quality zero the thing is destroyed
+/// (record destruction in this unit); quality's unsigned int byte wraps past
+/// zero rather than going negative (as recovered).  Answers 0 only while
+/// the thing still stands.
 /// C: `fightall.c::apply_visible_impact`.
 // @c-function apply_visible_impact
 pub fn apply_visible_impact(
@@ -325,7 +336,11 @@ pub fn apply_visible_impact(
     true
 }
 
-/// Implement the recovered halve target record operation.
+/// Halve an effect on an item-family bearer; spent (half <= 2) it is
+/// detached and freed.  Otherwise the bearer's quality sometimes absorbs
+/// the half -- the follow-up (record destruction in this unit) would then
+/// finish a ruined bearer, though quality's unsigned int type keeps that guard
+/// from ever firing (as recovered).  Answers 1 when either record is gone.
 /// C: `fightall.c::halve_target_record`.
 // @c-function halve_target_record
 pub fn halve_target_record(
@@ -356,7 +371,9 @@ pub fn halve_target_record(
     false
 }
 
-/// Count effect amount using the recovered rules.
+/// Sum the magnitudes of every kind-matched effect on the creature itself
+/// and on everything chained in its sixteen equipment slots, capped at 100.
+/// The damage handlers read the answer as a resistance percentage.
 /// C: `fightall.c::count_effect_amount`.
 // @c-function count_effect_amount
 pub fn count_effect_amount(game: &GameState, actor: Id<Actor>, kind: GameWord) -> GameInt {
@@ -386,7 +403,11 @@ pub fn count_effect_amount(game: &GameState, actor: Id<Actor>, kind: GameWord) -
     total.min(PERCENT_ROLL_FACES)
 }
 
-/// Apply probabilistic actor damage using the recovered rules.
+/// One tick of burning ("you are on fire"): on a coin flip the effect's
+/// magnitude, less the victim's kind-9 fire-resistance total (tripled for
+/// anything that is not the hero, capped at 90%), may come out of the
+/// victim's hit points.  Answers 1 when the bearer was already gone, the
+/// effect freed, or the victim dies of it.
 /// C: `fightall.c::apply_probabilistic_actor_damage`.
 // @c-function apply_probabilistic_actor_damage
 pub fn apply_probabilistic_actor_damage(
@@ -426,7 +447,11 @@ pub fn apply_probabilistic_actor_damage(
     false
 }
 
-/// Apply actor resource drain using the recovered rules.
+/// One tick of the cold drain: on a random_below(10) >= 6 roll the effect
+/// loses a quarter of its magnitude plus one; spent (<= 2) it is removed,
+/// otherwise the remainder comes out of the victim's hit points after the
+/// cold-resistance total (tripled for anything that is not the hero,
+/// capped at 90%).  Answers 1 when the bearer was already gone or dies.
 /// C: `fightall.c::apply_actor_resource_drain`.
 // @c-function apply_actor_resource_drain
 pub fn apply_actor_resource_drain(
@@ -472,7 +497,11 @@ pub fn apply_actor_resource_drain(
     false
 }
 
-/// Update actor smoke damage using the recovered rules.
+/// One tick inside smoke: usually a quarter of the effect's magnitude
+/// comes off the victim's hit points; the hero coughs aloud, and a monster
+/// the hero can see (find_visible_actor tests the line of sight) is named
+/// "enveloped in smoke".  Answers 1 when the bearer was already gone, the
+/// effect freed, or the victim dies of it.
 /// C: `fightall.c::update_actor_smoke_damage`.
 // @c-function update_actor_smoke_damage
 pub fn update_actor_smoke_damage(
@@ -512,7 +541,13 @@ pub fn update_actor_smoke_damage(
     false
 }
 
-/// Resolve weapon impact using the recovered rules.
+/// One tick in acid: half the effect's magnitude, less the victim's
+/// acid-resistance total (tripled for anything that is not the
+/// hero, capped at 90%), comes off the hit points.  A splashed hero may
+/// also have pack items corrode -- each loses a point of quality, crumbling
+/// away at zero -- while a monster the hero can see is named "burned by
+/// acid".  Answers 1 when the bearer was already gone, the effect freed,
+/// or the victim dies of it.
 /// C: `fightall.c::resolve_weapon_impact`.
 // @c-function resolve_weapon_impact
 pub fn resolve_weapon_impact(
@@ -581,7 +616,11 @@ pub fn resolve_weapon_impact(
     false
 }
 
-/// Apply noxious gas using the recovered rules.
+/// One tick inside noxious gas: usually a third of the effect's magnitude
+/// comes off the victim's hit points; the hero chokes aloud, and a monster
+/// the hero can see (find_visible_actor tests the line of sight) is named
+/// "gasping and choking".  Answers 1 when the bearer was already gone, the
+/// effect freed, or the victim dies of it.
 /// C: `fightall.c::apply_noxious_gas`.
 // @c-function apply_noxious_gas
 pub fn apply_noxious_gas(
@@ -630,7 +669,14 @@ pub fn apply_noxious_gas(
     false
 }
 
-/// Process target interaction using the recovered rules.
+/// One melee swing at the creature's quarry.  A creature carrying a
+/// confusion effect staggers one random noncentral step instead.  Otherwise:
+/// announce the swing when the hero can see it, strip the quarry's running
+/// effect, resolve
+/// the to-hit (resolve_actor_attack), on a hit announce and apply the
+/// melee damage, and charge the swing's turn cost -- the attacker's pace
+/// over its link tier, plus one -- to its stored moves.  Answers 1 when a
+/// swing happened, 0 with no quarry, or the stagger step's own answer.
 /// C: `fightall.c::process_target_interaction`.
 // @c-function process_target_interaction
 pub fn process_target_interaction(
@@ -698,7 +744,10 @@ pub fn process_target_interaction(
     true
 }
 
-/// Apply range gated effect using the recovered rules.
+/// If the target's enchantment is in the accepted window and resistance
+/// fails, attach two copies of master effect 18 carrying the source force.
+/// The second handles arrival and continues the record run, then an event
+/// is queued for it. Answers one only when either record was already freed.
 /// C: `fightall.c::apply_range_gated_effect`.
 // @c-function apply_range_gated_effect
 pub fn apply_range_gated_effect(
@@ -765,7 +814,9 @@ pub fn apply_range_gated_effect(
     false
 }
 
-/// Implement the recovered attach scheduled item effect operation.
+/// Unless the item is already freed, attach master-variant effect 20 carrying
+/// the source magnitude and queue its event. Answers one only for a freed
+/// item.
 /// C: `fightall.c::attach_scheduled_item_effect`.
 // @c-function attach_scheduled_item_effect
 pub fn attach_scheduled_item_effect(
@@ -801,7 +852,9 @@ pub fn attach_scheduled_item_effect(
     false
 }
 
-/// Apply guarded effect using the recovered rules.
+/// Unless the creature is gone, attach master variant 20 with the
+/// pre-action tag and guarded-effect handler, carrying the source record's
+/// magnitude.
 /// C: `fightall.c::apply_guarded_effect`.
 // @c-function apply_guarded_effect
 pub fn apply_guarded_effect(
@@ -830,7 +883,9 @@ pub fn apply_guarded_effect(
     false
 }
 
-/// Implement the recovered decay item effect magnitude operation.
+/// Halve an effect on an item-family bearer; fallen under two, the run is
+/// detached and freed.  Answers 1 when the effect is spent or either
+/// record was already freed.
 /// C: `fightall.c::decay_item_effect_magnitude`.
 // @c-function decay_item_effect_magnitude
 pub fn decay_item_effect_magnitude(
@@ -852,7 +907,10 @@ pub fn decay_item_effect_magnitude(
     false
 }
 
-/// Implement the recovered decay creature effect magnitude operation.
+/// Halve an effect on a creature; fallen under five, it is removed from the
+/// creature's chain and every holder record still pointing at it is
+/// unlinked from the holders list at 0x406A1 (so nothing dangles at the
+/// reclaimed effect).  Answers 1 when the effect is spent or gone.
 /// C: `fightall.c::decay_creature_effect_magnitude`.
 // @c-function decay_creature_effect_magnitude
 pub fn decay_creature_effect_magnitude(
@@ -889,7 +947,10 @@ fn field_position(game: &GameState, record: Id<EffectRecord>) -> Option<Position
     ))
 }
 
-/// Implement the recovered decay position record operation.
+/// One decay tick for a positioned field record: on most rolls it loses a
+/// third of its magnitude; fallen under five, it is unlinked from its
+/// square, recycled, and the square's screen cell marked changed.  Answers
+/// 1 when the record is gone (or was already freed / mispositioned).
 /// C: `fightall.c::decay_position_record`.
 // @c-function decay_position_record
 pub fn decay_position_record(
@@ -926,7 +987,12 @@ pub fn decay_position_record(
     false
 }
 
-/// Update decaying record using the recovered rules.
+/// One tick of a drifting field (gas cloud style): on most rolls it loses a
+/// third of its magnitude plus one -- under two it is unlinked, recycled and
+/// its square marked changed -- and it usually also drifts one step in a
+/// random direction (numpad die, 5 = stay), refused off-map squares and
+/// terrain kinds 3 and 8, repacking its position child when it moves.
+/// Answers 1 when the record is gone.
 /// C: `fightall.c::update_decaying_record`.
 // @c-function update_decaying_record
 pub fn update_decaying_record(
@@ -1095,7 +1161,15 @@ fn append_flight_target(
     )
 }
 
-/// Apply actor impact using the recovered rules.
+/// A blast ("KA-BLAM!!") strikes a creature: the force, less the victim's
+/// grip resistance (count_effect_amount in this unit; tripled for
+/// anything that is not the hero, capped at 90%), comes off the hit points
+/// -- big hits spurt blood from a random orifice.  A survivor may then be
+/// thrown in a random direction (numpad die, 5 = stay): the distance falls
+/// off in bands of the shield byte, and travel runs as an item-flight
+/// effect with a destination child.  A thrown hero has any
+/// spellcast dropped back to hunting mode and hears how far he went.  Answers 1
+/// when the victim was already gone or dies.
 /// C: `fightall.c::apply_actor_impact`.
 // @c-function apply_actor_impact
 pub fn apply_actor_impact(
@@ -1190,7 +1264,12 @@ pub fn apply_actor_impact(
     false
 }
 
-/// Process collision effect using the recovered rules.
+/// A blast reaches a lying item: its quality takes the force as durability
+/// damage (remove_actor_record -- record destruction in this unit -- would
+/// finish it, though the unsigned int byte keeps that guard from firing), then
+/// the item is flung away from the blast origin with momentum force*10/grade
+/// as a flight effect with a destination child, and
+/// projectile_fly_to_target runs the flight.  Answers 1 when nothing flew.
 /// C: `fightall.c::process_collision_effect`.
 // @c-function process_collision_effect
 pub fn process_collision_effect(
@@ -1240,7 +1319,13 @@ pub fn process_collision_effect(
     false
 }
 
-/// Update actor revival using the recovered rules.
+/// One tick while stunned: a roll over the third base stat (adjusted by
+/// tag-0x461 effects through total_actor_effect) retargets the victim
+/// (place_current_linked_target); a bearer of the revival effect then has
+/// a chance to revive -- announced to whoever can see it -- removing this
+/// effect.  Any spellcast drops back to mode 1, a stunned hero has the
+/// view edges refreshed, and the tick's pace lands in the stored moves.
+/// Always answers 1: the turn is spent.
 /// C: `fightall.c::update_actor_revival`.
 // @c-function update_actor_revival
 pub fn update_actor_revival(
@@ -1312,7 +1397,9 @@ fn prepend_record_chain(
     chain
 }
 
-/// Prepend effect chain using the recovered rules.
+/// Splice a chain in front of an actor's effect list: walk to the
+/// chain's tail, hang the old list behind it, and let the chain head the
+/// list.
 /// C: `fightall.c::prepend_effect_chain`.
 // @c-function prepend_effect_chain
 pub fn prepend_effect_chain(
@@ -1325,7 +1412,7 @@ pub fn prepend_effect_chain(
     false
 }
 
-/// Prepend contents chain using the recovered rules.
+/// The same splice against an item's contents/effect list.
 /// C: `fightall.c::prepend_contents_chain`.
 // @c-function prepend_contents_chain
 pub fn prepend_contents_chain(
@@ -1338,7 +1425,14 @@ pub fn prepend_contents_chain(
     false
 }
 
-/// Implement the recovered generate map field operation.
+/// Raise a field_record on an in-bounds square whose terrain is not kind 3 or 8:
+/// the field_record record takes its kind and strength from the master-variant
+/// entry, its magnitude from the trigger, and -- when the entry has an
+/// on-creature handler -- tag 0x3f1 pointing at it.  Behind it hang a
+/// kind-0x47 position child (row<<8|column packed), a kind-0x46 child
+/// tagged 0x413, and a kind-0x45c sight-stopper of the same magnitude.
+/// The square's record chain takes the lot, the screen cell is marked
+/// changed, and an upkeep event is queued.
 /// C: `fightall.c::generate_map_field`.
 // @c-function generate_map_field
 pub fn generate_map_field(
@@ -1428,7 +1522,13 @@ pub fn generate_map_field(
     false
 }
 
-/// Create definition field using the recovered rules.
+/// Raise a kind-0x429 field_record (tag 0x45e, handler 0x11) on an in-bounds
+/// square whose terrain is not kind 3 or 8, with a kind-0x47 position
+/// child (row<<8|column packed) and a kind-0x48 child tagged 0x413.  When
+/// the master-variant entry names a field_record kind, an extra record of that
+/// kind (tag 0x3f1 to its on-creature handler) hangs off the field_record and
+/// the field_record's flags gain bit 2.  The square's record chain takes the
+/// lot, the screen cell is marked changed, and an upkeep event is queued.
 /// C: `fightall.c::create_definition_field`.
 // @c-function create_definition_field
 pub fn create_definition_field(
@@ -1523,7 +1623,10 @@ pub fn create_definition_field(
     false
 }
 
-/// Implement the recovered pace after effects operation.
+/// How far something moves in a turn (lockstep-verified as pace_after_effects,
+/// MAJIK+0x2DF97): the kind's pace trait adjusted by every kind-0x418 pace
+/// effect, never below 1 -- or below 2 for the hero, who is never slowed to
+/// a crawl the way anything else can be.
 /// C: `fightall.c::pace_after_effects`.
 // @c-function pace_after_effects
 pub fn pace_after_effects(
@@ -1569,7 +1672,13 @@ fn apply_tagged_effect_chain(
     total
 }
 
-/// Implement the recovered total actor effect operation.
+/// Total the effects of one tag on top of a starting value, over the
+/// creature's own chain and its sixteen equipment slots (lockstep-verified
+/// as total_effects, MAJIK+0x2DFF6).  An effect with a handler REPLACES the
+/// running total with the handler's answer; one without adds its magnitude.
+/// Armour effects (tag 0x40a) skip the two hand slots; a two-handed weapon
+/// (same record in slots 0 and 1) is counted once for to-hit/damage (tags
+/// 0x408/0x409).  Every answer but pace (0x418) and damage is floored at 3.
 /// C: `fightall.c::total_actor_effect`.
 // @c-function total_actor_effect
 pub fn total_actor_effect(
@@ -1626,7 +1735,12 @@ pub fn total_actor_effect(
     }
 }
 
-/// Start item flight using the recovered rules.
+/// Fling an item at a square (the move-object command's effect): momentum
+/// is the actor's tag-0x406 total on its first base stat, /6*100, divided
+/// by the item's grade when that tops ten.  Too weak, and the item merely
+/// drops where it lies.  A failed tag-0x41e aim roll scatters the landing
+/// square by up to two each way, clamped inside the 98x48 playfield.  The
+/// flight runs as a kind-0x0b effect with a kind-0x3f destination child.
 /// C: `fightall.c::start_item_flight`.
 // @c-function start_item_flight
 pub fn start_item_flight(
@@ -1711,7 +1825,10 @@ pub fn start_item_flight(
     false
 }
 
-/// Apply position damage using the recovered rules.
+/// Something in flight slams into an obstacle: the obstacle's kind-0x405
+/// action list runs, and the flier loses shield*momentum/1000 hit points
+/// (the shield byte reading as heft, the momentum from its flight
+/// flight effect).  Death destroys it; the hero's hits line is redrawn.
 /// C: `fightall.c::apply_position_damage`.
 // @c-function apply_position_damage
 pub fn apply_position_damage(
@@ -1742,7 +1859,12 @@ pub fn apply_position_damage(
     false
 }
 
-/// Resolve actor collision using the recovered rules.
+/// One creature in flight strikes another: both run their collision action
+/// lists (kinds 0x405 and 0x402), an interrupted spellcast drops back to
+/// mode 1, and -- when the link gate below allows and the flier still has
+/// its flight effect -- each may lose hit points rolled from the
+/// other's shield byte (heavier things hit harder).  The hero's hits line
+/// is redrawn afterwards.
 /// C: `fightall.c::resolve_actor_collision`.
 // @c-function resolve_actor_collision
 pub fn resolve_actor_collision(
@@ -1820,7 +1942,7 @@ pub fn resolve_actor_collision(
     false
 }
 
-/// Implement the recovered map neighborhood is walled operation.
+/// True when the full three-by-three neighbourhood is walled terrain.
 /// C: `fightall.c::map_neighborhood_is_walled`.
 // @c-function map_neighborhood_is_walled
 pub fn map_neighborhood_is_walled(game: &GameState, position: Position) -> bool {
@@ -1838,7 +1960,13 @@ pub fn map_neighborhood_is_walled(game: &GameState, position: Position) -> bool 
     true
 }
 
-/// Refresh empty mapchar using the recovered rules.
+/// Rebuild a blanked screen cell: when the square's screen glyph is a
+/// space, restore it -- a wall glyph drawn in the inner colour is
+/// kept, anything else takes its terrain kind's glyph from the glyph-entry
+/// table.  Kind-3 squares still showing a wall stay blank while their
+/// whole neighbourhood is kind 3 (map_neighborhood_is_walled resolves to
+/// map_neighborhood_is_walled in this unit).  On-view squares are redrawn
+/// in place; off-view ones only marked changed.
 /// C: `fightall.c::refresh_empty_mapchar`.
 // @c-function refresh_empty_mapchar
 pub fn refresh_empty_mapchar(
@@ -1858,7 +1986,7 @@ pub fn refresh_empty_mapchar(
             if glyph.character == WALL_GLYPH && glyph.colour == services.deep_border_colour() {
                 glyph.character
             } else {
-                game.item_catalog.terrain_and_fixture_kinds[usize::from(terrain.0)].glyph
+                game.item_catalog.terrain_or_fixture(terrain).glyph
             };
         game.map.cell_mut(position).screen.glyph = character;
         if CellGameServices::position_is_in_view(services, game, position) {
@@ -1878,7 +2006,10 @@ pub fn refresh_empty_mapchar(
     false
 }
 
-/// Update map display cell using the recovered rules.
+/// Draw the creature standing on a square: look its record up through the
+/// grid entry's creature slot; when its glyph (+0x2e) differs from the
+/// screen cell, rewrite the cell -- drawn in place when on view, otherwise
+/// only marked changed.
 /// C: `fightall.c::update_map_display_cell`.
 // @c-function update_map_display_cell
 pub fn update_map_display_cell(
@@ -1918,7 +2049,13 @@ fn item_is_drawable_on_map(game: &GameState, item: Id<Item>) -> bool {
         .contains(ItemKindCapabilities::UNDRAWN_MAP_FEATURE)
 }
 
-/// Refresh object cell using the recovered rules.
+/// Pick the square's topmost drawable lying record and draw its glyph.
+/// Skipped: records in a pile (flags & 0x10), records carrying a kind-0x56
+/// child, and the four undrawn glyph entries.  A record concealed by a
+/// kind-0x55 child (catalog: the concealment kind) needs a reveal roll
+/// against five times the perceiver's level; revealed, the concealment is
+/// detached and freed.  The chosen glyph lands in the screen cell, blinks
+/// in place when on view, and the cell is marked changed.
 /// C: `fightall.c::refresh_object_cell`.
 // @c-function refresh_object_cell
 pub fn refresh_object_cell(
@@ -1977,7 +2114,11 @@ pub fn refresh_object_cell(
     false
 }
 
-/// Refresh object glyph using the recovered rules.
+/// Draw the first lying record on the square that carries an effect whose
+/// kind word has the top bit set (a master-variant effect), skipping the
+/// four undrawn glyph entries.  Its kind glyph lands in the screen cell,
+/// blinks in place when on view (drawn in the ring colour), and the cell
+/// is marked changed.
 /// C: `fightall.c::refresh_object_glyph`.
 // @c-function refresh_object_glyph
 pub fn refresh_object_glyph(
@@ -2013,7 +2154,14 @@ pub fn refresh_object_glyph(
     false
 }
 
-/// Apply age displacement using the recovered rules.
+/// An unseen grip seizes the victim: its force, less the victim's grip
+/// resistance (tripled for anything that is not the hero, capped at 90%),
+/// comes off the hit points and interrupts a spellcast.  A survivor may then
+/// be thrown away from the blast origin: the throw distance falls off in
+/// bands of the shield byte, and travel runs as an item-flight effect
+/// with a flight-destination child.  The position is captured before
+/// move_actor_along_line runs, so the "thrown across the room" line can
+/// never be chosen (as recovered).  Answers 1 only when the victim dies.
 /// C: `fightall.c::apply_age_displacement`.
 // @c-function apply_age_displacement
 pub fn apply_age_displacement(
@@ -2086,7 +2234,12 @@ pub fn apply_age_displacement(
     false
 }
 
-/// Move selected object using the recovered rules.
+/// The move-object command.  A creature that is not the hero grabs a random
+/// object near its quarry and flings it at the quarry's square (the fling
+/// is start_item_flight in this unit), paying its pace into its stored
+/// moves.  The hero is prompted for an object square and a destination;
+/// the first lying record there is detached (position preserved across the
+/// detach) and flung likewise.  Answers 1 when a command was spent.
 /// C: `fightall.c::move_selected_object`.
 // @c-function move_selected_object
 pub fn move_selected_object(

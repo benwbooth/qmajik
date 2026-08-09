@@ -62,9 +62,9 @@ const STAT_WISDOM: usize = 4;
 #[derive(Clone, Debug, Default)]
 /// Persistent state for effect action operations.
 pub struct EffectActionState {
-    /// Semantic pool value.
+    /// Allocator state for temporary and persistent effect records.
     pub pool: PoolState,
-    /// Semantic parley value.
+    /// Dialogue/party state reused by charm, taming, and follower effects.
     pub parley: ParleyState,
 }
 
@@ -97,7 +97,7 @@ pub trait EffectActionGameServices: CommandGameServices + ParleyGameServices {
     ) -> bool;
     /// Run actor ai turn.
     fn run_actor_ai_turn(&mut self, game: &mut GameState, actor: Id<Actor>);
-    /// Perform the try actor direction fallbacks operation.
+    /// Try a preferred direction and the recovered fallback order for an actor.
     fn try_actor_direction_fallbacks(
         &mut self,
         game: &mut GameState,
@@ -106,35 +106,35 @@ pub trait EffectActionGameServices: CommandGameServices + ParleyGameServices {
     ) -> bool;
     /// Create actor position record.
     fn create_actor_position_record(&mut self, game: &mut GameState, actor: Id<Actor>);
-    /// Perform the exchange object operation.
+    /// Swap an item between its current owner and the active target context.
     fn exchange_object(
         &mut self,
         game: &mut GameState,
         source: Id<Actor>,
         destination: Id<Actor>,
     ) -> Option<Id<Item>>;
-    /// Perform the cast spell for operation.
+    /// Begin or resolve spell casting for a specified actor.
     fn cast_spell_for(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool;
     /// Return item from pack.
     fn get_item_from_pack(&mut self, game: &mut GameState, actor: Id<Actor>);
-    /// Perform the wear item for operation.
+    /// Equip an item on a specified actor after validating its slot.
     fn wear_item_for(&mut self, game: &mut GameState, actor: Id<Actor>);
     /// Take off item for.
     fn take_off_item_for(&mut self, game: &mut GameState, actor: Id<Actor>);
     /// Draw dungeon level heading.
     fn draw_dungeon_level_heading(&mut self, game: &GameState);
-    /// Perform the redraw map viewport operation.
+    /// Redraw every cell in the visible map viewport.
     fn redraw_map_viewport(&mut self, game: &mut GameState, force: bool);
-    /// Perform the adjust scrolling view operation.
+    /// Recenter or scroll the map viewport after actor movement.
     fn adjust_scrolling_view(&mut self, game: &mut GameState, actor: Id<Actor>, mode: GameInt);
-    /// Perform the execute cell position callbacks operation.
+    /// Dispatch position callbacks for every eligible record in a map cell.
     fn execute_cell_position_callbacks(
         &mut self,
         game: &mut GameState,
         position: Position,
         effect: Id<EffectRecord>,
     );
-    /// Perform the cure poison operation.
+    /// Reduce or remove poison effects attached to an actor.
     fn cure_poison(&mut self, game: &mut GameState, actor: Id<Actor>, effect: Id<EffectRecord>);
 }
 
@@ -227,7 +227,12 @@ fn mark_actor_square_dirty(game: &mut GameState, actor: Id<Actor>) {
     }
 }
 
-/// Create actor touch effect using the recovered rules.
+/// Attach the kind-0xa5 touch-effect chain to a creature: a lead record
+/// (tag 0x405, magnitude = level), companions for tags 0x40b, 0x40e,
+/// 0x408 (the to-hit trait) and 0x409 (the damage trait, catalog 8), an
+/// expiry event through handler 0x8e after level*10 turns, and a '+'
+/// blink on the creature's square. Creator arguments run (owner,) kind,
+/// strength, magnitude, tag, handler.
 /// C: `effacts.c::create_actor_touch_effect`.
 // @c-function create_actor_touch_effect
 pub fn create_actor_touch_effect(
@@ -317,7 +322,10 @@ pub fn create_actor_touch_effect(
     false
 }
 
-/// Remove item curse using the recovered rules.
+/// Spend an uncurse of the source's magnitude against the curse-inversion
+/// records on the item's effect
+/// chain, detaching every curse the remaining power covers; the result
+/// is reported only when the acting creature is the hero.
 /// C: `effacts.c::remove_item_curse`.
 // @c-function remove_item_curse
 pub fn remove_item_curse(
@@ -355,7 +363,10 @@ pub fn remove_item_curse(
     false
 }
 
-/// Create curse effects using the recovered rules.
+/// Build a curse on the owner: a curse mark at the head of its chain,
+/// then negative strength and seeing modifiers chained after it, spelled
+/// magnitude * -5 / 5 - 1 exactly as recovered. Creator arguments run
+/// (owner,) kind, strength, magnitude, tag, handler.
 /// C: `effacts.c::create_curse_effects`.
 // @c-function create_curse_effects
 pub fn create_curse_effects(
@@ -409,7 +420,8 @@ pub fn create_curse_effects(
     false
 }
 
-/// Show if selected record using the recovered rules.
+/// Cursed-equipment message: play sound 0x13 and, when the acting
+/// creature is the hero, announce the weld.
 /// C: `effacts.c::show_if_selected_record`.
 // @c-function show_if_selected_record
 pub fn show_if_selected_record(
@@ -423,7 +435,7 @@ pub fn show_if_selected_record(
     false
 }
 
-/// Dispatch acting item success alt using the recovered rules.
+/// Same success-reporting dispatch, emitted in the item-effect segment.
 /// C: `effacts.c::dispatch_acting_item_success_alt`.
 // @c-function dispatch_acting_item_success_alt
 pub fn dispatch_acting_item_success_alt(
@@ -437,7 +449,7 @@ pub fn dispatch_acting_item_success_alt(
     true
 }
 
-/// Implement the recovered tame monster operation.
+/// Convert an eligible actor into a follower and attach it to the party.
 /// C: `effacts.c::tame_monster`.
 // @c-function tame_monster
 pub fn tame_monster(
@@ -541,7 +553,11 @@ pub fn tame_monster(
     true
 }
 
-/// Apply effect if type matches using the recovered rules.
+/// Master-table gate: the effect's kind word names a variant entry;
+/// when the creature's kind index (and variant, if the entry demands
+/// one) matches, clear modes bit 0x02 -- the flag tame_monster reports
+/// "no effect" on -- and run the gated action (tame_monster in this
+/// translation unit).
 /// C: `effacts.c::apply_effect_if_type_matches`.
 // @c-function apply_effect_if_type_matches
 pub fn apply_effect_if_type_matches(
@@ -576,7 +592,10 @@ pub fn apply_effect_if_type_matches(
     true
 }
 
-/// Release bound actor using the recovered rules.
+/// Free a bound (tamed) creature that still exists: clear its owner and
+/// quarry, strip its standing order, follower duration, and follower bond,
+/// and mark its square changed. Skipped when the triggering record was
+/// already released.
 /// C: `effacts.c::release_bound_actor`.
 // @c-function release_bound_actor
 pub fn release_bound_actor(
@@ -628,7 +647,12 @@ fn squared_actor_distance(game: &GameState, first: Id<Actor>, second: Id<Actor>)
     row * row + column * column
 }
 
-/// Implement the recovered tamed follower turn operation.
+/// One turn of a tamed follower: break the bond with release_bound_actor
+/// when it has strayed more than fifteen squares from its owner; a hunting follower
+/// fights its quarry, asking the player for a new one when the quarry
+/// is gone and its base intelligence reaches ten; otherwise it steps to
+/// keep the order's standoff distance from its owner. Confusion (a
+/// confusion effect) can replace all of that with a random stumble.
 /// C: `effacts.c::tamed_follower_turn`.
 // @c-function tamed_follower_turn
 pub fn tamed_follower_turn(
@@ -726,7 +750,11 @@ pub fn tamed_follower_turn(
     true
 }
 
-/// Implement the recovered npc seek wander tick operation.
+/// Turn tick of a follower's seek effect: act randomly while a kind-0x89
+/// (scrambled-movement) effect is attached; despawn/reseek when more
+/// than fifteen squares (squared distance 225) from the leader; switch
+/// the effect to handler 0x94 with magnitude 2 once a quarry is fixed;
+/// otherwise walk toward the goal square packed in the magnitude word.
 /// C: `effacts.c::npc_seek_wander_tick`.
 // @c-function npc_seek_wander_tick
 pub fn npc_seek_wander_tick(
@@ -800,7 +828,9 @@ pub fn npc_seek_wander_tick(
     true
 }
 
-/// Implement the recovered redraw current game screen operation.
+/// Redraw the whole play screen: the dungeon heading, every panel stage
+/// for the hero (+0x143), and a forced map redraw at the view corner
+/// (+0x114/+0x116).
 /// C: `effacts.c::redraw_current_game_screen`.
 // @c-function redraw_current_game_screen
 pub fn redraw_current_game_screen(
@@ -814,7 +844,7 @@ pub fn redraw_current_game_screen(
     EffectActionGameServices::redraw_map_viewport(services, game, true);
 }
 
-/// Select mode six and show text using the recovered rules.
+/// Trap-door near miss: play sound 6 and announce the escape.
 /// C: `effacts.c::select_mode_six_and_show_text`.
 // @c-function select_mode_six_and_show_text
 pub fn select_mode_six_and_show_text(services: &mut impl EffectActionGameServices) -> bool {
@@ -823,7 +853,8 @@ pub fn select_mode_six_and_show_text(services: &mut impl EffectActionGameService
     true
 }
 
-/// Apply current action pair using the recovered rules.
+/// Definition-handler wrapper: replace the unused target with the acting
+/// creature and forward the item to the summoning trap.
 /// C: `effacts.c::apply_current_action_pair`.
 // @c-function apply_current_action_pair
 pub fn apply_current_action_pair(
@@ -836,7 +867,12 @@ pub fn apply_current_action_pair(
     true
 }
 
-/// Implement the recovered teleport actor operation.
+/// Teleport a creature to an open square beside the acting creature:
+/// erase and repaint its old square (with a message when the mover is
+/// the hero), reattach it at the found position, and rescroll the view
+/// when the hero moved out of it. The guard takes signed int differences --
+/// the mover must sit at least two rows and two columns before the
+/// caster's square, exactly as compiled.
 /// C: `effacts.c::teleport_actor`.
 // @c-function teleport_actor
 pub fn teleport_actor(
@@ -910,7 +946,9 @@ fn change_focus_glyph(
     true
 }
 
-/// Implement the recovered change focus glyph b operation.
+/// Turn the acting creature's glyph to 'b' (a bat) -- 40% chance, never
+/// when it already is one -- announcing it when the hero can see the
+/// square; marks the square changed and charges one minimum action.
 /// C: `effacts.c::change_focus_glyph_b`.
 // @c-function change_focus_glyph_b
 pub fn change_focus_glyph_b(
@@ -921,7 +959,8 @@ pub fn change_focus_glyph_b(
     change_focus_glyph(state, game, services, b'b', " turns into a bat!")
 }
 
-/// Implement the recovered change focus glyph v operation.
+/// Turn the acting creature's glyph back to 'V' (the vampire regains
+/// his form) under the same odds, visibility message, and cost.
 /// C: `effacts.c::change_focus_glyph_v`.
 // @c-function change_focus_glyph_v
 pub fn change_focus_glyph_v(
@@ -932,7 +971,8 @@ pub fn change_focus_glyph_v(
     change_focus_glyph(state, game, services, b'V', " regains his form!")
 }
 
-/// Implement the recovered change focus glyph a operation.
+/// Turn the acting creature's glyph to 'a' (the message says wolf)
+/// under the same odds, visibility message, and cost.
 /// C: `effacts.c::change_focus_glyph_a`.
 // @c-function change_focus_glyph_a
 pub fn change_focus_glyph_a(
@@ -953,7 +993,13 @@ fn lose_stat_pair(game: &mut GameState, actor: Id<Actor>, stat: usize) {
     stats.base_stats[stat] = stats.base_stats[stat].wrapping_sub(1);
 }
 
-/// Implement the recovered drain experience level operation.
+/// The acting monster drains experience from its victim (transferring
+/// the loss to itself), then walks the victim down through every level
+/// its remaining experience no longer covers -- each lost level costing
+/// the hero mana (rolled on wisdom for the caster classes, otherwise on
+/// intelligence), a slice of maximum health rolled on constitution, and
+/// class-dependent 30% chances of losing a stat pair. Per-class
+/// thresholds double each level, clamped to +0x40000 a step.
 /// C: `effacts.c::drain_experience_level`.
 // @c-function drain_experience_level
 pub fn drain_experience_level(
@@ -1104,7 +1150,7 @@ pub fn summon_monster_by_name(
     let mut selected = None;
     'species: for (kind, species) in game.bestiary.species.iter().enumerate() {
         for (variant, template) in species.variants.iter().enumerate() {
-            if !text_different(&template.name, &requested_name) {
+            if !text_different(template.name, &requested_name) {
                 selected = Some((kind, variant));
                 break 'species;
             }
@@ -1134,7 +1180,10 @@ pub fn summon_monster_by_name(
     true
 }
 
-/// Implement the recovered drain aura bearer operation.
+/// Drain a creature bearing the selected holy or unholy aura effect. It loses
+/// a sixth of
+/// its hit points plus one and is banished below zero; the scream is
+/// reported only when the hero is the acting creature.
 /// C: `effacts.c::drain_aura_bearer`.
 // @c-function drain_aura_bearer
 pub fn drain_aura_bearer(
@@ -1180,7 +1229,12 @@ pub fn drain_aura_bearer(
     false
 }
 
-/// Implement the recovered spawn timed context effect operation.
+/// Delayed arrival: make a class-7 creature at level 20+d10; announce
+/// it when the hero has a path to the acting creature's square; find an
+/// open square near there, set the newcomer hunting, schedule its first
+/// act one move ahead of the clock (charging the summoner a move too,
+/// unless the summoner is the hero), place it, and link it into the
+/// creatures-alive chain.
 /// C: `effacts.c::spawn_timed_context_effect`.
 // @c-function spawn_timed_context_effect
 pub fn spawn_timed_context_effect(
@@ -1232,7 +1286,11 @@ pub fn spawn_timed_context_effect(
     true
 }
 
-/// Apply conditional damage using the recovered rules.
+/// Conditional fire damage: the three master effects select high
+/// temperaments, low temperaments, or the one vulnerable creature kind.
+/// The vulnerable kind drops its quarry and stops noticing below one third
+/// health. Whoever qualifies loses d(magnitude) plus the base damage and
+/// dies below zero.
 /// C: `effacts.c::apply_conditional_damage`.
 // @c-function apply_conditional_damage
 pub fn apply_conditional_damage(
@@ -1293,7 +1351,9 @@ pub fn apply_conditional_damage(
     false
 }
 
-/// Clear blindness status using the recovered rules.
+/// Clear the cannot-see bit (0x80 in the modes byte at +0x30): report
+/// the recovery -- or that the creature was never blind -- with wording
+/// picked by whether it is the hero.
 /// C: `effacts.c::clear_blindness_status`.
 // @c-function clear_blindness_status
 pub fn clear_blindness_status(
@@ -1326,7 +1386,12 @@ pub fn clear_blindness_status(
     false
 }
 
-/// Implement the recovered mix carried potions operation.
+/// Mix the two potions the hero holds in his first two slots, charging
+/// triple time. When either potion's tag-0x41c potency reaches the
+/// mixer's level plus a third of it, they explode for d6 damage;
+/// otherwise both are put down and destroyed and a fresh potion
+/// (category 1, variant 0x0e) one level above the mixer lands in the
+/// first slot.
 /// C: `effacts.c::mix_carried_potions`.
 // @c-function mix_carried_potions
 pub fn mix_carried_potions(
@@ -1434,7 +1499,13 @@ pub fn mix_carried_potions(
     true
 }
 
-/// Implement the recovered activate special object operation.
+/// Fire the special object lying on the actor's square (one of two
+/// specific item kind entries, matched by address). Level five and up
+/// rolls d10: poison, cure, an attachment, or a master-table effect
+/// (kinds with the top bit set, catalog 7) burst on the square; any
+/// other roll makes the object vanish. The scratch record carries the
+/// object's level as its magnitude -- creator arguments run kind,
+/// strength, magnitude, tag, handler.
 /// C: `effacts.c::activate_special_object`.
 // @c-function activate_special_object
 pub fn activate_special_object(
@@ -1506,7 +1577,11 @@ pub fn activate_special_object(
     false
 }
 
-/// Implement the recovered teleport group action operation.
+/// The group-teleport action: when the hero carries its enabling effect,
+/// he picks a destination (rejected squares fall back to row/column zero),
+/// his related records are collected, his old square is erased and
+/// repainted, and the collected records are merged back in at the
+/// target; the view rescrolls if he left it.
 /// C: `effacts.c::teleport_group_action`.
 // @c-function teleport_group_action
 pub fn teleport_group_action(
@@ -1599,7 +1674,12 @@ fn targeted_actor(
         .map(|position| (position, game.map.cell(position).actor))
 }
 
-/// Implement the recovered yell at tamed monster operation.
+/// The Ctrl-Y yell command: shout at a monster tamed to you to exchange
+/// goods, relay a cast/get/wear/takeoff order, retarget it (rewriting
+/// its standing order), or set its standoff distance; yelling
+/// at yourself retargets every tamed monster at once. Blocked by
+/// confusion and by silence fields
+/// on either square.
 /// C: `effacts.c::yell_at_tamed_monster`.
 // @c-function yell_at_tamed_monster
 pub fn yell_at_tamed_monster(

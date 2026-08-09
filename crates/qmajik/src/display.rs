@@ -106,34 +106,34 @@ pub const fn packed_glyph_kind(character: u8) -> usize {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 /// Coordinate used by pixel operations.
 pub struct PixelPoint {
-    /// Semantic x value.
+    /// Horizontal pixel coordinate measured from the framebuffer's left edge.
     pub x: i16,
-    /// Semantic y value.
+    /// Vertical pixel coordinate measured from the framebuffer's top edge.
     pub y: i16,
 }
 
 impl PixelPoint {
-    /// Construct a value with the supplied semantic fields.
+    /// Construct an absolute framebuffer coordinate.
     pub const fn new(x: i16, y: i16) -> Self {
         Self { x, y }
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-/// Semantic data carried by pixel rect.
+/// Half-open pixel rectangle used for capture, clearing, and drawing.
 pub struct PixelRect {
-    /// Semantic left value.
+    /// Inclusive left edge.
     pub left: i16,
-    /// Semantic top value.
+    /// Inclusive top edge.
     pub top: i16,
-    /// Semantic right value.
+    /// Exclusive right edge.
     pub right: i16,
-    /// Semantic bottom value.
+    /// Exclusive bottom edge.
     pub bottom: i16,
 }
 
 impl PixelRect {
-    /// Construct a value with the supplied semantic fields.
+    /// Construct a rectangle from its four framebuffer edges.
     pub const fn new(left: i16, top: i16, right: i16, bottom: i16) -> Self {
         Self {
             left,
@@ -143,90 +143,90 @@ impl PixelRect {
         }
     }
 
-    /// Perform the width operation.
+    /// Return the horizontal extent without normalizing reversed edges.
     pub const fn width(self) -> i16 {
         self.right - self.left
     }
 
-    /// Perform the height operation.
+    /// Return the vertical extent without normalizing reversed edges.
     pub const fn height(self) -> i16 {
         self.bottom - self.top
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-/// Closed set of semantic video class choices.
+/// Memory/layout family selected by the original BGI setup logic.
 pub enum VideoClass {
-    /// Use the cga monochrome case.
+    /// One-bit CGA-compatible rendering and compact text layout.
     CgaMonochrome,
     #[default]
-    /// Use the planar case.
+    /// Shared EGA/VGA planar resource and viewport layout.
     Planar,
-    /// Use the cga colour case.
+    /// Four-colour CGA rendering with its wider message panel.
     CgaColour,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-/// Closed set of semantic graphics adapter choices.
+/// Physical adapter classes detected by the DOS build and emulated by SDL.
 pub enum GraphicsAdapter {
-    /// Use the cga case.
+    /// IBM Color Graphics Adapter.
     Cga,
-    /// Use the hercules case.
+    /// Hercules monochrome graphics.
     Hercules,
-    /// Use the ega standard case.
+    /// Standard-resolution Enhanced Graphics Adapter.
     EgaStandard,
-    /// Use the ega high resolution case.
+    /// High-resolution EGA mode with 640-pixel horizontal output.
     EgaHighResolution,
     #[default]
-    /// Use the vga standard case.
+    /// VGA 640x480 mode used by the modern native executable.
     VgaStandard,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-/// Closed set of semantic graphics mode choices.
+/// Concrete framebuffer geometry/layout requested from the host backend.
 pub enum GraphicsMode {
-    /// Use the cga colour case.
+    /// 640x200 host surface carrying the colour-CGA logical image.
     CgaColour,
-    /// Use the cga monochrome case.
+    /// 640x200 host surface carrying the monochrome-CGA logical image.
     CgaMonochrome,
-    /// Use the cga alternate text case.
+    /// Temporary CGA-compatible layout used by menus and status sheets.
     CgaAlternateText,
-    /// Use the ega standard case.
+    /// Standard EGA gameplay layout.
     EgaStandard,
-    /// Use the ega high resolution case.
+    /// High-resolution EGA gameplay layout.
     EgaHighResolution,
     #[default]
-    /// Use the vga standard case.
+    /// Native 640x480 VGA gameplay layout.
     VgaStandard,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Closed set of semantic picture style choices.
+/// Decoder/palette treatment required by one original splash resource.
 pub enum PictureStyle {
-    /// Use the standard case.
+    /// Copy the saved BGI image without title-specific palette repair.
     Standard,
-    /// Use the cga dragon case.
+    /// Decode the compact CGA title-dragon layout.
     CgaDragon,
-    /// Use the cga logo case.
+    /// Decode the compact CGA logo layout.
     CgaLogo,
-    /// Use the planar dragon case.
+    /// Restore the EGA dragon planes and VGA title colours.
     PlanarDragon,
-    /// Use the full palette case.
+    /// Preserve all palette planes used by full-screen artwork.
     FullPalette,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Closed set of semantic splash picture choices.
+/// Named illustration requested by the recovered title/death UI.
 pub enum SplashPicture {
-    /// Use the title case.
+    /// Two-piece dragon and Majik logo.
     Title,
-    /// Use the illustration four case.
+    /// Optional fourth story illustration.
     IllustrationFour,
-    /// Use the death case.
+    /// Optional death-screen artwork.
     Death,
-    /// Use the background case.
+    /// Optional menu/background artwork.
     Background,
-    /// Use the illustration zero case.
+    /// Optional first story illustration.
     IllustrationZero,
 }
 
@@ -251,43 +251,43 @@ const PLANAR_ILLUSTRATION_ZERO: PixelPoint = PixelPoint::new(215, 20);
 const CGA_ILLUSTRATION_ZERO: PixelPoint = PixelPoint::new(220, 4);
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-/// Semantic data carried by packed bitmap.
+/// One monochrome plane decoded from a `*PIC` glyph record.
 pub struct PackedBitmap {
-    /// Semantic width value.
+    /// Glyph width in source pixels.
     pub width: u16,
-    /// Semantic height value.
+    /// Glyph height in source pixels.
     pub height: u16,
-    /// Semantic bits value.
+    /// Row-major, most-significant-bit-first packed pixels.
     pub bits: Vec<u8>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-/// Semantic data carried by picture blit.
+/// Complete request to decode and draw one original picture resource.
 pub struct PictureBlit<'a> {
-    /// Semantic bytes value.
+    /// Immutable bytes read from the embedded or overridden DOS resource.
     pub bytes: &'a [u8],
-    /// Current dungeon-map position.
+    /// Destination pixel coordinate.
     pub position: PixelPoint,
-    /// Semantic style value.
+    /// Format/palette interpretation for these bytes.
     pub style: PictureStyle,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-/// Closed set of semantic display error choices.
+/// Structural failures detected while decoding original graphics resources.
 pub enum DisplayError {
-    /// Use the unsupported adapter case.
+    /// No recovered layout exists for the selected adapter.
     UnsupportedAdapter,
-    /// Use the missing resource case.
+    /// Required DOS resource was neither overridden nor embedded.
     MissingResource(String),
-    /// Use the truncated resource case.
+    /// Resource ended before a complete tile or glyph could be read.
     TruncatedResource(String),
-    /// Use the invalid glyph dimensions case.
+    /// Packed glyph declares a zero width or height.
     InvalidGlyphDimensions {
-        /// Semantic resource value.
+        /// Filename containing the malformed record.
         resource: String,
-        /// Semantic kind discriminator used by the recovered rules.
+        /// Packed-glyph record index.
         kind: usize,
-        /// Semantic plane value.
+        /// Colour-plane index inside that record.
         plane: usize,
     },
 }
@@ -319,11 +319,11 @@ impl std::error::Error for DisplayError {}
 /// and complete resource buffers; gameplay never sees an address or byte
 /// offset into DOS memory.
 pub trait DisplayBackend: MessageSink + KeyInput {
-    /// Perform the calibration ticks operation.
+    /// Return the host timing calibration used by recovered delay loops.
     fn calibration_ticks(&mut self, spins_per_pass: u32, passes: u8) -> u16;
-    /// Perform the audio available operation.
+    /// Report whether the host can synthesize PC-speaker cues.
     fn audio_available(&self) -> bool;
-    /// Perform the graphics adapter operation.
+    /// Return the adapter mode selected for recovered palette decisions.
     fn graphics_adapter(&self) -> GraphicsAdapter;
     /// Set graphics mode.
     fn set_graphics_mode(&mut self, mode: GraphicsMode);
@@ -331,45 +331,45 @@ pub trait DisplayBackend: MessageSink + KeyInput {
     fn clear_screen(&mut self);
     /// Clear message area.
     fn clear_message_area(&mut self);
-    /// Perform the configure text operation.
+    /// Select BGI-compatible text direction, scale, and justification.
     fn configure_text(&mut self, horizontal_scale: (i16, i16), vertical_scale: (i16, i16));
-    /// Perform the text size operation.
+    /// Measure the pixel bounds of text under the current BGI settings.
     fn text_size(&self, text: &str) -> (i16, i16);
-    /// Perform the image byte size operation.
+    /// Return the storage required for a captured indexed bitmap region.
     fn image_byte_size(&self, bounds: PixelRect) -> usize;
-    /// Perform the capture image operation.
+    /// Copy a rectangular framebuffer region into a packed bitmap.
     fn capture_image(&mut self, bounds: PixelRect) -> Vec<u8>;
     /// Read resource.
     fn read_resource(&mut self, name: &str) -> Option<Vec<u8>>;
-    /// Perform the blit bgi image operation.
+    /// Draw a captured BGI bitmap using the requested raster operation.
     fn blit_bgi_image(&mut self, position: PixelPoint, bytes: &[u8]);
-    /// Perform the blit picture operation.
+    /// Draw an embedded packed picture with recovered clipping rules.
     fn blit_picture(&mut self, picture: PictureBlit<'_>);
     /// Draw text.
     fn draw_text(&mut self, colour: u8, text: &str);
     /// Draw text at.
     fn draw_text_at(&mut self, colour: u8, position: PixelPoint, text: &str);
-    /// Perform the pen position operation.
+    /// Return the current BGI graphics/text cursor.
     fn pen_position(&self) -> PixelPoint;
     /// Move pen.
     fn move_pen(&mut self, position: PixelPoint);
-    /// Perform the put pixel operation.
+    /// Write one palette index into the indexed framebuffer.
     fn put_pixel(&mut self, position: PixelPoint, colour: u8);
-    /// Perform the current viewport operation.
+    /// Return the active clipping viewport in framebuffer coordinates.
     fn current_viewport(&self) -> PixelRect;
     /// Draw rectangle.
     fn draw_rectangle(&mut self, bounds: PixelRect, colour: u8);
-    /// Perform the key ready operation.
+    /// Report whether a key is waiting without blocking.
     fn key_ready(&mut self) -> bool;
-    /// Perform the echo key operation.
+    /// Echo a typed key at the current text cursor.
     fn echo_key(&mut self, key: u8);
     /// Choose a random u16.
     fn random_u16(&mut self) -> u16;
     /// Set tone.
     fn set_tone(&mut self, frequency_hz: u16);
-    /// Perform the silence operation.
+    /// End the current PC-speaker tone and flush its audio timeline.
     fn silence(&mut self);
-    /// Perform the delay ms operation.
+    /// Wait for a duration while continuing to service native events.
     fn delay_ms(&mut self, duration_ms: u16);
 }
 
@@ -380,76 +380,76 @@ pub trait DisplayBackend: MessageSink + KeyInput {
 pub trait OptionsBackend: MessageSink + KeyInput {
     /// Clear options message area.
     fn clear_options_message_area(&mut self);
-    /// Perform the echo options key operation.
+    /// Echo a key in the graphics/options calibration prompt.
     fn echo_options_key(&mut self, key: u8);
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 /// Persistent state for display operations.
 pub struct DisplayState {
-    /// Semantic message line limit value.
+    /// Maximum glyph columns accepted by one scrolling message line.
     pub message_line_limit: u16,
-    /// Semantic panel gap value.
+    /// Blank-column separation between the viewport and status panel.
     pub panel_gap: u16,
-    /// Semantic flash rate value.
+    /// User-configurable delay used by transient glyph flashes.
     pub flash_rate: u16,
-    /// Semantic dwell rate value.
+    /// User-configurable delay between animated projectile cells.
     pub dwell_rate: u16,
-    /// Semantic scroll early value.
+    /// Whether viewport tracking begins before the hero reaches the edge.
     pub scroll_early: bool,
-    /// Semantic sound enabled value.
+    /// Master switch for translated PC-speaker effects.
     pub sound_enabled: bool,
-    /// Semantic pictures enabled value.
+    /// Master switch for title and story illustrations.
     pub pictures_enabled: bool,
-    /// Semantic machine pace value.
+    /// Recovered calibration class used to scale busy-loop-era delays.
     pub machine_pace: u16,
-    /// Semantic glyph plane colours value.
+    /// Palette index assigned to each of the three packed glyph planes.
     pub glyph_plane_colours: [u8; GLYPH_PLANE_COUNT],
-    /// Semantic viewport scale value.
+    /// Insets used when converting map-cell positions to framebuffer pixels.
     pub viewport_scale: PixelRect,
-    /// Semantic video class value.
+    /// Resource/layout family chosen during graphics initialization.
     pub video_class: VideoClass,
-    /// Semantic step across value.
+    /// Horizontal pixel pitch of one dungeon cell.
     pub step_across: i16,
-    /// Semantic step down value.
+    /// Vertical pixel pitch of one dungeon cell.
     pub step_down: i16,
-    /// Semantic region squares value.
+    /// Number of cells captured by the reusable message/view backing region.
     pub region_squares: u16,
-    /// Semantic message x value.
+    /// Left pixel coordinate of the scrolling message panel.
     pub message_x: i16,
-    /// Semantic character pixel width value.
+    /// Rendered DOS-font width including inter-character spacing.
     pub character_pixel_width: i16,
-    /// Semantic character height value.
+    /// Rendered DOS-font line pitch for the active mode.
     pub character_height: i16,
-    /// Semantic effect glyph colour value.
+    /// Palette index used for temporary spell/effect glyphs.
     pub effect_glyph_colour: u8,
-    /// Semantic deep border colour value.
+    /// Outermost dark viewport-border palette index.
     pub deep_border_colour: u8,
-    /// Semantic text colour value.
+    /// Default UI and message-text palette index.
     pub text_colour: u8,
-    /// Semantic inner border colour value.
+    /// Inner dark viewport-border palette index.
     pub inner_border_colour: u8,
-    /// Semantic accent border colour value.
+    /// Highlight palette index for the layered viewport frame.
     pub accent_border_colour: u8,
-    /// Semantic run limit value.
+    /// Maximum text run preserved in the BGI-compatible backing image.
     pub run_limit: u16,
-    /// Name of tile set.
+    /// Lowercase DOS resource prefix (`vga`, `ega`, or `cga`).
     pub tile_set_name: String,
-    /// Semantic packed glyphs value.
+    /// Decoded `*PIC` records indexed by glyph kind and colour plane.
     pub packed_glyphs: Vec<[PackedBitmap; GLYPH_PLANE_COUNT]>,
-    /// Semantic tile images value.
+    /// Six fixed terrain-cell images decoded from the `*TERR` resource.
     pub tile_images: Vec<Vec<u8>>,
-    /// Semantic view wipe image value.
+    /// Blank gameplay cell captured for restoring transient animation.
     pub view_wipe_image: Vec<u8>,
-    /// Semantic view run image value.
+    /// Blank text-run fragment captured for message-area erasure.
     pub view_run_image: Vec<u8>,
-    /// Semantic view region buffer value.
+    /// Gameplay-mode BGI buffer sized for a complete scrollable region.
     pub view_region_buffer: Vec<u8>,
-    /// Semantic alternate wipe image value.
+    /// Equivalent blank cell for the alternate text/menu layout.
     pub alternate_wipe_image: Vec<u8>,
-    /// Semantic alternate run image value.
+    /// Equivalent blank text run for the alternate layout.
     pub alternate_run_image: Vec<u8>,
-    /// Semantic alternate region buffer value.
+    /// Alternate-layout backing store swapped in during menus/status screens.
     pub alternate_region_buffer: Vec<u8>,
 }
 
@@ -588,7 +588,11 @@ fn configure_planar(state: &mut DisplayState, backend: &mut impl DisplayBackend)
     state.region_squares = PLANAR_REGION_SQUARES;
 }
 
-/// Initialize graphics resources using the recovered rules.
+/// One-time display setup: time five fixed spin loops against clock()
+/// to class the machine's speed, start the BGI driver, pick geometry
+/// and colours for the detected adapter (CGA mono/colour or EGA/VGA),
+/// load the packed pictures and the six map tiles from `"<set>terr"`,
+/// and allocate the wipe-tile, wipe-image, and region buffers.
 /// C: `display.c::initialize_graphics_resources`.
 // @c-function initialize_graphics_resources
 pub fn initialize_graphics_resources(
@@ -657,7 +661,10 @@ pub fn initialize_graphics_resources(
     Ok(())
 }
 
-/// Initialize graph backing buffers using the recovered rules.
+/// CGA-colour companion to initialize_graphics_resources: switch to
+/// graph mode 4 (the 640x200 layout), measure the character cell from
+/// the sample letters, allocate the wipe-tile, 9x9 cell, and region
+/// images for that layout, then return to mode 0 with the 9x9 cell.
 /// C: `display.c::initialize_graph_backing_buffers`.
 // @c-function initialize_graph_backing_buffers
 pub fn initialize_graph_backing_buffers(
@@ -706,7 +713,11 @@ fn read_u16(resource_name: &str, bytes: &[u8], cursor: &mut usize) -> Result<u16
     Ok(u16::from_le_bytes([word[0], word[1]]))
 }
 
-/// Load packed pictures using the recovered rules.
+/// Load the `"<tile set>pic"` file into the glyph layer table: for each
+/// of seventy glyph kinds (SHAPE_KINDS 0x46) read up to three planes,
+/// each a size word, width, height, and packed bits.  Running out of
+/// size words ends the load; on video class 0 (CGA mono) only the
+/// first plane of each kind is read.
 /// C: `display.c::load_packed_pictures`.
 // @c-function load_packed_pictures
 pub fn load_packed_pictures(
@@ -767,7 +778,7 @@ fn rubble_tile_index(chosen_rubble_glyph: u8) -> usize {
         .unwrap_or(DEFAULT_RUBBLE_TILE_INDEX)
 }
 
-/// Draw packed glyph using the recovered rules.
+/// Composite the three packed bitmap planes for one DOS glyph code.
 /// C: `display.c::draw_packed_glyph`.
 // @c-function draw_packed_glyph
 pub fn draw_packed_glyph(
@@ -851,7 +862,11 @@ fn draw_game_text_at_position(
     );
 }
 
-/// Draw game text using the recovered rules.
+/// Draw a string at the current pen position.  A colour equal to the
+/// text colour means ordinary BGI text; any other colour marks a map
+/// symbol: the rubble characters (0xfa, 0xf2..0xf5) become the tile
+/// the chosen-rubble word selects, 0xdb the wall tile, and anything
+/// else a packed glyph.
 /// C: `display.c::draw_game_text`.
 // @c-function draw_game_text
 pub fn draw_game_text(
@@ -869,7 +884,7 @@ pub fn draw_game_text(
     }
 }
 
-/// Draw game text at using the recovered rules.
+/// The same dispatch as draw_game_text, at an explicit position.
 /// C: `display.c::draw_game_text_at`.
 // @c-function draw_game_text_at
 pub fn draw_game_text_at(
@@ -883,7 +898,9 @@ pub fn draw_game_text_at(
     draw_game_text_at_position(state, game, backend, colour, position, text);
 }
 
-/// Draw layered viewport border using the recovered rules.
+/// Frame the current viewport: rectangles in the outer and inner
+/// colours on every adapter; on EGA/VGA (video class 1) four more
+/// rings in the accent and deep colours.
 /// C: `display.c::draw_layered_viewport_border`.
 // @c-function draw_layered_viewport_border
 pub fn draw_layered_viewport_border(state: &DisplayState, backend: &mut impl DisplayBackend) {
@@ -919,7 +936,10 @@ fn swap_graphics_buffers(state: &mut DisplayState) {
     );
 }
 
-/// Initialize graphics text layout using the recovered rules.
+/// When the video class is CGA colour, switch the text layout to graph
+/// mode 0 (320x200 colour): 35-character lines, fixed 9x9 cell,
+/// measured text metrics, and swap the game's run/region/wipe images
+/// for the mode-local set kept in gfxinit.c.
 /// C: `display.c::initialize_graphics_text_layout`.
 // @c-function initialize_graphics_text_layout
 pub fn initialize_graphics_text_layout(
@@ -943,7 +963,10 @@ pub fn initialize_graphics_text_layout(
     state.run_limit = CGA_COLOUR_RUN_LIMIT;
 }
 
-/// Initialize alternate text layout using the recovered rules.
+/// The reverse switch: back to graph mode 4 (640x200), 60-character
+/// lines, cell measured from the sample letters, the image sets
+/// swapped back, and the layered border redrawn
+/// (draw_layered_viewport_border is draw_layered_viewport_border).
 /// C: `display.c::initialize_alternate_text_layout`.
 // @c-function initialize_alternate_text_layout
 pub fn initialize_alternate_text_layout(
@@ -977,7 +1000,10 @@ fn reaction_extension(state: &DisplayState, backend: &impl DisplayBackend) -> &'
     }
 }
 
-/// Load reaction resource using the recovered rules.
+/// Load the full-screen picture `"<name>.<ext>"` for the current video
+/// class ("hrc" or "ega" on class 1 by driver, "cga" on class 2,
+/// "cgb" on class 0) and put it on screen.  The style and mode select
+/// the historical resource-loader entry but are not used after selection.
 /// C: `display.c::load_reaction_resource`.
 // @c-function load_reaction_resource
 pub fn load_reaction_resource(
@@ -1029,7 +1055,10 @@ fn choose_rate(
     }
 }
 
-/// Open options menu using the recovered rules.
+/// The uppercase-O options command: walk the message-screen, flash-
+/// rate, dwell-rate, spellcast, sound, and pictures settings, each
+/// behind a y/n prompt; escape leaves early.  Up/down arrows step the two
+/// rates by a thousand.
 /// C: `display.c::open_options_menu`.
 // @c-function open_options_menu
 pub fn open_options_menu(
@@ -1107,7 +1136,12 @@ fn draw_splash_resource(
     load_reaction_resource(state, backend, name, position, style);
 }
 
-/// Show splash art using the recovered rules.
+/// Draw one of the five full-screen pictures when pictures are on:
+/// 0 the title (the two dragon halves, sound effect 7, and the logo),
+/// 1 illustration "ill4", 2 the death picture "deth", 3 the background
+/// "mbackc", 4 illustration "ill0".  Each case picks the resource
+/// variant and placement for the current video class; the Hercules
+/// driver gets its own title placement.
 /// C: `display.c::show_splash_art`.
 // @c-function show_splash_art
 pub fn show_splash_art(
@@ -1291,7 +1325,10 @@ pub fn show_splash_art(
     }
 }
 
-/// Run modal wait using the recovered rules.
+/// The title wait: clear the screen, play sound effect 13, redraw
+/// splash picture 0 (the title art; show_splash_art is show_splash_art
+/// in the umbrella TU), then replay effect 18 until a key arrives and
+/// consume that key.
 /// C: `display.c::run_modal_wait`.
 // @c-function run_modal_wait
 pub fn run_modal_wait(state: &DisplayState, backend: &mut impl DisplayBackend) {
@@ -1304,7 +1341,9 @@ pub fn run_modal_wait(state: &DisplayState, backend: &mut impl DisplayBackend) {
     backend.read_key_code();
 }
 
-/// Show title information using the recovered rules.
+/// The mode/copyright screen: border art, the supported-modes lines,
+/// the NEUROSPORT copyright block, then wait for a key while replaying
+/// sound effect 18.
 /// C: `display.c::show_title_information`.
 // @c-function show_title_information
 pub fn show_title_information(
@@ -1338,12 +1377,17 @@ pub fn show_title_information(
 }
 
 #[derive(Clone, Copy)]
+/// Parameters for one pseudo-random PC-speaker noise segment.
 struct NoiseBurst {
+    /// Center frequency of the randomized band, in hertz.
     base_hz: u16,
+    /// Width of the randomized frequency band, in hertz.
     width_hz: u16,
+    /// Recovered busy-loop duration divided by the calibrated machine pace.
     duration: u32,
 }
 
+// Named building blocks used by the recovered composite sound-effect recipes.
 const DESCENT_HIGH: NoiseBurst = NoiseBurst {
     base_hz: 500,
     width_hz: 200,
@@ -1534,7 +1578,9 @@ fn play_random_crackle(state: &DisplayState, backend: &mut impl DisplayBackend, 
     play_random_noise(state, backend, base, LONG_CRACKLE_WIDTH, duration);
 }
 
-/// Play random noise using the recovered rules.
+/// Random speaker noise: duration/divisor samples drawn uniformly from
+/// [base - width/2, base - width/2 + width), then silence.  The divisor
+/// is the machine-speed class from the boot calibration.
 /// C: `display.c::play_random_noise`.
 // @c-function play_random_noise
 pub fn play_random_noise(
@@ -1554,7 +1600,7 @@ pub fn play_random_noise(
     backend.silence();
 }
 
-/// Play tone sweep using the recovered rules.
+/// Sweep the speaker from one frequency toward another in fixed steps.
 /// C: `display.c::play_tone_sweep`.
 // @c-function play_tone_sweep
 pub fn play_tone_sweep(
@@ -1573,7 +1619,7 @@ pub fn play_tone_sweep(
     backend.silence();
 }
 
-/// Play alternating tones using the recovered rules.
+/// Alternate two speaker tones a fixed number of times.
 /// C: `display.c::play_alternating_tones`.
 // @c-function play_alternating_tones
 pub fn play_alternating_tones(
@@ -1626,7 +1672,10 @@ fn play_pattern_tone_group(
     }
 }
 
-/// Play sound effect using the recovered rules.
+/// Play PC-speaker effect 0..20, each built from random-noise bursts
+/// (play_random_noise), tone sweeps, and alternating tones.  Effects
+/// 11, 12, and 14 divide their length by the machine-speed class;
+/// 18 and 20 poll the keyboard so a keypress cuts them short.
 /// C: `display.c::play_sound_effect`.
 // @c-function play_sound_effect
 pub fn play_sound_effect(

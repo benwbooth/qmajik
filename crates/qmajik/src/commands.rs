@@ -126,9 +126,9 @@ const SHIELD_DURABILITY_DIVISOR: GameInt = 4;
 #[derive(Clone, Debug, Default)]
 /// Persistent state for command operations.
 pub struct CommandState {
-    /// Semantic menu value.
+    /// Reusable selection-menu state shared by player commands.
     pub menu: MenuState,
-    /// Semantic pool value.
+    /// Allocator/free-list state for effects created by commands.
     pub pool: PoolState,
     /// Set by object-selection flows that explicitly request the pack rather
     /// than an available hand.
@@ -136,12 +136,12 @@ pub struct CommandState {
 }
 
 /// Operations supplied by other recovered units or the final host
-/// composition.  Each method performs real gameplay work; none is a native
-/// compatibility placeholder.
+/// composition. Each method performs real gameplay work; none is a no-op
+/// compatibility shim.
 pub trait CommandGameServices: MenuGameServices {
-    /// Perform the recycle event operation.
+    /// Detach a scheduled event and return its record to the pool.
     fn recycle_event(&mut self, game: &mut GameState, event: Id<EventRecord>);
-    /// Perform the report command invariant operation.
+    /// Abort after detecting an impossible command-state invariant.
     fn report_command_invariant(&mut self, code: &str) -> !;
     /// Create actor attachment.
     fn create_actor_attachment(
@@ -166,20 +166,20 @@ pub trait CommandGameServices: MenuGameServices {
     );
     /// Remove item record.
     fn remove_item_record(&mut self, game: &mut GameState, item: Id<Item>, announce: bool);
-    /// Perform the move actor along line operation.
+    /// Move an actor stepwise toward a target until blocked or complete.
     fn move_actor_along_line(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         movement: Id<EffectRecord>,
     );
-    /// Perform the blink visible actor operation.
+    /// Blink a visible actor glyph to mark a command target.
     fn blink_visible_actor(&mut self, game: &GameState, actor: Id<Actor>);
-    /// Return whether cga colour is true.
+    /// Report whether the selected adapter uses the CGA colour policy.
     fn is_cga_colour(&self) -> bool;
     /// Clear message area.
     fn clear_message_area(&mut self);
-    /// Perform the echo command key operation.
+    /// Echo a command key in the main command input field.
     fn echo_command_key(&mut self, key: u8);
 }
 
@@ -319,7 +319,10 @@ fn select_item_candidates(
     })
 }
 
-/// Implement the recovered list pack spellbooks operation.
+/// List every plain (variant 0) spellbook in the holder's pack: an item
+/// qualifies when its 11-byte kind entry carries the spellbook variant
+/// table. Grouped followers (flags bit 0) are skipped past. Returns the
+/// last spellbook listed, or null when the pack holds none.
 /// C: `commands.c::list_pack_spellbooks`.
 // @c-function list_pack_spellbooks
 pub fn list_pack_spellbooks(
@@ -350,7 +353,9 @@ pub fn list_pack_spellbooks(
     last
 }
 
-/// Implement the recovered list spellbook pages operation.
+/// List the pages bound behind a spellbook: walk the items grouped after
+/// it (flags bit 0 continues the group) and list each whose effect chain
+/// answers to key 0x464. Returns the last page listed, or null.
 /// C: `commands.c::list_spellbook_pages`.
 // @c-function list_spellbook_pages
 pub fn list_spellbook_pages(
@@ -377,7 +382,16 @@ pub fn list_spellbook_pages(
     last
 }
 
-/// Implement the recovered cast spell operation.
+/// The 'c' command: cast from a spellbook. The class template's traits
+/// word must allow casting; light, sight, calm (no kind-0x89 confusion)
+/// and freedom from mode bits 4/0x10/0x80 are all required. The caster
+/// picks a book from the pack (its flags 0x40/0x80 must suit the class
+/// tradition), then a page, then a spell record (kind 0x8000|n indexes
+/// the 33-byte spell table). A page above the caster's spell level (one
+/// per three hero levels) only causes a headache (master-variant 0x73).
+/// Casting pays the spell's move and mana costs -- a kind-0x98 muffling
+/// field on the square silences it -- and queues a kind-0x85 completion
+/// event holding the spell and the chosen level.
 /// C: `commands.c::cast_spell`.
 // @c-function cast_spell
 pub fn cast_spell(
@@ -603,7 +617,10 @@ pub fn cast_spell(
     true
 }
 
-/// Apply entity pending command using the recovered rules.
+/// Run a creature's queued command: announce the subject's variant name,
+/// swap the command's magnitude into the subject, call the subject's
+/// handler, restore the magnitude, and -- unless the creature is gone --
+/// advance its banked credit, set it hunting, and recycle the command.
 /// C: `commands.c::apply_entity_pending_command`.
 // @c-function apply_entity_pending_command
 pub fn apply_entity_pending_command(
@@ -628,7 +645,7 @@ pub fn apply_entity_pending_command(
         }
         services.play_sound_effect(SoundEffect::SweepDouble);
         if let Some(index) = action_index(game.effects.get(subject)) {
-            services.write_message_line(&game.type_catalog.actions[index].name.clone());
+            services.write_message_line(game.type_catalog.actions[index].name);
         }
         game.effects.get_mut(subject).magnitude = game.event_records.get(command).integer_argument;
         services.dispatch_pending_effect(game, entity, subject);
@@ -655,7 +672,11 @@ pub fn apply_entity_pending_command(
     true
 }
 
-/// Select actor direction using the recovered rules.
+/// Pick a numpad-style direction (1..9, 5 excluded) for an action: a
+/// monster aims at its quarry (the original passes the row delta for
+/// both arguments, so the column delta never weighs in) or wanders at
+/// random; the hero is prompted and answers with an arrow/corner key.
+/// Returns 0 when the hero presses escape.
 /// C: `commands.c::choose_actor_direction`.
 // @c-function choose_actor_direction
 pub fn choose_actor_direction(
@@ -701,7 +722,10 @@ pub fn choose_actor_direction(
     }
 }
 
-/// Implement the recovered operate adjacent object operation.
+/// The 'o' command: pick a direction, then walk the items on the chosen
+/// square offering to close whatever stands open (kind 0x53) or open
+/// whatever stands closed (kind 0x54); hidden items (kind 0x55) are
+/// passed over. With a single candidate no confirmation is asked.
 /// C: `commands.c::operate_adjacent_object`.
 // @c-function operate_adjacent_object
 pub fn operate_adjacent_object(
@@ -788,7 +812,9 @@ pub fn operate_adjacent_object(
     false
 }
 
-/// Search surroundings using the recovered rules.
+/// Roll agility plus intelligence, including their effect totals, against
+/// a percentage roll for each adjacent square. Success clears every
+/// concealed-item marker there and requests a redraw. Always costs a turn.
 /// C: `commands.c::search_surroundings`.
 // @c-function search_surroundings
 pub fn search_surroundings(
@@ -858,7 +884,12 @@ fn held_tool(game: &GameState, actor: Id<Actor>, variant: u8) -> Option<Id<Item>
         })
 }
 
-/// Open locked object using the recovered rules.
+/// Open an adjacent closed object. A concealed object only earns
+/// "operate what?". A lock wants the tool kind in either hand: variant
+/// zero is the key and variant four the picklock. Picklocks are restricted
+/// to the four thief-line actor variants. Agility plus tool level must beat
+/// a percentage roll. Success removes the lock and changes the closed
+/// marker to an open-container marker.
 /// C: `commands.c::open_locked_object`.
 // @c-function open_locked_object
 pub fn open_locked_object(
@@ -984,7 +1015,10 @@ pub fn open_locked_object(
     true
 }
 
-/// Close special object using the recovered rules.
+/// Replace an open-container marker with a closed marker. Door items also
+/// receive an operate handler, a cell blocker, and a concealment guard;
+/// their screen cell is then marked for redraw. The hero gets a message,
+/// and every attempt consumes the actor's normal pace cost.
 /// C: `commands.c::close_special_object`.
 // @c-function close_special_object
 pub fn close_special_object(
@@ -1070,7 +1104,11 @@ pub fn close_special_object(
     false
 }
 
-/// Implement the recovered eat item operation.
+/// The 'E' command: eat something edible (descriptor-category mask
+/// 0x4000) from the hands or pack. A stack decrements its quantity
+/// record (kind 10); a single item leaves the hand or pack and its
+/// whole chain is released. Either way the item's QMAJIK_TAG_ITEM_USE and 0x41c
+/// handlers run and one move is charged.
 /// C: `commands.c::eat_item`.
 // @c-function eat_item
 pub fn eat_item(
@@ -1175,7 +1213,13 @@ fn apply_bash_recoil(
     free_record_chain(&mut state.pool, &mut game.effects, Some(effect));
 }
 
-/// Implement the recovered bash direction operation.
+/// The 'B' command: bash the chosen direction. A creature there is
+/// attacked (d8 with an unbroken shield, else d4, with a 3-in-20 chance
+/// of a level-scaled recoil effect on either side). Otherwise a visible
+/// marker), uncontained object is chosen and battered: its quality
+/// drops by d8/d4, the basher may hurt himself, a lock may break, and a
+/// wrecked object explodes off the map. On-operate handlers
+/// run afterwards.
 /// C: `commands.c::bash_direction`.
 // @c-function bash_direction
 pub fn bash_direction(
@@ -1308,7 +1352,13 @@ pub fn bash_direction(
     true
 }
 
-/// Implement the recovered kick direction operation.
+/// The 'K' command: kick the chosen direction. A creature there takes
+/// d4 and may die; otherwise a visible, uncontained object is chosen,
+/// detached from its square and sent sliding along the kick direction
+/// (start_item_flight carries it toward the map edge). The kicker
+/// may lose his balance or hurt himself, the object loses d4 quality
+/// (gone when negative, with an explosion), a lock (kind 0x57) may
+/// break, and tag 0x3ed handlers run afterwards.
 /// C: `commands.c::kick_direction`.
 // @c-function kick_direction
 pub fn kick_direction(
@@ -1478,7 +1528,15 @@ fn examine_visible_items(game: &GameState, mut cursor: Option<Id<Item>>) -> Vec<
     visible
 }
 
-/// Implement the recovered examine map cell operation.
+/// The 'x' command: examine a picked square. Needs light, a clear line
+/// of sight and eyesight; a confused examiner just gazes at the pretty
+/// colors. A creature there (if not hidden, or the examiner sees the
+/// hidden) is described: tameness, conditions (stunned, paralyzed,
+/// confused, blind, levitated, or flying), what it hunts, what its hands
+/// hold, and whether its satiation has fallen below the hunger threshold.
+/// The square's visible items are then listed (a closed container's
+/// contents stay unlisted), and failing all else a cloud, pool,
+/// rubble-floor glyph, or wall glyph is reported.
 /// C: `commands.c::examine_map_cell`.
 // @c-function examine_map_cell
 pub fn examine_map_cell(
@@ -1689,7 +1747,12 @@ pub fn examine_map_cell(
     true
 }
 
-/// Implement the recovered disarm trap operation.
+/// The 'D' command: disarm a visible trap on an adjacent square (an
+/// item carrying a kind-0x56 record and no hidden 0x55 marker). Twice
+/// the dexterity total (tag 0x41e) must beat d100: success removes the
+/// trap's grouped records; failure springs its 0x45e handlers, then its
+/// 0x45f handlers if the actor still stands. Costs a double move unless
+/// the trap killed the actor.
 /// C: `commands.c::disarm_trap`.
 // @c-function disarm_trap
 pub fn disarm_trap(
@@ -1834,7 +1897,14 @@ pub fn disarm_trap(
     true
 }
 
-/// Implement the recovered jump actor operation.
+/// The 'j' command: jump. A confused actor jumps in a random noncentral
+/// direction. Power is a third of the strength total, docked one or two
+/// when a doubled dexterity check fails;
+/// carried weight then bands the distance (power*20 plus 20 down to
+/// minus 60, in fifths of a square) and may ground the jump entirely.
+/// A 3-in-20 roll first strains the jumper with a one-point strength
+/// drain. The flight itself is a movement record grouped with a packed
+/// row-and-column destination record, walked by move_actor_along_line.
 /// C: `commands.c::jump_actor`.
 // @c-function jump_actor
 pub fn jump_actor(
@@ -1964,7 +2034,14 @@ pub fn jump_actor(
     true
 }
 
-/// Implement the recovered pick up item operation.
+/// The 'p' command: pick something up off the actor's own square.
+/// Wants hands, ground contact, and a 4-in-20 fumble roll when the
+/// square cannot be seen. Hidden items (kind 0x55) and the contents of
+/// closed containers stay unlisted; bulk 50 or more will not lift. The
+/// item's 0x3fd handlers run, it leaves its square, and it lands in a
+/// free hand (a both-hands item -- category 0x800 -- wants both free)
+/// or otherwise in the pack. Arrival runs the 0x3f0 handlers, plus
+/// 0x3ec when it settled in a hand. Costs one move.
 /// C: `commands.c::pick_up_item`.
 // @c-function pick_up_item
 pub fn pick_up_item(
@@ -2094,7 +2171,14 @@ pub fn pick_up_item(
     true
 }
 
-/// Implement the recovered throw actor item operation.
+/// A monster's throw at its quarry, taken when the quarry is within
+/// ten rows and columns. The first throwable item (its kind entry
+/// carries the throwable variants pointer) is taken from the right
+/// hand, the left hand, then the pack; a held item's tag-0x3eb
+/// handlers may refuse to let go, wasting the turn. A stack clones one
+/// off and decrements its quantity record (kind 10). The throw is
+/// announced when the hero can see the thrower, and start_item_flight
+/// sends the item at the quarry's square. Costs half a move plus one.
 /// C: `commands.c::throw_actor_item`.
 // @c-function throw_actor_item
 pub fn throw_actor_item(
@@ -2210,7 +2294,15 @@ fn detach_actor_effect_record(
     free_record_chain(&mut state.pool, &mut game.effects, Some(effect));
 }
 
-/// Resolve item impact using the recovered rules.
+/// Land a flying item on the actor's square. The victim rounds on the
+/// thrower (and stops never-noticing); a visible hit is announced. The
+/// item settles on the map and, unless flag-word 0x80 protects it, may
+/// shatter (11-in-20 with a 0x41c handler present) instead of hurting.
+/// Damage is the descriptor's dice under flag 0x100, else size/7+1,
+/// then runs the shield, the 0x40a armour percentage and the material
+/// reaction before landing on hit points. A hit interrupts the hero's
+/// casting, wakes a sleeper, can kill, and a small (size under 20)
+/// item breaks 3-in-10.
 /// C: `commands.c::resolve_item_impact`.
 // @c-function resolve_item_impact
 pub fn resolve_item_impact(
@@ -2348,7 +2440,8 @@ pub fn resolve_item_impact(
     true
 }
 
-/// Apply mode four action using the recovered rules.
+/// Play sound 4, place the object on the map at the position's square,
+/// and run its kind-0x419 chained actions.
 /// C: `commands.c::apply_mode_four_action`.
 // @c-function apply_mode_four_action
 pub fn apply_mode_four_action(
@@ -2364,7 +2457,13 @@ pub fn apply_mode_four_action(
     false
 }
 
-/// Implement the recovered intercept damage with shield operation.
+/// Give a readied, unbroken shield (slot 3; no kind-0x8e marker) a
+/// chance to soften incoming damage: under twice the dexterity total
+/// (tag 0x41e) it blocks (all but 1) or deflects (a random share),
+/// wearing the shield's quality down by a quarter of what it stopped.
+/// A worn-out shield gains the 0x8e broken marker, keeping its level
+/// as the magnitude, and is left at quality 1. Returns the damage
+/// that still lands.
 /// C: `commands.c::intercept_damage_with_shield`.
 // @c-function intercept_damage_with_shield
 pub fn intercept_damage_with_shield(
@@ -2483,7 +2582,10 @@ fn truncate_name(mut name: String) -> String {
     name
 }
 
-/// Implement the recovered action n name monster operation.
+/// Name (or rename, or forget) the monster on a picked square. Names
+/// live in forty 40-byte slots (item_definition_data+16944); a kind-0x95 record on
+/// the monster carries its slot index. An already-named monster offers
+/// (c)hange or (d)elete first.
 /// C: `commands.c::action_n_name_monster`.
 // @c-function action_n_name_monster
 pub fn action_n_name_monster(
@@ -2554,7 +2656,9 @@ pub fn action_n_name_monster(
     true
 }
 
-/// Implement the recovered action n name item operation.
+/// Name (or rename, or forget) an item chosen from the floor pile
+/// underfoot or from the worn equipment; the same forty name slots
+/// and kind-0x95 record scheme as monster naming.
 /// C: `commands.c::action_n_name_item`.
 // @c-function action_n_name_item
 pub fn action_n_name_item(
@@ -2666,7 +2770,9 @@ pub fn action_n_name_item(
     true
 }
 
-/// Implement the recovered name target operation.
+/// The 'n' command: ask whether to name a (m)onster or an (i)tem, run
+/// the chosen helper (nameacts.c), and charge one banked move when the
+/// naming succeeded. Escape backs out for free.
 /// C: `commands.c::name_target`.
 // @c-function name_target
 pub fn name_target(
@@ -2704,24 +2810,33 @@ pub fn name_target(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ItemCatalog, ItemKind, ItemVariant, MapGrid};
+    use crate::model::{
+        test_catalog_slice, test_item_classes, ItemCatalog, ItemKind, ItemVariant, MapGrid,
+    };
 
-    fn catalog() -> ItemCatalog {
+    fn catalog_with_first_flags(first_flags: GameWord) -> ItemCatalog {
         ItemCatalog {
-            class_tables: vec![vec![
+            class_tables: test_item_classes(vec![vec![
                 ItemKind {
-                    variants: vec![ItemVariant::default()],
+                    variants: test_catalog_slice(vec![ItemVariant {
+                        flags: first_flags,
+                        ..ItemVariant::default()
+                    }]),
                     capabilities: ItemKindCapabilities::SPELLBOOK,
                     ..ItemKind::default()
                 },
                 ItemKind {
-                    variants: vec![ItemVariant::default()],
+                    variants: test_catalog_slice(vec![ItemVariant::default()]),
                     capabilities: ItemKindCapabilities::NONE,
                     ..ItemKind::default()
                 },
-            ]],
+            ]]),
             ..ItemCatalog::default()
         }
+    }
+
+    fn catalog() -> ItemCatalog {
+        catalog_with_first_flags(0)
     }
 
     #[test]
@@ -2807,10 +2922,9 @@ mod tests {
     #[test]
     fn closed_container_hides_piled_contents_from_examination() {
         let mut game = GameState {
-            item_catalog: catalog(),
+            item_catalog: catalog_with_first_flags(32_768),
             ..GameState::default()
         };
-        game.item_catalog.class_tables[0][0].variants[0].flags = 32_768;
         let closed = game.effects.insert(EffectRecord {
             kind: EFFECT_CLOSED_CONTAINER,
             ..EffectRecord::default()

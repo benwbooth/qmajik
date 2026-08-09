@@ -99,7 +99,7 @@ const STAT_INTELLIGENCE: usize = 3;
 #[derive(Clone, Debug, Default)]
 /// Persistent state for stat operations.
 pub struct StatState {
-    /// Semantic fight value.
+    /// Nested combat/item/command state used by status-effect handlers.
     pub fight: FightState,
 }
 
@@ -236,7 +236,10 @@ fn detach_item_record(
     detach_item_effect_run(pool(state), game, item, effect);
 }
 
-/// Implement the recovered effect resistance succeeds operation.
+/// Roll d100 against the actor's spell resistance: the sum of every
+/// effect tagged 0x412 (protection) or 0x40e, plus its 0x41b effect
+/// total scaled by the fourth base stat.  find_record_by_tag searches
+/// the tag word at +0x0e.  Returns nonzero when the actor resists.
 /// C: `statall.c::effect_resistance_succeeds`.
 // @c-function effect_resistance_succeeds
 pub fn effect_resistance_succeeds(
@@ -260,7 +263,7 @@ pub fn effect_resistance_succeeds(
     services.random_below(PERCENT_ROLL_FACES) < total.wrapping_add(resistance)
 }
 
-/// Create record using the recovered rules.
+/// Allocate and initialize one detached effect record.
 /// C: `statall.c::make_record`.
 // @c-function make_record
 pub fn make_record(
@@ -284,7 +287,8 @@ pub fn make_record(
     record
 }
 
-/// Create record effect using the recovered rules.
+/// Attach an item-use action effect carrying the
+/// source record's magnitude.
 /// C: `statall.c::create_record_effect`.
 // @c-function create_record_effect
 pub fn create_record_effect(
@@ -305,7 +309,9 @@ pub fn create_record_effect(
     false
 }
 
-/// Dispatch acting item success using the recovered rules.
+/// Definition-handler wrapper: dispatch the item action for the acting
+/// creature (DGROUP+0x135, 0x406A5); the target words pushed by the
+/// dispatch are unread, the item pointer words are forwarded.
 /// C: `statall.c::dispatch_acting_item_success`.
 // @c-function dispatch_acting_item_success
 pub fn dispatch_acting_item_success(
@@ -320,7 +326,9 @@ pub fn dispatch_acting_item_success(
     true
 }
 
-/// Implement the recovered record value plus operation.
+/// Effect-total callback (image 0x21C84): add the record's magnitude to
+/// the running total.  The candidate the total is being computed for
+/// arrives as a far-pointer word pair and is not read.
 /// C: `statall.c::record_value_plus`.
 // @c-function record_value_plus
 pub fn record_value_plus(
@@ -331,7 +339,8 @@ pub fn record_value_plus(
     running_total.wrapping_add(game.effects.get(record).magnitude)
 }
 
-/// Implement the recovered decay record operation.
+/// Decay a record's magnitude by a tenth each tick; unlink and recycle
+/// it from its square once the magnitude runs out.
 /// C: `statall.c::decay_record`.
 // @c-function decay_record
 pub fn decay_record(
@@ -349,7 +358,8 @@ pub fn decay_record(
     true
 }
 
-/// Prepend effect node using the recovered rules.
+/// Prepend the node onto the owner's chain at +0x08, fixing the old
+/// head's back link.
 /// C: `statall.c::prepend_effect_node`.
 // @c-function prepend_effect_node
 pub fn prepend_effect_node(game: &mut GameState, owner: Id<Actor>, effect: Id<EffectRecord>) {
@@ -362,7 +372,7 @@ pub fn prepend_effect_node(game: &mut GameState, owner: Id<Actor>, effect: Id<Ef
     game.actors.get_mut(owner).effects = Some(effect);
 }
 
-/// Insert node after using the recovered rules.
+/// Splice the record into the chain immediately after `position`.
 /// C: `statall.c::insert_node_after`.
 // @c-function insert_node_after
 pub fn insert_node_after(
@@ -389,7 +399,9 @@ pub fn blink_map_position(
     }
 }
 
-/// Apply healing or pain using the recovered rules.
+/// Healing harms creature kinds 3, 5, 6, and 9 (a d(amount/6+1)+6 roll of
+/// damage, dying below zero); everyone else regains max*amount/30 hit
+/// points, capped at maximum, and the hero's panel line is redrawn.
 /// C: `statall.c::apply_healing_or_pain`.
 // @c-function apply_healing_or_pain
 pub fn apply_healing_or_pain(
@@ -474,7 +486,11 @@ fn apply_scaled_effect(
     true
 }
 
-/// Apply scaled effect one using the recovered rules.
+/// Drop a factory-made light-bearing object (class 9, kind 2) on the
+/// square and run the light applier over it; when the acting record is
+/// not the hero the amount is applied tenfold (scaled up, then back
+/// down).  The original carries two byte-identical copies of this
+/// routine.
 /// C: `statall.c::apply_scaled_effect_one`.
 // @c-function apply_scaled_effect_one
 pub fn apply_scaled_effect_one(
@@ -487,7 +503,7 @@ pub fn apply_scaled_effect_one(
     apply_scaled_effect(state, game, services, source, position)
 }
 
-/// Apply scaled effect two using the recovered rules.
+/// Byte-identical twin of apply_scaled_effect_one.
 /// C: `statall.c::apply_scaled_effect_two`.
 // @c-function apply_scaled_effect_two
 pub fn apply_scaled_effect_two(
@@ -501,11 +517,21 @@ pub fn apply_scaled_effect_two(
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Parameters for the three-record chain used by temporary actor statuses.
+///
+/// The primary record carries the to-hit adjustment and scheduled expiry, the
+/// secondary record carries the paired touch effect, and the marker lets the
+/// expiry handler distinguish the visible status family.
 struct TimedThreeRecordStatus {
+    /// Effect kind shared by the primary and secondary records.
     kind: GameWord,
+    /// Magnitude tagged as the to-hit component.
     first_magnitude: GameInt,
+    /// Magnitude tagged as the secondary touch component.
     second_magnitude: GameInt,
+    /// Magnitude stored on the trailing status marker.
     marker_magnitude: GameInt,
+    /// Number of recovered timing units before the primary expires.
     delay: GameInt,
 }
 
@@ -554,7 +580,9 @@ fn attach_timed_three_record_status(
     insert_node_after(game, secondary, marker);
 }
 
-/// Apply blessing using the recovered rules.
+/// Attach the blessing's to-hit bonus, full-strength secondary bonus, and
+/// timed marker; schedule expiry, blink '+' over the creature, and report
+/// who was blessed.
 /// C: `statall.c::apply_blessing`.
 // @c-function apply_blessing
 pub fn apply_blessing(
@@ -594,7 +622,10 @@ pub fn apply_blessing(
     true
 }
 
-/// Apply random intoxication using the recovered rules.
+/// With 11-in-20 odds the actor stiffens (reported when visible); then
+/// three further 11-in-20 rolls each degrade one trait - pace up (slower),
+/// strength down (weaker), agility down (less agile) - and the hero's
+/// derived stats are recomputed.
 /// C: `statall.c::apply_random_intoxication`.
 // @c-function apply_random_intoxication
 pub fn apply_random_intoxication(
@@ -639,7 +670,10 @@ pub fn apply_random_intoxication(
     false
 }
 
-/// Restore actor resources using the recovered rules.
+/// Spend amount/10 + 1 points of restoration: first strip any stat-drain
+/// effect, then lower the pace byte toward the working pace (faster),
+/// raise base strength toward its working copy (stronger), and raise base
+/// agility toward its working copy (nimbler), telling the hero each step.
 /// C: `statall.c::restore_actor_resources`.
 // @c-function restore_actor_resources
 pub fn restore_actor_resources(
@@ -688,7 +722,11 @@ pub fn restore_actor_resources(
     false
 }
 
-/// Apply actor curse using the recovered rules.
+/// Curse the actor: attach a kind-0x80 effect chain to it - a to-hit
+/// penalty (tag 0x408, -(amount/5 + 1)), a second -amount piece on tag
+/// 0x40b, and a timed hero marker (kind 0x49) - schedule its expiry
+/// (amount*20 + 30 turns, event kind 0x8e), blink 'p' over its square,
+/// and report who was cursed.
 /// C: `statall.c::apply_actor_curse`.
 // @c-function apply_actor_curse
 pub fn apply_actor_curse(
@@ -728,7 +766,10 @@ pub fn apply_actor_curse(
     true
 }
 
-/// Update paralyzed actor using the recovered rules.
+/// One held turn: report the paralysis (or, for a visible monster, six
+/// times in twenty), let an actor carrying the recovery effect shake it off
+/// six times in ten, charge the held actor a move's worth of turn credit,
+/// and keep a paralyzed hero's view scrolled and refreshed.
 /// C: `statall.c::update_paralyzed_actor`.
 // @c-function update_paralyzed_actor
 pub fn update_paralyzed_actor(
@@ -778,7 +819,10 @@ pub fn update_paralyzed_actor(
     true
 }
 
-/// Handle resistance message using the recovered rules.
+/// Deliver an audible effect's message and decide whether it is shrugged
+/// off: a 0x41b effect total past 13 ignores it outright; creature kind 3
+/// shudders and continues; an actor past level 6 may pass the full resist
+/// roll.  Returns 1 when the effect was resisted.
 /// C: `statall.c::handle_resistance_message`.
 // @c-function handle_resistance_message
 pub fn handle_resistance_message(
@@ -822,7 +866,9 @@ pub fn handle_resistance_message(
     false
 }
 
-/// Report lingering status using the recovered rules.
+/// When the lingering effect belongs to the hero, say `"you are still <x>"`
+/// six times in ten, taking the status name from the 33-byte master
+/// variant table (+0x1b, the expiry text slot), then charge the rest.
 /// C: `statall.c::report_lingering_status`.
 // @c-function report_lingering_status
 pub fn report_lingering_status(
@@ -835,14 +881,16 @@ pub fn report_lingering_status(
     const MESSAGE_LIMIT: GameInt = 6;
     if game.hero == Some(actor) && services.random_below(MESSAGE_ROLL) < MESSAGE_LIMIT {
         let index = usize::from(game.effects.get(effect).kind & MASTER_VARIANT_INDEX_MASK);
-        let text = game.type_catalog.actions[index].condition_text.clone();
+        let text = game.type_catalog.actions[index].condition_text;
         services.write_message_line(&format!("you are still {text}"));
     }
     ActorGameServices::update_actor_rest(services, game, actor);
     true
 }
 
-/// Apply definition spell using the recovered rules.
+/// Spoken-command variants may be resisted. Any target caught casting is
+/// interrupted and charged a move; the ordinary effect then expires after
+/// its amount-scaled definition duration and reports the definition text.
 /// C: `statall.c::apply_definition_spell`.
 // @c-function apply_definition_spell
 pub fn apply_definition_spell(
@@ -913,7 +961,9 @@ pub fn apply_definition_spell(
     true
 }
 
-/// Update actor fleeing using the recovered rules.
+/// Run the actor one step along its flee direction; four times in ten it
+/// regains control (the action is removed and reported when visible),
+/// otherwise a fleeing hero keeps running and the view scrolls after it.
 /// C: `statall.c::update_actor_fleeing`.
 // @c-function update_actor_fleeing
 pub fn update_actor_fleeing(
@@ -946,7 +996,9 @@ pub fn update_actor_fleeing(
     true
 }
 
-/// Create directional fear action using the recovered rules.
+/// Start the actor fleeing: take the direction away from the scarer (or
+/// a random one—the no-movement direction is rerolled), attach a flee
+/// action carrying it, and report who runs when visible.
 /// C: `statall.c::create_directional_fear_action`.
 // @c-function create_directional_fear_action
 pub fn create_directional_fear_action(
@@ -1001,7 +1053,9 @@ pub fn create_directional_fear_action(
     true
 }
 
-/// Apply fleeing if vulnerable using the recovered rules.
+/// Scare the actor into fleeing when it is one of the vulnerable creature
+/// kinds (3, 5, 6, 9) and its level does not exceed the acting record's;
+/// the message is only written while the hero is the one acting.
 /// C: `statall.c::apply_fleeing_if_vulnerable`.
 // @c-function apply_fleeing_if_vulnerable
 pub fn apply_fleeing_if_vulnerable(
@@ -1037,7 +1091,9 @@ fn random_noncenter_direction(services: &mut impl StatGameServices) -> Direction
     }
 }
 
-/// Implement the recovered possibly escape charm operation.
+/// One-in-ten chance the charmed actor breaks free for a step: it walks
+/// one square in a random direction (5 is the no-move code and is
+/// rerolled) and pays for its move.  Returns 1 when the stumble fired.
 /// C: `statall.c::possibly_escape_charm`.
 // @c-function possibly_escape_charm
 pub fn possibly_escape_charm(
@@ -1063,7 +1119,10 @@ pub fn possibly_escape_charm(
     false
 }
 
-/// Implement the recovered object confusion effect tick operation.
+/// Confusion tick, two chances in twenty (d20 < 2): a leader the
+/// creature has not fixed on becomes its quarry instead; otherwise
+/// it blurts the message (when it is the hero), steps in a random
+/// non-5 direction, and rests.
 /// C: `statall.c::object_confusion_effect_tick`.
 // @c-function object_confusion_effect_tick
 pub fn object_confusion_effect_tick(
@@ -1090,7 +1149,8 @@ pub fn object_confusion_effect_tick(
     true
 }
 
-/// Remove spirit using the recovered rules.
+/// Strip the actor's spirit effect when it has one - "you see
+/// a dark cloud dissipate" - or report that none is found.
 /// C: `statall.c::remove_spirit`.
 // @c-function remove_spirit
 pub fn remove_spirit(
@@ -1111,7 +1171,9 @@ pub fn remove_spirit(
     true
 }
 
-/// Implement the recovered regenerate focus actor operation.
+/// Regenerate the focus actor by level/10 + 1 hit points, capped at its
+/// maximum; a wounded regenerator is reported six times in ten as
+/// `"the <x> regenerates!"` when visible, or `"you regenerate"` for the hero.
 /// C: `statall.c::regenerate_focus_actor`.
 // @c-function regenerate_focus_actor
 pub fn regenerate_focus_actor(game: &mut GameState, services: &mut impl StatGameServices) -> bool {
@@ -1144,7 +1206,8 @@ pub fn regenerate_focus_actor(game: &mut GameState, services: &mut impl StatGame
     false
 }
 
-/// Process flinch using the recovered rules.
+/// Report the splash, then wound the actor with the source unless a
+/// water-breathing effect protects it.
 /// C: `statall.c::process_flinch`.
 // @c-function process_flinch
 pub fn process_flinch(
@@ -1174,7 +1237,9 @@ pub fn process_flinch(
     false
 }
 
-/// Create map field using the recovered rules.
+/// On an open-floor square, douse burning records according to the source
+/// magnitude, then attach a map-field, packed-position and upkeep chain.
+/// Any creature occupying the square is immersed in the new field.
 /// C: `statall.c::create_map_field`.
 // @c-function create_map_field
 pub fn create_map_field(
@@ -1254,7 +1319,10 @@ pub fn create_map_field(
     false
 }
 
-/// Implement the recovered noticing roll operation.
+/// The noticing roll (image 0x23760, catalog 17 NOTICING_ROLL): the
+/// magnitude of a kind-0x25 (light) record on the square's record list,
+/// plus a base that falls with depth (100/75/50/25 at levels
+/// <7/<12/<17/deeper).
 /// C: `statall.c::noticing_roll`.
 // @c-function noticing_roll
 pub fn noticing_roll(game: &GameState, position: Position) -> GameInt {
@@ -1277,7 +1345,10 @@ pub fn noticing_roll(game: &GameState, position: Position) -> GameInt {
     light.wrapping_add(depth_score)
 }
 
-/// Apply rank gated focus link using the recovered rules.
+/// Detection sweep visitor: the wary and timid master effects accept
+/// creatures on opposite sides of their temperament thresholds. A detecting
+/// hero gets `"You detect the <variant> <creature>"` and a '+' blink on the
+/// square; a detecting monster fixes the creature as its quarry instead.
 /// C: `statall.c::apply_rank_gated_focus_link`.
 // @c-function apply_rank_gated_focus_link
 pub fn apply_rank_gated_focus_link(
@@ -1306,7 +1377,7 @@ pub fn apply_rank_gated_focus_link(
     }
     if game.focus_actor == game.hero {
         let variant = usize::from(effect_kind & MASTER_VARIANT_INDEX_MASK);
-        let condition = game.type_catalog.actions[variant].condition_text.clone();
+        let condition = game.type_catalog.actions[variant].condition_text;
         let name = describe_actor(game, services, actor);
         services.write_message_line(&format!("You detect the {condition} {name}"));
         let position = game.actors.get(actor).position;
@@ -1319,7 +1390,9 @@ pub fn apply_rank_gated_focus_link(
     false
 }
 
-/// Create sensitivity using the recovered rules.
+/// Attach the master variant's effect kind to the actor on the arrival
+/// tag, expiring after thirty turns, and tell the hero using the variant's
+/// message pointer.
 /// C: `statall.c::create_sensitivity`.
 // @c-function create_sensitivity
 pub fn create_sensitivity(
@@ -1355,7 +1428,8 @@ pub fn create_sensitivity(
     true
 }
 
-/// Apply two operations using the recovered rules.
+/// Expiry pair for a light record: apply the light change, then detach
+/// and free the record's run (unlink.c signature: owner, run head).
 /// C: `statall.c::apply_two_operations`.
 // @c-function apply_two_operations
 pub fn apply_two_operations(
@@ -1370,7 +1444,9 @@ pub fn apply_two_operations(
     false
 }
 
-/// Apply light using the recovered rules.
+/// Attach paired arrival/departure light effects to the placed item,
+/// report visible light, spread it at the square, and schedule expiry
+/// using the definition's duration plus an amount-scaled lifetime.
 /// C: `statall.c::apply_light`.
 // @c-function apply_light
 pub fn apply_light(
@@ -1430,7 +1506,10 @@ pub fn apply_light(
     false
 }
 
-/// Report visible effect using the recovered rules.
+/// When a placed item's light or darkness effect expires within the hero's
+/// sight, report `"the light/darkness from the <item> goes out!"`, then
+/// dispatch the effect's action
+/// chain. Released records are skipped.
 /// C: `statall.c::report_visible_effect`.
 // @c-function report_visible_effect
 pub fn report_visible_effect(
@@ -1493,7 +1572,9 @@ fn change_cell_light(
     true
 }
 
-/// Add cell light using the recovered rules.
+/// Raise the square's light record (kind 0x25) by the source's amount,
+/// creating the record when the square has none, and mark the square
+/// changed so it is redrawn.
 /// C: `statall.c::add_cell_light`.
 // @c-function add_cell_light
 pub fn add_cell_light(
@@ -1505,7 +1586,8 @@ pub fn add_cell_light(
     change_cell_light(state, game, source, position, 1)
 }
 
-/// Implement the recovered subtract cell light operation.
+/// Lower the square's light record (kind 0x25) by the source's amount;
+/// a missing record is created holding the negated amount.
 /// C: `statall.c::subtract_cell_light`.
 // @c-function subtract_cell_light
 pub fn subtract_cell_light(
@@ -1517,7 +1599,9 @@ pub fn subtract_cell_light(
     change_cell_light(state, game, source, position, -1)
 }
 
-/// Apply cell silence using the recovered rules.
+/// Silence the square: unless it already carries a silencing-field record,
+/// drop one holding the strength; a hero standing there is told,
+/// and one caught mid-spellcast (state bit 4) has the cast muffled.
 /// C: `statall.c::apply_cell_silence`.
 // @c-function apply_cell_silence
 pub fn apply_cell_silence(
@@ -1567,7 +1651,9 @@ pub fn apply_cell_silence(
     true
 }
 
-/// Add high level value using the recovered rules.
+/// Effect-total callback: when the acting creature ranks wary or above
+/// (temperament >= 6), add the protection record's magnitude, telling
+/// the hero when the protection is its own.
 /// C: `statall.c::add_high_level_value`.
 // @c-function add_high_level_value
 pub fn add_high_level_value(
@@ -1591,7 +1677,8 @@ pub fn add_high_level_value(
     }
 }
 
-/// Add low level value using the recovered rules.
+/// Effect-total callback: the counterpart for acting creatures ranked
+/// 3 or below on the chase ladder (temperament <= 3).
 /// C: `statall.c::add_low_level_value`.
 // @c-function add_low_level_value
 pub fn add_low_level_value(
@@ -1615,7 +1702,9 @@ pub fn add_low_level_value(
     }
 }
 
-/// Apply protection using the recovered rules.
+/// Protect the actor with paired to-hit penalty and resistance-bonus
+/// records. The pair expires after an amount-scaled delay; the actor's
+/// square blinks '+' and the action reports who was protected.
 /// C: `statall.c::apply_protection`.
 // @c-function apply_protection
 pub fn apply_protection(
@@ -1672,7 +1761,10 @@ pub fn apply_protection(
     true
 }
 
-/// Apply actor linked effects using the recovered rules.
+/// Purify the item: strip its poison-source and spoilage effects, then convert
+/// a poison-finisher effect to the poisoned-item status, run the poisoning
+/// finisher, and strip it with its companion effect.
+/// Messages appear only while the hero is the acting record.
 /// C: `statall.c::apply_actor_linked_effects`.
 // @c-function apply_actor_linked_effects
 pub fn apply_actor_linked_effects(
@@ -1718,7 +1810,10 @@ pub fn apply_actor_linked_effects(
     true
 }
 
-/// Implement the recovered drain positioned actor operation.
+/// Make whoever stands on the square eat the spoiled food: report it,
+/// drain d10 hit points (dying below zero), and poison the eater when the
+/// drain strength beats its level.  "sd1" is the debug marker for an
+/// empty square.
 /// C: `statall.c::drain_positioned_actor`.
 // @c-function drain_positioned_actor
 pub fn drain_positioned_actor(
@@ -1751,7 +1846,9 @@ pub fn drain_positioned_actor(
     false
 }
 
-/// Create poison effects using the recovered rules.
+/// Attach the two-record item poison effect.  The first record runs during item
+/// use; its linked record runs during item impact.  Both carry the source's
+/// poison strength.
 /// C: `statall.c::create_poison_effects`.
 // @c-function create_poison_effects
 pub fn create_poison_effects(
@@ -1791,7 +1888,8 @@ pub fn create_poison_effects(
     false
 }
 
-/// Apply action at position using the recovered rules.
+/// Run the poison damage against whatever creature stands on the record's
+/// square; "ap1" is the debug marker for an empty square.
 /// C: `statall.c::apply_action_at_position`.
 // @c-function apply_action_at_position
 pub fn apply_action_at_position(
@@ -1808,7 +1906,9 @@ pub fn apply_action_at_position(
     apply_poison_damage(state, game, services, actor, source)
 }
 
-/// Apply poison using the recovered rules.
+/// Poison the owner unless poison resistance blocks it.  The stored strength is
+/// one plus a third of the source strength, and its expiry delay is ten turns
+/// per stored point.
 /// C: `statall.c::apply_poison`.
 // @c-function apply_poison
 pub fn apply_poison(
@@ -1866,7 +1966,9 @@ pub fn apply_poison(
     true
 }
 
-/// Implement the recovered cure poison operation.
+/// Consume the source's amount against the owner's poison records.  Exhausted
+/// records are removed with a cure message (shown when
+/// visible), a partly-drained one is reduced instead.
 /// C: `statall.c::cure_poison`.
 // @c-function cure_poison
 pub fn cure_poison(
@@ -1902,7 +2004,9 @@ pub fn cure_poison(
     true
 }
 
-/// Apply poison damage using the recovered rules.
+/// Apply one poison tick.  Monster resistance is tripled and all resistance is
+/// capped at 100 percent.  A failed resistance roll deals damage scaled by the
+/// unresisted percentage; the hero periodically receives a reminder.
 /// C: `statall.c::apply_poison_damage`.
 // @c-function apply_poison_damage
 pub fn apply_poison_damage(
@@ -1953,7 +2057,9 @@ pub fn apply_poison_damage(
     false
 }
 
-/// Finish item poisoning using the recovered rules.
+/// Finish poisoning an item: unless the item already carries the
+/// variant's effect kind, attach it (kind, class, and type words from the
+/// 33-byte master variant entry) plus a linked marker naming the variant.
 /// C: `statall.c::finish_item_poisoning`.
 // @c-function finish_item_poisoning
 pub fn finish_item_poisoning(
@@ -1998,7 +2104,9 @@ pub fn finish_item_poisoning(
     true
 }
 
-/// Implement the recovered poison item operation.
+/// Poison the item outright: attach the poison and record effects, turn
+/// the treated effect into the poisoned-item status, run the poisoning
+/// finisher, and strip the leftover companion effect.
 /// C: `statall.c::poison_item`.
 // @c-function poison_item
 pub fn poison_item(
@@ -2022,7 +2130,8 @@ pub fn poison_item(
     false
 }
 
-/// Implement the recovered reduce fear operation.
+/// Consume the item's amount against the owner's fear records,
+/// removing exhausted ones, and report whether any fear remains.
 /// C: `statall.c::reduce_fear`.
 // @c-function reduce_fear
 pub fn reduce_fear(
@@ -2060,7 +2169,9 @@ pub fn reduce_fear(
     false
 }
 
-/// Implement the recovered resist fear operation.
+/// Roll d100 + modifier against the actor's fear resistance (its resistance
+/// effect total plus its level); on success report the shrug when visible
+/// and return 1.
 /// C: `statall.c::resist_fear`.
 // @c-function resist_fear
 pub fn resist_fear(
@@ -2090,7 +2201,10 @@ pub fn resist_fear(
     true
 }
 
-/// Apply fear using the recovered rules.
+/// Unless resisted, attach a fear record that expires after
+/// amount*3 turns, report it when visible, and once the
+/// fear total passes 75 start the actor fleeing unless it already runs
+/// flee action).
 /// C: `statall.c::apply_fear`.
 // @c-function apply_fear
 pub fn apply_fear(
@@ -2169,7 +2283,8 @@ fn distant_position(
     }
 }
 
-/// Implement the recovered relocate feature distant operation.
+/// Teleport a map feature to a random accepting square at least ten rows
+/// and columns away, marking its old square for redraw.
 /// C: `statall.c::relocate_feature_distant`.
 // @c-function relocate_feature_distant
 pub fn relocate_feature_distant(
@@ -2186,7 +2301,11 @@ pub fn relocate_feature_distant(
     false
 }
 
-/// Implement the recovered relocate actor operation.
+/// Teleport the actor.  A hero who both acts and carries a kind-0x8a
+/// effect (controlled teleport) may pick the square; otherwise - or when
+/// the pick is refused with "sorry..." - a random accepting square at
+/// least ten rows and columns away is used.  A teleporting hero's old
+/// square is repainted from the saved image and the view re-centered.
 /// C: `statall.c::relocate_actor`.
 // @c-function relocate_actor
 pub fn relocate_actor(
@@ -2243,7 +2362,10 @@ pub fn relocate_actor(
     true
 }
 
-/// Implement the recovered phase actor away operation.
+/// Teleport the actor to a random accepting square within ten rows and
+/// columns: detach it (repainting a phasing hero's old square from the
+/// saved image), clear mode bit 4, place it, and re-center a phasing
+/// hero's view.
 /// C: `statall.c::phase_actor_away`.
 // @c-function phase_actor_away
 pub fn phase_actor_away(
@@ -2289,7 +2411,7 @@ pub fn phase_actor_away(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ActionApplicability, ActionDefinition, MapGrid};
+    use crate::model::{test_catalog_slice, ActionApplicability, ActionDefinition, MapGrid};
 
     fn mapped_game() -> GameState {
         GameState {
@@ -2354,12 +2476,12 @@ mod tests {
     fn item_poison_finisher_uses_structured_action_definition_fields() {
         let mut state = StatState::default();
         let mut game = mapped_game();
-        game.type_catalog.actions.push(ActionDefinition {
+        game.type_catalog.actions = test_catalog_slice(vec![ActionDefinition {
             effect_kind: 222,
             applicability: ActionApplicability::ClearMask(1_026),
             on_creature_handler: 57,
             ..ActionDefinition::default()
-        });
+        }]);
         let item = game.items.insert(Item::default());
         let source = make_record(&mut state, &mut game, MASTER_VARIANT_MARK, 0, 19, 0, 0);
 

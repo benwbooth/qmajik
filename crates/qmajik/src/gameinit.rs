@@ -159,7 +159,7 @@ const HELP_LINES: [&str; 36] = [
 #[derive(Clone, Debug, Default)]
 /// Persistent state for game init operations.
 pub struct GameInitState {
-    /// Semantic map value.
+    /// Nested state rooted at map generation and shared by gameplay services.
     pub map: MapState,
     free_events: Rc<RefCell<Vec<Id<EventRecord>>>>,
 }
@@ -176,90 +176,93 @@ fn pool(state: &mut GameInitState) -> &mut PoolState {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Closed set of semantic effect context choices.
+/// Owner category used when a scheduled effect is dispatched.
 pub enum EffectContext {
-    /// Use the actor case.
+    /// Effect is attached to an actor.
     Actor(Id<Actor>),
-    /// Use the item case.
+    /// Effect is attached to an item.
     Item(Id<Item>),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Closed set of semantic player command choices.
+/// Complete command vocabulary accepted by the main player turn loop.
+///
+/// Variants preserve the recovered command split while keeping keyboard
+/// decoding out of the rule implementations.
 pub enum PlayerCommand {
-    /// Use the name target case.
+    /// Assign a name to the selected visible target.
     NameTarget,
-    /// Use the pick up case.
+    /// Pick an item up from the current cell.
     PickUp,
-    /// Use the throw case.
+    /// Throw the held item at a chosen map target.
     Throw,
-    /// Use the read scroll case.
+    /// Read a scroll from inventory.
     ReadScroll,
-    /// Use the eat case.
+    /// Eat the selected carried item.
     Eat,
-    /// Use the bash case.
+    /// Bash an adjacent obstacle or actor.
     Bash,
-    /// Use the kick case.
+    /// Kick an adjacent door, object, or actor.
     Kick,
-    /// Use the jump case.
+    /// Jump in a selected direction.
     Jump,
-    /// Use the invoke case.
+    /// Invoke an item's active power.
     Invoke,
-    /// Use the wear case.
+    /// Equip or wear an inventory item.
     Wear,
-    /// Use the appraise case.
+    /// Estimate an item's monetary value.
     Appraise,
-    /// Use the take off case.
+    /// Remove an equipped item.
     TakeOff,
-    /// Use the yell case.
+    /// Yell, waking or attracting nearby actors.
     Yell,
-    /// Use the zap case.
+    /// Zap a wand or similar directed item.
     Zap,
-    /// Use the operate case.
+    /// Operate a door, fixture, or device.
     Operate,
-    /// Use the quaff case.
+    /// Drink a potion.
     Quaff,
-    /// Use the list pack case.
+    /// Display pack contents.
     ListPack,
-    /// Use the stow held item case.
+    /// Move the currently held item into the pack.
     StowHeldItem,
-    /// Use the cast case.
+    /// Cast a memorized spell.
     Cast,
-    /// Use the pray or sacrifice case.
+    /// Pray to a deity or sacrifice an offered item.
     PrayOrSacrifice,
-    /// Use the search case.
+    /// Search nearby cells for concealed features.
     Search,
-    /// Use the examine case.
+    /// Examine a visible actor, item, or map feature.
     Examine,
-    /// Use the monster status case.
+    /// Open the monster-status panel.
     MonsterStatus,
-    /// Use the options case.
+    /// Open the runtime options menu.
     Options,
-    /// Use the get from pack case.
+    /// Retrieve an item from the pack into the hand.
     GetFromPack,
-    /// Use the list equipment case.
+    /// Display equipped items.
     ListEquipment,
-    /// Use the drop case.
+    /// Drop the held item into the current cell.
     Drop,
-    /// Use the disarm case.
+    /// Attempt to disarm a visible trap.
     Disarm,
-    /// Use the parley case.
+    /// Enter conversation with a nearby actor.
     Parley,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Semantic data carried by viewport cell.
+/// One cell prepared for viewport rendering.
 pub struct ViewportCell {
-    /// Semantic across value.
+    /// Zero-based column inside the visible 16-column viewport.
     pub across: u8,
-    /// Semantic down value.
+    /// Zero-based row inside the visible 24-row viewport.
     pub down: u8,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Closed set of semantic game exit choices.
+/// Reason the native main loop stopped.
 pub enum GameExit {
-    /// Use the host requested case.
+    /// SDL close event or another host-side quit request.
     HostRequested,
 }
 
@@ -267,15 +270,15 @@ pub enum GameExit {
 /// Integer handler selectors remain data; the final composition dispatches
 /// them to the matching translated Rust function.
 pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
-    /// Perform the game loop should continue operation.
+    /// Pump host events and report whether the main loop should continue.
     fn game_loop_should_continue(&mut self) -> bool;
-    /// Perform the initialize graphics resources operation.
+    /// Initialize the framebuffer, fonts, palette, and embedded pictures.
     fn initialize_graphics_resources(&mut self);
     /// Clear screen.
     fn clear_screen(&mut self);
-    /// Perform the startup delay operation.
+    /// Hold an intro frame for its recovered presentation interval.
     fn startup_delay(&mut self, milliseconds: u32);
-    /// Perform the seed random from clock operation.
+    /// Seed gameplay randomness through the platform's clock policy.
     fn seed_random_from_clock(&mut self);
     /// Run modal wait.
     fn run_modal_wait(&mut self);
@@ -283,7 +286,7 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn show_title_information(&mut self);
     /// Set background colour.
     fn set_background_colour(&mut self, colour: u8);
-    /// Perform the setup new game operation.
+    /// Create the initial player, inventory, scheduler, and dungeon state.
     fn setup_new_game(&mut self, state: &mut GameInitState, game: &mut GameState);
     /// Advance calendar clock.
     fn advance_calendar_clock(&mut self, game: &mut GameState);
@@ -291,9 +294,9 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn draw_dungeon_level_heading(&mut self, game: &GameState);
     /// Refresh creature panel.
     fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>);
-    /// Perform the generate level map operation.
+    /// Generate terrain and populate records for the current dungeon level.
     fn generate_level_map(&mut self, state: &mut MapState, game: &mut GameState);
-    /// Perform the replant party operation.
+    /// Place the player and companions at a valid level-entry position.
     fn replant_party(&mut self, game: &mut GameState, offset: Position);
     /// Refresh actor view edges.
     fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>);
@@ -303,13 +306,13 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn draw_mana(&mut self, game: &GameState, actor: Id<Actor>);
     /// Draw time.
     fn draw_time(&mut self, game: &GameState);
-    /// Perform the pace after effects operation.
+    /// Compute scheduler pace after active and equipment modifiers.
     fn pace_after_effects(&mut self, game: &mut GameState, actor: Id<Actor>) -> GameWord;
-    /// Perform the effective seeing operation.
+    /// Compute effective sight range after darkness and actor modifiers.
     fn effective_seeing(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt;
-    /// Perform the describe actor operation.
+    /// Produce the observer-facing name of an actor.
     fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
-    /// Perform the object ai turn operation.
+    /// Execute one non-player actor's recovered decision and action cycle.
     fn object_ai_turn(&mut self, game: &mut GameState, actor: Id<Actor>);
     /// Dispatch phase effect.
     fn dispatch_phase_effect(
@@ -329,7 +332,7 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
         context: EffectContext,
         effect: Id<EffectRecord>,
     ) -> GameInt;
-    /// Perform the execute player command operation.
+    /// Dispatch one decoded player command to its gameplay subsystem.
     fn execute_player_command(
         &mut self,
         state: &mut GameInitState,
@@ -347,7 +350,7 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
         actor: Id<Actor>,
         effect: Id<EffectRecord>,
     );
-    /// Perform the object attempt step operation.
+    /// Resolve one actor step, including blockers, combat, and cell effects.
     fn object_attempt_step(
         &mut self,
         game: &mut GameState,
@@ -356,11 +359,11 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     ) -> bool;
     /// Update actor rest.
     fn update_actor_rest(&mut self, game: &mut GameState, actor: Id<Actor>);
-    /// Perform the keyboard key ready operation.
+    /// Report whether a key is waiting without blocking the scheduler.
     fn keyboard_key_ready(&mut self) -> bool;
-    /// Perform the blink player cursor operation.
+    /// Toggle the player glyph during an idle input wait.
     fn blink_player_cursor(&mut self, game: &GameState, actor: Id<Actor>);
-    /// Perform the present completed frame operation.
+    /// Submit all pending drawing for native presentation.
     fn present_completed_frame(&mut self);
     /// Clear message area.
     fn clear_message_area(&mut self, state: &mut MapState);
@@ -378,11 +381,11 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn render_help_screen(&mut self, title: &str, entries: &[&str]);
     /// Render continue prompt.
     fn render_continue_prompt(&mut self, prompt: &str);
-    /// Perform the terminate game operation.
+    /// Shut down cleanly after a normal game exit.
     fn terminate_game(&mut self, game: &GameState) -> !;
-    /// Perform the out of memory operation.
+    /// Report recovered pool exhaustion and terminate safely.
     fn out_of_memory(&mut self, message: &str) -> !;
-    /// Perform the report event failure operation.
+    /// Abort after detecting an impossible scheduler/event invariant.
     fn report_event_failure(&mut self, code: &str) -> !;
 }
 
@@ -411,7 +414,11 @@ fn initialized_game_state() -> GameState {
     game
 }
 
-/// Implement the recovered main operation.
+/// Program entry: allocates the grid, the terrain grid, the three list
+/// tables, and the kind name slots; clears every pool counter and list
+/// head; brings up graphics and the title; then builds level 75 and
+/// spins the game loop -- events due this tick, the phase turns, the
+/// calendar.
 /// C: `gameinit.c::main`.
 // @c-function main
 pub fn main(state: &mut GameInitState, services: &mut impl GameInitServices) -> GameExit {
@@ -450,7 +457,7 @@ pub fn main(state: &mut GameInitState, services: &mut impl GameInitServices) -> 
     GameExit::HostRequested
 }
 
-/// Initialize level using the recovered rules.
+/// Tear down the old map, generate the current depth, and replant the party.
 /// C: `gameinit.c::initialize_level`.
 // @c-function initialize_level
 pub fn initialize_level(
@@ -482,7 +489,8 @@ pub fn initialize_level(
     game.map_showing = saved_display_updates;
 }
 
-/// Implement the recovered out of memory exit operation.
+/// The out-of-memory bailout (MAJIK+0x04716, catalog 17 OUT_OF_MEMORY):
+/// shut the graphics driver down, print "no memory", and exit.
 /// C: `gameinit.c::out_of_memory_exit`.
 // @c-function out_of_memory_exit
 pub fn out_of_memory_exit(services: &mut impl GameInitServices) -> ! {
@@ -501,7 +509,15 @@ fn next_record_after_run(game: &GameState, first: Id<EffectRecord>) -> Option<Id
     game.effects.get(tail).next
 }
 
-/// Run phase turns using the recovered rules.
+/// The phase turn loop (MAJIK+0x4747): for every creature whose turn
+/// clock equals the argument, rolls two d10s for hit-point and mana
+/// regeneration (redrawing the panel when it is the hero's), runs its
+/// tag-0x3fe and then tag-0x414 effects through the handler table, lets
+/// it act -- the input pump for the hero, the creature turn otherwise,
+/// or its pending action when state bit 4 is set -- and, if its clock
+/// still has not moved, complains ("monclock not incd") and banks its
+/// pace in. The walk restarts from the list head after every processed
+/// creature, because processing can unlink records.
 /// C: `gameinit.c::run_phase_turns`.
 // @c-function run_phase_turns
 pub fn run_phase_turns(
@@ -635,7 +651,9 @@ pub fn run_phase_turns(
     }
 }
 
-/// Implement the recovered direction from delta operation.
+/// Returns the keypad-style direction (1..9, never 5) whose row and
+/// column steps match the delta's signs, or 0 when none does. The scan
+/// only ever accepts matching row and column indexes.
 /// C: `gameinit.c::direction_from_delta`.
 // @c-function direction_from_delta
 pub fn direction_from_delta(row_delta: GameInt, column_delta: GameInt) -> Option<Direction> {
@@ -652,7 +670,12 @@ fn direction_step(direction: Option<Direction>) -> (GameInt, GameInt) {
         .unwrap_or((0, 0))
 }
 
-/// Select direction away using the recovered rules.
+/// Picks the direction pointing from the target toward the actor (that
+/// is, directly away from the target). While the square one step that
+/// way refuses the record, rerolls up to sixteen times -- the reroll
+/// spins until its odd d9-doubled draw lands on five, so every retry
+/// yields direction 5. Answers the direction, or 0 after sixteen
+/// failures.
 /// C: `gameinit.c::choose_direction_away`.
 // @c-function choose_direction_away
 pub fn choose_direction_away(
@@ -702,7 +725,15 @@ fn cell_has_effect(game: &GameState, position: Position, kind: EffectKind) -> bo
         .is_some()
 }
 
-/// Update actor awareness using the recovered rules.
+/// Does this creature notice the hero (MAJIK+0x4C8B)? The hero must be
+/// inside the creature's hearing radius (level/2 + 10). A sleeping
+/// creature can be woken by footsteps -- a 2-in-40 roll within ten
+/// squares, or automatically within three -- unless a muffling record
+/// (kind 0x98) lies on either square or the hero treads softly. An awake
+/// one climbs the temperament ladder (7/8/4/5 always hunt; 0 timid hunts
+/// only past hero rank 5; 6 wary only under hero rank 3; 2 and 5 give up
+/// on a d20 under 5) and then fixes on the hero if it can see it,
+/// printing `"the <name> sees you."` when the hero can see it back.
 /// C: `gameinit.c::update_actor_awareness`.
 // @c-function update_actor_awareness
 pub fn update_actor_awareness(
@@ -834,11 +865,17 @@ pub fn update_actor_awareness(
 }
 
 #[derive(Clone, Copy)]
+/// Dominant axis used by the recovered line-of-sight rasterizer.
 enum LineShape {
+    /// Row and column advance together by one cell.
     Diagonal,
+    /// Row is fixed and only the column changes.
     SingleRow,
+    /// Column is fixed and only the row changes.
     SingleColumn,
+    /// Columns advance one at a time while the equation derives rows.
     ColumnMajor,
+    /// Rows advance one at a time while the equation derives columns.
     RowMajor,
 }
 
@@ -862,12 +899,19 @@ fn line_shape(row_delta: GameInt, column_delta: GameInt) -> LineShape {
 }
 
 #[derive(Clone, Copy)]
+/// Integer line equation used to test every square between two actors.
 struct LineEquation {
+    /// Axis strategy selected from the original deltas.
     shape: LineShape,
+    /// Unit row movement toward the target.
     row_step: GameInt,
+    /// Unit column movement toward the target.
     column_step: GameInt,
+    /// Signed row distance from observer to target.
     original_row_delta: GameInt,
+    /// Signed column distance from observer to target.
     original_column_delta: GameInt,
+    /// Constant term of the recovered two-dimensional line equation.
     line_constant: GameInt,
 }
 
@@ -907,7 +951,7 @@ impl LineEquation {
     }
 }
 
-/// Find visible actor using the recovered rules.
+/// Return the first actor on a cell that is not hidden from the observer.
 /// C: `gameinit.c::find_visible_actor`.
 // @c-function find_visible_actor
 pub fn find_visible_actor(
@@ -993,7 +1037,8 @@ fn item_chain_blocks_sight(game: &GameState, mut item: Option<Id<Item>>) -> bool
     false
 }
 
-/// Return whether see coordinate under the recovered rules.
+/// Test line of sight from an actor to a map coordinate using the recovered
+/// opaque-cell and visibility rules.
 /// C: `gameinit.c::can_see_coordinate`.
 // @c-function can_see_coordinate
 pub fn can_see_coordinate(
@@ -1057,7 +1102,10 @@ pub fn can_see_coordinate(
     true
 }
 
-/// Implement the recovered creature turn operation.
+/// The creature turn (MAJIK+0x55F9): a banked (asleep) creature only
+/// re-rolls its noticing check and banks its pace as turn credit;
+/// anything else notices once while it still has no quarry, then takes
+/// its AI turn.
 /// C: `gameinit.c::creature_turn`.
 // @c-function creature_turn
 pub fn creature_turn(
@@ -1084,14 +1132,14 @@ pub fn creature_turn(
     services.object_ai_turn(game, actor);
 }
 
-/// Clear terrain grid using the recovered rules.
+/// Blank every drawn cell and mark it changed, forcing a full redraw.
 /// C: `gameinit.c::clear_terrain_grid`.
 // @c-function clear_terrain_grid
 pub fn clear_terrain_grid(game: &mut GameState) {
     clear_native_terrain_grid(game);
 }
 
-/// Mark terrain grid using the recovered rules.
+/// Mark every drawn cell changed without blanking it.
 /// C: `gameinit.c::mark_terrain_grid`.
 // @c-function mark_terrain_grid
 pub fn mark_terrain_grid(game: &mut GameState) {
@@ -1112,17 +1160,18 @@ pub fn clamp_panel_column(panel_column: GameInt) -> GameInt {
     panel_column.clamp(0, MAXIMUM_VIEW_TOP)
 }
 
-/// Perform the clamp view left operation.
+/// Clamp a proposed viewport left edge to the map's horizontal limits.
 pub fn clamp_view_left(view_left: GameInt) -> GameInt {
     clamp_panel_row(view_left)
 }
 
-/// Perform the clamp view top operation.
+/// Clamp a proposed viewport top edge to the map's vertical limits.
 pub fn clamp_view_top(view_top: GameInt) -> GameInt {
     clamp_panel_column(view_top)
 }
 
-/// Roll dice total using the recovered rules.
+/// Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
+/// catalog ROLL_DICE_POOL); zero faces returns the base alone.
 /// C: `gameinit.c::roll_dice_total`.
 // @c-function roll_dice_total
 pub fn roll_dice_total(
@@ -1141,7 +1190,8 @@ pub fn roll_dice_total(
     base.wrapping_add(total)
 }
 
-/// Implement the recovered pointer flag mask operation.
+/// Build a nibble-spaced mask of which of the record's three pointers
+/// and trailing word are set.
 /// C: `gameinit.c::pointer_flag_mask`.
 // @c-function pointer_flag_mask
 pub fn pointer_flag_mask(record: &EventRecord) -> GameWord {
@@ -1180,7 +1230,11 @@ fn key_scrolls_toward_near_row(key: KeyCode) -> bool {
     matches!(key, INPUT_KEY_LEFT | INPUT_KEY_HOME | INPUT_KEY_END)
 }
 
-/// Implement the recovered adjust scrolling view operation.
+/// MAJIK+0x570A: after the creature at (row, column) moves with the given
+/// arrow-key code, scrolls the view when it stands within `margin`
+/// squares of the edge it is moving toward, or recentres outright when
+/// it left the view. Answers 1 when the view was redrawn. The style
+/// argument is never read.
 /// C: `gameinit.c::adjust_scrolling_view`.
 // @c-function adjust_scrolling_view
 pub fn adjust_scrolling_view(
@@ -1234,7 +1288,8 @@ pub fn adjust_scrolling_view(
     redraw
 }
 
-/// Implement the recovered wait for continue key operation.
+/// Flushes stdin, prints the continue prompt at the top corner, and
+/// blocks on getc for the RETURN; the key itself is discarded.
 /// C: `gameinit.c::wait_for_continue_key`.
 // @c-function wait_for_continue_key
 pub fn wait_for_continue_key(services: &mut impl GameInitServices) {
@@ -1254,7 +1309,11 @@ fn map_glyph(game: &GameState, row: GameInt, column: GameInt) -> Option<u8> {
     )
 }
 
-/// Implement the recovered redraw map viewport operation.
+/// REDRAW_VIEW (MAJIK+0x59E6): draws the view whose top-left map square
+/// is (source_row_start, source_column_start), erasing with the wipe
+/// image and skipping squares whose glyph the last-drawn corner already
+/// shows -- unless force_redraw insists. Map rows run across the screen,
+/// columns down.
 /// C: `gameinit.c::redraw_map_viewport`.
 // @c-function redraw_map_viewport
 pub fn redraw_map_viewport(
@@ -1300,14 +1359,15 @@ pub fn redraw_map_viewport(
     }
 }
 
-/// Implement the recovered record is in view operation.
+/// Test whether an actor's map position lies inside the current viewport.
 /// C: `gameinit.c::record_is_in_view`.
 // @c-function record_is_in_view
 pub fn record_is_in_view(game: &GameState, actor: Id<Actor>) -> bool {
     position_is_in_view(game, game.actors.get(actor).position)
 }
 
-/// Implement the recovered position is in view operation.
+/// True when a square lies inside the shown view rectangle (image
+/// 0x5C03; catalog SQUARE_WITHIN_VIEW).
 /// C: `gameinit.c::position_is_in_view`.
 // @c-function position_is_in_view
 pub fn position_is_in_view(game: &GameState, position: Position) -> bool {
@@ -1319,7 +1379,8 @@ pub fn position_is_in_view(game: &GameState, position: Position) -> bool {
         && column < GameInt::from(game.viewport.left) + GameInt::from(game.viewport.columns)
 }
 
-/// Implement the recovered help screen operation.
+/// Draws the two-column command summary over the play field, waits for a
+/// key, then rebuilds the map view and the panel.
 /// C: `gameinit.c::help_screen`.
 // @c-function help_screen
 pub fn help_screen(game: &mut GameState, services: &mut impl GameInitServices) {
@@ -1349,7 +1410,9 @@ fn direction_from_roll(roll: GameInt) -> Option<Direction> {
     }
 }
 
-/// Implement the recovered prepare direction operation.
+/// When the hero's movement is scrambled (inploop.c finds a kind-0x89
+/// effect on its chain), a directed step becomes a step in a random
+/// non-centre direction; answers 1 when it took over the step.
 /// C: `gameinit.c::prepare_direction`.
 // @c-function prepare_direction
 pub fn prepare_direction(
@@ -1443,7 +1506,13 @@ fn pan_viewport(game: &mut GameState, key: KeyCode) -> bool {
     true
 }
 
-/// Implement the recovered player input loop operation.
+/// The player's turn (MAJIK+0x5E06): warns and offers death past speed
+/// 27, blinks the hero's cursor between keys, then dispatches one
+/// command. Arrow keys step (keypad directions; scrambled to a random
+/// step by a kind-0x89 effect on the hero's chain); digits pan the view;
+/// Ins recentres on the hero; Del and '.' rest; 'r' starts a directed
+/// run (a kind-0x1a, tag-0x414 effect). Loops until a command spends the
+/// turn.
 /// C: `gameinit.c::player_input_loop`.
 // @c-function player_input_loop
 pub fn player_input_loop(
@@ -1560,7 +1629,8 @@ pub fn player_input_loop(
     }
 }
 
-/// Prepend effect record using the recovered rules.
+/// LINK_EFFECT (MAJIK+0x66F1): makes a record and prepends it to the
+/// owner's effect chain at +0x08 (a creature's own effects).
 /// C: `gameinit.c::prepend_effect_record`.
 // @c-function prepend_effect_record
 pub fn prepend_effect_record(
@@ -1581,7 +1651,7 @@ pub fn prepend_effect_record(
     id
 }
 
-/// Prepend contents record using the recovered rules.
+/// MAJIK+0x6767: the same, onto the owner's contents chain at +0x14.
 /// C: `gameinit.c::prepend_contents_record`.
 // @c-function prepend_contents_record
 pub fn prepend_contents_record(
@@ -1602,7 +1672,9 @@ pub fn prepend_contents_record(
     id
 }
 
-/// Find item by variant using the recovered rules.
+/// Return the first record in the chain whose variant byte matches, or
+/// null when the chain runs out. No caller survives in the recovered
+/// source; the walk is kept because the original binary carries it.
 /// C: `gameinit.c::find_item_by_variant`.
 // @c-function find_item_by_variant
 pub fn find_item_by_variant(
@@ -1619,7 +1691,7 @@ pub fn find_item_by_variant(
     None
 }
 
-/// Find record by kind using the recovered rules.
+/// Find the first effect-chain record with the requested kind.
 /// C: `gameinit.c::find_record_by_kind`.
 // @c-function find_record_by_kind
 pub fn find_record_by_kind(
@@ -1630,7 +1702,7 @@ pub fn find_record_by_kind(
     game.effects.find_by_kind(record, kind)
 }
 
-/// Find record by tag using the recovered rules.
+/// Find the first effect-chain record with the requested secondary tag.
 /// C: `gameinit.c::find_record_by_tag`.
 // @c-function find_record_by_tag
 pub fn find_record_by_tag(
@@ -1641,7 +1713,9 @@ pub fn find_record_by_tag(
     game.effects.find_by_tag(record, tag)
 }
 
-/// Create event record using the recovered rules.
+/// SCHEDULE_EVENT (MAJIK+0x68AE): builds an event due `delay` ticks from
+/// now and prepends it to the queue. A non-zero repeat period makes it
+/// recur; the callback number indexes the handler table at 0x4E121.
 /// C: `gameinit.c::create_event_record`.
 // @c-function create_event_record
 #[allow(clippy::too_many_arguments)]
@@ -1670,7 +1744,8 @@ pub fn create_event_record(
     record
 }
 
-/// Implement the recovered allocate event record operation.
+/// NEW_EVENT (MAJIK+0x6979): takes a record off the spare-event list, or
+/// carves a fresh one from the pool, and clears every field.
 /// C: `gameinit.c::allocate_event_record`.
 // @c-function allocate_event_record
 pub fn allocate_event_record(state: &mut GameInitState, game: &mut GameState) -> Id<EventRecord> {
@@ -1682,7 +1757,7 @@ pub fn allocate_event_record(state: &mut GameInitState, game: &mut GameState) ->
     }
 }
 
-/// Implement the recovered enqueue event operation.
+/// ENQUEUE_EVENT (MAJIK+0x6923): prepends a record to the event queue.
 /// C: `gameinit.c::enqueue_event`.
 // @c-function enqueue_event
 pub fn enqueue_event(game: &mut GameState, record: Id<EventRecord>) {
@@ -1691,7 +1766,8 @@ pub fn enqueue_event(game: &mut GameState, record: Id<EventRecord>) {
     }
 }
 
-/// Recycle event using the recovered rules.
+/// The event pump's unlink (MAJIK+0x6A3C): detaches an event from the
+/// queue and pushes it onto the spare-event list.
 /// C: `gameinit.c::recycle_event`.
 // @c-function recycle_event
 pub fn recycle_event(state: &mut GameInitState, game: &mut GameState, record: Id<EventRecord>) {
@@ -1701,7 +1777,8 @@ pub fn recycle_event(state: &mut GameInitState, game: &mut GameState, record: Id
     free_event(state, game, record);
 }
 
-/// Release event using the recovered rules.
+/// MAJIK+0x6AE0: clears the three argument pointers and prepends the
+/// record to the spare-event list, counting it.
 /// C: `gameinit.c::free_event`.
 // @c-function free_event
 pub fn free_event(state: &mut GameInitState, game: &mut GameState, record: Id<EventRecord>) {
@@ -1741,7 +1818,13 @@ fn detach_effect_run(
     owner_head
 }
 
-/// Detach and free effect using the recovered rules.
+/// Remove a run of effect records linked by QMAJIK_RECORD_RUN_CONTINUES
+/// from a creature's chain and recycles it. When the creature is the
+/// hero and a record is a timed-hero marker, its master
+/// variant entry says what expires: which state or mode bits to clear,
+/// the "you are no longer as ..." text, whether every creature must be
+/// redrawn and whether the whole view is rebuilt.
+/// Answers 1 when the creature is gone or the chain is already freed.
 /// C: `gameinit.c::detach_and_free_effect`.
 // @c-function detach_and_free_effect
 pub fn detach_and_free_effect(
@@ -1805,7 +1888,8 @@ pub fn detach_and_free_effect(
     false
 }
 
-/// Detach and free object run using the recovered rules.
+/// Detach a low-bit-chained run of records from its owner's contents
+/// list and free the run; freed owners and freed runs are left alone.
 /// C: `gameinit.c::detach_and_free_object_run`.
 // @c-function detach_and_free_object_run
 pub fn detach_and_free_object_run(
@@ -1828,7 +1912,10 @@ pub fn detach_and_free_object_run(
     false
 }
 
-/// Run leaving handlers using the recovered rules.
+/// Runs the tag-0x3ee (leaving) handler of every record in a departing
+/// chain -- the counterpart of the tag 0x3f0 an arrival runs -- then
+/// detaches and frees the run. Returns 1 when the owner or the chain is
+/// already freed, 0 otherwise.
 /// C: `gameinit.c::run_leaving_handlers`.
 // @c-function run_leaving_handlers
 pub fn run_leaving_handlers(
@@ -1866,7 +1953,12 @@ fn callback_is_missing(callback: EventCallback) -> bool {
     callback == EventCallback::Other(0)
 }
 
-/// Dispatch deferred events using the recovered rules.
+/// Runs every queued event whose due tick equals the clock argument
+/// (MAJIK+0x706E). The named argument-presence bits pick which stored
+/// arguments the callback
+/// receives. A callback returning 0 with a non-zero repeat period is
+/// rescheduled that many ticks out; anything else is unlinked and
+/// recycled.
 /// C: `gameinit.c::dispatch_deferred_events`.
 // @c-function dispatch_deferred_events
 pub fn dispatch_deferred_events(
@@ -1893,14 +1985,18 @@ pub fn dispatch_deferred_events(
     }
 }
 
-/// Read key code using the recovered rules.
+/// Blocks on bioskey(0) and answers the ASCII code, or the scan code
+/// raised by the extended-key base for arrows and friends.
 /// C: `gameinit.c::read_key_code`.
 // @c-function read_key_code
 pub fn read_key_code(services: &mut impl KeyInput) -> KeyCode {
     services.read_key_code()
 }
 
-/// Implement the recovered any effect handles operation.
+/// ANY_EFFECT_HANDLES (MAJIK+0x7321): walks an effect chain and calls the
+/// handler of every record carrying the wanted tag; a handler returning
+/// non-zero stops the walk and answers 1. Records travel in runs (flag
+/// bit 1 chains them); a run head marked 0x80 is skipped past.
 /// C: `gameinit.c::any_effect_handles`.
 // @c-function any_effect_handles
 pub fn any_effect_handles(
@@ -1943,7 +2039,9 @@ pub fn any_effect_handles(
     false
 }
 
-/// Run tag items using the recovered rules.
+/// RUN_TAG_ITEMS (MAJIK+0x73F3): runs the wanted tag over an item's effect
+/// chain and over the items chained behind it (flag bit 1), until a freed
+/// record or a descriptor whose 0x8000 flag says effects stop here.
 /// C: `gameinit.c::run_tag_items`.
 // @c-function run_tag_items
 pub fn run_tag_items(
@@ -1984,7 +2082,8 @@ pub fn run_tag_items(
     tag_result
 }
 
-/// Run tag holder using the recovered rules.
+/// RUN_TAG_HOLDER (MAJIK+0x74BE): runs the wanted tag over a holder's own
+/// effect chain; the tag_result is discarded.
 /// C: `gameinit.c::run_tag_holder`.
 // @c-function run_tag_holder
 pub fn run_tag_holder(

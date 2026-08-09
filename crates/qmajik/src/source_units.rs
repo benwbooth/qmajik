@@ -1,12 +1,16 @@
-//! Authoritative mapping between the recovered C translation units and the
-//! eventual Rust modules.
+//! Authoritative mapping between recovered C translation units and native
+//! Rust gameplay modules.
+//!
+//! Each entry is both documentation and a verification input. The port check
+//! uses it to ensure that all linked C units still have a corresponding Rust
+//! module and that future file moves do not silently remove translated logic.
 
 /// A recovered C translation unit and its same-named Rust destination.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SourceUnit {
-    /// Semantic c file value.
+    /// Basename of the checksum-preserving C translation unit.
     pub c_file: &'static str,
-    /// Semantic rust module value.
+    /// Rust module that directly translates the unit's exported behavior.
     pub rust_module: &'static str,
 }
 

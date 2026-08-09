@@ -96,7 +96,7 @@ const SCHEDULE_NEXT_TURN: GameInt = 1;
 #[derive(Clone, Debug, Default)]
 /// Persistent state for item operations.
 pub struct ItemState {
-    /// Semantic command value.
+    /// Nested command/menu/pool state needed by item callbacks.
     pub command: CommandState,
 }
 
@@ -104,7 +104,7 @@ pub struct ItemState {
 /// selectors and host presentation stay explicit so no integer is converted
 /// into a native function pointer.
 pub trait ItemGameServices: TypeGameServices + EffectActionGameServices {
-    /// Perform the schedule effect event operation.
+    /// Schedule an effect callback on the recovered game clock.
     fn schedule_effect_event(
         &mut self,
         game: &mut GameState,
@@ -143,11 +143,11 @@ pub trait ItemGameServices: TypeGameServices + EffectActionGameServices {
     );
     /// Apply position damage.
     fn apply_position_damage(&mut self, game: &mut GameState, actor: Id<Actor>, feature: Id<Item>);
-    /// Perform the animate projectile step operation.
+    /// Draw one projectile step and erase its previous glyph.
     fn animate_projectile_step(&mut self, game: &mut GameState, position: Position, glyph: u8);
-    /// Perform the record is in view operation.
+    /// Test whether an item record's position lies in the viewport.
     fn record_is_in_view(&mut self, game: &GameState, actor: Id<Actor>) -> bool;
-    /// Perform the adjust view after forced move operation.
+    /// Recenter the viewport after an effect forcibly moves the player.
     fn adjust_view_after_forced_move(
         &mut self,
         game: &mut GameState,
@@ -310,7 +310,9 @@ fn mark_all_actor_squares_dirty(game: &mut GameState) {
     }
 }
 
-/// Unlink inventory node using the recovered rules.
+/// Unlink an item from its owner's pack, report what happened to it
+/// (`"A <kind> in your pack is <status>"`), clear its position, and hand
+/// it to remove_actor_record.
 /// C: `itemall.c::unlink_inventory_node`.
 // @c-function unlink_inventory_node
 pub fn unlink_inventory_node(
@@ -334,8 +336,7 @@ pub fn unlink_inventory_node(
     let kind_name = game
         .item_catalog
         .kind(snapshot.item_class, snapshot.kind)
-        .name
-        .clone();
+        .name;
     services.write_message_line(&format!("A {kind_name} in your pack is {status_text}"));
     let record = game.items.get_mut(node);
     record.previous = None;
@@ -346,7 +347,8 @@ pub fn unlink_inventory_node(
     false
 }
 
-/// Implement the recovered set record state operation.
+/// Select one of the three mutually exclusive low state bits, clearing
+/// the other two (image 0x33709; catalog SET_STATE).
 /// C: `itemall.c::set_record_state`.
 // @c-function set_record_state
 pub fn set_record_state(game: &mut GameState, actor: Id<Actor>, mode: u8) -> bool {
@@ -357,7 +359,7 @@ pub fn set_record_state(game: &mut GameState, actor: Id<Actor>, mode: u8) -> boo
     false
 }
 
-/// Clear other flags using the recovered rules.
+/// Clear mode bits on a creature, unless it is no longer there.
 /// C: `itemall.c::clear_other_flags`.
 // @c-function clear_other_flags
 pub fn clear_other_flags(game: &mut GameState, actor: Id<Actor>, mask: u8) -> bool {
@@ -372,7 +374,15 @@ pub fn clear_other_flags(game: &mut GameState, actor: Id<Actor>, mask: u8) -> bo
     true
 }
 
-/// Resolve strike damage using the recovered rules.
+/// Resolve an elemental strike on a creature: report the hit (sound 15)
+/// when the hero is the victim or can see it, turn a struck bystander
+/// against an acting hero, then roll damage — d(amount/7+1) plus the
+/// definition's bonus plus two — cut by the victim's resistance_kind
+/// effects (tripled for non-heroes, capped at 90%).  A struck hero may
+/// have a burnable pack item burned (definitions 0x26/0x4f/0x12/0x38/
+/// 0x3e) or a burstable one burst (0x51/0x14/0x37/0x3d), each 34% per
+/// candidate.  Victims below zero hits die; sleepers wake; any kind-0x1a
+/// record is cleared.
 /// C: `itemall.c::resolve_strike_damage`.
 // @c-function resolve_strike_damage
 pub fn resolve_strike_damage(
@@ -492,7 +502,13 @@ pub fn resolve_strike_damage(
     false
 }
 
-/// Apply definition effect using the recovered rules.
+/// Apply an effect definition to a creature: stack the amount onto an
+/// existing record of the same kind, or create a fresh one (with a
+/// kind-0x49 companion carrying the definition index) — flag-style
+/// definitions (0x4000/0x8000) set state or mode bits instead of a
+/// magnitude.  Unless suppressed (bit 8), an expiry event is scheduled
+/// at duration_scale * amount ticks (0xae repeats, 0x8e removes), and
+/// the condition text is reported to whoever can see it.
 /// C: `itemall.c::apply_definition_effect`.
 // @c-function apply_definition_effect
 pub fn apply_definition_effect(
@@ -610,7 +626,11 @@ pub fn apply_definition_effect(
     false
 }
 
-/// Update timed effect using the recovered rules.
+/// Count a timed effect down by the given amount.  While it still runs
+/// on the hero and its companion record is a hero effect (kind 0x49),
+/// reprint the fading condition from the master variant table (+0x1b of
+/// the 33-byte entry); at exactly zero remove the effect.  Freed records
+/// (flags 0x80) and gone actors are skipped.
 /// C: `itemall.c::update_timed_effect`.
 // @c-function update_timed_effect
 pub fn update_timed_effect(
@@ -646,7 +666,12 @@ pub fn update_timed_effect(
     true
 }
 
-/// Apply actor effect using the recovered rules.
+/// Unwind an applied definition from the creature standing on the
+/// source's square: countdown definitions (flag 2) pay the amount off
+/// and report the fading condition; exact-match effects are removed
+/// along with their flagged group.  Once no record of the kind remains,
+/// flag 0x4000 definitions repair the state byte and flag 0x8000 ones
+/// the mode byte through the actor flag mask.
 /// C: `itemall.c::apply_actor_effect`.
 // @c-function apply_actor_effect
 pub fn apply_actor_effect(
@@ -729,7 +754,10 @@ pub fn apply_actor_effect(
     false
 }
 
-/// Create actor attachment using the recovered rules.
+/// Build a bare effect record of the given kind whose magnitude is the
+/// creature's level, apply it to the creature (apply_definition_effect is
+/// apply_definition_effect in the item TU), then free it again.  Gone
+/// creatures (state 0x80) are skipped.
 /// C: `itemall.c::create_actor_attachment`.
 // @c-function create_actor_attachment
 pub fn create_actor_attachment(
@@ -758,7 +786,11 @@ pub fn create_actor_attachment(
     false
 }
 
-/// Implement the recovered reveal hidden hazard operation.
+/// Reveal a hidden hazard on the square: find the floor record with a
+/// kind-0x8085 effect but no kind-0x55 concealment, put its kind's
+/// ground glyph on the screen grid, and draw it when the square is in
+/// view (otherwise mark the cell changed).  The record far pointer in
+/// the first two words is unused.
 /// C: `itemall.c::reveal_hidden_hazard`.
 // @c-function reveal_hidden_hazard
 pub fn reveal_hidden_hazard(
@@ -793,7 +825,12 @@ pub fn reveal_hidden_hazard(
     true
 }
 
-/// Clear map hazard using the recovered rules.
+/// Disarm the hazard on the square: find the floor record whose kind
+/// glyph is '^' or that carries a kind-0x56 effect, retarget its
+/// kind-0x42 record's handler to 0x79, wipe its kind-0x55 concealment
+/// record, then redraw the square (immediately when in view, otherwise
+/// just marked changed).  The record far pointer in the first two words
+/// is unused.
 /// C: `itemall.c::clear_map_hazard`.
 // @c-function clear_map_hazard
 pub fn clear_map_hazard(
@@ -834,7 +871,12 @@ pub fn clear_map_hazard(
     true
 }
 
-/// Implement the recovered split source records operation.
+/// Burst a source record into several bounded areas at the square: the
+/// main burst (kind 0x803e for source 0x804f, 0x803d for 0x8051, else
+/// 0x803f) covers amount/divisor squares, then half-sized 0x802a and
+/// 0x801f bursts follow, plus a kind-specific extra (0x8020 for 0x804f,
+/// 0x8014 for 0x8051).  The scratch record is freed and the view around
+/// the hero refreshed.
 /// C: `itemall.c::split_source_records`.
 // @c-function split_source_records
 pub fn split_source_records(
@@ -906,7 +948,9 @@ pub fn split_source_records(
     true
 }
 
-/// Implement the recovered identify item by level operation.
+/// Identify an item when the effect's level reaches one below the
+/// item's level: set the identified flag (0x2) and name the item;
+/// otherwise report it as too high level.
 /// C: `itemall.c::identify_item_by_level`.
 // @c-function identify_item_by_level
 pub fn identify_item_by_level(
@@ -925,7 +969,7 @@ pub fn identify_item_by_level(
     true
 }
 
-/// Dispatch acting item failure using the recovered rules.
+/// The zero-returning sibling of the wrappers above.
 /// C: `itemall.c::dispatch_acting_item_failure`.
 // @c-function dispatch_acting_item_failure
 pub fn dispatch_acting_item_failure(
@@ -954,7 +998,8 @@ pub fn accumulate_record_value(
     true
 }
 
-/// Update active record value using the recovered rules.
+/// Web handler: announce when the stuck creature is the hero, then
+/// charge it a full move's worth of banked turn credit.
 /// C: `itemall.c::update_active_record_value`.
 // @c-function update_active_record_value
 pub fn update_active_record_value(
@@ -971,7 +1016,10 @@ pub fn update_active_record_value(
     true
 }
 
-/// Scan actor cell objects using the recovered rules.
+/// Scan the items lying on the creature's square: a kind-0x82 effect
+/// fires accumulate_record_value, a kind-0x93 effect fires
+/// update_active_record_value; with neither present the creature's 0x40
+/// mode bit is cleared.
 /// C: `itemall.c::scan_actor_cell_objects`.
 // @c-function scan_actor_cell_objects
 pub fn scan_actor_cell_objects(
@@ -999,7 +1047,12 @@ pub fn scan_actor_cell_objects(
     true
 }
 
-/// Apply pit trap using the recovered rules.
+/// Resolve a pit trap: an avoidance roll (percentile plus the source's
+/// amount against the dexterity-adjusting effect total) may skip it all;
+/// otherwise the trap record's level word deals escalating harm — the
+/// fall, then threshold-gated spikes, stun, poison, and boulder damage;
+/// past the final threshold a trapkeeper spawns beside the victim,
+/// fixed on the hero and linked into the creature list.
 /// C: `itemall.c::apply_pit_trap`.
 // @c-function apply_pit_trap
 pub fn apply_pit_trap(
@@ -1113,7 +1166,11 @@ pub fn apply_pit_trap(
     false
 }
 
-/// Apply web to actor using the recovered rules.
+/// Entangle a creature in a web: the 0x406-boosted first base stat,
+/// less amount/6, over 17 rips through; otherwise the creature is held
+/// (mode 0x40) for the web record's level times fifty ticks (an event
+/// of kind 0x96 releases it).  Messages go to the hero or a watching
+/// hero.
 /// C: `itemall.c::apply_web_to_actor`.
 // @c-function apply_web_to_actor
 pub fn apply_web_to_actor(
@@ -1166,7 +1223,10 @@ pub fn apply_web_to_actor(
     false
 }
 
-/// Create item in empty cell using the recovered rules.
+/// Create a class-8 item at the square unless one carrying a kind-0x93
+/// effect already lies there (list index 0x18 when the hero is acting,
+/// 0x15 otherwise), then run the new item's 0x45e records for an acting
+/// occupant and its 0x3f1 (arrival) records for any occupant.
 /// C: `itemall.c::create_item_in_empty_cell`.
 // @c-function create_item_in_empty_cell
 pub fn create_item_in_empty_cell(
@@ -1214,7 +1274,8 @@ pub fn create_item_in_empty_cell(
     true
 }
 
-/// Add scaled charge using the recovered rules.
+/// Restore mana: add a maximum-scaled share (magnitude/30) to the current
+/// mana, clamped at the ceiling, and tell the hero.
 /// C: `itemall.c::add_scaled_charge`.
 // @c-function add_scaled_charge
 pub fn add_scaled_charge(
@@ -1234,7 +1295,10 @@ pub fn add_scaled_charge(
     false
 }
 
-/// Apply actor boost using the recovered rules.
+/// Mend an item: raise its quality, pay the applied amount off against the
+/// item's kind-0x8e (damage) record — removing it once it drops to one or
+/// below — and report.  Without a kind-0x80 record, quality past fifty
+/// snaps back to one ("too fragile") with a one-in-five warning.
 /// C: `itemall.c::apply_actor_boost`.
 // @c-function apply_actor_boost
 pub fn apply_actor_boost(
@@ -1277,7 +1341,11 @@ pub fn apply_actor_boost(
     true
 }
 
-/// Implement the recovered trigger cell transition operation.
+/// Collapse a wall square (terrain 3 becomes 2), with a four-in-ten
+/// chance of dropping a freshly made class-9 variant-9 object on it,
+/// mark the screen cell changed, and announce it when the acting
+/// creature is the hero and can see the square.  The transition mode
+/// identifies the caller but does not affect the collapse itself.
 /// C: `itemall.c::trigger_cell_transition`.
 // @c-function trigger_cell_transition
 pub fn trigger_cell_transition(
@@ -1320,7 +1388,9 @@ pub fn trigger_cell_transition(
     false
 }
 
-/// Mark wall cell using the recovered rules.
+/// Turn an open square (terrain 2) into a wall (terrain 3), mark its
+/// screen cell changed, and announce it when the acting creature is the
+/// hero and can see the square.
 /// C: `itemall.c::mark_wall_cell`.
 // @c-function mark_wall_cell
 pub fn mark_wall_cell(
@@ -1342,7 +1412,11 @@ pub fn mark_wall_cell(
     false
 }
 
-/// Apply potion effect using the recovered rules.
+/// Pour a potion over an item: find the item's effect of the potion
+/// definition's kind and grow it by the scaled amount.  The item-boost
+/// kinds are capped — damage (0x9a, halved, up to 10), to-hit (0x99,
+/// times five, up to 50) and power (0x9b, up to 10) — and a capped-out
+/// or missing effect just glows and fades.
 /// C: `itemall.c::apply_potion_effect`.
 // @c-function apply_potion_effect
 pub fn apply_potion_effect(
@@ -1394,7 +1468,8 @@ pub fn apply_potion_effect(
     true
 }
 
-/// Implement the recovered warn about fog operation.
+/// Warn the hero about fog: skipped for gone actors and freed records;
+/// three times in four one of two fog messages is printed.
 /// C: `itemall.c::warn_about_fog`.
 // @c-function warn_about_fog
 pub fn warn_about_fog(
@@ -1425,7 +1500,11 @@ pub fn warn_about_fog(
     false
 }
 
-/// Walk mutating effects using the recovered rules.
+/// Run the handler of every effect of the given kind on each record of
+/// the owner's flagged chain.  Handlers may mutate the chain: bit 3
+/// guards against re-entry, and the walk resumes from the saved next
+/// record — or past the effect's flagged group when that record was
+/// freed (flags 0x80) meanwhile.
 /// C: `itemall.c::walk_mutating_effects`.
 // @c-function walk_mutating_effects
 pub fn walk_mutating_effects(
@@ -1478,7 +1557,8 @@ pub fn walk_mutating_effects(
     false
 }
 
-/// Implement the recovered consume eligible effect operation.
+/// Remove the first master-variant effect (kind bit 0x8000) whose
+/// magnitude is within the threshold, announcing the fading aura.
 /// C: `itemall.c::consume_eligible_effect`.
 // @c-function consume_eligible_effect
 pub fn consume_eligible_effect(
@@ -1502,7 +1582,11 @@ pub fn consume_eligible_effect(
     true
 }
 
-/// Process charged wand using the recovered rules.
+/// Charge a wand: add amount/6+1 to its kind-0xc charge record; past
+/// six charges (or a one-in-ten fumble) it may explode (51%) — cleared
+/// out of the acting creature's hand or verified on its square's floor
+/// list, dropped there if it was held, and destroyed.  Otherwise it
+/// just glows and its flag bit 1 is cleared.
 /// C: `itemall.c::process_charged_wand`.
 // @c-function process_charged_wand
 pub fn process_charged_wand(
@@ -1567,7 +1651,9 @@ fn selected_menu_item(
     }
 }
 
-/// Apply potion to held item using the recovered rules.
+/// Offer the items held in the hands, apply the potion effect to the
+/// chosen one, and give it an amount-scaled chance of shattering (the
+/// slot is cleared and the item's chain released).
 /// C: `itemall.c::apply_potion_to_held_item`.
 // @c-function apply_potion_to_held_item
 pub fn apply_potion_to_held_item(
@@ -1636,7 +1722,10 @@ pub fn apply_potion_to_held_item(
     false
 }
 
-/// Implement the recovered spawn random single record operation.
+/// Spawn one area record on a random open square of the visible screen:
+/// pick kind 0x803e (4 in 10), else 0x803d (6 in 10 of the rest), else
+/// 0x803f, with magnitude level/4+1, spread it over an area scaled down
+/// by the variant's divisor, then free the template record.
 /// C: `itemall.c::spawn_random_single_record`.
 // @c-function spawn_random_single_record
 pub fn spawn_random_single_record(
@@ -1700,7 +1789,13 @@ fn rolled_direction(roll: GameInt) -> Option<Direction> {
     }
 }
 
-/// Resolve actor cast using the recovered rules.
+/// Resolve one creature casting a spell at its target: confused casters
+/// (kind-0x89 record) step randomly instead; on a hit the target wakes,
+/// damage rolls off the caster's power plus 0x409 boosts, then shield,
+/// kind-0x1d resistance (tripled for non-heroes, capped at 90%) and
+/// armour-based 0x40a resistance whittle it down.  Messages are shown
+/// only when the hero can see the caster.  The caster pays turn credit
+/// scaled by its attack tier; a target below zero hits is destroyed.
 /// C: `itemall.c::resolve_actor_cast`.
 // @c-function resolve_actor_cast
 pub fn resolve_actor_cast(
@@ -1849,23 +1944,38 @@ pub fn resolve_actor_cast(
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Dominant axis used to advance a projectile through integer grid cells.
 enum LineShape {
+    /// Row and column advance together by one cell.
     Diagonal,
+    /// Column is fixed, so only the row changes.
     RowOnly,
+    /// Row is fixed, so only the column changes.
     ColumnOnly,
+    /// Columns advance one at a time while the equation derives rows.
     ColumnMajor,
+    /// Rows advance one at a time while the equation derives columns.
     RowMajor,
 }
 
 #[derive(Clone, Copy, Debug)]
+/// Integer line equation and cursor state for projectile flight.
 struct GridLine {
+    /// Destination row used to stop the traversal.
     target_row: GameInt,
+    /// Destination column used to stop the traversal.
     target_column: GameInt,
+    /// Signed row distance from the original start to target.
     original_row_delta: GameInt,
+    /// Signed column distance from the original start to target.
     original_column_delta: GameInt,
+    /// Unit row movement toward the target.
     row_step: GameInt,
+    /// Unit column movement toward the target.
     column_step: GameInt,
+    /// Constant term in the recovered two-dimensional line equation.
     determinant: GameInt,
+    /// Axis strategy selected from the original row/column distances.
     shape: LineShape,
 }
 
@@ -1942,7 +2052,14 @@ fn packed_target(game: &GameState, effect: Id<EffectRecord>) -> Option<Position>
     ))
 }
 
-/// Implement the recovered projectile fly to target operation.
+/// Fly a projectile along the line to the destination packed in the
+/// record after the flight record (row<<8|column), pacing itself to
+/// value/10 steps.  A refusing square ends the flight: a creature there
+/// takes the dispatched impact, a floor occupant with appearance 50+
+/// the mode-four action, anything else drops the projectile short.  In
+/// view, each step draws the projectile's kind glyph, dwells for the
+/// option_dwell_rate spin loop, then restores the square from the wipe
+/// image.  The flight record is freed on the way out.
 /// C: `itemall.c::projectile_fly_to_target`.
 // @c-function projectile_fly_to_target
 pub fn projectile_fly_to_target(
@@ -2028,7 +2145,14 @@ pub fn projectile_fly_to_target(
     false
 }
 
-/// Move actor along line using the recovered rules.
+/// Walk a creature along the Bresenham-style line to the destination
+/// packed in the record after this one (row<<8|column), one square at a
+/// time.  A square that refuses the mover ends the flight: a creature
+/// there gets resolve_actor_collision, a floor occupant with appearance
+/// 50+ gets apply_position_damage.  Kind-11 records pace the walk to
+/// amount/10 steps.  Afterwards the mover is re-seated, the record
+/// removed, the view rescrolled for the hero, and mode 0x40 hands off
+/// to the cell scan.
 /// C: `itemall.c::move_actor_along_line`.
 // @c-function move_actor_along_line
 pub fn move_actor_along_line(
@@ -2153,7 +2277,15 @@ fn make_effect(
     effect
 }
 
-/// Implement the recovered craft item attachment operation.
+/// Weave spells onto a gem held in hand: pick the gem (its kind's
+/// variant table must be the gem table, and it must not be woven
+/// already, flag 0x20), then for attempts/5+1 rounds pick a spellbook,
+/// a page, and a master-variant spell whose craft_kind_types class is
+/// nonzero.  Class 1 spells attach a tag-0x3ec/handler-0x6e record plus
+/// a tag-0x3eb/handler-0x7b one; class 2 a tag-0x417 record with the
+/// definition's own handler — magnitude is half the actor's level.
+/// Each round risks shattering the gem; the gem's 0x3ec effects run on
+/// the way out.
 /// C: `itemall.c::craft_item_attachment`.
 // @c-function craft_item_attachment
 pub fn craft_item_attachment(
@@ -2390,7 +2522,12 @@ fn book_is_readable(game: &GameState, item: Id<Item>, first_tradition: bool) -> 
     }
 }
 
-/// Implement the recovered transfer selected item operation.
+/// Transcribe a spell between spellbooks: the actor's kind template
+/// (trait bit 8) decides which book class it can read (item flag 0x40
+/// or 0x80); pick a source book, a page, and a master-variant spell,
+/// then a distinct target book — stepping past the spell's depth worth
+/// of books — and splice the spell into the target's pages in ascending
+/// kind order, refusing duplicates.
 /// C: `itemall.c::transfer_selected_item`.
 // @c-function transfer_selected_item
 pub fn transfer_selected_item(

@@ -106,9 +106,9 @@ const DEITY_MOODS: [&str; 6] = [
 /// State owned by the recovered `deitysys.c` data segment.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DeityState {
-    /// Semantic favor value.
+    /// Current favour score for each deity in [`Deity`] discriminant order.
     pub favor: [GameInt; 9],
-    /// Semantic controlling value.
+    /// Deity whose periodic world event currently owns the calendar tick.
     pub controlling: Deity,
 }
 
@@ -122,7 +122,7 @@ impl Default for DeityState {
 }
 
 impl DeityState {
-    /// Perform the favor operation.
+    /// Read the player's current favour score for a deity.
     pub fn favor(&self, deity: Deity) -> GameInt {
         self.favor[deity.index()]
     }
@@ -146,14 +146,14 @@ impl DeityState {
 pub trait DeityGameServices: RandomSource + MessageSink + SoundSink + KeyInput {
     /// Refresh creature panel.
     fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>);
-    /// Perform the execute cell effect operation.
+    /// Dispatch one effect against the records occupying a map cell.
     fn execute_cell_effect(
         &mut self,
         game: &mut GameState,
         position: Position,
         effect: EffectRecord,
     );
-    /// Perform the drop hoard operation.
+    /// Scatter an actor's carried hoard onto its current cell.
     fn drop_hoard(
         &mut self,
         game: &mut GameState,
@@ -172,23 +172,23 @@ pub trait DeityGameServices: RandomSource + MessageSink + SoundSink + KeyInput {
     fn create_creature(&mut self, game: &mut GameState, level: GameInt) -> Option<Id<Actor>>;
     /// Find open position.
     fn find_open_position(&mut self, game: &GameState, origin: Position) -> Position;
-    /// Perform the place actor operation.
+    /// Link an actor into the creature chain at its stored position.
     fn place_actor(&mut self, game: &mut GameState, actor: Id<Actor>, position: Position);
-    /// Perform the actor is visible operation.
+    /// Test whether the player can currently perceive an actor.
     fn actor_is_visible(&mut self, game: &GameState, actor: Id<Actor>) -> bool;
-    /// Perform the describe actor operation.
+    /// Produce the observer-facing name of an actor.
     fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
     /// Choose sacrifice.
     fn choose_sacrifice(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Id<Item>>;
-    /// Perform the unlink actor item operation.
+    /// Detach an item from an actor's inventory or equipment chain.
     fn unlink_actor_item(&mut self, game: &mut GameState, actor: Id<Actor>, item: Id<Item>);
     /// Run item tag.
     fn run_item_tag(&mut self, game: &mut GameState, item: Option<Id<Item>>, tag: u16);
-    /// Perform the place item operation.
+    /// Link an item into the floor-object chain at its stored position.
     fn place_item(&mut self, game: &mut GameState, item: Id<Item>, position: Position);
     /// Remove actor record.
     fn remove_actor_record(&mut self, game: &mut GameState, item: Id<Item>, announce: bool);
-    /// Perform the pace after effects operation.
+    /// Compute scheduler pace after active and equipment modifiers.
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> u16;
 }
 
@@ -216,7 +216,10 @@ fn detach_actor_effect(game: &mut GameState, actor: Id<Actor>, effect: Id<Effect
     game.actors.get_mut(actor).effects = head;
 }
 
-/// Implement the recovered ensure level events operation.
+/// Make sure the level's periodic kind-0x9b event is on the event
+/// queue, creating it with a period of 700 minus three per level when
+/// it is missing; past level 50 a faster kind-0xad event (320 minus
+/// three per level) is queued alongside it.
 /// C: `deitysys.c::ensure_level_events`.
 // @c-function ensure_level_events
 pub fn ensure_level_events(game: &mut GameState) {
@@ -257,7 +260,9 @@ pub fn ensure_level_events(game: &mut GameState) {
     }
 }
 
-/// Implement the recovered deity favor tick operation.
+/// One turn of the deity/world tick; see the header comment.  index
+/// doubles as the controlling deity's favor after the decay loop and
+/// as the creature count in the replenishment pass.
 /// C: `deitysys.c::deity_favor_tick`.
 // @c-function deity_favor_tick
 pub fn deity_favor_tick(
@@ -444,7 +449,12 @@ pub fn deity_favor_tick(
     }
 }
 
-/// Implement the recovered pray or sacrifice operation.
+/// The upper-case C prayer command.  Priestly character classes learn
+/// who rules the world and their god's mood, and earn level-scaled
+/// favor; everyone may sacrifice an item — a cursed wielded item is
+/// refused, a wielded one is unequipped, and the rest vanishes for favor
+/// worth its descriptor value plus 500 per master-variant effect, minus ten favor when the
+/// lot came to less than forty.  Praying costs three moves.
 /// C: `deitysys.c::pray_or_sacrifice`.
 // @c-function pray_or_sacrifice
 pub fn pray_or_sacrifice(
@@ -582,7 +592,11 @@ fn charge_prayer_moves(
         game.actors.get(actor).stored_moves.wrapping_add(cost);
 }
 
-/// Update deity prayer using the recovered rules.
+/// A non-hero creature's prayer: only creatures worshipping a deity
+/// other than the hero's pray, seven times in twenty.  When the hero
+/// can see it, the prayer may be announced; priestly variants earn
+/// level-scaled favor for their deity (others one point), capped at
+/// one hundred, and the prayer costs the creature one move.
 /// C: `deitysys.c::update_deity_prayer`.
 // @c-function update_deity_prayer
 pub fn update_deity_prayer(
@@ -624,7 +638,8 @@ pub fn update_deity_prayer(
     true
 }
 
-/// Implement the recovered object tell time effect operation.
+/// The tell-time effect: when the acting creature is the hero, speak
+/// the time as hour:minute month-day-year with a tone (sound 6).
 /// C: `deitysys.c::object_tell_time_effect`.
 // @c-function object_tell_time_effect
 pub fn object_tell_time_effect(game: &GameState, services: &mut impl DeityGameServices) {
@@ -642,7 +657,10 @@ pub fn object_tell_time_effect(game: &GameState, services: &mut impl DeityGameSe
     }
 }
 
-/// Advance calendar clock using the recovered rules.
+/// One calendar tick.  Nightfall at 19:00 wakes the nocturnal kind,
+/// morning at 7:00 puts it to sleep; day 15 is the full moon (with its
+/// transformation pass), day 31 the new moon; the seasons turn with
+/// the months and winter starts the new year.
 /// C: `deitysys.c::advance_calendar_clock`.
 // @c-function advance_calendar_clock
 pub fn advance_calendar_clock(game: &mut GameState, services: &mut impl DeityGameServices) {
@@ -691,7 +709,12 @@ pub fn advance_calendar_clock(game: &mut GameState, services: &mut impl DeityGam
     }
 }
 
-/// Implement the recovered transform random actors operation.
+/// The full-moon pass, run from the calendar on day 15 past level ten.
+/// Each creature of kinds 0, 2, 13 or 14 not already changed (kind-0x1c
+/// effect of magnitude 0x1b) may change, dungeon-level times in a
+/// hundred: glyph 0x61, marker effects 0x1c/0x1b and 0x9c/1 attached,
+/// pace cut to a third plus one, damage, strength and to-hit doubled,
+/// quarry fixed on the hero, and mode 1 (hunting) selected.
 /// C: `deitysys.c::transform_random_actors`.
 // @c-function transform_random_actors
 pub fn transform_random_actors(game: &mut GameState, services: &mut impl DeityGameServices) {
@@ -749,7 +772,9 @@ pub fn transform_random_actors(game: &mut GameState, services: &mut impl DeityGa
     }
 }
 
-/// Implement the recovered wake matching actors operation.
+/// Nightfall: every sleeping kind-5 creature wakes, fixes its quarry
+/// on the hero and goes to mode 1 (hunting); announced when the hero
+/// can see it.
 /// C: `deitysys.c::wake_matching_actors`.
 // @c-function wake_matching_actors
 pub fn wake_matching_actors(game: &mut GameState, services: &mut impl DeityGameServices) {
@@ -774,7 +799,8 @@ pub fn wake_matching_actors(game: &mut GameState, services: &mut impl DeityGameS
     }
 }
 
-/// Implement the recovered put matching actors to sleep operation.
+/// Morning: every kind-5 creature drops its quarry and goes to mode 2
+/// (asleep); announced when the hero can see it.
 /// C: `deitysys.c::put_matching_actors_to_sleep`.
 // @c-function put_matching_actors_to_sleep
 pub fn put_matching_actors_to_sleep(game: &mut GameState, services: &mut impl DeityGameServices) {

@@ -127,6 +127,27 @@ the recovered concept and initializes semantic fields. It is not a byte-for-byte
 image of a DOS data segment. The checked-in player-reference generator consumes
 these same catalogs, which keeps source, tables, and manual synchronized.
 
+Immutable definitions use `&'static str` and `&'static [T]`, so the generated
+source reads as literal data and startup does not allocate thousands of tiny
+vectors and strings. The only owned outer collections are the class/species
+indexes needed to compose shared static slices. `ItemCatalog::name_slots`
+remains `Vec<String>` because naming commands really mutate it, while
+`TypeCatalog::positioned_effect_origin` and `GameState::chosen_rubble_glyph`
+are explicit runtime scratch/override values. The fixture definitions are not
+duplicated merely to hold the current rubble glyph.
+
+The generated module begins with a schema guide. Every action-handler selector
+is annotated with its typed dispatch name; effect kinds, tags, glyphs, masks,
+property choices, grant bits, class thresholds, and equipment routes carry
+inline interpretations. `tools/generate_native_catalogs.py` is the source of
+those explanations, so regeneration cannot silently discard them.
+
+Catalog effect identities use `CatalogEffect::Kind(id)` for a direct record
+kind and `CatalogEffect::Action(id)` for an action-table reference. The source
+catalog therefore never exposes the DOS convention that packed an action ID
+into the low fifteen bits of a kind word with the high bit set. Packing occurs
+only when immutable catalog data is materialized as a live `EffectRecord`.
+
 ## Constants, enums, flags, and numeric types
 
 The source follows these rules:

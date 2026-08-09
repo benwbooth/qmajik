@@ -10,8 +10,9 @@ use crate::cellrm::{
     place_on_map, remove_creature_at, CellGameServices,
 };
 use crate::model::{
-    Actor, ActorGrant, ActorModes, ActorStateFlags, ActorTemplate, CharacterClass, EffectKind,
-    EffectRecord, GameInt, GameState, GameWord, Id, Item, Position,
+    ActionDefinitionId, Actor, ActorGrant, ActorModes, ActorStateFlags, ActorTemplate,
+    CatalogEffect, CharacterClass, EffectKind, EffectRecord, GameInt, GameState, GameWord, Id,
+    Item, Position,
 };
 use crate::platform::{KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
 use crate::poolmem::{
@@ -26,10 +27,9 @@ use crate::worldsys::{
 const RANDOM_CHOICE: GameInt = -1;
 const FACTORY_MAXIMUM_LEVEL: GameInt = 30;
 
-// Actor grants may store either a direct effect kind or the high-bit-marked
-// index of an action definition. Keep the marker and payload mask together.
+// Live effect records preserve the recovered high-bit action-reference word.
+// Static catalog entries use CatalogEffect instead of exposing this packing.
 const MASTER_VARIANT_MARK: EffectKind = 32_768;
-const MASTER_VARIANT_INDEX_MASK: EffectKind = 32_767;
 
 // Effect identities consumed while manufacturing, describing, following, or
 // destroying actors. Numeric identities remain data-protocol values, so names
@@ -47,8 +47,7 @@ const EFFECT_NAME_SLOT: EffectKind = 149;
 const EFFECT_CONCEALED_ITEM: EffectKind = 85;
 const EFFECT_HAZARD: EffectKind = 86;
 const EFFECT_CREATURE_DISGUISE: EffectKind = 1_085;
-const DEFAULT_ACTION_INDEX: usize = 146;
-const DEFAULT_ACTION_EFFECT: EffectKind = MASTER_VARIANT_MARK | DEFAULT_ACTION_INDEX as EffectKind;
+const DEFAULT_ACTION_ID: ActionDefinitionId = 146;
 const DEFAULT_ACTION_TAG: GameWord = 1_011;
 const OPTIONAL_SPAWN_ACTION_INDEX: usize = 149;
 const OPTIONAL_SPAWN_EFFECT: EffectKind =
@@ -261,7 +260,7 @@ pub trait ActorGameServices:
     fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>);
     /// Draw six line panel.
     fn draw_six_line_panel(&mut self, game: &GameState);
-    /// Perform the pace after effects operation.
+    /// Compute scheduler pace after active and equipment modifiers.
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> GameWord;
     /// Update actor rest.
     fn update_actor_rest(&mut self, game: &mut GameState, actor: Id<Actor>);
@@ -274,7 +273,7 @@ pub trait ActorGameServices:
         actor: Id<Actor>,
         action: Id<EffectRecord>,
     ) -> bool;
-    /// Perform the pick map target operation.
+    /// Prompt for and validate a visible map target.
     fn pick_map_target(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Position>;
 }
 
@@ -339,7 +338,9 @@ fn actor_variant(game: &GameState, actor: Id<Actor>) -> &ActorTemplate {
     &game.bestiary.species[usize::from(actor.kind_index)].variants[usize::from(actor.variant.0)]
 }
 
-/// Select related record using the recovered rules.
+/// Picks the phrase appended after the creature's name: a random one of
+/// the nine choices while it is disguised (effect kind 0x43d), otherwise
+/// the one its temperament selects.
 /// C: `actorsys.c::choose_related_record`.
 // @c-function choose_related_record
 pub fn choose_related_record(
@@ -357,10 +358,17 @@ pub fn choose_related_record(
     } else {
         usize::from(actor.disposition.temperament())
     };
-    game.bestiary.related_choices[index].clone()
+    game.bestiary.related_choices[index].to_owned()
 }
 
-/// Build the player-facing description of related owner using the recovered rules.
+/// Builds the creature's display name in its dedicated scratch buffer.  A kind-0x95
+/// name-slot effect short-circuits to its stored name.  A disguise
+/// (kind 0x43d) reads as "townsperson" unless the hero carries true sight
+/// (kind 0x39), in which case the disguise is stripped, the square marked
+/// changed, and the true glyph restored per kind.  Otherwise the name is
+/// the kind-0x1c number effects' adjectives followed by the template
+/// name, plus a temperament phrase when the acting creature has effect
+/// 0x39; a confused hero (state flag 0x10) reads it garbled.
 /// C: `actorsys.c::describe_related_owner`.
 // @c-function describe_related_owner
 pub fn describe_related_owner(
@@ -411,13 +419,13 @@ pub fn describe_related_owner(
         } else {
             template.form_name_indices[magnitude]
         };
-        text.push_str(&game.bestiary.name_entries[name_index].name);
+        text.push_str(game.bestiary.name_entries[name_index].name);
         text.push_str(DESCRIPTION_SEPARATOR);
         cursor = game
             .effects
             .find_by_kind(game.effects.get(record).next, EFFECT_FORM_NAME);
     }
-    text.push_str(&template.name);
+    text.push_str(template.name);
 
     let focus_has_true_sight = game.focus_actor.is_some_and(|focus| {
         game.effects
@@ -441,7 +449,10 @@ pub fn describe_related_owner(
     text
 }
 
-/// Format corpse name using the recovered rules.
+/// Formats `"<template name> corpse"` from the kind-0x8d record's stored
+/// creature coordinates.  The name is built in a stack buffer whose
+/// address is returned, as the original binary does.  The item bearing
+/// the corpse effect is not otherwise needed here.
 /// C: `actorsys.c::format_corpse_name`.
 // @c-function format_corpse_name
 pub fn format_corpse_name(game: &GameState, record: Id<EffectRecord>) -> String {
@@ -451,7 +462,11 @@ pub fn format_corpse_name(game: &GameState, record: Id<EffectRecord>) -> String 
     format!("{}{}", template.name, CORPSE_SUFFIX)
 }
 
-/// Add described entry using the recovered rules.
+/// Attach one granted effect to a creature from a semantic catalog template.
+/// The template distinguishes a direct kind from an action reference; an
+/// action supplies the strength and, when the template leaves it zero, the
+/// handler. Packing the action marker happens only when the live record is
+/// written.
 /// C: `actorsys.c::add_described_entry`.
 // @c-function add_described_entry
 pub fn add_described_entry(
@@ -462,12 +477,12 @@ pub fn add_described_entry(
     magnitude: GameInt,
 ) -> Id<EffectRecord> {
     let entry = allocate_pool_record(pool, game);
-    let is_master = descriptor.kind & MASTER_VARIANT_MARK != 0;
-    let action = is_master.then(|| {
-        &game.type_catalog.actions[usize::from(descriptor.kind & MASTER_VARIANT_INDEX_MASK)]
-    });
+    let action = descriptor
+        .effect
+        .action_definition()
+        .map(|index| &game.type_catalog.actions[usize::from(index)]);
     *game.effects.get_mut(entry) = EffectRecord {
-        kind: descriptor.kind,
+        kind: descriptor.effect.record_kind(),
         magnitude,
         tag: descriptor.tag,
         handler: if descriptor.handler != 0 {
@@ -487,14 +502,15 @@ pub fn add_described_entry(
     entry
 }
 
-/// Add default entry using the recovered rules.
+/// Attaches the stock effect kind 0x8092 (master variant 0x92, tag 0x3f3)
+/// at the creature's own level, then arms the record with mode 1.
 /// C: `actorsys.c::add_default_entry`.
 // @c-function add_default_entry
 pub fn add_default_entry(pool: &mut PoolState, game: &mut GameState, owner: Id<Actor>) {
     let level = GameInt::from(game.actors.get(owner).level);
-    let action = &game.type_catalog.actions[DEFAULT_ACTION_INDEX];
+    let action = &game.type_catalog.actions[usize::from(DEFAULT_ACTION_ID)];
     let grant = ActorGrant {
-        kind: DEFAULT_ACTION_EFFECT,
+        effect: CatalogEffect::Action(DEFAULT_ACTION_ID),
         handler: action.handler,
         tag: DEFAULT_ACTION_TAG,
     };
@@ -502,7 +518,7 @@ pub fn add_default_entry(pool: &mut PoolState, game: &mut GameState, owner: Id<A
     set_actor_state(game, owner, ActorStateFlags::HUNTING);
 }
 
-/// Count templates within level using the recovered rules.
+/// Count a kind's leading templates whose level passes the gate.
 /// C: `actorsys.c::count_templates_within_level`.
 // @c-function count_templates_within_level
 pub fn count_templates_within_level(game: &GameState, group: usize, level: GameInt) -> usize {
@@ -513,7 +529,8 @@ pub fn count_templates_within_level(game: &GameState, group: usize, level: GameI
         .count()
 }
 
-/// Count level ids using the recovered rules.
+/// Count the container's leading descriptor ids whose short-descriptor
+/// rank passes the gate.
 /// C: `actorsys.c::count_level_ids`.
 // @c-function count_level_ids
 pub fn count_level_ids(game: &GameState, template: &ActorTemplate, level: GameInt) -> usize {
@@ -524,7 +541,12 @@ pub fn count_level_ids(game: &GameState, template: &ActorTemplate, level: GameIn
         .count()
 }
 
-/// Find open position using the recovered rules.
+/// column, or answers 1 immediately when
+/// the given square accepts.  Throws darts inside a square reach that
+/// starts at 2 and widens by 2 after every 32 misses (catalog section
+/// 10: FIRST_REACH, WIDER_BY, TRIES_PER_REACH, REACH_CAP 0x41).  On
+/// success writes the square back and answers 1; past the reach cap it
+/// prints "fnc1", zeroes the position, and answers 0.
 /// C: `actorsys.c::find_open_position`.
 // @c-function find_open_position
 pub fn find_open_position(
@@ -564,7 +586,10 @@ pub fn find_open_position(
     None
 }
 
-/// Find random nearby object using the recovered rules.
+/// Random search for something lying near the given centre: throws darts
+/// inside a square reach that expands after each bounded set of in-bounds
+/// misses, answering the first square whose floor list is occupied, or null
+/// once the maximum reach is exhausted.
 /// C: `actorsys.c::find_random_nearby_object`.
 // @c-function find_random_nearby_object
 pub fn find_random_nearby_object(
@@ -786,7 +811,19 @@ fn apply_template_grants(
     }
 }
 
-/// Create creature using the recovered rules.
+/// The creature factory.  Negative arguments are rolled: kind d22-1,
+/// variant among those the level allows, form among the template's name
+/// forms.  Makes one creature plus the extra copies the template flags
+/// ask for, links them into a band behind the first, and
+/// fills each from the fifty-byte template.  Temperament comes from the
+/// flags' rank nibble (rank 9 rolls d9-1; rank 10 is mostly timid, else
+/// wary, after a discarded d3).  Levelled kinds (trait bit 1) scale
+/// dice, pace, and stats with level; the hero kind instead earns bonus
+/// experience, gains three innate powers and see-hidden at named level
+/// thresholds, and paces by depth band (catalog section 18).  Morale is
+/// 4 + level d4.  Equipped kinds (trait bit 4) get a slot bundle and an
+/// outfit, and every set bit in the six grant words (plus the usable
+/// bits of traits and flags) attaches its table's effect template.
 /// C: `actorsys.c::create_creature`.
 // @c-function create_creature
 pub fn create_creature(
@@ -890,7 +927,14 @@ pub fn create_creature(
     pack_leader
 }
 
-/// Initialize creature extras using the recovered rules.
+/// Outfits a fresh creature from its template's traits.  Trait bit 2
+/// attaches the special grant above and, 11 times in 20, hands it a
+/// class-2 (or usually class-5) weapon-slot item.  Otherwise a coin flip
+/// arms it the same way, mirroring the item into the off-hand slot when
+/// its descriptor's category bit 0x800 says it fills both hands.  Item
+/// class 2 is picked over 5 with chance level/5+1 in 100.  Trait bits 8
+/// and 0x10 chain a generated party of kind 1 or 2 (level/3+1 strong)
+/// onto the creature.
 /// C: `actorsys.c::initialize_creature_extras`.
 // @c-function initialize_creature_extras
 pub fn initialize_creature_extras(
@@ -1002,7 +1046,9 @@ pub fn value_band(game: &GameState, actor: Id<Actor>) -> usize {
         .unwrap_or(0) as usize
 }
 
-/// Implement the recovered collect filter nodes operation.
+/// Collect up to twenty eligible records (kind bit 0x8000 set) whose
+/// quality bits cover the requested mask, zero-terminating the table.
+/// The visit counter is kept but never read -- a recovered artifact.
 /// C: `actorsys.c::collect_filter_nodes`.
 // @c-function collect_filter_nodes
 pub fn collect_filter_nodes(
@@ -1098,7 +1144,15 @@ fn grow_stat(
     }
 }
 
-/// Advance actor level using the recovered rules.
+/// Levels the actor up while its experience clears the threshold: the
+/// class's base requirement doubles for each level already held (each
+/// step saturating at +0x40000), capped at level 30.  Every level grants
+/// morale (from wisdom for classes 12/14/15/6/20, else intelligence) and
+/// hit points (from constitution), and class-dependent 6-in-20 rolls may
+/// raise strength, intelligence, wisdom, or agility; constitution rises
+/// on 6-in-20 for the strength classes, else 3-in-20.  Raising a stat
+/// bumps both the working copy and the base.  Redraws the level line and
+/// reruns the stage machinery after each gain.
 /// C: `actorsys.c::advance_actor_level`.
 // @c-function advance_actor_level
 pub fn advance_actor_level(
@@ -1221,7 +1275,9 @@ fn clear_name_slot(game: &mut GameState, effect: Id<EffectRecord>) {
     game.item_catalog.name_slots[slot].clear();
 }
 
-/// Release name slots using the recovered rules.
+/// Release every name slot the actor holds: its own name-override effect,
+/// then one per item in every equipment slot and in its pack. Each fixed-size
+/// slot is cleared before the owning effect is freed.
 /// C: `actorsys.c::release_name_slots`.
 // @c-function release_name_slots
 pub fn release_name_slots(pool: &mut PoolState, game: &mut GameState, actor: Id<Actor>) {
@@ -1286,7 +1342,12 @@ fn clear_actor_relationships(
     }
 }
 
-/// Remove parley actor using the recovered rules.
+/// Releases a creature without a death: release_name_slots (bound to
+/// release_name_slots in the umbrella unit) frees its name slots, then
+/// every living creature clearing quarry links at it is unlinked, and each
+/// follower loses its leader link and the leader-bond effects (kinds 0x58,
+/// 0x59, 0x81; a missing 0x58 is reported).  Finally its square is
+/// redrawn.
 /// C: `actorsys.c::remove_parley_actor`.
 // @c-function remove_parley_actor
 pub fn remove_parley_actor(
@@ -1308,7 +1369,17 @@ pub fn remove_parley_actor(
     remove_creature_at(pool, game, services, game.actors.get(actor).position);
 }
 
-/// Destroy actor using the recovered rules.
+/// Kills a creature.  The hero's death loops on escape; a leaderless kill
+/// pays its experience to the hero; the death of a pet (a creature with a
+/// leader) only draws a scolding.  The victim's pack and equipment drop on
+/// its square (an item filling two slots is cleared from its twin), loot
+/// may spawn unless the template's modes bit 4 withholds it, and on a
+/// corpse roll a corpse item is left carrying a corpse-identity record with the
+/// victim's kind and variant (format_corpse_name reads it back).  Every
+/// survivor that had the victim as leader or quarry is unlinked, the
+/// follower-position, follower-duration, and bond effects are stripped, the
+/// victim's creature-name slot is released, and the square is redrawn.
+/// Returns the corpse, if one was made.
 /// C: `actorsys.c::destroy_actor`.
 // @c-function destroy_actor
 pub fn destroy_actor(
@@ -1449,7 +1520,15 @@ fn link_actor_chain_into_world(game: &mut GameState, leader: Id<Actor>) {
     game.creature_head = Some(leader);
 }
 
-/// Populate level actors using the recovered rules.
+/// Stocks a level with creatures: level*2+8 of them, capped at thirty
+/// (twenty on a marked level; catalog section 18).  Kinds roll d22-1
+/// per creature - or once for all when fixed_kind is 1 - refusing kinds
+/// 1 and 17; each is made at level/3+1 with a rolled variant, armed
+/// with mode 1 (11 in 20) or 2, and banked until clock + d10 + 1.
+/// Past level 30, a creature outleveling (level-30)/2 becomes a band
+/// leader: up to ten more of its kind follow at a level that decays by
+/// a quarter half the time, are seeded near the leader, and the band
+/// ends with loot dropped at the leader's feet.
 /// C: `actorsys.c::populate_level_actors`.
 // @c-function populate_level_actors
 pub fn populate_level_actors(
@@ -1626,7 +1705,19 @@ fn try_ai_candidates(
     false
 }
 
-/// Implement the recovered object ai turn operation.
+/// One monster turn.  A sleeping/banked creature (state flag 2) only
+/// regenerates.  A creature with equipment slots may pick up (11 in 20)
+/// a plain item lying on its square, unless the item bears a kind-0x55
+/// or 0x56 effect or the creature's modes 0x10/0x20 forbid it.  Dim
+/// creatures give up distant quarries (intelligence <= 10 past 25
+/// squares, <= 15 past 50).  The turn then builds a situation mask -
+/// quarry visible (1) or not (0x80), farther than 5 (4), adjacent (8),
+/// or in between (0x800); band 3..4 of value_band usually (75%) swaps in
+/// the fleeing bit 0x40, and no quarry asks for the idle bit 0x8000 -
+/// filters the creature's actions by it, and keeps trying randomly
+/// chosen candidates until one acts.  A candidate with no handler only
+/// prints its mm1/mm2/mm3 marker.  When nothing acts, or the actor is
+/// done, its pace cost or rest is banked.
 /// C: `actorsys.c::object_ai_turn`.
 // @c-function object_ai_turn
 pub fn object_ai_turn(
@@ -1729,7 +1820,10 @@ pub fn object_ai_turn(
     }
 }
 
-/// Create chained cell entity using the recovered rules.
+/// If the square holds no creature, makes the chained-cell creature kind
+/// (the umbrella unit binds create_creature to create_creature), starts it
+/// hunting, banks it until ten turns from now, and prepends its whole band to
+/// the creatures-alive chain before placing it on the square.
 /// C: `actorsys.c::create_chained_cell_entity`.
 // @c-function create_chained_cell_entity
 pub fn create_chained_cell_entity(
@@ -1758,7 +1852,11 @@ pub fn create_chained_cell_entity(
     }
 }
 
-/// Create level cell entity using the recovered rules.
+/// Makes the special kind-zero, variant-seventeen creature (the one whose
+/// death clears the hero's corresponding mode bit in actdeath.c) at the
+/// dungeon level plus ten, capped at the factory maximum. It banks ten turns,
+/// places the creature on the
+/// square, and prepends it to the creatures-alive chain.
 /// C: `actorsys.c::create_level_cell_entity`.
 // @c-function create_level_cell_entity
 pub fn create_level_cell_entity(
@@ -1789,7 +1887,7 @@ pub fn create_level_cell_entity(
     }
 }
 
-/// Populate actors using the recovered rules.
+/// Constraints and placement origin for one depth-scaled population pass.
 /// C: `actorsys.c::populate_actors`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ActorPopulationRequest {
@@ -1799,14 +1897,14 @@ pub struct ActorPopulationRequest {
     pub variant: Option<usize>,
     /// Population strength/depth parameter used to scale the placement run.
     pub strength: GameInt,
-    /// Semantic requested value.
+    /// Desired population count, or `None` to derive it from `strength`.
     pub requested: Option<usize>,
-    /// Semantic origin value.
+    /// Centre cell around which the population pass searches for placements.
     pub origin: Position,
 }
 
 // @c-function populate_actors
-/// Perform the populate actors operation.
+/// Manufacture and place the requested number of actors near an origin.
 pub fn populate_actors(
     pool: &mut PoolState,
     game: &mut GameState,
@@ -1876,7 +1974,10 @@ pub fn populate_actors(
     true
 }
 
-/// Apply random focus action using the recovered rules.
+/// Breeder-effect handler: after a one-in-five skip, the acting creature
+/// spawns one more of its own kind, variant, and level beside itself. A
+/// non-hero spawner usually sheds the effect, then pays its pace
+/// cost into its banked moves.  The first two arguments are ignored.
 /// C: `actorsys.c::apply_random_focus_action`.
 // @c-function apply_random_focus_action
 pub fn apply_random_focus_action(
@@ -1915,7 +2016,10 @@ pub fn apply_random_focus_action(
     true
 }
 
-/// Apply source focus action using the recovered rules.
+/// Spawner-effect handler for kind 3: variant by coin flip, level from
+/// the effect's magnitude, count selected by the population factory,
+/// and position arguments passed through. A non-hero spawner sheds the
+/// effect 4 times in 20 and pays its pace cost.
 /// C: `actorsys.c::apply_source_focus_action`.
 // @c-function apply_source_focus_action
 pub fn apply_source_focus_action(
@@ -1959,7 +2063,10 @@ pub fn apply_source_focus_action(
     true
 }
 
-/// Update focused actor using the recovered rules.
+/// Respawn-effect handler: stocks kind-2 creatures at the effect's
+/// magnitude level, count taken from the population census.  A non-hero
+/// bearer pays its pace cost into its banked moves and sheds the effect
+/// 4 times in 20.
 /// C: `actorsys.c::update_focused_actor`.
 // @c-function update_focused_actor
 pub fn update_focused_actor(
@@ -1996,12 +2103,19 @@ pub fn update_focused_actor(
     true
 }
 
-/// Apply all related records using the recovered rules.
+/// Strip each of the eleven listed effect kinds from the creature's
+/// effect chain.
 /// C: `actorsys.c::apply_all_related_records`.
 // @c-function apply_all_related_records
 pub fn apply_all_related_records(pool: &mut PoolState, game: &mut GameState, owner: Id<Actor>) {
-    let related_kinds = game.bestiary.related_effect_kinds.clone();
-    for kind in related_kinds.into_iter().take(RELATED_EFFECT_KIND_COUNT) {
+    for kind in game
+        .bestiary
+        .related_effects
+        .iter()
+        .copied()
+        .take(RELATED_EFFECT_KIND_COUNT)
+    {
+        let kind = kind.record_kind();
         if let Some(effect) = game
             .effects
             .find_by_kind(game.actors.get(owner).effects, kind)
@@ -2016,9 +2130,9 @@ mod tests {
     use super::*;
     use crate::cellrm::{ActorDisplayStyle, RenderedGlyph};
     use crate::model::{
-        ActionDefinition, ActorSpecies, ActorTemplateAttributes, ActorTemplateHitDice,
-        BestiaryCatalog, BestiaryNameEntry, Dice, ItemCatalog, ItemKind, MapGrid, TerrainKind,
-        TypeCatalog,
+        test_catalog_slice, test_item_classes, ActionDefinition, ActorSpecies,
+        ActorTemplateAttributes, ActorTemplateHitDice, BestiaryCatalog, BestiaryNameEntry, Dice,
+        ItemCatalog, ItemKind, MapGrid, TerrainKind, TypeCatalog,
     };
     use std::collections::VecDeque;
 
@@ -2182,14 +2296,14 @@ mod tests {
 
     fn action_catalog() -> TypeCatalog {
         TypeCatalog {
-            actions: vec![ActionDefinition::default(); 160],
+            actions: test_catalog_slice(vec![ActionDefinition::default(); 160]),
             ..TypeCatalog::default()
         }
     }
 
-    fn template(name: &str, base_level: u8) -> ActorTemplate {
+    fn template(name: &'static str, base_level: u8) -> ActorTemplate {
         ActorTemplate {
-            name: name.to_owned(),
+            name,
             hit_dice: ActorTemplateHitDice {
                 dice: Dice {
                     count: 1,
@@ -2215,28 +2329,47 @@ mod tests {
         }
     }
 
-    fn test_game() -> GameState {
+    fn test_game_with_first_template(
+        form_name_indices: &'static [usize],
+        template_flags: GameWord,
+        first_form_name: &'static str,
+        first_form_rank: u8,
+        second_form_rank: u8,
+    ) -> GameState {
         let mut grants = vec![vec![ActorGrant::default(); 16]; 8];
         grants[7].truncate(6);
+        let grant_tables = test_catalog_slice(grants.into_iter().map(test_catalog_slice).collect());
+        let mut name_entries = vec![BestiaryNameEntry::default(); 36];
+        name_entries[1] = BestiaryNameEntry {
+            name: first_form_name,
+            rank: first_form_rank,
+        };
+        name_entries[2].rank = second_form_rank;
+        let mut first_template = template("goblin", 1);
+        first_template.form_name_indices = form_name_indices;
+        first_template.flags = template_flags;
         let mut game = GameState {
             map: MapGrid::new(100, 50),
             item_catalog: ItemCatalog {
-                class_tables: vec![vec![ItemKind::default()]; 10],
+                class_tables: test_item_classes(vec![vec![ItemKind::default()]; 10]),
                 name_slots: vec![String::new(); 32],
                 ..ItemCatalog::default()
             },
             type_catalog: action_catalog(),
             bestiary: BestiaryCatalog {
-                name_entries: vec![BestiaryNameEntry::default(); 36],
+                name_entries: test_catalog_slice(name_entries),
                 species: vec![ActorSpecies {
-                    name: "goblins".to_owned(),
-                    variants: vec![template("goblin", 1), template("hobgoblin", 5)],
+                    name: "goblins",
+                    variants: test_catalog_slice(vec![first_template, template("hobgoblin", 5)]),
                 }],
-                grant_tables: grants,
-                related_choices: (0..9).map(|index| format!("choice {index}")).collect(),
-                experience_requirements: vec![100; 22],
-                death_phrases: vec![" dies".to_owned(); 7],
-                related_effect_kinds: vec![26; 11],
+                grant_tables,
+                related_choices: &[
+                    "choice 0", "choice 1", "choice 2", "choice 3", "choice 4", "choice 5",
+                    "choice 6", "choice 7", "choice 8",
+                ],
+                experience_requirements: &[100; 22],
+                death_phrases: &[" dies"; 7],
+                related_effects: &[CatalogEffect::Kind(26); 11],
             },
             ..GameState::default()
         };
@@ -2248,12 +2381,13 @@ mod tests {
         game
     }
 
+    fn test_game() -> GameState {
+        test_game_with_first_template(&[], 0, "", 0, 0)
+    }
+
     #[test]
     fn template_and_form_rank_counts_use_structured_catalogs() {
-        let mut game = test_game();
-        game.bestiary.name_entries[1].rank = 2;
-        game.bestiary.name_entries[2].rank = 5;
-        game.bestiary.species[0].variants[0].form_name_indices = vec![1, 2];
+        let game = test_game_with_first_template(&[1, 2], 0, "", 2, 5);
         assert_eq!(count_templates_within_level(&game, 0, 4), 1);
         assert_eq!(count_templates_within_level(&game, 0, 5), 2);
         assert_eq!(
@@ -2280,15 +2414,13 @@ mod tests {
 
     #[test]
     fn creature_factory_sets_stats_form_and_typed_pack_links() {
-        let mut game = test_game();
+        let mut game =
+            test_game_with_first_template(&[1], TEMPLATE_EXTRA_COPY_MASK & (1 << 10), "", 1, 0);
         let mut pool = PoolState::default();
         let mut services = TestServices {
             random: [1, 2, 1, 1, 1, 1].into(),
             ..TestServices::default()
         };
-        game.bestiary.name_entries[1].rank = 1;
-        game.bestiary.species[0].variants[0].form_name_indices = vec![1];
-        game.bestiary.species[0].variants[0].flags = TEMPLATE_EXTRA_COPY_MASK & (1 << 10);
         let leader = create_creature(
             &mut pool,
             &mut game,
@@ -2311,11 +2443,9 @@ mod tests {
 
     #[test]
     fn description_uses_form_name_and_true_sight_relationship() {
-        let mut game = test_game();
+        let mut game = test_game_with_first_template(&[1], 0, "black", 0, 0);
         let mut pool = PoolState::default();
         let mut services = TestServices::default();
-        game.bestiary.name_entries[1].name = "black".to_owned();
-        game.bestiary.species[0].variants[0].form_name_indices = vec![1];
         let owner = game.actors.insert(Actor::default());
         prepend_actor_effect(
             &mut game,
@@ -2384,7 +2514,8 @@ mod tests {
     fn related_effect_sweep_removes_each_catalogued_kind() {
         let mut game = test_game();
         let mut pool = PoolState::default();
-        game.bestiary.related_effect_kinds = (100..111).collect();
+        game.bestiary.related_effects =
+            test_catalog_slice((100..111).map(CatalogEffect::Kind).collect());
         let actor = game.actors.insert(Actor::default());
         for kind in 100..111 {
             prepend_actor_effect(

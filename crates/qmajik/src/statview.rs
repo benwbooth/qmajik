@@ -117,15 +117,22 @@ const CONDITION_DESCRIPTOR_INDICES: [usize; 30] = [
 ];
 
 #[derive(Clone, Copy)]
+/// Which byte of an actor supplies a condition shown on the status screen.
 enum ActorFlagSource {
+    /// Persistent or effect-driven [`ActorStateFlags`].
     State,
+    /// Movement and physical-condition [`ActorModes`].
     Mode,
 }
 
 #[derive(Clone, Copy)]
+/// Mapping from one actor bit to its human-readable condition descriptor.
 struct FlagCondition {
+    /// Actor flag byte against which `mask` is tested.
     source: ActorFlagSource,
+    /// Single semantic actor flag to test.
     mask: u8,
+    /// Index into the recovered status descriptor string catalog.
     descriptor_index: usize,
 }
 
@@ -229,30 +236,30 @@ const FAREWELL_LINES: [&str; 6] = [
 pub struct StatusStatRow {
     /// Player-facing or catalog name.
     pub name: &'static str,
-    /// Semantic current value.
+    /// Actor's effective value after active effects and equipment.
     pub current: GameInt,
-    /// Semantic maximum value.
+    /// Unmodified/base value shown beside the effective value.
     pub maximum: GameInt,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-/// Semantic data carried by monster status screen.
+/// Fully formatted, renderer-independent description of one inspected actor.
 pub struct MonsterStatusScreen {
-    /// Semantic title value.
+    /// Heading identifying whether the subject is the hero or a monster.
     pub title: &'static str,
-    /// Semantic stat rows value.
+    /// Six attribute rows in the original screen order.
     pub stat_rows: Vec<StatusStatRow>,
-    /// Semantic species value.
+    /// Generated species/form name visible to the observer.
     pub species: String,
-    /// Semantic creature type value.
+    /// Broad bestiary family used by the original status text.
     pub creature_type: String,
-    /// Semantic level value.
+    /// Current character or monster level, not dungeon depth.
     pub level: u8,
-    /// Semantic alignment value.
+    /// Human-readable alignment derived from the actor's alignment byte.
     pub alignment: String,
     /// Pre-wrapped lines, including `CONDITION: ` on the first rendered line.
     pub condition_lines: Vec<String>,
-    /// Semantic continue prompt value.
+    /// Modal prompt printed after the last condition line.
     pub continue_prompt: &'static str,
 }
 
@@ -262,13 +269,13 @@ pub struct MonsterStatusScreen {
 pub trait StatViewGameServices: ActorGameServices {
     /// Render status panel line.
     fn render_status_panel_line(&mut self, game: &GameState, line: u8, text: &str);
-    /// Perform the echo input glyph operation.
+    /// Echo one typed glyph in the active text-entry field.
     fn echo_input_glyph(&mut self, glyph: u8);
-    /// Perform the erase input glyph operation.
+    /// Erase the most recently echoed text-entry glyph.
     fn erase_input_glyph(&mut self);
     /// Load text resource.
     fn load_text_resource(&mut self, name: &str) -> Option<String>;
-    /// Perform the total actor effect operation.
+    /// Sum matching active and equipment effects on an actor.
     fn total_actor_effect(
         &mut self,
         game: &GameState,
@@ -280,19 +287,19 @@ pub trait StatViewGameServices: ActorGameServices {
     fn choose_related_record(&mut self, game: &GameState, actor: Id<Actor>) -> String;
     /// Render monster status screen.
     fn render_monster_status_screen(&mut self, screen: &MonsterStatusScreen);
-    /// Perform the restore alternate text border operation.
+    /// Restore the border saved before entering an alternate text screen.
     fn restore_alternate_text_border(&mut self);
-    /// Perform the enter alternate text layout operation.
+    /// Switch from the game view to the full-width alternate text layout.
     fn enter_alternate_text_layout(&mut self);
-    /// Perform the initialize graphics text layout operation.
+    /// Initialize the normal map, status, and message text regions.
     fn initialize_graphics_text_layout(&mut self);
-    /// Perform the redraw map viewport operation.
+    /// Redraw every cell in the visible map viewport.
     fn redraw_map_viewport(&mut self, game: &mut GameState);
     /// Render new game menu.
     fn render_new_game_menu(&mut self, lines: &[&str; 3]);
     /// Render farewell panel.
     fn render_farewell_panel(&mut self, lines: &[&str; 6]);
-    /// Perform the shutdown and exit operation.
+    /// Shut down native resources and terminate after a fatal UI error.
     fn shutdown_and_exit(&mut self, status: i32) -> !;
     /// Return `true` when the pack rejected the item and dropped it.
     fn insert_inventory_chain(
@@ -309,7 +316,7 @@ pub trait StatViewGameServices: ActorGameServices {
         actor: Id<Actor>,
         choices: &[Id<Item>],
     ) -> Option<Id<Item>>;
-    /// Perform the clone item record operation.
+    /// Allocate a detached copy of an item record and its effects.
     fn clone_item_record(
         &mut self,
         pool: &mut PoolState,
@@ -330,11 +337,11 @@ pub trait StatViewGameServices: ActorGameServices {
         item: Id<Item>,
         tag: GameWord,
     ) -> bool;
-    /// Perform the walk mutating item effects operation.
+    /// Visit an item's effect chain while permitting handlers to detach nodes.
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: GameWord);
     /// Select held item.
     fn select_held_item(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Id<Item>>;
-    /// Perform the report cell group failure operation.
+    /// Abort after detecting an impossible cell-chain ownership invariant.
     fn report_cell_group_failure(&mut self, code: &str) -> !;
 }
 
@@ -486,7 +493,10 @@ pub fn draw_time(game: &GameState, services: &mut impl StatViewGameServices) {
     );
 }
 
-/// Read text input using the recovered rules.
+/// Read a line of typed text at the pen position: printable keys echo
+/// through the shared one-character string, backspace steps back one
+/// character width and repaints the square from the wipe tile, and
+/// return or escape ends the line.
 /// C: `statview.c::read_text_input`.
 // @c-function read_text_input
 pub fn read_text_input(services: &mut impl StatViewGameServices) -> String {
@@ -510,7 +520,7 @@ pub fn read_text_input(services: &mut impl StatViewGameServices) -> String {
     String::from_utf8_lossy(&text).into_owned()
 }
 
-/// Read and echo key using the recovered rules.
+/// Read one key and echo it at the pen position (escape is not echoed).
 /// C: `statview.c::read_and_echo_key`.
 // @c-function read_and_echo_key
 pub fn read_and_echo_key(services: &mut impl StatViewGameServices) -> u8 {
@@ -521,7 +531,8 @@ pub fn read_and_echo_key(services: &mut impl StatViewGameServices) -> u8 {
     key
 }
 
-/// Implement the recovered parse number operation.
+/// Parse an unsigned int decimal number, or hexadecimal after "0x"; any
+/// other character yields zero.
 /// C: `statview.c::parse_number`.
 // @c-function parse_number
 pub fn parse_number(text: &[u8]) -> u16 {
@@ -547,7 +558,8 @@ pub fn parse_number(text: &[u8]) -> u16 {
     parsed
 }
 
-/// Implement the recovered decode rumor operation.
+/// Undo the rumor cipher: characters at or above 'A' rotate back by
+/// thirteen within a fifty-eight-character band.
 /// C: `statview.c::decode_rumor`.
 // @c-function decode_rumor
 pub fn decode_rumor(text: &mut [u8]) {
@@ -562,7 +574,9 @@ pub fn decode_rumor(text: &mut [u8]) {
     }
 }
 
-/// Show random rumor using the recovered rules.
+/// Pick a random line from rumors.h: the first line holds the rumor
+/// count, a d(count) roll picks how many lines to read into the buffer,
+/// and the last one read is decoded in place.
 /// C: `statview.c::show_random_rumor`.
 // @c-function show_random_rumor
 pub fn show_random_rumor(services: &mut impl StatViewGameServices) -> String {
@@ -586,7 +600,8 @@ pub fn show_random_rumor(services: &mut impl StatViewGameServices) -> String {
     String::from_utf8_lossy(&decoded).into_owned()
 }
 
-/// Show rumor event using the recovered rules.
+/// Reading a rumor: an acting creature with base intelligence under
+/// fourteen fails half the time; otherwise a decoded rumor prints.
 /// C: `statview.c::show_rumor_event`. The recovered argument is unused; the
 /// intelligence check is against the shared focus actor.
 // @c-function show_rumor_event
@@ -621,7 +636,7 @@ fn append_condition(lines: &mut Vec<String>, current: &mut String, detail: &str)
 }
 
 fn condition_text(game: &GameState, descriptor_index: usize) -> &str {
-    &game.type_catalog.actions[descriptor_index].condition_text
+    game.type_catalog.actions[descriptor_index].condition_text
 }
 
 fn build_stat_rows(
@@ -757,7 +772,17 @@ fn build_condition_lines(game: &GameState, subject: Id<Actor>, species_known: bo
     lines
 }
 
-/// Draw monster status screen using the recovered rules.
+/// Draw the full-screen MONSTER STATUS sheet: the twelve stat rows as
+/// "cur/max" pairs, the species/type names (masked as Human townsperson
+/// while a creature-disguise effect holds and the hero lacks true sight
+/// counter, which instead strips the disguise and restores the glyph),
+/// level, alignment, and the CONDITION line assembled from the flag
+/// masks and effect kinds, wrapping at the panel edge; a hunger effect
+/// below the satiated threshold appends "hungry".  Waits for a key and
+/// clears the screen again.  maximum_or_condition_written and
+/// current_or_condition_row are reused scratch: the stat pair while
+/// listing stats, then a wrote-a-condition flag and the wrap row while
+/// listing conditions.
 /// C: `statview.c::draw_monster_status_screen`.
 // @c-function draw_monster_status_screen
 pub fn draw_monster_status_screen(
@@ -793,8 +818,10 @@ pub fn draw_monster_status_screen(
     let (species, creature_type) = if species_known {
         let species = &game.bestiary.species[usize::from(actor.kind_index)];
         (
-            species.name.clone(),
-            species.variants[usize::from(actor.variant.0)].name.clone(),
+            species.name.to_owned(),
+            species.variants[usize::from(actor.variant.0)]
+                .name
+                .to_owned(),
         )
     } else {
         ("Human".to_owned(), "townsperson".to_owned())
@@ -814,7 +841,11 @@ pub fn draw_monster_status_screen(
     services.restore_alternate_text_border();
 }
 
-/// Show monster status using the recovered rules.
+/// The S (monster status) action: pick a target square and require a
+/// visible creature there; its status screen shows when it is the hero,
+/// one of the hero's own (owner == hero), or the hero holds the
+/// Knowledge (a kind-0xa8 effect).  Afterwards the map view, panel
+/// lines and level heading are redrawn.
 /// C: `statview.c::show_monster_status`.
 // @c-function show_monster_status
 pub fn show_monster_status(
@@ -885,7 +916,13 @@ fn create_starting_item(
     let _ = services.insert_inventory_chain(pool, game, hero, item);
 }
 
-/// Set up new game using the recovered rules.
+/// Show the title menu ((s)tart / escape to the exit panel), then build
+/// the shared_game_state.hero: kind zero with one of sixteen starting variants, hunting
+/// (state bit 1) with ten turn credits, experience seeded at 50 doubled
+/// once per level past two (additions capped at 524288), and a pack of
+/// one class-2 item, four class-3 items, five random class-1 items and
+/// five class-1 items from the kind table - all marked identified.  The
+/// shared_game_state.hero lands in the shared_game_state.hero pointer and the first party slot.
 /// C: `statview.c::setup_new_game`.
 // @c-function setup_new_game
 pub fn setup_new_game(
@@ -980,7 +1017,8 @@ pub fn setup_new_game(
     hero
 }
 
-/// Draw six line panel using the recovered rules.
+/// Draw the six farewell lines, wait for a key, shut the graphics mode
+/// down and leave the program with exit code 1.
 /// C: `statview.c::draw_six_line_panel`.
 // @c-function draw_six_line_panel
 pub fn draw_six_line_panel(services: &mut impl StatViewGameServices) -> ! {
@@ -992,22 +1030,44 @@ pub fn draw_six_line_panel(services: &mut impl StatViewGameServices) -> ! {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
+/// Decoded four-bit relationship among right hand, left hand, and shield arm.
+///
+/// Bits are preserved from the recovered branch table: right occupied, left
+/// occupied, left equals shield, and left equals right. Equality is tested on
+/// optional record handles, so some nominal states also encode equality among
+/// empty slots and must remain distinct for exact behavior.
 enum HandState {
+    /// Neither hand contains an item and neither equality bit is set.
     Empty = 0,
+    /// Only the right hand contains an item.
     RightOccupied = 1,
+    /// Only the left hand contains an item.
     LeftOccupied = 2,
+    /// Both hands contain distinct items.
     BothSeparate = 3,
+    /// Empty left and shield slots compare equal.
     LeftEqualsShield = 4,
+    /// Right hand occupied while empty left and shield slots compare equal.
     RightAndLeftShield = 5,
+    /// Left hand holds the same item as the shield arm.
     LeftOccupiedShield = 6,
+    /// Both hands occupied and the left item is also equipped as the shield.
     BothWithLeftShield = 7,
+    /// Left and right slots compare equal, usually because both are empty.
     LeftEqualsRight = 8,
+    /// Right occupied with the remaining empty slots sharing a null handle.
     RightAndShared = 9,
+    /// Left occupied while its handle relationships form an invalid sharing.
     LeftAndShared = 10,
+    /// Both hands refer to one two-handed item.
     BothShared = 11,
+    /// Empty hand slots and shield comparisons produce both equality bits.
     LeftShieldAndShared = 12,
+    /// Right occupied plus an impossible shared shield relationship.
     RightShieldShared = 13,
+    /// Left/shield occupied plus an impossible right-hand relationship.
     LeftShieldShared = 14,
+    /// All occupancy and equality bits are set; treated as invalid sharing.
     AllRelations = 15,
 }
 
@@ -1047,9 +1107,13 @@ impl HandState {
 }
 
 #[derive(Clone, Copy)]
+/// Snapshot of the three equipment slots consulted by pack operations.
 struct HandItems {
+    /// Item in the actor's right hand.
     right: Option<Id<Item>>,
+    /// Item in the actor's left hand.
     left: Option<Id<Item>>,
+    /// Item strapped to the shield-arm slot.
     shield: Option<Id<Item>>,
 }
 
@@ -1170,7 +1234,15 @@ fn finish_pack_action(
     true
 }
 
-/// Implement the recovered get item from pack operation.
+/// The G (get from pack) action: list the unburied pack items, let the
+/// player pick one and possibly split a stacked quantity, then put it in
+/// a hand.  hand_state sums 1 right hand full, 2 left full, 4 left is
+/// the shield arm's item, 8 left equals right; two-handed items
+/// (categories bit 0x800) empty both hands first.  A displaced item's
+/// kind-0x3eb handlers may veto letting go (the take is undone); the
+/// clone of a split stack runs its kind-0x3f0 arrival actions and the
+/// taken item its kind-0x3ec actions.  Taking costs one action's worth
+/// of turn credit.
 /// C: `statview.c::get_item_from_pack`.
 // @c-function get_item_from_pack
 pub fn get_item_from_pack(
@@ -1403,7 +1475,9 @@ pub fn get_item_from_pack(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ActionDefinition, Actor, EffectRecord};
+    use crate::model::{
+        test_catalog_slice, test_catalog_text, ActionDefinition, Actor, EffectRecord,
+    };
 
     #[test]
     fn number_parser_preserves_the_recovered_c_rules() {
@@ -1425,12 +1499,14 @@ mod tests {
     #[test]
     fn condition_builder_uses_semantic_flags_effects_and_wrapping() {
         let mut game = GameState::default();
-        game.type_catalog.actions = (0..171)
-            .map(|index| ActionDefinition {
-                condition_text: format!("condition-{index}"),
-                ..ActionDefinition::default()
-            })
-            .collect();
+        game.type_catalog.actions = test_catalog_slice(
+            (0..171)
+                .map(|index| ActionDefinition {
+                    condition_text: test_catalog_text(format!("condition-{index}")),
+                    ..ActionDefinition::default()
+                })
+                .collect(),
+        );
         let actor = game.actors.insert(Actor {
             state_flags: ActorStateFlags(ActorStateFlags::CONFUSED),
             modes: ActorModes(ActorModes::FLYING),

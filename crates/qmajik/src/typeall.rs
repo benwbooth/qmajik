@@ -25,13 +25,17 @@ const LAST_MAP_COLUMN: GameInt = 49;
 const MASTER_VARIANT_INDEX_MASK: GameWord = 32_767;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Closed set of semantic action target choices.
+/// Entity category supplied to a definition handler.
+///
+/// The DOS dispatcher accepted an untyped pointer. Keeping the three legal
+/// target shapes explicit prevents actor, item, and map coordinates from being
+/// accidentally interchanged by native callers.
 pub enum ActionTarget {
-    /// Use the actor case.
+    /// Apply the definition to an actor record.
     Actor(Id<Actor>),
-    /// Use the item case.
+    /// Apply the definition to an item record.
     Item(Id<Item>),
-    /// Use the position case.
+    /// Apply the definition to a dungeon-map coordinate.
     Position(Position),
 }
 
@@ -55,9 +59,9 @@ pub trait TypeGameServices: CommandGameServices {
         game: &mut GameState,
         actor: Id<Actor>,
     ) -> Option<Position>;
-    /// Perform the keyboard key ready operation.
+    /// Report whether a key is waiting without blocking the scheduler.
     fn keyboard_key_ready(&mut self) -> bool;
-    /// Perform the adjust scrolling view operation.
+    /// Recenter or scroll the map viewport after movement in `direction`.
     fn adjust_scrolling_view(
         &mut self,
         game: &mut GameState,
@@ -90,7 +94,8 @@ fn opposite(direction: Direction) -> Direction {
     }
 }
 
-/// Count link groups using the recovered rules.
+/// Count the piles on an item chain: records whose flag word has the
+/// low bit set belong to the pile started by the record before them.
 /// C: `typeall.c::count_link_groups`.
 // @c-function count_link_groups
 pub fn count_link_groups(game: &GameState, mut item: Option<Id<Item>>) -> usize {
@@ -111,7 +116,8 @@ pub fn count_link_groups(game: &GameState, mut item: Option<Id<Item>>) -> usize 
     groups
 }
 
-/// Count adjacent kind two using the recovered rules.
+/// Count the neighbours of a kind-2 square whose own kind word is 2,
+/// walking the eight directions in ring order.
 /// C: `typeall.c::count_adjacent_kind_two`.
 // @c-function count_adjacent_kind_two
 pub fn count_adjacent_kind_two(game: &GameState, position: Position) -> usize {
@@ -131,7 +137,7 @@ pub fn count_adjacent_kind_two(game: &GameState, position: Position) -> usize {
     count
 }
 
-/// Return whether four kind transitions under the recovered rules.
+/// Test the four recovered kind transitions that qualify an action pair.
 /// C: `typeall.c::has_four_kind_transitions`.
 // @c-function has_four_kind_transitions
 pub fn has_four_kind_transitions(game: &GameState, position: Position) -> bool {
@@ -161,7 +167,7 @@ pub fn has_four_kind_transitions(game: &GameState, position: Position) -> bool {
     transitions == REQUIRED_TRANSITIONS
 }
 
-/// Return whether two open directions under the recovered rules.
+/// Test whether either of the two candidate directions is open.
 /// C: `typeall.c::has_two_open_directions`.
 // @c-function has_two_open_directions
 pub fn has_two_open_directions(game: &GameState, position: Position, direction: Direction) -> bool {
@@ -178,14 +184,14 @@ pub fn has_two_open_directions(game: &GameState, position: Position, direction: 
         >= 2
 }
 
-/// Implement the recovered clamp map row operation.
+/// Clamp a map row to the 0..99 grid.
 /// C: `typeall.c::clamp_map_row`.
 // @c-function clamp_map_row
 pub fn clamp_map_row(row: GameInt) -> u8 {
     row.clamp(0, LAST_MAP_ROW) as u8
 }
 
-/// Implement the recovered clamp map column operation.
+/// Clamp a map column to the 0..49 grid.
 /// C: `typeall.c::clamp_map_column`.
 // @c-function clamp_map_column
 pub fn clamp_map_column(column: GameInt) -> u8 {
@@ -193,23 +199,38 @@ pub fn clamp_map_column(column: GameInt) -> u8 {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Dominant axis used to rasterize an effect path through integer grid cells.
 enum LineShape {
+    /// Row and column advance together by one cell.
     Diagonal,
+    /// Row is fixed and only the column changes.
     SingleRow,
+    /// Column is fixed and only the row changes.
     SingleColumn,
+    /// Columns advance one at a time while the line equation derives rows.
     ColumnMajor,
+    /// Rows advance one at a time while the line equation derives columns.
     RowMajor,
 }
 
 #[derive(Clone, Copy, Debug)]
+/// Integer line equation and cursor rules for marking an effect trajectory.
 struct LineStepper {
+    /// Destination row used by [`LineStepper::reached`].
     target_row: GameInt,
+    /// Destination column used by [`LineStepper::reached`].
     target_column: GameInt,
+    /// Signed row distance from the original start to target.
     original_row_delta: GameInt,
+    /// Signed column distance from the original start to target.
     original_column_delta: GameInt,
+    /// Unit row movement toward the target.
     row_step: GameInt,
+    /// Unit column movement toward the target.
     column_step: GameInt,
+    /// Constant term of the recovered integer line equation.
     line_constant: GameInt,
+    /// Axis strategy that avoids division for straight and diagonal lines.
     shape: LineShape,
 }
 
@@ -273,7 +294,10 @@ impl LineStepper {
     }
 }
 
-/// Mark line path using the recovered rules.
+/// Mark bit 2 of every screen-grid square along the line from the start
+/// toward the target, stopping at blocking terrain: kinds 3 and 8, or
+/// kind 8 only when pass_kind_three is set.  The area and spread passes
+/// later process and clear the marked squares.
 /// C: `typeall.c::mark_line_path`.
 // @c-function mark_line_path
 pub fn mark_line_path(
@@ -305,7 +329,10 @@ fn position_in_bounds(position: Position) -> bool {
             .contains(&GameInt::from(position.column))
 }
 
-/// Update cell record amount using the recovered rules.
+/// Adjust the kind record hanging on a square's record list: find it
+/// (creating and attaching a fresh one when missing), add amount times
+/// polarity (plus or minus one, passed as unsigned int) to its magnitude,
+/// detach it when the total reaches zero, and mark the square changed.
 /// C: `typeall.c::update_cell_record_amount`.
 // @c-function update_cell_record_amount
 pub fn update_cell_record_amount(
@@ -403,7 +430,11 @@ fn dispatch_at_position(
     result
 }
 
-/// Execute position callbacks using the recovered rules.
+/// Run an action's handlers at a positioned record's own square: draw
+/// the definition's glyph when the square is in the hero's view and
+/// sight, then run the on-creature, on-lying, and always handlers.
+/// A freed record (flags 0x80) is skipped.  The position parameter is
+/// reused to hold the lying record, as in the original.
 /// C: `typeall.c::execute_position_callbacks`.
 // @c-function execute_position_callbacks
 pub fn execute_position_callbacks(
@@ -421,7 +452,10 @@ pub fn execute_position_callbacks(
     dispatch_at_position(game, services, position, action)
 }
 
-/// Execute cell position callbacks using the recovered rules.
+/// Run an action's handlers at one marked map square (bit 2 of the
+/// screen-grid attribute): draw the definition's glyph when the square
+/// is in the hero's view and sight, run the on-creature, on-lying, and
+/// always handlers, then clear the mark.
 /// C: `typeall.c::execute_cell_position_callbacks`.
 // @c-function execute_cell_position_callbacks
 pub fn execute_cell_position_callbacks(
@@ -440,7 +474,11 @@ pub fn execute_cell_position_callbacks(
     result
 }
 
-/// Execute item callbacks using the recovered rules.
+/// Run an item's handlers at the actor's own square: draw the
+/// definition's glyph when the square is in the hero's view and sight,
+/// then run the on-creature handler on the actor itself, the on-lying
+/// handler on the square's floor chain, and the always handler.  An
+/// actor no longer there (state bit 0x80) is skipped.
 /// C: `typeall.c::execute_item_callbacks`.
 // @c-function execute_item_callbacks
 pub fn execute_item_callbacks(
@@ -490,7 +528,11 @@ pub fn execute_item_callbacks(
     result
 }
 
-/// Apply bounded area using the recovered rules.
+/// Apply an action over a square area around the centre: mark every
+/// line from the centre to the clamped box edges (the marks stop at
+/// blocking terrain), then visit the marked squares ring by ring from
+/// the centre outward, running the action's cell callbacks and clearing
+/// each mark.  The radius is capped at 5 for definitions past 5.
 /// C: `typeall.c::apply_bounded_area`.
 // @c-function apply_bounded_area
 pub fn apply_bounded_area(
@@ -578,7 +620,12 @@ pub fn apply_bounded_area(
     }
 }
 
-/// Implement the recovered spread map effect operation.
+/// Spread a map effect around a square: the radius is the source amount
+/// over the variant's divisor plus one (capped at 5 past definition 5),
+/// the polarity comes from flag 0x80.  Every line from the centre to the
+/// clamped box edges is marked (stopping at blocking terrain), then each
+/// marked square's kind record is adjusted by the amount and the mark
+/// cleared, ring by ring from the centre outward.
 /// C: `typeall.c::spread_map_effect`.
 // @c-function spread_map_effect
 pub fn spread_map_effect(
@@ -690,7 +737,8 @@ pub fn spread_map_effect(
     }
 }
 
-/// Apply effect at compact position using the recovered rules.
+/// Spread the effect around the item's square with radius amount over
+/// the variant's divisor, plus one.
 /// C: `typeall.c::apply_effect_at_compact_position`.
 // @c-function apply_effect_at_compact_position
 pub fn apply_effect_at_compact_position(
@@ -710,7 +758,7 @@ pub fn apply_effect_at_compact_position(
     );
 }
 
-/// Apply pair at actor position using the recovered rules.
+/// Spread a map effect at the creature's square.
 /// C: `typeall.c::apply_pair_at_actor_position`.
 // @c-function apply_pair_at_actor_position
 pub fn apply_pair_at_actor_position(
@@ -723,7 +771,8 @@ pub fn apply_pair_at_actor_position(
     true
 }
 
-/// Apply effect at actor position using the recovered rules.
+/// Spread the effect around the creature's square with radius amount
+/// over the variant's divisor, plus one.
 /// C: `typeall.c::apply_effect_at_actor_position`.
 // @c-function apply_effect_at_actor_position
 pub fn apply_effect_at_actor_position(
@@ -744,7 +793,7 @@ pub fn apply_effect_at_actor_position(
     true
 }
 
-/// Apply pair at compact position using the recovered rules.
+/// Spread a map effect at the item's square.
 /// C: `typeall.c::apply_pair_at_compact_position`.
 // @c-function apply_pair_at_compact_position
 pub fn apply_pair_at_compact_position(
@@ -756,7 +805,10 @@ pub fn apply_pair_at_compact_position(
     spread_map_effect(pool, game, source, game.items.get(position).position());
 }
 
-/// Apply positioned chain using the recovered rules.
+/// Apply every record of a chain at the position's square: each is
+/// spread over a radius of its amount divided by its variant's divisor;
+/// the run continues while flag bit 1 chains records together.  The
+/// square is parked in the shared positioned row/column words first.
 /// C: `typeall.c::apply_positioned_chain`.
 // @c-function apply_positioned_chain
 pub fn apply_positioned_chain(
@@ -783,7 +835,11 @@ pub fn apply_positioned_chain(
     }
 }
 
-/// Apply actor effect chain using the recovered rules.
+/// Apply every record of a chain at the actor's own square: each is
+/// spread over a radius of its amount divided by its variant's divisor;
+/// the run continues while flag bit 1 chains records together.  The
+/// square is parked in the shared positioned row/column words, and a
+/// non-hero actor banks the action's cost.
 /// C: `typeall.c::apply_actor_effect_chain`.
 // @c-function apply_actor_effect_chain
 pub fn apply_actor_effect_chain(
@@ -816,7 +872,13 @@ pub fn apply_actor_effect_chain(
     true
 }
 
-/// Implement the recovered visible actor reaction operation.
+/// Report a random reaction of a creature the hero's sight path reaches
+/// (never the hero itself).  The subject reads "The Human" when the
+/// creature carries a kind-0x43d effect and the hero has no kind-0x39
+/// effect, "It" when no unblocked line of sight exists, otherwise
+/// `"The <kind name>"`. One of thirteen reaction lines is appended; the
+/// scream / spin / growl / moan reactions (indexes 0, 2, 5, 11) also
+/// broadcast a position record around the creature.
 /// C: `typeall.c::visible_actor_reaction`.
 // @c-function visible_actor_reaction
 pub fn visible_actor_reaction(
@@ -884,7 +946,10 @@ pub fn visible_actor_reaction(
     services.write_message_line(&format!("{subject}{}", REACTIONS[choice]));
 }
 
-/// Create actor position record using the recovered rules.
+/// Broadcast a short-lived kind-0x8092 record (top bit set: the low bits
+/// index the master variant table) over a radius-12 area around the
+/// actor's square, then free it again; plays sound-effect mode 0x10
+/// first.  Called for the noisy visible-actor reactions.
 /// C: `typeall.c::create_actor_position_record`.
 // @c-function create_actor_position_record
 pub fn create_actor_position_record(
@@ -913,7 +978,14 @@ pub fn create_actor_position_record(
     free_record_chain(pool, &mut game.effects, Some(effect));
 }
 
-/// Select terrain direction using the recovered rules.
+/// Steer a directed walk standing at the actor's square and heading in
+/// `direction`.  Returns -1 to stop the walk: something lies on the
+/// current square whose chain has no concealed-item marker, a creature holds
+/// the square ahead, or the corridor/terrain rules refuse the move.
+/// Returns a positive direction to continue in — possibly a turn found
+/// by chaining through the turn-direction nodes when a wall or doorway
+/// (walled or wall terrain) is ahead.  The middle classify call on the square
+/// behind is made and its result discarded, as in the original.
 /// C: `typeall.c::select_terrain_direction`.
 // @c-function select_terrain_direction
 pub fn select_terrain_direction(
@@ -992,7 +1064,12 @@ fn detach_actor_effect(
     free_record_chain(pool, &mut game.effects, Some(effect));
 }
 
-/// Update actor directed walk using the recovered rules.
+/// Advance a directed walk (the running command) by one step.  Escape
+/// aborts it (removing the walk record and banking one move); confusion
+/// effect on the walker randomises the heading.  After a successful step
+/// the hero's view edges are refreshed and the view scrolled; the corridor
+/// logic in select_terrain_direction then stops the walk or turns it.
+/// Returns 0 only when the step itself failed.
 /// C: `typeall.c::update_actor_directed_walk`.
 // @c-function update_actor_directed_walk
 pub fn update_actor_directed_walk(
@@ -1119,7 +1196,13 @@ fn update_sight_square(
     }
 }
 
-/// Implement the recovered keep sight line current operation.
+/// Keep the screen grid current along one sight ray from the given
+/// square out to the ring square: each square is redrawn, wiped, or
+/// remembered as its visibility changes (noticed squares show their map
+/// glyph; squares back in the open are blanked).  A square is noticed
+/// when its noticing roll beats 100 minus the shared_game_state.hero's stealth score; a
+/// blind shared_game_state.hero (flag 0x80) notices nothing.  The ray stops at a square
+/// that blocks sight unless the shared_game_state.hero sees through walls.
 /// C: `typeall.c::keep_sight_line_current`.
 // @c-function keep_sight_line_current
 pub fn keep_sight_line_current(
@@ -1169,7 +1252,9 @@ pub fn keep_sight_line_current(
     }
 }
 
-/// Refresh actor view edges using the recovered rules.
+/// Refresh the actor's sight ring: run one sight ray from the actor to
+/// every edge square of the clamped 25-by-25 box around it (12 is the
+/// sight limit), keeping the screen grid current along each ray.
 /// C: `typeall.c::refresh_actor_view_edges`.
 // @c-function refresh_actor_view_edges
 pub fn refresh_actor_view_edges(
@@ -1193,7 +1278,11 @@ pub fn refresh_actor_view_edges(
     }
 }
 
-/// Walk visible coordinate line using the recovered rules.
+/// column_pointer along the line toward the target
+/// square, drawing the glyph on squares in the hero's view and sight;
+/// each square costs 10 of the budget.  Returns 0 when blocking terrain
+/// (kind 3 or 8) ends the walk, 1 otherwise; refreshes the hero's view
+/// edges when the hero is the acting creature.
 /// C: `typeall.c::walk_visible_coordinate_line`.
 // @c-function walk_visible_coordinate_line
 pub fn walk_visible_coordinate_line(
@@ -1232,26 +1321,26 @@ pub fn walk_visible_coordinate_line(
     (true, position)
 }
 
-/// Implement the recovered trace grid effect operation.
+/// Parameters for propagating one spell/effect glyph across a grid line.
 /// C: `typeall.c::trace_grid_effect`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GridEffectTrace {
-    /// Semantic source value.
+    /// Effect definition whose range, handler, and glyph drive the trace.
     pub source: Id<EffectRecord>,
-    /// Semantic start value.
+    /// First cell of the line, normally the caster or impact origin.
     pub start: Position,
-    /// Semantic target value.
+    /// Requested endpoint before terrain and range truncate the line.
     pub target: Position,
-    /// Semantic remaining range value.
+    /// Range budget consumed one cell at a time by the trace.
     pub remaining_range: GameInt,
-    /// Semantic glyph value.
+    /// Transient glyph flashed on each visible affected cell.
     pub glyph: u8,
-    /// Semantic ignore terrain value.
+    /// Whether the effect crosses cells that normally stop line propagation.
     pub ignore_terrain: bool,
 }
 
 // @c-function trace_grid_effect
-/// Perform the trace grid effect operation.
+/// Walk an effect toward its target until range, terrain, or a handler stops it.
 pub fn trace_grid_effect(
     game: &mut GameState,
     services: &mut impl TypeGameServices,
@@ -1314,8 +1403,12 @@ fn charge_nonhero_action(
         game.actors.get(actor).stored_moves.wrapping_add(cost);
 }
 
-/// Apply actor action using the recovered rules.
-/// C: `typeall.c::apply_actor_action`.
+/// Apply a definition-dispatched action: resolve the target square, walk
+/// the visible line toward it with strength 10 * effect-adjusted stat
+/// + 5 * level (at least 10), then run the definition's on-creature,
+///   on-lying, and always handlers at the square reached. A non-hero
+///   actor that is still there banks the action's cost and reports 1.
+///   C: `typeall.c::apply_actor_action`.
 // @c-function apply_actor_action
 pub fn apply_actor_action(
     game: &mut GameState,
@@ -1351,7 +1444,11 @@ pub fn apply_actor_action(
     handler_result
 }
 
-/// Implement the recovered begin actor touch operation.
+/// Begin a touch action: resolve the target square, then trace the grid
+/// effect from the actor's square toward it with strength 10 * effect-
+/// adjusted stat + 5 * level (at least 10), drawing the variant's glyph
+/// and ignoring blocking terrain.  A non-hero actor that is still there
+/// banks the action's cost and reports 1.
 /// C: `typeall.c::begin_actor_touch`.
 // @c-function begin_actor_touch
 pub fn begin_actor_touch(
@@ -1394,8 +1491,13 @@ pub fn begin_actor_touch(
     result
 }
 
-/// Execute selected action using the recovered rules.
-/// C: `typeall.c::execute_selected_action`.
+/// Execute a selected action: resolve the target square, walk the
+/// visible line toward it with strength 10 * effect-adjusted stat
+/// + 5 * level (at least 10), park the reached square in the shared
+///   destination words, then apply each record of the action chain there
+///   (amount over its variant's divisor) while flag bit 1 chains the run
+///   on. A non-hero actor banks the action's cost.
+///   C: `typeall.c::execute_selected_action`.
 // @c-function execute_selected_action
 pub fn execute_selected_action(
     game: &mut GameState,
@@ -1441,7 +1543,9 @@ pub fn execute_selected_action(
     true
 }
 
-/// Dispatch kind descriptor using the recovered rules.
+/// Dispatch a record to its variant's handler (+0x0d of the 33-byte
+/// entry its kind selects), passing the acting creature in place of the
+/// caller's first argument.
 /// C: `typeall.c::dispatch_kind_descriptor`.
 // @c-function dispatch_kind_descriptor
 pub fn dispatch_kind_descriptor(
@@ -1494,7 +1598,11 @@ fn equipped_items(game: &GameState, actor: Id<Actor>) -> Vec<Id<Item>> {
     items
 }
 
-/// Dispatch item action using the recovered rules.
+/// Aim an item at an adjacent square and run its master-variant handlers
+/// (entry words +0x11 on the creature there, +0x0f on what lies there,
+/// +0x13 for the square itself); the hero gets a floor-or-equipment
+/// prompt ('f'/'e', escape cancels) and pile/inventory selection menus.
+/// Non-hero actors are charged a move's banked credit on success.
 /// C: `typeall.c::dispatch_item_action`.
 // @c-function dispatch_item_action
 pub fn dispatch_item_action(

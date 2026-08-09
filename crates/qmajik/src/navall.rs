@@ -183,7 +183,7 @@ pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
         actor: Id<Actor>,
         movement: Id<EffectRecord>,
     );
-    /// Perform the object attempt step operation.
+    /// Resolve one actor step, including blockers, combat, and cell effects.
     fn object_attempt_step(
         &mut self,
         game: &mut GameState,
@@ -197,7 +197,7 @@ pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
         item: Id<Item>,
         tag: EffectTag,
     ) -> bool;
-    /// Perform the item effects handle operation.
+    /// Return the mutable effect-chain head associated with an item.
     fn item_effects_handle(
         &mut self,
         game: &mut GameState,
@@ -205,7 +205,7 @@ pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
         tag: EffectTag,
         target: NavigationEffectTarget,
     ) -> bool;
-    /// Perform the walk mutating item effects operation.
+    /// Visit an item's effect chain while permitting handlers to detach nodes.
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: EffectTag);
     /// Choose inventory item.
     fn choose_inventory_item(
@@ -225,17 +225,17 @@ pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
         actor: Id<Actor>,
         item: Id<Item>,
     ) -> Option<usize>;
-    /// Perform the blink map position operation.
+    /// Blink a cursor or highlight at a visible map coordinate.
     fn blink_map_position(&mut self, game: &GameState, glyph: u8, position: Position);
-    /// Perform the enter parley screen operation.
+    /// Replace the game viewport with the parley interface.
     fn enter_parley_screen(&mut self);
     /// Draw parley menu.
     fn draw_parley_menu(&mut self, title: &str, actions: &[&str]);
-    /// Perform the restore game screen operation.
+    /// Restore the map/status layout after a modal interface closes.
     fn restore_game_screen(&mut self);
     /// Show random rumor.
     fn show_random_rumor(&mut self) -> String;
-    /// Perform the give parley change operation.
+    /// Transfer the selected item or gold offered during parley.
     fn give_parley_change(&mut self, game: &mut GameState, actor: Id<Actor>, amount: GameInt);
     /// Remove item record.
     fn remove_item_record(
@@ -248,11 +248,11 @@ pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Closed set of semantic navigation effect target choices.
+/// Record category whose effects are consulted during navigation.
 pub enum NavigationEffectTarget {
-    /// Use the actor case.
+    /// Read movement modifiers attached to an actor.
     Actor(Id<Actor>),
-    /// Use the item case.
+    /// Read movement modifiers attached to an item.
     Item(Id<Item>),
 }
 
@@ -478,7 +478,10 @@ fn inventory_contains_flag(game: &GameState, actor: Id<Actor>, flag: GameWord) -
     })
 }
 
-/// Update actor rest using the recovered rules.
+/// Per-turn rest tick.  When the actor is the hero an 11-in-20 roll
+/// regains hits and energy from the two recovery stats; any tiredness
+/// tiredness effect is removed ("you are less tired"); resting banks
+/// twice the usual action cost.  Gone creatures skip it.
 /// C: `navall.c::update_actor_rest`.
 // @c-function update_actor_rest
 pub fn update_actor_rest(
@@ -532,7 +535,10 @@ pub fn update_actor_rest(
     true
 }
 
-/// Implement the recovered confused wander or pursue tick operation.
+/// Turn tick for a creature carrying a confusion effect: while confused it
+/// acts randomly; otherwise, once it has a
+/// quarry, it attaches a wandering action with the linked-pursuit handler and
+/// moves toward the quarry.
 /// C: `navall.c::confused_wander_or_pursue_tick`.
 // @c-function confused_wander_or_pursue_tick
 pub fn confused_wander_or_pursue_tick(
@@ -563,7 +569,16 @@ pub fn confused_wander_or_pursue_tick(
     true
 }
 
-/// Update actor jump using the recovered rules.
+/// Make an actor jump toward its quarry, or in a random noncentral direction
+/// while confused.  Flying actors and actors in the second jump-suppressing
+/// mode refuse the action; tired actors rest instead.  An occupied landing
+/// direction is allowed only when the occupant is the hero.
+///
+/// Strength determines the initial jump power.  A failed dexterity check
+/// reduces it, carried weight converts it into movement displacement, and a
+/// tiring roll can attach the tired effect.  The primary movement record is
+/// followed by a destination record containing packed row and column values;
+/// move_actor_along_line consumes the pair.
 /// C: `navall.c::update_actor_jump`.
 // @c-function update_actor_jump
 pub fn update_actor_jump(
@@ -706,7 +721,9 @@ pub fn update_actor_jump(
     true
 }
 
-/// Select random action using the recovered rules.
+/// Random turn for a scrambled actor: six times in ten do nothing,
+/// otherwise walk one step in a random non-5 direction (5 = stand still).
+/// The effect record selects this handler but does not affect the choice.
 /// C: `navall.c::choose_random_action`.
 // @c-function choose_random_action
 pub fn choose_random_action(
@@ -727,7 +744,12 @@ pub fn choose_random_action(
     try_actor_direction_fallbacks(pool, game, services, actor, direction)
 }
 
-/// Select retreat direction using the recovered rules.
+/// Pick a retreat direction.  With a quarry that can currently see the
+/// actor, prefer the first adjacent passable square the quarry cannot
+/// reach with a straight path (a hiding step); otherwise step directly
+/// away from the quarry, or away from the hero when nothing has been
+/// fixed on.  The pick is handed to the fallback ladder, which veers
+/// around blocked squares.
 /// C: `navall.c::choose_retreat_direction`.
 // @c-function choose_retreat_direction
 pub fn choose_retreat_direction(
@@ -779,7 +801,8 @@ pub fn choose_retreat_direction(
     }
 }
 
-/// Clear node marks using the recovered rules.
+/// Clear bit 0x4 of the flag word on every item the creature carries:
+/// the whole pack chain, then each of the sixteen slot chains.
 /// C: `navall.c::clear_node_marks`.
 // @c-function clear_node_marks
 pub fn clear_node_marks(game: &mut GameState, actor: Id<Actor>) {
@@ -795,7 +818,10 @@ pub fn clear_node_marks(game: &mut GameState, actor: Id<Actor>) {
     }
 }
 
-/// Implement the recovered try actor direction fallbacks operation.
+/// Step ladder: try the wanted direction, then veer 45, 90 and 135
+/// degrees right and left of it in turn.  An actor boxed in on all
+/// seven bearings rests instead.  (direction is volatile so it stays
+/// addressable, matching the original code.)
 /// C: `navall.c::try_actor_direction_fallbacks`.
 // @c-function try_actor_direction_fallbacks
 pub fn try_actor_direction_fallbacks(
@@ -827,7 +853,8 @@ pub fn try_actor_direction_fallbacks(
     true
 }
 
-/// Apply record delta using the recovered rules.
+/// Compute the compass direction from one record's square to another's;
+/// the result is discarded here.
 /// C: `navall.c::apply_record_delta`.
 // @c-function apply_record_delta
 pub fn apply_record_delta(game: &GameState, from: Id<Actor>, to: Id<Actor>) -> Option<Direction> {
@@ -839,7 +866,14 @@ pub fn apply_record_delta(game: &GameState, from: Id<Actor>, to: Id<Actor>) -> O
     )
 }
 
-/// Implement the recovered shopkeeper track customer operation.
+/// Shopkeeper turn: while the hero is in sight and within four squares,
+/// greet him once (attaching the kind-0x88 watch record) and mark him
+/// (mode bit 2).  Once watched, search the hero's inventory and sixteen
+/// equipment slots for unpaid stock (item flag bit 4): holding some
+/// within six squares draws a warning; holding some farther away calls
+/// the guards - every never-noticing townsfolk of variant 0x10 on the
+/// live chain is roused and fixed on the hero, and the shop marks are
+/// cleared.  A customer who left empty-handed just loses the watch.
 /// C: `navall.c::shopkeeper_track_customer`.
 // @c-function shopkeeper_track_customer
 pub fn shopkeeper_track_customer(
@@ -933,7 +967,12 @@ pub fn shopkeeper_track_customer(
     true
 }
 
-/// Apply pool immersion using the recovered rules.
+/// Standing in a pool: the depth in thirds picks the tier - wet feet,
+/// wet knees, wading (with a slip roll against `stats_base[1]`, tag
+/// 0x41e, that costs extra time), or full immersion.  Immersion drains
+/// hit points unless a kind-0x5d effect lets the actor breathe liquids,
+/// and going below zero drowns it.  Observer messages are shown when
+/// the hero has a straight path to the victim.
 /// C: `navall.c::apply_pool_immersion`.
 // @c-function apply_pool_immersion
 pub fn apply_pool_immersion(
@@ -1021,7 +1060,13 @@ pub fn apply_pool_immersion(
     false
 }
 
-/// Resolve actor theft using the recovered rules.
+/// Resolve the acting thief's pickpocket attempt on the victim.  A roll
+/// against the victim's perception (tag 0x41e) lets the victim feel the
+/// tug (or announces the hero's own attempt).  A successful attack roll
+/// moves the head of the victim's inventory into the thief's pack; a
+/// monster thief then vanishes - detached from its square and replaced
+/// elsewhere - with a message when the robbed hero can still reach it.
+/// The thief pays a full action either way.
 /// C: `navall.c::resolve_actor_theft`.
 // @c-function resolve_actor_theft
 pub fn resolve_actor_theft(
@@ -1070,7 +1115,15 @@ pub fn resolve_actor_theft(
     true
 }
 
-/// Implement the recovered wake on noise operation.
+/// The acting creature's noise reaches this actor.  Only masterless
+/// acting creatures carry, 9 times in 20, and a silencing-field
+/// field on the actor's square silences it.  The hero hears a bellow
+/// when he is the one it happens to; a sleeping actor (state bit 2)
+/// wakes, with "wakes up!!" if the hero can see it.  An awake actor
+/// that notices things (mode bit 1 clear) and is not already involved
+/// picks up the acting creature's quarry - or fixes on the hero when
+/// the hero made the noise.  The acting creature banks a third of its
+/// action cost for the disturbance.
 /// C: `navall.c::wake_on_noise`.
 // @c-function wake_on_noise
 pub fn wake_on_noise(
@@ -1149,7 +1202,9 @@ pub fn wake_on_noise(
     true
 }
 
-/// Implement the recovered action w for actor operation.
+/// Monster 'wear' command: refused without an equipment block or while
+/// flying (mode 0x10); otherwise the chosen item goes to
+/// wear_selected_item.
 /// C: `navall.c::action_w_for_actor`.
 // @c-function action_w_for_actor
 pub fn action_w_for_actor(
@@ -1173,7 +1228,8 @@ pub fn action_w_for_actor(
     wear_selected_item(pool, game, services, actor, selected)
 }
 
-/// Implement the recovered action t for actor operation.
+/// Monster 'take off' command: same guards, then the worn-item menu
+/// picks what takeoff_selected_item removes.
 /// C: `navall.c::action_t_for_actor`.
 // @c-function action_t_for_actor
 pub fn action_t_for_actor(
@@ -1197,7 +1253,9 @@ pub fn action_t_for_actor(
     takeoff_selected_item(pool, game, services, actor, selected)
 }
 
-/// Detach selected item using the recovered rules.
+/// Free the item from wherever it is held.  Pack items just unlink; an
+/// item in hand slot 0 or 1 may veto (kind 0x3eb) - a veto still costs
+/// the turn.  Returns non-zero when the caller must stop.
 /// C: `navall.c::detach_selected_item`.
 // @c-function detach_selected_item
 pub fn detach_selected_item(
@@ -1247,7 +1305,12 @@ pub fn detach_selected_item(
     false
 }
 
-/// Implement the recovered wear selected item operation.
+/// Put the item on.  Fastenable items (descriptor flag 0x4000) chain
+/// onto the end of a chosen hand slot's item (item flag bit 1 links the
+/// chain); ordinary items take a free slot, and one whose category bit
+/// 0x100 claims slot 1 first sends the current occupant back to the
+/// pack.  Kind 0x3eb lets a held item veto its removal; kind 0x3e9
+/// fires the worn item's on-wear effects.
 /// C: `navall.c::wear_selected_item`.
 // @c-function wear_selected_item
 pub fn wear_selected_item(
@@ -1348,7 +1411,11 @@ pub fn wear_selected_item(
     true
 }
 
-/// Implement the recovered takeoff selected item operation.
+/// Take the item off.  Ordinary items stamp their fastened chain with
+/// the actor's square and may be vetoed by kind 0x3ea (on-take-off);
+/// fastened items (descriptor flag 0x4000) instead unlink from their
+/// chain, clearing the link bits.  Either way the item returns to the
+/// pack with a message.
 /// C: `navall.c::takeoff_selected_item`.
 // @c-function takeoff_selected_item
 pub fn takeoff_selected_item(
@@ -1439,7 +1506,8 @@ pub fn takeoff_selected_item(
     true
 }
 
-/// Implement the recovered blink visible target operation.
+/// Blink the square of the creature's quarry on the map, unless the
+/// quarry is gone (state 0x80) or nothing has been fixed on.
 /// C: `navall.c::blink_visible_target`.
 // @c-function blink_visible_target
 pub fn blink_visible_target(
@@ -1455,7 +1523,8 @@ pub fn blink_visible_target(
     }
 }
 
-/// Start flying using the recovered rules.
+/// Set the flying mode bit (0x10) unless already up; announced when the
+/// hero can see the acting creature.  Costs one banked move.
 /// C: `navall.c::start_flying`.
 // @c-function start_flying
 pub fn start_flying(
@@ -1477,7 +1546,7 @@ pub fn start_flying(
     true
 }
 
-/// Implement the recovered possibly land operation.
+/// A flyer lands 4 times in 20 per tick, announced the same way.
 /// C: `navall.c::possibly_land`.
 // @c-function possibly_land
 pub fn possibly_land(
@@ -1507,9 +1576,9 @@ fn parley_spell_list(game: &GameState, teacher: Id<Actor>, student: Id<Actor>) -
     let teacher_class = game.actors.get(teacher).variant.0;
     let student_class = game.actors.get(student).variant.0;
     if DIVINE_CLASSES.contains(&teacher_class) && DIVINE_CLASSES.contains(&student_class) {
-        Some(&game.type_catalog.divine_spells)
+        Some(game.type_catalog.divine_spells)
     } else if ARCANE_CLASSES.contains(&teacher_class) && ARCANE_CLASSES.contains(&student_class) {
-        Some(&game.type_catalog.arcane_spells)
+        Some(game.type_catalog.arcane_spells)
     } else {
         None
     }
@@ -1553,7 +1622,15 @@ fn schedule_follower_expiration(
     game.event_queue.insert(0, event);
 }
 
-/// Implement the recovered parley spell endowment operation.
+/// A gift to a townsfolk spell-caster of at least the student's level
+/// may teach a spell.  Both professions (the variant byte) must sit in
+/// the same list, divine or arcane; the candidates are the listed
+/// spells below level/3+1 of the teacher, one picked at random.  The
+/// student must carry the spellbook and the page matching the spell's
+/// level, and must not already know it (kind = spell | 0x8000 on the
+/// page).  On success the spell record is added to the page with the
+/// master-table strength and handler words, and the teacher announces
+/// the gift and disappears.
 /// C: `navall.c::parley_spell_endowment`.
 // @c-function parley_spell_endowment
 pub fn parley_spell_endowment(
@@ -1788,7 +1865,20 @@ fn first_unhandled_credit(game: &GameState, actor: Id<Actor>) -> Option<Id<Effec
     None
 }
 
-/// Implement the recovered parley with monster operation.
+/// The 'h' (parley) command.  Picks an adjacent monster and checks it
+/// will talk: not self, within one square, temperaments compatible (a
+/// rank-8 target attacks instead), no kind-0x98 muffling field on the
+/// actor's square, and effective intelligence (tag 0x41b) at least 10.
+/// The target's kind-0x6d temper record carries its disposition (0..10
+/// into the mood table); below 2 the parley breaks off, at 0 the
+/// monster attacks.  The menu then loops: (a)ttack, (g)ive, (w)heedle,
+/// (r)ipoff, (i)nformation, plus (b)uy / (s)ell / (c)redit when the
+/// target is a shopkeeper (townsfolk variant 0x11) trading against its
+/// kind-0x84 credit record; disposition drifts with each choice.  A
+/// generous enough gift can recruit the monster: the kind-0x58/0x59
+/// follower records are attached and a kind-0x93 expiry event is
+/// scheduled, running longer the stronger the recruit compared to the
+/// giver.  Returns 1 when the attempt consumed the turn.
 /// C: `navall.c::parley_with_monster`.
 // @c-function parley_with_monster
 pub fn parley_with_monster(
@@ -2348,7 +2438,10 @@ pub fn parley_with_monster(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{EquipmentSlots, ItemCatalog, ItemKind, ItemVariant, MapGrid};
+    use crate::model::{
+        test_catalog_slice, test_item_classes, EquipmentSlots, ItemCatalog, ItemKind, ItemVariant,
+        MapGrid,
+    };
 
     #[test]
     fn record_delta_uses_semantic_positions() {
@@ -2404,13 +2497,13 @@ mod tests {
         let mut game = GameState {
             map: MapGrid::new(2, 2),
             item_catalog: ItemCatalog {
-                class_tables: vec![vec![ItemKind {
-                    variants: vec![ItemVariant {
+                class_tables: test_item_classes(vec![vec![ItemKind {
+                    variants: test_catalog_slice(vec![ItemVariant {
                         base_value: 40,
                         ..ItemVariant::default()
-                    }],
+                    }]),
                     ..ItemKind::default()
-                }]],
+                }]]),
                 ..ItemCatalog::default()
             },
             ..GameState::default()

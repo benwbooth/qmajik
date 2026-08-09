@@ -1,4 +1,10 @@
 //! Native SDL implementation of the recovered display/platform boundary.
+//!
+//! Gameplay still talks in BIOS key words, BGI image buffers, EGA palette
+//! indexes, PC-speaker tones, and the recovered pseudo-random sequence. This
+//! module implements those contracts semantically; the private `host` module is the
+//! smaller layer that owns actual SDL objects. Keeping the indexed frame until
+//! presentation preserves the DOS drawing rules and crisp integer scaling.
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -10,26 +16,38 @@ use crate::display::{
 use crate::host::{Host, HostEvent};
 use crate::platform::{KeyCode, KeyInput, MessageSink};
 
+// Recovered EGA framebuffer and the native window's initial 2x presentation.
 const DEFAULT_WIDTH: usize = 640;
 const DEFAULT_HEIGHT: usize = 480;
 const WINDOW_WIDTH: u32 = 1_280;
 // KDE's fractional Wayland scaling can round a requested 960-pixel drawable
 // down to 959. Two spare rows keep the initial 640x480 picture at 2x.
 const WINDOW_HEIGHT: u32 = 962;
+
+// IBM ROM font geometry and Borland BGI planar-image representation.
 const FONT_WIDTH: usize = 8;
 const FONT_HEIGHT: usize = 8;
 const BGI_ALLOCATION_OVERHEAD_BYTES: usize = 18;
 const BGI_PLANE_COUNT: usize = 4;
 const BGI_PLANE_COLOUR_BITS: [u8; BGI_PLANE_COUNT] = [1, 4, 2, 8];
+
+// BIOS keyboard-word encoding and the cadence of responsive host waits.
 const BIOS_ASCII_MASK: u16 = 255;
 const EXTENDED_KEY_BASE: u16 = 256;
 const HOST_EVENT_WAIT_INTERVAL: Duration = Duration::from_millis(4);
+
+// Conversion of recovered busy-loop timing into bounded wall-clock delays.
 const SPIN_ITERATIONS_PER_MILLISECOND: u32 = 16;
 const MAXIMUM_SPIN_DELAY_MILLISECONDS: u32 = 500;
+
+// Queue watermarks keep generated PC-speaker audio ahead of SDL without
+// allowing long cues to allocate an unbounded sample timeline.
 const AUDIO_QUEUE_CHUNK: usize = 1_024;
 const AUDIO_QUEUE_HIGH_WATER: usize = 3_072;
 const AUDIO_QUEUE_LOW_WATER: usize = 2_048;
 const AUDIO_WAIT_TIMEOUT: Duration = Duration::from_secs(5);
+
+// Recovered tone/noise timing expressed on the reference 48 kHz timeline.
 const REFERENCE_AUDIO_SAMPLE_RATE: u64 = 48_000;
 const NOISE_SAMPLE_NUMERATOR: u64 = 15;
 const NOISE_SAMPLE_DENOMINATOR: u64 = 2;
@@ -44,6 +62,7 @@ fn spin_delay_milliseconds(iterations: u16) -> u32 {
         .min(MAXIMUM_SPIN_DELAY_MILLISECONDS)
 }
 
+/// Canonical RGB expansion of the sixteen IBM EGA palette indexes.
 const EGA_PALETTE: [[u8; 3]; 16] = [
     [0, 0, 0],
     [0, 0, 170],
@@ -64,9 +83,17 @@ const EGA_PALETTE: [[u8; 3]; 16] = [
 ];
 
 #[derive(Clone, Debug)]
+/// Mutable EGA-style surface used as the authoritative game picture.
+///
+/// Pixels remain four-bit palette indexes until [`IndexedFrame::rgb`]
+/// expands a completed frame for SDL. BGI capture and blit therefore operate
+/// on exactly the same indexed representation as the recovered code.
 struct IndexedFrame {
+    /// Current surface width in pixels.
     width: usize,
+    /// Current surface height in pixels.
     height: usize,
+    /// Row-major EGA palette indexes, one byte per pixel for simple access.
     pixels: Vec<u8>,
 }
 
@@ -230,27 +257,52 @@ impl IndexedFrame {
     }
 }
 
-/// Semantic data carried by native backend.
+/// Native implementation of the display, input, random, timing, and sound
+/// services expected by the translated game.
+///
+/// The game still draws into a 16-colour indexed framebuffer. SDL only
+/// presents an RGB expansion of that buffer, so host scaling cannot blur or
+/// reinterpret the recovered pixel operations.
 pub struct NativeBackend {
+    /// SDL window, renderer, event pump, and queued-audio owner.
     host: Host,
+    /// Authoritative indexed game framebuffer.
     frame: IndexedFrame,
+    /// Optional directory consulted before embedded resources.
     resource_override: Option<PathBuf>,
+    /// Scripted and host key presses waiting for the game loop.
     keys: VecDeque<KeyCode>,
+    /// Latch set by the SDL close event or an explicit quit command.
     quit_requested: bool,
+    /// Whether indexed pixels changed since the last presentation.
     dirty: bool,
+    /// BGI-compatible current text/graphics cursor.
     pen: PixelPoint,
+    /// Integer BGI glyph enlargement along each axis.
     text_scale: (usize, usize),
+    /// Upper-left pixel of the scrolling five-line message panel.
     message_origin: PixelPoint,
+    /// Pixel height reserved for one message row.
     message_line_height: usize,
+    /// Pixel width reserved for one message character.
     message_cell_width: usize,
+    /// Maximum visible message characters before clipping.
     message_run_limit: usize,
+    /// State of the Turbo-C-compatible linear congruential generator.
     random_state: u32,
+    /// Palette index used when clearing text and graphics regions.
     background_colour: u8,
+    /// Last requested PC-speaker frequency, or zero while silent.
     current_tone: u16,
+    /// Fractional sample accumulator retained across tone segments.
     sound_sample_remainder: u64,
+    /// Whether adjacent tone segments belong to one uninterrupted cue.
     audio_timeline_active: bool,
+    /// Test mode that skips human-facing waits without changing game rules.
     automated_fast: bool,
+    /// Optional one-shot framebuffer capture used by parity tests.
     frame_dump_path: Option<PathBuf>,
+    /// Prevents a requested parity frame from being overwritten later.
     frame_dumped: bool,
 }
 
@@ -293,13 +345,13 @@ impl NativeBackend {
         })
     }
 
-    /// Perform the quit requested operation.
+    /// Pump pending host events and report whether native execution must stop.
     pub fn quit_requested(&mut self) -> bool {
         self.pump_events();
         self.quit_requested
     }
 
-    /// Perform the present operation.
+    /// Present the indexed framebuffer if any drawing operation made it dirty.
     pub fn present(&mut self) {
         if self.dirty {
             self.host
@@ -309,7 +361,7 @@ impl NativeBackend {
         }
     }
 
-    /// Perform the seed random operation.
+    /// Seed the recovered pseudo-random sequence.
     pub fn seed_random(&mut self, seed: u32) {
         self.random_state = seed;
     }
@@ -336,7 +388,7 @@ impl NativeBackend {
         self.present();
     }
 
-    /// Perform the scroll message panel operation.
+    /// Move existing message rows upward and clear space for the next line.
     pub fn scroll_message_panel(&mut self, previous_line_width: usize) {
         self.frame.scroll_rows(
             usize::try_from(self.message_origin.y).unwrap_or(0),
@@ -368,7 +420,7 @@ impl NativeBackend {
         self.present();
     }
 
-    /// Perform the configure message layout operation.
+    /// Configure the pixel geometry used by message scrolling and clearing.
     pub fn configure_message_layout(
         &mut self,
         origin: PixelPoint,

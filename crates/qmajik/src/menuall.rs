@@ -66,46 +66,46 @@ const STAT_STRENGTH: usize = 0;
 const STAT_DEXTERITY: usize = 1;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Closed set of semantic menu target choices.
+/// Typed object selected by one recovered text-menu row.
 pub enum MenuTarget {
-    /// Use the item case.
+    /// Inventory, equipment, or floor item.
     Item(Id<Item>),
-    /// Use the effect case.
+    /// Effect record, such as a spell bound into a page.
     Effect(Id<EffectRecord>),
-    /// Use the actor case.
+    /// Creature selected by a social or targeting menu.
     Actor(Id<Actor>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-/// Semantic data carried by menu entry.
+/// Logical menu row before pagination and screen formatting.
 pub struct MenuEntry {
-    /// Semantic key value.
+    /// Keyboard label assigned to this row.
     pub key: u8,
-    /// Semantic caption value.
+    /// Player-visible row text.
     pub caption: String,
-    /// Semantic target value.
+    /// Typed gameplay record returned if the key is selected.
     pub target: MenuTarget,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 /// Persistent state for menu operations.
 pub struct MenuState {
-    /// Semantic entries value.
+    /// Rows accumulated for the next menu interaction.
     pub entries: Vec<MenuEntry>,
-    /// Semantic next label value.
+    /// Index into the recovered sequence of selectable key labels.
     pub next_label: usize,
-    /// Semantic saved screen cells value.
+    /// Character cells covered by the menu, retained for exact restoration.
     pub saved_screen_cells: Vec<Vec<u8>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-/// Semantic data carried by rendered menu entry.
+/// Presentation-ready row passed across the host rendering boundary.
 pub struct RenderedMenuEntry {
-    /// Semantic key value.
+    /// Selection key displayed at the left of the row.
     pub key: u8,
-    /// Semantic caption value.
+    /// Primary item, actor, or action description.
     pub caption: String,
-    /// Semantic detail value.
+    /// Optional quantity, price, status, or other right-hand annotation.
     pub detail: String,
 }
 
@@ -115,9 +115,9 @@ pub trait MenuGameServices: ItemCommandGameServices {
     fn clear_menu_rows(&mut self, rows: usize);
     /// Render menu page.
     fn render_menu_page(&mut self, prompt: &str, entries: &[RenderedMenuEntry]);
-    /// Perform the restore menu rows operation.
+    /// Restore the text rows covered by a temporary selection menu.
     fn restore_menu_rows(&mut self, game: &GameState, rows: usize, saved_cells: &[Vec<u8>]);
-    /// Perform the echo menu key operation.
+    /// Echo a command key in the menu input field.
     fn echo_menu_key(&mut self, key: u8);
     /// Resolve actor attack.
     fn resolve_actor_attack(
@@ -126,24 +126,24 @@ pub trait MenuGameServices: ItemCommandGameServices {
         attacker: Id<Actor>,
         defender: Id<Actor>,
     ) -> bool;
-    /// Perform the melee apply hit damage operation.
+    /// Apply final melee damage after attack and defence resolution.
     fn melee_apply_hit_damage(
         &mut self,
         game: &mut GameState,
         attacker: Id<Actor>,
         defender: Id<Actor>,
     );
-    /// Perform the attack speed tier operation.
+    /// Convert an actor's effective speed into a melee timing tier.
     fn attack_speed_tier(&mut self, game: &GameState, actor: Id<Actor>) -> GameWord;
-    /// Perform the scan actor cell objects operation.
+    /// Let actor AI inspect and react to objects in its current cell.
     fn scan_actor_cell_objects(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool;
-    /// Perform the trigger cell transition operation.
+    /// Apply terrain and fixture effects after entering a new cell.
     fn trigger_cell_transition(&mut self, game: &mut GameState, position: Position);
     /// Show wall collision message.
     fn show_wall_collision_message(&mut self, game: &GameState, actor: Id<Actor>);
-    /// Perform the inspect current cell operation.
+    /// Describe the terrain, objects, and actors in the player's cell.
     fn inspect_current_cell(&mut self, game: &mut GameState, item: Id<Item>);
-    /// Perform the start item flight operation.
+    /// Launch an item projectile along the selected direction.
     fn start_item_flight(
         &mut self,
         game: &mut GameState,
@@ -153,13 +153,13 @@ pub trait MenuGameServices: ItemCommandGameServices {
     );
     /// Refresh actor view edges.
     fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>);
-    /// Perform the noticing roll operation.
+    /// Resolve whether an unaware actor notices a potential target.
     fn noticing_roll(&mut self, game: &GameState, position: Position) -> GameInt;
-    /// Perform the effective seeing operation.
+    /// Compute effective sight range after darkness and actor modifiers.
     fn effective_seeing(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt;
     /// Read text input.
     fn read_text_input(&mut self, maximum_bytes: usize) -> String;
-    /// Perform the walk mutating item effects operation.
+    /// Visit an item's effect chain while permitting handlers to detach nodes.
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: GameWord);
     /// Check gem win condition.
     fn check_gem_win_condition(&mut self, game: &mut GameState, actor: Id<Actor>, item: Id<Item>);
@@ -202,7 +202,7 @@ fn target_detail(
                 if show_details {
                     format!("{} ({})", action.name, action.mana_cost)
                 } else {
-                    action.name.clone()
+                    action.name.to_owned()
                 }
             }
         }
@@ -210,7 +210,9 @@ fn target_detail(
     }
 }
 
-/// Clear screen entries using the recovered rules.
+/// Empty the menu-slot table: blank each filled entry's text, drop its
+/// record, and reset both counters (the next-label counter at menu_display_data+3778
+/// and the filled-slot count at +3780).
 /// C: `menuall.c::clear_screen_entries`.
 // @c-function clear_screen_entries
 pub fn clear_screen_entries(state: &mut MenuState) {
@@ -218,7 +220,9 @@ pub fn clear_screen_entries(state: &mut MenuState) {
     state.next_label = 0;
 }
 
-/// Add text list entry using the recovered rules.
+/// Append one menu entry: take the next label template, add a colon, the
+/// optional suffix (a slot caption) and another colon, and remember the
+/// record the entry stands for. Entries past slot 51 are dropped.
 /// C: `menuall.c::add_text_list_entry`.
 // @c-function add_text_list_entry
 pub fn add_text_list_entry(
@@ -242,14 +246,21 @@ pub fn add_text_list_entry(
     });
 }
 
-/// Clear screen rows using the recovered rules.
+/// Blank the screen rows a menu page will use: video class 2 resets the
+/// mode and redraws the border; otherwise the wipe image blanks each of
+/// the 24 cells across every requested row.
 /// C: `menuall.c::clear_screen_rows`.
 // @c-function clear_screen_rows
 pub fn clear_screen_rows(services: &mut impl MenuGameServices, rows: usize) {
     services.clear_menu_rows(rows);
 }
 
-/// Copy visible terrain using the recovered rules.
+/// Copy the glyphs a menu page will cover into the save buffer at
+/// menu_display_data+3782, one word a square, for redraw_screen_rows to restore.
+/// Map rows run across the screen, so the inner loop walks the 24 view
+/// rows and `width` counts the covered view columns; squares past the
+/// map's edge save as blanks. Video class 2 rebuilds its view instead
+/// and skips the copy.
 /// C: `menuall.c::copy_visible_terrain`.
 // @c-function copy_visible_terrain
 pub fn copy_visible_terrain(state: &mut MenuState, game: &GameState, width: usize) {
@@ -269,7 +280,12 @@ pub fn copy_visible_terrain(state: &mut MenuState, game: &GameState, width: usiz
     }
 }
 
-/// Implement the recovered redraw screen rows operation.
+/// Restore the map squares a menu page covered. Video class 2 rebuilds
+/// the whole view instead (handing refresh_creature_panel the hero pointer
+/// packed as a long); otherwise each saved cell -- glyph in the low
+/// byte, colour in the high -- is wiped and redrawn from the copy that
+/// viewport.c parked at menu_display_data+3782. Map rows run across the screen, so
+/// the outer loop steps screen rows and the inner one the 24 columns.
 /// C: `menuall.c::redraw_screen_rows`.
 // @c-function redraw_screen_rows
 pub fn redraw_screen_rows(
@@ -281,7 +297,11 @@ pub fn redraw_screen_rows(
     services.restore_menu_rows(game, rows, &state.saved_screen_cells);
 }
 
-/// Select menu list record using the recovered rules.
+/// Show the "[a - x]" prompt for the current menu list and read the pick.
+/// '?' opens the full page view (fourteen entries a page, SPACE and '-'
+/// turn pages, entries clipped to fifty-six characters); the key echoes
+/// through the one-character buffer at DGROUP+0x60. Answers the record
+/// whose entry key matches, or null.
 /// C: `menuall.c::select_menu_list_record`.
 // @c-function select_menu_list_record
 pub fn select_menu_list_record(
@@ -378,7 +398,11 @@ pub fn select_menu_list_record(
     selected
 }
 
-/// Select ability from menu using the recovered rules.
+/// Show the "[a - x ? esc]" prompt for the current selection list and
+/// read the pick; '?' draws the full page. Entries whose record kind has
+/// the top bit set also print the master-variant name, with its detail
+/// number when show_details asks ("%s (%d)"). Answers the picked entry's
+/// record, or null.
 /// C: `menuall.c::select_ability_from_menu`.
 // @c-function select_ability_from_menu
 pub fn select_ability_from_menu(
@@ -459,7 +483,8 @@ fn detach_item_effect(
     free_record_chain(pool, &mut game.effects, Some(effect));
 }
 
-/// Unlink and recycle record using the recovered rules.
+/// Unlink a record from its list, recycle everything hanging beneath it,
+/// then release the record itself to the pool.
 /// C: `menuall.c::unlink_and_recycle_record`.
 // @c-function unlink_and_recycle_record
 pub fn unlink_and_recycle_record(pool: &mut PoolState, game: &mut GameState, record: Id<Item>) {
@@ -474,7 +499,8 @@ pub fn unlink_and_recycle_record(pool: &mut PoolState, game: &mut GameState, rec
     release_item_chain(pool, game, Some(record));
 }
 
-/// Unlink headed node using the recovered rules.
+/// Unlink a record from the doubly linked list whose head sits at
+/// DGROUP+0x13f, moving the head down when the record was first.
 /// C: `menuall.c::unlink_headed_node`.
 // @c-function unlink_headed_node
 pub fn unlink_headed_node(game: &mut GameState, actor: Id<Actor>) {
@@ -493,7 +519,8 @@ pub fn unlink_headed_node(game: &mut GameState, actor: Id<Actor>) {
     game.actors.get_mut(actor).next = None;
 }
 
-/// Unlink fastened item run using the recovered rules.
+/// Unlink an item together with its whole fastened run (the flag-0x1
+/// chain) from the list it sits in; the run itself stays connected.
 /// C: `menuall.c::unlink_fastened_item_run`.
 // @c-function unlink_fastened_item_run
 pub fn unlink_fastened_item_run(game: &mut GameState, first_item: Id<Item>) {
@@ -516,7 +543,7 @@ pub fn unlink_fastened_item_run(game: &mut GameState, first_item: Id<Item>) {
     game.items.get_mut(last_item).next = None;
 }
 
-/// Unlink node using the recovered rules.
+/// Unlink a record from its doubly linked list and clear both links.
 /// C: `menuall.c::unlink_node`.
 // @c-function unlink_node
 pub fn unlink_node(game: &mut GameState, record: MenuTarget) {
@@ -549,7 +576,11 @@ pub fn unlink_node(game: &mut GameState, record: MenuTarget) {
     }
 }
 
-/// Unlink actor node using the recovered rules.
+/// Unlink an item (and the pile chained under it) from a creature's
+/// pack: stamp each lifted record with the creature's square, run the
+/// item's kind-0x3f0 chained action, and follow the pile by the low
+/// chain bit -- or by the 0x10 in-pile bit when the item's descriptor
+/// sets flag 0x8000.
 /// C: `menuall.c::unlink_actor_node`.
 // @c-function unlink_actor_node
 pub fn unlink_actor_node(
@@ -614,7 +645,12 @@ pub fn unlink_actor_node(
     false
 }
 
-/// Implement the recovered items do not stack operation.
+/// Decide whether two items may NOT stack: 1 when they differ, 0 when
+/// they match. They must agree on appearance, class, variant, flag word,
+/// and kind, and every effect of the first (kind-10 quantities aside)
+/// must find a same-kind effect on the second agreeing in handler,
+/// flags, tag, and strength -- an enchantment (kind 4) must match its
+/// magnitude too. invadd.c calls this through inventory_items_match.
 /// C: `menuall.c::items_do_not_stack`.
 // @c-function items_do_not_stack
 pub fn items_do_not_stack(game: &GameState, candidate: Id<Item>, existing: Id<Item>) -> bool {
@@ -654,7 +690,7 @@ pub fn items_do_not_stack(game: &GameState, candidate: Id<Item>, existing: Id<It
     false
 }
 
-/// Clone object record using the recovered rules.
+/// Deep-copy an item and its effect chain while leaving ownership links detached.
 /// C: `menuall.c::clone_object_record`.
 // @c-function clone_object_record
 pub fn clone_object_record(
@@ -686,7 +722,7 @@ pub fn clone_object_record(
     copy
 }
 
-/// Implement the recovered actor weight operation.
+/// Sum the carried weight of every logical inventory group owned by an actor.
 /// C: `menuall.c::actor_weight`.
 // @c-function actor_weight
 pub fn actor_weight(
@@ -729,7 +765,9 @@ pub fn actor_weight(
     total
 }
 
-/// Apply record at encoded position using the recovered rules.
+/// Deliver a record's effect at the square its magnitude word names:
+/// a creature standing there takes the impact; failing that, whatever
+/// lies on the floor list gets the mode-four action.
 /// C: `menuall.c::apply_record_at_encoded_position`.
 // @c-function apply_record_at_encoded_position
 pub fn apply_record_at_encoded_position(
@@ -747,7 +785,10 @@ pub fn apply_record_at_encoded_position(
     }
 }
 
-/// Resolve record position using the recovered rules.
+/// Choose the square a record's action aims at: the hero -- or a steered
+/// creature in state 0x4 -- picks interactively; a creature with a quarry
+/// aims at the quarry's square; anything else aims at its own. Answers
+/// what pick_map_target answers, 1 for a quarry, 0 for the fallback.
 /// C: `menuall.c::resolve_record_position`.
 // @c-function resolve_record_position
 pub fn resolve_record_position(
@@ -781,7 +822,7 @@ fn item_matches_filters(
     (category_match, flag_match)
 }
 
-/// Implement the recovered notify matching items operation.
+/// Run a tag on every carried item whose class and kind match the source.
 /// C: `menuall.c::notify_matching_items`.
 // @c-function notify_matching_items
 pub fn notify_matching_items(
@@ -852,7 +893,7 @@ pub fn notify_matching_items(
     })
 }
 
-/// Select held item by category using the recovered rules.
+/// Choose a distinct held item whose catalog capabilities match a category.
 /// C: `menuall.c::select_held_item_by_category`.
 // @c-function select_held_item_by_category
 pub fn select_held_item_by_category(
@@ -893,7 +934,10 @@ pub fn select_held_item_by_category(
     })
 }
 
-/// Select filtered pack item using the recovered rules.
+/// List the pack under an "In pack" prompt and let the player pick one.
+/// With a non-zero filter only items whose descriptor categories overlap
+/// it are shown; buried items (flag 0x10) stay hidden and each fastened
+/// run (flag 0x1 chains) counts as one entry.
 /// C: `menuall.c::select_filtered_pack_item`.
 // @c-function select_filtered_pack_item
 pub fn select_filtered_pack_item(
@@ -929,7 +973,9 @@ pub fn select_filtered_pack_item(
     })
 }
 
-/// Implement the recovered list pack operation.
+/// i command: list the pack -- items buried in a pile (flag 0x10) are left
+/// out and each fastened run (flag 0x1 chains) counts as one entry -- then
+/// offer the pick menu.
 /// C: `menuall.c::list_pack`.
 // @c-function list_pack
 pub fn list_pack(
@@ -964,7 +1010,11 @@ pub fn list_pack(
     }
 }
 
-/// Draw actor inventory using the recovered rules.
+/// List the sixteen equipment slots, each entry suffixed with its slot
+/// caption (right hand ... cloak, at menu_display_data+114); a non-zero mask keeps
+/// only items whose descriptor categories overlap it. Items fastened
+/// onto a slot's item follow with a " pin" suffix when their descriptor
+/// carries flag 0x4000.
 /// C: `menuall.c::draw_actor_inventory`.
 // @c-function draw_actor_inventory
 pub fn draw_actor_inventory(
@@ -985,7 +1035,7 @@ pub fn draw_actor_inventory(
                 .menu_catalog
                 .equipment_slot_captions
                 .get(index)
-                .map(String::as_str);
+                .copied();
             add_text_list_entry(state, game, MenuTarget::Item(item), caption);
         }
         let mut nested = game.items.get(item).next;
@@ -998,7 +1048,9 @@ pub fn draw_actor_inventory(
     }
 }
 
-/// Implement the recovered list equipment operation.
+/// E command: list everything the actor has equipped (mask 0 passes every
+/// slot) and offer the selection menu; without a slot array there are no
+/// limbs to wear anything on.
 /// C: `menuall.c::list_equipment`.
 // @c-function list_equipment
 pub fn list_equipment(
@@ -1020,7 +1072,10 @@ pub fn list_equipment(
     }
 }
 
-/// Select pin anchor slot using the recovered rules.
+/// List the worn items in the enabled slots (the table at menu_display_data+26 marks
+/// belt, head, armor, and cloak -- the places a pin fastens to), each
+/// suffixed with its slot caption, and answer the picked slot's index,
+/// or -1 when nothing is chosen.
 /// C: `menuall.c::select_pin_anchor_slot`.
 // @c-function select_pin_anchor_slot
 pub fn select_pin_anchor_slot(
@@ -1038,7 +1093,7 @@ pub fn select_pin_anchor_slot(
                     .menu_catalog
                     .equipment_slot_captions
                     .get(index)
-                    .map(String::as_str);
+                    .copied();
                 add_text_list_entry(state, game, MenuTarget::Item(item), caption);
             }
         }
@@ -1053,7 +1108,10 @@ pub fn select_pin_anchor_slot(
         .position(|item| item == Some(selected))
 }
 
-/// Find free equipment slot using the recovered rules.
+/// Find a free slot for the item: each of the low ten category bits of
+/// its descriptor names a wear location, and the route table walks from
+/// that location's first slot through its fallbacks. Answers the free
+/// slot, -1 when every candidate is taken, 0 when no bit matched.
 /// C: `menuall.c::find_free_equipment_slot`.
 // @c-function find_free_equipment_slot
 pub fn find_free_equipment_slot(
@@ -1097,7 +1155,7 @@ fn stepped_position(position: Position, direction: Direction) -> Option<Position
     Some(Position::new(row as u8, column as u8))
 }
 
-/// Insert inventory chain using the recovered rules.
+/// Prepend an item group to an actor's inventory, stacking when compatible.
 /// C: `menuall.c::insert_inventory_chain`.
 // @c-function insert_inventory_chain
 pub fn insert_inventory_chain(
@@ -1181,7 +1239,9 @@ pub fn insert_inventory_chain(
     false
 }
 
-/// Implement the recovered stow held item operation.
+/// P command: move an item held in a hand into the pack. A strapped item
+/// filling the left-hand and shield-arm slots must be taken off instead;
+/// QMAJIK_TAG_FASTENED_ITEM lets its chain veto leaving the hand.
 /// C: `menuall.c::stow_held_item`.
 // @c-function stow_held_item
 pub fn stow_held_item(
@@ -1243,7 +1303,8 @@ pub fn stow_held_item(
     true
 }
 
-/// Implement the recovered zap held wand operation.
+/// The z command selects a held wand, rejects confused or shop-restricted
+/// actors, consumes one charge, and runs the wand's zap-action chain.
 /// C: `menuall.c::zap_held_wand`.
 // @c-function zap_held_wand
 pub fn zap_held_wand(
@@ -1297,7 +1358,9 @@ pub fn zap_held_wand(
     true
 }
 
-/// Read scroll using the recovered rules.
+/// R command: read a scroll (items passing the readable category mask). Blocked
+/// near the shopkeeper, when blind, in the dark, without hands, or while
+/// flying. A single scroll leaves play; a stack just loses one.
 /// C: `menuall.c::read_scroll`.
 // @c-function read_scroll
 pub fn read_scroll(
@@ -1381,7 +1444,12 @@ pub fn read_scroll(
     true
 }
 
-/// Move actor direction using the recovered rules.
+/// Walk an actor up to four steps in a direction: stop early beside its
+/// quarry (55% roll), give up at sight-blocking squares unless a
+/// kind-0x87 effect lets it pass a doorway (terrain 3), play sound 10
+/// when the moving actor is visible from the hero's square, and charge
+/// the move to the actor's banked turn credit.  When the hero moves,
+/// inspect the floor chain of the landing square.
 /// C: `menuall.c::move_actor_direction`.
 // @c-function move_actor_direction
 pub fn move_actor_direction(
@@ -1493,7 +1561,7 @@ fn actor_has_adjacent_wall(game: &GameState, actor: Id<Actor>) -> bool {
     false
 }
 
-/// Implement the recovered object attempt step operation.
+/// Attempt one actor step, resolving doors, blockers, attacks, and arrival tags.
 /// C: `menuall.c::object_attempt_step`.
 // @c-function object_attempt_step
 pub fn object_attempt_step(
@@ -1757,7 +1825,9 @@ fn detach_wear_selection(
     false
 }
 
-/// Implement the recovered throw item operation.
+/// t command: pick an item and a target square, split one off a stack
+/// when needed, then hand the flight to start_item_flight. Tag 0x3eb lets
+/// a held item refuse to leave the hand; 0x3ee runs its departure.
 /// C: `menuall.c::throw_item`.
 // @c-function throw_item
 pub fn throw_item(
@@ -1848,7 +1918,13 @@ pub fn throw_item(
     true
 }
 
-/// Implement the recovered wear item operation.
+/// W command: wear an item from the pack or a hand. A pin (descriptor
+/// flag 0x4000) is appended to the fastened chain of a worn item picked
+/// through select_pin_anchor_slot (at most eight links); anything else
+/// goes to the free slot its category bits name, and a shield-arm item
+/// (category bit 0x100) also displaces the left hand's load into the
+/// pack. Tag 0x3eb lets a held item refuse to leave the hand; 0x3ee runs
+/// its departure and kind 0x3e9 its on-wear effects.
 /// C: `menuall.c::wear_item`.
 // @c-function wear_item
 pub fn wear_item(
@@ -1987,7 +2063,11 @@ pub fn wear_item(
     true
 }
 
-/// Implement the recovered take off item operation.
+/// T command: take a worn item off and put it in the pack. Items merely
+/// held in a hand are refused (P handles those); a kind-0x80 effect on the
+/// run is a welded curse; fastened items (descriptor flag 0x4000) unlink
+/// from their host chain, others clear every slot they fill. Tag 0x3ea
+/// asks permission, 0x3f0 runs the arrival back in the pack.
 /// C: `menuall.c::take_off_item`.
 // @c-function take_off_item
 pub fn take_off_item(
@@ -2158,7 +2238,10 @@ fn next_ground_item_after_run(game: &GameState, item: Id<Item>) -> Option<Id<Ite
     }
 }
 
-/// Implement the recovered drop item operation.
+/// d command: pick an item, ask how many when it is a stack, offer any
+/// container on the square (an item whose descriptor carries flag 0x8000
+/// and whose chain holds a container effect), then drop the item -- or the
+/// split-off part of the stack -- into the container or onto the floor.
 /// C: `menuall.c::drop_item`.
 // @c-function drop_item
 pub fn drop_item(

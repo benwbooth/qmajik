@@ -61,65 +61,75 @@ pub struct PoolState {
 /// creating independent object pools.
 #[derive(Debug, Default)]
 struct PoolData {
+    /// Effect/event records obtained since the last allocator reset.
     common_allocated_count: usize,
+    /// Item records obtained since the last allocator reset.
     item_allocated_count: usize,
+    /// Actor records obtained since the last allocator reset.
     creature_allocated_count: usize,
+    /// Released effect/event handles available for immediate reuse.
     released_effects: Vec<Id<EffectRecord>>,
+    /// Released item handles available for immediate reuse.
     released_items: Vec<Id<Item>>,
+    /// Released actor handles available for immediate reuse.
     released_creatures: Vec<Id<Actor>>,
+    /// Newly grown effect/event handles not yet handed to gameplay.
     spare_effects: Vec<Id<EffectRecord>>,
+    /// Newly grown item handles not yet handed to gameplay.
     spare_items: Vec<Id<Item>>,
+    /// Newly grown actor handles not yet handed to gameplay.
     spare_creatures: Vec<Id<Actor>>,
+    /// Equipment blocks detached from destroyed actors and ready for reuse.
     saved_equipment: Vec<EquipmentSlots>,
 }
 
 impl PoolState {
-    /// Perform the common allocated count operation.
+    /// Return the number of allocated effect/event records.
     pub fn common_allocated_count(&self) -> usize {
         self.data.borrow().common_allocated_count
     }
 
-    /// Perform the item allocated count operation.
+    /// Return the number of allocated item records.
     pub fn item_allocated_count(&self) -> usize {
         self.data.borrow().item_allocated_count
     }
 
-    /// Perform the creature allocated count operation.
+    /// Return the number of allocated actor records.
     pub fn creature_allocated_count(&self) -> usize {
         self.data.borrow().creature_allocated_count
     }
 
-    /// Perform the freed record count operation.
+    /// Return the number of effect/event records on the free list.
     pub fn freed_record_count(&self) -> usize {
         self.data.borrow().released_effects.len()
     }
 
-    /// Perform the released item count operation.
+    /// Return the number of item records on the free list.
     pub fn released_item_count(&self) -> usize {
         self.data.borrow().released_items.len()
     }
 
-    /// Perform the released creature count operation.
+    /// Return the number of actor records on the free list.
     pub fn released_creature_count(&self) -> usize {
         self.data.borrow().released_creatures.len()
     }
 
-    /// Perform the spare record count operation.
+    /// Return the immediately reusable effect/event-record capacity.
     pub fn spare_record_count(&self) -> usize {
         self.data.borrow().spare_effects.len()
     }
 
-    /// Perform the spare item count operation.
+    /// Return the immediately reusable item-record capacity.
     pub fn spare_item_count(&self) -> usize {
         self.data.borrow().spare_items.len()
     }
 
-    /// Perform the spare creature count operation.
+    /// Return the immediately reusable actor-record capacity.
     pub fn spare_creature_count(&self) -> usize {
         self.data.borrow().spare_creatures.len()
     }
 
-    /// Perform the saved bundle count operation.
+    /// Return the number of record bundles held for later reuse.
     pub fn saved_bundle_count(&self) -> usize {
         self.data.borrow().saved_equipment.len()
     }
@@ -127,16 +137,16 @@ impl PoolState {
 
 /// Cross-translation-unit behavior called by `poolmem.c`.
 pub trait PoolGameServices: RandomSource + MessageSink + SoundSink {
-    /// Perform the gather square records operation.
+    /// Collect the effect records associated with one map square.
     fn gather_square_records(
         &mut self,
         game: &mut GameState,
         collected: &mut Vec<Id<EventRecord>>,
         source: Id<Actor>,
     );
-    /// Perform the recycle event operation.
+    /// Detach a scheduled event and return its record to the pool.
     fn recycle_event(&mut self, game: &mut GameState, event: Id<EventRecord>);
-    /// Perform the total actor effect operation.
+    /// Sum matching active and equipment effects on an actor.
     fn total_actor_effect(
         &mut self,
         game: &GameState,
@@ -178,29 +188,29 @@ pub trait PoolGameServices: RandomSource + MessageSink + SoundSink {
         defender: Id<Actor>,
         effect: Id<EffectRecord>,
     );
-    /// Perform the intercept damage with shield operation.
+    /// Give an equipped shield a chance to absorb incoming damage.
     fn intercept_damage_with_shield(
         &mut self,
         game: &mut GameState,
         defender: Id<Actor>,
         damage: GameInt,
     ) -> GameInt;
-    /// Perform the actor is visible from operation.
+    /// Test whether an observer can currently perceive an actor.
     fn actor_is_visible_from(
         &mut self,
         game: &GameState,
         viewer_position: Position,
         actor: Id<Actor>,
     ) -> bool;
-    /// Perform the describe actor operation.
+    /// Produce the observer-facing name of an actor.
     fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
-    /// Perform the visible actor reaction operation.
+    /// Display an actor reaction only when the player can perceive it.
     fn visible_actor_reaction(&mut self, game: &mut GameState, actor: Id<Actor>);
     /// Create actor position record.
     fn create_actor_position_record(&mut self, game: &mut GameState, actor: Id<Actor>);
-    /// Perform the destroy actor operation.
+    /// Remove an actor from the map and release its owned record chains.
     fn destroy_actor(&mut self, game: &mut GameState, actor: Id<Actor>);
-    /// Perform the detach and free effect operation.
+    /// Unlink an effect from its owner and return it to the record pool.
     fn detach_and_free_effect(
         &mut self,
         game: &mut GameState,
@@ -211,7 +221,9 @@ pub trait PoolGameServices: RandomSource + MessageSink + SoundSink {
     fn set_actor_state(&mut self, game: &mut GameState, actor: Id<Actor>, state: u8);
 }
 
-/// Implement the recovered allocate pool record operation.
+/// Hand out a cleared 20-byte pool record: pop the spare list, running
+/// the unreferenced-record sweep when it is empty, and only then ask the
+/// pool heap for fresh bytes ("get_attrib" on exhaustion).
 /// C: `poolmem.c::allocate_pool_record`.
 // @c-function allocate_pool_record
 pub fn allocate_pool_record(pool: &mut PoolState, game: &mut GameState) -> Id<EffectRecord> {
@@ -228,7 +240,12 @@ pub fn allocate_pool_record(pool: &mut PoolState, game: &mut GameState) -> Id<Ef
     }
 }
 
-/// Implement the recovered allocate creature record operation.
+/// Hand out a cleared creature record with its stats block attached: pop
+/// the spare-creature list (0x5_1580, catalog 2), running the
+/// unreferenced-creature sweep when it is empty, and only then allocate
+/// the record/stats pair from the pool heap ("get_mon1"/"get_mon2" on
+/// exhaustion).  A reused record keeps its old stats pointer, kind index
+/// and shield byte.
 /// C: `poolmem.c::allocate_creature_record`.
 // @c-function allocate_creature_record
 pub fn allocate_creature_record(pool: &mut PoolState, game: &mut GameState) -> Id<Actor> {
@@ -251,7 +268,10 @@ pub fn allocate_creature_record(pool: &mut PoolState, game: &mut GameState) -> I
     }
 }
 
-/// Implement the recovered allocate item record operation.
+/// Hand out a cleared 24-byte item/owner record: pop the spare list
+/// (0x5_1572, catalog 2), running the unreferenced-record sweep when it
+/// is empty, and only then ask the pool heap for fresh bytes
+/// ("get_item1" on exhaustion).
 /// C: `poolmem.c::allocate_item_record`.
 // @c-function allocate_item_record
 pub fn allocate_item_record(pool: &mut PoolState, game: &mut GameState) -> Id<Item> {
@@ -268,7 +288,10 @@ pub fn allocate_item_record(pool: &mut PoolState, game: &mut GameState) -> Id<It
     }
 }
 
-/// Implement the recovered allocate equipment slots operation.
+/// Hand out a cleared sixteen-slot equipment bundle (sixteen far
+/// pointers, 64 bytes): reuse the newest entry of the saved-bundle
+/// stack when one is parked there, otherwise take fresh pool bytes
+/// ("get_equip1" on exhaustion).
 /// C: `poolmem.c::allocate_equipment_slots`.
 // @c-function allocate_equipment_slots
 pub fn allocate_equipment_slots(pool: &mut PoolState) -> EquipmentSlots {
@@ -281,7 +304,9 @@ pub fn allocate_equipment_slots(pool: &mut PoolState) -> EquipmentSlots {
     }
 }
 
-/// Release record chain using the recovered rules.
+/// Free a chain of plain pool records: mark each one freed (flags word
+/// 0x80) and push it onto the free list at 0x5_1578 (catalog 2).  A
+/// chain whose head is already marked is left alone.
 /// C: `poolmem.c::free_record_chain`.
 // @c-function free_record_chain
 pub fn free_record_chain(
@@ -302,7 +327,10 @@ pub fn free_record_chain(
     }
 }
 
-/// Release item chain using the recovered rules.
+/// Release a chain of 24-byte item/owner records: recycle each one's
+/// effect chain, mark it released (flags word 0x80) and push it onto
+/// the released-owner list at 0x5_157C (catalog 2).  A chain whose
+/// head is already marked is left alone.
 /// C: `poolmem.c::release_item_chain`.
 // @c-function release_item_chain
 pub fn release_item_chain(pool: &mut PoolState, game: &mut GameState, mut node: Option<Id<Item>>) {
@@ -322,7 +350,9 @@ pub fn release_item_chain(pool: &mut PoolState, game: &mut GameState, mut node: 
     }
 }
 
-/// Release pointer bundle using the recovered rules.
+/// Release a sixteen-slot equipment bundle: hand every equipped item
+/// chain back to the pool, then park the bundle on the saved-bundle
+/// stack for reuse ("fe1" when all 99 stack slots are taken).
 /// C: `poolmem.c::release_pointer_bundle`.
 // @c-function release_pointer_bundle
 pub fn release_pointer_bundle(
@@ -343,7 +373,11 @@ pub fn release_pointer_bundle(
     pool.data.borrow_mut().saved_equipment.push(bundle);
 }
 
-/// Release creature record using the recovered rules.
+/// Release a creature record that is still live: recycle its effect
+/// chain, hand its item chain and slot bundle back to their pools,
+/// clear the owner and quarry references, mark it no-longer-there
+/// (0x80) and push it onto the released-creature list.  The stats
+/// block stays attached for reuse.
 /// C: `poolmem.c::release_creature_record`.
 // @c-function release_creature_record
 pub fn release_creature_record(
@@ -379,7 +413,9 @@ pub fn release_creature_record(
     pool.data.borrow_mut().released_creatures.push(actor);
 }
 
-/// Implement the recovered reclaim released creatures operation.
+/// Reclaim released creature records (0x5_1584): move each one no
+/// holder still points at (+0x16) onto the spare-creature list at
+/// 0x5_1580.
 /// C: `poolmem.c::reclaim_released_creatures`.
 // @c-function reclaim_released_creatures
 pub fn reclaim_released_creatures(pool: &mut PoolState, game: &GameState) {
@@ -400,7 +436,9 @@ pub fn reclaim_released_creatures(pool: &mut PoolState, game: &GameState) {
     pool.data.borrow_mut().released_creatures = retained;
 }
 
-/// Implement the recovered reclaim released items operation.
+/// Reclaim released item/owner records (0x5_157C): move each one no
+/// holder still points at (+0x12) onto the spare-owner list at
+/// 0x5_1572.
 /// C: `poolmem.c::reclaim_released_items`.
 // @c-function reclaim_released_items
 pub fn reclaim_released_items(pool: &mut PoolState, game: &GameState) {
@@ -421,7 +459,9 @@ pub fn reclaim_released_items(pool: &mut PoolState, game: &GameState) {
     pool.data.borrow_mut().released_items = retained;
 }
 
-/// Implement the recovered reclaim freed records operation.
+/// Reclaim freed plain records (the free list at 0x5_1578): move each
+/// one no holder still points at (+0x0e) onto the spare-record list at
+/// 0x5_156E.
 /// C: `poolmem.c::reclaim_freed_records`.
 // @c-function reclaim_freed_records
 pub fn reclaim_freed_records(pool: &mut PoolState, game: &GameState) {
@@ -442,7 +482,10 @@ pub fn reclaim_freed_records(pool: &mut PoolState, game: &GameState) {
     pool.data.borrow_mut().released_effects = retained;
 }
 
-/// Implement the recovered rebuild related references operation.
+/// Rebuild the holder list from the source-slot table: collect a fresh
+/// reference list from every non-null source, unlink and discard the
+/// old holder links, install the collected list as the new holder
+/// list, then run all three reclaim sweeps against it.
 /// C: `poolmem.c::rebuild_related_references`.
 // @c-function rebuild_related_references
 pub fn rebuild_related_references(
@@ -465,7 +508,8 @@ pub fn rebuild_related_references(
     reclaim_freed_records(pool, game);
 }
 
-/// Unlink node from tail order using the recovered rules.
+/// Unlink a record from a doubly-linked list, fixing the head when the
+/// record led it, and clear both of the record's links.
 /// C: `poolmem.c::unlink_node_from_tail_order`.
 ///
 /// The native event queue owns order directly, so unlinking removes the typed
@@ -482,7 +526,8 @@ pub fn unlink_node_from_tail_order(
     true
 }
 
-/// Implement the recovered take holder of creature operation.
+/// Take from the list the first holder whose held-creature pointer
+/// (+0x16) matches, unlinked but not freed; null when none does.
 /// C: `poolmem.c::take_holder_of_creature`.
 // @c-function take_holder_of_creature
 pub fn take_holder_of_creature(
@@ -498,7 +543,8 @@ pub fn take_holder_of_creature(
     Some(holder)
 }
 
-/// Implement the recovered take holder of item operation.
+/// Take from the list the first holder whose held-item pointer (+0x12)
+/// matches, unlinked but not freed; null when none does.
 /// C: `poolmem.c::take_holder_of_item`.
 // @c-function take_holder_of_item
 pub fn take_holder_of_item(game: &mut GameState, item: Id<Item>) -> Option<Id<EventRecord>> {
@@ -511,7 +557,8 @@ pub fn take_holder_of_item(game: &mut GameState, item: Id<Item>) -> Option<Id<Ev
     Some(holder)
 }
 
-/// Implement the recovered take holder of record operation.
+/// Take from the list the first holder whose held-record pointer
+/// (+0x0e) matches, unlinked but not freed; null when none does.
 /// C: `poolmem.c::take_holder_of_record`.
 // @c-function take_holder_of_record
 pub fn take_holder_of_record(
@@ -527,7 +574,9 @@ pub fn take_holder_of_record(
     Some(holder)
 }
 
-/// Remove stale holders using the recovered rules.
+/// Walk a holder list and unlink every holder whose held creature is
+/// gone (state 0x80) or whose held item or plain record has been
+/// released back to its pool (flags word 0x80).
 /// C: `poolmem.c::remove_stale_holders`.
 // @c-function remove_stale_holders
 pub fn remove_stale_holders(game: &mut GameState, services: &mut impl PoolGameServices) {
@@ -632,7 +681,16 @@ fn apply_weapon_damage(
         .contains(ActorStateFlags::GONE)
 }
 
-/// Implement the recovered melee apply hit damage operation.
+/// Resolve a landed melee hit.  Damage builds from the strength total
+/// (the amount over 18, halved) and the damage total, plus each wielding
+/// hand's weapon dice; a poison effect on a weapon
+/// corrodes it a point per hit until it crumbles.  Only a hero of the
+/// listed classes with strength past 18 swings the off-hand weapon too.
+/// The defender's armour totals (grip resistance tripled off-hero, then armour,
+/// each capped at 90%) shave the damage before it lands; the hit then
+/// drives the health-tier message, pain squeal, possible death, waking
+/// or spell interruption, and finally puts the defender in hunting mode
+/// (hunting).
 /// C: `poolmem.c::melee_apply_hit_damage`.
 // @c-function melee_apply_hit_damage
 pub fn melee_apply_hit_damage(
@@ -856,7 +914,9 @@ fn finish_melee_damage(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ActorStats, Dice, ItemKind, ItemVariant, MapGrid};
+    use crate::model::{
+        test_catalog_slice, test_item_classes, ActorStats, Dice, ItemKind, ItemVariant, MapGrid,
+    };
     use std::collections::VecDeque;
 
     #[derive(Default)]
@@ -1209,8 +1269,8 @@ mod tests {
             map: MapGrid::new(3, 3),
             ..GameState::default()
         };
-        game.item_catalog.class_tables = vec![vec![ItemKind {
-            variants: vec![ItemVariant {
+        game.item_catalog.class_tables = test_item_classes(vec![vec![ItemKind {
+            variants: test_catalog_slice(vec![ItemVariant {
                 secondary_dice: Dice {
                     base: 0,
                     count: 1,
@@ -1218,9 +1278,9 @@ mod tests {
                 },
                 flags: DESCRIPTOR_HAS_DAMAGE_DICE,
                 ..ItemVariant::default()
-            }],
+            }]),
             ..ItemKind::default()
-        }]];
+        }]]);
         let weapon = game.items.insert(Item {
             quality: 5,
             ..Item::default()
@@ -1277,10 +1337,10 @@ mod tests {
     #[test]
     fn right_hand_item_effects_apply_even_without_weapon_damage_dice() {
         let mut game = GameState::default();
-        game.item_catalog.class_tables = vec![vec![ItemKind {
-            variants: vec![ItemVariant::default()],
+        game.item_catalog.class_tables = test_item_classes(vec![vec![ItemKind {
+            variants: test_catalog_slice(vec![ItemVariant::default()]),
             ..ItemKind::default()
-        }]];
+        }]]);
         let held_item = game.items.insert(Item::default());
         let mut equipment = EquipmentSlots::default();
         equipment.set_right_hand(Some(held_item));
@@ -1315,8 +1375,8 @@ mod tests {
     #[test]
     fn poisoned_weapon_corrosion_clears_both_shared_hand_slots() {
         let mut game = GameState::default();
-        game.item_catalog.class_tables = vec![vec![ItemKind {
-            variants: vec![ItemVariant {
+        game.item_catalog.class_tables = test_item_classes(vec![vec![ItemKind {
+            variants: test_catalog_slice(vec![ItemVariant {
                 secondary_dice: Dice {
                     base: 0,
                     count: 1,
@@ -1324,9 +1384,9 @@ mod tests {
                 },
                 flags: DESCRIPTOR_HAS_DAMAGE_DICE,
                 ..ItemVariant::default()
-            }],
+            }]),
             ..ItemKind::default()
-        }]];
+        }]]);
         let poison = game.effects.insert(EffectRecord {
             kind: EFFECT_POISON,
             ..EffectRecord::default()

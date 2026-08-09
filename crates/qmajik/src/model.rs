@@ -7,6 +7,28 @@
 
 use std::marker::PhantomData;
 
+/// Leak an owned test fixture into an immutable catalog slice.
+///
+/// Production catalogs are compile-time data. Unit tests sometimes assemble
+/// tiny definitions dynamically; leaking those process-lifetime fixtures
+/// keeps the production model honest without adding ownership to every table.
+#[cfg(test)]
+pub(crate) fn test_catalog_slice<T: 'static>(values: Vec<T>) -> &'static [T] {
+    Box::leak(values.into_boxed_slice())
+}
+
+/// Convert owned test fixture text into process-lifetime catalog text.
+#[cfg(test)]
+pub(crate) fn test_catalog_text(value: String) -> &'static str {
+    Box::leak(value.into_boxed_str())
+}
+
+/// Convert owned item-class fixtures into the catalog's borrowed class shape.
+#[cfg(test)]
+pub(crate) fn test_item_classes(classes: Vec<Vec<ItemKind>>) -> Vec<&'static [ItemKind]> {
+    classes.into_iter().map(test_catalog_slice).collect()
+}
+
 /// Signed 16-bit integer used wherever recovered Turbo C arithmetic must wrap
 /// or compare with the original `int` width.
 pub type GameInt = i16;
@@ -17,6 +39,8 @@ pub type GameWord = u16;
 pub type Experience = u32;
 /// Identifier selecting the meaning of an [`EffectRecord`].
 pub type EffectKind = u16;
+/// Zero-based index of one entry in [`TypeCatalog::actions`].
+pub type ActionDefinitionId = u16;
 /// Secondary effect-family identifier used for lookup and stacking rules.
 pub type EffectTag = u16;
 /// Recovered action/effect dispatch selector; negative values retain their
@@ -28,6 +52,46 @@ pub type GameClock = i16;
 pub type StoredMoves = u16;
 /// Signed current or maximum hit-point value.
 pub type HitPoints = i16;
+
+/// Semantic effect identity stored by immutable catalogs.
+///
+/// The DOS data format overloaded the high bit of an effect-kind word: a
+/// clear bit meant an ordinary effect kind, while a set bit made the lower
+/// fifteen bits an action-definition index. Keeping those cases as enum
+/// variants makes catalog rows readable and confines packing to the boundary
+/// where a live [`EffectRecord`] must reproduce the recovered representation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CatalogEffect {
+    /// A direct effect kind compared by gameplay rules.
+    Kind(EffectKind),
+    /// An action definition whose strength and default handler seed a record.
+    Action(ActionDefinitionId),
+}
+
+impl CatalogEffect {
+    /// Convert the semantic identity to the packed word used by live records.
+    pub const fn record_kind(self) -> EffectKind {
+        const ACTION_REFERENCE_MARK: EffectKind = 1 << 15;
+        match self {
+            Self::Kind(kind) => kind,
+            Self::Action(action) => ACTION_REFERENCE_MARK | action,
+        }
+    }
+
+    /// Return the referenced action, or `None` for an ordinary effect kind.
+    pub const fn action_definition(self) -> Option<ActionDefinitionId> {
+        match self {
+            Self::Kind(_) => None,
+            Self::Action(action) => Some(action),
+        }
+    }
+}
+
+impl Default for CatalogEffect {
+    fn default() -> Self {
+        Self::Kind(0)
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 /// Row and column of one cell in the generated dungeon.
@@ -91,7 +155,8 @@ impl Direction {
         }
     }
 
-    /// Return whether both coordinates change.
+    /// Report whether a step changes both map axes and therefore costs a
+    /// diagonal movement increment.
     pub const fn is_diagonal(self) -> bool {
         matches!(
             self,
@@ -99,7 +164,7 @@ impl Direction {
         )
     }
 
-    /// Return whether the direction is due north or south.
+    /// Report whether this is a due-north or due-south step.
     pub const fn is_vertical(self) -> bool {
         matches!(self, Self::South | Self::North)
     }
@@ -172,7 +237,7 @@ impl<T> Arena<T> {
         self.records.len()
     }
 
-    /// Return whether no record has ever been allocated.
+    /// Report whether the arena contains no allocated slots.
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
@@ -265,7 +330,7 @@ impl EffectFlags {
     /// Record has been returned to the recovered pool free list.
     pub const FREED: GameWord = 128;
 
-    /// Return whether any requested flag is set.
+    /// Test whether at least one requested lifecycle flag is set.
     pub const fn contains(self, flags: GameWord) -> bool {
         self.0 & flags != 0
     }
@@ -332,7 +397,7 @@ impl ItemFlags {
     /// Recovered context alias: the record is on the item free list.
     pub const FREED: GameWord = 128;
 
-    /// Return whether any requested flag is set.
+    /// Test whether at least one requested item flag is set.
     pub const fn contains(self, flags: GameWord) -> bool {
         self.0 & flags != 0
     }
@@ -413,22 +478,22 @@ impl ActorStateFlags {
     /// Actor has left ordinary map participation.
     pub const GONE: u8 = 128;
 
-    /// Perform the contains operation.
+    /// Test whether at least one requested actor-state bit is set.
     pub const fn contains(self, flags: u8) -> bool {
         self.0 & flags != 0
     }
 
-    /// Perform the replace operation.
+    /// Replace the complete actor-state word.
     pub fn replace(&mut self, flags: u8) {
         self.0 = flags;
     }
 
-    /// Perform the insert operation.
+    /// Set actor-state bits without disturbing unrelated state.
     pub fn insert(&mut self, flags: u8) {
         self.0 |= flags;
     }
 
-    /// Perform the remove operation.
+    /// Clear actor-state bits without disturbing unrelated state.
     pub fn remove(&mut self, flags: u8) {
         self.0 &= !flags;
     }
@@ -471,17 +536,17 @@ impl ActorModes {
     /// Actor is unable to use ordinary sight.
     pub const CANNOT_SEE: u8 = 128;
 
-    /// Perform the contains operation.
+    /// Test whether at least one requested actor-mode bit is set.
     pub const fn contains(self, flags: u8) -> bool {
         self.0 & flags != 0
     }
 
-    /// Perform the insert operation.
+    /// Enable actor capabilities or restrictions selected by `flags`.
     pub fn insert(&mut self, flags: u8) {
         self.0 |= flags;
     }
 
-    /// Perform the remove operation.
+    /// Disable actor capabilities or restrictions selected by `flags`.
     pub fn remove(&mut self, flags: u8) {
         self.0 &= !flags;
     }
@@ -556,7 +621,8 @@ impl ActorVariant {
         23, // Cardinal actor form.
     ];
 
-    /// Return whether this variant uses wisdom for advancement mana.
+    /// Report whether level-up mana is derived from wisdom rather than
+    /// intelligence for this actor form.
     pub const fn is_priestly(self) -> bool {
         self.0 == CharacterClass::Monk as u8
             || self.0 == CharacterClass::Priest as u8
@@ -723,24 +789,24 @@ impl ActorDisposition {
 #[repr(u8)]
 /// The nine deities tracked by prayer, favour, and calendar rules.
 pub enum Deity {
-    /// Use the odin case.
+    /// Odin, the first deity in the recovered prayer table.
     Odin = 0,
-    /// Use the zeus case.
+    /// Zeus, the second deity in the recovered prayer table.
     Zeus = 1,
-    /// Use the freya case.
+    /// Freya, the third deity in the recovered prayer table.
     Freya = 2,
-    /// Use the crom case.
+    /// Crom, the fourth deity in the recovered prayer table.
     Crom = 3,
     #[default]
-    /// Use the gaia case.
+    /// Gaia, the fifth deity in the recovered prayer table.
     Gaia = 4,
-    /// Use the frigga case.
+    /// Frigga, the sixth deity in the recovered prayer table.
     Frigga = 5,
-    /// Use the apollo case.
+    /// Apollo, the seventh deity in the recovered prayer table.
     Apollo = 6,
-    /// Use the mars case.
+    /// Mars, the eighth deity in the recovered prayer table.
     Mars = 7,
-    /// Use the loki case.
+    /// Loki, the ninth deity in the recovered prayer table.
     Loki = 8,
 }
 
@@ -895,9 +961,9 @@ pub struct GameState {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct MenuCatalog {
     /// Formatting templates used by item and menu labels.
-    pub label_templates: Vec<String>,
+    pub label_templates: &'static [&'static str],
     /// Player-facing names of the sixteen equipment slots.
-    pub equipment_slot_captions: Vec<String>,
+    pub equipment_slot_captions: &'static [&'static str],
     /// Whether each recovered equipment slot is selectable.
     pub equipment_slot_enabled: [bool; 16],
     /// Mapping from wearable categories to primary/fallback slots.
@@ -939,7 +1005,7 @@ pub struct Viewport {
 /// Ranked prefix/form name used while describing generated actors.
 pub struct BestiaryNameEntry {
     /// Player-facing or catalog name.
-    pub name: String,
+    pub name: &'static str,
     /// Minimum generation rank at which this name is eligible.
     pub rank: u8,
 }
@@ -1001,10 +1067,10 @@ pub struct ActorGrantMasks {
 /// Complete catalog definition used to manufacture one actor form.
 pub struct ActorTemplate {
     /// Player-facing or catalog name.
-    pub name: String,
+    pub name: &'static str,
     /// Indices into [`BestiaryCatalog::name_entries`]. The serialized zero
     /// terminator is deliberately absent from this native representation.
-    pub form_name_indices: Vec<usize>,
+    pub form_name_indices: &'static [usize],
     /// Hit-point roll and kill reward.
     pub hit_dice: ActorTemplateHitDice,
     /// Base combat, attribute, glyph, and behavior values.
@@ -1021,16 +1087,16 @@ pub struct ActorTemplate {
 /// Named species containing all of its legal actor forms.
 pub struct ActorSpecies {
     /// Player-facing or catalog name.
-    pub name: String,
+    pub name: &'static str,
     /// Concrete templates selectable within the species.
-    pub variants: Vec<ActorTemplate>,
+    pub variants: &'static [ActorTemplate],
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 /// One innate effect definition selected by an actor grant mask.
 pub struct ActorGrant {
-    /// Semantic kind discriminator used by the recovered rules.
-    pub kind: EffectKind,
+    /// Direct effect kind or action definition used to create the live record.
+    pub effect: CatalogEffect,
     /// Effect dispatcher selector.
     pub handler: EffectHandler,
     /// Effect family tag.
@@ -1041,19 +1107,19 @@ pub struct ActorGrant {
 /// Names, species templates, grants, XP thresholds, and death text.
 pub struct BestiaryCatalog {
     /// Ranked form-name prefixes used in generated descriptions.
-    pub name_entries: Vec<BestiaryNameEntry>,
+    pub name_entries: &'static [BestiaryNameEntry],
     /// All actor species and their variants.
     pub species: Vec<ActorSpecies>,
     /// Seven sixteen-entry grant tables followed by the six-entry flag table.
-    pub grant_tables: Vec<Vec<ActorGrant>>,
+    pub grant_tables: &'static [&'static [ActorGrant]],
     /// Text choices used by related actor properties such as alignment.
-    pub related_choices: Vec<String>,
+    pub related_choices: &'static [&'static str],
     /// Base advancement thresholds indexed by human class variant.
-    pub experience_requirements: Vec<Experience>,
+    pub experience_requirements: &'static [Experience],
     /// Random prose appended when an actor dies.
-    pub death_phrases: Vec<String>,
-    /// Effect kinds that actor creation copies or links together.
-    pub related_effect_kinds: Vec<EffectKind>,
+    pub death_phrases: &'static [&'static str],
+    /// Effect identities that actor creation copies or links together.
+    pub related_effects: &'static [CatalogEffect],
 }
 
 impl GameState {
@@ -1120,7 +1186,7 @@ impl ItemKindCapabilities {
     /// omitted from the topmost lying-object display pass.
     pub const UNDRAWN_MAP_FEATURE: Self = Self(1 << 13);
 
-    /// Return whether all bits in `capability` are present.
+    /// Test whether the actor possesses every requested capability bit.
     pub const fn contains(self, capability: Self) -> bool {
         self.0 & capability.0 == capability.0
     }
@@ -1137,11 +1203,12 @@ pub struct ItemKind {
     /// Exact original VGA map-symbol selector.
     pub glyph: u8,
     /// Player-facing or catalog name.
-    pub name: String,
+    pub name: &'static str,
     /// Concrete definitions within this item family.
-    pub variants: Vec<ItemVariant>,
-    /// Recovered generation-rank behavior flags.
-    pub rank_flags: GameWord,
+    pub variants: &'static [ItemVariant],
+    /// Number of leading variants eligible for random generation. Explicit
+    /// manufacture requests may still select later variants directly.
+    pub random_variant_limit: GameWord,
     /// Named behaviors formerly recognized through table addresses.
     pub capabilities: ItemKindCapabilities,
 }
@@ -1151,13 +1218,13 @@ pub type EnchantmentDefinitionId = usize;
 /// Index of one chained generated-property template.
 pub type PropertyTemplateId = usize;
 /// Ordered alternatives eligible for one generated property choice.
-pub type PropertyGroup = Vec<PropertyTemplateId>;
+pub type PropertyGroup = &'static [PropertyTemplateId];
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 /// Concrete named item definition within an [`ItemKind`].
 pub struct ItemVariant {
     /// Player-facing or catalog name.
-    pub name: String,
+    pub name: &'static str,
     /// Primary use, damage, nutrition, or power dice as interpreted by kind.
     pub primary_dice: Dice,
     /// Secondary/impact dice as interpreted by kind.
@@ -1171,9 +1238,9 @@ pub struct ItemVariant {
     /// Unidentified appearance selector.
     pub appearance: u8,
     /// Always-attached enchantment definitions.
-    pub enchantments: Vec<EnchantmentDefinitionId>,
+    pub enchantments: &'static [EnchantmentDefinitionId],
     /// Random property alternatives considered during manufacture.
-    pub property_groups: Vec<PropertyGroup>,
+    pub property_groups: &'static [PropertyGroup],
     /// Wear/weapon/use category bits.
     pub categories: GameWord,
     /// Initial [`ItemFlags`] and generation behavior bits.
@@ -1183,8 +1250,8 @@ pub struct ItemVariant {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 /// One definition in a possibly chained generated-property run.
 pub struct GenerationTemplate {
-    /// Semantic kind discriminator used by the recovered rules.
-    pub kind: EffectKind,
+    /// Direct effect kind or action definition created by this template.
+    pub effect: CatalogEffect,
     /// Dispatcher to invoke when the property is transferred into an effect.
     pub into_handler: EffectHandler,
     /// Family tag written to the generated effect.
@@ -1268,10 +1335,10 @@ impl ActionExpiry {
 /// Complete definition of one spell, condition, or effect-table action.
 pub struct ActionDefinition {
     /// Player-facing or catalog name.
-    pub name: String,
+    pub name: &'static str,
     /// Short condition phrase shown by the monster-status screen. This was
     /// the recovered C definition's `gone_text` pointer.
-    pub condition_text: String,
+    pub condition_text: &'static str,
     /// Scheduler cost charged for attempting the action.
     pub action_cost: u8,
     /// Mana consumed after the action passes initial validation.
@@ -1310,14 +1377,14 @@ pub struct ActionDefinition {
 /// Actions, spell lists, crafting routes, and positioned-action scratch state.
 pub struct TypeCatalog {
     /// Master action definitions indexed by spell/effect selector.
-    pub actions: Vec<ActionDefinition>,
+    pub actions: &'static [ActionDefinition],
     /// Action indexes appearing in divine spellbooks.
-    pub divine_spells: Vec<usize>,
+    pub divine_spells: &'static [usize],
     /// Action indexes appearing in arcane spellbooks.
-    pub arcane_spells: Vec<usize>,
+    pub arcane_spells: &'static [usize],
     /// One semantic craft route per action definition. This replaces the
     /// recovered parallel integer table.
-    pub craft_attachments: Vec<CraftAttachmentKind>,
+    pub craft_attachments: &'static [CraftAttachmentKind],
     /// Scratch origin used while a positioned chained action is expanded.
     pub positioned_effect_origin: Position,
 }
@@ -1326,13 +1393,11 @@ pub struct TypeCatalog {
 /// Complete item families plus generated-property and enchantment definitions.
 pub struct ItemCatalog {
     /// Item kinds grouped by their top-level class number.
-    pub class_tables: Vec<Vec<ItemKind>>,
+    pub class_tables: Vec<&'static [ItemKind]>,
     /// Templates used to generate chained magical properties.
-    pub property_templates: Vec<GenerationTemplate>,
+    pub property_templates: &'static [GenerationTemplate],
     /// Fixed/random definitions for built-in enchantments.
-    pub enchantment_definitions: Vec<EnchantmentDefinition>,
-    /// Map fixtures stored outside the ordinary portable-item class tables.
-    pub terrain_and_fixture_kinds: Vec<ItemKind>,
+    pub enchantment_definitions: &'static [EnchantmentDefinition],
     /// Mutable player-assigned and generated-name storage.
     pub name_slots: Vec<String>,
     /// Structured property-group selections for the two actor contexts used
@@ -1407,7 +1472,7 @@ impl MapGrid {
         &mut self.cells[usize::from(position.row)][usize::from(position.column)]
     }
 
-    /// Return whether `position` lies within this map.
+    /// Test whether `position` addresses an allocated cell in this map.
     pub fn contains(&self, position: Position) -> bool {
         self.cells
             .get(usize::from(position.row))
@@ -1430,5 +1495,10 @@ impl ItemCatalog {
     /// Return an item-kind definition by class and family index.
     pub fn kind(&self, item_class: u8, kind: u8) -> &ItemKind {
         &self.class_tables[usize::from(item_class)][usize::from(kind)]
+    }
+
+    /// Return a terrain or fixture definition from recovered item class nine.
+    pub fn terrain_or_fixture(&self, terrain: TerrainKind) -> &ItemKind {
+        &self.class_tables[9][usize::from(terrain.0)]
     }
 }

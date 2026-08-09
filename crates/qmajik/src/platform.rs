@@ -20,47 +20,47 @@ pub trait MessageSink {
 /// waveform names instead of leaking selector numbers through gameplay code.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SoundEffect {
-    /// Use the alternating noise case.
+    /// Alternate noise bands for a rough two-tone impact.
     AlternatingNoise,
-    /// Use the alternating rise case.
+    /// Alternate two rising tones.
     AlternatingRise,
-    /// Use the burst descending case.
+    /// Descending burst used for a short falling impact.
     BurstDescending,
-    /// Use the crackle descending case.
+    /// Randomized crackle whose pitch trends downward.
     CrackleDescending,
-    /// Use the crackle rising case.
+    /// Randomized crackle whose pitch trends upward.
     CrackleRising,
-    /// Use the crackle short case.
+    /// Compact randomized crackle.
     CrackleShort,
-    /// Use the crash layered case.
+    /// Several overlapping noise layers for a heavy crash.
     CrashLayered,
-    /// Use the crash repeated case.
+    /// Repeated crash pulses.
     CrashRepeated,
-    /// Use the hiss continuous case.
+    /// Sustained broad-band hiss.
     HissContinuous,
-    /// Use the hiss high random case.
+    /// High-pitched randomized hiss.
     HissHighRandom,
-    /// Use the hiss timed case.
+    /// Hiss envelope with a recovered fixed duration.
     HissTimed,
-    /// Use the pattern noise case.
+    /// Recovered rhythmic noise pattern.
     PatternNoise,
-    /// Use the pattern tones case.
+    /// Recovered rhythmic pitched-tone pattern.
     PatternTones,
-    /// Use the pairs descending case.
+    /// Pairs of tones descending in pitch.
     PairsDescending,
-    /// Use the pairs repeated case.
+    /// Repeated pairs of fixed tones.
     PairsRepeated,
-    /// Use the pulses random case.
+    /// Pulses whose frequencies are selected pseudo-randomly.
     PulsesRandom,
-    /// Use the sweep double case.
+    /// Two consecutive frequency sweeps.
     SweepDouble,
-    /// Use the sweeps three case.
+    /// Three consecutive frequency sweeps.
     SweepsThree,
-    /// Use the pulses three case.
+    /// Three distinct pitched pulses.
     PulsesThree,
-    /// Use the noise long case.
+    /// Long-form randomized noise envelope.
     NoiseLong,
-    /// Use the rising complex case.
+    /// Multi-stage rising tone used for the most elaborate cue.
     RisingComplex,
 }
 

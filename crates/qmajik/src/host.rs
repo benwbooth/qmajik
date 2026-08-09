@@ -1,9 +1,9 @@
 //! The window, the keyboard and the speaker.
 //!
-//! This layer deliberately knows nothing about DOS, segments, or the game. It
-//! is handed finished RGB frames and square-wave tones, and it hands back key
-//! events. Keeping it ignorant is what stops display details leaking into
-//! game logic later, when drawing code starts being ported.
+//! This layer deliberately knows nothing about DOS, segments, or game rules.
+//! It is handed completed RGB frames and square-wave sample runs, and it hands
+//! back normalized keyboard, redraw, and quit events. BIOS/BGI compatibility
+//! belongs one layer up in [`crate::backend`].
 
 use std::collections::VecDeque;
 use std::mem::MaybeUninit;
@@ -22,8 +22,11 @@ pub type BiosKey = u16;
 
 /// What the host wants the machine to do next.
 pub enum HostEvent {
+    /// A key translated to the BIOS scan-code/ASCII word expected by gameplay.
     Key(BiosKey),
+    /// The existing framebuffer must be presented again after a window event.
     Redraw,
+    /// The operating system or player requested that the process close.
     Quit,
 }
 
@@ -35,10 +38,15 @@ pub enum HostEvent {
 const SPEAKER_LEVEL: f32 = 0.12;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Largest whole-number source scale centered inside the drawable window.
 struct IntegerViewport {
+    /// Left edge of the centered destination rectangle.
     x: i32,
+    /// Top edge of the centered destination rectangle.
     y: i32,
+    /// Scaled width, always an integer multiple of the source width.
     width: u32,
+    /// Scaled height, always an integer multiple of the source height.
     height: u32,
 }
 
@@ -63,7 +71,9 @@ fn integer_viewport(
 
 /// The PC speaker: one square wave, on or off.
 pub struct Speaker {
+    /// Frequency of the live square wave in hertz.
     pub frequency: f32,
+    /// Whether the live tone is audible after queued samples are exhausted.
     pub enabled: bool,
     /// Position within the current cycle, from zero to one.
     phase: f32,
@@ -93,8 +103,11 @@ impl Speaker {
     }
 }
 
+/// SDL audio callback state shared with the game thread's speaker controls.
 struct SpeakerCallback {
+    /// Locked oscillator and precomputed recovered-noise timeline.
     state: Arc<Mutex<Speaker>>,
+    /// Actual device rate selected by SDL, in frames per second.
     sample_rate: f32,
     /// However many channels the device actually gave us. A device is free to
     /// hand back a different layout from the one asked for, and the buffer is
@@ -138,15 +151,29 @@ impl AudioCallback for SpeakerCallback {
     }
 }
 
+/// Ownership boundary for the native SDL window, event pump, and audio device.
+///
+/// `Host` presents pixels and transports events; it never interprets game
+/// state. The higher-level backend retains the indexed framebuffer and all
+/// recovered I/O conventions.
 pub struct Host {
+    /// Accelerated renderer for the resizable application window.
     canvas: sdl2::render::Canvas<sdl2::video::Window>,
+    /// Factory used to create an RGB streaming texture for each presentation.
     texture_creator: sdl2::render::TextureCreator<sdl2::video::WindowContext>,
+    /// Keeps SDL's process event subsystem alive for the lifetime of the host.
     _events: sdl2::EventPump,
+    /// Audio state written by gameplay and consumed by SDL's callback thread.
     speaker: Arc<Mutex<Speaker>>,
+    /// Playback device; retaining it keeps callback delivery active.
     _audio: Option<AudioDevice<SpeakerCallback>>,
+    /// Actual playback rate negotiated with the host device.
     audio_sample_rate: u32,
+    /// Width of the source framebuffer currently presented.
     width: u32,
+    /// Height of the source framebuffer currently presented.
     height: u32,
+    /// Translated events not yet drained by the backend.
     pending: VecDeque<HostEvent>,
 }
 
@@ -296,10 +323,12 @@ impl Host {
         (u64::from(duration_ms) * u64::from(self.audio_sample_rate) / 1_000) as usize
     }
 
+    /// Return the playback device's negotiated sample rate.
     pub fn audio_sample_rate(&self) -> u32 {
         self.audio_sample_rate
     }
 
+    /// Return the number of precomputed mono samples awaiting playback.
     pub fn queued_sample_count(&self) -> usize {
         self.speaker.lock().unwrap().queued.len()
     }

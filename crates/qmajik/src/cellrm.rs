@@ -30,20 +30,20 @@ const CONFUSION_GLYPH_COUNT: GameInt = 58;
 const CONFUSION_GLYPH_BASE: u8 = b'@';
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Closed set of semantic actor display style choices.
+/// Colour policy used when an actor occupies a rendered map cell.
 pub enum ActorDisplayStyle {
-    /// Use the allied case.
+    /// Friendly or player-controlled actor palette.
     Allied,
-    /// Use the hostile case.
+    /// Hostile actor palette.
     Hostile,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-/// Semantic data carried by rendered glyph.
+/// Final DOS character code and palette index selected for one map cell.
 pub struct RenderedGlyph {
-    /// Semantic character value.
+    /// Character or packed-picture selector used by the display layer.
     pub character: u8,
-    /// Semantic colour value.
+    /// EGA/VGA palette index, limited by the active adapter.
     pub colour: u8,
 }
 
@@ -62,23 +62,23 @@ pub trait CellGameServices: RandomSource {
         tag: EffectTag,
         actor: Id<Actor>,
     );
-    /// Perform the actor is visible from operation.
+    /// Test whether an observer can currently perceive an actor.
     fn actor_is_visible_from(
         &mut self,
         game: &GameState,
         viewer_position: Position,
         actor: Id<Actor>,
     ) -> bool;
-    /// Return whether this value can see coordinate.
+    /// Test line of sight from an actor to a map coordinate.
     fn can_see_coordinate(
         &mut self,
         game: &GameState,
         viewer: Id<Actor>,
         position: Position,
     ) -> bool;
-    /// Perform the position is in view operation.
+    /// Test whether a map coordinate lies in the current viewport.
     fn position_is_in_view(&mut self, game: &GameState, position: Position) -> bool;
-    /// Perform the map cell glyph operation.
+    /// Resolve the final glyph and colour for one visible map cell.
     fn map_cell_glyph(&mut self, game: &GameState, position: Position) -> RenderedGlyph;
     /// Draw actor.
     fn draw_actor(
@@ -158,7 +158,11 @@ fn unlink_actor_from_world(game: &mut GameState, actor: Id<Actor>) {
     detached.previous = None;
 }
 
-/// Remove cell link using the recovered rules.
+/// Unlink a record (and the bit-1-grouped records after it) from its
+/// square's record list, fix the list-table slot — freeing the slot
+/// when the list empties — release the span to the record pool, and
+/// mark the screen cell changed.  Already-freed records (flags word
+/// 0x80) are left alone.
 /// C: `cellrm.c::remove_cell_link`.
 // @c-function remove_cell_link
 pub fn remove_cell_link(
@@ -180,7 +184,10 @@ pub fn remove_cell_link(
     true
 }
 
-/// Add node chain to cell using the recovered rules.
+/// Attach a record chain to a square's record list: reuse the square's
+/// slot when it has one, prepending the chain, else probe the table
+/// for a free slot (1..997 — the last two are unreachable by design),
+/// and mark the screen cell changed.
 /// C: `cellrm.c::add_node_chain_to_cell`.
 // @c-function add_node_chain_to_cell
 pub fn add_node_chain_to_cell(game: &mut GameState, position: Position, chain: Id<EffectRecord>) {
@@ -200,7 +207,10 @@ pub fn add_node_chain_to_cell(game: &mut GameState, position: Position, chain: I
     mark_display_dirty(game, position);
 }
 
-/// Add object chain to cell using the recovered rules.
+/// Attach an item chain to a square's floor list: mark the screen cell
+/// changed, stamp every item's row/column, prepend to the square's
+/// slot or probe the floor table for a free one (1..298), then run the
+/// chain's arrival actions (tag 0x3f0).
 /// C: `cellrm.c::add_object_chain_to_cell`.
 // @c-function add_object_chain_to_cell
 pub fn add_object_chain_to_cell(
@@ -237,7 +247,13 @@ fn stamp_equipped_item(
     services.run_item_tag(game, item, tag);
 }
 
-/// Add actor to cell using the recovered rules.
+/// Stand a creature onto a square: take a free creature-table slot
+/// (1..64; "pm1" if the square already holds one), stamp the creature
+/// and its wielded items with the square and run their entity-arrival
+/// actions.  With the map up and the square visible, draw it — a confused
+/// hero shows a random printable glyph.  Unless the creature flies or
+/// levitates, the square's floor items and field records then run their
+/// arrival actions (and their map-field actions for the hero).
 /// C: `cellrm.c::add_actor_to_cell`.
 // @c-function add_actor_to_cell
 pub fn add_actor_to_cell(
@@ -331,14 +347,17 @@ pub fn add_actor_to_cell(
     }
 }
 
-/// Mark square using the recovered rules.
+/// Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
+/// recovered caller also supplies a level/context word, which this operation
+/// does not need.
 /// C: `cellrm.c::mark_square`.
 // @c-function mark_square
 pub fn mark_square(game: &mut GameState, position: Position) {
     game.map.cell_mut(position).terrain = TerrainKind::OCCUPIED;
 }
 
-/// Implement the recovered reset square operation.
+/// Clear a square back to plain terrain (6), releasing any floor chain
+/// first; solid squares (2) keep their terrain word.
 /// C: `cellrm.c::reset_square`.
 // @c-function reset_square
 pub fn reset_square(pool: &mut PoolState, game: &mut GameState, position: Position) {
@@ -350,7 +369,7 @@ pub fn reset_square(pool: &mut PoolState, game: &mut GameState, position: Positi
     }
 }
 
-/// Implement the recovered set square kind operation.
+/// Set a square's terrain word, releasing any floor chain first.
 /// C: `cellrm.c::set_square_kind`.
 // @c-function set_square_kind
 pub fn set_square_kind(
@@ -365,7 +384,8 @@ pub fn set_square_kind(
     game.map.cell_mut(position).terrain = terrain;
 }
 
-/// Remove cell object using the recovered rules.
+/// Release a square's floor chain back to the item/owner pool and free
+/// its floor-table slot.
 /// C: `cellrm.c::remove_cell_object`.
 // @c-function remove_cell_object
 pub fn remove_cell_object(pool: &mut PoolState, game: &mut GameState, position: Position) {
@@ -373,7 +393,8 @@ pub fn remove_cell_object(pool: &mut PoolState, game: &mut GameState, position: 
     release_item_chain(pool, game, objects);
 }
 
-/// Remove map cell link using the recovered rules.
+/// Recycle a square's record chain back to the pool and free its
+/// record-table slot.
 /// C: `cellrm.c::remove_map_cell_link`.
 // @c-function remove_map_cell_link
 pub fn remove_map_cell_link(pool: &mut PoolState, game: &mut GameState, position: Position) {
@@ -381,7 +402,10 @@ pub fn remove_map_cell_link(pool: &mut PoolState, game: &mut GameState, position
     free_record_chain(pool, &mut game.effects, effects);
 }
 
-/// Unlink cell link using the recovered rules.
+/// Unlink a record (and the bit-1-grouped records after it) from its
+/// square's record list, fixing the list-table slot and freeing it
+/// when the list empties; the same walk as remove_cell_link without
+/// the pool release or the screen mark.
 /// C: `cellrm.c::unlink_cell_link`.
 // @c-function unlink_cell_link
 pub fn unlink_cell_link(game: &mut GameState, record: Id<EffectRecord>, position: Position) {
@@ -401,7 +425,13 @@ pub fn unlink_cell_link(game: &mut GameState, record: Id<EffectRecord>, position
     game.effects.get_mut(record).previous = None;
 }
 
-/// Detach object chain using the recovered rules.
+/// Detach an item chain from its square's floor list: mark the screen
+/// cell changed, run the leaving actions (tag 0x3ee), then unlink the
+/// item's span — bit-1-grouped records travel together, and when the
+/// variant's descriptor flag 0x8000 is set the trailing in-pile items
+/// (flag 0x10) go with it — fixing the floor-table slot and clearing
+/// the detached records' squares.  "lmi1"/"lmi2" report a floor list
+/// that is empty or does not contain the item.
 /// C: `cellrm.c::detach_object_chain`.
 // @c-function detach_object_chain
 pub fn detach_object_chain(
@@ -477,7 +507,13 @@ pub fn detach_object_chain(
     stamp_item_chain(game, Some(record), Position::default());
 }
 
-/// Detach actor from cell using the recovered rules.
+/// Take a creature down from its square: mark the screen cell changed,
+/// run the leaving actions (tag 0x3ee) for it and its wielded items,
+/// free the square's creature-table slot ("lmmx" when the slot does
+/// not hold it) and zero the creature's square.  With the map up, a
+/// seen in-view square is redrawn with what lies beneath — the shared_game_state.hero's
+/// own coordinates are put back for the path test, then cleared
+/// again.
 /// C: `cellrm.c::detach_actor_from_cell`.
 // @c-function detach_actor_from_cell
 pub fn detach_actor_from_cell(
@@ -532,7 +568,9 @@ pub fn detach_actor_from_cell(
     }
 }
 
-/// Remove creature at using the recovered rules.
+/// Remove and free the creature standing on a square: detach it from
+/// the square, unlink it from the creature list, and release its
+/// record back to the creature pool.
 /// C: `cellrm.c::remove_creature_at`.
 // @c-function remove_creature_at
 pub fn remove_creature_at(
@@ -558,7 +596,10 @@ fn terrain_matches(game: &GameState, row: i16, column: i16, kind: TerrainKind) -
     terrain == kind || terrain == TerrainKind::WALL
 }
 
-/// Implement the recovered matching cell near step operation.
+/// Answer whether any square of the three-wide band two steps toward
+/// `direction` has terrain equal to `kind` or to 8 (wall/carved).
+/// Diagonal directions (1/3/7/9) test both the column band and the
+/// row band; 2/8 test only the column band, 4/6 only the row band.
 /// C: `cellrm.c::matching_cell_near_step`.
 // @c-function matching_cell_near_step
 pub fn matching_cell_near_step(
@@ -584,7 +625,7 @@ pub fn matching_cell_near_step(
     }
 }
 
-/// Clear square list tables using the recovered rules.
+/// Null every slot of the record-, floor- and creature-list tables.
 /// C: `cellrm.c::clear_square_list_tables`.
 // @c-function clear_square_list_tables
 pub fn clear_square_list_tables(game: &mut GameState) {
@@ -606,7 +647,10 @@ fn checked_position(game: &GameState, row: GameInt, column: GameInt) -> Option<P
     game.map.contains(position).then_some(position)
 }
 
-/// Implement the recovered cell accepts object operation.
+/// Answer whether a square can take a placed thing: rows 1..99 and
+/// columns 1..49 only; terrain 3 and 8 block, an occupying creature
+/// blocks, and so does any floor item bearing a kind-0x45c
+/// (blocks-placement) effect.
 /// C: `cellrm.c::cell_accepts_object`.
 // @c-function cell_accepts_object
 pub fn cell_accepts_object(game: &GameState, row: GameInt, column: GameInt) -> bool {
@@ -623,7 +667,10 @@ pub fn cell_accepts_object(game: &GameState, row: GameInt, column: GameInt) -> b
         && !item_chain_has_blocker(game, cell.floor_items)
 }
 
-/// Implement the recovered cell transmits sight operation.
+/// Answer whether sight passes a square: bounds and terrain as above;
+/// any floor item whose effects carry kind 0x45c blocks.  Of the
+/// square's record list only the first record's kind is tested — the
+/// advance below it never loops, kept as recovered.
 /// C: `cellrm.c::cell_transmits_sight`.
 // @c-function cell_transmits_sight
 pub fn cell_transmits_sight(game: &GameState, row: GameInt, column: GameInt) -> bool {
@@ -670,7 +717,10 @@ fn random_open_position(
     }
 }
 
-/// Implement the recovered place cell payload operation.
+/// Stand a creature on the given square when it names one and no
+/// creature holds it; otherwise roll random in-bounds squares until
+/// one is open floor (terrain 2), free of creatures, and free of
+/// kind-0x45c floor items, and stand it there.
 /// C: `cellrm.c::place_cell_payload`.
 // @c-function place_cell_payload
 pub fn place_cell_payload(
@@ -687,7 +737,11 @@ pub fn place_cell_payload(
     selected
 }
 
-/// Implement the recovered place on map operation.
+/// Put an item down at the given square, or — when none is named —
+/// at a random in-bounds open-floor square (terrain 2) free of
+/// kind-0x45c (blocks-placement) floor items; stamps the item's
+/// square and attaches it to the floor list, which runs its arrival
+/// actions.
 /// C: `cellrm.c::place_on_map`.
 // @c-function place_on_map
 pub fn place_on_map(
@@ -710,7 +764,9 @@ pub fn place_on_map(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ItemCatalog, ItemKind, ItemVariant, MapGrid};
+    use crate::model::{
+        test_catalog_slice, test_item_classes, ItemCatalog, ItemKind, ItemVariant, MapGrid,
+    };
     use std::collections::VecDeque;
 
     #[derive(Default)]
@@ -945,10 +1001,10 @@ mod tests {
     fn detached_item_group_preserves_surrounding_floor_links() {
         let mut game = game_with_map(4, 4);
         game.item_catalog = ItemCatalog {
-            class_tables: vec![vec![ItemKind {
-                variants: vec![ItemVariant::default()],
+            class_tables: test_item_classes(vec![vec![ItemKind {
+                variants: test_catalog_slice(vec![ItemVariant::default()]),
                 ..ItemKind::default()
-            }]],
+            }]]),
             ..ItemCatalog::default()
         };
         let before = game.items.insert(Item::default());

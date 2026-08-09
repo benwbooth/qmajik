@@ -77,7 +77,8 @@ impl NativeRuntime {
         })
     }
 
-    /// Perform the link allocator operation.
+    /// Point every translated unit state at the canonical recovered record
+    /// allocator after a game-state replacement.
     pub fn link_allocator(&mut self, state: &GameInitState) {
         self.game_init = state.clone();
         let allocator = state.map.stat.fight.item.command.pool.clone();
@@ -86,7 +87,8 @@ impl NativeRuntime {
         self.stat.fight.item.command.pool = allocator;
     }
 
-    /// Perform the seed random from system clock operation.
+    /// Seed gameplay randomness from `QMAJIK_RANDOM_SEED` or the low 16 bits
+    /// of Unix time, matching Turbo C's `unsigned short` `srand` boundary.
     pub fn seed_random_from_system_clock(&mut self) {
         let seed = std::env::var("QMAJIK_RANDOM_SEED")
             .ok()
@@ -112,6 +114,13 @@ impl NativeRuntime {
         self.command.pool.clone()
     }
 
+    // A translated routine commonly needs both its former translation-unit
+    // globals and `&mut NativeRuntime` as the implementation of its service
+    // traits. Rust cannot lend a field and its owner mutably at the same time,
+    // so these helpers move the unit state out temporarily, invoke the
+    // routine, and restore it afterward. Replacement states retain a clone of
+    // the canonical pool handle: even a nested cross-unit call must continue
+    // allocating from the DOS program's one shared record pool.
     fn with_command_state<T>(
         &mut self,
         action: impl FnOnce(&mut CommandState, &mut Self) -> T,
@@ -173,6 +182,9 @@ impl NativeRuntime {
         &mut self,
         action: impl FnOnce(&mut GameInitState, &mut Self) -> T,
     ) -> T {
+        // GameInitState embeds snapshots of several subordinate unit states.
+        // Clone it here rather than leaving partially default temporary state;
+        // nested services may consult those snapshots while `action` runs.
         let mut state = self.game_init.clone();
         let result = action(&mut state, self);
         self.game_init = state;
