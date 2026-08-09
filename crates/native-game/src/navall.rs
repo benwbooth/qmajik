@@ -165,7 +165,7 @@ const FLYING_REMAINS_UNDER: i16 = 16;
 pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
     fn draw_hit_points(&mut self, game: &GameState, actor: Id<Actor>);
     fn draw_mana(&mut self, game: &GameState, actor: Id<Actor>);
-    fn refresh_actor_view_edges(&mut self, game: &GameState, actor: Id<Actor>);
+    fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>);
     fn move_toward_linked_actor(
         &mut self,
         game: &mut GameState,
@@ -200,19 +200,19 @@ pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: EffectTag);
     fn choose_inventory_item(
         &mut self,
-        game: &GameState,
+        game: &mut GameState,
         actor: Id<Actor>,
         wearable_only: bool,
     ) -> Option<Id<Item>>;
-    fn choose_worn_item(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Id<Item>>;
-    fn choose_pin_anchor_slot(&mut self, game: &GameState, actor: Id<Actor>) -> Option<usize>;
+    fn choose_worn_item(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Id<Item>>;
+    fn choose_pin_anchor_slot(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<usize>;
     fn find_free_equipment_slot(
         &mut self,
         game: &GameState,
         actor: Id<Actor>,
         item: Id<Item>,
     ) -> Option<usize>;
-    fn blink_map_position(&mut self, glyph: u8, position: Position);
+    fn blink_map_position(&mut self, game: &GameState, glyph: u8, position: Position);
     fn enter_parley_screen(&mut self);
     fn draw_parley_menu(&mut self, title: &str, actions: &[&str]);
     fn restore_game_screen(&mut self);
@@ -1409,7 +1409,7 @@ pub fn blink_visible_target(
     if let Some(target) = game.actors.get(actor).quarry {
         let target = game.actors.get(target);
         if !target.state_flags.contains(ActorStateFlags::GONE) {
-            services.blink_map_position(target.glyph, target.position);
+            services.blink_map_position(game, target.glyph, target.position);
         }
     }
 }

@@ -143,7 +143,11 @@ pub trait ParleyGameServices: CellGameServices + WorldGameServices + SoundSink {
     ) -> GameInt;
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> u16;
     fn describe_related_owner(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
-    fn select_applicable_object(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Id<Item>>;
+    fn select_applicable_object(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+    ) -> Option<Id<Item>>;
     fn item_effects_handle(
         &mut self,
         game: &mut GameState,
@@ -1073,7 +1077,7 @@ mod tests {
 
         fn select_applicable_object(
             &mut self,
-            _game: &GameState,
+            _game: &mut GameState,
             _actor: Id<Actor>,
         ) -> Option<Id<Item>> {
             None

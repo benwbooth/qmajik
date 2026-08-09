@@ -906,7 +906,7 @@ pub fn identify_item_by_level(
 pub fn dispatch_acting_item_failure(
     game: &mut GameState,
     services: &mut impl ItemGameServices,
-    item: Id<Item>,
+    item: Id<EffectRecord>,
 ) -> bool {
     if let Some(actor) = game.focus_actor {
         services.dispatch_item_action(game, actor, item);

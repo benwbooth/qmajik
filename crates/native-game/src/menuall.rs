@@ -123,7 +123,7 @@ pub trait MenuGameServices: ItemCommandGameServices {
         item: Id<Item>,
         target: Position,
     );
-    fn refresh_actor_view_edges(&mut self, game: &GameState, actor: Id<Actor>);
+    fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>);
     fn noticing_roll(&mut self, game: &GameState, position: Position) -> GameInt;
     fn effective_seeing(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt;
     fn read_text_input(&mut self, maximum_bytes: usize) -> String;

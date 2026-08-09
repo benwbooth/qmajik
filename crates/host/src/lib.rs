@@ -6,6 +6,7 @@
 //! game logic later, when drawing code starts being ported.
 
 use std::collections::VecDeque;
+use std::mem::MaybeUninit;
 use std::sync::{Arc, Mutex};
 
 use sdl2::audio::{AudioCallback, AudioDevice, AudioSpecDesired};
@@ -90,7 +91,7 @@ impl AudioCallback for SpeakerCallback {
 pub struct Host {
     canvas: sdl2::render::Canvas<sdl2::video::Window>,
     texture_creator: sdl2::render::TextureCreator<sdl2::video::WindowContext>,
-    events: sdl2::EventPump,
+    _events: sdl2::EventPump,
     speaker: Arc<Mutex<Speaker>>,
     _audio: Option<AudioDevice<SpeakerCallback>>,
     audio_sample_rate: f32,
@@ -185,7 +186,7 @@ impl Host {
         Ok(Host {
             canvas,
             texture_creator,
-            events,
+            _events: events,
             speaker,
             _audio: audio,
             audio_sample_rate,
@@ -279,7 +280,14 @@ impl Host {
 
     /// Drain input, translating it into BIOS keystrokes.
     pub fn poll(&mut self) -> Vec<HostEvent> {
-        for event in self.events.poll_iter() {
+        // Poll the C event union first and only ask rust-sdl2 to decode event
+        // kinds used by the game.  Newer SDL2 releases can emit events (for
+        // example, additional mouse events) whose numeric values predate the
+        // rust-sdl2 0.37 EventType enum.  Its generic poll iterator attempts
+        // to transmute every value into that enum and aborts on those newer
+        // values.  Ignoring unrelated host events here is also the faithful
+        // DOS behavior: the game only receives keyboard and quit requests.
+        while let Some(event) = poll_game_event() {
             match event {
                 Event::Quit { .. } => self.pending.push_back(HostEvent::Quit),
                 Event::KeyDown {
@@ -295,6 +303,28 @@ impl Host {
             }
         }
         self.pending.drain(..).collect()
+    }
+}
+
+/// Return the next keyboard or quit event, discarding all other SDL events.
+fn poll_game_event() -> Option<Event> {
+    loop {
+        let mut raw = MaybeUninit::<sdl2::sys::SDL_Event>::uninit();
+        // SAFETY: SDL_PollEvent initializes the complete SDL_Event union when
+        // it returns one.  We inspect the common leading type field before
+        // passing only enum values known by this rust-sdl2 release onward.
+        if unsafe { sdl2::sys::SDL_PollEvent(raw.as_mut_ptr()) } != 1 {
+            return None;
+        }
+        // SAFETY: established by SDL_PollEvent's successful return above.
+        let raw = unsafe { raw.assume_init() };
+        // SAFETY: `type_` is the common first field of every SDL_Event member.
+        let event_type = unsafe { raw.type_ };
+        if event_type == sdl2::sys::SDL_EventType::SDL_QUIT as u32
+            || event_type == sdl2::sys::SDL_EventType::SDL_KEYDOWN as u32
+        {
+            return Some(Event::from_ll(raw));
+        }
     }
 }
 

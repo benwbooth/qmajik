@@ -259,6 +259,53 @@ impl NativeBackend {
         self.random_state = seed;
     }
 
+    pub fn render_message_line(&mut self, line: usize, text: &str) {
+        let (_, line_height) = self.text_cell_size();
+        let first_line = self.frame.height.saturating_sub(line_height * 5);
+        if line >= 5 {
+            return;
+        }
+        let row_start = (first_line + line * line_height) * self.frame.width;
+        let row_end = (row_start + line_height * self.frame.width).min(self.frame.pixels.len());
+        self.frame.pixels[row_start..row_end].fill(0);
+        self.draw_text_internal(
+            15,
+            PixelPoint::new(8, (first_line + line * line_height) as i16),
+            text,
+        );
+        self.message_line = self.message_line.max(line + 1);
+        self.present();
+    }
+
+    pub fn scroll_message_panel(&mut self) {
+        let (_, line_height) = self.text_cell_size();
+        let first_line = self.frame.height.saturating_sub(line_height * 5);
+        let width = self.frame.width;
+        self.frame.pixels.copy_within(
+            first_line * width + line_height * width..,
+            first_line * width,
+        );
+        self.frame.pixels[(self.frame.height - line_height) * width..].fill(0);
+        self.message_line = 4;
+        self.dirty = true;
+        self.present();
+    }
+
+    pub fn clear_message_cells(&mut self, column: usize, line: usize, count: usize) {
+        let (cell_width, line_height) = self.text_cell_size();
+        let first_line = self.frame.height.saturating_sub(line_height * 5);
+        if line >= 5 {
+            return;
+        }
+        let left = 8 + column * cell_width;
+        let right = (left + count * cell_width).min(self.frame.width);
+        for y in first_line + line * line_height..first_line + (line + 1) * line_height {
+            self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right].fill(0);
+        }
+        self.dirty = true;
+        self.present();
+    }
+
     fn pump_events(&mut self) {
         for event in self.host.poll() {
             match event {

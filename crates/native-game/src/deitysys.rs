@@ -165,7 +165,7 @@ pub trait DeityGameServices: RandomSource + MessageSink + SoundSink + KeyInput {
     fn place_actor(&mut self, game: &mut GameState, actor: Id<Actor>, position: Position);
     fn actor_is_visible(&mut self, game: &GameState, actor: Id<Actor>) -> bool;
     fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
-    fn choose_sacrifice(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Id<Item>>;
+    fn choose_sacrifice(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Id<Item>>;
     fn unlink_actor_item(&mut self, game: &mut GameState, actor: Id<Actor>, item: Id<Item>);
     fn run_item_tag(&mut self, game: &mut GameState, item: Option<Id<Item>>, tag: u16);
     fn place_item(&mut self, game: &mut GameState, item: Id<Item>, position: Position);
@@ -880,7 +880,11 @@ mod tests {
             game.actors.get(actor).name.clone()
         }
 
-        fn choose_sacrifice(&mut self, _game: &GameState, _actor: Id<Actor>) -> Option<Id<Item>> {
+        fn choose_sacrifice(
+            &mut self,
+            _game: &mut GameState,
+            _actor: Id<Actor>,
+        ) -> Option<Id<Item>> {
             self.selected_item
         }
 

@@ -245,7 +245,7 @@ pub trait StatViewGameServices: ActorGameServices {
     fn restore_alternate_text_border(&mut self);
     fn enter_alternate_text_layout(&mut self);
     fn initialize_graphics_text_layout(&mut self);
-    fn redraw_map_viewport(&mut self, game: &GameState);
+    fn redraw_map_viewport(&mut self, game: &mut GameState);
     fn render_new_game_menu(&mut self, lines: &[&str; 3]);
     fn render_farewell_panel(&mut self, lines: &[&str; 6]);
     fn shutdown_and_exit(&mut self, status: i32) -> !;
@@ -259,7 +259,7 @@ pub trait StatViewGameServices: ActorGameServices {
     ) -> bool;
     fn choose_pack_item(
         &mut self,
-        game: &GameState,
+        game: &mut GameState,
         actor: Id<Actor>,
         choices: &[Id<Item>],
     ) -> Option<Id<Item>>;
@@ -283,7 +283,7 @@ pub trait StatViewGameServices: ActorGameServices {
         tag: GameWord,
     ) -> bool;
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: GameWord);
-    fn select_held_item(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Id<Item>>;
+    fn select_held_item(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Id<Item>>;
     fn report_cell_group_failure(&mut self, code: &str) -> !;
 }
 

@@ -77,7 +77,12 @@ pub trait EffectActionGameServices: CommandGameServices + ParleyGameServices {
         delay: GameInt,
         callback: GameInt,
     );
-    fn dispatch_item_action(&mut self, game: &mut GameState, actor: Id<Actor>, item: Id<Item>);
+    fn dispatch_item_action(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        action: Id<EffectRecord>,
+    );
     fn choose_random_action(
         &mut self,
         game: &mut GameState,
@@ -103,7 +108,7 @@ pub trait EffectActionGameServices: CommandGameServices + ParleyGameServices {
     fn wear_item_for(&mut self, game: &mut GameState, actor: Id<Actor>);
     fn take_off_item_for(&mut self, game: &mut GameState, actor: Id<Actor>);
     fn draw_dungeon_level_heading(&mut self, game: &GameState);
-    fn redraw_map_viewport(&mut self, game: &GameState, force: bool);
+    fn redraw_map_viewport(&mut self, game: &mut GameState, force: bool);
     fn adjust_scrolling_view(&mut self, game: &mut GameState, actor: Id<Actor>, mode: GameInt);
     fn execute_cell_position_callbacks(
         &mut self,
@@ -400,7 +405,7 @@ pub fn show_if_selected_record(
 pub fn dispatch_acting_item_success_alt(
     game: &mut GameState,
     services: &mut impl EffectActionGameServices,
-    item: Id<Item>,
+    item: Id<EffectRecord>,
 ) -> bool {
     if let Some(actor) = game.focus_actor {
         services.dispatch_item_action(game, actor, item);
@@ -768,7 +773,10 @@ pub fn npc_seek_wander_tick(
 
 /// C: `effacts.c::redraw_current_game_screen`.
 // @c-function redraw_current_game_screen
-pub fn redraw_current_game_screen(game: &GameState, services: &mut impl EffectActionGameServices) {
+pub fn redraw_current_game_screen(
+    game: &mut GameState,
+    services: &mut impl EffectActionGameServices,
+) {
     services.draw_dungeon_level_heading(game);
     if let Some(hero) = game.hero {
         ActorGameServices::refresh_creature_panel(services, game, hero);

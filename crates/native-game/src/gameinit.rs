@@ -6,6 +6,9 @@
 //! ordering and decisions while replacing segmented pointers with typed arena
 //! identities and presenting semantic drawing operations to the host.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use crate::cellrm::{cell_accepts_object, cell_transmits_sight};
 use crate::mapall::{
     clear_terrain_grid as clear_native_terrain_grid, mark_terrain_grid as mark_native_terrain_grid,
@@ -153,12 +156,12 @@ const HELP_LINES: [&str; 36] = [
 #[derive(Clone, Debug, Default)]
 pub struct GameInitState {
     pub map: MapState,
-    free_events: Vec<Id<EventRecord>>,
+    free_events: Rc<RefCell<Vec<Id<EventRecord>>>>,
 }
 
 impl GameInitState {
     pub fn free_event_count(&self) -> usize {
-        self.free_events.len()
+        self.free_events.borrow().len()
     }
 }
 
@@ -283,6 +286,7 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn clear_message_area(&mut self, state: &mut MapState);
     fn render_viewport_cell(
         &mut self,
+        game: &GameState,
         screen: ViewportCell,
         map_position: Option<Position>,
         glyph: Option<u8>,
@@ -1165,6 +1169,7 @@ pub fn redraw_map_viewport(
                 let map_position =
                     glyph.map(|_| Position::new(source_row as u8, source_column as u8));
                 services.render_viewport_cell(
+                    game,
                     ViewportCell {
                         across: row_offset,
                         down: column_offset,
@@ -1544,7 +1549,7 @@ pub fn create_event_record(
 /// C: `gameinit.c::allocate_event_record`.
 // @c-function allocate_event_record
 pub fn allocate_event_record(state: &mut GameInitState, game: &mut GameState) -> Id<EventRecord> {
-    if let Some(event) = state.free_events.pop() {
+    if let Some(event) = state.free_events.borrow_mut().pop() {
         *game.event_records.get_mut(event) = EventRecord::default();
         event
     } else {
@@ -1573,8 +1578,9 @@ pub fn recycle_event(state: &mut GameInitState, game: &mut GameState, record: Id
 // @c-function free_event
 pub fn free_event(state: &mut GameInitState, game: &mut GameState, record: Id<EventRecord>) {
     *game.event_records.get_mut(record) = EventRecord::default();
-    if !state.free_events.contains(&record) {
-        state.free_events.push(record);
+    let mut free_events = state.free_events.borrow_mut();
+    if !free_events.contains(&record) {
+        free_events.push(record);
     }
 }
 
@@ -1986,6 +1992,7 @@ mod tests {
         fn clear_message_area(&mut self, _state: &mut MapState) {}
         fn render_viewport_cell(
             &mut self,
+            _game: &GameState,
             screen: ViewportCell,
             map_position: Option<Position>,
             glyph: Option<u8>,
@@ -2166,6 +2173,6 @@ mod tests {
         assert_eq!(game.event_records.get(repeat).due_tick, 7);
         assert_eq!(game.event_queue, [repeat]);
         assert_eq!(state.free_event_count(), 1);
-        assert_eq!(state.free_events[0], one_shot);
+        assert_eq!(state.free_events.borrow()[0], one_shot);
     }
 }

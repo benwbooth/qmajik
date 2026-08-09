@@ -43,7 +43,11 @@ pub trait TypeGameServices: CommandGameServices {
         source: Id<EffectRecord>,
     ) -> GameInt;
     fn draw_effect_glyph(&mut self, game: &GameState, position: Position, glyph: u8);
-    fn resolve_record_position(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Position>;
+    fn resolve_record_position(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+    ) -> Option<Position>;
     fn keyboard_key_ready(&mut self) -> bool;
     fn adjust_scrolling_view(
         &mut self,

@@ -83,14 +83,14 @@ pub trait ItemCommandGameServices: ActorGameServices {
     fn render_object_menu_page(&mut self, prompt: &str, entries: &[ObjectMenuPageEntry]);
     fn select_item_from_menu(
         &mut self,
-        game: &GameState,
+        game: &mut GameState,
         prompt: &str,
         choices: &[Id<Item>],
         open_full_page_immediately: bool,
     ) -> Option<Id<Item>>;
     fn select_effect_from_menu(
         &mut self,
-        game: &GameState,
+        game: &mut GameState,
         prompt: &str,
         choices: &[Id<EffectRecord>],
         show_details: bool,
@@ -98,7 +98,7 @@ pub trait ItemCommandGameServices: ActorGameServices {
     fn echo_menu_key(&mut self, key: u8);
     fn target_key_ready(&mut self) -> bool;
     fn flash_target_cursor(&mut self, game: &GameState, position: Position);
-    fn redraw_map_viewport(&mut self, game: &GameState);
+    fn redraw_map_viewport(&mut self, game: &mut GameState);
     fn run_item_tag_until_handled(
         &mut self,
         game: &mut GameState,

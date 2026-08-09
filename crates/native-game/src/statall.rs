@@ -303,7 +303,7 @@ pub fn create_record_effect(
 pub fn dispatch_acting_item_success(
     game: &mut GameState,
     services: &mut impl StatGameServices,
-    item: Id<Item>,
+    item: Id<EffectRecord>,
 ) -> bool {
     let actor = game
         .focus_actor
