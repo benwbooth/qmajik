@@ -23,6 +23,49 @@ pub struct Position {
     pub column: u8,
 }
 
+/// Numpad direction values used by the recovered movement tables.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum Direction {
+    SouthWest = 1,
+    South = 2,
+    SouthEast = 3,
+    West = 4,
+    East = 6,
+    NorthWest = 7,
+    North = 8,
+    NorthEast = 9,
+}
+
+impl Direction {
+    pub const fn row_step(self) -> i16 {
+        match self {
+            Self::SouthWest | Self::West | Self::NorthWest => -1,
+            Self::South | Self::North => 0,
+            Self::SouthEast | Self::East | Self::NorthEast => 1,
+        }
+    }
+
+    pub const fn column_step(self) -> i16 {
+        match self {
+            Self::SouthWest | Self::South | Self::SouthEast => 1,
+            Self::West | Self::East => 0,
+            Self::NorthWest | Self::North | Self::NorthEast => -1,
+        }
+    }
+
+    pub const fn is_diagonal(self) -> bool {
+        matches!(
+            self,
+            Self::SouthWest | Self::SouthEast | Self::NorthWest | Self::NorthEast
+        )
+    }
+
+    pub const fn is_vertical(self) -> bool {
+        matches!(self, Self::South | Self::North)
+    }
+}
+
 impl Position {
     pub const fn new(row: u8, column: u8) -> Self {
         Self { row, column }
@@ -229,6 +272,12 @@ pub struct Item {
     pub kind: u8,
     pub item_class: u8,
     pub effects: Option<Id<EffectRecord>>,
+}
+
+impl Item {
+    pub const fn position(&self) -> Position {
+        Position::new(self.row, self.column)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -464,6 +513,7 @@ pub struct GameState {
     pub creature_head: Option<Id<Actor>>,
     pub game_clock: GameClock,
     pub dungeon_level: GameInt,
+    pub map_showing: bool,
     pub calendar: Calendar,
     pub map: MapGrid,
     pub item_catalog: ItemCatalog,
@@ -579,12 +629,19 @@ impl TerrainKind {
     pub const WALL: Self = Self(8);
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ScreenCell {
+    pub glyph: u8,
+    pub display_dirty: bool,
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct MapCell {
     pub terrain: TerrainKind,
     pub floor_items: Option<Id<Item>>,
     pub actor: Option<Id<Actor>>,
     pub effects: Option<Id<EffectRecord>>,
+    pub screen: ScreenCell,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -611,6 +668,16 @@ impl MapGrid {
         self.cells
             .get(usize::from(position.row))
             .is_some_and(|row| row.get(usize::from(position.column)).is_some())
+    }
+
+    pub fn clear_list_heads(&mut self) {
+        for row in &mut self.cells {
+            for cell in row {
+                cell.floor_items = None;
+                cell.actor = None;
+                cell.effects = None;
+            }
+        }
     }
 }
 

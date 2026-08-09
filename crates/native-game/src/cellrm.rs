@@ -1,0 +1,1118 @@
+//! Direct translation of `recomp/source/cellrm.c`.
+//!
+//! The DOS representation stores per-square list-table indexes. The native
+//! model stores the typed list heads on each [`MapCell`](crate::model::MapCell)
+//! instead, so all access here is semantic and independent of pointer width.
+
+use crate::model::{
+    Actor, ActorModes, ActorStateFlags, Direction, EffectFlags, EffectRecord, EffectTag, GameInt,
+    GameState, Id, Item, ItemFlags, Position, TerrainKind,
+};
+use crate::platform::RandomSource;
+use crate::poolmem::{free_record_chain, release_creature_record, release_item_chain, PoolState};
+
+const RECORD_RUN_CONTINUES: u16 = 1;
+const DESCRIPTOR_EFFECTS_STOP: u16 = 1 << 15;
+const EFFECT_BLOCKS_CELL: u16 = 1_116;
+const TAG_DEPARTURE: EffectTag = 1_006;
+const TAG_ENTITY_ARRIVAL: EffectTag = 1_008;
+const TAG_ARRIVAL: EffectTag = 1_009;
+const TAG_MAP_FIELD: EffectTag = 1_118;
+
+const FIRST_INTERIOR_COORDINATE: GameInt = 1;
+const LAST_INTERIOR_ROW: GameInt = 98;
+const LAST_INTERIOR_COLUMN: GameInt = 48;
+const LAST_MAP_ROW: GameInt = 99;
+const LAST_MAP_COLUMN: GameInt = 49;
+const INTERIOR_ROW_CHOICES: GameInt = 99;
+const INTERIOR_COLUMN_CHOICES: GameInt = 49;
+const CONFUSION_GLYPH_COUNT: GameInt = 58;
+const CONFUSION_GLYPH_BASE: u8 = b'@';
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ActorDisplayStyle {
+    Allied,
+    Hostile,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct RenderedGlyph {
+    pub character: u8,
+    pub colour: u8,
+}
+
+/// Behavior called by `cellrm.c` but owned by effect, visibility, and display
+/// translation units. The completed game wires these calls to those modules.
+pub trait CellGameServices: RandomSource {
+    fn run_item_tag(&mut self, game: &mut GameState, first_item: Id<Item>, tag: EffectTag);
+    fn run_actor_tag(&mut self, game: &mut GameState, actor: Id<Actor>, tag: EffectTag);
+    fn run_effect_tag(
+        &mut self,
+        game: &mut GameState,
+        effects: Option<Id<EffectRecord>>,
+        tag: EffectTag,
+        actor: Id<Actor>,
+    );
+    fn actor_is_visible_from(
+        &mut self,
+        game: &GameState,
+        viewer_position: Position,
+        actor: Id<Actor>,
+    ) -> bool;
+    fn can_see_coordinate(
+        &mut self,
+        game: &GameState,
+        viewer: Id<Actor>,
+        position: Position,
+    ) -> bool;
+    fn position_is_in_view(&mut self, game: &GameState, position: Position) -> bool;
+    fn map_cell_glyph(&mut self, game: &GameState, position: Position) -> RenderedGlyph;
+    fn draw_actor(
+        &mut self,
+        game: &GameState,
+        position: Position,
+        glyph: u8,
+        style: ActorDisplayStyle,
+    );
+    fn draw_map_cell(&mut self, game: &GameState, position: Position, glyph: RenderedGlyph);
+}
+
+fn mark_display_dirty(game: &mut GameState, position: Position) {
+    game.map.cell_mut(position).screen.display_dirty = true;
+}
+
+fn effect_span_tail(game: &GameState, first: Id<EffectRecord>) -> Id<EffectRecord> {
+    let mut cursor = first;
+    loop {
+        let record = game.effects.get(cursor);
+        if record.flags.contains(RECORD_RUN_CONTINUES) {
+            if let Some(next) = record.next {
+                cursor = next;
+                continue;
+            }
+        }
+        return cursor;
+    }
+}
+
+fn item_chain_tail(game: &GameState, first: Id<Item>) -> Id<Item> {
+    let mut cursor = first;
+    while let Some(next) = game.items.get(cursor).next {
+        cursor = next;
+    }
+    cursor
+}
+
+fn stamp_item_chain(game: &mut GameState, mut cursor: Option<Id<Item>>, position: Position) {
+    while let Some(item) = cursor {
+        cursor = game.items.get(item).next;
+        let record = game.items.get_mut(item);
+        record.row = position.row;
+        record.column = position.column;
+    }
+}
+
+fn item_chain_has_blocker(game: &GameState, mut cursor: Option<Id<Item>>) -> bool {
+    while let Some(item) = cursor {
+        let record = game.items.get(item);
+        if game
+            .effects
+            .find_by_kind(record.effects, EFFECT_BLOCKS_CELL)
+            .is_some()
+        {
+            return true;
+        }
+        cursor = record.next;
+    }
+    false
+}
+
+fn unlink_actor_from_world(game: &mut GameState, actor: Id<Actor>) {
+    let previous = game.actors.get(actor).previous;
+    let next = game.actors.get(actor).next;
+    if let Some(previous) = previous {
+        game.actors.get_mut(previous).next = next;
+    } else if game.creature_head == Some(actor) {
+        game.creature_head = next;
+    }
+    if let Some(next) = next {
+        game.actors.get_mut(next).previous = previous;
+    }
+    let detached = game.actors.get_mut(actor);
+    detached.next = None;
+    detached.previous = None;
+}
+
+/// C: `cellrm.c::remove_cell_link`.
+// @c-function remove_cell_link
+pub fn remove_cell_link(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    position: Position,
+    record: Option<Id<EffectRecord>>,
+) -> bool {
+    let Some(record) = record else {
+        return true;
+    };
+    if game.effects.get(record).flags.0 == EffectFlags::FREED {
+        return true;
+    }
+
+    unlink_cell_link(game, record, position);
+    free_record_chain(pool, &mut game.effects, Some(record));
+    mark_display_dirty(game, position);
+    true
+}
+
+/// C: `cellrm.c::add_node_chain_to_cell`.
+// @c-function add_node_chain_to_cell
+pub fn add_node_chain_to_cell(game: &mut GameState, position: Position, chain: Id<EffectRecord>) {
+    let old_head = game.map.cell(position).effects;
+    game.map.cell_mut(position).effects = Some(chain);
+    if let Some(old_head) = old_head {
+        let tail = {
+            let mut cursor = chain;
+            while let Some(next) = game.effects.get(cursor).next {
+                cursor = next;
+            }
+            cursor
+        };
+        game.effects.get_mut(tail).next = Some(old_head);
+        game.effects.get_mut(old_head).previous = Some(tail);
+    }
+    mark_display_dirty(game, position);
+}
+
+/// C: `cellrm.c::add_object_chain_to_cell`.
+// @c-function add_object_chain_to_cell
+pub fn add_object_chain_to_cell(
+    game: &mut GameState,
+    services: &mut impl CellGameServices,
+    position: Position,
+    chain: Option<Id<Item>>,
+) {
+    let Some(chain) = chain else {
+        return;
+    };
+    mark_display_dirty(game, position);
+    stamp_item_chain(game, Some(chain), position);
+    let old_head = game.map.cell(position).floor_items;
+    game.map.cell_mut(position).floor_items = Some(chain);
+    if let Some(old_head) = old_head {
+        let tail = item_chain_tail(game, chain);
+        game.items.get_mut(tail).next = Some(old_head);
+        game.items.get_mut(old_head).previous = Some(tail);
+    }
+    services.run_item_tag(game, chain, TAG_ENTITY_ARRIVAL);
+}
+
+fn stamp_equipped_item(
+    game: &mut GameState,
+    services: &mut impl CellGameServices,
+    item: Id<Item>,
+    position: Position,
+    tag: EffectTag,
+) {
+    let record = game.items.get_mut(item);
+    record.row = position.row;
+    record.column = position.column;
+    services.run_item_tag(game, item, tag);
+}
+
+/// C: `cellrm.c::add_actor_to_cell`.
+// @c-function add_actor_to_cell
+pub fn add_actor_to_cell(
+    game: &mut GameState,
+    services: &mut impl CellGameServices,
+    position: Position,
+    actor: Id<Actor>,
+) {
+    mark_display_dirty(game, position);
+    assert!(
+        game.map.cell(position).actor.is_none(),
+        "cannot place an actor on an occupied square"
+    );
+    game.map.cell_mut(position).actor = Some(actor);
+    game.actors.get_mut(actor).position = position;
+    services.run_actor_tag(game, actor, TAG_ENTITY_ARRIVAL);
+
+    let (right_hand, left_hand) = game
+        .actors
+        .get(actor)
+        .equipment
+        .as_ref()
+        .map(|slots| (slots.right_hand(), slots.left_hand()))
+        .unwrap_or((None, None));
+    if let Some(item) = right_hand {
+        stamp_equipped_item(game, services, item, position, TAG_ENTITY_ARRIVAL);
+    }
+    if let Some(item) = left_hand.filter(|item| Some(*item) != right_hand) {
+        stamp_equipped_item(game, services, item, position, TAG_ENTITY_ARRIVAL);
+    }
+
+    if !game.map_showing {
+        return;
+    }
+    let hero = game
+        .hero
+        .expect("displayed cell placement requires the hero");
+    let hero_position = game.actors.get(hero).position;
+    if services.actor_is_visible_from(game, hero_position, actor)
+        && services.position_is_in_view(game, position)
+    {
+        let style = if game.actors.get(actor).leader.is_some() || hero == actor {
+            ActorDisplayStyle::Allied
+        } else {
+            ActorDisplayStyle::Hostile
+        };
+        let glyph = if game
+            .actors
+            .get(hero)
+            .state_flags
+            .contains(ActorStateFlags::CONFUSED)
+        {
+            CONFUSION_GLYPH_BASE.wrapping_add(
+                u8::try_from(services.random_below(CONFUSION_GLYPH_COUNT))
+                    .expect("confusion glyph roll fits in one byte"),
+            )
+        } else {
+            game.actors.get(actor).glyph
+        };
+        services.draw_actor(game, position, glyph, style);
+        let screen = &mut game.map.cell_mut(position).screen;
+        screen.display_dirty = false;
+        screen.glyph = game.actors.get(actor).glyph;
+    }
+
+    if game
+        .actors
+        .get(actor)
+        .modes
+        .contains(ActorModes::FLYING | ActorModes::LEVITATED)
+    {
+        return;
+    }
+
+    let mut floor_item = game.map.cell(position).floor_items;
+    while let Some(item) = floor_item {
+        let record = game.items.get(item);
+        let effects = record.effects;
+        floor_item = record.next;
+        if hero == actor {
+            services.run_effect_tag(game, effects, TAG_MAP_FIELD, actor);
+        }
+        services.run_effect_tag(game, effects, TAG_ARRIVAL, actor);
+    }
+    let field_effects = game.map.cell(position).effects;
+    if field_effects.is_some() {
+        if hero == actor {
+            services.run_effect_tag(game, field_effects, TAG_MAP_FIELD, actor);
+        }
+        services.run_effect_tag(game, field_effects, TAG_ARRIVAL, actor);
+    }
+}
+
+/// C: `cellrm.c::mark_square`.
+// @c-function mark_square
+pub fn mark_square(game: &mut GameState, position: Position) {
+    game.map.cell_mut(position).terrain = TerrainKind::OCCUPIED;
+}
+
+/// C: `cellrm.c::reset_square`.
+// @c-function reset_square
+pub fn reset_square(pool: &mut PoolState, game: &mut GameState, position: Position) {
+    if game.map.cell(position).floor_items.is_some() {
+        remove_cell_object(pool, game, position);
+    }
+    if game.map.cell(position).terrain != TerrainKind::OCCUPIED {
+        game.map.cell_mut(position).terrain = TerrainKind::PLAIN;
+    }
+}
+
+/// C: `cellrm.c::set_square_kind`.
+// @c-function set_square_kind
+pub fn set_square_kind(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    position: Position,
+    terrain: TerrainKind,
+) {
+    if game.map.cell(position).floor_items.is_some() {
+        remove_cell_object(pool, game, position);
+    }
+    game.map.cell_mut(position).terrain = terrain;
+}
+
+/// C: `cellrm.c::remove_cell_object`.
+// @c-function remove_cell_object
+pub fn remove_cell_object(pool: &mut PoolState, game: &mut GameState, position: Position) {
+    let objects = game.map.cell_mut(position).floor_items.take();
+    release_item_chain(pool, game, objects);
+}
+
+/// C: `cellrm.c::remove_map_cell_link`.
+// @c-function remove_map_cell_link
+pub fn remove_map_cell_link(pool: &mut PoolState, game: &mut GameState, position: Position) {
+    let effects = game.map.cell_mut(position).effects.take();
+    free_record_chain(pool, &mut game.effects, effects);
+}
+
+/// C: `cellrm.c::unlink_cell_link`.
+// @c-function unlink_cell_link
+pub fn unlink_cell_link(game: &mut GameState, record: Id<EffectRecord>, position: Position) {
+    let tail = effect_span_tail(game, record);
+    let previous = game.effects.get(record).previous;
+    let after = game.effects.get(tail).next;
+    if let Some(previous) = previous {
+        game.effects.get_mut(previous).next = after;
+    }
+    if let Some(after) = after {
+        game.effects.get_mut(after).previous = previous;
+    }
+    if game.map.cell(position).effects == Some(record) {
+        game.map.cell_mut(position).effects = after;
+    }
+    game.effects.get_mut(tail).next = None;
+    game.effects.get_mut(record).previous = None;
+}
+
+/// C: `cellrm.c::detach_object_chain`.
+// @c-function detach_object_chain
+pub fn detach_object_chain(
+    game: &mut GameState,
+    services: &mut impl CellGameServices,
+    record: Id<Item>,
+) {
+    let position = Position::new(game.items.get(record).row, game.items.get(record).column);
+    mark_display_dirty(game, position);
+    services.run_item_tag(game, record, TAG_DEPARTURE);
+    let head = game
+        .map
+        .cell(position)
+        .floor_items
+        .expect("cannot detach an item from an empty floor list");
+
+    if head == record && game.items.get(record).next.is_none() {
+        game.map.cell_mut(position).floor_items = None;
+        let item = game.items.get_mut(record);
+        item.row = 0;
+        item.column = 0;
+        return;
+    }
+
+    let mut tail = head;
+    while tail != record {
+        tail = game
+            .items
+            .get(tail)
+            .next
+            .expect("floor list does not contain the detached item");
+    }
+    let item = game.items.get(record);
+    let descriptor =
+        &game.item_catalog.kind(item.item_class, item.kind).variants[usize::from(item.variant)];
+    if descriptor.flags & DESCRIPTOR_EFFECTS_STOP != 0 {
+        while let Some(next) = game.items.get(tail).next {
+            if !game.items.get(next).flags.contains(ItemFlags::IN_PILE) {
+                break;
+            }
+            tail = next;
+            while game.items.get(tail).flags.contains(ItemFlags::CHAINED) {
+                tail = game
+                    .items
+                    .get(tail)
+                    .next
+                    .expect("a chained pile item must have a follower");
+            }
+        }
+    } else {
+        while game.items.get(tail).flags.contains(ItemFlags::CHAINED) {
+            tail = game
+                .items
+                .get(tail)
+                .next
+                .expect("a chained item must have a follower");
+        }
+    }
+
+    let previous = game.items.get(record).previous;
+    let after = game.items.get(tail).next;
+    if let Some(after) = after {
+        game.items.get_mut(after).previous = previous;
+    }
+    if head == record {
+        game.map.cell_mut(position).floor_items = after;
+    }
+    if let Some(previous) = previous {
+        game.items.get_mut(previous).next = after;
+    }
+    game.items.get_mut(tail).next = None;
+    game.items.get_mut(record).previous = None;
+    stamp_item_chain(game, Some(record), Position::default());
+}
+
+/// C: `cellrm.c::detach_actor_from_cell`.
+// @c-function detach_actor_from_cell
+pub fn detach_actor_from_cell(
+    game: &mut GameState,
+    services: &mut impl CellGameServices,
+    actor: Id<Actor>,
+) {
+    let position = game.actors.get(actor).position;
+    mark_display_dirty(game, position);
+    services.run_actor_tag(game, actor, TAG_DEPARTURE);
+    let (right_hand, left_hand) = game
+        .actors
+        .get(actor)
+        .equipment
+        .as_ref()
+        .map(|slots| (slots.right_hand(), slots.left_hand()))
+        .unwrap_or((None, None));
+    if let Some(item) = right_hand {
+        stamp_equipped_item(game, services, item, position, TAG_DEPARTURE);
+    }
+    if let Some(item) = left_hand.filter(|item| Some(*item) != right_hand) {
+        stamp_equipped_item(game, services, item, position, TAG_DEPARTURE);
+    }
+
+    assert_eq!(
+        game.map.cell(position).actor,
+        Some(actor),
+        "the square does not contain the detached actor"
+    );
+    game.map.cell_mut(position).actor = None;
+    game.actors.get_mut(actor).position = Position::default();
+
+    if !game.map_showing {
+        return;
+    }
+    let hero = game
+        .hero
+        .expect("displayed cell detachment requires the hero");
+    if hero == actor {
+        game.actors.get_mut(actor).position = position;
+    }
+    if services.can_see_coordinate(game, hero, position)
+        && services.position_is_in_view(game, position)
+    {
+        let glyph = services.map_cell_glyph(game, position);
+        game.map.cell_mut(position).screen.glyph = glyph.character;
+        services.draw_map_cell(game, position, glyph);
+        game.map.cell_mut(position).screen.display_dirty = false;
+    }
+    if hero == actor {
+        game.actors.get_mut(actor).position = Position::default();
+    }
+}
+
+/// C: `cellrm.c::remove_creature_at`.
+// @c-function remove_creature_at
+pub fn remove_creature_at(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl CellGameServices,
+    position: Position,
+) {
+    let Some(actor) = game.map.cell(position).actor else {
+        return;
+    };
+    detach_actor_from_cell(game, services, actor);
+    unlink_actor_from_world(game, actor);
+    release_creature_record(pool, game, Some(actor));
+}
+
+fn terrain_matches(game: &GameState, row: i16, column: i16, kind: TerrainKind) -> bool {
+    let position = Position::new(
+        u8::try_from(row).expect("adjacent row remains on the map"),
+        u8::try_from(column).expect("adjacent column remains on the map"),
+    );
+    let terrain = game.map.cell(position).terrain;
+    terrain == kind || terrain == TerrainKind::WALL
+}
+
+/// C: `cellrm.c::matching_cell_near_step`.
+// @c-function matching_cell_near_step
+pub fn matching_cell_near_step(
+    game: &GameState,
+    position: Position,
+    direction: Direction,
+    kind: TerrainKind,
+) -> bool {
+    let row = i16::from(position.row);
+    let column = i16::from(position.column);
+    let row_offset = direction.row_step() * 2;
+    let column_offset = direction.column_step() * 2;
+    let column_band =
+        || (-1..=1).any(|delta| terrain_matches(game, row + delta, column + column_offset, kind));
+    let row_band =
+        || (-1..=1).any(|delta| terrain_matches(game, row + row_offset, column + delta, kind));
+    if direction.is_diagonal() {
+        column_band() || row_band()
+    } else if direction.is_vertical() {
+        column_band()
+    } else {
+        row_band()
+    }
+}
+
+/// C: `cellrm.c::clear_square_list_tables`.
+// @c-function clear_square_list_tables
+pub fn clear_square_list_tables(game: &mut GameState) {
+    game.map.clear_list_heads();
+}
+
+fn coordinate_is_in_map_range(row: GameInt, column: GameInt) -> bool {
+    (FIRST_INTERIOR_COORDINATE..=LAST_MAP_ROW).contains(&row)
+        && (FIRST_INTERIOR_COORDINATE..=LAST_MAP_COLUMN).contains(&column)
+}
+
+fn position_in_bounds(row: GameInt, column: GameInt) -> bool {
+    (FIRST_INTERIOR_COORDINATE..=LAST_INTERIOR_ROW).contains(&row)
+        && (FIRST_INTERIOR_COORDINATE..=LAST_INTERIOR_COLUMN).contains(&column)
+}
+
+fn checked_position(game: &GameState, row: GameInt, column: GameInt) -> Option<Position> {
+    let position = Position::new(u8::try_from(row).ok()?, u8::try_from(column).ok()?);
+    game.map.contains(position).then_some(position)
+}
+
+/// C: `cellrm.c::cell_accepts_object`.
+// @c-function cell_accepts_object
+pub fn cell_accepts_object(game: &GameState, row: GameInt, column: GameInt) -> bool {
+    if !coordinate_is_in_map_range(row, column) {
+        return false;
+    }
+    let Some(position) = checked_position(game, row, column) else {
+        return false;
+    };
+    let cell = game.map.cell(position);
+    cell.terrain != TerrainKind::WALLED
+        && cell.terrain != TerrainKind::WALL
+        && cell.actor.is_none()
+        && !item_chain_has_blocker(game, cell.floor_items)
+}
+
+/// C: `cellrm.c::cell_transmits_sight`.
+// @c-function cell_transmits_sight
+pub fn cell_transmits_sight(game: &GameState, row: GameInt, column: GameInt) -> bool {
+    if !coordinate_is_in_map_range(row, column) {
+        return false;
+    }
+    let Some(position) = checked_position(game, row, column) else {
+        return false;
+    };
+    let cell = game.map.cell(position);
+    cell.terrain != TerrainKind::WALLED
+        && cell.terrain != TerrainKind::WALL
+        && !item_chain_has_blocker(game, cell.floor_items)
+        && game
+            .effects
+            .find_by_kind(cell.effects, EFFECT_BLOCKS_CELL)
+            .is_none()
+}
+
+fn random_open_position(
+    game: &GameState,
+    services: &mut impl CellGameServices,
+    require_no_actor: bool,
+) -> Position {
+    loop {
+        let row = services.random_below(INTERIOR_ROW_CHOICES);
+        let column = services.random_below(INTERIOR_COLUMN_CHOICES);
+        if !position_in_bounds(row, column) {
+            continue;
+        }
+        let position = checked_position(game, row, column)
+            .expect("the game map contains every recovered interior coordinate");
+        let cell = game.map.cell(position);
+        if cell.terrain != TerrainKind::OCCUPIED {
+            continue;
+        }
+        if require_no_actor && cell.actor.is_some() {
+            continue;
+        }
+        if item_chain_has_blocker(game, cell.floor_items) {
+            continue;
+        }
+        return position;
+    }
+}
+
+/// C: `cellrm.c::place_cell_payload`.
+// @c-function place_cell_payload
+pub fn place_cell_payload(
+    game: &mut GameState,
+    services: &mut impl CellGameServices,
+    requested: Option<Position>,
+    actor: Id<Actor>,
+) -> Position {
+    let selected = requested
+        .filter(|position| position.row != 0 && position.column != 0)
+        .filter(|position| game.map.cell(*position).actor.is_none())
+        .unwrap_or_else(|| random_open_position(game, services, true));
+    add_actor_to_cell(game, services, selected, actor);
+    selected
+}
+
+/// C: `cellrm.c::place_on_map`.
+// @c-function place_on_map
+pub fn place_on_map(
+    game: &mut GameState,
+    services: &mut impl CellGameServices,
+    requested: Option<Position>,
+    object: Option<Id<Item>>,
+) -> Option<Position> {
+    let object = object?;
+    let selected = requested
+        .filter(|position| position.row != 0 && position.column != 0)
+        .unwrap_or_else(|| random_open_position(game, services, false));
+    let item = game.items.get_mut(object);
+    item.row = selected.row;
+    item.column = selected.column;
+    add_object_chain_to_cell(game, services, selected, Some(object));
+    Some(selected)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{ItemCatalog, ItemKind, ItemVariant, MapGrid};
+    use std::collections::VecDeque;
+
+    #[derive(Default)]
+    struct TestServices {
+        random: VecDeque<GameInt>,
+        item_tags: Vec<(Id<Item>, EffectTag)>,
+        actor_tags: Vec<(Id<Actor>, EffectTag)>,
+        effect_tags: Vec<(Option<Id<EffectRecord>>, EffectTag, Id<Actor>)>,
+        actor_draws: Vec<(Position, u8, ActorDisplayStyle)>,
+        cell_draws: Vec<(Position, RenderedGlyph)>,
+        actor_visible: bool,
+        coordinate_visible: bool,
+        in_view: bool,
+        map_glyph: RenderedGlyph,
+    }
+
+    impl RandomSource for TestServices {
+        fn random_below(&mut self, upper: GameInt) -> GameInt {
+            let value = self.random.pop_front().expect("test random result");
+            assert!((1..=upper).contains(&value));
+            value
+        }
+    }
+
+    impl CellGameServices for TestServices {
+        fn run_item_tag(&mut self, _game: &mut GameState, first_item: Id<Item>, tag: EffectTag) {
+            self.item_tags.push((first_item, tag));
+        }
+
+        fn run_actor_tag(&mut self, _game: &mut GameState, actor: Id<Actor>, tag: EffectTag) {
+            self.actor_tags.push((actor, tag));
+        }
+
+        fn run_effect_tag(
+            &mut self,
+            _game: &mut GameState,
+            effects: Option<Id<EffectRecord>>,
+            tag: EffectTag,
+            actor: Id<Actor>,
+        ) {
+            self.effect_tags.push((effects, tag, actor));
+        }
+
+        fn actor_is_visible_from(
+            &mut self,
+            _game: &GameState,
+            _viewer_position: Position,
+            _actor: Id<Actor>,
+        ) -> bool {
+            self.actor_visible
+        }
+
+        fn can_see_coordinate(
+            &mut self,
+            _game: &GameState,
+            _viewer: Id<Actor>,
+            _position: Position,
+        ) -> bool {
+            self.coordinate_visible
+        }
+
+        fn position_is_in_view(&mut self, _game: &GameState, _position: Position) -> bool {
+            self.in_view
+        }
+
+        fn map_cell_glyph(&mut self, _game: &GameState, _position: Position) -> RenderedGlyph {
+            self.map_glyph
+        }
+
+        fn draw_actor(
+            &mut self,
+            _game: &GameState,
+            position: Position,
+            glyph: u8,
+            style: ActorDisplayStyle,
+        ) {
+            self.actor_draws.push((position, glyph, style));
+        }
+
+        fn draw_map_cell(&mut self, _game: &GameState, position: Position, glyph: RenderedGlyph) {
+            self.cell_draws.push((position, glyph));
+        }
+    }
+
+    fn game_with_map(rows: usize, columns: usize) -> GameState {
+        GameState {
+            map: MapGrid::new(rows, columns),
+            ..GameState::default()
+        }
+    }
+
+    fn link_effects(game: &mut GameState, records: &[(Id<EffectRecord>, u16)]) {
+        for (index, (record, flags)) in records.iter().copied().enumerate() {
+            let previous = index.checked_sub(1).map(|index| records[index].0);
+            let next = records.get(index + 1).map(|entry| entry.0);
+            let value = game.effects.get_mut(record);
+            value.previous = previous;
+            value.next = next;
+            value.flags.0 = flags;
+        }
+    }
+
+    fn link_items(game: &mut GameState, records: &[Id<Item>]) {
+        for (index, record) in records.iter().copied().enumerate() {
+            let previous = index.checked_sub(1).map(|index| records[index]);
+            let next = records.get(index + 1).copied();
+            let value = game.items.get_mut(record);
+            value.previous = previous;
+            value.next = next;
+        }
+    }
+
+    #[test]
+    fn cell_effect_spans_unlink_and_recycle_as_one_group() {
+        let mut game = game_with_map(4, 4);
+        let mut pool = PoolState::default();
+        let first = game.effects.insert(EffectRecord::default());
+        let follower = game.effects.insert(EffectRecord::default());
+        let after = game.effects.insert(EffectRecord::default());
+        link_effects(
+            &mut game,
+            &[(first, RECORD_RUN_CONTINUES), (follower, 0), (after, 0)],
+        );
+        let position = Position::new(1, 1);
+        game.map.cell_mut(position).effects = Some(first);
+
+        assert!(remove_cell_link(
+            &mut pool,
+            &mut game,
+            position,
+            Some(first)
+        ));
+
+        assert_eq!(game.map.cell(position).effects, Some(after));
+        assert_eq!(game.effects.get(after).previous, None);
+        assert_eq!(pool.freed_record_count(), 2);
+        assert!(game.map.cell(position).screen.display_dirty);
+    }
+
+    #[test]
+    fn effect_and_item_attachment_prepends_complete_chains() {
+        let mut game = game_with_map(4, 4);
+        let mut services = TestServices::default();
+        let position = Position::new(2, 2);
+        let old_effect = game.effects.insert(EffectRecord::default());
+        let first_effect = game.effects.insert(EffectRecord::default());
+        let last_effect = game.effects.insert(EffectRecord::default());
+        link_effects(
+            &mut game,
+            &[(first_effect, RECORD_RUN_CONTINUES), (last_effect, 0)],
+        );
+        game.map.cell_mut(position).effects = Some(old_effect);
+        add_node_chain_to_cell(&mut game, position, first_effect);
+        assert_eq!(game.effects.get(last_effect).next, Some(old_effect));
+        assert_eq!(game.effects.get(old_effect).previous, Some(last_effect));
+
+        let old_item = game.items.insert(Item::default());
+        let first_item = game.items.insert(Item::default());
+        let last_item = game.items.insert(Item::default());
+        link_items(&mut game, &[first_item, last_item]);
+        game.map.cell_mut(position).floor_items = Some(old_item);
+        add_object_chain_to_cell(&mut game, &mut services, position, Some(first_item));
+        assert_eq!(game.items.get(last_item).next, Some(old_item));
+        assert_eq!(game.items.get(old_item).previous, Some(last_item));
+        assert_eq!(game.items.get(first_item).row, position.row);
+        assert_eq!(game.items.get(last_item).column, position.column);
+        assert_eq!(services.item_tags, [(first_item, TAG_ENTITY_ARRIVAL)]);
+    }
+
+    #[test]
+    fn actor_attachment_runs_equipment_and_ground_arrival_behavior() {
+        let mut game = game_with_map(4, 4);
+        game.map_showing = true;
+        let floor_effect = game.effects.insert(EffectRecord::default());
+        let floor_item = game.items.insert(Item {
+            effects: Some(floor_effect),
+            ..Item::default()
+        });
+        let field_effect = game.effects.insert(EffectRecord::default());
+        let weapon = game.items.insert(Item::default());
+        let mut equipment = crate::model::EquipmentSlots::default();
+        equipment.set_right_hand(Some(weapon));
+        equipment.set_left_hand(Some(weapon));
+        let actor = game.actors.insert(Actor {
+            equipment: Some(equipment),
+            glyph: b'@',
+            ..Actor::default()
+        });
+        game.hero = Some(actor);
+        game.actors
+            .get_mut(actor)
+            .state_flags
+            .insert(ActorStateFlags::CONFUSED);
+        let position = Position::new(1, 1);
+        game.map.cell_mut(position).floor_items = Some(floor_item);
+        game.map.cell_mut(position).effects = Some(field_effect);
+        let mut services = TestServices {
+            random: VecDeque::from([3]),
+            actor_visible: true,
+            in_view: true,
+            ..TestServices::default()
+        };
+
+        add_actor_to_cell(&mut game, &mut services, position, actor);
+
+        assert_eq!(game.map.cell(position).actor, Some(actor));
+        assert_eq!(game.actors.get(actor).position, position);
+        assert_eq!(services.actor_tags, [(actor, TAG_ENTITY_ARRIVAL)]);
+        assert_eq!(services.item_tags, [(weapon, TAG_ENTITY_ARRIVAL)]);
+        assert_eq!(
+            services.actor_draws,
+            [(
+                position,
+                CONFUSION_GLYPH_BASE + 3,
+                ActorDisplayStyle::Allied
+            )]
+        );
+        assert_eq!(game.map.cell(position).screen.glyph, b'@');
+        assert!(!game.map.cell(position).screen.display_dirty);
+        assert_eq!(
+            services.effect_tags,
+            [
+                (Some(floor_effect), TAG_MAP_FIELD, actor),
+                (Some(floor_effect), TAG_ARRIVAL, actor),
+                (Some(field_effect), TAG_MAP_FIELD, actor),
+                (Some(field_effect), TAG_ARRIVAL, actor),
+            ]
+        );
+    }
+
+    #[test]
+    fn detached_item_group_preserves_surrounding_floor_links() {
+        let mut game = game_with_map(4, 4);
+        game.item_catalog = ItemCatalog {
+            class_tables: vec![vec![ItemKind {
+                variants: vec![ItemVariant::default()],
+                ..ItemKind::default()
+            }]],
+            ..ItemCatalog::default()
+        };
+        let before = game.items.insert(Item::default());
+        let first = game.items.insert(Item {
+            flags: ItemFlags(ItemFlags::CHAINED),
+            ..Item::default()
+        });
+        let follower = game.items.insert(Item::default());
+        let after = game.items.insert(Item::default());
+        link_items(&mut game, &[before, first, follower, after]);
+        let position = Position::new(2, 1);
+        stamp_item_chain(&mut game, Some(before), position);
+        game.map.cell_mut(position).floor_items = Some(before);
+        let mut services = TestServices::default();
+
+        detach_object_chain(&mut game, &mut services, first);
+
+        assert_eq!(game.map.cell(position).floor_items, Some(before));
+        assert_eq!(game.items.get(before).next, Some(after));
+        assert_eq!(game.items.get(after).previous, Some(before));
+        assert_eq!(game.items.get(first).next, Some(follower));
+        assert_eq!(game.items.get(follower).next, None);
+        assert_eq!(game.items.get(first).position(), Position::default());
+        assert_eq!(game.items.get(follower).position(), Position::default());
+        assert_eq!(services.item_tags, [(first, TAG_DEPARTURE)]);
+    }
+
+    #[test]
+    fn actor_detachment_redraws_the_revealed_square() {
+        let mut game = game_with_map(4, 4);
+        game.map_showing = true;
+        let actor = game.actors.insert(Actor {
+            position: Position::new(1, 2),
+            glyph: b'g',
+            ..Actor::default()
+        });
+        game.hero = Some(actor);
+        game.map.cell_mut(Position::new(1, 2)).actor = Some(actor);
+        let expected = RenderedGlyph {
+            character: b'.',
+            colour: 7,
+        };
+        let mut services = TestServices {
+            coordinate_visible: true,
+            in_view: true,
+            map_glyph: expected,
+            ..TestServices::default()
+        };
+
+        detach_actor_from_cell(&mut game, &mut services, actor);
+
+        let position = Position::new(1, 2);
+        assert_eq!(game.map.cell(position).actor, None);
+        assert_eq!(game.actors.get(actor).position, Position::default());
+        assert_eq!(services.actor_tags, [(actor, TAG_DEPARTURE)]);
+        assert_eq!(services.cell_draws, [(position, expected)]);
+        assert_eq!(game.map.cell(position).screen.glyph, b'.');
+        assert!(!game.map.cell(position).screen.display_dirty);
+    }
+
+    #[test]
+    fn square_teardown_releases_each_semantic_record_family() {
+        let mut game = game_with_map(4, 4);
+        let mut pool = PoolState::default();
+        let position = Position::new(1, 1);
+        let item = game.items.insert(Item::default());
+        let effect = game.effects.insert(EffectRecord::default());
+        game.map.cell_mut(position).floor_items = Some(item);
+        game.map.cell_mut(position).effects = Some(effect);
+        game.map.cell_mut(position).terrain = TerrainKind::WALLED;
+
+        set_square_kind(&mut pool, &mut game, position, TerrainKind::WALL);
+        remove_map_cell_link(&mut pool, &mut game, position);
+
+        assert_eq!(game.map.cell(position).floor_items, None);
+        assert_eq!(game.map.cell(position).effects, None);
+        assert_eq!(game.map.cell(position).terrain, TerrainKind::WALL);
+        assert_eq!(pool.released_item_count(), 1);
+        assert_eq!(pool.freed_record_count(), 1);
+        mark_square(&mut game, position);
+        reset_square(&mut pool, &mut game, position);
+        assert_eq!(game.map.cell(position).terrain, TerrainKind::OCCUPIED);
+    }
+
+    #[test]
+    fn occupancy_and_sight_apply_the_recovered_distinct_rules() {
+        let mut game = game_with_map(100, 50);
+        let position = Position::new(10, 10);
+        game.map.cell_mut(position).terrain = TerrainKind::PLAIN;
+        assert!(cell_accepts_object(&game, 10, 10));
+        assert!(cell_transmits_sight(&game, 10, 10));
+
+        let actor = game.actors.insert(Actor::default());
+        game.map.cell_mut(position).actor = Some(actor);
+        assert!(!cell_accepts_object(&game, 10, 10));
+        assert!(cell_transmits_sight(&game, 10, 10));
+        game.map.cell_mut(position).actor = None;
+
+        let blocker = game.effects.insert(EffectRecord {
+            kind: EFFECT_BLOCKS_CELL,
+            ..EffectRecord::default()
+        });
+        let item = game.items.insert(Item {
+            effects: Some(blocker),
+            ..Item::default()
+        });
+        game.map.cell_mut(position).floor_items = Some(item);
+        assert!(!cell_accepts_object(&game, 10, 10));
+        assert!(!cell_transmits_sight(&game, 10, 10));
+        game.map.cell_mut(position).floor_items = None;
+        game.map.cell_mut(position).effects = Some(blocker);
+        assert!(cell_accepts_object(&game, 10, 10));
+        assert!(!cell_transmits_sight(&game, 10, 10));
+        assert!(!cell_transmits_sight(&game, 0, 10));
+    }
+
+    #[test]
+    fn adjacent_band_test_uses_the_recovered_numpad_step_tables() {
+        let mut game = game_with_map(20, 20);
+        let origin = Position::new(10, 10);
+        game.map.cell_mut(Position::new(12, 9)).terrain = TerrainKind(17);
+        assert!(matching_cell_near_step(
+            &game,
+            origin,
+            Direction::East,
+            TerrainKind(17)
+        ));
+        assert!(!matching_cell_near_step(
+            &game,
+            origin,
+            Direction::West,
+            TerrainKind(17)
+        ));
+        game.map.cell_mut(Position::new(9, 8)).terrain = TerrainKind::WALL;
+        assert!(matching_cell_near_step(
+            &game,
+            origin,
+            Direction::NorthWest,
+            TerrainKind(23)
+        ));
+    }
+
+    #[test]
+    fn random_placement_retries_boundary_terrain_actor_and_blockers() {
+        let mut game = game_with_map(100, 50);
+        let actor = game.actors.insert(Actor::default());
+        let item = game.items.insert(Item::default());
+        let actor_position = Position::new(3, 4);
+        let item_position = Position::new(5, 6);
+        game.map.cell_mut(actor_position).terrain = TerrainKind::OCCUPIED;
+        game.map.cell_mut(item_position).terrain = TerrainKind::OCCUPIED;
+        let occupied_actor = game.actors.insert(Actor::default());
+        game.map.cell_mut(Position::new(2, 2)).terrain = TerrainKind::OCCUPIED;
+        game.map.cell_mut(Position::new(2, 2)).actor = Some(occupied_actor);
+        let mut actor_services = TestServices {
+            random: VecDeque::from([99, 49, 2, 2, 3, 4]),
+            ..TestServices::default()
+        };
+        assert_eq!(
+            place_cell_payload(&mut game, &mut actor_services, None, actor),
+            actor_position
+        );
+
+        let mut item_services = TestServices {
+            random: VecDeque::from([5, 6]),
+            ..TestServices::default()
+        };
+        assert_eq!(
+            place_on_map(&mut game, &mut item_services, None, Some(item)),
+            Some(item_position)
+        );
+        assert_eq!(game.map.cell(item_position).floor_items, Some(item));
+    }
+
+    #[test]
+    fn list_table_clear_and_creature_removal_clear_live_map_ownership() {
+        let mut game = game_with_map(4, 4);
+        let mut pool = PoolState::default();
+        let mut services = TestServices::default();
+        let position = Position::new(1, 1);
+        let actor = game.actors.insert(Actor {
+            position,
+            ..Actor::default()
+        });
+        game.creature_head = Some(actor);
+        game.map.cell_mut(position).actor = Some(actor);
+
+        remove_creature_at(&mut pool, &mut game, &mut services, position);
+        assert_eq!(game.creature_head, None);
+        assert_eq!(pool.released_creature_count(), 1);
+
+        let item = game.items.insert(Item::default());
+        let effect = game.effects.insert(EffectRecord::default());
+        game.map.cell_mut(position).floor_items = Some(item);
+        game.map.cell_mut(position).effects = Some(effect);
+        clear_square_list_tables(&mut game);
+        assert_eq!(game.map.cell(position).floor_items, None);
+        assert_eq!(game.map.cell(position).effects, None);
+        assert_eq!(game.map.cell(position).actor, None);
+    }
+}
