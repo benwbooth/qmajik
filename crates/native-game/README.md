@@ -34,12 +34,13 @@ nix develop path:.#modern64-c -c tools/test_native_poolmem_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_cellrm_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_actorsys_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_navall_oracle.sh
+nix develop path:.#modern64-c -c tools/test_native_parley_oracle.sh
 ```
 
 Current checked-in coverage is deliberately reported by the audit rather than
-by prose. `actorsys.c`, `cellrm.c`, `deitysys.c`, `navall.c`, `poolmem.c`, and
-`worldsys.c` are fully translated source units. The crate does not yet provide
-a game executable.
+by prose. `actorsys.c`, `cellrm.c`, `deitysys.c`, `navall.c`, `parley.c`,
+`poolmem.c`, and `worldsys.c` are fully translated source units. The crate does
+not yet provide a game executable.
 
 Completion additionally requires the existing full modern-C gameplay/quit
 smokes, the exact DOS checksum gate, and replay comparisons between the native

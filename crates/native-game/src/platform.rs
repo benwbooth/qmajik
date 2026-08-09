@@ -21,6 +21,7 @@ pub enum SoundEffect {
     AlternatingRise,
     BurstDescending,
     CrashLayered,
+    HissHighRandom,
     HissTimed,
     PatternTones,
     PairsDescending,

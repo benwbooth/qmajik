@@ -561,6 +561,15 @@ pub struct GameState {
     pub item_catalog: ItemCatalog,
     pub type_catalog: TypeCatalog,
     pub bestiary: BestiaryCatalog,
+    pub menu_catalog: MenuCatalog,
+}
+
+/// Text tables owned by the recovered menu/display data segment. Native code
+/// keeps each entry as a string instead of reconstructing pointers into a
+/// serialized byte image.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct MenuCatalog {
+    pub label_templates: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -669,6 +678,7 @@ pub enum ItemKindRole {
     GemChainFollower,
     SpellbookAnchor,
     SpellbookPage,
+    Coin,
     Throne,
 }
 

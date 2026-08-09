@@ -12,6 +12,7 @@ pub mod cellrm;
 pub mod deitysys;
 pub mod model;
 pub mod navall;
+pub mod parley;
 pub mod platform;
 pub mod poolmem;
 pub mod source_units;
