@@ -8,7 +8,7 @@
 use qmajik::catalogs::{bestiary_catalog, item_catalog, type_catalog};
 use qmajik::display::packed_glyph_kind;
 use qmajik::model::{
-    ActionDefinition, ActionExpiry, ActorModes, ActorTemplate, BestiaryCatalog, Dice,
+    ActionDefinition, ActionDefinitionId, ActionExpiry, ActorModes, ActorTemplate, Dice, ItemClass,
     ItemKindCapabilities, ItemVariant,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -349,7 +349,9 @@ fn write_item_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
          `Rank` controls when an item enters generation; `grade` and `base value` are recovered generation/economy values. The two definition columns are interpreted by item family: they can be dice rolls (for example armour protection or weapon damage), fixed nutrition, weight, or another handler input. A dash means the definition supplies no value. Generated-property counts describe possible effect packages, not effects guaranteed on every copy.\n\n",
     );
     let mut rows = 0;
-    for (class_index, kinds) in catalog.class_tables.iter().enumerate() {
+    for class in catalog.classes {
+        let class_index = class.class as usize;
+        let kinds = class.kinds;
         let class_name = ITEM_CLASS_NAMES
             .get(class_index)
             .copied()
@@ -402,11 +404,10 @@ fn write_item_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
     Ok(rows)
 }
 
-fn full_monster_name(catalog: &BestiaryCatalog, template: &ActorTemplate) -> String {
+fn full_monster_name(template: &ActorTemplate) -> String {
     let forms = template
-        .form_name_indices
+        .form_names
         .iter()
-        .filter_map(|index| catalog.name_entries.get(*index))
         .filter(|entry| !entry.name.is_empty())
         .map(|entry| entry.name)
         .collect::<Vec<_>>();
@@ -417,8 +418,7 @@ fn full_monster_name(catalog: &BestiaryCatalog, template: &ActorTemplate) -> Str
     }
 }
 
-fn monster_modes(modes: u8) -> String {
-    let flags = ActorModes(modes);
+fn monster_modes(flags: ActorModes) -> String {
     let labels = [
         (ActorModes::NEVER_NOTICES, "never notices"),
         (ActorModes::REJECTS_RECRUITING, "cannot be recruited"),
@@ -453,7 +453,7 @@ fn write_monster_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
         writeln!(markdown, "## {}\n", species.name).unwrap();
         markdown.push_str("| Picture | Template and forms | Level | Hit dice | XP | Pace | STR | INT | AGI | WIS | CON | CHA | Hit | Damage | Armour | Shield | Stealth | Modes |\n|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|\n");
         for (variant_index, template) in species.variants.iter().enumerate() {
-            let display_name = full_monster_name(&catalog, template);
+            let display_name = full_monster_name(template);
             let asset_name = format!(
                 "species-{species_index:02}-variant-{variant_index:02}-{}.svg",
                 slug(template.name)
@@ -606,9 +606,9 @@ fn spell_effect_text(index: usize) -> &'static str {
 }
 
 fn spell_membership(
-    index: usize,
-    arcane: &BTreeSet<usize>,
-    divine: &BTreeSet<usize>,
+    index: ActionDefinitionId,
+    arcane: &BTreeSet<ActionDefinitionId>,
+    divine: &BTreeSet<ActionDefinitionId>,
 ) -> &'static str {
     match (arcane.contains(&index), divine.contains(&index)) {
         (true, true) => "Arcane and divine",
@@ -632,7 +632,9 @@ fn write_spell_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
     markdown.push_str("| Picture | ID | Spell | Tradition | Level | Mana | Action cost | Effect | Target handling | Duration or gate | Status text |\n|---|---:|---|---|---:|---:|---:|---|---|---|---|\n");
     let spell_ids: BTreeSet<_> = arcane.union(&divine).copied().collect();
     for index in &spell_ids {
-        let action = &catalog.actions[*index];
+        let action = catalog
+            .action(*index)
+            .expect("spell identities reference valid actions");
         let action_name = action.name.trim();
         let asset_name = format!("action-{index:02}-{}.svg", slug(action_name));
         write_svg(
@@ -654,7 +656,7 @@ fn write_spell_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
             action.spell_level,
             action.mana_cost,
             action.action_cost,
-            spell_effect_text(*index),
+            spell_effect_text(usize::from(*index)),
             action_target_text(action),
             expiry_text(action.expiry),
             escape_markdown_cell(condition),
@@ -674,7 +676,11 @@ fn write_spell_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
                 markdown,
                 "{}. {} (action {})",
                 ordinal + 1,
-                catalog.actions[*index].name.trim(),
+                catalog
+                    .action(*index)
+                    .expect("spell identities reference valid actions")
+                    .name
+                    .trim(),
                 index
             )
             .unwrap();
@@ -696,7 +702,8 @@ fn write_map_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
     );
     markdown
         .push_str("| Picture | Fixture family | Variants | Gameplay role |\n|---|---|---|---|\n");
-    for (kind_index, kind) in catalog.class_tables[9].iter().enumerate() {
+    let fixtures = catalog.kinds(ItemClass::TerrainAndFixtures as u8);
+    for (kind_index, kind) in fixtures.iter().enumerate() {
         let asset_name = format!("fixture-{kind_index:02}-{}.svg", slug(kind.name));
         write_svg(
             &asset_dir.join(&asset_name),
@@ -740,7 +747,7 @@ fn write_map_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
         .unwrap();
     }
     write_markdown(root.join("docs/reference/map-symbols.md"), markdown)?;
-    Ok(catalog.class_tables[9].len() + 6)
+    Ok(fixtures.len() + 6)
 }
 
 /// Write generated Markdown with exactly one trailing newline.

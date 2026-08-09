@@ -13,10 +13,12 @@ import re
 import textwrap
 from collections import defaultdict
 from pathlib import Path
+from typing import Callable
 
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "crates/qmajik/src/catalogs.rs"
+SYMBOL_OUTPUT = ROOT / "crates/qmajik/src/catalog_symbols.rs"
 HANDLER_SOURCE = ROOT / "crates/qmajik/src/runtime/dispatch.rs"
 RUST_SOURCE = ROOT / "crates/qmajik/src"
 KNOWN_RECORDS = {
@@ -28,6 +30,7 @@ KNOWN_RECORDS = {
 # Unknown bits are deliberately printed as such rather than given a guessed
 # meaning: generated documentation must distinguish evidence from inference.
 ACTION_FLAG_BITS = [
+    (1, "unresolved recovered behavior bit zero"),
     (2, "stack repeated magnitudes"),
     (8, "suppress the automatic expiry event"),
     (16, "draw or traverse the effect boundary"),
@@ -42,41 +45,24 @@ ACTION_FLAG_BITS = [
     (32_768, "modify actor mode flags or clear them on expiry"),
 ]
 
-# Actor-template bits consumed directly by actorsys. The upper trait bits also
-# select entries from grant table seven, so the decoder reports those bits
-# even where no narrower recovered name is known.
-ACTOR_TRAIT_BITS = [
-    (1, "scale the template with dungeon/actor level"),
-    (2, "use the special-equipment path"),
-    (4, "manufacture starting equipment"),
-    (8, "manufacture a divine spell library"),
-    (16, "manufacture an arcane spell library"),
-]
-
 ITEM_CATEGORY_BITS = [
+    (1_024, "weapon-category marker"),
     (2_048, "two-handed"),
     (4_096, "readable"),
+    (8_192, "quaffable"),
     (16_384, "wearable/edible according to item class"),
     (32_768, "wand-like item"),
 ]
 
 ITEM_DESCRIPTOR_BITS = [
+    (256, "uses weapon-damage dice"),
     (512, "uses armour/quality dice"),
     (1_024, "may be blessed or withholds automatic appraisal"),
     (2_048, "low byte is the quantity-die count"),
     (4_096, "stackable descriptor"),
+    (8_192, "unresolved recovered behavior bit 13"),
     (16_384, "fastens to another item or remains visible in a container"),
     (32_768, "anchors a pile or stops descriptor-effect traversal"),
-]
-
-ACTOR_MODE_BITS = [
-    (1, "never performs ordinary noticing"),
-    (2, "cannot be recruited"),
-    (4, "restricted shop/player actions"),
-    (16, "starts flying"),
-    (32, "starts levitated or wall-clinging"),
-    (64, "scans floor objects or starts held"),
-    (128, "cannot use ordinary sight"),
 ]
 
 CHARACTER_CLASS_NAMES = {
@@ -168,7 +154,7 @@ def semantic_value_names() -> dict[str, dict[int, list[str]]]:
         flags=re.MULTILINE,
     )
     for path in RUST_SOURCE.glob("*.rs"):
-        if path == OUTPUT:
+        if path in (OUTPUT, SYMBOL_OUTPUT):
             continue
         for name, family, literal in declaration.findall(path.read_text(encoding="utf-8")):
             names[family][int(literal.replace("_", ""), 0)].add(name)
@@ -179,6 +165,214 @@ def semantic_value_names() -> dict[str, dict[int, list[str]]]:
 
 
 SEMANTIC_VALUE_NAMES = semantic_value_names()
+
+
+def screaming_snake(value: str) -> str:
+    """Turn recovered prose or a Rust variant into a stable constant stem."""
+    value = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value)
+    value = re.sub(r"[^A-Za-z0-9]+", "_", value).strip("_").upper()
+    return value or "UNNAMED"
+
+
+def unique_symbol_names(values: list[int], candidate: Callable[[int], str]) -> dict[int, str]:
+    """Assign deterministic names, explicitly marking unresolved collisions."""
+    result: dict[int, str] = {}
+    owners: dict[str, int] = {}
+    for value in sorted(set(values)):
+        base = candidate(value)
+        name = base
+        if name in owners and owners[name] != value:
+            name = f"{base}_ALTERNATE_{value}"
+        owners[name] = value
+        result[value] = name
+    return result
+
+
+class CatalogSymbols:
+    """Named identities for protocol values referenced by generated catalogs."""
+
+    def __init__(self, records: dict[str, list[list[str]]]) -> None:
+        actions = sorted(records["A"], key=lambda row: int(row[1]))
+        property_by_id = {int(row[1]): row for row in records["P"]}
+        used_property_ids = {
+            property_id
+            for row in records["V"]
+            for group in property_groups(row[18])
+            for property_id in group
+        }
+        pending_properties = list(used_property_ids)
+        while pending_properties:
+            following = int(property_by_id[pending_properties.pop()][6])
+            if following and following not in used_property_ids:
+                used_property_ids.add(following)
+                pending_properties.append(following)
+        used_property_rows = [property_by_id[index] for index in sorted(used_property_ids)]
+
+        used_grant_keys = {(6, 1)}
+        for template in records["BT"]:
+            for table, mask in enumerate(int(value) & 0xFFFF for value in template[24:30]):
+                used_grant_keys.update((table, bit) for bit in set_bit_indexes(mask))
+            traits = int(template[30]) & 0xFFFF
+            flags = int(template[31]) & 0xFFFF
+            used_grant_keys.update(
+                (6, bit) for bit in (11, 13, 14, 15) if traits & (1 << bit)
+            )
+            used_grant_keys.update(
+                (7, bit) for bit in range(6) if flags & (1 << bit)
+            )
+        visibility_grants = {(2, 3), (2, 4), (3, 12)}
+        used_grant_rows = [
+            row
+            for row in records["BG"]
+            if (int(row[1]), int(row[2])) in used_grant_keys - visibility_grants
+        ]
+        self.action_names = unique_symbol_names(
+            [int(row[1]) for row in actions],
+            lambda value: "ACTION_" + screaming_snake(
+                decoded(actions[value][2]).strip()
+                or decoded(actions[value][3]).strip()
+                or HANDLER_NAMES.get(int(actions[value][8]), "unnamed")
+            ),
+        )
+        self.applicability_names = {
+            int(row[1]): f"{self.action_names[int(row[1])]}_CLEAR_MASK"
+            for row in actions
+            if int(row[8]) != 100 and int(row[16]) != 0
+        }
+        self.applicability_values = {
+            int(row[1]): int(row[16])
+            for row in actions
+            if int(row[8]) != 100 and int(row[16]) != 0
+        }
+        self.used_action_values = {
+            packed & 32_767
+            for row, field in [
+                *((row, 2) for row in used_property_rows),
+                *((row, 3) for row in used_grant_rows),
+                *((row, 2) for row in records["BE"]),
+            ]
+            for packed in [int(row[field]) & 0xFFFF]
+            if packed & 32_768
+        }
+        self.used_action_values.update(number_list(records["DIV"][0][1]))
+        self.used_action_values.update(number_list(records["ARC"][0][1]))
+        # Every action definition now carries its named key directly. Emitting
+        # the complete set makes declaration order irrelevant to lookups.
+        self.used_action_values.update(int(row[1]) for row in actions)
+
+        effect_values: list[int] = []
+        tag_values: list[int] = []
+        handler_values: list[int] = []
+        for row in used_property_rows:
+            packed = int(row[2]) & 0xFFFF
+            if not packed & 32_768:
+                effect_values.append(packed)
+            tag_values.append(int(row[4]) & 0xFFFF)
+            handler_values.append(int(row[3]))
+        for row in records["A"]:
+            packed = int(row[14]) & 0xFFFF
+            if packed & 32_768:
+                self.used_action_values.add(packed & 32_767)
+            else:
+                effect_values.append(packed)
+            handler_values.extend(int(row[index]) for index in (8, 10, 11, 12, 18))
+        for row in used_grant_rows:
+            packed = int(row[3]) & 0xFFFF
+            if not packed & 32_768:
+                effect_values.append(packed)
+            handler_values.append(int(row[4]))
+            tag_values.append(int(row[5]) & 0xFFFF)
+        for row in records["BE"]:
+            packed = int(row[2]) & 0xFFFF
+            if not packed & 32_768:
+                effect_values.append(packed)
+
+        action_effect_names: dict[int, list[str]] = defaultdict(list)
+        for row in actions:
+            effect = int(row[14]) & 0xFFFF
+            name = decoded(row[2]).strip()
+            if name:
+                action_effect_names[effect].append(name)
+
+        def effect_candidate(value: int) -> str:
+            known = SEMANTIC_VALUE_NAMES["EFFECT"].get(value)
+            if known:
+                return min(known, key=lambda name: (len(name), name))
+            if action_effect_names.get(value):
+                return "EFFECT_" + screaming_snake(action_effect_names[value][0])
+            return f"EFFECT_UNRESOLVED_{value}"
+
+        def tag_candidate(value: int) -> str:
+            known = SEMANTIC_VALUE_NAMES["TAG"].get(value)
+            if known:
+                return min(known, key=lambda name: (len(name), name))
+            return f"TAG_UNRESOLVED_{value}"
+
+        self.effect_names = unique_symbol_names(effect_values, effect_candidate)
+        self.tag_names = unique_symbol_names(tag_values, tag_candidate)
+        self.handler_names = {
+            value: "HANDLER_" + screaming_snake(HANDLER_NAMES.get(value, f"unresolved_{value}"))
+            for value in sorted(set(handler_values))
+        }
+
+    def effect(self, value: int) -> str:
+        """Render a packed effect identity without exposing its high bit."""
+        value &= 0xFFFF
+        if value & 32_768:
+            return f"CatalogEffect::Action({self.action_names[value & 32_767]})"
+        return f"CatalogEffect::Kind({self.effect_names[value]})"
+
+    def action(self, value: int) -> str:
+        return self.action_names[value]
+
+    def tag(self, value: int) -> str:
+        return self.tag_names[value & 0xFFFF]
+
+    def handler(self, value: int) -> str:
+        return self.handler_names[value]
+
+    def applicability(self, action_id: int) -> str:
+        return self.applicability_names[action_id]
+
+    def module_source(self) -> str:
+        """Emit the single documented numeric mapping boundary."""
+        lines = [
+            "//! Stable named identities used by the generated native catalogs.",
+            "//!",
+            "//! Numeric values appear only at this protocol boundary. Most names are",
+            "//! confirmed by translated gameplay code or player-facing action text.",
+            "//! `UNRESOLVED` names deliberately preserve unknown recovered identities",
+            "//! without inventing behavior; each remains distinct and searchable.",
+            "",
+            "use crate::model::{ActionDefinitionId, EffectHandler, EffectKind, EffectTag, GameWord};",
+            "",
+            "// Direct effect-record kinds.",
+        ]
+        for value, name in self.effect_names.items():
+            lines.append(f"pub(crate) const {name}: EffectKind = {value};")
+        lines.extend(["", "// Action definitions addressed by spells and packed effects."])
+        for value in sorted(self.used_action_values):
+            lines.append(
+                f"pub(crate) const {self.action_names[value]}: ActionDefinitionId = {value};"
+            )
+        lines.extend([
+            "",
+            "// Handler-specific words carried in the action applicability union.",
+            "// Their low byte is consumed as an actor-state clear mask by some",
+            "// handlers; other handlers copy the complete word into an effect.",
+        ])
+        for action_id, name in self.applicability_names.items():
+            lines.append(
+                f"pub(crate) const {name}: GameWord = {self.applicability_values[action_id]};"
+            )
+        lines.extend(["", "// Effect stacking, trigger, and query families."])
+        for value, name in self.tag_names.items():
+            lines.append(f"pub(crate) const {name}: EffectTag = {value};")
+        lines.extend(["", "// Selectors for the typed native dispatch table."])
+        for value, name in self.handler_names.items():
+            lines.append(f"pub(crate) const {name}: EffectHandler = {value};")
+        lines.append("")
+        return "\n".join(lines)
 
 
 def selector_explanation(value: int) -> str:
@@ -196,14 +390,6 @@ def semantic_value_explanation(family: str, value: int) -> str:
     if family == "EFFECT":
         return f"effect {value}: unnamed stable record kind compared directly by gameplay rules"
     return f"tag {value}: unnamed stacking/trigger family compared directly by gameplay rules"
-
-
-def catalog_effect(value: int) -> str:
-    """Render a packed C effect word as an explicit semantic Rust variant."""
-    value &= 0xFFFF
-    if value & 32_768:
-        return f"CatalogEffect::Action({value & 32_767})"
-    return f"CatalogEffect::Kind({value})"
 
 
 def bitmask_explanation(value: int, known_bits: list[tuple[int, str]]) -> str:
@@ -225,9 +411,15 @@ def bitmask_explanation(value: int, known_bits: list[tuple[int, str]]) -> str:
 def item_category_explanation(value: int) -> str:
     """Decode equipment-location bits and the named high item categories."""
     meanings = []
-    equipment_slots = set_bit_indexes(value & 0x03FF, 10)
+    equipment_names = [
+        "ring", "armour", "cloak", "head", "neck", "hands", "feet",
+        "wrist", "shield", "belt",
+    ]
+    equipment_slots = [
+        equipment_names[index] for index in set_bit_indexes(value & 0x03FF, 10)
+    ]
     if equipment_slots:
-        meanings.append(f"equipment location bit(s) {equipment_slots}")
+        meanings.append(f"wear location(s): {', '.join(equipment_slots)}")
     meanings.extend(meaning for bit, meaning in ITEM_CATEGORY_BITS if value & bit)
     known = 0x03FF | sum(bit for bit, _ in ITEM_CATEGORY_BITS)
     remainder = value & ~known
@@ -250,6 +442,81 @@ def item_descriptor_explanation(value: int) -> str:
     return "; ".join(meanings) if meanings else "no item-generation flags"
 
 
+def chained_union(type_name: str, names: list[str]) -> str:
+    """Build a const-friendly union expression for a semantic flag newtype."""
+    if not names:
+        return f"{type_name}::NONE"
+    expression = f"{type_name}::{names[0]}"
+    for name in names[1:]:
+        expression += f".union({type_name}::{name})"
+    return expression
+
+
+def item_category_expression(value: int) -> str:
+    names = [
+        name for index, name in enumerate([
+            "RING", "ARMOUR", "CLOAK", "HEAD", "NECK", "HANDS", "FEET",
+            "WRIST", "SHIELD", "BELT",
+        ]) if value & (1 << index)
+    ]
+    names.extend(
+        name for bit, name in [
+            (1_024, "WEAPON"),
+            (2_048, "TWO_HANDED"),
+            (4_096, "READABLE"),
+            (8_192, "QUAFFABLE"),
+            (16_384, "WEARABLE_OR_EDIBLE"),
+            (32_768, "WAND"),
+        ] if value & bit
+    )
+    return chained_union("ItemCategoryFlags", names)
+
+
+def item_descriptor_expression(value: int) -> str:
+    names: list[str] = []
+    quantity = value & 255
+    expression = (
+        f"ItemDescriptorFlags::quantity_dice({quantity})"
+        if quantity else "ItemDescriptorFlags::NONE"
+    )
+    for bit, name in [
+        (256, "HAS_DAMAGE_DICE"),
+        (512, "HAS_ARMOUR_DICE"),
+        (1_024, "MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL"),
+        (2_048, "HAS_QUANTITY_DICE"),
+        (4_096, "STACKABLE"),
+        (8_192, "UNRESOLVED_BIT_13"),
+        (16_384, "FASTENS_OR_LISTS_WHEN_CONTAINED"),
+        (32_768, "ANCHORS_PILE_OR_STOPS_EFFECTS"),
+    ]:
+        if value & bit:
+            names.append(name)
+    for name in names:
+        expression += f".union(ItemDescriptorFlags::{name})"
+    return expression
+
+
+def action_flags_expression(value: int) -> str:
+    names = [
+        name for bit, name in [
+            (1, "UNRESOLVED_BIT_0"),
+            (2, "STACKS_AMOUNT"),
+            (8, "SUPPRESSES_EVENT"),
+            (16, "DRAWS_BOUNDARY"),
+            (32, "QUADRUPLES_AMOUNT"),
+            (64, "REDUCES_AMOUNT"),
+            (128, "NEGATES_AMOUNT"),
+            (256, "ZEROES_STRENGTH"),
+            (512, "INVALIDATES_ACTORS"),
+            (1_024, "INVALIDATES_TERRAIN"),
+            (4_096, "UNIQUE"),
+            (16_384, "MODIFIES_STATE"),
+            (32_768, "MODIFIES_MODES"),
+        ] if value & bit
+    ]
+    return chained_union("ActionDefinitionFlags", names)
+
+
 def glyph_explanation(value: int) -> str:
     """Explain a VGA/CP437 glyph as both an index and a printable character."""
     if 32 <= value < 127:
@@ -268,34 +535,6 @@ def rust_comments(indent: str, text: str, width: int = 100) -> list[str]:
 def set_bit_indexes(value: int, width: int = 16) -> list[int]:
     """Return the indexes of all set bits in a recovered mask."""
     return [index for index in range(width) if value & (1 << index)]
-
-
-def actor_traits_explanation(value: int) -> str:
-    """Decode generation traits and the grant-table-seven selectors."""
-    meanings = [meaning for bit, meaning in ACTOR_TRAIT_BITS if value & bit]
-    grant_bits = [index for index in (11, 13, 14, 15) if value & (1 << index)]
-    if grant_bits:
-        meanings.append(f"grant-table-seven entries {grant_bits}")
-    known = sum(bit for bit, _ in ACTOR_TRAIT_BITS) | sum(1 << bit for bit in (11, 13, 14, 15))
-    remainder = value & ~known
-    if remainder:
-        meanings.append(f"reserved recovered trait bits {remainder:#06x}")
-    return "; ".join(meanings) if meanings else "no generation traits"
-
-
-def actor_flags_explanation(value: int) -> str:
-    """Decode grants, pack size, and temperament packed into template flags."""
-    meanings = []
-    grant_bits = set_bit_indexes(value & 0x003F, 6)
-    if grant_bits:
-        meanings.append(f"grant-table-eight entries {grant_bits}")
-    meanings.append(f"manufacture {(value & 0x0C00) >> 10} extra pack member(s)")
-    temperament = (value & 0xF000) >> 12
-    meanings.append(f"temperament rank {temperament}")
-    remainder = value & ~0xFC3F
-    if remainder:
-        meanings.append(f"reserved recovered flag bits {remainder:#06x}")
-    return "; ".join(meanings)
 
 
 def number_list(value: str) -> list[int]:
@@ -350,9 +589,13 @@ def collect_records() -> dict[str, list[list[str]]]:
     return records
 
 
-def generate_items(records: dict[str, list[list[str]]]) -> list[str]:
+def generate_items(
+    records: dict[str, list[list[str]]], symbols: CatalogSymbols
+) -> list[str]:
     enchantments = sorted(records["E"], key=lambda row: int(row[1]))
     properties = sorted(records["P"], key=lambda row: int(row[1]))
+    enchantment_by_id = {int(row[1]): row for row in enchantments}
+    property_by_id = {int(row[1]): row for row in properties}
     kinds = {(int(row[1]), int(row[2])): row for row in records["K"]}
     variants: dict[tuple[int, int], list[list[str]]] = defaultdict(list)
     for row in records["V"]:
@@ -360,83 +603,138 @@ def generate_items(records: dict[str, list[list[str]]]) -> list[str]:
     names = [""] * 40
     for row in records["N"]:
         names[int(row[1])] = decoded(row[2])
-    enchantment_summaries = {
-        int(row[1]): (
-            f"magnitude {row[2]}, quality bonus {row[3]}d{row[4]} + {row[5]}"
-        )
-        for row in enchantments
+
+    referenced_enchantments = sorted({
+        enchantment
+        for row in records["V"]
+        for enchantment in number_list(row[17])
+    })
+    referenced_properties = sorted({
+        property_id
+        for row in records["V"]
+        for group in property_groups(row[18])
+        for property_id in group
+    })
+
+    enchantment_names = {
+        1: "ENCHANTMENT_IRON",
+        2: "ENCHANTMENT_TIN",
+        3: "ENCHANTMENT_STEEL",
+        4: "ENCHANTMENT_UNRESOLVED_FIELD_VALUE",
+        7: "ENCHANTMENT_MAGIC_RANGE_ONE",
+        8: "ENCHANTMENT_MAGIC_RANGE_TWO",
+        9: "ENCHANTMENT_MAGIC_RANGE_THREE",
+        10: "ENCHANTMENT_MAGIC_RANGE_FOUR",
+        11: "ENCHANTMENT_MAGIC_RANGE_FIVE",
+        12: "ENCHANTMENT_MAGIC_RANGE_SIX",
+        13: "ENCHANTMENT_WOOD",
+        19: "ENCHANTMENT_SILVER",
     }
-    property_summaries = {
-        int(row[1]): (
-            f"{semantic_value_explanation('EFFECT', int(row[2]))}; "
-            f"{selector_explanation(int(row[3]))}"
+    for enchantment_id in referenced_enchantments:
+        enchantment_names.setdefault(
+            enchantment_id, f"ENCHANTMENT_UNRESOLVED_{enchantment_id}"
         )
-        for row in properties
-    }
+
+    def property_chain(root: int) -> list[list[str]]:
+        chain: list[list[str]] = []
+        seen: set[int] = set()
+        current = root
+        while True:
+            if current in seen:
+                raise ValueError(f"property chain rooted at {root} contains a cycle")
+            seen.add(current)
+            row = property_by_id[current]
+            chain.append(row)
+            following = int(row[6])
+            if following == 0:
+                return chain
+            current = following
+
+    recipe_names: dict[int, str] = {}
+    recipe_name_counts: dict[str, int] = defaultdict(int)
+    for root in referenced_properties:
+        first = property_by_id[root]
+        packed_effect = int(first[2]) & 0xFFFF
+        if packed_effect & 32_768:
+            effect_stem = symbols.action(packed_effect & 32_767).removeprefix("ACTION_")
+        else:
+            effect_stem = symbols.effect_names[packed_effect].removeprefix("EFFECT_")
+        handler_stem = symbols.handler(int(first[3])).removeprefix("HANDLER_")
+        base = f"PROPERTY_{effect_stem}"
+        if handler_stem != "NO_OPERATION":
+            base += f"_{handler_stem}"
+        occurrence = recipe_name_counts[base]
+        recipe_name_counts[base] += 1
+        if occurrence:
+            base += f"_ALTERNATIVE_{chr(ord('A') + occurrence - 1)}"
+        recipe_names[root] = base
 
     lines = [
         "/// Build item families, concrete variants, and the property recipes used",
         "/// by `worldsys::manufacture_item`.",
         "///",
-        "/// Index comments are part of the format: effects and generation groups",
-        "/// refer back to these static slices by stable zero-based catalog index.",
+        "/// Variants contain their enchantments and property alternatives directly;",
+        "/// there are no numeric references into parallel definition tables.",
         "pub fn item_catalog() -> ItemCatalog {",
-        "    // Built-in enchantments add the displayed magnitude to an item and",
-        "    // roll the accompanying dice as a quality bonus during manufacture.",
-        "    let enchantment_definitions: &'static [EnchantmentDefinition] = &[",
+        "    // A built-in enchantment records material/magic identity in the item",
+        "    // enchantment effect and adds the accompanying quality roll.",
     ]
-    for row in enchantments:
-        _, index, magnitude, count, faces, base = row
+    for enchantment_id in referenced_enchantments:
+        _, _, magnitude, count, faces, base = enchantment_by_id[enchantment_id]
+        name = enchantment_names[enchantment_id]
         lines.extend([
-            f"        // Enchantment {index}: magnitude {magnitude}; quality bonus {count}d{faces} + {base}.",
-            "        EnchantmentDefinition {",
-            f"            magnitude: {magnitude},",
-            f"            dice: Dice {{ count: {count}, faces: {faces}, base: {base} }},",
-            "        },",
+            f"    const {name}: EnchantmentDefinition = EnchantmentDefinition {{",
+            f"        magnitude: {magnitude},",
+            f"        dice: Dice {{ count: {count}, faces: {faces}, base: {base} }},",
+            "    };",
         ])
-    lines.extend([
-        "    ];",
-        "",
-        "    // Property templates become linked EffectRecord values. `effect` names",
-        "    // a direct kind or action definition without exposing the packed high bit;",
-        "    // `into_handler` is its callback, `into_tag` its stacking/query",
-        "    // family, and `chained_template` continues a multi-record property.",
-        "    let property_templates: &'static [GenerationTemplate] = &[",
-    ])
-    for row in properties:
-        _, index, kind, handler, tag, magnitude, chain = row
-        chained = "None" if int(chain) == 0 else f"Some({chain})"
+    lines.extend(["", "    // Each property recipe is the complete effect-record chain attached", "    // when that named alternative wins its random generation group."])
+    for root in referenced_properties:
+        recipe_name = recipe_names[root]
+        chain = property_chain(root)
         lines.extend(rust_comments(
-            "        ",
-            f"Property template {index}: {semantic_value_explanation('EFFECT', int(kind))}; "
-            f"{selector_explanation(int(handler))}; "
-            f"{semantic_value_explanation('TAG', int(tag))}.",
+            "    ",
+            f"{recipe_name.removeprefix('PROPERTY_').replace('_', ' ').title()}: "
+            f"{len(chain)} effect record(s), in attachment order.",
         ))
-        lines.extend([
-            "        GenerationTemplate {",
-            f"            effect: {catalog_effect(int(kind))}, // {semantic_value_explanation('EFFECT', int(kind))}.",
-            f"            into_handler: {handler}, // {selector_explanation(int(handler))}.",
-            f"            into_tag: {tag}, // {semantic_value_explanation('TAG', int(tag))}.",
-            f"            magnitude: {magnitude}, // Generated effect magnitude and minimum property level.",
-            f"            chained_template: {chained}, // Optional next property-template index.",
-            "        },",
-        ])
+        lines.append(f"    const {recipe_name}: PropertyRecipe = &[")
+        for row in chain:
+            _, _, kind, handler, tag, magnitude, _ = row
+            lines.extend([
+                "        GenerationTemplate {",
+                f"            effect: {symbols.effect(int(kind))},",
+                f"            into_handler: {symbols.handler(int(handler))},",
+                f"            into_tag: {symbols.tag(int(tag))},",
+                f"            magnitude: {magnitude},",
+                "        },",
+            ])
+        lines.append("    ];")
     lines.extend([
-        "    ];",
         "",
-        "    // Portable items are addressed as class -> kind -> variant. A kind",
+        "    // Portable items are addressed as class -> kind -> variant. Each class",
+        "    // is keyed explicitly, so declaration order cannot retarget a live record. A kind",
         "    // supplies the shared map glyph and semantic capabilities; a variant",
-        "    // supplies the concrete name, rolls, value, generation rank, and masks.",
-        "    const CLASS_TABLES: &[&[ItemKind]] = &[",
+        "    // supplies the concrete name, rolls, value, rank, categories, and behavior.",
+        "    const CLASSES: &[ItemClassDefinition] = &[",
     ])
 
-    class_names = [
+    class_comments = [
         "corpses", "general items", "weapons", "armour", "restricted magic",
         "secondary weapons", "secondary armour", "treasure", "traps",
         "terrain and fixtures",
     ]
-    for item_class, class_name in enumerate(class_names):
-        lines.extend([f"        // Class {item_class}: {class_name}.", "        &["])
+    class_names = [
+        "Corpses", "GeneralItems", "Weapons", "Armour", "RestrictedMagic",
+        "SecondaryWeapons", "SecondaryArmour", "Treasure", "Traps",
+        "TerrainAndFixtures",
+    ]
+    for item_class, class_name in enumerate(class_comments):
+        lines.extend([
+            f"        // Class {item_class}: {class_name}.",
+            "        ItemClassDefinition {",
+            f"            class: ItemClass::{class_names[item_class]},",
+            "            kinds: &[",
+        ])
         class_kinds = sorted(
             (key, row) for key, row in kinds.items() if key[0] == item_class
         )
@@ -459,6 +757,8 @@ def generate_items(records: dict[str, list[list[str]]]) -> list[str]:
                     enchantment_list, groups,
                 ) = variant_row
                 variant_name = decoded(encoded_variant_name)
+                enchantment_ids = number_list(enchantment_list)
+                variant_groups = property_groups(groups)
                 lines.extend(rust_comments(
                     "                    ",
                     f"Variant {variant_index}: {comment_text(variant_name, 'unnamed variant')}; "
@@ -478,33 +778,30 @@ def generate_items(records: dict[str, list[list[str]]]) -> list[str]:
                     f"                        base_value: {base_value},",
                     f"                        rank: {rank},",
                     f"                        grade: {grade},",
-                    f"                        appearance: {appearance},",
-                    "                        // Always-attached enchantment-definition indexes.",
-                    "                        enchantments: &[",
+                    f"                        appearance: {appearance}, // Unidentified picture/appearance selector.",
+                    "                        // Material/magic alternatives available to manufacture.",
                 ])
-                for enchantment in number_list(enchantment_list):
-                    lines.append(
-                        f"                            {enchantment}, // Enchantment {enchantment}: {enchantment_summaries[enchantment]}."
-                    )
+                if enchantment_ids:
+                    lines.append("                        enchantments: &[")
+                    for enchantment in enchantment_ids:
+                        lines.append(f"                            {enchantment_names[enchantment]},")
+                    lines.append("                        ],")
+                else:
+                    lines.append("                        enchantments: &[],")
+                lines.append("                        // Each group is one random choice among named recipes.")
+                if variant_groups:
+                    lines.append("                        property_groups: &[")
+                    for group in variant_groups:
+                        lines.append("                            &[")
+                        for property_index in group:
+                            lines.append(f"                                {recipe_names[property_index]},")
+                        lines.append("                            ],")
+                    lines.append("                        ],")
+                else:
+                    lines.append("                        property_groups: &[],")
                 lines.extend([
-                    "                        ],",
-                    "                        // Each group is a random-choice set of property-template indexes.",
-                    "                        property_groups: &[",
-                ])
-                for group_index, group in enumerate(property_groups(groups), start=1):
-                    lines.append(f"                            // Property choice group {group_index}.")
-                    lines.append("                            &[")
-                    for property_index in group:
-                        lines.extend(rust_comments(
-                            "                                ",
-                            f"Property {property_index}: {property_summaries[property_index]}.",
-                        ))
-                        lines.append(f"                                {property_index},")
-                    lines.append("                            ],")
-                lines.extend([
-                    "                        ],",
-                    f"                        categories: {categories}, // {item_category_explanation(int(categories))}.",
-                    f"                        flags: {flags}, // {item_descriptor_explanation(int(flags))}.",
+                    f"                        categories: {item_category_expression(int(categories))}, // {item_category_explanation(int(categories))}.",
+                    f"                        flags: {item_descriptor_expression(int(flags))}, // {item_descriptor_explanation(int(flags))}.",
                     "                    },",
                 ])
             lines.extend([
@@ -513,16 +810,11 @@ def generate_items(records: dict[str, list[list[str]]]) -> list[str]:
                 f"                capabilities: {capabilities_expression(int(capability_mask))},",
                 "            },",
             ])
-        lines.extend(["        ],"])
+        lines.extend(["            ],", "        },"])
     lines.extend([
         "    ];",
-        "    // Only the ten-entry outer index is owned; every definition below it",
-        "    // remains borrowed static data.",
-        "    let class_tables = CLASS_TABLES.to_vec();",
         "    ItemCatalog {",
-        "        class_tables,",
-        "        property_templates,",
-        "        enchantment_definitions,",
+        "        classes: CLASSES,",
         "        // Mutable names assigned by the player and by generated items.",
         "        name_slots: [",
     ])
@@ -532,10 +824,6 @@ def generate_items(records: dict[str, list[list[str]]]) -> list[str]:
         "        ]",
         "        .map(str::to_owned)",
         "        .to_vec(),",
-        "        // Active fields created for the hero use property group 24.",
-        "        hero_field_property_group: 24,",
-        "        // Fields created for every other actor use property group 21.",
-        "        other_field_property_group: 21,",
         "    }",
         "}",
         "",
@@ -543,15 +831,18 @@ def generate_items(records: dict[str, list[list[str]]]) -> list[str]:
     return lines
 
 
-def generate_actions(records: dict[str, list[list[str]]]) -> list[str]:
+def generate_actions(
+    records: dict[str, list[list[str]]], symbols: CatalogSymbols
+) -> list[str]:
     actions = sorted(records["A"], key=lambda row: int(row[1]))
     divine = number_list(records["DIV"][0][1])
     arcane = number_list(records["ARC"][0][1])
     craft = number_list(records["CRAFT"][0][1])
     action_names = {int(row[1]): decoded(row[2]).strip() or "unnamed action" for row in actions}
+    craft_names = {0: "Unsupported", 1: "Paired", 2: "Single"}
     lines = [
-        "/// Build the master action/effect table and the spell and crafting indexes",
-        "/// that refer into it.",
+        "/// Build the keyed master action/effect table and the ordered spell lists",
+        "/// that refer to it.",
         "///",
         "/// A handler value is a stable selector into `runtime::dispatch`, never a",
         "/// process address. Every selector comment gives both its numeric ABI value",
@@ -559,7 +850,7 @@ def generate_actions(records: dict[str, list[list[str]]]) -> list[str]:
         "pub fn type_catalog() -> TypeCatalog {",
         "    // Master definitions cover castable spells, lasting conditions, item",
         "    // actions, projectile behavior, and internal effect transformations.",
-        "    let actions: &'static [ActionDefinition] = &[",
+        "    const ACTIONS: &[ActionDefinition] = &[",
     ]
     for row in actions:
         (
@@ -581,7 +872,7 @@ def generate_actions(records: dict[str, list[list[str]]]) -> list[str]:
             application_value = (
                 "ActionApplicability::None"
                 if int(applicability) == 0
-                else f"ActionApplicability::ClearMask({int(applicability)})"
+                else f"ActionApplicability::ClearMask({symbols.applicability(int(index))})"
             )
             expiry_value = (
                 "ActionExpiry::None"
@@ -596,56 +887,45 @@ def generate_actions(records: dict[str, list[list[str]]]) -> list[str]:
         ))
         lines.extend([
             "        ActionDefinition {",
+            f"            id: {symbols.action(int(index))},",
             f"            name: {rust_string(name)},",
             f"            condition_text: {rust_string(condition)},",
             f"            action_cost: {action_cost},",
             f"            mana_cost: {mana_cost},",
             f"            spell_level: {spell_level},",
             f"            strength: {strength},",
-            f"            handler: {handler}, // {selector_explanation(int(handler))}.",
+            f"            handler: {symbols.handler(int(handler))},",
             f"            glyph: {glyph}, // {glyph_explanation(int(glyph))}.",
-            f"            on_creature_handler: {on_creature}, // {selector_explanation(int(on_creature))}.",
-            f"            on_lying_handler: {on_lying}, // {selector_explanation(int(on_lying))}.",
-            f"            always_handler: {always}, // {selector_explanation(int(always))}.",
+            f"            on_creature_handler: {symbols.handler(int(on_creature))},",
+            f"            on_lying_handler: {symbols.handler(int(on_lying))},",
+            f"            always_handler: {symbols.handler(int(always))},",
             f"            amount_divisor: {amount_divisor},",
-            f"            effect_kind: {effect_kind}, // {semantic_value_explanation('EFFECT', int(effect_kind))}.",
-            f"            flags: {flags}, // {bitmask_explanation(int(flags), ACTION_FLAG_BITS)}.",
+            f"            effect_kind: {symbols.effect(int(effect_kind))},",
+            f"            flags: {action_flags_expression(int(flags))}, // {bitmask_explanation(int(flags), ACTION_FLAG_BITS)}.",
             f"            applicability: {application_value},",
             f"            expiry: {expiry_value},",
-            f"            created_record_handler: {created_handler}, // {selector_explanation(int(created_handler))}.",
+            f"            created_record_handler: {symbols.handler(int(created_handler))},",
+            f"            craft_attachment: CraftAttachmentKind::{craft_names[craft[int(index)] if int(index) < len(craft) else 0]},",
             "        },",
         ])
     lines.extend([
         "    ];",
-        "    // Crafting policy is parallel to the action table: each entry says",
-        "    // whether that action accepts no property, one property, or a pair.",
-        "    let craft_attachments: &'static [CraftAttachmentKind] = &[",
-    ])
-    craft_names = {0: "Unsupported", 1: "Paired", 2: "Single"}
-    for index in range(len(actions)):
-        value = craft[index] if index < len(craft) else 0
-        lines.append(
-            f"        CraftAttachmentKind::{craft_names[value]}, // Action {index}: {comment_text(action_names.get(index, ''), 'unnamed action')}."
-        )
-    lines.extend([
-        "    ];",
         "    TypeCatalog {",
-        "        actions,",
-        "        // Ordered action indexes written into generated divine spellbooks.",
+        "        actions: ACTIONS,",
+        "        // Ordered action keys written into generated divine spellbooks.",
         "        divine_spells: &[",
     ])
     for index in divine:
-        lines.append(f"            {index}, // {comment_text(action_names[index], 'unnamed action')}.")
+        lines.append(f"            {symbols.action(index)}, // {comment_text(action_names[index], 'unnamed action')}.")
     lines.extend([
         "        ],",
-        "        // Ordered action indexes written into generated arcane spellbooks.",
+        "        // Ordered action keys written into generated arcane spellbooks.",
         "        arcane_spells: &[",
     ])
     for index in arcane:
-        lines.append(f"            {index}, // {comment_text(action_names[index], 'unnamed action')}.")
+        lines.append(f"            {symbols.action(index)}, // {comment_text(action_names[index], 'unnamed action')}.")
     lines.extend([
         "        ],",
-        "        craft_attachments,",
         "        // Runtime scratch coordinate; no recovered pointer alias is retained.",
         "        positioned_effect_origin: Position::default(),",
         "    }",
@@ -655,48 +935,113 @@ def generate_actions(records: dict[str, list[list[str]]]) -> list[str]:
     return lines
 
 
-def generate_bestiary(records: dict[str, list[list[str]]]) -> list[str]:
+def generate_bestiary(
+    records: dict[str, list[list[str]]], symbols: CatalogSymbols
+) -> list[str]:
+    """Generate direct species/template data with no mask or index indirection."""
     names = sorted(records["BN"], key=lambda row: int(row[1]))
     templates = sorted(records["BT"], key=lambda row: int(row[1]))
     species = sorted(records["BS"], key=lambda row: int(row[1]))
-    grants: dict[int, list[list[str]]] = defaultdict(list)
-    for row in records["BG"]:
-        grants[int(row[1])].append(row)
-    related = sorted(records["BR"], key=lambda row: int(row[1]))
-    experience = sorted(records["BX"], key=lambda row: int(row[1]))
-    deaths = sorted(records["BD"], key=lambda row: int(row[1]))
-    effects = sorted(records["BE"], key=lambda row: int(row[1]))
-    form_name_lookup = {int(row[1]): decoded(row[3]) for row in names}
+    grant_lookup = {
+        (int(row[1]), int(row[2])): row
+        for row in records["BG"]
+    }
+    form_name_lookup = {int(row[1]): row for row in names}
 
-    lines = [
-        "/// Build actor names, concrete templates, species groupings, innate",
-        "/// grants, advancement thresholds, and death prose.",
-        "///",
-        "/// Templates are defined once in `actor_templates` and then grouped into",
-        "/// species by explicit ranges. Grant masks select stable entries from the",
-        "/// eight tables documented below.",
-        "pub fn bestiary_catalog() -> BestiaryCatalog {",
-        "    // Optional form adjectives are ordered by minimum generation rank.",
-        "    let name_entries: &'static [BestiaryNameEntry] = &[",
+    variant_names = [
+        "RESERVED_ZERO", "FIGHTER", "MAGE", "RANGER", "KNIGHT",
+        "ASSASSIN", "MONK", "ILLUSIONIST", "NECROMANCER", "ALCHEMIST",
+        "ROGUE", "THIEF", "PRIEST", "NINJA", "DRUID", "PALADIN",
+        "RESERVED_SIXTEEN", "RESERVED_SEVENTEEN", "MASTER_FIGHTER",
+        "MASTER_THIEF", "BISHOP", "SAMURAI",
     ]
-    for _, index, rank, encoded_name in names:
-        name = decoded(encoded_name)
-        lines.extend([
-            f"        // Name {index}: {comment_text(name, 'empty')}.",
-            f"        BestiaryNameEntry {{ name: {rust_string(name)}, rank: {rank} }},",
-        ])
-    lines.extend([
-        "    ];",
-        "",
-        "    // Each template is one concrete monster form or human class. Attribute",
-        "    // names are literal base values; actorsys applies level scaling later.",
-        "    let actor_templates: &'static [ActorTemplate] = &[",
-    ])
-    for row in templates:
+    temperament_names = {
+        1: "ReservedOne",
+        2: "Reconsiders",
+        3: "ReservedThree",
+        4: "AlwaysHuntsThree",
+        5: "AlwaysHuntsFour",
+        6: "Wary",
+        7: "AlwaysHuntsOne",
+        8: "AlwaysHuntsTwo",
+    }
+    species_kind_names = [
+        "Human", "Mold", "Animal", "Undead", "Lich", "Vampire", "Wraith",
+        "Demon", "Devil", "Ghost", "Insect", "Dragon", "Giant", "Orc",
+        "Goblin", "Frog", "Fairy", "CarnivorousPlant", "Troll", "Jelly",
+        "Elemental", "Angel", "Fish",
+    ]
+    temperament_choice_names = [
+        "Timid", "ReservedOne", "Reconsiders", "ReservedThree",
+        "AlwaysHuntsThree", "AlwaysHuntsFour", "Wary", "AlwaysHuntsOne",
+        "AlwaysHuntsTwo",
+    ]
+
+    def actor_modes_expression(value: int) -> str:
+        modes = [
+            (1, "NEVER_NOTICES"),
+            (2, "REJECTS_RECRUITING"),
+            (4, "SHOP_RESTRICTED"),
+            (16, "FLYING"),
+            (32, "LEVITATED"),
+            (64, "SCANS_FLOOR"),
+            (128, "CANNOT_SEE"),
+        ]
+        selected = [f"ActorModes::{name}" for bit, name in modes if value & bit]
+        return "ActorModes::NONE" if not selected else f"ActorModes({' | '.join(selected)})"
+
+    def temperament_expression(flags: int) -> str:
+        temperament = (flags >> 12) & 15
+        if temperament == 0:
+            return "TemperamentProfile::Timid"
+        if temperament == 9:
+            return "TemperamentProfile::Random"
+        if temperament == 10:
+            return "TemperamentProfile::MostlyTimid"
+        return f"TemperamentProfile::Fixed(ActorTemperament::{temperament_names[temperament]})"
+
+    def grant_expression(table: int, index: int) -> str:
+        visibility_grants = {
+            (2, 3): "ActorTemplateGrant::SeesHidden",
+            (2, 4): "ActorTemplateGrant::Hidden",
+            (3, 12): "ActorTemplateGrant::SeesThroughWalls",
+        }
+        if (table, index) in visibility_grants:
+            return visibility_grants[(table, index)]
+        _, _, _, effect, handler, tag = grant_lookup[(table, index)]
+        return (
+            "ActorTemplateGrant::Effect(ActorGrant { "
+            f"effect: {symbols.effect(int(effect))}, "
+            f"handler: {symbols.handler(int(handler))}, "
+            f"tag: {symbols.tag(int(tag))} "
+            "})"
+        )
+
+    def selected_grants(masks: list[int], traits: int, flags: int) -> list[str]:
+        result = [
+            grant_expression(table, bit)
+            for table, mask in enumerate(masks)
+            for bit in set_bit_indexes(mask)
+        ]
+        result.extend(
+            grant_expression(6, bit)
+            for bit in (11, 13, 14, 15)
+            if traits & (1 << bit)
+        )
+        result.extend(
+            grant_expression(7, bit)
+            for bit in range(6)
+            if flags & (1 << bit)
+        )
+        return result
+
+    def emit_template(row: list[str], indent: str) -> list[str]:
         if len(row) != 32:
-            raise ValueError(f"actor template record has {len(row)} fields, expected 32: {row[:4]}")
+            raise ValueError(
+                f"actor template record has {len(row)} fields, expected 32: {row[:4]}"
+            )
         (
-            _, index, encoded_name, form_names,
+            _, _, encoded_name, form_names,
             dice_count, dice_faces, dice_base, awarded_experience,
             glyph, armour, shield, base_level, pace, strength, intelligence,
             agility, wisdom, constitution, charisma, to_hit, damage,
@@ -705,132 +1050,144 @@ def generate_bestiary(records: dict[str, list[list[str]]]) -> list[str]:
             traits, flags,
         ) = row
         name = decoded(encoded_name)
-        masks = [int(value) & 0xFFFF for value in [grant_1, grant_2, grant_3, grant_4, grant_5, grant_6]]
-        lines.extend(rust_comments(
-            "        ",
-            f"Template {int(index):03}: {comment_text(name, 'unnamed creature')}; "
-            f"hit points {dice_count}d{dice_faces} + {dice_base}; "
-            f"awards {awarded_experience} EPS; {glyph_explanation(int(glyph))}.",
-        ))
-        lines.extend([
-            "        ActorTemplate {",
-            f"            name: {rust_string(name)},",
-            "            // Eligible ranked prefixes/forms for generated descriptions.",
-            "            form_name_indices: &[",
+        traits_value = int(traits) & 0xFFFF
+        flags_value = int(flags) & 0xFFFF
+        masks = [
+            int(value) & 0xFFFF
+            for value in (grant_1, grant_2, grant_3, grant_4, grant_5, grant_6)
+        ]
+        form_ids = number_list(form_names)
+        grants = selected_grants(masks, traits_value, flags_value)
+        result = rust_comments(
+            indent,
+            f"{comment_text(name, 'unnamed creature')}: hit points "
+            f"{dice_count}d{dice_faces} + {dice_base}; awards {awarded_experience} EPS; "
+            f"{glyph_explanation(int(glyph))}.",
+        )
+        result.extend([
+            f"{indent}ActorTemplate {{",
+            f"{indent}    name: {rust_string(name)},",
         ])
-        for form_index in number_list(form_names):
-            lines.append(
-                f"                {form_index}, // {comment_text(form_name_lookup[form_index], 'empty form name')}."
-            )
-        lines.extend([
-            "            ],",
-            "            hit_dice: ActorTemplateHitDice {",
-            f"                dice: Dice {{ count: {dice_count}, faces: {dice_faces}, base: {dice_base} }},",
-            f"                experience: {awarded_experience},",
-            "            },",
-            "            attributes: ActorTemplateAttributes {",
-            f"                glyph: {glyph}, // {glyph_explanation(int(glyph))}.",
-            f"                armour: {armour}, shield: {shield},",
-            f"                base_level: {base_level}, pace: {pace}, strength: {strength},",
-            f"                intelligence: {intelligence}, agility: {agility}, wisdom: {wisdom},",
-            f"                constitution: {constitution}, charisma: {charisma},",
-            f"                to_hit: {to_hit}, damage: {damage}, armour_base: {armour_base},",
-            f"                stealth_base: {stealth_base},",
-            f"                modes: {modes}, // {bitmask_explanation(int(modes), ACTOR_MODE_BITS)}.",
-            "            },",
-            "            // Set bits select the same-numbered entry in grant tables one through six.",
-            "            grant_masks: ActorGrantMasks {",
-            "                tables: [",
+        if form_ids:
+            result.append(f"{indent}    form_names: &[")
+            for form_index in form_ids:
+                _, _, rank, encoded_form_name = form_name_lookup[form_index]
+                result.append(
+                    f"{indent}        BestiaryNameEntry {{ "
+                    f"name: {rust_string(decoded(encoded_form_name))}, rank: {rank} "
+                    "},"
+                )
+            result.append(f"{indent}    ],")
+        else:
+            result.append(f"{indent}    form_names: &[],")
+        result.extend([
+            f"{indent}    hit_dice: ActorTemplateHitDice {{",
+            f"{indent}        dice: Dice {{ count: {dice_count}, faces: {dice_faces}, base: {dice_base} }},",
+            f"{indent}        experience: {awarded_experience},",
+            f"{indent}    }},",
+            f"{indent}    attributes: ActorTemplateAttributes {{",
+            f"{indent}        glyph: {glyph}, // {glyph_explanation(int(glyph))}.",
+            f"{indent}        armour: {armour}, shield: {shield},",
+            f"{indent}        base_level: {base_level}, pace: {pace}, strength: {strength},",
+            f"{indent}        intelligence: {intelligence}, agility: {agility}, wisdom: {wisdom},",
+            f"{indent}        constitution: {constitution}, charisma: {charisma},",
+            f"{indent}        to_hit: {to_hit}, damage: {damage}, armour_base: {armour_base},",
+            f"{indent}        stealth_base: {stealth_base},",
+            f"{indent}        modes: {actor_modes_expression(int(modes))},",
+            f"{indent}    }},",
+            f"{indent}    generation: ActorGeneration {{",
+            f"{indent}        level_scaled: {str(bool(traits_value & 1)).lower()},",
+            f"{indent}        equipped: {str(bool(traits_value & 4)).lower()},",
+            f"{indent}        special_equipment: {str(bool(traits_value & 2)).lower()},",
+            f"{indent}        divine_library: {str(bool(traits_value & 8)).lower()},",
+            f"{indent}        arcane_library: {str(bool(traits_value & 16)).lower()},",
+            f"{indent}        extra_pack_members: {(flags_value & 0x0C00) >> 10},",
+            f"{indent}        temperament: {temperament_expression(flags_value)},",
+            f"{indent}    }},",
         ])
-        for table_index, mask in enumerate(masks, start=1):
-            lines.append(
-                f"                    {mask}, // Grant table {table_index}, entries {set_bit_indexes(mask)}."
-            )
-        lines.extend([
-            "                ],",
-            "            },",
-            f"            traits: {int(traits) & 0xFFFF}, // {actor_traits_explanation(int(traits) & 0xFFFF)}.",
-            f"            flags: {int(flags) & 0xFFFF}, // {actor_flags_explanation(int(flags) & 0xFFFF)}.",
-            "        },",
-        ])
-    lines.extend([
-        "    ];",
-        "",
-        "    // Species provide the first catalog index stored on an Actor; the",
-        "    // variant index selects one template within the stated range.",
-        "    let species = vec![",
-    ])
-    for _, index, encoded_name, metadata, start, count in species:
-        name = decoded(encoded_name)
+        if grants:
+            result.append(f"{indent}    grants: &[")
+            for grant in grants:
+                result.append(f"{indent}        {grant},")
+            result.append(f"{indent}    ],")
+        else:
+            result.append(f"{indent}    grants: &[],")
+        result.append(f"{indent}}},")
+        return result
+
+    lines = [
+        "/// Build actor names, concrete templates, species groupings, innate",
+        "/// grants, advancement thresholds, and death prose.",
+        "///",
+        "/// Each species owns direct readable templates. Each template lists its",
+        "/// ranked form names, generation policy, and innate grants explicitly; no",
+        "/// parallel name indexes, bit masks, or grant-table indexes remain.",
+        "pub fn bestiary_catalog() -> BestiaryCatalog {",
+        "    // Each named species owns one static variant slice.",
+    ]
+    species_constants: dict[int, str] = {}
+    species_name_counts: dict[str, int] = defaultdict(int)
+    for _, species_index, encoded_name, metadata, start, count in species:
         if int(metadata) != 0:
-            raise ValueError(f"unmodeled bestiary metadata for species {index}: {metadata}")
+            raise ValueError(f"unmodeled bestiary metadata for {decoded(encoded_name)}: {metadata}")
+        base = f"{screaming_snake(decoded(encoded_name))}_VARIANTS"
+        occurrence = species_name_counts[base]
+        species_name_counts[base] += 1
+        constant = base if not occurrence else f"{base}_ALTERNATIVE_{chr(ord('A') + occurrence - 1)}"
+        species_constants[int(species_index)] = constant
+        lines.append(f"    const {constant}: &[ActorTemplate] = &[")
+        for template in templates[int(start):int(start) + int(count)]:
+            lines.extend(emit_template(template, "        "))
+        lines.append("    ];")
+    lines.extend(["", "    const SPECIES: &[ActorSpecies] = &["])
+    for _, species_index, encoded_name, _, _, _ in species:
         lines.extend([
-            f"        // Species {index}: {comment_text(name, 'unnamed species')}; templates {start} through {int(start) + int(count) - 1}.",
             "        ActorSpecies {",
-            f"            name: {rust_string(name)},",
-            f"            variants: &actor_templates[{start}..{int(start) + int(count)}],",
+            f"            kind: ActorSpeciesKind::{species_kind_names[int(species_index)]},",
+            f"            name: {rust_string(decoded(encoded_name))},",
+            f"            variants: {species_constants[int(species_index)]},",
             "        },",
         ])
-    lines.extend([
-        "    ];",
-        "",
-        "    // Grant tables one through six are selected by ActorGrantMasks. Table",
-        "    // seven is selected by the upper ActorTemplate::traits bits; table eight",
-        "    // is selected by the low ActorTemplate::flags bits. Each selected entry",
-        "    // creates the named effect kind/tag using its dispatch handler.",
-        "    let grant_tables: &'static [&'static [ActorGrant]] = &[",
-    ])
-    for table in range(8):
-        lines.extend([f"        // Grant table {table + 1} (stored index {table}).", "        &["])
-        for _, _, index, kind, handler, tag in sorted(grants[table], key=lambda row: int(row[2])):
-            lines.extend(rust_comments(
-                "            ",
-                f"Entry {index}: {semantic_value_explanation('EFFECT', int(kind) & 0xFFFF)}; "
-                f"{selector_explanation(int(handler))}; "
-                f"{semantic_value_explanation('TAG', int(tag) & 0xFFFF)}.",
-            ))
-            lines.append(
-                "            ActorGrant { "
-                f"effect: {catalog_effect(int(kind))}, handler: {handler}, tag: {int(tag) & 0xFFFF} "
-                "},"
-            )
-        lines.extend(["        ],"])
+    special_grant = grant_lookup[(6, 1)]
     lines.extend([
         "    ];",
         "    BestiaryCatalog {",
-        "        name_entries,",
-        "        species,",
-        "        grant_tables,",
-        "        // Text fragments selected by relationship/alignment effects.",
-        "        related_choices: &[",
+        f"        global_form_name: {rust_string(decoded(form_name_lookup[27][3]))},",
+        "        species: SPECIES,",
+        "        // Extra effect applied by the special-equipment outfit branch.",
+        "        special_equipment_grant: ActorGrant {",
+        f"            effect: {symbols.effect(int(special_grant[3]))},",
+        f"            handler: {symbols.handler(int(special_grant[4]))},",
+        f"            tag: {symbols.tag(int(special_grant[5]))},",
+        "        },",
+        "        // Alignment text keyed by temperament rather than an implicit ordinal.",
+        "        temperament_descriptions: &[",
     ])
-    for _, index, value in related:
-        lines.append(f"            {rust_string(decoded(value))}, // Choice {index}.")
+    for _, index, value in sorted(records["BR"], key=lambda row: int(row[1])):
+        lines.append(
+            "            TemperamentDescription { "
+            f"temperament: ActorTemperament::{temperament_choice_names[int(index)]}, "
+            f"text: {rust_string(decoded(value))} "
+            "},"
+        )
     lines.extend([
         "        ],",
-        "        // Base EPS thresholds indexed by human ActorVariant/class ID.",
+        "        // Base EPS thresholds keyed by human class identity.",
         "        experience_requirements: &[",
     ])
-    for _, index, value in experience:
-        class_name = CHARACTER_CLASS_NAMES.get(int(index), "non-player/reserved class slot")
-        lines.append(f"            {value}, // Class {index}: {class_name}.")
-    lines.extend([
-        "        ],",
-        "        // Random sentence fragments appended to actor death messages.",
-        "        death_phrases: &[",
-    ])
-    for _, index, value in deaths:
-        lines.append(f"            {rust_string(decoded(value))}, // Phrase {index}.")
-    lines.extend([
-        "        ],",
-        "        // Effect identities copied or linked while constructing related actors.",
-        "        related_effects: &[",
-    ])
-    for _, index, value in effects:
-        effect = int(value) & 0xFFFF
+    for _, index, value in sorted(records["BX"], key=lambda row: int(row[1])):
+        class_name = CHARACTER_CLASS_NAMES.get(int(index), "reserved class identity")
         lines.append(
-            f"            {catalog_effect(effect)}, // Related effect {index}: {semantic_value_explanation('EFFECT', effect)}."
+            "            ClassExperienceRequirement { "
+            f"variant: ActorVariant::{variant_names[int(index)]}, base: {value} "
+            f"}}, // {class_name}."
         )
+    lines.extend(["        ],", "        death_phrases: &["])
+    for _, _, value in sorted(records["BD"], key=lambda row: int(row[1])):
+        lines.append(f"            {rust_string(decoded(value))},")
+    lines.extend(["        ],", "        related_effects: &["])
+    for _, _, value in sorted(records["BE"], key=lambda row: int(row[1])):
+        lines.append(f"            {symbols.effect(int(value))},")
     lines.extend(["        ],", "    }", "}", ""])
     return lines
 
@@ -839,6 +1196,17 @@ def generate_menu(records: dict[str, list[list[str]]]) -> list[str]:
     labels = sorted(records["ML"], key=lambda row: int(row[1]))
     captions = sorted(records["MC"], key=lambda row: int(row[1]))
     routes = sorted(records["MR"], key=lambda row: int(row[1]))
+    route_by_id = {int(row[1]): row for row in routes}
+    slot_names = [
+        "RightHand", "LeftHand", "ShieldArm", "Belt", "Head", "Neck",
+        "Hands", "Feet", "RightWrist", "LeftWrist", "RightRingFinger",
+        "RightIndexFinger", "LeftRingFinger", "LeftIndexFinger", "Armour",
+        "Cloak",
+    ]
+    category_names = [
+        "Ring", "Armour", "Cloak", "Head", "Neck", "Hands", "Feet",
+        "Wrist", "Shield", "Belt",
+    ]
     lines = [
         "/// Build the stable keyboard labels and equipment-slot routing tables used",
         "/// by inventory, equipment, spellbook, and conversation menus.",
@@ -851,52 +1219,66 @@ def generate_menu(records: dict[str, list[list[str]]]) -> list[str]:
         lines.append(f"            {rust_string(decoded(value))}, // Label {index}.")
     lines.extend([
         "        ],",
-        "        // Player-facing captions indexed by the recovered equipment slot.",
-        "        equipment_slot_captions: &[",
+        "        // Player-facing definitions keyed by semantic equipment slot.",
+        "        equipment_slots: &[",
     ])
-    for _, index, _, value in captions:
-        lines.append(f"            {rust_string(decoded(value))}, // Slot {index}.")
-    enabled = [("true" if int(row[2]) else "false", decoded(row[3])) for row in captions]
+    for _, index, enabled, value in captions:
+        lines.extend([
+            "            EquipmentSlotDefinition {",
+            f"                slot: EquipmentSlot::{slot_names[int(index)]},",
+            f"                caption: {rust_string(decoded(value))},",
+            f"                accepts_fasteners: {str(bool(int(enabled))).lower()},",
+            "            },",
+        ])
     lines.extend([
         "        ],",
-        "        // Slots disabled here exist in the record layout but are not selectable.",
-        "        equipment_slot_enabled: [",
+        "        // Wear categories name their complete preferred/fallback slot sequence.",
+        "        equipment_routes: &[",
     ])
-    for index, (value, caption) in enumerate(enabled):
-        lines.append(f"            {value}, // Slot {index}: {comment_text(caption, 'unnamed slot')}.")
-    lines.extend([
-        "        ],",
-        "        // Wear-category route -> preferred slot and optional occupied-slot fallback.",
-        "        equipment_slot_routes: [",
-    ])
-    for _, index, slot, fallback in routes:
-        fallback_value = "None" if int(fallback) == 0 else f"Some({fallback})"
+    for category, category_name in enumerate(category_names):
+        cursor = category
+        visited: set[int] = set()
+        slots: list[int] = []
+        while True:
+            if cursor in visited:
+                raise ValueError(f"equipment route {category_name} contains a cycle")
+            visited.add(cursor)
+            _, _, slot, fallback = route_by_id[cursor]
+            slots.append(int(slot))
+            if int(fallback) == 0:
+                break
+            cursor = int(fallback)
+        slot_expression = ", ".join(
+            f"EquipmentSlot::{slot_names[slot]}" for slot in slots
+        )
         lines.append(
-            f"            EquipmentSlotRoute {{ slot: {slot}, fallback: {fallback_value} }}, // Route {index}."
+            "            EquipmentSlotRoute { "
+            f"category: WearCategory::{category_name}, slots: &[{slot_expression}] "
+            "},"
         )
     lines.extend(["        ],", "    }", "}", ""])
     return lines
 
 
-def generate(records: dict[str, list[list[str]]]) -> str:
+def generate(records: dict[str, list[list[str]]], symbols: CatalogSymbols) -> str:
     lines = [
         "//! Complete native game-definition catalogs.",
         "//!",
         "//! This file contains data, not executable dumps: every initializer builds",
         "//! the semantic structures in `model.rs`. The four catalogs cover items and",
         "//! their generated properties, actions/spells/effects, actors and advancement,",
-        "//! and menu/equipment metadata. Gameplay indexes these collections with the stable",
-        "//! zero-based IDs printed in each entry comment.",
+        "//! and menu/equipment metadata. Definitions use semantic keys and direct nested",
+        "//! values rather than indexes into unrelated parallel arrays.",
         "//!",
         "//! # Reading compact values",
         "//!",
         "//! * `Dice { count, faces, base }` means `count` rolls with `faces` sides plus",
         "//!   `base`; zero count/faces denotes a fixed value.",
-        "//! * Handler integers are recovered table selectors. Their comments name the",
-        "//!   exact typed `DefinitionHandler` variant used by native dispatch.",
-        "//! * Effect kinds and tags are protocol IDs shared by saved records and rules.",
-        "//!   Comments resolve every ID for which translated code has a confirmed name.",
-        "//!   `CatalogEffect::Kind(id)` is direct; `CatalogEffect::Action(id)` refers",
+        "//! * Handlers use named constants for the exact `DefinitionHandler` selector",
+        "//!   used by native dispatch.",
+        "//! * Effect kinds and tags use named protocol constants shared by saved records",
+        "//!   and rules. Names marked `UNRESOLVED` are honest recovery boundaries.",
+        "//!   `CatalogEffect::Kind(key)` is direct; `CatalogEffect::Action(key)` refers",
         "//!   to an action definition without exposing the DOS high-bit packing.",
         "//! * Flags are combinable masks. Comments decode confirmed bits and explicitly",
         "//!   mark any remainder whose narrower meaning has not yet been recovered.",
@@ -912,18 +1294,23 @@ def generate(records: dict[str, list[list[str]]]) -> str:
         "//! view, pointer arithmetic, or runtime dependency on the generator.",
         "",
         "use crate::model::{",
-        "    ActionApplicability, ActionDefinition, ActionExpiry, ActorGrant, ActorGrantMasks,",
-        "    ActorSpecies, ActorTemplate, ActorTemplateAttributes, ActorTemplateHitDice,",
-        "    BestiaryCatalog, BestiaryNameEntry, CatalogEffect, CraftAttachmentKind, Dice,",
-        "    EnchantmentDefinition,",
-        "    EquipmentSlotRoute, GameState, GenerationTemplate, ItemCatalog, ItemKind,",
-        "    ItemKindCapabilities, ItemVariant, MenuCatalog, Position, TypeCatalog,",
+        "    ActionApplicability, ActionDefinition, ActionDefinitionFlags, ActionExpiry,",
+        "    ActorGeneration, ActorGrant, ActorModes, ActorSpecies, ActorSpeciesKind,",
+        "    ActorTemperament, ActorTemplate, ActorTemplateAttributes,",
+        "    ActorTemplateGrant, ActorTemplateHitDice, ActorVariant, BestiaryCatalog,",
+        "    BestiaryNameEntry, CatalogEffect, ClassExperienceRequirement, CraftAttachmentKind, Dice,",
+        "    EnchantmentDefinition, EquipmentSlot, EquipmentSlotDefinition, EquipmentSlotRoute,",
+        "    GameState, GenerationTemplate, ItemCatalog, ItemCategoryFlags, ItemClass,",
+        "    ItemClassDefinition, ItemDescriptorFlags, ItemKind, ItemKindCapabilities, ItemVariant,",
+        "    MenuCatalog, Position, PropertyRecipe, TemperamentDescription, TemperamentProfile,",
+        "    TypeCatalog, WearCategory,",
         "};",
+        "use crate::catalog_symbols::*;",
         "",
     ]
-    lines.extend(generate_items(records))
-    lines.extend(generate_actions(records))
-    lines.extend(generate_bestiary(records))
+    lines.extend(generate_items(records, symbols))
+    lines.extend(generate_actions(records, symbols))
+    lines.extend(generate_bestiary(records, symbols))
     lines.extend(generate_menu(records))
     lines.extend([
         "/// Install the immutable game-definition catalogs before new-game setup.",
@@ -941,36 +1328,37 @@ def generate(records: dict[str, list[list[str]]]) -> str:
         "    #[test]",
         "    fn generated_catalogs_have_the_complete_recovered_shape() {",
         "        let items = item_catalog();",
-        "        assert_eq!(items.class_tables.len(), 10);",
-        "        assert_eq!(items.class_tables.iter().flat_map(|kinds| kinds.iter()).count(), 97);",
-        "        assert_eq!(items.class_tables.iter().flat_map(|kinds| kinds.iter()).map(|kind| kind.variants.len()).sum::<usize>(), 487);",
-        "        assert_eq!(items.property_templates.len(), 444);",
-        "        assert_eq!(items.enchantment_definitions.len(), 21);",
+        "        assert_eq!(items.classes.len(), 10);",
+        "        assert_eq!(items.classes.iter().flat_map(|class| class.kinds.iter()).count(), 97);",
+        "        assert_eq!(items.classes.iter().flat_map(|class| class.kinds.iter()).map(|kind| kind.variants.len()).sum::<usize>(), 487);",
         "        assert_eq!(items.name_slots.len(), 40);",
         "",
         "        let actions = type_catalog();",
         "        assert_eq!(actions.actions.len(), 177);",
-        "        assert_eq!(actions.craft_attachments.len(), 177);",
+        "        assert!(actions.actions.windows(2).all(|pair| pair[0].id < pair[1].id));",
+        "        assert_eq!(actions.required_action(ACTION_MAGIC_MAPPING).name, \" magic mapping\");",
         "",
         "        let bestiary = bestiary_catalog();",
-        "        assert_eq!(bestiary.name_entries.len(), 36);",
         "        assert_eq!(bestiary.species.len(), 23);",
         "        assert_eq!(bestiary.species.iter().map(|species| species.variants.len()).sum::<usize>(), 247);",
-        "        assert_eq!(bestiary.grant_tables.iter().map(|table| table.len()).sum::<usize>(), 118);",
+        "        assert_eq!(bestiary.experience_requirements.len(), 22);",
+        "        assert_eq!(bestiary.experience_requirement(ActorVariant::FIGHTER), Some(20));",
+        "        assert_eq!(bestiary.required_species(ActorSpeciesKind::Dragon as u8).name, \"Dragon\");",
         "",
         "        let menu = menu_catalog();",
         "        assert_eq!(menu.label_templates.len(), 52);",
-        "        assert_eq!(menu.equipment_slot_captions.len(), 16);",
-        "        assert_eq!(menu.equipment_slot_routes.len(), 14);",
+        "        assert_eq!(menu.equipment_slots.len(), 16);",
+        "        assert_eq!(menu.equipment_routes.len(), 10);",
+        "        assert_eq!(menu.equipment_route(WearCategory::Ring).unwrap().slots[0], EquipmentSlot::RightRingFinger);",
         "    }",
         "",
         "    #[test]",
         "    fn overlapping_item_capabilities_are_explicit() {",
         "        let items = item_catalog();",
-        "        let tools = &items.class_tables[1][23].capabilities;",
+        "        let tools = &items.kinds(ItemClass::GeneralItems as u8)[23].capabilities;",
         "        assert!(tools.contains(ItemKindCapabilities::LOCK_TOOL));",
         "        assert!(tools.contains(ItemKindCapabilities::DIGGING_TOOL));",
-        "        let fountain = &items.class_tables[1][20].capabilities;",
+        "        let fountain = &items.kinds(ItemClass::GeneralItems as u8)[20].capabilities;",
         "        assert!(fountain.contains(ItemKindCapabilities::FOUNTAIN));",
         "        assert!(fountain.contains(ItemKindCapabilities::SPECIAL_ACTIVATOR));",
         "    }",
@@ -985,9 +1373,15 @@ def main() -> None:
     missing = sorted(KNOWN_RECORDS - records.keys())
     if missing:
         raise SystemExit(f"catalog dumper omitted records: {', '.join(missing)}")
-    OUTPUT.write_text(generate(records), encoding="utf-8")
-    subprocess.run(["rustfmt", "--edition", "2021", str(OUTPUT)], check=True)
+    symbols = CatalogSymbols(records)
+    OUTPUT.write_text(generate(records, symbols), encoding="utf-8")
+    SYMBOL_OUTPUT.write_text(symbols.module_source(), encoding="utf-8")
+    subprocess.run(
+        ["rustfmt", "--edition", "2021", str(OUTPUT), str(SYMBOL_OUTPUT)],
+        check=True,
+    )
     print(OUTPUT.relative_to(ROOT))
+    print(SYMBOL_OUTPUT.relative_to(ROOT))
 
 
 if __name__ == "__main__":

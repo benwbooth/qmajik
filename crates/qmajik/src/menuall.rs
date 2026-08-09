@@ -12,7 +12,7 @@ use crate::cellrm::{
 use crate::itemcmd::{pick_map_target, place_current_linked_target, ItemCommandGameServices};
 use crate::model::{
     Actor, ActorModes, ActorStateFlags, Direction, EffectRecord, GameInt, GameState, GameWord, Id,
-    Item, ItemFlags, ItemKindCapabilities, Position, TerrainKind,
+    Item, ItemFlags, ItemKindCapabilities, Position, TerrainKind, WearCategory,
 };
 use crate::navall::direction_from_roll;
 use crate::platform::SoundEffect;
@@ -197,8 +197,9 @@ fn target_detail(
             if record.kind & MASTER_VARIANT_MARK == 0 {
                 String::new()
             } else {
-                let action = &game.type_catalog.actions
-                    [usize::from(record.kind & MASTER_VARIANT_INDEX_MASK)];
+                let action = game
+                    .type_catalog
+                    .required_action(record.kind & MASTER_VARIANT_INDEX_MASK);
                 if show_details {
                     format!("{} ({})", action.name, action.mana_cost)
                 } else {
@@ -1033,9 +1034,8 @@ pub fn draw_actor_inventory(
         if display_mask == 0 || item_descriptor(game, item).categories & display_mask != 0 {
             let caption = game
                 .menu_catalog
-                .equipment_slot_captions
-                .get(index)
-                .copied();
+                .equipment_slot_at(index)
+                .map(|definition| definition.caption);
             add_text_list_entry(state, game, MenuTarget::Item(item), caption);
         }
         let mut nested = game.items.get(item).next;
@@ -1087,13 +1087,16 @@ pub fn select_pin_anchor_slot(
     let equipment = game.actors.get(actor).equipment.clone()?;
     clear_screen_entries(state);
     for (index, item) in equipment.items.into_iter().enumerate() {
-        if game.menu_catalog.equipment_slot_enabled[index] {
+        if game
+            .menu_catalog
+            .equipment_slot_at(index)
+            .is_some_and(|definition| definition.accepts_fasteners)
+        {
             if let Some(item) = item {
                 let caption = game
                     .menu_catalog
-                    .equipment_slot_captions
-                    .get(index)
-                    .copied();
+                    .equipment_slot_at(index)
+                    .map(|definition| definition.caption);
                 add_text_list_entry(state, game, MenuTarget::Item(item), caption);
             }
         }
@@ -1121,19 +1124,19 @@ pub fn find_free_equipment_slot(
 ) -> Option<usize> {
     let locations = item_descriptor(game, item).categories & CATEGORY_LOCATION_MASK;
     let equipment = game.actors.get(actor).equipment.as_ref()?;
-    for index in 0..10usize {
-        if locations & (1 << index) == 0 {
+    for category in WearCategory::ALL {
+        if locations & category.mask() == 0 {
             continue;
         }
-        let mut route = index;
-        loop {
-            let definition = game.menu_catalog.equipment_slot_routes[route];
-            if equipment.items[definition.slot].is_none() {
-                return Some(definition.slot);
-            }
-            let fallback = definition.fallback?;
-            route = fallback;
-        }
+        let route = game
+            .menu_catalog
+            .equipment_route(category)
+            .expect("every wearable category has an equipment route");
+        return route
+            .slots
+            .iter()
+            .find(|slot| equipment.items[slot.index()].is_none())
+            .map(|slot| slot.index());
     }
     Some(0)
 }

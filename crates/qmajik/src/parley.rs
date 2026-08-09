@@ -203,8 +203,7 @@ fn actor_effect(game: &GameState, actor: Id<Actor>, kind: GameWord) -> Option<Id
 
 fn item_variant(game: &GameState, item: Id<Item>) -> &crate::model::ItemVariant {
     let item = game.items.get(item);
-    &game.item_catalog.class_tables[usize::from(item.item_class)][usize::from(item.kind)].variants
-        [usize::from(item.variant)]
+    &game.item_catalog.kind(item.item_class, item.kind).variants[usize::from(item.variant)]
 }
 
 /// Effective "seeing" score: effect 0x410 totalled over the stats byte
@@ -1214,7 +1213,7 @@ mod tests {
         GameState {
             map: MapGrid::new(66, 66),
             item_catalog: ItemCatalog {
-                class_tables: test_item_classes(vec![vec![ItemKind {
+                classes: test_item_classes(vec![vec![ItemKind {
                     name: "test item",
                     capabilities,
                     variants: test_catalog_slice(vec![ItemVariant {

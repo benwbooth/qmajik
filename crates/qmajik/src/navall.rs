@@ -15,9 +15,9 @@ use crate::cellrm::{
     place_on_map,
 };
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, Direction, EffectHandler, EffectKind, EffectRecord,
-    EffectTag, EventCallback, EventRecord, GameInt, GameState, GameWord, Id, Item, ItemFlags,
-    ItemKindCapabilities, Position,
+    ActionDefinitionId, Actor, ActorModes, ActorStateFlags, Direction, EffectHandler, EffectKind,
+    EffectRecord, EffectTag, EventCallback, EventRecord, GameInt, GameState, GameWord, Id, Item,
+    ItemFlags, ItemKindCapabilities, Position,
 };
 use crate::platform::SoundEffect;
 use crate::poolmem::{allocate_pool_record, free_record_chain, PoolGameServices, PoolState};
@@ -1570,7 +1570,11 @@ pub fn possibly_land(
     true
 }
 
-fn parley_spell_list(game: &GameState, teacher: Id<Actor>, student: Id<Actor>) -> Option<&[usize]> {
+fn parley_spell_list(
+    game: &GameState,
+    teacher: Id<Actor>,
+    student: Id<Actor>,
+) -> Option<&[ActionDefinitionId]> {
     const DIVINE_CLASSES: [u8; 7] = [6, 12, 14, 15, 20, 22, 23];
     const ARCANE_CLASSES: [u8; 7] = [2, 3, 7, 8, 9, 20, 21];
     let teacher_class = game.actors.get(teacher).variant.0;
@@ -1648,16 +1652,24 @@ pub fn parley_spell_endowment(
         return false;
     };
     let maximum_level = game.actors.get(teacher).level / PARLEY_TEACHER_LEVEL_DIVISOR + 1;
-    let eligible: Vec<usize> = spell_list
+    let eligible: Vec<ActionDefinitionId> = spell_list
         .iter()
         .copied()
-        .take_while(|spell| game.type_catalog.actions[*spell].spell_level < maximum_level)
+        .take_while(|spell| {
+            game.type_catalog
+                .action(*spell)
+                .is_some_and(|definition| definition.spell_level < maximum_level)
+        })
         .collect();
     if eligible.is_empty() {
         return false;
     }
     let chosen = eligible[(services.random_below(eligible.len() as i16) - 1) as usize];
-    let spell = game.type_catalog.actions[chosen].clone();
+    let spell = game
+        .type_catalog
+        .action(chosen)
+        .expect("spell lists contain valid action identities")
+        .clone();
 
     let Some(book) = find_spellbook_variant(game, game.actors.get(student).inventory, 0) else {
         services.write_message_line("you have no spellbook, too bad!");
@@ -2497,7 +2509,7 @@ mod tests {
         let mut game = GameState {
             map: MapGrid::new(2, 2),
             item_catalog: ItemCatalog {
-                class_tables: test_item_classes(vec![vec![ItemKind {
+                classes: test_item_classes(vec![vec![ItemKind {
                     variants: test_catalog_slice(vec![ItemVariant {
                         base_value: 40,
                         ..ItemVariant::default()

@@ -254,7 +254,7 @@ pub fn count_paired_entries(descriptor: &ItemVariant, _generation_level: GameInt
 /// C: `worldsys.c::count_table_entries`.
 // @c-function count_table_entries
 pub fn count_table_entries(catalog: &ItemCatalog, item_class: u8) -> usize {
-    catalog.class_tables[usize::from(item_class)].len()
+    catalog.kinds(item_class).len()
 }
 
 /// Count property groups whose first template is within the item level.
@@ -264,7 +264,7 @@ pub fn count_table_entries(catalog: &ItemCatalog, item_class: u8) -> usize {
 /// that exceeds the requested level ends the scan.
 // @c-function count_groups_within_rank
 pub fn count_groups_within_rank(
-    catalog: &ItemCatalog,
+    _catalog: &ItemCatalog,
     descriptor: &ItemVariant,
     maximum_level: GameInt,
 ) -> usize {
@@ -274,7 +274,8 @@ pub fn count_groups_within_rank(
         .take_while(|group| {
             group
                 .first()
-                .is_some_and(|id| catalog.property_templates[*id].magnitude <= maximum_level)
+                .and_then(|recipe| recipe.first())
+                .is_some_and(|template| template.magnitude <= maximum_level)
         })
         .count()
 }
@@ -286,7 +287,10 @@ pub fn count_groups_within_rank(
 /// stores property groups directly, so the semantic result is the selected
 /// group itself. `wanted_group` retains the original one-based convention.
 // @c-function position_of_group
-pub fn position_of_group(descriptor: &ItemVariant, wanted_group: usize) -> Option<&[usize]> {
+pub fn position_of_group(
+    descriptor: &ItemVariant,
+    wanted_group: usize,
+) -> Option<crate::model::PropertyGroup> {
     wanted_group
         .checked_sub(1)
         .and_then(|index| descriptor.property_groups.get(index))
@@ -370,16 +374,14 @@ fn effect_magnitude_sum(
 fn append_property_chain(
     game: &mut GameState,
     item: Id<Item>,
-    first_template: usize,
+    recipe: crate::model::PropertyRecipe,
     item_level: GameInt,
 ) {
-    let mut template_id = Some(first_template);
-    while let Some(current_id) = template_id {
-        let template = game.item_catalog.property_templates[current_id];
+    for (index, template) in recipe.iter().copied().enumerate() {
         let action = template
             .effect
             .action_definition()
-            .map(|index| &game.type_catalog.actions[usize::from(index)]);
+            .and_then(|id| game.type_catalog.action(id));
         let effect = game.effects.insert(EffectRecord {
             kind: template.effect.record_kind(),
             strength: action.map_or(0, |definition| definition.strength as GameInt),
@@ -392,11 +394,10 @@ fn append_property_chain(
             handler: template.into_handler,
             ..EffectRecord::default()
         });
-        let flags = u16::from(template.chained_template.is_some());
+        let flags = u16::from(index + 1 < recipe.len());
         let mut head = game.items.get(item).effects;
         attach_generation_record(&mut game.effects, &mut head, effect, flags);
         game.items.get_mut(item).effects = head;
-        template_id = template.chained_template;
     }
 }
 
@@ -437,8 +438,7 @@ pub fn manufacture_item(
             .random_below(count_table_entries(&game.item_catalog, request.item_class) as GameInt)
             - 1) as usize
     });
-    let kind_entry =
-        game.item_catalog.class_tables[usize::from(request.item_class)][kind_index].clone();
+    let kind_entry = game.item_catalog.kinds(request.item_class)[kind_index].clone();
     let chosen_variant = match request.variant {
         Some(index) => index,
         None => {
@@ -484,8 +484,7 @@ pub fn manufacture_item(
         base_quality.wrapping_add(services.random_below(item_level) as u8);
 
     if let Some(choice_index) = chosen_enchantment {
-        if let Some(definition_id) = descriptor.enchantments.get(choice_index).copied() {
-            let definition = game.item_catalog.enchantment_definitions[definition_id];
+        if let Some(definition) = descriptor.enchantments.get(choice_index).copied() {
             let quality_bonus = services.roll_dice_total(
                 definition.dice.base,
                 definition.dice.count,
@@ -596,8 +595,8 @@ pub fn manufacture_item(
             if let Some(group) =
                 selected_group.and_then(|index| descriptor.property_groups.get(index))
             {
-                for template in *group {
-                    append_property_chain(game, item, *template, item_level);
+                for recipe in *group {
+                    append_property_chain(game, item, recipe, item_level);
                 }
             }
         }
@@ -775,7 +774,11 @@ pub fn map_cell_glyph(
     }
 
     let terrain = usize::from(cell.terrain.0);
-    u16::from(game.item_catalog.class_tables[9][terrain].glyph)
+    u16::from(
+        game.item_catalog
+            .terrain_or_fixture(TerrainKind(terrain as GameWord))
+            .glyph,
+    )
 }
 
 /// Compose the item's display name into the shared name buffer: burning
@@ -888,7 +891,9 @@ pub fn format_item_display_name(
         let mut cursor = item_snapshot.effects;
         while let Some(effect) = game.effects.find_by_kind(cursor, EFFECT_ADJECTIVE) {
             display_name.push_str(
-                game.type_catalog.actions[usize::from(game.effects.get(effect).tag)].name,
+                game.type_catalog
+                    .required_action(game.effects.get(effect).tag)
+                    .name,
             );
             cursor = game.effects.get(effect).next;
         }
@@ -941,7 +946,9 @@ pub fn format_item_display_name(
                 display_name.push(',');
             }
             display_name.push_str(
-                game.type_catalog.actions[usize::from(game.effects.get(effect).tag)].name,
+                game.type_catalog
+                    .required_action(game.effects.get(effect).tag)
+                    .name,
             );
             suffix_cursor = game.effects.get(effect).next;
         }
@@ -1416,8 +1423,11 @@ pub fn manufacture_spell_library(
             if traditions & tradition == 0 {
                 continue;
             }
-            for spell_index in spells.iter().copied() {
-                let action = &game.type_catalog.actions[spell_index];
+            for spell_id in spells.iter().copied() {
+                let action = game
+                    .type_catalog
+                    .action(spell_id)
+                    .expect("spell lists contain valid action identities");
                 if usize::from(action.spell_level) != level {
                     continue;
                 }
@@ -1426,7 +1436,7 @@ pub fn manufacture_spell_library(
                         game,
                         page_id,
                         EffectRecord {
-                            kind: spell_index as u16 | MASTER_VARIANT_MARK,
+                            kind: spell_id | MASTER_VARIANT_MARK,
                             strength: action.strength as GameInt,
                             magnitude: requested_levels as GameInt,
                             tag: TAG_SPELL_LIBRARY,
@@ -1557,8 +1567,8 @@ mod tests {
     use super::*;
     use crate::model::{
         test_catalog_slice, test_item_classes, ActionApplicability, ActionDefinition, ActionExpiry,
-        CatalogEffect, Dice, EnchantmentDefinition, GenerationTemplate, ItemFlags, ItemKind,
-        MapGrid,
+        CatalogEffect, CraftAttachmentKind, Dice, EnchantmentDefinition, GenerationTemplate,
+        ItemFlags, ItemKind, MapGrid,
     };
     use std::collections::VecDeque;
 
@@ -1762,33 +1772,32 @@ mod tests {
 
     #[test]
     fn property_groups_use_named_templates_not_serialized_offsets() {
-        let catalog = ItemCatalog {
-            property_templates: test_catalog_slice(vec![
-                GenerationTemplate {
-                    magnitude: 2,
-                    ..GenerationTemplate::default()
-                },
-                GenerationTemplate {
-                    magnitude: 5,
-                    ..GenerationTemplate::default()
-                },
-                GenerationTemplate {
-                    magnitude: 9,
-                    ..GenerationTemplate::default()
-                },
-            ]),
-            ..ItemCatalog::default()
-        };
+        let low = test_catalog_slice(vec![GenerationTemplate {
+            magnitude: 2,
+            ..GenerationTemplate::default()
+        }]);
+        let medium = test_catalog_slice(vec![GenerationTemplate {
+            magnitude: 5,
+            ..GenerationTemplate::default()
+        }]);
+        let high = test_catalog_slice(vec![GenerationTemplate {
+            magnitude: 9,
+            ..GenerationTemplate::default()
+        }]);
+        let middle_group = test_catalog_slice(vec![medium, low]);
         let descriptor = ItemVariant {
             property_groups: test_catalog_slice(vec![
-                test_catalog_slice(vec![0]),
-                test_catalog_slice(vec![1, 0]),
-                test_catalog_slice(vec![2]),
+                test_catalog_slice(vec![low]),
+                middle_group,
+                test_catalog_slice(vec![high]),
             ]),
             ..ItemVariant::default()
         };
-        assert_eq!(count_groups_within_rank(&catalog, &descriptor, 6), 2);
-        assert_eq!(position_of_group(&descriptor, 2), Some(&[1, 0][..]));
+        assert_eq!(
+            count_groups_within_rank(&ItemCatalog::default(), &descriptor, 6),
+            2
+        );
+        assert_eq!(position_of_group(&descriptor, 2), Some(middle_group));
         assert_eq!(position_of_group(&descriptor, 0), None);
     }
 
@@ -1809,7 +1818,7 @@ mod tests {
     #[test]
     fn thirteen_matching_followers_emit_the_original_win_messages() {
         let catalog = ItemCatalog {
-            class_tables: test_item_classes(vec![vec![
+            classes: test_item_classes(vec![vec![
                 ItemKind {
                     capabilities: ItemKindCapabilities::GEM_CHAIN_ANCHOR,
                     ..ItemKind::default()
@@ -1861,7 +1870,7 @@ mod tests {
     #[test]
     fn wrong_follower_rejects_the_chain_without_messages() {
         let catalog = ItemCatalog {
-            class_tables: test_item_classes(vec![vec![
+            classes: test_item_classes(vec![vec![
                 ItemKind {
                     capabilities: ItemKindCapabilities::GEM_CHAIN_ANCHOR,
                     ..Default::default()
@@ -1920,7 +1929,21 @@ mod tests {
     #[test]
     fn item_factory_builds_quality_and_semantic_effect_chains() {
         let mut game = GameState::default();
-        game.item_catalog.class_tables = test_item_classes(vec![vec![ItemKind {
+        let enchantments = test_catalog_slice(vec![EnchantmentDefinition {
+            magnitude: 54,
+            dice: Dice {
+                base: 1,
+                count: 1,
+                faces: 4,
+            },
+        }]);
+        let suffix_recipe = test_catalog_slice(vec![GenerationTemplate {
+            effect: CatalogEffect::Kind(EFFECT_SUFFIX),
+            magnitude: 6,
+            into_tag: 0,
+            ..GenerationTemplate::default()
+        }]);
+        game.item_catalog.classes = test_item_classes(vec![vec![ItemKind {
             variants: test_catalog_slice(vec![ItemVariant {
                 name: "blade",
                 primary_dice: Dice {
@@ -1930,29 +1953,16 @@ mod tests {
                 },
                 rank: 1,
                 grade: 20,
-                enchantments: test_catalog_slice(vec![0]),
-                property_groups: test_catalog_slice(vec![test_catalog_slice(vec![0])]),
-                flags: DESCRIPTOR_HAS_ARMOUR_DICE | DESCRIPTOR_HAS_QUANTITY_DICE | 2,
+                enchantments,
+                property_groups: test_catalog_slice(vec![test_catalog_slice(vec![suffix_recipe])]),
+                flags: crate::model::ItemDescriptorFlags(
+                    DESCRIPTOR_HAS_ARMOUR_DICE | DESCRIPTOR_HAS_QUANTITY_DICE | 2,
+                ),
                 ..ItemVariant::default()
             }]),
             random_variant_limit: 1,
             ..ItemKind::default()
         }]]);
-        game.item_catalog.enchantment_definitions =
-            test_catalog_slice(vec![EnchantmentDefinition {
-                magnitude: 54,
-                dice: Dice {
-                    base: 1,
-                    count: 1,
-                    faces: 4,
-                },
-            }]);
-        game.item_catalog.property_templates = test_catalog_slice(vec![GenerationTemplate {
-            effect: CatalogEffect::Kind(EFFECT_SUFFIX),
-            magnitude: 6,
-            into_tag: 0,
-            ..GenerationTemplate::default()
-        }]);
         let mut services = TestServices::with_random([3, 2, 4, 1, 2, 20]);
         let item = manufacture_item(
             &mut game,
@@ -1995,26 +2005,24 @@ mod tests {
     #[test]
     fn door_placement_carves_walled_terrain_and_selects_common_properties() {
         let mut game = game_with_hero();
-        game.item_catalog.property_templates = test_catalog_slice(vec![
-            GenerationTemplate {
-                effect: CatalogEffect::Kind(70),
-                magnitude: 1,
-                ..GenerationTemplate::default()
-            },
-            GenerationTemplate {
-                effect: CatalogEffect::Kind(71),
-                magnitude: 1,
-                ..GenerationTemplate::default()
-            },
-        ]);
+        let first_door_recipe = test_catalog_slice(vec![GenerationTemplate {
+            effect: CatalogEffect::Kind(70),
+            magnitude: 1,
+            ..GenerationTemplate::default()
+        }]);
+        let second_door_recipe = test_catalog_slice(vec![GenerationTemplate {
+            effect: CatalogEffect::Kind(71),
+            magnitude: 1,
+            ..GenerationTemplate::default()
+        }]);
         let mut fixtures = vec![plain_kind("unused"); 5];
         fixtures[4] = ItemKind {
             variants: test_catalog_slice(vec![ItemVariant {
                 name: "door",
                 rank: 1,
                 property_groups: test_catalog_slice(vec![
-                    test_catalog_slice(vec![0]),
-                    test_catalog_slice(vec![1]),
+                    test_catalog_slice(vec![first_door_recipe]),
+                    test_catalog_slice(vec![second_door_recipe]),
                 ]),
                 ..ItemVariant::default()
             }]),
@@ -2023,7 +2031,7 @@ mod tests {
         };
         let mut classes = vec![Vec::new(); 10];
         classes[9] = fixtures;
-        game.item_catalog.class_tables = test_item_classes(classes);
+        game.item_catalog.classes = test_item_classes(classes);
         let position = Position::new(2, 2);
         game.map.cell_mut(position).terrain = TerrainKind::WALLED;
         let mut services = TestServices::with_random([1, 1, 1]);
@@ -2059,7 +2067,7 @@ mod tests {
     #[test]
     fn item_name_formats_quantity_material_plural_and_shop_state() {
         let mut game = game_with_hero();
-        game.item_catalog.class_tables = test_item_classes(vec![vec![plain_kind("sword")]]);
+        game.item_catalog.classes = test_item_classes(vec![vec![plain_kind("sword")]]);
         let item = game.items.insert(Item {
             item_class: 0,
             kind: 0,
@@ -2080,7 +2088,7 @@ mod tests {
         let mut game = game_with_hero();
         let mut throne = plain_kind("throne");
         throne.capabilities = ItemKindCapabilities::THRONE;
-        game.item_catalog.class_tables = test_item_classes(vec![vec![throne]]);
+        game.item_catalog.classes = test_item_classes(vec![vec![throne]]);
         let item = game.items.insert(Item {
             row: 1,
             column: 1,
@@ -2137,8 +2145,9 @@ mod tests {
             variants: test_catalog_slice(variants),
             ..ItemKind::default()
         };
-        game.item_catalog.class_tables = test_item_classes(classes);
+        game.item_catalog.classes = test_item_classes(classes);
         game.type_catalog.actions = test_catalog_slice(vec![ActionDefinition {
+            id: 0,
             name: "spark",
             condition_text: "",
             action_cost: 0,
@@ -2151,13 +2160,14 @@ mod tests {
             on_lying_handler: 0,
             always_handler: 0,
             amount_divisor: 0,
-            effect_kind: 0,
-            flags: 0,
+            effect_kind: CatalogEffect::Kind(0),
+            flags: crate::model::ActionDefinitionFlags::NONE,
             applicability: ActionApplicability::None,
             expiry: ActionExpiry::None,
             created_record_handler: 0,
+            craft_attachment: CraftAttachmentKind::Unsupported,
         }]);
-        game.type_catalog.divine_spells = test_catalog_slice(vec![0]);
+        game.type_catalog.divine_spells = test_catalog_slice(vec![0_u16]);
         let mut random_values = vec![1; 9];
         random_values.push(51);
         let mut services = TestServices::with_random(random_values);
@@ -2187,7 +2197,7 @@ mod tests {
     #[test]
     fn oversized_hoards_collapse_to_one_placed_item() {
         let mut game = game_with_hero();
-        game.item_catalog.class_tables = test_item_classes(vec![vec![plain_kind("coin")]]);
+        game.item_catalog.classes = test_item_classes(vec![vec![plain_kind("coin")]]);
         let mut services = TestServices::with_random([1, 1, 1, 1]);
         drop_hoard(&mut game, &mut services, 3, 9, Position::new(2, 2));
         assert_eq!(services.placed.len(), 1);
@@ -2198,8 +2208,7 @@ mod tests {
     fn stock_generation_places_the_recovered_base_ten_items() {
         let mut game = game_with_hero();
         game.dungeon_level = 10;
-        game.item_catalog.class_tables =
-            test_item_classes(vec![Vec::new(), vec![plain_kind("stock")]]);
+        game.item_catalog.classes = test_item_classes(vec![Vec::new(), vec![plain_kind("stock")]]);
         let mut services = TestServices::with_random(vec![1; 80]);
         populate_generated_items(&mut game, &mut services, 0);
         assert_eq!(services.placed.len(), 10);

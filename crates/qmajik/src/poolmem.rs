@@ -1269,14 +1269,14 @@ mod tests {
             map: MapGrid::new(3, 3),
             ..GameState::default()
         };
-        game.item_catalog.class_tables = test_item_classes(vec![vec![ItemKind {
+        game.item_catalog.classes = test_item_classes(vec![vec![ItemKind {
             variants: test_catalog_slice(vec![ItemVariant {
                 secondary_dice: Dice {
                     base: 0,
                     count: 1,
                     faces: 6,
                 },
-                flags: DESCRIPTOR_HAS_DAMAGE_DICE,
+                flags: crate::model::ItemDescriptorFlags(DESCRIPTOR_HAS_DAMAGE_DICE),
                 ..ItemVariant::default()
             }]),
             ..ItemKind::default()
@@ -1337,7 +1337,7 @@ mod tests {
     #[test]
     fn right_hand_item_effects_apply_even_without_weapon_damage_dice() {
         let mut game = GameState::default();
-        game.item_catalog.class_tables = test_item_classes(vec![vec![ItemKind {
+        game.item_catalog.classes = test_item_classes(vec![vec![ItemKind {
             variants: test_catalog_slice(vec![ItemVariant::default()]),
             ..ItemKind::default()
         }]]);
@@ -1375,14 +1375,14 @@ mod tests {
     #[test]
     fn poisoned_weapon_corrosion_clears_both_shared_hand_slots() {
         let mut game = GameState::default();
-        game.item_catalog.class_tables = test_item_classes(vec![vec![ItemKind {
+        game.item_catalog.classes = test_item_classes(vec![vec![ItemKind {
             variants: test_catalog_slice(vec![ItemVariant {
                 secondary_dice: Dice {
                     base: 0,
                     count: 1,
                     faces: 4,
                 },
-                flags: DESCRIPTOR_HAS_DAMAGE_DICE,
+                flags: crate::model::ItemDescriptorFlags(DESCRIPTOR_HAS_DAMAGE_DICE),
                 ..ItemVariant::default()
             }]),
             ..ItemKind::default()

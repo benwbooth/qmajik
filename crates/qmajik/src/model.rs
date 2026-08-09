@@ -25,8 +25,18 @@ pub(crate) fn test_catalog_text(value: String) -> &'static str {
 
 /// Convert owned item-class fixtures into the catalog's borrowed class shape.
 #[cfg(test)]
-pub(crate) fn test_item_classes(classes: Vec<Vec<ItemKind>>) -> Vec<&'static [ItemKind]> {
-    classes.into_iter().map(test_catalog_slice).collect()
+pub(crate) fn test_item_classes(classes: Vec<Vec<ItemKind>>) -> &'static [ItemClassDefinition] {
+    test_catalog_slice(
+        classes
+            .into_iter()
+            .enumerate()
+            .map(|(index, kinds)| ItemClassDefinition {
+                class: ItemClass::from_index(index as u8)
+                    .expect("test item class index must be valid"),
+                kinds: test_catalog_slice(kinds),
+            })
+            .collect(),
+    )
 }
 
 /// Signed 16-bit integer used wherever recovered Turbo C arithmetic must wrap
@@ -39,7 +49,7 @@ pub type GameWord = u16;
 pub type Experience = u32;
 /// Identifier selecting the meaning of an [`EffectRecord`].
 pub type EffectKind = u16;
-/// Zero-based index of one entry in [`TypeCatalog::actions`].
+/// Stable key of one entry in [`TypeCatalog::actions`].
 pub type ActionDefinitionId = u16;
 /// Secondary effect-family identifier used for lookup and stacking rules.
 pub type EffectTag = u16;
@@ -515,6 +525,8 @@ impl ActorStateFlags {
 pub struct ActorModes(pub u8);
 
 impl ActorModes {
+    /// No actor capability or restriction modes are active.
+    pub const NONE: Self = Self(0);
     /// AI never performs its ordinary noticing transition.
     pub const NEVER_NOTICES: u8 = 1;
     /// Parley cannot turn this actor into a follower.
@@ -610,6 +622,51 @@ pub enum CharacterClass {
 }
 
 impl ActorVariant {
+    /// Non-player/reserved class-table slot zero.
+    pub const RESERVED_ZERO: Self = Self(0);
+    /// Fighter player class.
+    pub const FIGHTER: Self = Self(CharacterClass::Fighter as u8);
+    /// Mage player class.
+    pub const MAGE: Self = Self(CharacterClass::Mage as u8);
+    /// Ranger player class.
+    pub const RANGER: Self = Self(CharacterClass::Ranger as u8);
+    /// Knight player class.
+    pub const KNIGHT: Self = Self(CharacterClass::Knight as u8);
+    /// Assassin player class.
+    pub const ASSASSIN: Self = Self(CharacterClass::Assassin as u8);
+    /// Monk player class.
+    pub const MONK: Self = Self(CharacterClass::Monk as u8);
+    /// Illusionist player class.
+    pub const ILLUSIONIST: Self = Self(CharacterClass::Illusionist as u8);
+    /// Necromancer player class.
+    pub const NECROMANCER: Self = Self(CharacterClass::Necromancer as u8);
+    /// Alchemist player class.
+    pub const ALCHEMIST: Self = Self(CharacterClass::Alchemist as u8);
+    /// Rogue player class.
+    pub const ROGUE: Self = Self(CharacterClass::Rogue as u8);
+    /// Thief player class.
+    pub const THIEF: Self = Self(CharacterClass::Thief as u8);
+    /// Priest player class.
+    pub const PRIEST: Self = Self(CharacterClass::Priest as u8);
+    /// Ninja player class.
+    pub const NINJA: Self = Self(CharacterClass::Ninja as u8);
+    /// Druid player class.
+    pub const DRUID: Self = Self(CharacterClass::Druid as u8);
+    /// Paladin player class.
+    pub const PALADIN: Self = Self(CharacterClass::Paladin as u8);
+    /// Reserved/non-player class-table slot sixteen.
+    pub const RESERVED_SIXTEEN: Self = Self(16);
+    /// Reserved/non-player class-table slot seventeen.
+    pub const RESERVED_SEVENTEEN: Self = Self(17);
+    /// Master-fighter player class.
+    pub const MASTER_FIGHTER: Self = Self(CharacterClass::MasterFighter as u8);
+    /// Master-thief player class.
+    pub const MASTER_THIEF: Self = Self(CharacterClass::MasterThief as u8);
+    /// Bishop player class.
+    pub const BISHOP: Self = Self(CharacterClass::Bishop as u8);
+    /// Samurai player class.
+    pub const SAMURAI: Self = Self(CharacterClass::Samurai as u8);
+
     /// Variants whose level-up mana gain is governed by wisdom.
     pub const PRIESTLY: [u8; 7] = [
         CharacterClass::Monk as u8,
@@ -670,6 +727,55 @@ pub struct ActorStats {
 pub struct EquipmentSlots {
     /// Item identity occupying each recovered slot, or `None` when empty.
     pub items: [Option<Id<Item>>; 16],
+}
+
+/// Semantic identity of one slot in an actor's recovered equipment layout.
+///
+/// The discriminants preserve the array layout used by live actor state, while
+/// catalog data and menu routing use names instead of bare array indexes.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u8)]
+pub enum EquipmentSlot {
+    /// Primary weapon or held item.
+    #[default]
+    RightHand = 0,
+    /// Secondary weapon or held item.
+    LeftHand = 1,
+    /// Dedicated shield position.
+    ShieldArm = 2,
+    /// Belt-mounted equipment.
+    Belt = 3,
+    /// Helmet or other head covering.
+    Head = 4,
+    /// Necklace or neck-worn equipment.
+    Neck = 5,
+    /// Gloves or other hand covering.
+    Hands = 6,
+    /// Boots or other foot covering.
+    Feet = 7,
+    /// Right wrist.
+    RightWrist = 8,
+    /// Left wrist.
+    LeftWrist = 9,
+    /// Right ring finger.
+    RightRingFinger = 10,
+    /// Right index finger.
+    RightIndexFinger = 11,
+    /// Left ring finger.
+    LeftRingFinger = 12,
+    /// Left index finger.
+    LeftIndexFinger = 13,
+    /// Body armour.
+    Armour = 14,
+    /// Cloak worn over body armour.
+    Cloak = 15,
+}
+
+impl EquipmentSlot {
+    /// Convert the semantic slot to the live equipment-array index.
+    pub const fn index(self) -> usize {
+        self as usize
+    }
 }
 
 impl EquipmentSlots {
@@ -962,21 +1068,78 @@ pub struct GameState {
 pub struct MenuCatalog {
     /// Formatting templates used by item and menu labels.
     pub label_templates: &'static [&'static str],
-    /// Player-facing names of the sixteen equipment slots.
-    pub equipment_slot_captions: &'static [&'static str],
-    /// Whether each recovered equipment slot is selectable.
-    pub equipment_slot_enabled: [bool; 16],
-    /// Mapping from wearable categories to primary/fallback slots.
-    pub equipment_slot_routes: [EquipmentSlotRoute; 14],
+    /// Player-facing definitions keyed by semantic equipment slot.
+    pub equipment_slots: &'static [EquipmentSlotDefinition],
+    /// Ordered slot candidates keyed by wearable item category.
+    pub equipment_routes: &'static [EquipmentSlotRoute],
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-/// Primary and fallback destination for one wearable item category.
+/// Ordered destination slots for one wearable item category.
 pub struct EquipmentSlotRoute {
-    /// Preferred equipment-slot index.
-    pub slot: usize,
-    /// Alternate slot when the preferred slot is occupied.
-    pub fallback: Option<usize>,
+    /// Wear category represented by one low item-category bit.
+    pub category: WearCategory,
+    /// Preferred slot followed by every fallback candidate.
+    pub slots: &'static [EquipmentSlot],
+}
+
+/// Semantic identity of a wearable item category.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u8)]
+pub enum WearCategory {
+    /// Rings, with four finger slots tried in order.
+    #[default]
+    Ring = 0,
+    /// Body armour.
+    Armour = 1,
+    /// Cloaks.
+    Cloak = 2,
+    /// Helmets and other headwear.
+    Head = 3,
+    /// Necklaces and other neckwear.
+    Neck = 4,
+    /// Gloves and other hand coverings.
+    Hands = 5,
+    /// Boots and other footwear.
+    Feet = 6,
+    /// Wristwear, with the other wrist as fallback.
+    Wrist = 7,
+    /// Shields.
+    Shield = 8,
+    /// Belts.
+    Belt = 9,
+}
+
+impl WearCategory {
+    /// Every category in the bit order stored by item descriptors.
+    pub const ALL: [Self; 10] = [
+        Self::Ring,
+        Self::Armour,
+        Self::Cloak,
+        Self::Head,
+        Self::Neck,
+        Self::Hands,
+        Self::Feet,
+        Self::Wrist,
+        Self::Shield,
+        Self::Belt,
+    ];
+
+    /// Bit tested in an item descriptor's wear-category mask.
+    pub const fn mask(self) -> GameWord {
+        1 << self as u8
+    }
+}
+
+/// Caption and menu eligibility for one semantic equipment slot.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EquipmentSlotDefinition {
+    /// Slot described by this entry.
+    pub slot: EquipmentSlot,
+    /// Player-facing suffix used when listing an equipped item.
+    pub caption: &'static str,
+    /// Whether the slot may be selected as a pin/fastener anchor.
+    pub accepts_fasteners: bool,
 }
 
 /// Map cells currently framed by the gameplay viewport. The DOS renderer
@@ -1052,15 +1215,191 @@ pub struct ActorTemplateAttributes {
     pub armour_base: u8,
     /// Base stealth/perception difficulty.
     pub stealth_base: u8,
-    /// Initial [`ActorModes`] bits.
-    pub modes: u8,
+    /// Initial actor modes before the item-AI marker is removed.
+    pub modes: ActorModes,
 }
 
+/// Stable monster-AI temperament stored in [`ActorDisposition`].
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-/// Bit selections into the recovered actor grant tables.
-pub struct ActorGrantMasks {
-    /// Six masks whose set bits select innate effects and traits.
-    pub tables: [GameWord; 6],
+#[repr(u8)]
+pub enum ActorTemperament {
+    /// Avoids engagement unless the hero is sufficiently vulnerable.
+    #[default]
+    Timid = 0,
+    /// Recovered temperament with no narrower behavior name yet.
+    ReservedOne = 1,
+    /// May reconsider pursuit on each AI decision.
+    Reconsiders = 2,
+    /// Recovered temperament with no narrower behavior name yet.
+    ReservedThree = 3,
+    /// One of the four dispositions that always accepts a visible quarry.
+    AlwaysHuntsThree = 4,
+    /// One of the four dispositions that always accepts a visible quarry.
+    AlwaysHuntsFour = 5,
+    /// Engages only when the hero is not too threatening.
+    Wary = 6,
+    /// One of the four dispositions that always accepts a visible quarry.
+    AlwaysHuntsOne = 7,
+    /// One of the four dispositions that always accepts a visible quarry.
+    AlwaysHuntsTwo = 8,
+}
+
+impl ActorTemperament {
+    /// Convert the stored zero-based temperament value into a semantic key.
+    pub const fn from_ordinal(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(Self::Timid),
+            1 => Some(Self::ReservedOne),
+            2 => Some(Self::Reconsiders),
+            3 => Some(Self::ReservedThree),
+            4 => Some(Self::AlwaysHuntsThree),
+            5 => Some(Self::AlwaysHuntsFour),
+            6 => Some(Self::Wary),
+            7 => Some(Self::AlwaysHuntsOne),
+            8 => Some(Self::AlwaysHuntsTwo),
+            _ => None,
+        }
+    }
+}
+
+/// Stable species key stored in an actor record's `kind_index` byte.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u8)]
+pub enum ActorSpeciesKind {
+    /// Human heroes and townspeople.
+    #[default]
+    Human = 0,
+    /// Mold and fungus creatures.
+    Mold = 1,
+    /// Ordinary and giant animals.
+    Animal = 2,
+    /// Undead creatures not covered by a narrower family.
+    Undead = 3,
+    /// Liches.
+    Lich = 4,
+    /// Vampires.
+    Vampire = 5,
+    /// Wraiths.
+    Wraith = 6,
+    /// Demons.
+    Demon = 7,
+    /// Devils.
+    Devil = 8,
+    /// Ghosts.
+    Ghost = 9,
+    /// Insects.
+    Insect = 10,
+    /// Dragons.
+    Dragon = 11,
+    /// Giants.
+    Giant = 12,
+    /// Orcs.
+    Orc = 13,
+    /// Goblins.
+    Goblin = 14,
+    /// Frogs.
+    Frog = 15,
+    /// Fairies.
+    Fairy = 16,
+    /// Carnivorous plants.
+    CarnivorousPlant = 17,
+    /// Trolls.
+    Troll = 18,
+    /// Jellies.
+    Jelly = 19,
+    /// Elementals.
+    Elemental = 20,
+    /// Angels.
+    Angel = 21,
+    /// Fish and aquatic creatures.
+    Fish = 22,
+}
+
+impl ActorSpeciesKind {
+    /// Convert a stored species byte into its semantic key.
+    pub const fn from_index(index: u8) -> Option<Self> {
+        match index {
+            0 => Some(Self::Human),
+            1 => Some(Self::Mold),
+            2 => Some(Self::Animal),
+            3 => Some(Self::Undead),
+            4 => Some(Self::Lich),
+            5 => Some(Self::Vampire),
+            6 => Some(Self::Wraith),
+            7 => Some(Self::Demon),
+            8 => Some(Self::Devil),
+            9 => Some(Self::Ghost),
+            10 => Some(Self::Insect),
+            11 => Some(Self::Dragon),
+            12 => Some(Self::Giant),
+            13 => Some(Self::Orc),
+            14 => Some(Self::Goblin),
+            15 => Some(Self::Frog),
+            16 => Some(Self::Fairy),
+            17 => Some(Self::CarnivorousPlant),
+            18 => Some(Self::Troll),
+            19 => Some(Self::Jelly),
+            20 => Some(Self::Elemental),
+            21 => Some(Self::Angel),
+            22 => Some(Self::Fish),
+            _ => None,
+        }
+    }
+}
+
+/// Player-facing relationship/alignment text keyed by temperament.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct TemperamentDescription {
+    /// Temperament whose ordinal formerly selected this text by array index.
+    pub temperament: ActorTemperament,
+    /// Player-facing alignment phrase.
+    pub text: &'static str,
+}
+
+/// How creature construction chooses the initial temperament.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TemperamentProfile {
+    /// Use one fixed temperament.
+    #[default]
+    Timid,
+    /// Use the supplied fixed temperament.
+    Fixed(ActorTemperament),
+    /// Roll uniformly across the nine ordinary temperaments.
+    Random,
+    /// Use the recovered weighted timid-or-wary selection.
+    MostlyTimid,
+}
+
+/// Semantic creature-generation behavior formerly packed into two masks.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ActorGeneration {
+    /// Scale level, defenses, attributes, and pace with dungeon depth.
+    pub level_scaled: bool,
+    /// Allocate equipment slots and generate an initial outfit.
+    pub equipped: bool,
+    /// Apply the special weapon/effect outfit branch.
+    pub special_equipment: bool,
+    /// Generate a divine spell library in the initial inventory.
+    pub divine_library: bool,
+    /// Generate an arcane spell library in the initial inventory.
+    pub arcane_library: bool,
+    /// Additional linked creatures created beside the first one.
+    pub extra_pack_members: u8,
+    /// Rule used to choose initial monster temperament.
+    pub temperament: TemperamentProfile,
+}
+
+/// One innate capability applied while constructing an actor template.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ActorTemplateGrant {
+    /// Attach a concrete effect record at the actor's generated level.
+    Effect(ActorGrant),
+    /// Let the actor perceive hidden creatures and objects.
+    SeesHidden,
+    /// Begin the actor hidden from ordinary sight.
+    Hidden,
+    /// Let sight checks pass through opaque terrain.
+    SeesThroughWalls,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -1068,24 +1407,24 @@ pub struct ActorGrantMasks {
 pub struct ActorTemplate {
     /// Player-facing or catalog name.
     pub name: &'static str,
-    /// Indices into [`BestiaryCatalog::name_entries`]. The serialized zero
-    /// terminator is deliberately absent from this native representation.
-    pub form_name_indices: &'static [usize],
+    /// Ranked form names eligible for this template. The entries are stored
+    /// directly rather than as indexes into a parallel global array.
+    pub form_names: &'static [BestiaryNameEntry],
     /// Hit-point roll and kill reward.
     pub hit_dice: ActorTemplateHitDice,
     /// Base combat, attribute, glyph, and behavior values.
     pub attributes: ActorTemplateAttributes,
-    /// Innate effects selected from shared grant tables.
-    pub grant_masks: ActorGrantMasks,
-    /// Generation traits such as level scaling, equipment, and spellbooks.
-    pub traits: GameWord,
-    /// Additional recovered class/species behavior flags.
-    pub flags: GameWord,
+    /// Level scaling, equipment, spell-library, pack, and temperament rules.
+    pub generation: ActorGeneration,
+    /// Explicit innate effects and visibility capabilities.
+    pub grants: &'static [ActorTemplateGrant],
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 /// Named species containing all of its legal actor forms.
 pub struct ActorSpecies {
+    /// Stable key stored in live actor records.
+    pub kind: ActorSpeciesKind,
     /// Player-facing or catalog name.
     pub name: &'static str,
     /// Concrete templates selectable within the species.
@@ -1093,7 +1432,7 @@ pub struct ActorSpecies {
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-/// One innate effect definition selected by an actor grant mask.
+/// One innate effect definition embedded directly in an actor template.
 pub struct ActorGrant {
     /// Direct effect kind or action definition used to create the live record.
     pub effect: CatalogEffect,
@@ -1103,19 +1442,28 @@ pub struct ActorGrant {
     pub tag: EffectTag,
 }
 
+/// Base experience threshold keyed by actor/class variant.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ClassExperienceRequirement {
+    /// Actor/class variant to which this threshold applies.
+    pub variant: ActorVariant,
+    /// Base EPS total before per-level doubling and capped increments.
+    pub base: Experience,
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 /// Names, species templates, grants, XP thresholds, and death text.
 pub struct BestiaryCatalog {
-    /// Ranked form-name prefixes used in generated descriptions.
-    pub name_entries: &'static [BestiaryNameEntry],
+    /// Catalog-wide form name used by the one global disguise/name effect.
+    pub global_form_name: &'static str,
     /// All actor species and their variants.
-    pub species: Vec<ActorSpecies>,
-    /// Seven sixteen-entry grant tables followed by the six-entry flag table.
-    pub grant_tables: &'static [&'static [ActorGrant]],
-    /// Text choices used by related actor properties such as alignment.
-    pub related_choices: &'static [&'static str],
-    /// Base advancement thresholds indexed by human class variant.
-    pub experience_requirements: &'static [Experience],
+    pub species: &'static [ActorSpecies],
+    /// Extra effect applied by the special-equipment generation branch.
+    pub special_equipment_grant: ActorGrant,
+    /// Alignment/relationship text keyed by actor temperament.
+    pub temperament_descriptions: &'static [TemperamentDescription],
+    /// Base advancement thresholds keyed by actor/class variant.
+    pub experience_requirements: &'static [ClassExperienceRequirement],
     /// Random prose appended when an actor dies.
     pub death_phrases: &'static [&'static str],
     /// Effect identities that actor creation copies or links together.
@@ -1213,12 +1561,177 @@ pub struct ItemKind {
     pub capabilities: ItemKindCapabilities,
 }
 
-/// Index of one base enchantment definition in [`ItemCatalog`].
-pub type EnchantmentDefinitionId = usize;
-/// Index of one chained generated-property template.
-pub type PropertyTemplateId = usize;
-/// Ordered alternatives eligible for one generated property choice.
-pub type PropertyGroup = &'static [PropertyTemplateId];
+/// Top-level item table selected by the `item_class` byte in live records.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u8)]
+pub enum ItemClass {
+    /// Corpses and remains.
+    #[default]
+    Corpses = 0,
+    /// General portable objects, food, tools, and containers.
+    GeneralItems = 1,
+    /// Primary weapon definitions.
+    Weapons = 2,
+    /// Primary armour definitions.
+    Armour = 3,
+    /// Restricted magical objects and consumables.
+    RestrictedMagic = 4,
+    /// Secondary weapon definitions.
+    SecondaryWeapons = 5,
+    /// Secondary armour definitions.
+    SecondaryArmour = 6,
+    /// Treasure and valuables.
+    Treasure = 7,
+    /// Traps and hazards represented as item records.
+    Traps = 8,
+    /// Terrain, doors, and other map fixtures.
+    TerrainAndFixtures = 9,
+}
+
+impl ItemClass {
+    /// Convert a stored item-class byte into its semantic key.
+    pub const fn from_index(index: u8) -> Option<Self> {
+        match index {
+            0 => Some(Self::Corpses),
+            1 => Some(Self::GeneralItems),
+            2 => Some(Self::Weapons),
+            3 => Some(Self::Armour),
+            4 => Some(Self::RestrictedMagic),
+            5 => Some(Self::SecondaryWeapons),
+            6 => Some(Self::SecondaryArmour),
+            7 => Some(Self::Treasure),
+            8 => Some(Self::Traps),
+            9 => Some(Self::TerrainAndFixtures),
+            _ => None,
+        }
+    }
+}
+
+/// Item kinds associated with one explicit top-level class key.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ItemClassDefinition {
+    /// Semantic class selected by live item records.
+    pub class: ItemClass,
+    /// Kinds belonging to this class, in their recovered per-class order.
+    pub kinds: &'static [ItemKind],
+}
+
+/// Semantic use and equipment categories carried by an item definition.
+///
+/// The DOS table packed the ten wear locations and six broader use classes
+/// into one word. Keeping that exact word behind named constants preserves the
+/// rules while making generated catalog rows self-explanatory.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ItemCategoryFlags(pub GameWord);
+
+impl ItemCategoryFlags {
+    /// No equipment location or broader use category.
+    pub const NONE: Self = Self(0);
+    /// May be worn in one of the four ring slots.
+    pub const RING: Self = Self(1 << WearCategory::Ring as u8);
+    /// May be worn in the body-armour slot.
+    pub const ARMOUR: Self = Self(1 << WearCategory::Armour as u8);
+    /// May be worn in the cloak slot.
+    pub const CLOAK: Self = Self(1 << WearCategory::Cloak as u8);
+    /// May be worn on the head.
+    pub const HEAD: Self = Self(1 << WearCategory::Head as u8);
+    /// May be worn on the neck.
+    pub const NECK: Self = Self(1 << WearCategory::Neck as u8);
+    /// May be worn on the hands.
+    pub const HANDS: Self = Self(1 << WearCategory::Hands as u8);
+    /// May be worn on the feet.
+    pub const FEET: Self = Self(1 << WearCategory::Feet as u8);
+    /// May be worn on either wrist.
+    pub const WRIST: Self = Self(1 << WearCategory::Wrist as u8);
+    /// May be worn in the dedicated shield-arm slot.
+    pub const SHIELD: Self = Self(1 << WearCategory::Shield as u8);
+    /// May be worn on the belt.
+    pub const BELT: Self = Self(1 << WearCategory::Belt as u8);
+    /// Weapon-category marker present on every generated weapon definition.
+    pub const WEAPON: Self = Self(1 << 10);
+    /// Occupies both hands when wielded.
+    pub const TWO_HANDED: Self = Self(1 << 11);
+    /// May be selected by the read command.
+    pub const READABLE: Self = Self(1 << 12);
+    /// May be selected by the quaff command.
+    pub const QUAFFABLE: Self = Self(1 << 13);
+    /// May be worn, or eaten for item classes whose command reuses this bit.
+    pub const WEARABLE_OR_EDIBLE: Self = Self(1 << 14);
+    /// May be selected as a wand-like held item.
+    pub const WAND: Self = Self(1 << 15);
+
+    /// Return the exact packed word consumed by recovered gameplay rules.
+    pub const fn bits(self) -> GameWord {
+        self.0
+    }
+
+    /// Return the union of two semantic category sets.
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+
+impl std::ops::BitAnd<GameWord> for ItemCategoryFlags {
+    type Output = GameWord;
+
+    fn bitand(self, rhs: GameWord) -> Self::Output {
+        self.0 & rhs
+    }
+}
+
+/// Semantic generation behaviors packed beside an item variant.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ItemDescriptorFlags(pub GameWord);
+
+impl ItemDescriptorFlags {
+    /// No generation behavior and no quantity-die count.
+    pub const NONE: Self = Self(0);
+    /// Primary dice describe weapon damage.
+    pub const HAS_DAMAGE_DICE: Self = Self(1 << 8);
+    /// Primary dice describe armour or quality.
+    pub const HAS_ARMOUR_DICE: Self = Self(1 << 9);
+    /// Item may be blessed; the same recovered bit can defer appraisal.
+    pub const MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL: Self = Self(1 << 10);
+    /// The low byte gives the number of quantity dice to roll.
+    pub const HAS_QUANTITY_DICE: Self = Self(1 << 11);
+    /// Identical items may merge into one stack.
+    pub const STACKABLE: Self = Self(1 << 12);
+    /// Recovered descriptor behavior bit 13 has no proven reader yet.
+    pub const UNRESOLVED_BIT_13: Self = Self(1 << 13);
+    /// Item fastens to another item or remains visible inside a container.
+    pub const FASTENS_OR_LISTS_WHEN_CONTAINED: Self = Self(1 << 14);
+    /// Item anchors a pile or stops descriptor-effect traversal.
+    pub const ANCHORS_PILE_OR_STOPS_EFFECTS: Self = Self(1 << 15);
+
+    /// Construct the low-byte quantity value that accompanies
+    /// [`Self::HAS_QUANTITY_DICE`].
+    pub const fn quantity_dice(count: u8) -> Self {
+        Self(count as GameWord)
+    }
+
+    /// Return the exact packed word consumed by recovered gameplay rules.
+    pub const fn bits(self) -> GameWord {
+        self.0
+    }
+
+    /// Return the union of two semantic descriptor sets.
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+
+impl std::ops::BitAnd<GameWord> for ItemDescriptorFlags {
+    type Output = GameWord;
+
+    fn bitand(self, rhs: GameWord) -> Self::Output {
+        self.0 & rhs
+    }
+}
+
+/// Ordered effect records that together implement one generated item property.
+pub type PropertyRecipe = &'static [GenerationTemplate];
+/// Alternative property recipes eligible for one random generation choice.
+pub type PropertyGroup = &'static [PropertyRecipe];
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 /// Concrete named item definition within an [`ItemKind`].
@@ -1237,14 +1750,15 @@ pub struct ItemVariant {
     pub grade: u8,
     /// Unidentified appearance selector.
     pub appearance: u8,
-    /// Always-attached enchantment definitions.
-    pub enchantments: &'static [EnchantmentDefinitionId],
+    /// Always-eligible enchantment definitions, stored directly rather than as
+    /// indexes into an unrelated global table.
+    pub enchantments: &'static [EnchantmentDefinition],
     /// Random property alternatives considered during manufacture.
     pub property_groups: &'static [PropertyGroup],
-    /// Wear/weapon/use category bits.
-    pub categories: GameWord,
-    /// Initial [`ItemFlags`] and generation behavior bits.
-    pub flags: GameWord,
+    /// Named wear, weapon, and command-selection categories.
+    pub categories: ItemCategoryFlags,
+    /// Named generation and descriptor-chain behavior.
+    pub flags: ItemDescriptorFlags,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -1258,8 +1772,6 @@ pub struct GenerationTemplate {
     pub into_tag: EffectTag,
     /// Primary signed magnitude interpreted by the selected effect.
     pub magnitude: GameInt,
-    /// Next property-template identity, if this definition continues a run.
-    pub chained_template: Option<PropertyTemplateId>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -1311,6 +1823,62 @@ pub enum CraftAttachmentKind {
     Single,
 }
 
+/// Combinable behavior selected by an [`ActionDefinition`].
+///
+/// These names replace bare catalog mask words while retaining the exact bits
+/// consumed by the translated dispatch code.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ActionDefinitionFlags(pub GameWord);
+
+impl ActionDefinitionFlags {
+    /// No optional action behavior.
+    pub const NONE: Self = Self(0);
+    /// Recovered behavior bit zero has no proven reader yet.
+    pub const UNRESOLVED_BIT_0: Self = Self(1);
+    /// Add repeated applications to the existing magnitude.
+    pub const STACKS_AMOUNT: Self = Self(1 << 1);
+    /// Do not schedule the ordinary automatic expiry event.
+    pub const SUPPRESSES_EVENT: Self = Self(1 << 3);
+    /// Draw or traverse the effect boundary.
+    pub const DRAWS_BOUNDARY: Self = Self(1 << 4);
+    /// Multiply the transferred magnitude by four.
+    pub const QUADRUPLES_AMOUNT: Self = Self(1 << 5);
+    /// Divide and bias the transferred magnitude.
+    pub const REDUCES_AMOUNT: Self = Self(1 << 6);
+    /// Negate the transferred magnitude.
+    pub const NEGATES_AMOUNT: Self = Self(1 << 7);
+    /// Write zero rather than the source strength into the new record.
+    pub const ZEROES_STRENGTH: Self = Self(1 << 8);
+    /// Redraw actor-occupied cells after application.
+    pub const INVALIDATES_ACTORS: Self = Self(1 << 9);
+    /// Redraw affected terrain cells after application.
+    pub const INVALIDATES_TERRAIN: Self = Self(1 << 10);
+    /// Keep only one effect belonging to this definition.
+    pub const UNIQUE: Self = Self(1 << 12);
+    /// Apply the definition to actor state flags.
+    pub const MODIFIES_STATE: Self = Self(1 << 14);
+    /// Apply the definition to actor modes, or clear them at expiry.
+    pub const MODIFIES_MODES: Self = Self(1 << 15);
+
+    /// Return the exact packed word consumed by recovered gameplay rules.
+    pub const fn bits(self) -> GameWord {
+        self.0
+    }
+
+    /// Return the union of two semantic action behaviors.
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+
+impl std::ops::BitAnd<GameWord> for ActionDefinitionFlags {
+    type Output = GameWord;
+
+    fn bitand(self, rhs: GameWord) -> Self::Output {
+        self.0 & rhs
+    }
+}
+
 impl ActionApplicability {
     /// Return the stored clear mask, or zero for the other alternatives.
     pub const fn clear_mask(self) -> GameWord {
@@ -1334,6 +1902,8 @@ impl ActionExpiry {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 /// Complete definition of one spell, condition, or effect-table action.
 pub struct ActionDefinition {
+    /// Stable named key used by effects, spells, and crafting data.
+    pub id: ActionDefinitionId,
     /// Player-facing or catalog name.
     pub name: &'static str,
     /// Short condition phrase shown by the monster-status screen. This was
@@ -1361,30 +1931,29 @@ pub struct ActionDefinition {
     pub always_handler: GameInt,
     /// The original table stores the radius/amount divisor in one byte.
     pub amount_divisor: u8,
-    /// Signed 16-bit effect identifier from the original `int` field.
-    pub effect_kind: GameInt,
-    /// Recovered combinable behavior flags.
-    pub flags: GameWord,
+    /// Direct effect kind or action identity created by this definition.
+    pub effect_kind: CatalogEffect,
+    /// Named combinable behavior flags.
+    pub flags: ActionDefinitionFlags,
     /// Typed interpretation of the recovered applicability union.
     pub applicability: ActionApplicability,
     /// Typed interpretation of the recovered expiry union.
     pub expiry: ActionExpiry,
     /// Handler assigned to a newly created effect record.
     pub created_record_handler: GameInt,
+    /// Whether this action accepts a paired, single, or no crafted property.
+    pub craft_attachment: CraftAttachmentKind,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 /// Actions, spell lists, crafting routes, and positioned-action scratch state.
 pub struct TypeCatalog {
-    /// Master action definitions indexed by spell/effect selector.
+    /// Master action definitions carrying explicit spell/effect keys.
     pub actions: &'static [ActionDefinition],
-    /// Action indexes appearing in divine spellbooks.
-    pub divine_spells: &'static [usize],
-    /// Action indexes appearing in arcane spellbooks.
-    pub arcane_spells: &'static [usize],
-    /// One semantic craft route per action definition. This replaces the
-    /// recovered parallel integer table.
-    pub craft_attachments: &'static [CraftAttachmentKind],
+    /// Action identities appearing in divine spellbooks.
+    pub divine_spells: &'static [ActionDefinitionId],
+    /// Action identities appearing in arcane spellbooks.
+    pub arcane_spells: &'static [ActionDefinitionId],
     /// Scratch origin used while a positioned chained action is expanded.
     pub positioned_effect_origin: Position,
 }
@@ -1392,19 +1961,10 @@ pub struct TypeCatalog {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 /// Complete item families plus generated-property and enchantment definitions.
 pub struct ItemCatalog {
-    /// Item kinds grouped by their top-level class number.
-    pub class_tables: Vec<&'static [ItemKind]>,
-    /// Templates used to generate chained magical properties.
-    pub property_templates: &'static [GenerationTemplate],
-    /// Fixed/random definitions for built-in enchantments.
-    pub enchantment_definitions: &'static [EnchantmentDefinition],
+    /// Item kinds grouped by an explicit top-level class key.
+    pub classes: &'static [ItemClassDefinition],
     /// Mutable player-assigned and generated-name storage.
     pub name_slots: Vec<String>,
-    /// Structured property-group selections for the two actor contexts used
-    /// when an active field item is manufactured on an empty cell.
-    pub hero_field_property_group: usize,
-    /// Property-group index used for non-hero active field manufacture.
-    pub other_field_property_group: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -1492,13 +2052,99 @@ impl MapGrid {
 }
 
 impl ItemCatalog {
+    /// Return every item kind belonging to one top-level class identity.
+    pub fn kinds(&self, item_class: u8) -> &[ItemKind] {
+        let class = ItemClass::from_index(item_class)
+            .unwrap_or_else(|| panic!("invalid item class {item_class}"));
+        self.classes
+            .iter()
+            .find(|definition| definition.class == class)
+            .unwrap_or_else(|| panic!("missing item class {class:?}"))
+            .kinds
+    }
+
     /// Return an item-kind definition by class and family index.
     pub fn kind(&self, item_class: u8, kind: u8) -> &ItemKind {
-        &self.class_tables[usize::from(item_class)][usize::from(kind)]
+        &self.kinds(item_class)[usize::from(kind)]
     }
 
     /// Return a terrain or fixture definition from recovered item class nine.
     pub fn terrain_or_fixture(&self, terrain: TerrainKind) -> &ItemKind {
-        &self.class_tables[9][usize::from(terrain.0)]
+        &self.kinds(9)[usize::from(terrain.0)]
+    }
+}
+
+impl BestiaryCatalog {
+    /// Look up a species by the semantic key encoded in a live actor record.
+    pub fn species(&self, kind_index: u8) -> Option<&ActorSpecies> {
+        let kind = ActorSpeciesKind::from_index(kind_index)?;
+        self.species.iter().find(|species| species.kind == kind)
+    }
+
+    /// Look up a known species, panicking only for corrupt state or an
+    /// incomplete test fixture.
+    pub fn required_species(&self, kind_index: u8) -> &ActorSpecies {
+        self.species(kind_index)
+            .unwrap_or_else(|| panic!("missing actor species {kind_index}"))
+    }
+
+    /// Look up the alignment phrase associated with a temperament key.
+    pub fn temperament_description(&self, temperament: ActorTemperament) -> Option<&'static str> {
+        self.temperament_descriptions
+            .iter()
+            .find(|entry| entry.temperament == temperament)
+            .map(|entry| entry.text)
+    }
+
+    /// Look up a class threshold by its semantic actor variant key.
+    pub fn experience_requirement(&self, variant: ActorVariant) -> Option<Experience> {
+        self.experience_requirements
+            .iter()
+            .find(|entry| entry.variant == variant)
+            .map(|entry| entry.base)
+    }
+}
+
+impl MenuCatalog {
+    /// Return the presentation definition for a semantic equipment slot.
+    pub fn equipment_slot(&self, slot: EquipmentSlot) -> Option<&EquipmentSlotDefinition> {
+        self.equipment_slots
+            .iter()
+            .find(|definition| definition.slot == slot)
+    }
+
+    /// Return the presentation definition for a live equipment-array index.
+    pub fn equipment_slot_at(&self, index: usize) -> Option<&EquipmentSlotDefinition> {
+        self.equipment_slots
+            .iter()
+            .find(|definition| definition.slot.index() == index)
+    }
+
+    /// Return the ordered equipment destinations for a wearable category.
+    pub fn equipment_route(&self, category: WearCategory) -> Option<&EquipmentSlotRoute> {
+        self.equipment_routes
+            .iter()
+            .find(|route| route.category == category)
+    }
+}
+
+impl TypeCatalog {
+    /// Look up an action definition by its stable semantic key.
+    ///
+    /// The lookup deliberately does not depend on the declaration order in
+    /// `catalogs.rs`; generator reordering therefore cannot silently retarget a
+    /// spell or effect.
+    pub fn action(&self, id: ActionDefinitionId) -> Option<&ActionDefinition> {
+        self.actions
+            .binary_search_by_key(&id, |definition| definition.id)
+            .ok()
+            .map(|index| &self.actions[index])
+    }
+
+    /// Look up a known catalog action, panicking only for corrupt recovered
+    /// state or an incomplete test fixture.
+    pub fn required_action(&self, id: ActionDefinitionId) -> &ActionDefinition {
+        self.action(id)
+            .unwrap_or_else(|| panic!("missing action definition {id}"))
     }
 }

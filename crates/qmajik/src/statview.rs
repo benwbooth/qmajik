@@ -636,7 +636,9 @@ fn append_condition(lines: &mut Vec<String>, current: &mut String, detail: &str)
 }
 
 fn condition_text(game: &GameState, descriptor_index: usize) -> &str {
-    game.type_catalog.actions[descriptor_index].condition_text
+    game.type_catalog
+        .required_action(descriptor_index as u16)
+        .condition_text
 }
 
 fn build_stat_rows(
@@ -816,7 +818,7 @@ pub fn draw_monster_status_screen(
 
     let actor = game.actors.get(subject);
     let (species, creature_type) = if species_known {
-        let species = &game.bestiary.species[usize::from(actor.kind_index)];
+        let species = game.bestiary.required_species(actor.kind_index);
         (
             species.name.to_owned(),
             species.variants[usize::from(actor.variant.0)]
@@ -1292,9 +1294,8 @@ pub fn get_item_from_pack(
 
     let categories = {
         let item = game.items.get(selected);
-        game.item_catalog.class_tables[usize::from(item.item_class)][usize::from(item.kind)]
-            .variants[usize::from(item.variant)]
-        .categories
+        game.item_catalog.kind(item.item_class, item.kind).variants[usize::from(item.variant)]
+            .categories
     };
     let hands = equipment_hands(game, actor);
     let mut hand_bits = 0_u8;
@@ -1502,6 +1503,7 @@ mod tests {
         game.type_catalog.actions = test_catalog_slice(
             (0..171)
                 .map(|index| ActionDefinition {
+                    id: index,
                     condition_text: test_catalog_text(format!("condition-{index}")),
                     ..ActionDefinition::default()
                 })

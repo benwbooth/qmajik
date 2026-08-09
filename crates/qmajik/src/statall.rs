@@ -880,8 +880,8 @@ pub fn report_lingering_status(
     const MESSAGE_ROLL: GameInt = 10;
     const MESSAGE_LIMIT: GameInt = 6;
     if game.hero == Some(actor) && services.random_below(MESSAGE_ROLL) < MESSAGE_LIMIT {
-        let index = usize::from(game.effects.get(effect).kind & MASTER_VARIANT_INDEX_MASK);
-        let text = game.type_catalog.actions[index].condition_text;
+        let id = game.effects.get(effect).kind & MASTER_VARIANT_INDEX_MASK;
+        let text = game.type_catalog.required_action(id).condition_text;
         services.write_message_line(&format!("you are still {text}"));
     }
     ActorGameServices::update_actor_rest(services, game, actor);
@@ -933,15 +933,15 @@ pub fn apply_definition_spell(
         game.actors.get_mut(actor).stored_moves =
             game.actors.get(actor).stored_moves.wrapping_add(pace);
     }
-    let definition_index = usize::from(kind & MASTER_VARIANT_INDEX_MASK);
-    let definition = game.type_catalog.actions[definition_index].clone();
+    let definition_id = kind & MASTER_VARIANT_INDEX_MASK;
+    let definition = game.type_catalog.required_action(definition_id).clone();
     let amount = game.effects.get(source).magnitude;
     let spell = prepend_actor_effect(
         pool(state),
         game,
         actor,
         EffectRecord {
-            kind: definition_index as GameWord,
+            kind: definition_id,
             magnitude: amount,
             tag: TAG_ACTION_PHASE,
             handler: SPELL_HANDLER,
@@ -1376,8 +1376,8 @@ pub fn apply_rank_gated_focus_link(
         return false;
     }
     if game.focus_actor == game.hero {
-        let variant = usize::from(effect_kind & MASTER_VARIANT_INDEX_MASK);
-        let condition = game.type_catalog.actions[variant].condition_text;
+        let variant = effect_kind & MASTER_VARIANT_INDEX_MASK;
+        let condition = game.type_catalog.required_action(variant).condition_text;
         let name = describe_actor(game, services, actor);
         services.write_message_line(&format!("You detect the {condition} {name}"));
         let position = game.actors.get(actor).position;
@@ -1404,14 +1404,14 @@ pub fn create_sensitivity(
 ) -> bool {
     const DURATION: GameInt = 30;
     const EXPIRY_CALLBACK: GameInt = 142;
-    let definition_index = usize::from(game.effects.get(source).kind & MASTER_VARIANT_INDEX_MASK);
-    let definition = game.type_catalog.actions[definition_index].clone();
+    let definition_id = game.effects.get(source).kind & MASTER_VARIANT_INDEX_MASK;
+    let definition = game.type_catalog.required_action(definition_id).clone();
     let effect = prepend_actor_effect(
         pool(state),
         game,
         actor,
         EffectRecord {
-            kind: definition.effect_kind as GameWord,
+            kind: definition.effect_kind.record_kind(),
             magnitude: game.effects.get(source).magnitude,
             tag: TAG_ENTITY_ARRIVAL,
             handler: HANDLER_SENSITIVITY,
@@ -1464,14 +1464,14 @@ pub fn apply_light(
     const DEPARTURE_HANDLER: GameInt = 109;
     const EXPIRY_CALLBACK: GameInt = 146;
     let source_record = game.effects.get(source).clone();
-    let definition_index = usize::from(source_record.kind & MASTER_VARIANT_INDEX_MASK);
-    let definition = game.type_catalog.actions[definition_index].clone();
+    let definition_id = source_record.kind & MASTER_VARIANT_INDEX_MASK;
+    let definition = game.type_catalog.required_action(definition_id).clone();
     let magnitude =
         (source_record.magnitude / AMOUNT_DIVISOR + AMOUNT_BASE).wrapping_mul(MAGNITUDE_MULTIPLIER);
     let arrival = attach_item_effect(
         game,
         item,
-        definition.effect_kind as GameWord,
+        definition.effect_kind.record_kind(),
         0,
         magnitude,
         TAG_ENTITY_ARRIVAL,
@@ -1484,7 +1484,7 @@ pub fn apply_light(
     let leaving = make_record(
         state,
         game,
-        definition.effect_kind as GameWord,
+        definition.effect_kind.record_kind(),
         0,
         magnitude,
         TAG_DEPARTURE,
@@ -1718,9 +1718,9 @@ pub fn apply_protection(
     const DURATION_PER_AMOUNT: GameInt = 6;
     const EXPIRY_CALLBACK: GameInt = 142;
     let source_record = game.effects.get(source).clone();
-    let definition_index = usize::from(source_record.kind & MASTER_VARIANT_INDEX_MASK);
-    let definition = game.type_catalog.actions[definition_index].clone();
-    let kind = definition.effect_kind as GameWord;
+    let definition_id = source_record.kind & MASTER_VARIANT_INDEX_MASK;
+    let definition = game.type_catalog.required_action(definition_id).clone();
+    let kind = definition.effect_kind.record_kind();
     let penalty = prepend_actor_effect(
         pool(state),
         game,
@@ -2068,9 +2068,9 @@ pub fn finish_item_poisoning(
     owner: Id<Item>,
     source: Id<EffectRecord>,
 ) -> bool {
-    let definition_index = usize::from(game.effects.get(source).kind & MASTER_VARIANT_INDEX_MASK);
-    let definition = game.type_catalog.actions[definition_index].clone();
-    let effect_kind = definition.effect_kind as GameWord;
+    let definition_id = game.effects.get(source).kind & MASTER_VARIANT_INDEX_MASK;
+    let definition = game.type_catalog.required_action(definition_id).clone();
+    let effect_kind = definition.effect_kind.record_kind();
     if game
         .effects
         .find_by_kind(game.items.get(owner).effects, effect_kind)
@@ -2097,7 +2097,7 @@ pub fn finish_item_poisoning(
         EFFECT_POISON_VARIANT_MARKER,
         0,
         1,
-        definition_index as GameWord,
+        definition_id,
         HANDLER_NONE,
     );
     insert_node_after(game, poison, marker);
@@ -2411,7 +2411,9 @@ pub fn phase_actor_away(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{test_catalog_slice, ActionApplicability, ActionDefinition, MapGrid};
+    use crate::model::{
+        test_catalog_slice, ActionApplicability, ActionDefinition, CatalogEffect, MapGrid,
+    };
 
     fn mapped_game() -> GameState {
         GameState {
@@ -2477,7 +2479,7 @@ mod tests {
         let mut state = StatState::default();
         let mut game = mapped_game();
         game.type_catalog.actions = test_catalog_slice(vec![ActionDefinition {
-            effect_kind: 222,
+            effect_kind: CatalogEffect::Kind(222),
             applicability: ActionApplicability::ClearMask(1_026),
             on_creature_handler: 57,
             ..ActionDefinition::default()

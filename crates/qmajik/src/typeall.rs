@@ -366,8 +366,8 @@ pub fn update_cell_record_amount(
     game.map.cell_mut(position).screen.display_dirty = true;
 }
 
-fn definition_index(game: &GameState, source: Id<EffectRecord>) -> usize {
-    usize::from(game.effects.get(source).kind & MASTER_VARIANT_INDEX_MASK)
+fn definition_id(game: &GameState, source: Id<EffectRecord>) -> u16 {
+    game.effects.get(source).kind & MASTER_VARIANT_INDEX_MASK
 }
 
 fn draw_definition_glyph(
@@ -397,7 +397,10 @@ fn dispatch_at_position(
     position: Position,
     source: Id<EffectRecord>,
 ) -> GameInt {
-    let definition = game.type_catalog.actions[definition_index(game, source)].clone();
+    let definition = game
+        .type_catalog
+        .required_action(definition_id(game, source))
+        .clone();
     let mut result = 0;
     if definition.on_creature_handler != 0 {
         if let Some(actor) = game.map.cell(position).actor {
@@ -447,7 +450,10 @@ pub fn execute_position_callbacks(
         return 0;
     }
     let position = game.items.get(position_record).position();
-    let glyph = game.type_catalog.actions[definition_index(game, action)].glyph;
+    let glyph = game
+        .type_catalog
+        .required_action(definition_id(game, action))
+        .glyph;
     draw_definition_glyph(game, services, position, glyph);
     dispatch_at_position(game, services, position, action)
 }
@@ -467,7 +473,10 @@ pub fn execute_cell_position_callbacks(
     if !game.map.cell(position).screen.effect_marked {
         return 0;
     }
-    let glyph = game.type_catalog.actions[definition_index(game, action)].glyph;
+    let glyph = game
+        .type_catalog
+        .required_action(definition_id(game, action))
+        .glyph;
     draw_definition_glyph(game, services, position, glyph);
     let result = dispatch_at_position(game, services, position, action);
     game.map.cell_mut(position).screen.effect_marked = false;
@@ -496,7 +505,10 @@ pub fn execute_item_callbacks(
         return 0;
     }
     let position = game.actors.get(actor).position;
-    let definition = game.type_catalog.actions[definition_index(game, item)].clone();
+    let definition = game
+        .type_catalog
+        .required_action(definition_id(game, item))
+        .clone();
     draw_definition_glyph(game, services, position, definition.glyph);
     let mut result = 0;
     if definition.on_creature_handler != 0 {
@@ -547,11 +559,11 @@ pub fn apply_bounded_area(
     let maximum_row = clamp_map_row(GameInt::from(center.row) + radius);
     let minimum_column = clamp_map_column(GameInt::from(center.column) - radius);
     let maximum_column = clamp_map_column(GameInt::from(center.column) + radius);
-    let definition_index = definition_index(game, action);
-    if radius > 4 && definition_index > 5 {
+    let definition_id = definition_id(game, action);
+    if radius > 4 && definition_id > 5 {
         radius = 5;
     }
-    let pass_walled = game.type_catalog.actions[definition_index].flags & DRAWS_BOUNDARY != 0;
+    let pass_walled = game.type_catalog.required_action(definition_id).flags & DRAWS_BOUNDARY != 0;
     for row in minimum_row..=maximum_row {
         mark_line_path(
             game,
@@ -636,11 +648,11 @@ pub fn spread_map_effect(
 ) {
     const REVERSES_AMOUNT: GameWord = 128;
     const DRAWS_BOUNDARY: GameWord = 16;
-    let definition_index = definition_index(game, source);
-    let definition = game.type_catalog.actions[definition_index].clone();
+    let definition_id = definition_id(game, source);
+    let definition = game.type_catalog.required_action(definition_id).clone();
     let source_record = game.effects.get(source).clone();
     let mut radius = source_record.magnitude / GameInt::from(definition.amount_divisor) + 1;
-    if radius > 4 && definition_index > 5 {
+    if radius > 4 && definition_id > 5 {
         radius = 5;
     }
     let minimum_row = clamp_map_row(GameInt::from(center.row) - radius);
@@ -699,7 +711,7 @@ pub fn spread_map_effect(
                         pool,
                         game,
                         position,
-                        definition.effect_kind as GameWord,
+                        definition.effect_kind.record_kind(),
                         source_record.magnitude as GameWord,
                         polarity,
                     );
@@ -726,7 +738,7 @@ pub fn spread_map_effect(
                         pool,
                         game,
                         position,
-                        definition.effect_kind as GameWord,
+                        definition.effect_kind.record_kind(),
                         source_record.magnitude as GameWord,
                         polarity,
                     );
@@ -747,7 +759,10 @@ pub fn apply_effect_at_compact_position(
     position: Id<Item>,
     effect: Id<EffectRecord>,
 ) {
-    let divisor = game.type_catalog.actions[definition_index(game, effect)].amount_divisor;
+    let divisor = game
+        .type_catalog
+        .required_action(definition_id(game, effect))
+        .amount_divisor;
     let radius = game.effects.get(effect).magnitude / GameInt::from(divisor) + 1;
     apply_bounded_area(
         game,
@@ -781,7 +796,10 @@ pub fn apply_effect_at_actor_position(
     actor: Id<Actor>,
     effect: Id<EffectRecord>,
 ) -> bool {
-    let divisor = game.type_catalog.actions[definition_index(game, effect)].amount_divisor;
+    let divisor = game
+        .type_catalog
+        .required_action(definition_id(game, effect))
+        .amount_divisor;
     let radius = game.effects.get(effect).magnitude / GameInt::from(divisor) + 1;
     apply_bounded_area(
         game,
@@ -820,7 +838,10 @@ pub fn apply_positioned_chain(
     let origin = game.items.get(position).position();
     game.type_catalog.positioned_effect_origin = origin;
     while let Some(effect) = record {
-        let divisor = game.type_catalog.actions[definition_index(game, effect)].amount_divisor;
+        let divisor = game
+            .type_catalog
+            .required_action(definition_id(game, effect))
+            .amount_divisor;
         let radius = game.effects.get(effect).magnitude / GameInt::from(divisor);
         apply_bounded_area(game, services, effect, radius, origin);
         if !game
@@ -851,7 +872,10 @@ pub fn apply_actor_effect_chain(
     let origin = game.actors.get(actor).position;
     game.type_catalog.positioned_effect_origin = origin;
     while let Some(effect) = record {
-        let divisor = game.type_catalog.actions[definition_index(game, effect)].amount_divisor;
+        let divisor = game
+            .type_catalog
+            .required_action(definition_id(game, effect))
+            .amount_divisor;
         let radius = game.effects.get(effect).magnitude / GameInt::from(divisor);
         apply_bounded_area(game, services, effect, radius, origin);
         if !game
@@ -936,8 +960,8 @@ pub fn visible_actor_reaction(
     ) {
         "It".to_owned()
     } else {
-        let kind = usize::from(game.actors.get(actor).kind_index);
-        format!("The {}", game.bestiary.species[kind].name)
+        let kind = game.actors.get(actor).kind_index;
+        format!("The {}", game.bestiary.required_species(kind).name)
     };
     let choice = (services.random_below(REACTIONS.len() as GameInt) - 1) as usize;
     if BROADCAST_REACTIONS.contains(&choice) {
@@ -1423,7 +1447,10 @@ pub fn apply_actor_action(
         return 0;
     };
     let strength = action_strength(game, services, actor);
-    let glyph = game.type_catalog.actions[definition_index(game, action)].glyph;
+    let glyph = game
+        .type_catalog
+        .required_action(definition_id(game, action))
+        .glyph;
     let start = game.actors.get(actor).position;
     let (reached, position) =
         walk_visible_coordinate_line(game, services, start, target, strength, glyph, false);
@@ -1464,7 +1491,10 @@ pub fn begin_actor_touch(
         return 0;
     };
     let strength = action_strength(game, services, actor);
-    let glyph = game.type_catalog.actions[definition_index(game, target_effect)].glyph;
+    let glyph = game
+        .type_catalog
+        .required_action(definition_id(game, target_effect))
+        .glyph;
     let start = game.actors.get(actor).position;
     let (result, _) = trace_grid_effect(
         game,
@@ -1515,7 +1545,10 @@ pub fn execute_selected_action(
         return false;
     };
     let strength = action_strength(game, services, actor);
-    let glyph = game.type_catalog.actions[definition_index(game, first)].glyph;
+    let glyph = game
+        .type_catalog
+        .required_action(definition_id(game, first))
+        .glyph;
     let start = game.actors.get(actor).position;
     let (reached, origin) =
         walk_visible_coordinate_line(game, services, start, target, strength, glyph, false);
@@ -1524,7 +1557,10 @@ pub fn execute_selected_action(
     }
     game.type_catalog.positioned_effect_origin = origin;
     while let Some(effect) = item {
-        let divisor = game.type_catalog.actions[definition_index(game, effect)].amount_divisor;
+        let divisor = game
+            .type_catalog
+            .required_action(definition_id(game, effect))
+            .amount_divisor;
         let radius = game.effects.get(effect).magnitude / GameInt::from(divisor);
         apply_bounded_area(game, services, effect, radius, origin);
         if !game
@@ -1553,7 +1589,10 @@ pub fn dispatch_kind_descriptor(
     services: &mut impl TypeGameServices,
     node: Id<EffectRecord>,
 ) -> bool {
-    let handler = game.type_catalog.actions[definition_index(game, node)].handler;
+    let handler = game
+        .type_catalog
+        .required_action(definition_id(game, node))
+        .handler;
     if let Some(actor) = game.focus_actor {
         services.dispatch_definition_handler(game, handler, ActionTarget::Actor(actor), node);
     }
@@ -1643,7 +1682,10 @@ pub fn dispatch_item_action(
             break position;
         }
     };
-    let definition = game.type_catalog.actions[definition_index(game, item)].clone();
+    let definition = game
+        .type_catalog
+        .required_action(definition_id(game, item))
+        .clone();
     if definition.on_creature_handler != 0 {
         if let Some(target_actor) = game.map.cell(target).actor {
             let result = services.dispatch_definition_handler(

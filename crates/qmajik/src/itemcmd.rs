@@ -1416,8 +1416,8 @@ pub fn invoke_equipped_abilities(
         .effects
         .find_by_tag(game.items.get(item).effects, TAG_TAUGHT_SPELL);
     while let Some(current) = effect {
-        let index = usize::from(game.effects.get(current).kind & MASTER_VARIANT_INDEX_MASK);
-        let action = game.type_catalog.actions[index].clone();
+        let id = game.effects.get(current).kind & MASTER_VARIANT_INDEX_MASK;
+        let action = game.type_catalog.required_action(id).clone();
         services.write_message_line(action.name);
         if game.actors.get(actor).stats.mana < action.mana_cost {
             services.write_message_line("not enuff mana!");

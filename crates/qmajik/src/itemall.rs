@@ -21,9 +21,9 @@ use crate::menuall::{
     MenuTarget,
 };
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, CraftAttachmentKind, Direction, EffectFlags, EffectRecord,
-    EventCallback, GameInt, GameState, GameWord, Id, Item, ItemFlags, ItemKindCapabilities,
-    Position, TerrainKind,
+    Actor, ActorModes, ActorStateFlags, CraftAttachmentKind, Direction, EffectFlags, EffectKind,
+    EffectRecord, EventCallback, GameInt, GameState, GameWord, Id, Item, ItemFlags,
+    ItemKindCapabilities, Position, TerrainKind,
 };
 use crate::parley::{attack_speed_tier, resolve_actor_attack, run_to_hit_handlers};
 use crate::platform::SoundEffect;
@@ -66,9 +66,9 @@ const EFFECT_CELL_VALUE: GameWord = 130;
 const EFFECT_CONFUSION: GameWord = 137;
 const EFFECT_BROKEN_SHIELD: GameWord = 142;
 const EFFECT_ACTIVE_CELL_VALUE: GameWord = 147;
-const EFFECT_TO_HIT_BONUS: GameInt = 153;
-const EFFECT_DAMAGE_BONUS: GameInt = 154;
-const EFFECT_POWER_BONUS: GameInt = 155;
+const EFFECT_TO_HIT_BONUS: EffectKind = 153;
+const EFFECT_DAMAGE_BONUS: EffectKind = 154;
+const EFFECT_POWER_BONUS: EffectKind = 155;
 const EFFECT_HAZARD_TRIGGER: GameWord = 66;
 const HIDDEN_HAZARD_MARKER: GameWord = MASTER_VARIANT_MARK | 133;
 
@@ -156,8 +156,8 @@ pub trait ItemGameServices: TypeGameServices + EffectActionGameServices {
     );
 }
 
-fn action_index(effect: &EffectRecord) -> usize {
-    usize::from(effect.kind & MASTER_VARIANT_INDEX_MASK)
+fn action_id(effect: &EffectRecord) -> u16 {
+    effect.kind & MASTER_VARIANT_INDEX_MASK
 }
 
 fn action_mask(definition: &crate::model::ActionDefinition) -> GameWord {
@@ -400,8 +400,8 @@ pub fn resolve_strike_damage(
     const BURN_STRIKES: [usize; 5] = [38, 79, 18, 56, 62];
     const BURST_STRIKES: [usize; 4] = [81, 20, 55, 61];
 
-    let definition_index = action_index(game.effects.get(source));
-    let definition = game.type_catalog.actions[definition_index].clone();
+    let definition_id = action_id(game.effects.get(source));
+    let definition = game.type_catalog.required_action(definition_id).clone();
     let source_amount = game.effects.get(source).magnitude;
     let position = game.actors.get(actor).position;
     game.map.cell_mut(position).screen.display_dirty = true;
@@ -425,7 +425,7 @@ pub fn resolve_strike_damage(
         services,
         game,
         actor,
-        definition.effect_kind as GameWord,
+        definition.effect_kind.record_kind(),
         0,
     );
     if game.hero != Some(actor) {
@@ -452,9 +452,9 @@ pub fn resolve_strike_damage(
     game.actors.get_mut(actor).stats.hit_points -= damage;
     if game.hero == Some(actor) {
         services.draw_hit_points(game, actor);
-        let damaging_capability = if BURN_STRIKES.contains(&definition_index) {
+        let damaging_capability = if BURN_STRIKES.contains(&usize::from(definition_id)) {
             Some((ItemKindCapabilities::SCROLL, "burned"))
-        } else if BURST_STRIKES.contains(&definition_index) {
+        } else if BURST_STRIKES.contains(&usize::from(definition_id)) {
             Some((ItemKindCapabilities::POTION, "burst"))
         } else {
             None
@@ -528,9 +528,9 @@ pub fn apply_definition_effect(
         return true;
     }
     let source_record = game.effects.get(source).clone();
-    let definition_index = action_index(&source_record);
-    let definition = game.type_catalog.actions[definition_index].clone();
-    let effect_kind = definition.effect_kind as GameWord;
+    let definition_id = action_id(&source_record);
+    let definition = game.type_catalog.required_action(definition_id).clone();
+    let effect_kind = definition.effect_kind.record_kind();
     let mut existing = None;
     if definition.flags & DEFINITION_UNIQUE != 0 {
         existing = actor_effect(game, actor, effect_kind);
@@ -544,7 +544,7 @@ pub fn apply_definition_effect(
     if definition.flags & DEFINITION_STACKS_AMOUNT != 0 {
         existing = actor_effect(game, actor, effect_kind);
     }
-    let amount = transformed_amount(definition.flags, source_record.magnitude);
+    let amount = transformed_amount(definition.flags.bits(), source_record.magnitude);
     let effect = if let Some(existing) = existing {
         game.effects.get_mut(existing).magnitude =
             game.effects.get(existing).magnitude.wrapping_add(amount);
@@ -584,7 +584,7 @@ pub fn apply_definition_effect(
             effect,
             EffectRecord {
                 kind: EFFECT_TIMED_HERO_MARKER,
-                magnitude: definition_index as GameInt,
+                magnitude: definition_id as GameInt,
                 ..EffectRecord::default()
             },
         );
@@ -653,8 +653,11 @@ pub fn update_timed_effect(
         if remaining != 0 && game.hero == Some(actor) {
             if let Some(companion) = game.effects.get(effect).next {
                 if game.effects.get(companion).kind == EFFECT_TIMED_HERO_MARKER {
-                    let definition = game.effects.get(companion).magnitude as usize;
-                    let text = &game.type_catalog.actions[definition].condition_text;
+                    let definition_id = game.effects.get(companion).magnitude as u16;
+                    let text = &game
+                        .type_catalog
+                        .required_action(definition_id)
+                        .condition_text;
                     services.write_message_line(&format!("you are no longer as {text}"));
                 }
             }
@@ -696,16 +699,16 @@ pub fn apply_actor_effect(
         return true;
     }
     let action_record = game.effects.get(action).clone();
-    let definition_index = action_index(&action_record);
-    let definition = game.type_catalog.actions[definition_index].clone();
-    let amount = transformed_amount(definition.flags, action_record.magnitude);
+    let definition_id = action_id(&action_record);
+    let definition = game.type_catalog.required_action(definition_id).clone();
+    let amount = transformed_amount(definition.flags.bits(), action_record.magnitude);
     if definition.flags & DEFINITION_INVALIDATES_ACTORS != 0 {
         mark_all_actor_squares_dirty(game);
     }
     if definition.flags & DEFINITION_INVALIDATES_TERRAIN != 0 {
         services.mark_terrain_grid(game);
     }
-    let effect_kind = definition.effect_kind as GameWord;
+    let effect_kind = definition.effect_kind.record_kind();
     let mut cursor = actor_effect(game, actor, effect_kind);
     let mut changed = false;
     while let Some(mut effect) = cursor {
@@ -897,7 +900,10 @@ pub fn split_source_records(
     const EXTRA_B: GameWord = MASTER_VARIANT_MARK | 20;
     services.play_sound_effect(SoundEffect::CrackleDescending);
     let source_record = game.effects.get(source).clone();
-    let divisor = game.type_catalog.actions[action_index(&source_record)].amount_divisor;
+    let divisor = game
+        .type_catalog
+        .required_action(action_id(&source_record))
+        .amount_divisor;
     let count = source_record.magnitude / GameInt::from(divisor);
     let scratch = allocate_pool_record(&mut state.command.pool, game);
     *game.effects.get_mut(scratch) = EffectRecord {
@@ -1238,6 +1244,8 @@ pub fn create_item_in_empty_cell(
     const FIELD_ITEM_CLASS: u8 = 8;
     const FIELD_ITEM_KIND: usize = 0;
     const FIELD_ITEM_VARIANT: usize = 1;
+    const HERO_FIELD_PROPERTY_GROUP: usize = 24;
+    const OTHER_FIELD_PROPERTY_GROUP: usize = 21;
     let mut cursor = game.map.cell(position).floor_items;
     while let Some(item) = cursor {
         if item_effect(game, item, EFFECT_ACTIVE_CELL_VALUE).is_some() {
@@ -1246,9 +1254,9 @@ pub fn create_item_in_empty_cell(
         cursor = game.items.get(item).next;
     }
     let property_group = if game.focus_actor == game.hero {
-        game.item_catalog.hero_field_property_group
+        HERO_FIELD_PROPERTY_GROUP
     } else {
-        game.item_catalog.other_field_property_group
+        OTHER_FIELD_PROPERTY_GROUP
     };
     let Some(item) = manufacture_item(
         game,
@@ -1431,13 +1439,16 @@ pub fn apply_potion_effect(
     const TO_HIT_MAXIMUM: GameInt = 50;
     const POWER_MAXIMUM: GameInt = 10;
     let potion_record = game.effects.get(potion).clone();
-    let definition = game.type_catalog.actions[action_index(&potion_record)].clone();
-    let Some(effect) = item_effect(game, item, definition.effect_kind as GameWord) else {
+    let definition = game
+        .type_catalog
+        .required_action(action_id(&potion_record))
+        .clone();
+    let Some(effect) = item_effect(game, item, definition.effect_kind.record_kind()) else {
         services.write_message_line("nothing happens!");
         return false;
     };
-    let mut amount = transformed_amount(definition.flags, potion_record.magnitude);
-    if definition.effect_kind == EFFECT_DAMAGE_BONUS {
+    let mut amount = transformed_amount(definition.flags.bits(), potion_record.magnitude);
+    if definition.effect_kind.record_kind() == EFFECT_DAMAGE_BONUS {
         amount /= DAMAGE_DIVISOR;
         if amount == 0 {
             amount = 1;
@@ -1446,13 +1457,13 @@ pub fn apply_potion_effect(
             amount = 0;
         }
     }
-    if definition.effect_kind == EFFECT_TO_HIT_BONUS {
+    if definition.effect_kind.record_kind() == EFFECT_TO_HIT_BONUS {
         amount = amount.wrapping_mul(TO_HIT_MULTIPLIER);
         if game.effects.get(effect).magnitude + amount > TO_HIT_MAXIMUM {
             amount = 0;
         }
     }
-    if definition.effect_kind == EFFECT_POWER_BONUS
+    if definition.effect_kind.record_kind() == EFFECT_POWER_BONUS
         && game.effects.get(effect).magnitude + amount > POWER_MAXIMUM
     {
         amount = 0;
@@ -1749,8 +1760,10 @@ pub fn spawn_random_single_record(
         PRIMARY_C
     };
     let magnitude = game.dungeon_level / LEVEL_DIVISOR + AREA_BASE_MAGNITUDE;
-    let divisor =
-        game.type_catalog.actions[usize::from(kind & MASTER_VARIANT_INDEX_MASK)].amount_divisor;
+    let divisor = game
+        .type_catalog
+        .required_action(kind & MASTER_VARIANT_INDEX_MASK)
+        .amount_divisor;
     let radius = magnitude / GameInt::from(divisor);
     let record = allocate_pool_record(&mut state.command.pool, game);
     *game.effects.get_mut(record) = EffectRecord {
@@ -1872,7 +1885,9 @@ pub fn resolve_actor_cast(
             GameInt::from(game.actors.get(actor).stats.damage),
         );
     }
-    let action = &game.type_catalog.actions[action_index(game.effects.get(source))];
+    let action = game
+        .type_catalog
+        .required_action(action_id(game.effects.get(source)));
     let prefix = if caster_visible {
         format!("the {actor_name} ")
     } else {
@@ -2375,13 +2390,12 @@ pub fn craft_item_attachment(
         let mut record = game.items.get(page).effects;
         while let Some(effect) = record {
             let snapshot = game.effects.get(effect);
-            let definition = usize::from(snapshot.kind & MASTER_VARIANT_INDEX_MASK);
+            let definition = snapshot.kind & MASTER_VARIANT_INDEX_MASK;
             let craftable = snapshot.kind & MASTER_VARIANT_MARK != 0
                 && game
                     .type_catalog
-                    .craft_attachments
-                    .get(definition)
-                    .copied()
+                    .action(definition)
+                    .map(|action| action.craft_attachment)
                     .unwrap_or_default()
                     != CraftAttachmentKind::Unsupported;
             if craftable {
@@ -2426,13 +2440,12 @@ pub fn craft_item_attachment(
             return true;
         }
         let selected_record = game.effects.get(selected).clone();
-        let definition_index = usize::from(selected_record.kind & MASTER_VARIANT_INDEX_MASK);
+        let definition_id = selected_record.kind & MASTER_VARIANT_INDEX_MASK;
         let scale = GameInt::from(game.actors.get(actor).level / ATTACHMENT_LEVEL_DIVISOR);
         match game
             .type_catalog
-            .craft_attachments
-            .get(definition_index)
-            .copied()
+            .action(definition_id)
+            .map(|action| action.craft_attachment)
             .unwrap_or_default()
         {
             CraftAttachmentKind::Paired => {
@@ -2467,7 +2480,11 @@ pub fn craft_item_attachment(
                 game.items.get_mut(tool).effects = head;
             }
             CraftAttachmentKind::Single => {
-                let handler = game.type_catalog.actions[definition_index].handler;
+                let handler = game
+                    .type_catalog
+                    .action(definition_id)
+                    .expect("a selected craftable spell has a valid action definition")
+                    .handler;
                 let taught = make_effect(
                     &mut state.command.pool,
                     game,
@@ -2491,7 +2508,11 @@ pub fn craft_item_attachment(
             .get_mut(tool)
             .flags
             .insert(ItemFlags::SPELL_WOVEN);
-        let name = &game.type_catalog.actions[definition_index].name;
+        let name = game
+            .type_catalog
+            .action(definition_id)
+            .expect("a selected craftable spell has a valid action definition")
+            .name;
         services.write_message_line(&format!("adding{name} to gem"));
         attempt += 1;
     }
@@ -2500,12 +2521,10 @@ pub fn craft_item_attachment(
 }
 
 fn actor_uses_first_spell_tradition(game: &GameState, actor: Id<Actor>) -> bool {
-    const DIVINE_LIBRARY_TRAIT: GameWord = 8;
     let record = game.actors.get(actor);
-    game.bestiary.species[usize::from(record.kind_index)].variants[usize::from(record.variant.0)]
-        .traits
-        & DIVINE_LIBRARY_TRAIT
-        != 0
+    game.bestiary.required_species(record.kind_index).variants[usize::from(record.variant.0)]
+        .generation
+        .divine_library
 }
 
 fn book_is_readable(game: &GameState, item: Id<Item>, first_tradition: bool) -> bool {
@@ -2614,9 +2633,10 @@ pub fn transfer_selected_item(
         return true;
     }
     let selected_kind = game.effects.get(selected).kind;
-    let spell_level = game.type_catalog.actions
-        [usize::from(selected_kind & MASTER_VARIANT_INDEX_MASK)]
-    .spell_level;
+    let spell_level = game
+        .type_catalog
+        .required_action(selected_kind & MASTER_VARIANT_INDEX_MASK)
+        .spell_level;
     for _ in 0..spell_level {
         target = game
             .items

@@ -567,8 +567,8 @@ pub fn apply_effect_if_type_matches(
     actor: Id<Actor>,
     effect: Id<EffectRecord>,
 ) -> bool {
-    let index = usize::from(game.effects.get(effect).kind & MASTER_VARIANT_INDEX_MASK);
-    let Some(definition) = game.type_catalog.actions.get(index) else {
+    let id = game.effects.get(effect).kind & MASTER_VARIANT_INDEX_MASK;
+    let Some(definition) = game.type_catalog.action(id) else {
         return true;
     };
     let record = game.actors.get(actor);
@@ -1057,9 +1057,7 @@ pub fn drain_experience_level(
             0
         } else {
             game.bestiary
-                .experience_requirements
-                .get(usize::from(character_class))
-                .copied()
+                .experience_requirement(crate::model::ActorVariant(character_class))
                 .unwrap_or_default()
         };
         for _ in 0..level.saturating_sub(THRESHOLD_LEVEL_ADJUSTMENT) {
@@ -1148,10 +1146,10 @@ pub fn summon_monster_by_name(
     services.write_message_line("summon monster: which one? ");
     let requested_name = MenuGameServices::read_text_input(services, 80);
     let mut selected = None;
-    'species: for (kind, species) in game.bestiary.species.iter().enumerate() {
+    'species: for species in game.bestiary.species {
         for (variant, template) in species.variants.iter().enumerate() {
             if !text_different(template.name, &requested_name) {
-                selected = Some((kind, variant));
+                selected = Some((species.kind as usize, variant));
                 break 'species;
             }
         }
@@ -1834,9 +1832,10 @@ pub fn yell_at_tamed_monster(
             if let Some(item) = transferred {
                 if destination == tamed_monster {
                     let record = game.items.get(item);
-                    let descriptor = &game.item_catalog.class_tables
-                        [usize::from(record.item_class)][usize::from(record.kind)]
-                    .variants[usize::from(record.variant)];
+                    let descriptor = &game
+                        .item_catalog
+                        .kind(record.item_class, record.kind)
+                        .variants[usize::from(record.variant)];
                     if descriptor.categories & MONSTER_EATS_CATEGORY != 0 {
                         unlink_actor_node(game, services, destination, item);
                         let position = game.actors.get(tamed_monster).position;

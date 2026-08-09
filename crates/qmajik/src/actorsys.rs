@@ -10,9 +10,9 @@ use crate::cellrm::{
     place_on_map, remove_creature_at, CellGameServices,
 };
 use crate::model::{
-    ActionDefinitionId, Actor, ActorGrant, ActorModes, ActorStateFlags, ActorTemplate,
-    CatalogEffect, CharacterClass, EffectKind, EffectRecord, GameInt, GameState, GameWord, Id,
-    Item, Position,
+    ActionDefinitionId, Actor, ActorGrant, ActorModes, ActorStateFlags, ActorTemperament,
+    ActorTemplate, CatalogEffect, CharacterClass, EffectKind, EffectRecord, GameInt, GameState,
+    GameWord, Id, Item, Position,
 };
 use crate::platform::{KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
 use crate::poolmem::{
@@ -60,21 +60,6 @@ const STAT_CONSTITUTION: usize = 2;
 const STAT_INTELLIGENCE: usize = 3;
 const STAT_WISDOM: usize = 4;
 
-// Bit layout of an actor template's generation traits and grant masks. These
-// flags are combinable, so named masks are more accurate than an enum.
-const TEMPLATE_LEVELLED: GameWord = 0x0001;
-const TEMPLATE_SPECIAL_EQUIPMENT: GameWord = 0x0002;
-const TEMPLATE_EQUIPPED: GameWord = 0x0004;
-const TEMPLATE_DIVINE_LIBRARY: GameWord = 0x0008;
-const TEMPLATE_ARCANE_LIBRARY: GameWord = 0x0010;
-const TEMPLATE_EXTRA_COPY_MASK: GameWord = 0x0c00;
-const TEMPLATE_EXTRA_COPY_SHIFT: u32 = 10;
-const TEMPLATE_TEMPERAMENT_MASK: GameWord = 0xf000;
-const TEMPLATE_TEMPERAMENT_SHIFT: u32 = 12;
-const TEMPLATE_THIRD_GRANT_SEES_HIDDEN: GameWord = 0x0008;
-const TEMPLATE_THIRD_GRANT_HIDDEN: GameWord = 0x0010;
-const TEMPLATE_FOURTH_GRANT_THROUGH_WALLS: GameWord = 0x1000;
-const TEMPLATE_TRAIT_GRANT_FIRST_BIT: GameWord = 0x0800;
 const ITEM_TWO_HANDED: GameWord = 0x0800;
 const ITEM_AI_MARK: GameWord = 0x0004;
 
@@ -131,17 +116,6 @@ const MORALE_BASE: GameInt = 4;
 const MORALE_DIE_FACES: GameInt = 4;
 const CREATURE_KIND_ROLL: GameInt = 22;
 const GENERATION_LEVEL_DIVISOR: GameInt = 3;
-const GRANT_TABLE_BITS: usize = 16;
-const THIRD_GRANT_TABLE: usize = 2;
-const FOURTH_GRANT_TABLE: usize = 3;
-const SEVENTH_GRANT_TABLE: usize = 6;
-const EIGHTH_GRANT_TABLE: usize = 7;
-const TRAIT_GRANT_FIRST_INDEX: usize = 11;
-const TRAIT_GRANT_EXCLUDED_INDEX: usize = 12;
-const FLAG_GRANT_BITS: usize = 6;
-const SPECIAL_EQUIPMENT_GRANT_INDEX: usize = 1;
-const RANDOM_TEMPERAMENT_RANK: u8 = 9;
-const TIMID_TEMPERAMENT_RANK: u8 = 10;
 const RANDOM_TEMPERAMENT_ROLL: GameInt = 9;
 const TIMID_DISCARDED_ROLL: GameInt = 3;
 const TIMID_TEST_ROLL: GameInt = 10;
@@ -335,7 +309,7 @@ fn append_inventory_chain(game: &mut GameState, actor: Id<Actor>, chain: Id<Item
 
 fn actor_variant(game: &GameState, actor: Id<Actor>) -> &ActorTemplate {
     let actor = game.actors.get(actor);
-    &game.bestiary.species[usize::from(actor.kind_index)].variants[usize::from(actor.variant.0)]
+    &game.bestiary.required_species(actor.kind_index).variants[usize::from(actor.variant.0)]
 }
 
 /// Picks the phrase appended after the creature's name: a random one of
@@ -349,16 +323,21 @@ pub fn choose_related_record(
     owner: Id<Actor>,
 ) -> String {
     let actor = game.actors.get(owner);
-    let index = if game
+    let ordinal = if game
         .effects
         .find_by_kind(actor.effects, EFFECT_CREATURE_DISGUISE)
         .is_some()
     {
-        (random.random_below(DESCRIPTION_CHOICE_COUNT) - 1) as usize
+        (random.random_below(DESCRIPTION_CHOICE_COUNT) - 1) as u8
     } else {
-        usize::from(actor.disposition.temperament())
+        actor.disposition.temperament()
     };
-    game.bestiary.related_choices[index].to_owned()
+    let temperament = ActorTemperament::from_ordinal(ordinal)
+        .unwrap_or_else(|| panic!("invalid actor temperament {ordinal}"));
+    game.bestiary
+        .temperament_description(temperament)
+        .unwrap_or_else(|| panic!("missing description for {temperament:?}"))
+        .to_owned()
 }
 
 /// Builds the creature's display name in its dedicated scratch buffer.  A kind-0x95
@@ -414,12 +393,12 @@ pub fn describe_related_owner(
     let mut cursor = game.effects.find_by_kind(actor.effects, EFFECT_FORM_NAME);
     while let Some(record) = cursor {
         let magnitude = game.effects.get(record).magnitude as usize;
-        let name_index = if magnitude == GLOBAL_FORM_NAME_INDEX {
-            magnitude
+        let form_name = if magnitude == GLOBAL_FORM_NAME_INDEX {
+            game.bestiary.global_form_name
         } else {
-            template.form_name_indices[magnitude]
+            template.form_names[magnitude].name
         };
-        text.push_str(game.bestiary.name_entries[name_index].name);
+        text.push_str(form_name);
         text.push_str(DESCRIPTION_SEPARATOR);
         cursor = game
             .effects
@@ -457,8 +436,10 @@ pub fn describe_related_owner(
 // @c-function format_corpse_name
 pub fn format_corpse_name(game: &GameState, record: Id<EffectRecord>) -> String {
     let identity = game.effects.get(record);
-    let template =
-        &game.bestiary.species[identity.strength as usize].variants[identity.magnitude as usize];
+    let template = &game
+        .bestiary
+        .required_species(identity.strength as u8)
+        .variants[identity.magnitude as usize];
     format!("{}{}", template.name, CORPSE_SUFFIX)
 }
 
@@ -480,7 +461,7 @@ pub fn add_described_entry(
     let action = descriptor
         .effect
         .action_definition()
-        .map(|index| &game.type_catalog.actions[usize::from(index)]);
+        .and_then(|id| game.type_catalog.action(id));
     *game.effects.get_mut(entry) = EffectRecord {
         kind: descriptor.effect.record_kind(),
         magnitude,
@@ -508,7 +489,7 @@ pub fn add_described_entry(
 // @c-function add_default_entry
 pub fn add_default_entry(pool: &mut PoolState, game: &mut GameState, owner: Id<Actor>) {
     let level = GameInt::from(game.actors.get(owner).level);
-    let action = &game.type_catalog.actions[usize::from(DEFAULT_ACTION_ID)];
+    let action = game.type_catalog.required_action(DEFAULT_ACTION_ID);
     let grant = ActorGrant {
         effect: CatalogEffect::Action(DEFAULT_ACTION_ID),
         handler: action.handler,
@@ -522,7 +503,8 @@ pub fn add_default_entry(pool: &mut PoolState, game: &mut GameState, owner: Id<A
 /// C: `actorsys.c::count_templates_within_level`.
 // @c-function count_templates_within_level
 pub fn count_templates_within_level(game: &GameState, group: usize, level: GameInt) -> usize {
-    game.bestiary.species[group]
+    game.bestiary
+        .required_species(group as u8)
         .variants
         .iter()
         .take_while(|template| GameInt::from(template.attributes.base_level) <= level)
@@ -533,11 +515,11 @@ pub fn count_templates_within_level(game: &GameState, group: usize, level: GameI
 /// rank passes the gate.
 /// C: `actorsys.c::count_level_ids`.
 // @c-function count_level_ids
-pub fn count_level_ids(game: &GameState, template: &ActorTemplate, level: GameInt) -> usize {
+pub fn count_level_ids(_game: &GameState, template: &ActorTemplate, level: GameInt) -> usize {
     template
-        .form_name_indices
+        .form_names
         .iter()
-        .take_while(|index| game.bestiary.name_entries[**index].rank as GameInt <= level)
+        .take_while(|entry| GameInt::from(entry.rank) <= level)
         .count()
 }
 
@@ -634,7 +616,7 @@ fn initialize_actor_stats(
     template: &ActorTemplate,
     requested_level: GameInt,
 ) {
-    let levelled = template.traits & TEMPLATE_LEVELLED != 0;
+    let levelled = template.generation.level_scaled;
     let actor_level = if levelled {
         if game.actors.get(actor).kind_index == 0 {
             requested_level
@@ -766,47 +748,29 @@ fn apply_template_grants(
     template: &ActorTemplate,
 ) {
     let level = GameInt::from(game.actors.get(actor).level);
-    for (table_index, mask) in template.grant_masks.tables.iter().enumerate() {
-        for bit_index in 0..GRANT_TABLE_BITS {
-            let bit = 1_u16 << bit_index;
-            if mask & bit == 0 {
-                continue;
+    for grant in template.grants.iter().copied() {
+        match grant {
+            crate::model::ActorTemplateGrant::Effect(grant) => {
+                add_described_entry(pool, game, actor, grant, level);
             }
-            if table_index == THIRD_GRANT_TABLE && bit == TEMPLATE_THIRD_GRANT_SEES_HIDDEN {
+            crate::model::ActorTemplateGrant::SeesHidden => {
                 game.actors
                     .get_mut(actor)
                     .state_flags
                     .insert(ActorStateFlags::SEES_HIDDEN);
-            } else if table_index == THIRD_GRANT_TABLE && bit == TEMPLATE_THIRD_GRANT_HIDDEN {
+            }
+            crate::model::ActorTemplateGrant::Hidden => {
                 game.actors
                     .get_mut(actor)
                     .state_flags
                     .insert(ActorStateFlags::HIDDEN);
-            } else if table_index == FOURTH_GRANT_TABLE
-                && bit == TEMPLATE_FOURTH_GRANT_THROUGH_WALLS
-            {
+            }
+            crate::model::ActorTemplateGrant::SeesThroughWalls => {
                 game.actors
                     .get_mut(actor)
                     .state_flags
                     .insert(ActorStateFlags::SEES_THROUGH_WALLS);
-            } else {
-                let grant = game.bestiary.grant_tables[table_index][bit_index];
-                add_described_entry(pool, game, actor, grant, level);
             }
-        }
-    }
-    let mut bit = TEMPLATE_TRAIT_GRANT_FIRST_BIT;
-    for bit_index in TRAIT_GRANT_FIRST_INDEX..GRANT_TABLE_BITS {
-        if bit_index != TRAIT_GRANT_EXCLUDED_INDEX && template.traits & bit != 0 {
-            let grant = game.bestiary.grant_tables[SEVENTH_GRANT_TABLE][bit_index];
-            add_described_entry(pool, game, actor, grant, level);
-        }
-        bit <<= 1;
-    }
-    for bit_index in 0..FLAG_GRANT_BITS {
-        if template.flags & (1_u16 << bit_index) != 0 {
-            let grant = game.bestiary.grant_tables[EIGHTH_GRANT_TABLE][bit_index];
-            add_described_entry(pool, game, actor, grant, level);
         }
     }
 }
@@ -853,10 +817,10 @@ pub fn create_creature(
             (services.random_below(available as GameInt) - 1) as usize
         }
     };
-    let template = game.bestiary.species[kind_index].variants[variant].clone();
+    let template = game.bestiary.required_species(kind_index as u8).variants[variant].clone();
     let selected_form = match form {
         Some(form) => Some(form),
-        None if !template.form_name_indices.is_empty() => {
+        None if !template.form_names.is_empty() => {
             let available = count_level_ids(game, &template, level);
             Some(if available == 0 {
                 0
@@ -867,8 +831,7 @@ pub fn create_creature(
         None => None,
     };
 
-    let copies =
-        usize::from((template.flags & TEMPLATE_EXTRA_COPY_MASK) >> TEMPLATE_EXTRA_COPY_SHIFT) + 1;
+    let copies = usize::from(template.generation.extra_pack_members) + 1;
     let mut pack_leader = None;
     for _ in 0..copies {
         let actor = allocate_creature_record(pool, game);
@@ -886,23 +849,24 @@ pub fn create_creature(
 
         {
             let record = game.actors.get_mut(actor);
-            record.modes.0 = template.attributes.modes & !ITEM_AI_MARK as u8;
+            record.modes.0 = template.attributes.modes.0 & !ITEM_AI_MARK as u8;
             record.kind_index = kind_index as u8;
             record.variant.0 = variant as u8;
             record.glyph = template.attributes.glyph;
-            let temperament_rank =
-                ((template.flags & TEMPLATE_TEMPERAMENT_MASK) >> TEMPLATE_TEMPERAMENT_SHIFT) as u8;
-            let temperament = if temperament_rank == TIMID_TEMPERAMENT_RANK {
-                let _discarded = services.random_below(TIMID_DISCARDED_ROLL);
-                if services.random_below(TIMID_TEST_ROLL) < TIMID_TEST_LIMIT {
-                    TIMID_TEMPERAMENT
-                } else {
-                    WARY_TEMPERAMENT
+            let temperament = match template.generation.temperament {
+                crate::model::TemperamentProfile::Timid => TIMID_TEMPERAMENT,
+                crate::model::TemperamentProfile::Fixed(temperament) => temperament as u8,
+                crate::model::TemperamentProfile::Random => {
+                    (services.random_below(RANDOM_TEMPERAMENT_ROLL) - 1) as u8
                 }
-            } else if temperament_rank == RANDOM_TEMPERAMENT_RANK {
-                (services.random_below(RANDOM_TEMPERAMENT_ROLL) - 1) as u8
-            } else {
-                temperament_rank
+                crate::model::TemperamentProfile::MostlyTimid => {
+                    let _discarded = services.random_below(TIMID_DISCARDED_ROLL);
+                    if services.random_below(TIMID_TEST_ROLL) < TIMID_TEST_LIMIT {
+                        TIMID_TEMPERAMENT
+                    } else {
+                        WARY_TEMPERAMENT
+                    }
+                }
             };
             record.disposition.set_temperament(temperament);
         }
@@ -918,7 +882,7 @@ pub fn create_creature(
             );
         }
         initialize_actor_stats(game, services, actor, &template, level);
-        if template.traits & TEMPLATE_EQUIPPED != 0 {
+        if template.generation.equipped {
             game.actors.get_mut(actor).equipment = Some(allocate_equipment_slots(pool));
             initialize_creature_extras(pool, game, services, actor, level);
         }
@@ -945,8 +909,8 @@ pub fn initialize_creature_extras(
     level: GameInt,
 ) {
     let template = actor_variant(game, creature).clone();
-    if template.traits & TEMPLATE_SPECIAL_EQUIPMENT != 0 {
-        let grant = game.bestiary.grant_tables[SEVENTH_GRANT_TABLE][SPECIAL_EQUIPMENT_GRANT_INDEX];
+    if template.generation.special_equipment {
+        let grant = game.bestiary.special_equipment_grant;
         add_described_entry(pool, game, creature, grant, level);
         if services.random_below(SPECIAL_WEAPON_ROLL) < SPECIAL_WEAPON_THRESHOLD {
             let item_class = if services.random_below(PERCENT_ROLL)
@@ -1014,11 +978,11 @@ pub fn initialize_creature_extras(
         }
     }
 
-    for (trait_bit, tradition) in [
-        (TEMPLATE_DIVINE_LIBRARY, DIVINE_SPELL_TRADITION),
-        (TEMPLATE_ARCANE_LIBRARY, ARCANE_SPELL_TRADITION),
+    for (enabled, tradition) in [
+        (template.generation.divine_library, DIVINE_SPELL_TRADITION),
+        (template.generation.arcane_library, ARCANE_SPELL_TRADITION),
     ] {
-        if template.traits & trait_bit != 0 {
+        if enabled {
             if let Some(library) = manufacture_spell_library(
                 game,
                 services,
@@ -1166,7 +1130,10 @@ pub fn advance_actor_level(
         // tiny class-specific seed: it doubles once per early level, then
         // advances in 262,144-point bands. Recomputing it for every pass is
         // necessary because one XP award can cross several levels at once.
-        let mut requirement = game.bestiary.experience_requirements[usize::from(character_class)];
+        let mut requirement = game
+            .bestiary
+            .experience_requirement(crate::model::ActorVariant(character_class))
+            .expect("player classes have a keyed experience requirement");
         for _ in 0..game.actors.get(actor).level.saturating_sub(1) {
             requirement = if requirement < EXPERIENCE_REQUIREMENT_INCREMENT {
                 requirement.wrapping_add(requirement)
@@ -1462,7 +1429,11 @@ pub fn destroy_actor(
         }
     }
 
-    if actor_variant(game, actor).attributes.modes & TEMPLATE_WITHHOLDS_DEATH_LOOT == 0 {
+    if !actor_variant(game, actor)
+        .attributes
+        .modes
+        .contains(TEMPLATE_WITHHOLDS_DEATH_LOOT)
+    {
         let level = GameInt::from(game.actors.get(actor).level);
         drop_hoard(
             game,
@@ -2130,9 +2101,10 @@ mod tests {
     use super::*;
     use crate::cellrm::{ActorDisplayStyle, RenderedGlyph};
     use crate::model::{
-        test_catalog_slice, test_item_classes, ActionDefinition, ActorSpecies,
-        ActorTemplateAttributes, ActorTemplateHitDice, BestiaryCatalog, BestiaryNameEntry, Dice,
-        ItemCatalog, ItemKind, MapGrid, TerrainKind, TypeCatalog,
+        test_catalog_slice, test_item_classes, ActionDefinition, ActorGeneration, ActorSpecies,
+        ActorSpeciesKind, ActorTemplateAttributes, ActorTemplateHitDice, ActorVariant,
+        BestiaryCatalog, BestiaryNameEntry, ClassExperienceRequirement, Dice, ItemCatalog,
+        ItemKind, MapGrid, TemperamentDescription, TerrainKind, TypeCatalog,
     };
     use std::collections::VecDeque;
 
@@ -2324,50 +2296,78 @@ mod tests {
                 charisma: 6,
                 ..ActorTemplateAttributes::default()
             },
-            traits: TEMPLATE_LEVELLED,
+            generation: ActorGeneration {
+                level_scaled: true,
+                ..ActorGeneration::default()
+            },
             ..ActorTemplate::default()
         }
     }
 
     fn test_game_with_first_template(
-        form_name_indices: &'static [usize],
-        template_flags: GameWord,
-        first_form_name: &'static str,
-        first_form_rank: u8,
-        second_form_rank: u8,
+        form_names: &'static [BestiaryNameEntry],
+        extra_pack_members: u8,
     ) -> GameState {
-        let mut grants = vec![vec![ActorGrant::default(); 16]; 8];
-        grants[7].truncate(6);
-        let grant_tables = test_catalog_slice(grants.into_iter().map(test_catalog_slice).collect());
-        let mut name_entries = vec![BestiaryNameEntry::default(); 36];
-        name_entries[1] = BestiaryNameEntry {
-            name: first_form_name,
-            rank: first_form_rank,
-        };
-        name_entries[2].rank = second_form_rank;
         let mut first_template = template("goblin", 1);
-        first_template.form_name_indices = form_name_indices;
-        first_template.flags = template_flags;
+        first_template.form_names = form_names;
+        first_template.generation.extra_pack_members = extra_pack_members;
         let mut game = GameState {
             map: MapGrid::new(100, 50),
             item_catalog: ItemCatalog {
-                class_tables: test_item_classes(vec![vec![ItemKind::default()]; 10]),
+                classes: test_item_classes(vec![vec![ItemKind::default()]; 10]),
                 name_slots: vec![String::new(); 32],
-                ..ItemCatalog::default()
             },
             type_catalog: action_catalog(),
             bestiary: BestiaryCatalog {
-                name_entries: test_catalog_slice(name_entries),
-                species: vec![ActorSpecies {
+                global_form_name: "human",
+                species: test_catalog_slice(vec![ActorSpecies {
+                    kind: ActorSpeciesKind::Human,
                     name: "goblins",
                     variants: test_catalog_slice(vec![first_template, template("hobgoblin", 5)]),
-                }],
-                grant_tables,
-                related_choices: &[
-                    "choice 0", "choice 1", "choice 2", "choice 3", "choice 4", "choice 5",
-                    "choice 6", "choice 7", "choice 8",
+                }]),
+                special_equipment_grant: ActorGrant::default(),
+                temperament_descriptions: &[
+                    TemperamentDescription {
+                        temperament: ActorTemperament::Timid,
+                        text: "choice 0",
+                    },
+                    TemperamentDescription {
+                        temperament: ActorTemperament::ReservedOne,
+                        text: "choice 1",
+                    },
+                    TemperamentDescription {
+                        temperament: ActorTemperament::Reconsiders,
+                        text: "choice 2",
+                    },
+                    TemperamentDescription {
+                        temperament: ActorTemperament::ReservedThree,
+                        text: "choice 3",
+                    },
+                    TemperamentDescription {
+                        temperament: ActorTemperament::AlwaysHuntsThree,
+                        text: "choice 4",
+                    },
+                    TemperamentDescription {
+                        temperament: ActorTemperament::AlwaysHuntsFour,
+                        text: "choice 5",
+                    },
+                    TemperamentDescription {
+                        temperament: ActorTemperament::Wary,
+                        text: "choice 6",
+                    },
+                    TemperamentDescription {
+                        temperament: ActorTemperament::AlwaysHuntsOne,
+                        text: "choice 7",
+                    },
+                    TemperamentDescription {
+                        temperament: ActorTemperament::AlwaysHuntsTwo,
+                        text: "choice 8",
+                    },
                 ],
-                experience_requirements: &[100; 22],
+                experience_requirements: &[ClassExperienceRequirement {
+                    variant: ActorVariant::RESERVED_ZERO,
+                    base: 100,
+                }],
                 death_phrases: &[" dies"; 7],
                 related_effects: &[CatalogEffect::Kind(26); 11],
             },
@@ -2382,16 +2382,22 @@ mod tests {
     }
 
     fn test_game() -> GameState {
-        test_game_with_first_template(&[], 0, "", 0, 0)
+        test_game_with_first_template(&[], 0)
     }
 
     #[test]
     fn template_and_form_rank_counts_use_structured_catalogs() {
-        let game = test_game_with_first_template(&[1, 2], 0, "", 2, 5);
+        let game = test_game_with_first_template(
+            test_catalog_slice(vec![
+                BestiaryNameEntry { name: "", rank: 2 },
+                BestiaryNameEntry { name: "", rank: 5 },
+            ]),
+            0,
+        );
         assert_eq!(count_templates_within_level(&game, 0, 4), 1);
         assert_eq!(count_templates_within_level(&game, 0, 5), 2);
         assert_eq!(
-            count_level_ids(&game, &game.bestiary.species[0].variants[0], 4),
+            count_level_ids(&game, &game.bestiary.required_species(0).variants[0], 4),
             1
         );
     }
@@ -2414,8 +2420,10 @@ mod tests {
 
     #[test]
     fn creature_factory_sets_stats_form_and_typed_pack_links() {
-        let mut game =
-            test_game_with_first_template(&[1], TEMPLATE_EXTRA_COPY_MASK & (1 << 10), "", 1, 0);
+        let mut game = test_game_with_first_template(
+            test_catalog_slice(vec![BestiaryNameEntry { name: "", rank: 1 }]),
+            1,
+        );
         let mut pool = PoolState::default();
         let mut services = TestServices {
             random: [1, 2, 1, 1, 1, 1].into(),
@@ -2443,7 +2451,13 @@ mod tests {
 
     #[test]
     fn description_uses_form_name_and_true_sight_relationship() {
-        let mut game = test_game_with_first_template(&[1], 0, "black", 0, 0);
+        let mut game = test_game_with_first_template(
+            test_catalog_slice(vec![BestiaryNameEntry {
+                name: "black",
+                rank: 0,
+            }]),
+            0,
+        );
         let mut pool = PoolState::default();
         let mut services = TestServices::default();
         let owner = game.actors.insert(Actor::default());

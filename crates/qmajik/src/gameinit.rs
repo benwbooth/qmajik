@@ -1851,7 +1851,10 @@ pub fn detach_and_free_effect(
     while let Some(effect) = current {
         let record = game.effects.get(effect).clone();
         if game.hero == Some(actor) && record.kind == EFFECT_TIMED_HERO_MARKER {
-            let definition = game.type_catalog.actions[record.magnitude as usize].clone();
+            let definition = game
+                .type_catalog
+                .required_action(record.magnitude as u16)
+                .clone();
             let clear_mask = definition.applicability.clear_mask() as u8;
             if definition.flags & DEFINITION_MODIFIES_STATE != 0 {
                 game.actors.get_mut(actor).state_flags.remove(clear_mask);

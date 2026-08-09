@@ -13,8 +13,9 @@ use crate::menuall::{
     select_menu_list_record, unlink_actor_node, MenuGameServices, MenuState, MenuTarget,
 };
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, Direction, EffectFlags, EffectRecord, EventCallback,
-    EventRecord, GameInt, GameState, GameWord, Id, Item, ItemFlags, ItemKindCapabilities, Position,
+    ActionDefinitionId, Actor, ActorModes, ActorStateFlags, Direction, EffectFlags, EffectRecord,
+    EventCallback, EventRecord, GameInt, GameState, GameWord, Id, Item, ItemFlags,
+    ItemKindCapabilities, Position,
 };
 use crate::navall::{direction_from_delta, direction_from_roll};
 use crate::platform::{KeyCode, SoundEffect};
@@ -82,9 +83,6 @@ const KEY_PAGE_DOWN: KeyCode = 337;
 
 const ITEM_CATEGORY_EDIBLE: GameWord = 16_384;
 const ITEM_CATEGORY_TWO_HANDED: GameWord = 2_048;
-const FIRST_CASTING_TRADITION: GameWord = 8;
-const SECOND_CASTING_TRADITION: GameWord = 16;
-const ALL_CASTING_TRADITIONS: GameWord = FIRST_CASTING_TRADITION | SECOND_CASTING_TRADITION;
 
 const SPELL_LEVEL_INPUT_BYTES: usize = 16;
 const LOCK_PICKER_VARIANTS: [u8; 4] = [5, 11, 13, 19];
@@ -191,9 +189,8 @@ fn item_has_capability(game: &GameState, item: Id<Item>, capability: ItemKindCap
         .contains(capability)
 }
 
-fn action_index(effect: &EffectRecord) -> Option<usize> {
-    (effect.kind & MASTER_VARIANT_MARK != 0)
-        .then_some(usize::from(effect.kind & MASTER_VARIANT_INDEX_MASK))
+fn action_id(effect: &EffectRecord) -> Option<ActionDefinitionId> {
+    (effect.kind & MASTER_VARIANT_MARK != 0).then_some(effect.kind & MASTER_VARIANT_INDEX_MASK)
 }
 
 fn stepped_position(position: Position, direction: Direction) -> Option<Position> {
@@ -402,7 +399,7 @@ pub fn cast_spell(
 ) -> bool {
     const LIGHT_ROLL_FACES: GameInt = 100;
     const LEVELS_PER_SPELL_LEVEL: u8 = 3;
-    const HEADACHE_ACTION: usize = 115;
+    const HEADACHE_ACTION: ActionDefinitionId = 115;
     const MAXIMUM_CAST_LEVEL: GameInt = 30;
 
     let actor_snapshot = game.actors.get(actor).clone();
@@ -414,8 +411,9 @@ pub fn cast_spell(
     else {
         return false;
     };
-    let class_traits = class_definition.traits;
-    if class_traits & ALL_CASTING_TRADITIONS == 0 {
+    let can_cast_divine = class_definition.generation.divine_library;
+    let can_cast_arcane = class_definition.generation.arcane_library;
+    if !can_cast_divine && !can_cast_arcane {
         services.write_message_line("can't cast spells!");
         return false;
     }
@@ -472,11 +470,9 @@ pub fn cast_spell(
         return false;
     };
     let book_flags = game.items.get(book).flags;
-    if class_traits & ALL_CASTING_TRADITIONS != ALL_CASTING_TRADITIONS
-        && ((class_traits & FIRST_CASTING_TRADITION != 0
-            && !book_flags.contains(ItemFlags::FIRST_SPELL_TRADITION))
-            || (class_traits & SECOND_CASTING_TRADITION != 0
-                && !book_flags.contains(ItemFlags::SECOND_SPELL_TRADITION)))
+    if !(can_cast_divine && can_cast_arcane)
+        && ((can_cast_divine && !book_flags.contains(ItemFlags::FIRST_SPELL_TRADITION))
+            || (can_cast_arcane && !book_flags.contains(ItemFlags::SECOND_SPELL_TRADITION)))
     {
         services.write_message_line("can't read this spellbook!");
         return false;
@@ -503,19 +499,21 @@ pub fn cast_spell(
     let mut scan = game.items.get(page).effects;
     while let Some(effect) = scan {
         let record = game.effects.get(effect);
-        if let Some(index) = action_index(record) {
-            if game.type_catalog.actions[index].spell_level
+        if let Some(id) = action_id(record) {
+            if game.type_catalog.required_action(id).spell_level
                 > actor_snapshot.level / LEVELS_PER_SPELL_LEVEL + 1
             {
                 services.write_message_line("the effort causes a headache");
                 services.create_actor_attachment(
                     game,
                     actor,
-                    MASTER_VARIANT_MARK | HEADACHE_ACTION as GameWord,
+                    MASTER_VARIANT_MARK | HEADACHE_ACTION,
                 );
                 game.actors.get_mut(actor).stored_moves =
                     game.actors.get(actor).stored_moves.wrapping_add(u16::from(
-                        game.type_catalog.actions[HEADACHE_ACTION].action_cost,
+                        game.type_catalog
+                            .required_action(HEADACHE_ACTION)
+                            .action_cost,
                     ));
                 return true;
             }
@@ -528,7 +526,7 @@ pub fn cast_spell(
     scan = game.items.get(page).effects;
     while let Some(effect) = scan {
         let record = game.effects.get(effect).clone();
-        if action_index(&record).is_some() {
+        if action_id(&record).is_some() {
             add_text_list_entry(&mut state.menu, game, MenuTarget::Effect(effect), None);
         }
         let mut tail = effect;
@@ -546,10 +544,10 @@ pub fn cast_spell(
         services.write_message_line("none");
         return false;
     };
-    let Some(index) = action_index(game.effects.get(spell)) else {
+    let Some(id) = action_id(game.effects.get(spell)) else {
         return false;
     };
-    let action = game.type_catalog.actions[index].clone();
+    let action = game.type_catalog.required_action(id).clone();
     let cast_level = if !game.prompt_for_spell_level {
         GameInt::from(actor_snapshot.level)
     } else {
@@ -644,8 +642,8 @@ pub fn apply_entity_pending_command(
             services.refresh_actor_view_edges(game, hero);
         }
         services.play_sound_effect(SoundEffect::SweepDouble);
-        if let Some(index) = action_index(game.effects.get(subject)) {
-            services.write_message_line(game.type_catalog.actions[index].name);
+        if let Some(id) = action_id(game.effects.get(subject)) {
+            services.write_message_line(game.type_catalog.required_action(id).name);
         }
         game.effects.get_mut(subject).magnitude = game.event_records.get(command).integer_argument;
         services.dispatch_pending_effect(game, entity, subject);
@@ -2816,10 +2814,10 @@ mod tests {
 
     fn catalog_with_first_flags(first_flags: GameWord) -> ItemCatalog {
         ItemCatalog {
-            class_tables: test_item_classes(vec![vec![
+            classes: test_item_classes(vec![vec![
                 ItemKind {
                     variants: test_catalog_slice(vec![ItemVariant {
-                        flags: first_flags,
+                        flags: crate::model::ItemDescriptorFlags(first_flags),
                         ..ItemVariant::default()
                     }]),
                     capabilities: ItemKindCapabilities::SPELLBOOK,

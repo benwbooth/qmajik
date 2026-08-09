@@ -1454,12 +1454,12 @@ pub fn generate_map_field(
         return false;
     }
     let source_record = game.effects.get(source).clone();
-    let definition_index = usize::from(source_record.kind & MASTER_VARIANT_INDEX_MASK);
-    let definition = game.type_catalog.actions[definition_index].clone();
+    let definition_id = source_record.kind & MASTER_VARIANT_INDEX_MASK;
+    let definition = game.type_catalog.required_action(definition_id).clone();
     let field = make_record(
         state,
         game,
-        definition.effect_kind as GameWord,
+        definition.effect_kind.record_kind(),
         definition.strength as GameInt,
         source_record.magnitude,
         if definition.on_creature_handler == 0 {
@@ -1550,8 +1550,8 @@ pub fn create_definition_field(
         return false;
     }
     let source_record = game.effects.get(source).clone();
-    let definition_index = usize::from(source_record.kind & MASTER_VARIANT_INDEX_MASK);
-    let definition = game.type_catalog.actions[definition_index].clone();
+    let definition_id = source_record.kind & MASTER_VARIANT_INDEX_MASK;
+    let definition = game.type_catalog.required_action(definition_id).clone();
     let field = make_record(
         state,
         game,
@@ -1589,13 +1589,13 @@ pub fn create_definition_field(
             ..EffectRecord::default()
         },
     );
-    if definition.effect_kind != 0 {
+    if definition.effect_kind.record_kind() != 0 {
         insert_effect_after(
             &mut state.item.command.pool,
             game,
             field,
             EffectRecord {
-                kind: definition.effect_kind as GameWord,
+                kind: definition.effect_kind.record_kind(),
                 strength: definition.strength as GameInt,
                 magnitude: source_record.magnitude,
                 tag: TAG_FIELD_CREATURE_EFFECT,

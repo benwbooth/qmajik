@@ -1001,7 +1001,7 @@ mod tests {
     fn detached_item_group_preserves_surrounding_floor_links() {
         let mut game = game_with_map(4, 4);
         game.item_catalog = ItemCatalog {
-            class_tables: test_item_classes(vec![vec![ItemKind {
+            classes: test_item_classes(vec![vec![ItemKind {
                 variants: test_catalog_slice(vec![ItemVariant::default()]),
                 ..ItemKind::default()
             }]]),
