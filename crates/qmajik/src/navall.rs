@@ -234,7 +234,7 @@ pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
     /// Restore the map/status layout after a modal interface closes.
     fn restore_game_screen(&mut self);
     /// Show random rumor.
-    fn show_random_rumor(&mut self) -> String;
+    fn show_random_rumor(&mut self) -> &'static str;
     /// Transfer the selected item or gold offered during parley.
     fn give_parley_change(&mut self, game: &mut GameState, actor: Id<Actor>, amount: GameInt);
     /// Remove item record.
@@ -2074,7 +2074,7 @@ pub fn parley_with_monster(
                     && !rumor_already_given
                 {
                     let rumor = services.show_random_rumor();
-                    services.write_message_line(&rumor);
+                    services.write_message_line(rumor);
                     rumor_already_given = true;
                 } else {
                     services.write_message_line("it snarls, hummph..I've told you too much");

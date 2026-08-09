@@ -49,7 +49,8 @@ The most useful shared files are:
 | `catalogs.rs` | Readable item, actor, action, string, and grant definitions recovered from the DOS data. |
 | `backend.rs` | Indexed framebuffer, drawing primitives, resource decoding, and queued host events. |
 | `source_units.rs` | Authoritative mapping of the nineteen C units to Rust modules. |
-| `embedded_resources.rs` | Six immutable DOS graphics/text resources compiled into the native executable. |
+| `embedded_resources.rs` | Five immutable DOS graphics resources compiled into the native executable. |
+| `rumors.rs` | All 135 tavern rumors decoded from `RUMORS.H` into readable static Rust data. |
 
 ## Gameplay module map
 

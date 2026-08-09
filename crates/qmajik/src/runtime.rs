@@ -534,15 +534,6 @@ impl StatViewGameServices for NativeRuntime {
         self.backend.present();
     }
 
-    fn load_text_resource(&mut self, name: &str) -> Option<String> {
-        let bytes = self.backend.read_resource(name)?;
-        let end = bytes
-            .iter()
-            .position(|byte| *byte == 0)
-            .unwrap_or(bytes.len());
-        Some(String::from_utf8_lossy(&bytes[..end]).into_owned())
-    }
-
     fn total_actor_effect(
         &mut self,
         game: &GameState,
@@ -1312,7 +1303,7 @@ impl NavigationGameServices for NativeRuntime {
         self.backend.present();
     }
 
-    fn show_random_rumor(&mut self) -> String {
+    fn show_random_rumor(&mut self) -> &'static str {
         crate::statview::show_random_rumor(self)
     }
 

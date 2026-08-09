@@ -38,6 +38,7 @@ pub mod parley;
 pub mod platform;
 pub mod poolmem;
 pub mod rom_font;
+pub mod rumors;
 pub mod runtime;
 pub mod source_units;
 pub mod statall;

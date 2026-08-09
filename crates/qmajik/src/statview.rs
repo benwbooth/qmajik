@@ -14,6 +14,7 @@ use crate::model::{
 use crate::parley::ParleyState;
 use crate::platform::SoundEffect;
 use crate::poolmem::{free_record_chain, PoolState};
+use crate::rumors::RUMORS;
 use crate::worldsys::{format_item_display_name, manufacture_item, ItemManufactureRequest};
 
 const STATUS_PANEL_HIT_POINTS_LINE: u8 = 2;
@@ -273,8 +274,6 @@ pub trait StatViewGameServices: ActorGameServices {
     fn echo_input_glyph(&mut self, glyph: u8);
     /// Erase the most recently echoed text-entry glyph.
     fn erase_input_glyph(&mut self);
-    /// Load text resource.
-    fn load_text_resource(&mut self, name: &str) -> Option<String>;
     /// Sum matching active and equipment effects on an actor.
     fn total_actor_effect(
         &mut self,
@@ -574,30 +573,16 @@ pub fn decode_rumor(text: &mut [u8]) {
     }
 }
 
-/// Pick a random line from rumors.h: the first line holds the rumor
-/// count, a d(count) roll picks how many lines to read into the buffer,
-/// and the last one read is decoded in place.
+/// Pick one of the decoded [`RUMORS`] with the DOS game's one-based d(count)
+/// roll. The original read and decoded that many lines from `RUMORS.H`; direct
+/// indexing is the semantic equivalent now that the text lives in Rust.
 /// C: `statview.c::show_random_rumor`.
 // @c-function show_random_rumor
-pub fn show_random_rumor(services: &mut impl StatViewGameServices) -> String {
-    let Some(file) = services.load_text_resource("rumors.h") else {
-        return "no rumors today".to_owned();
-    };
-    let mut lines = file.lines();
-    let Some(count_line) = lines.next() else {
-        return "no rumors today".to_owned();
-    };
-    let rumor_count = parse_number(count_line.trim_start_matches(' ').as_bytes()) as GameInt;
-    if rumor_count <= 0 {
-        return "no rumors today".to_owned();
-    }
-    let selected = services.random_below(rumor_count) as usize;
-    let Some(encoded) = lines.nth(selected - 1) else {
-        return "no rumors today".to_owned();
-    };
-    let mut decoded = encoded.as_bytes().to_vec();
-    decode_rumor(&mut decoded);
-    String::from_utf8_lossy(&decoded).into_owned()
+pub fn show_random_rumor(services: &mut impl StatViewGameServices) -> &'static str {
+    let rumor_count = GameInt::try_from(RUMORS.len()).expect("rumor table fits a DOS signed word");
+    let one_based_roll = services.random_below(rumor_count);
+    let index = usize::try_from(one_based_roll - 1).expect("one-based rumor roll is positive");
+    RUMORS[index]
 }
 
 /// Reading a rumor: an acting creature with base intelligence under
@@ -620,7 +605,7 @@ pub fn show_rumor_event(
     } else {
         services.write_message_line("you decode it, it says:");
         let rumor = show_random_rumor(services);
-        services.write_message_line(&rumor);
+        services.write_message_line(rumor);
     }
 }
 
