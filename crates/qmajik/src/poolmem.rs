@@ -74,42 +74,52 @@ struct PoolData {
 }
 
 impl PoolState {
+    /// Perform the common allocated count operation.
     pub fn common_allocated_count(&self) -> usize {
         self.data.borrow().common_allocated_count
     }
 
+    /// Perform the item allocated count operation.
     pub fn item_allocated_count(&self) -> usize {
         self.data.borrow().item_allocated_count
     }
 
+    /// Perform the creature allocated count operation.
     pub fn creature_allocated_count(&self) -> usize {
         self.data.borrow().creature_allocated_count
     }
 
+    /// Perform the freed record count operation.
     pub fn freed_record_count(&self) -> usize {
         self.data.borrow().released_effects.len()
     }
 
+    /// Perform the released item count operation.
     pub fn released_item_count(&self) -> usize {
         self.data.borrow().released_items.len()
     }
 
+    /// Perform the released creature count operation.
     pub fn released_creature_count(&self) -> usize {
         self.data.borrow().released_creatures.len()
     }
 
+    /// Perform the spare record count operation.
     pub fn spare_record_count(&self) -> usize {
         self.data.borrow().spare_effects.len()
     }
 
+    /// Perform the spare item count operation.
     pub fn spare_item_count(&self) -> usize {
         self.data.borrow().spare_items.len()
     }
 
+    /// Perform the spare creature count operation.
     pub fn spare_creature_count(&self) -> usize {
         self.data.borrow().spare_creatures.len()
     }
 
+    /// Perform the saved bundle count operation.
     pub fn saved_bundle_count(&self) -> usize {
         self.data.borrow().saved_equipment.len()
     }
@@ -117,13 +127,16 @@ impl PoolState {
 
 /// Cross-translation-unit behavior called by `poolmem.c`.
 pub trait PoolGameServices: RandomSource + MessageSink + SoundSink {
+    /// Perform the gather square records operation.
     fn gather_square_records(
         &mut self,
         game: &mut GameState,
         collected: &mut Vec<Id<EventRecord>>,
         source: Id<Actor>,
     );
+    /// Perform the recycle event operation.
     fn recycle_event(&mut self, game: &mut GameState, event: Id<EventRecord>);
+    /// Perform the total actor effect operation.
     fn total_actor_effect(
         &mut self,
         game: &GameState,
@@ -131,7 +144,9 @@ pub trait PoolGameServices: RandomSource + MessageSink + SoundSink {
         effect_or_tag: u16,
         base: GameInt,
     ) -> GameInt;
+    /// Roll dice total.
     fn roll_dice_total(&mut self, base: GameInt, count: GameInt, faces: GameInt) -> GameInt;
+    /// Run item impact effects.
     fn run_item_impact_effects(
         &mut self,
         game: &mut GameState,
@@ -139,6 +154,7 @@ pub trait PoolGameServices: RandomSource + MessageSink + SoundSink {
         tag: u16,
         defender: Id<Actor>,
     );
+    /// Apply material reaction.
     fn apply_material_reaction(
         &mut self,
         game: &mut GameState,
@@ -146,44 +162,56 @@ pub trait PoolGameServices: RandomSource + MessageSink + SoundSink {
         item: Id<Item>,
         damage: GameInt,
     ) -> GameInt;
+    /// Remove actor item.
     fn remove_actor_item(&mut self, game: &mut GameState, item: Id<Item>, announce: bool);
+    /// Resolve actor attack.
     fn resolve_actor_attack(
         &mut self,
         game: &mut GameState,
         attacker: Id<Actor>,
         defender: Id<Actor>,
     ) -> bool;
+    /// Dispatch damage handler.
     fn dispatch_damage_handler(
         &mut self,
         game: &mut GameState,
         defender: Id<Actor>,
         effect: Id<EffectRecord>,
     );
+    /// Perform the intercept damage with shield operation.
     fn intercept_damage_with_shield(
         &mut self,
         game: &mut GameState,
         defender: Id<Actor>,
         damage: GameInt,
     ) -> GameInt;
+    /// Perform the actor is visible from operation.
     fn actor_is_visible_from(
         &mut self,
         game: &GameState,
         viewer_position: Position,
         actor: Id<Actor>,
     ) -> bool;
+    /// Perform the describe actor operation.
     fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
+    /// Perform the visible actor reaction operation.
     fn visible_actor_reaction(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Create actor position record.
     fn create_actor_position_record(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Perform the destroy actor operation.
     fn destroy_actor(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Perform the detach and free effect operation.
     fn detach_and_free_effect(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         effect: Id<EffectRecord>,
     );
+    /// Set actor state.
     fn set_actor_state(&mut self, game: &mut GameState, actor: Id<Actor>, state: u8);
 }
 
+/// Implement the recovered allocate pool record operation.
 /// C: `poolmem.c::allocate_pool_record`.
 // @c-function allocate_pool_record
 pub fn allocate_pool_record(pool: &mut PoolState, game: &mut GameState) -> Id<EffectRecord> {
@@ -200,6 +228,7 @@ pub fn allocate_pool_record(pool: &mut PoolState, game: &mut GameState) -> Id<Ef
     }
 }
 
+/// Implement the recovered allocate creature record operation.
 /// C: `poolmem.c::allocate_creature_record`.
 // @c-function allocate_creature_record
 pub fn allocate_creature_record(pool: &mut PoolState, game: &mut GameState) -> Id<Actor> {
@@ -222,6 +251,7 @@ pub fn allocate_creature_record(pool: &mut PoolState, game: &mut GameState) -> I
     }
 }
 
+/// Implement the recovered allocate item record operation.
 /// C: `poolmem.c::allocate_item_record`.
 // @c-function allocate_item_record
 pub fn allocate_item_record(pool: &mut PoolState, game: &mut GameState) -> Id<Item> {
@@ -238,6 +268,7 @@ pub fn allocate_item_record(pool: &mut PoolState, game: &mut GameState) -> Id<It
     }
 }
 
+/// Implement the recovered allocate equipment slots operation.
 /// C: `poolmem.c::allocate_equipment_slots`.
 // @c-function allocate_equipment_slots
 pub fn allocate_equipment_slots(pool: &mut PoolState) -> EquipmentSlots {
@@ -250,6 +281,7 @@ pub fn allocate_equipment_slots(pool: &mut PoolState) -> EquipmentSlots {
     }
 }
 
+/// Release record chain using the recovered rules.
 /// C: `poolmem.c::free_record_chain`.
 // @c-function free_record_chain
 pub fn free_record_chain(
@@ -270,6 +302,7 @@ pub fn free_record_chain(
     }
 }
 
+/// Release item chain using the recovered rules.
 /// C: `poolmem.c::release_item_chain`.
 // @c-function release_item_chain
 pub fn release_item_chain(pool: &mut PoolState, game: &mut GameState, mut node: Option<Id<Item>>) {
@@ -289,6 +322,7 @@ pub fn release_item_chain(pool: &mut PoolState, game: &mut GameState, mut node: 
     }
 }
 
+/// Release pointer bundle using the recovered rules.
 /// C: `poolmem.c::release_pointer_bundle`.
 // @c-function release_pointer_bundle
 pub fn release_pointer_bundle(
@@ -309,6 +343,7 @@ pub fn release_pointer_bundle(
     pool.data.borrow_mut().saved_equipment.push(bundle);
 }
 
+/// Release creature record using the recovered rules.
 /// C: `poolmem.c::release_creature_record`.
 // @c-function release_creature_record
 pub fn release_creature_record(
@@ -344,6 +379,7 @@ pub fn release_creature_record(
     pool.data.borrow_mut().released_creatures.push(actor);
 }
 
+/// Implement the recovered reclaim released creatures operation.
 /// C: `poolmem.c::reclaim_released_creatures`.
 // @c-function reclaim_released_creatures
 pub fn reclaim_released_creatures(pool: &mut PoolState, game: &GameState) {
@@ -364,6 +400,7 @@ pub fn reclaim_released_creatures(pool: &mut PoolState, game: &GameState) {
     pool.data.borrow_mut().released_creatures = retained;
 }
 
+/// Implement the recovered reclaim released items operation.
 /// C: `poolmem.c::reclaim_released_items`.
 // @c-function reclaim_released_items
 pub fn reclaim_released_items(pool: &mut PoolState, game: &GameState) {
@@ -384,6 +421,7 @@ pub fn reclaim_released_items(pool: &mut PoolState, game: &GameState) {
     pool.data.borrow_mut().released_items = retained;
 }
 
+/// Implement the recovered reclaim freed records operation.
 /// C: `poolmem.c::reclaim_freed_records`.
 // @c-function reclaim_freed_records
 pub fn reclaim_freed_records(pool: &mut PoolState, game: &GameState) {
@@ -404,6 +442,7 @@ pub fn reclaim_freed_records(pool: &mut PoolState, game: &GameState) {
     pool.data.borrow_mut().released_effects = retained;
 }
 
+/// Implement the recovered rebuild related references operation.
 /// C: `poolmem.c::rebuild_related_references`.
 // @c-function rebuild_related_references
 pub fn rebuild_related_references(
@@ -426,6 +465,7 @@ pub fn rebuild_related_references(
     reclaim_freed_records(pool, game);
 }
 
+/// Unlink node from tail order using the recovered rules.
 /// C: `poolmem.c::unlink_node_from_tail_order`.
 ///
 /// The native event queue owns order directly, so unlinking removes the typed
@@ -442,6 +482,7 @@ pub fn unlink_node_from_tail_order(
     true
 }
 
+/// Implement the recovered take holder of creature operation.
 /// C: `poolmem.c::take_holder_of_creature`.
 // @c-function take_holder_of_creature
 pub fn take_holder_of_creature(
@@ -457,6 +498,7 @@ pub fn take_holder_of_creature(
     Some(holder)
 }
 
+/// Implement the recovered take holder of item operation.
 /// C: `poolmem.c::take_holder_of_item`.
 // @c-function take_holder_of_item
 pub fn take_holder_of_item(game: &mut GameState, item: Id<Item>) -> Option<Id<EventRecord>> {
@@ -469,6 +511,7 @@ pub fn take_holder_of_item(game: &mut GameState, item: Id<Item>) -> Option<Id<Ev
     Some(holder)
 }
 
+/// Implement the recovered take holder of record operation.
 /// C: `poolmem.c::take_holder_of_record`.
 // @c-function take_holder_of_record
 pub fn take_holder_of_record(
@@ -484,6 +527,7 @@ pub fn take_holder_of_record(
     Some(holder)
 }
 
+/// Remove stale holders using the recovered rules.
 /// C: `poolmem.c::remove_stale_holders`.
 // @c-function remove_stale_holders
 pub fn remove_stale_holders(game: &mut GameState, services: &mut impl PoolGameServices) {
@@ -588,6 +632,7 @@ fn apply_weapon_damage(
         .contains(ActorStateFlags::GONE)
 }
 
+/// Implement the recovered melee apply hit damage operation.
 /// C: `poolmem.c::melee_apply_hit_damage`.
 // @c-function melee_apply_hit_damage
 pub fn melee_apply_hit_damage(

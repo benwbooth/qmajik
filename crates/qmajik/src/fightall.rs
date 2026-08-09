@@ -81,7 +81,9 @@ const LAST_INTERIOR_COLUMN: GameInt = 48;
 const WALL_GLYPH: u8 = 219;
 
 #[derive(Clone, Debug, Default)]
+/// Persistent state for fight operations.
 pub struct FightState {
+    /// Semantic item value.
     pub item: ItemState,
     /// Runtime strength used by the definition-linked persistent field.
     pub map_field_base_strength: GameInt,
@@ -91,6 +93,7 @@ pub struct FightState {
 /// game composition. Every method corresponds to real recovered behavior;
 /// integer handler selectors never become host function pointers.
 pub trait FightGameServices: ItemGameServices {
+    /// Dispatch total effect handler.
     fn dispatch_total_effect_handler(
         &mut self,
         game: &GameState,
@@ -98,7 +101,9 @@ pub trait FightGameServices: ItemGameServices {
         effect: Id<EffectRecord>,
         running_total: GameInt,
     ) -> GameInt;
+    /// Perform the place current linked target operation.
     fn place_current_linked_target(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Perform the flash visible impact operation.
     fn flash_visible_impact(
         &mut self,
         game: &GameState,
@@ -106,6 +111,7 @@ pub trait FightGameServices: ItemGameServices {
         true_glyph: RenderedGlyph,
         restored_character: u8,
     );
+    /// Perform the blink map item operation.
     fn blink_map_item(
         &mut self,
         game: &GameState,
@@ -113,6 +119,7 @@ pub trait FightGameServices: ItemGameServices {
         glyph: u8,
         effect_coloured: bool,
     );
+    /// Perform the deep border colour operation.
     fn deep_border_colour(&self) -> u8;
 }
 
@@ -241,6 +248,7 @@ fn detach_single_actor_effect(
     detach_actor_effect(&mut state.item.command.pool, game, actor, effect);
 }
 
+/// Remove actor record using the recovered rules.
 /// C: `fightall.c::remove_actor_record`.
 // @c-function remove_actor_record
 pub fn remove_actor_record(
@@ -277,6 +285,7 @@ pub fn remove_actor_record(
     release_item_chain(&mut state.item.command.pool, game, Some(item));
 }
 
+/// Apply visible impact using the recovered rules.
 /// C: `fightall.c::apply_visible_impact`.
 // @c-function apply_visible_impact
 pub fn apply_visible_impact(
@@ -316,6 +325,7 @@ pub fn apply_visible_impact(
     true
 }
 
+/// Implement the recovered halve target record operation.
 /// C: `fightall.c::halve_target_record`.
 // @c-function halve_target_record
 pub fn halve_target_record(
@@ -346,6 +356,7 @@ pub fn halve_target_record(
     false
 }
 
+/// Count effect amount using the recovered rules.
 /// C: `fightall.c::count_effect_amount`.
 // @c-function count_effect_amount
 pub fn count_effect_amount(game: &GameState, actor: Id<Actor>, kind: GameWord) -> GameInt {
@@ -375,6 +386,7 @@ pub fn count_effect_amount(game: &GameState, actor: Id<Actor>, kind: GameWord) -
     total.min(PERCENT_ROLL_FACES)
 }
 
+/// Apply probabilistic actor damage using the recovered rules.
 /// C: `fightall.c::apply_probabilistic_actor_damage`.
 // @c-function apply_probabilistic_actor_damage
 pub fn apply_probabilistic_actor_damage(
@@ -414,6 +426,7 @@ pub fn apply_probabilistic_actor_damage(
     false
 }
 
+/// Apply actor resource drain using the recovered rules.
 /// C: `fightall.c::apply_actor_resource_drain`.
 // @c-function apply_actor_resource_drain
 pub fn apply_actor_resource_drain(
@@ -459,6 +472,7 @@ pub fn apply_actor_resource_drain(
     false
 }
 
+/// Update actor smoke damage using the recovered rules.
 /// C: `fightall.c::update_actor_smoke_damage`.
 // @c-function update_actor_smoke_damage
 pub fn update_actor_smoke_damage(
@@ -498,6 +512,7 @@ pub fn update_actor_smoke_damage(
     false
 }
 
+/// Resolve weapon impact using the recovered rules.
 /// C: `fightall.c::resolve_weapon_impact`.
 // @c-function resolve_weapon_impact
 pub fn resolve_weapon_impact(
@@ -566,6 +581,7 @@ pub fn resolve_weapon_impact(
     false
 }
 
+/// Apply noxious gas using the recovered rules.
 /// C: `fightall.c::apply_noxious_gas`.
 // @c-function apply_noxious_gas
 pub fn apply_noxious_gas(
@@ -614,6 +630,7 @@ pub fn apply_noxious_gas(
     false
 }
 
+/// Process target interaction using the recovered rules.
 /// C: `fightall.c::process_target_interaction`.
 // @c-function process_target_interaction
 pub fn process_target_interaction(
@@ -681,6 +698,7 @@ pub fn process_target_interaction(
     true
 }
 
+/// Apply range gated effect using the recovered rules.
 /// C: `fightall.c::apply_range_gated_effect`.
 // @c-function apply_range_gated_effect
 pub fn apply_range_gated_effect(
@@ -747,6 +765,7 @@ pub fn apply_range_gated_effect(
     false
 }
 
+/// Implement the recovered attach scheduled item effect operation.
 /// C: `fightall.c::attach_scheduled_item_effect`.
 // @c-function attach_scheduled_item_effect
 pub fn attach_scheduled_item_effect(
@@ -782,6 +801,7 @@ pub fn attach_scheduled_item_effect(
     false
 }
 
+/// Apply guarded effect using the recovered rules.
 /// C: `fightall.c::apply_guarded_effect`.
 // @c-function apply_guarded_effect
 pub fn apply_guarded_effect(
@@ -810,6 +830,7 @@ pub fn apply_guarded_effect(
     false
 }
 
+/// Implement the recovered decay item effect magnitude operation.
 /// C: `fightall.c::decay_item_effect_magnitude`.
 // @c-function decay_item_effect_magnitude
 pub fn decay_item_effect_magnitude(
@@ -831,6 +852,7 @@ pub fn decay_item_effect_magnitude(
     false
 }
 
+/// Implement the recovered decay creature effect magnitude operation.
 /// C: `fightall.c::decay_creature_effect_magnitude`.
 // @c-function decay_creature_effect_magnitude
 pub fn decay_creature_effect_magnitude(
@@ -867,6 +889,7 @@ fn field_position(game: &GameState, record: Id<EffectRecord>) -> Option<Position
     ))
 }
 
+/// Implement the recovered decay position record operation.
 /// C: `fightall.c::decay_position_record`.
 // @c-function decay_position_record
 pub fn decay_position_record(
@@ -903,6 +926,7 @@ pub fn decay_position_record(
     false
 }
 
+/// Update decaying record using the recovered rules.
 /// C: `fightall.c::update_decaying_record`.
 // @c-function update_decaying_record
 pub fn update_decaying_record(
@@ -1010,10 +1034,13 @@ fn displacement_for_weight(force: GameInt, weight: u8) -> GameInt {
 /// the result is deliberately packed into a destination record.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct OffsetPosition {
+    /// Dungeon-map row.
     pub row: GameInt,
+    /// Dungeon-map column.
     pub column: GameInt,
 }
 
+/// Return the dungeon position for offset.
 /// C: `fightall.c::offset_position`.
 // @c-function offset_position
 pub fn offset_position(
@@ -1068,6 +1095,7 @@ fn append_flight_target(
     )
 }
 
+/// Apply actor impact using the recovered rules.
 /// C: `fightall.c::apply_actor_impact`.
 // @c-function apply_actor_impact
 pub fn apply_actor_impact(
@@ -1162,6 +1190,7 @@ pub fn apply_actor_impact(
     false
 }
 
+/// Process collision effect using the recovered rules.
 /// C: `fightall.c::process_collision_effect`.
 // @c-function process_collision_effect
 pub fn process_collision_effect(
@@ -1211,6 +1240,7 @@ pub fn process_collision_effect(
     false
 }
 
+/// Update actor revival using the recovered rules.
 /// C: `fightall.c::update_actor_revival`.
 // @c-function update_actor_revival
 pub fn update_actor_revival(
@@ -1282,6 +1312,7 @@ fn prepend_record_chain(
     chain
 }
 
+/// Prepend effect chain using the recovered rules.
 /// C: `fightall.c::prepend_effect_chain`.
 // @c-function prepend_effect_chain
 pub fn prepend_effect_chain(
@@ -1294,6 +1325,7 @@ pub fn prepend_effect_chain(
     false
 }
 
+/// Prepend contents chain using the recovered rules.
 /// C: `fightall.c::prepend_contents_chain`.
 // @c-function prepend_contents_chain
 pub fn prepend_contents_chain(
@@ -1306,6 +1338,7 @@ pub fn prepend_contents_chain(
     false
 }
 
+/// Implement the recovered generate map field operation.
 /// C: `fightall.c::generate_map_field`.
 // @c-function generate_map_field
 pub fn generate_map_field(
@@ -1395,6 +1428,7 @@ pub fn generate_map_field(
     false
 }
 
+/// Create definition field using the recovered rules.
 /// C: `fightall.c::create_definition_field`.
 // @c-function create_definition_field
 pub fn create_definition_field(
@@ -1489,6 +1523,7 @@ pub fn create_definition_field(
     false
 }
 
+/// Implement the recovered pace after effects operation.
 /// C: `fightall.c::pace_after_effects`.
 // @c-function pace_after_effects
 pub fn pace_after_effects(
@@ -1534,6 +1569,7 @@ fn apply_tagged_effect_chain(
     total
 }
 
+/// Implement the recovered total actor effect operation.
 /// C: `fightall.c::total_actor_effect`.
 // @c-function total_actor_effect
 pub fn total_actor_effect(
@@ -1590,6 +1626,7 @@ pub fn total_actor_effect(
     }
 }
 
+/// Start item flight using the recovered rules.
 /// C: `fightall.c::start_item_flight`.
 // @c-function start_item_flight
 pub fn start_item_flight(
@@ -1674,6 +1711,7 @@ pub fn start_item_flight(
     false
 }
 
+/// Apply position damage using the recovered rules.
 /// C: `fightall.c::apply_position_damage`.
 // @c-function apply_position_damage
 pub fn apply_position_damage(
@@ -1704,6 +1742,7 @@ pub fn apply_position_damage(
     false
 }
 
+/// Resolve actor collision using the recovered rules.
 /// C: `fightall.c::resolve_actor_collision`.
 // @c-function resolve_actor_collision
 pub fn resolve_actor_collision(
@@ -1781,6 +1820,7 @@ pub fn resolve_actor_collision(
     false
 }
 
+/// Implement the recovered map neighborhood is walled operation.
 /// C: `fightall.c::map_neighborhood_is_walled`.
 // @c-function map_neighborhood_is_walled
 pub fn map_neighborhood_is_walled(game: &GameState, position: Position) -> bool {
@@ -1798,6 +1838,7 @@ pub fn map_neighborhood_is_walled(game: &GameState, position: Position) -> bool 
     true
 }
 
+/// Refresh empty mapchar using the recovered rules.
 /// C: `fightall.c::refresh_empty_mapchar`.
 // @c-function refresh_empty_mapchar
 pub fn refresh_empty_mapchar(
@@ -1837,6 +1878,7 @@ pub fn refresh_empty_mapchar(
     false
 }
 
+/// Update map display cell using the recovered rules.
 /// C: `fightall.c::update_map_display_cell`.
 // @c-function update_map_display_cell
 pub fn update_map_display_cell(
@@ -1876,6 +1918,7 @@ fn item_is_drawable_on_map(game: &GameState, item: Id<Item>) -> bool {
         .contains(ItemKindCapabilities::UNDRAWN_MAP_FEATURE)
 }
 
+/// Refresh object cell using the recovered rules.
 /// C: `fightall.c::refresh_object_cell`.
 // @c-function refresh_object_cell
 pub fn refresh_object_cell(
@@ -1934,6 +1977,7 @@ pub fn refresh_object_cell(
     false
 }
 
+/// Refresh object glyph using the recovered rules.
 /// C: `fightall.c::refresh_object_glyph`.
 // @c-function refresh_object_glyph
 pub fn refresh_object_glyph(
@@ -1969,6 +2013,7 @@ pub fn refresh_object_glyph(
     false
 }
 
+/// Apply age displacement using the recovered rules.
 /// C: `fightall.c::apply_age_displacement`.
 // @c-function apply_age_displacement
 pub fn apply_age_displacement(
@@ -2041,6 +2086,7 @@ pub fn apply_age_displacement(
     false
 }
 
+/// Move selected object using the recovered rules.
 /// C: `fightall.c::move_selected_object`.
 // @c-function move_selected_object
 pub fn move_selected_object(

@@ -163,33 +163,41 @@ const FLYING_REMAINS_UNDER: i16 = 16;
 /// Every method represents a real C call; final game composition connects it
 /// to the matching translated unit and SDL backend.
 pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
+    /// Draw hit points.
     fn draw_hit_points(&mut self, game: &GameState, actor: Id<Actor>);
+    /// Draw mana.
     fn draw_mana(&mut self, game: &GameState, actor: Id<Actor>);
+    /// Refresh actor view edges.
     fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Move toward linked actor.
     fn move_toward_linked_actor(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         movement: Id<EffectRecord>,
     );
+    /// Move actor along line.
     fn move_actor_along_line(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         movement: Id<EffectRecord>,
     );
+    /// Perform the object attempt step operation.
     fn object_attempt_step(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         direction: Direction,
     ) -> bool;
+    /// Run item tag until handled.
     fn run_item_tag_until_handled(
         &mut self,
         game: &mut GameState,
         item: Id<Item>,
         tag: EffectTag,
     ) -> bool;
+    /// Perform the item effects handle operation.
     fn item_effects_handle(
         &mut self,
         game: &mut GameState,
@@ -197,27 +205,39 @@ pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
         tag: EffectTag,
         target: NavigationEffectTarget,
     ) -> bool;
+    /// Perform the walk mutating item effects operation.
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: EffectTag);
+    /// Choose inventory item.
     fn choose_inventory_item(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         wearable_only: bool,
     ) -> Option<Id<Item>>;
+    /// Choose worn item.
     fn choose_worn_item(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Id<Item>>;
+    /// Choose pin anchor slot.
     fn choose_pin_anchor_slot(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<usize>;
+    /// Find free equipment slot.
     fn find_free_equipment_slot(
         &mut self,
         game: &GameState,
         actor: Id<Actor>,
         item: Id<Item>,
     ) -> Option<usize>;
+    /// Perform the blink map position operation.
     fn blink_map_position(&mut self, game: &GameState, glyph: u8, position: Position);
+    /// Perform the enter parley screen operation.
     fn enter_parley_screen(&mut self);
+    /// Draw parley menu.
     fn draw_parley_menu(&mut self, title: &str, actions: &[&str]);
+    /// Perform the restore game screen operation.
     fn restore_game_screen(&mut self);
+    /// Show random rumor.
     fn show_random_rumor(&mut self) -> String;
+    /// Perform the give parley change operation.
     fn give_parley_change(&mut self, game: &mut GameState, actor: Id<Actor>, amount: GameInt);
+    /// Remove item record.
     fn remove_item_record(
         &mut self,
         pool: &mut PoolState,
@@ -228,8 +248,11 @@ pub trait NavigationGameServices: ActorGameServices + PoolGameServices {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Closed set of semantic navigation effect target choices.
 pub enum NavigationEffectTarget {
+    /// Use the actor case.
     Actor(Id<Actor>),
+    /// Use the item case.
     Item(Id<Item>),
 }
 
@@ -455,6 +478,7 @@ fn inventory_contains_flag(game: &GameState, actor: Id<Actor>, flag: GameWord) -
     })
 }
 
+/// Update actor rest using the recovered rules.
 /// C: `navall.c::update_actor_rest`.
 // @c-function update_actor_rest
 pub fn update_actor_rest(
@@ -508,6 +532,7 @@ pub fn update_actor_rest(
     true
 }
 
+/// Implement the recovered confused wander or pursue tick operation.
 /// C: `navall.c::confused_wander_or_pursue_tick`.
 // @c-function confused_wander_or_pursue_tick
 pub fn confused_wander_or_pursue_tick(
@@ -538,6 +563,7 @@ pub fn confused_wander_or_pursue_tick(
     true
 }
 
+/// Update actor jump using the recovered rules.
 /// C: `navall.c::update_actor_jump`.
 // @c-function update_actor_jump
 pub fn update_actor_jump(
@@ -680,6 +706,7 @@ pub fn update_actor_jump(
     true
 }
 
+/// Select random action using the recovered rules.
 /// C: `navall.c::choose_random_action`.
 // @c-function choose_random_action
 pub fn choose_random_action(
@@ -700,6 +727,7 @@ pub fn choose_random_action(
     try_actor_direction_fallbacks(pool, game, services, actor, direction)
 }
 
+/// Select retreat direction using the recovered rules.
 /// C: `navall.c::choose_retreat_direction`.
 // @c-function choose_retreat_direction
 pub fn choose_retreat_direction(
@@ -751,6 +779,7 @@ pub fn choose_retreat_direction(
     }
 }
 
+/// Clear node marks using the recovered rules.
 /// C: `navall.c::clear_node_marks`.
 // @c-function clear_node_marks
 pub fn clear_node_marks(game: &mut GameState, actor: Id<Actor>) {
@@ -766,6 +795,7 @@ pub fn clear_node_marks(game: &mut GameState, actor: Id<Actor>) {
     }
 }
 
+/// Implement the recovered try actor direction fallbacks operation.
 /// C: `navall.c::try_actor_direction_fallbacks`.
 // @c-function try_actor_direction_fallbacks
 pub fn try_actor_direction_fallbacks(
@@ -797,6 +827,7 @@ pub fn try_actor_direction_fallbacks(
     true
 }
 
+/// Apply record delta using the recovered rules.
 /// C: `navall.c::apply_record_delta`.
 // @c-function apply_record_delta
 pub fn apply_record_delta(game: &GameState, from: Id<Actor>, to: Id<Actor>) -> Option<Direction> {
@@ -808,6 +839,7 @@ pub fn apply_record_delta(game: &GameState, from: Id<Actor>, to: Id<Actor>) -> O
     )
 }
 
+/// Implement the recovered shopkeeper track customer operation.
 /// C: `navall.c::shopkeeper_track_customer`.
 // @c-function shopkeeper_track_customer
 pub fn shopkeeper_track_customer(
@@ -901,6 +933,7 @@ pub fn shopkeeper_track_customer(
     true
 }
 
+/// Apply pool immersion using the recovered rules.
 /// C: `navall.c::apply_pool_immersion`.
 // @c-function apply_pool_immersion
 pub fn apply_pool_immersion(
@@ -988,6 +1021,7 @@ pub fn apply_pool_immersion(
     false
 }
 
+/// Resolve actor theft using the recovered rules.
 /// C: `navall.c::resolve_actor_theft`.
 // @c-function resolve_actor_theft
 pub fn resolve_actor_theft(
@@ -1036,6 +1070,7 @@ pub fn resolve_actor_theft(
     true
 }
 
+/// Implement the recovered wake on noise operation.
 /// C: `navall.c::wake_on_noise`.
 // @c-function wake_on_noise
 pub fn wake_on_noise(
@@ -1114,6 +1149,7 @@ pub fn wake_on_noise(
     true
 }
 
+/// Implement the recovered action w for actor operation.
 /// C: `navall.c::action_w_for_actor`.
 // @c-function action_w_for_actor
 pub fn action_w_for_actor(
@@ -1137,6 +1173,7 @@ pub fn action_w_for_actor(
     wear_selected_item(pool, game, services, actor, selected)
 }
 
+/// Implement the recovered action t for actor operation.
 /// C: `navall.c::action_t_for_actor`.
 // @c-function action_t_for_actor
 pub fn action_t_for_actor(
@@ -1160,6 +1197,7 @@ pub fn action_t_for_actor(
     takeoff_selected_item(pool, game, services, actor, selected)
 }
 
+/// Detach selected item using the recovered rules.
 /// C: `navall.c::detach_selected_item`.
 // @c-function detach_selected_item
 pub fn detach_selected_item(
@@ -1209,6 +1247,7 @@ pub fn detach_selected_item(
     false
 }
 
+/// Implement the recovered wear selected item operation.
 /// C: `navall.c::wear_selected_item`.
 // @c-function wear_selected_item
 pub fn wear_selected_item(
@@ -1309,6 +1348,7 @@ pub fn wear_selected_item(
     true
 }
 
+/// Implement the recovered takeoff selected item operation.
 /// C: `navall.c::takeoff_selected_item`.
 // @c-function takeoff_selected_item
 pub fn takeoff_selected_item(
@@ -1399,6 +1439,7 @@ pub fn takeoff_selected_item(
     true
 }
 
+/// Implement the recovered blink visible target operation.
 /// C: `navall.c::blink_visible_target`.
 // @c-function blink_visible_target
 pub fn blink_visible_target(
@@ -1414,6 +1455,7 @@ pub fn blink_visible_target(
     }
 }
 
+/// Start flying using the recovered rules.
 /// C: `navall.c::start_flying`.
 // @c-function start_flying
 pub fn start_flying(
@@ -1435,6 +1477,7 @@ pub fn start_flying(
     true
 }
 
+/// Implement the recovered possibly land operation.
 /// C: `navall.c::possibly_land`.
 // @c-function possibly_land
 pub fn possibly_land(
@@ -1510,6 +1553,7 @@ fn schedule_follower_expiration(
     game.event_queue.insert(0, event);
 }
 
+/// Implement the recovered parley spell endowment operation.
 /// C: `navall.c::parley_spell_endowment`.
 // @c-function parley_spell_endowment
 pub fn parley_spell_endowment(
@@ -1744,6 +1788,7 @@ fn first_unhandled_credit(game: &GameState, actor: Id<Actor>) -> Option<Id<Effec
     None
 }
 
+/// Implement the recovered parley with monster operation.
 /// C: `navall.c::parley_with_monster`.
 // @c-function parley_with_monster
 pub fn parley_with_monster(

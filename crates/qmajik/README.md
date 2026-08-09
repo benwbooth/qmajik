@@ -19,6 +19,17 @@ the recovered C data. `runtime.rs` owns the former translation-unit globals
 and composes the translated modules. `backend.rs` and `host.rs` implement the
 native framebuffer, SDL2 window and input, timing, and PC-speaker audio.
 
+The executable embeds the six read-only resources reached by its VGA path:
+`VGAPIC`, `VGATERR`, `DRAG1.EGA`, `DRAG2.EGA`, `MAJLOGO.EGA`, and `RUMORS.H`.
+Run it without a data-directory argument for a self-contained game, or pass a
+directory as the first argument to override individual files while developing
+or comparing resource decoders.
+
+The repository [source guide](../../docs/DEVELOPER_GUIDE.md) documents every
+module boundary, the typed arena/pointer conversion, catalog representation,
+numeric-type and enum policy, host timing, and required acceptance gates. The
+[player guide](../../docs/PLAYER_GUIDE.md) is the gameplay-level companion.
+
 Every translated function carries a `// @c-function name` annotation. Check
 the one-to-one coverage against freshly compiled 64-bit C objects with:
 
@@ -32,6 +43,7 @@ Routine crate gates are:
 ```sh
 cargo test -p qmajik
 cargo clippy -p qmajik --all-targets -- -D warnings
+cargo run --release -p qmajik
 ```
 
 Behavioral acceptance additionally requires the native runtime smoke, all

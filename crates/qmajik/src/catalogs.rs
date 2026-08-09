@@ -12,6 +12,7 @@ use crate::model::{
     MenuCatalog, Position, TypeCatalog,
 };
 
+/// Perform the item catalog operation.
 pub fn item_catalog() -> ItemCatalog {
     let enchantment_definitions = vec![
         // Enchantment 0.
@@ -21502,6 +21503,7 @@ pub fn item_catalog() -> ItemCatalog {
     }
 }
 
+/// Perform the type catalog operation.
 pub fn type_catalog() -> TypeCatalog {
     let actions = vec![
         // Action 000: magic mapping.
@@ -25154,6 +25156,7 @@ pub fn type_catalog() -> TypeCatalog {
     }
 }
 
+/// Perform the bestiary catalog operation.
 pub fn bestiary_catalog() -> BestiaryCatalog {
     let name_entries = vec![
         // Name 0: empty.
@@ -35031,6 +35034,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
     }
 }
 
+/// Perform the menu catalog operation.
 pub fn menu_catalog() -> MenuCatalog {
     MenuCatalog {
         label_templates: vec![

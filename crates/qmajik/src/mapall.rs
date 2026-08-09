@@ -54,8 +54,11 @@ const RUBBLE_FIXTURE_KIND: usize = 2;
 /// values rather than offsets into one initialized data segment.
 #[derive(Clone, Debug, Default)]
 pub struct MapState {
+    /// Semantic stat value.
     pub stat: StatState,
+    /// Semantic message line value.
     pub message_line: usize,
+    /// Semantic last message length value.
     pub last_message_length: usize,
 }
 
@@ -66,17 +69,26 @@ fn pool(state: &mut MapState) -> &mut PoolState {
 /// Host operations at the boundary of the recovered map unit. Each method is
 /// a concrete presentation or fatal-error action used by the native game.
 pub trait MapGameServices: ActorGameServices + PoolGameServices {
+    /// Clear message panel.
     fn clear_message_panel(&mut self);
+    /// Perform the scroll message panel operation.
     fn scroll_message_panel(&mut self, previous_line_width: usize);
+    /// Clear message run.
     fn clear_message_run(&mut self, column: GameInt, row: GameInt, expanded: bool);
+    /// Render message line.
     fn render_message_line(&mut self, line: usize, text: &str);
+    /// Perform the report map generation failure operation.
     fn report_map_generation_failure(&mut self, marker: &str) -> !;
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Closed set of semantic vein style choices.
 pub enum VeinStyle {
+    /// Use the rook case.
     Rook,
+    /// Use the bishop case.
     Bishop,
+    /// Use the all directions case.
     AllDirections,
 }
 
@@ -139,6 +151,7 @@ fn carve_if_not_occupied(
     }
 }
 
+/// Clear message area using the recovered rules.
 /// C: `mapall.c::clear_message_area`.
 // @c-function clear_message_area
 pub fn clear_message_area(state: &mut MapState, services: &mut impl MapGameServices) {
@@ -147,6 +160,7 @@ pub fn clear_message_area(state: &mut MapState, services: &mut impl MapGameServi
     state.last_message_length = 0;
 }
 
+/// Implement the recovered scroll message area operation.
 /// C: `mapall.c::scroll_message_area`.
 // @c-function scroll_message_area
 pub fn scroll_message_area(
@@ -168,6 +182,7 @@ pub fn scroll_message_area(
     }
 }
 
+/// Draw image run using the recovered rules.
 /// C: `mapall.c::draw_image_run`.
 // @c-function draw_image_run
 pub fn draw_image_run(
@@ -208,6 +223,7 @@ fn ensure_message_room(
     }
 }
 
+/// Write message line using the recovered rules.
 /// C: `mapall.c::write_message_line`.
 // @c-function write_message_line
 pub fn write_message_line(
@@ -231,6 +247,7 @@ pub fn write_message_line(
     }
 }
 
+/// Show wall collision message using the recovered rules.
 /// C: `mapall.c::show_wall_collision_message`.
 // @c-function show_wall_collision_message
 pub fn show_wall_collision_message(services: &mut impl MapGameServices) {
@@ -238,6 +255,7 @@ pub fn show_wall_collision_message(services: &mut impl MapGameServices) {
     MessageSink::write_message_line(services, "You run into the wall!");
 }
 
+/// Show closed door message using the recovered rules.
 /// C: `mapall.c::show_closed_door_message`.
 // @c-function show_closed_door_message
 pub fn show_closed_door_message(services: &mut impl MapGameServices) {
@@ -245,12 +263,14 @@ pub fn show_closed_door_message(services: &mut impl MapGameServices) {
     MessageSink::write_message_line(services, "The door is closed!");
 }
 
+/// Show triggered trap message using the recovered rules.
 /// C: `mapall.c::show_triggered_trap_message`.
 // @c-function show_triggered_trap_message
 pub fn show_triggered_trap_message(services: &mut impl MapGameServices) {
     MessageSink::write_message_line(services, "A trap went off!");
 }
 
+/// Show cursed item message using the recovered rules.
 /// C: `mapall.c::show_cursed_item_message`.
 // @c-function show_cursed_item_message
 pub fn show_cursed_item_message(services: &mut impl MapGameServices) -> bool {
@@ -259,18 +279,21 @@ pub fn show_cursed_item_message(services: &mut impl MapGameServices) -> bool {
     true
 }
 
+/// Choose a random below using the recovered rules.
 /// C: `mapall.c::random_below`.
 // @c-function random_below
 pub fn random_below(services: &mut impl RandomSource, upper: GameInt) -> GameInt {
     services.random_below(upper)
 }
 
+/// Implement the recovered centred roll operation.
 /// C: `mapall.c::centred_roll`.
 // @c-function centred_roll
 pub fn centred_roll(services: &mut impl RandomSource, base: GameInt, width: GameInt) -> GameInt {
     services.random_below(width) + base - width / 2
 }
 
+/// Implement the recovered prepare record operation.
 /// C: `mapall.c::prepare_record`.
 // @c-function prepare_record
 pub fn prepare_record(
@@ -290,6 +313,7 @@ pub fn prepare_record(
     record.previous = None;
 }
 
+/// Report cell group failure using the recovered rules.
 /// C: `mapall.c::report_cell_group_failure`.
 // @c-function report_cell_group_failure
 pub fn report_cell_group_failure(services: &mut impl MapGameServices, name: &str) -> ! {
@@ -298,6 +322,7 @@ pub fn report_cell_group_failure(services: &mut impl MapGameServices, name: &str
     services.report_map_generation_failure(name)
 }
 
+/// Implement the recovered position in bounds operation.
 /// C: `mapall.c::position_in_bounds`.
 // @c-function position_in_bounds
 pub const fn position_in_bounds(row: GameInt, column: GameInt) -> bool {
@@ -307,6 +332,7 @@ pub const fn position_in_bounds(row: GameInt, column: GameInt) -> bool {
         && column <= LAST_INTERIOR_COLUMN
 }
 
+/// Clear all cells using the recovered rules.
 /// C: `mapall.c::clear_all_cells`.
 // @c-function clear_all_cells
 pub fn clear_all_cells(game: &mut GameState) {
@@ -317,6 +343,7 @@ pub fn clear_all_cells(game: &mut GameState) {
     }
 }
 
+/// Implement the recovered wall the border operation.
 /// C: `mapall.c::wall_the_border`.
 // @c-function wall_the_border
 pub fn wall_the_border(state: &mut MapState, game: &mut GameState) {
@@ -369,6 +396,7 @@ fn is_wall_like(terrain: TerrainKind) -> bool {
     matches!(terrain, TerrainKind::WALLED | TerrainKind::WALL)
 }
 
+/// Implement the recovered map has opposite open neighbors operation.
 /// C: `mapall.c::map_has_opposite_open_neighbors`.
 // @c-function map_has_opposite_open_neighbors
 pub fn map_has_opposite_open_neighbors(game: &GameState, row: GameInt, column: GameInt) -> bool {
@@ -378,6 +406,7 @@ pub fn map_has_opposite_open_neighbors(game: &GameState, row: GameInt, column: G
             && is_wall_like(terrain_at(game, row, column - 1)))
 }
 
+/// Implement the recovered normalize map state six operation.
 /// C: `mapall.c::normalize_map_state_six`.
 // @c-function normalize_map_state_six
 pub fn normalize_map_state_six(game: &mut GameState) {
@@ -391,6 +420,7 @@ pub fn normalize_map_state_six(game: &mut GameState) {
     }
 }
 
+/// Implement the recovered normalize inner map state eight operation.
 /// C: `mapall.c::normalize_inner_map_state_eight`.
 // @c-function normalize_inner_map_state_eight
 pub fn normalize_inner_map_state_eight(game: &mut GameState) {
@@ -404,6 +434,7 @@ pub fn normalize_inner_map_state_eight(game: &mut GameState) {
     }
 }
 
+/// Implement the recovered raze the map operation.
 /// C: `mapall.c::raze_the_map`.
 // @c-function raze_the_map
 pub fn raze_the_map(
@@ -426,6 +457,7 @@ pub fn raze_the_map(
     rebuild_related_references(pool(state), game, services, &[None]);
 }
 
+/// Select rubble glyph using the recovered rules.
 /// C: `mapall.c::choose_rubble_glyph`.
 // @c-function choose_rubble_glyph
 pub fn choose_rubble_glyph(game: &mut GameState, services: &mut impl RandomSource) -> u8 {
@@ -471,6 +503,7 @@ fn carve_mirrored_disk_point(
     hit
 }
 
+/// Implement the recovered carve random map rectangle operation.
 /// C: `mapall.c::carve_random_map_rectangle`.
 // @c-function carve_random_map_rectangle
 pub fn carve_random_map_rectangle(
@@ -521,6 +554,7 @@ pub fn carve_random_map_rectangle(
     found_occupied
 }
 
+/// Implement the recovered blast wide circle operation.
 /// C: `mapall.c::blast_wide_circle`.
 // @c-function blast_wide_circle
 pub fn blast_wide_circle(
@@ -557,6 +591,7 @@ pub fn blast_wide_circle(
     hit_something
 }
 
+/// Implement the recovered blast circle operation.
 /// C: `mapall.c::blast_circle`.
 // @c-function blast_circle
 pub fn blast_circle(
@@ -599,6 +634,7 @@ pub fn blast_circle(
     hit_something
 }
 
+/// Implement the recovered carve room operation.
 /// C: `mapall.c::carve_room`.
 // @c-function carve_room
 pub fn carve_room(
@@ -644,6 +680,7 @@ pub fn carve_room(
     found_occupied
 }
 
+/// Implement the recovered blast close circle operation.
 /// C: `mapall.c::blast_close_circle`.
 // @c-function blast_close_circle
 pub fn blast_close_circle(
@@ -673,6 +710,7 @@ pub fn blast_close_circle(
     hit_something
 }
 
+/// Implement the recovered dig corridor operation.
 /// C: `mapall.c::dig_corridor`.
 // @c-function dig_corridor
 pub fn dig_corridor(
@@ -737,6 +775,7 @@ pub fn dig_corridor(
     hit_something
 }
 
+/// Implement the recovered place surrounding map features operation.
 /// C: `mapall.c::place_surrounding_map_features`.
 // @c-function place_surrounding_map_features
 pub fn place_surrounding_map_features(
@@ -784,6 +823,7 @@ fn random_non_center_direction(services: &mut impl RandomSource) -> GameInt {
     }
 }
 
+/// Implement the recovered blast around operation.
 /// C: `mapall.c::blast_around`.
 // @c-function blast_around
 pub fn blast_around(
@@ -853,6 +893,7 @@ pub fn blast_around(
     hit_something
 }
 
+/// Implement the recovered generate terrain path operation.
 /// C: `mapall.c::generate_terrain_path`.
 // @c-function generate_terrain_path
 pub fn generate_terrain_path(
@@ -963,6 +1004,7 @@ fn find_rarity(depth: GameInt) -> GameInt {
     }
 }
 
+/// Implement the recovered generate expanding map paths operation.
 /// C: `mapall.c::generate_expanding_map_paths`.
 // @c-function generate_expanding_map_paths
 pub fn generate_expanding_map_paths(game: &mut GameState, services: &mut impl MapGameServices) {
@@ -1040,6 +1082,7 @@ fn roll_vein_direction(services: &mut impl MapGameServices, style: VeinStyle) ->
     }
 }
 
+/// Implement the recovered trace veins operation.
 /// C: `mapall.c::trace_veins`.
 // @c-function trace_veins
 pub fn trace_veins(
@@ -1116,6 +1159,7 @@ pub fn trace_veins(
     }
 }
 
+/// Implement the recovered wall enclosure operation.
 /// C: `mapall.c::wall_enclosure`.
 // @c-function wall_enclosure
 pub fn wall_enclosure(
@@ -1165,6 +1209,7 @@ pub fn wall_enclosure(
     }
 }
 
+/// Implement the recovered stock enclosure room operation.
 /// C: `mapall.c::stock_enclosure_room`.
 // @c-function stock_enclosure_room
 pub fn stock_enclosure_room(
@@ -1226,6 +1271,7 @@ pub fn stock_enclosure_room(
     false
 }
 
+/// Populate random linked records using the recovered rules.
 /// C: `mapall.c::populate_random_linked_records`.
 // @c-function populate_random_linked_records
 pub fn populate_random_linked_records(
@@ -1298,6 +1344,7 @@ pub fn populate_random_linked_records(
     }
 }
 
+/// Implement the recovered place ten generated items operation.
 /// C: `mapall.c::place_ten_generated_items`.
 // @c-function place_ten_generated_items
 pub fn place_ten_generated_items(game: &mut GameState, services: &mut impl MapGameServices) {
@@ -1322,6 +1369,7 @@ pub fn place_ten_generated_items(game: &mut GameState, services: &mut impl MapGa
     }
 }
 
+/// Implement the recovered darken rooms operation.
 /// C: `mapall.c::darken_rooms`.
 // @c-function darken_rooms
 pub fn darken_rooms(
@@ -1372,6 +1420,7 @@ pub fn darken_rooms(
     }
 }
 
+/// Implement the recovered wall fixed map rectangle operation.
 /// C: `mapall.c::wall_fixed_map_rectangle`.
 // @c-function wall_fixed_map_rectangle
 pub fn wall_fixed_map_rectangle(state: &mut MapState, game: &mut GameState) {
@@ -1391,6 +1440,7 @@ pub fn wall_fixed_map_rectangle(state: &mut MapState, game: &mut GameState) {
     }
 }
 
+/// Implement the recovered spawn level supplies operation.
 /// C: `mapall.c::spawn_level_supplies`.
 // @c-function spawn_level_supplies
 pub fn spawn_level_supplies(
@@ -1495,6 +1545,7 @@ fn place_four_fallback_doors(
     }
 }
 
+/// Implement the recovered build square map feature operation.
 /// C: `mapall.c::build_square_map_feature`.
 // @c-function build_square_map_feature
 pub fn build_square_map_feature(
@@ -1517,6 +1568,7 @@ pub fn build_square_map_feature(
     }
 }
 
+/// Implement the recovered build large map feature operation.
 /// C: `mapall.c::build_large_map_feature`.
 // @c-function build_large_map_feature
 pub fn build_large_map_feature(
@@ -1539,6 +1591,7 @@ pub fn build_large_map_feature(
     }
 }
 
+/// Implement the recovered build small map feature operation.
 /// C: `mapall.c::build_small_map_feature`.
 // @c-function build_small_map_feature
 pub fn build_small_map_feature(
@@ -1581,6 +1634,7 @@ pub fn build_small_map_feature(
     );
 }
 
+/// Implement the recovered scatter small map features operation.
 /// C: `mapall.c::scatter_small_map_features`.
 // @c-function scatter_small_map_features
 pub fn scatter_small_map_features(
@@ -1659,6 +1713,7 @@ pub fn scatter_small_map_features(
     normalize_map_state_six(game);
 }
 
+/// Create random map paths using the recovered rules.
 /// C: `mapall.c::create_random_map_paths`.
 // @c-function create_random_map_paths
 pub fn create_random_map_paths(
@@ -1683,6 +1738,7 @@ pub fn create_random_map_paths(
     normalize_map_state_six(game);
 }
 
+/// Implement the recovered generate large map operation.
 /// C: `mapall.c::generate_large_map`.
 // @c-function generate_large_map
 pub fn generate_large_map(
@@ -1818,6 +1874,7 @@ pub fn generate_large_map(
     }
 }
 
+/// Implement the recovered generate level map operation.
 /// C: `mapall.c::generate_level_map`.
 // @c-function generate_level_map
 pub fn generate_level_map(

@@ -21,6 +21,8 @@ forms built from the same recovered behavior:
 | `crates/qmajik/` | Nineteen direct Rust gameplay modules, semantic models, SDL2 host, and native executable |
 | `crates/recomp/` | Turbo C, OMF, TLINK, and executable-comparison tooling |
 | `analysis/` | Current executable call graph and entrypoint catalog |
+| `docs/` | Illustrated player guide, exhaustive generated catalogs, and source guide |
+| `output/pdf/` | Rendered old-school illustrated player manual |
 | `tools/` | Build, audit, parity, and checksum gates |
 
 The modern C builds do not contain separate decompilations. Both compile
@@ -40,13 +42,40 @@ nix develop
 cargo run --release -p qmajik
 ```
 
-The executable finds `original/game/qmajik` by default. A different game-data
-directory may be supplied as the first argument.
+The executable is self-contained: `include_bytes!` compiles the six read-only
+resources used by the VGA path into the binary (`VGAPIC`, `VGATERR`,
+`DRAG1.EGA`, `DRAG2.EGA`, `MAJLOGO.EGA`, and `RUMORS.H`). A data directory may
+still be supplied as the first argument to override individual resources for
+decoder development; missing overrides fall back to the embedded originals.
 
 The translated gameplay modules use ordinary Rust structures rather than DOS
 segments or serialized-memory offsets. Explicit traits preserve the platform
 and cross-translation-unit boundaries while the crate's SDL2 host supplies
 the native window, keyboard, timing, and PC-speaker implementation.
+
+## Manuals and source documentation
+
+- [Player guide](docs/PLAYER_GUIDE.md) covers every command, classes, stats,
+  experience and levelling, combat, inventory, spells, deities, monsters,
+  items, survival strategy, and the recovered victory condition.
+- [Source guide](docs/DEVELOPER_GUIDE.md) explains the three maintained builds,
+  all gameplay modules, the semantic 64-bit data model, platform shims,
+  constants and enum policy, rendering, timing, and verification invariants.
+- [Illustrated PDF](output/pdf/qmajik-player-manual.pdf) presents the player
+  guide and exhaustive catalogs as an original early-1990s fantasy manual.
+
+Regenerate the exact VGA illustrations and catalog Markdown with:
+
+```sh
+nix develop path:. -c cargo run -p qmajik --example generate_player_reference
+```
+
+Rebuild the PDF from the checked-in Markdown with:
+
+```sh
+uv run --with reportlab --with svglib --with pypdf --with pdfplumber \
+  tools/build_player_manual_pdf.py
+```
 
 ## Build the modern C games
 

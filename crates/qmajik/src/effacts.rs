@@ -60,8 +60,11 @@ const STAT_INTELLIGENCE: usize = 3;
 const STAT_WISDOM: usize = 4;
 
 #[derive(Clone, Debug, Default)]
+/// Persistent state for effect action operations.
 pub struct EffectActionState {
+    /// Semantic pool value.
     pub pool: PoolState,
+    /// Semantic parley value.
     pub parley: ParleyState,
 }
 
@@ -69,6 +72,7 @@ pub struct EffectActionState {
 /// composition connects these to the translated item, command, type, display,
 /// and SDL modules.
 pub trait EffectActionGameServices: CommandGameServices + ParleyGameServices {
+    /// Create effect event.
     fn create_effect_event(
         &mut self,
         game: &mut GameState,
@@ -77,45 +81,60 @@ pub trait EffectActionGameServices: CommandGameServices + ParleyGameServices {
         delay: GameInt,
         callback: GameInt,
     );
+    /// Dispatch item action.
     fn dispatch_item_action(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         action: Id<EffectRecord>,
     );
+    /// Choose random action.
     fn choose_random_action(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         effect: Id<EffectRecord>,
     ) -> bool;
+    /// Run actor ai turn.
     fn run_actor_ai_turn(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Perform the try actor direction fallbacks operation.
     fn try_actor_direction_fallbacks(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         direction: Direction,
     ) -> bool;
+    /// Create actor position record.
     fn create_actor_position_record(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Perform the exchange object operation.
     fn exchange_object(
         &mut self,
         game: &mut GameState,
         source: Id<Actor>,
         destination: Id<Actor>,
     ) -> Option<Id<Item>>;
+    /// Perform the cast spell for operation.
     fn cast_spell_for(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool;
+    /// Return item from pack.
     fn get_item_from_pack(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Perform the wear item for operation.
     fn wear_item_for(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Take off item for.
     fn take_off_item_for(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Draw dungeon level heading.
     fn draw_dungeon_level_heading(&mut self, game: &GameState);
+    /// Perform the redraw map viewport operation.
     fn redraw_map_viewport(&mut self, game: &mut GameState, force: bool);
+    /// Perform the adjust scrolling view operation.
     fn adjust_scrolling_view(&mut self, game: &mut GameState, actor: Id<Actor>, mode: GameInt);
+    /// Perform the execute cell position callbacks operation.
     fn execute_cell_position_callbacks(
         &mut self,
         game: &mut GameState,
         position: Position,
         effect: Id<EffectRecord>,
     );
+    /// Perform the cure poison operation.
     fn cure_poison(&mut self, game: &mut GameState, actor: Id<Actor>, effect: Id<EffectRecord>);
 }
 
@@ -208,6 +227,7 @@ fn mark_actor_square_dirty(game: &mut GameState, actor: Id<Actor>) {
     }
 }
 
+/// Create actor touch effect using the recovered rules.
 /// C: `effacts.c::create_actor_touch_effect`.
 // @c-function create_actor_touch_effect
 pub fn create_actor_touch_effect(
@@ -297,6 +317,7 @@ pub fn create_actor_touch_effect(
     false
 }
 
+/// Remove item curse using the recovered rules.
 /// C: `effacts.c::remove_item_curse`.
 // @c-function remove_item_curse
 pub fn remove_item_curse(
@@ -334,6 +355,7 @@ pub fn remove_item_curse(
     false
 }
 
+/// Create curse effects using the recovered rules.
 /// C: `effacts.c::create_curse_effects`.
 // @c-function create_curse_effects
 pub fn create_curse_effects(
@@ -387,6 +409,7 @@ pub fn create_curse_effects(
     false
 }
 
+/// Show if selected record using the recovered rules.
 /// C: `effacts.c::show_if_selected_record`.
 // @c-function show_if_selected_record
 pub fn show_if_selected_record(
@@ -400,6 +423,7 @@ pub fn show_if_selected_record(
     false
 }
 
+/// Dispatch acting item success alt using the recovered rules.
 /// C: `effacts.c::dispatch_acting_item_success_alt`.
 // @c-function dispatch_acting_item_success_alt
 pub fn dispatch_acting_item_success_alt(
@@ -413,6 +437,7 @@ pub fn dispatch_acting_item_success_alt(
     true
 }
 
+/// Implement the recovered tame monster operation.
 /// C: `effacts.c::tame_monster`.
 // @c-function tame_monster
 pub fn tame_monster(
@@ -516,6 +541,7 @@ pub fn tame_monster(
     true
 }
 
+/// Apply effect if type matches using the recovered rules.
 /// C: `effacts.c::apply_effect_if_type_matches`.
 // @c-function apply_effect_if_type_matches
 pub fn apply_effect_if_type_matches(
@@ -550,6 +576,7 @@ pub fn apply_effect_if_type_matches(
     true
 }
 
+/// Release bound actor using the recovered rules.
 /// C: `effacts.c::release_bound_actor`.
 // @c-function release_bound_actor
 pub fn release_bound_actor(
@@ -601,6 +628,7 @@ fn squared_actor_distance(game: &GameState, first: Id<Actor>, second: Id<Actor>)
     row * row + column * column
 }
 
+/// Implement the recovered tamed follower turn operation.
 /// C: `effacts.c::tamed_follower_turn`.
 // @c-function tamed_follower_turn
 pub fn tamed_follower_turn(
@@ -698,6 +726,7 @@ pub fn tamed_follower_turn(
     true
 }
 
+/// Implement the recovered npc seek wander tick operation.
 /// C: `effacts.c::npc_seek_wander_tick`.
 // @c-function npc_seek_wander_tick
 pub fn npc_seek_wander_tick(
@@ -771,6 +800,7 @@ pub fn npc_seek_wander_tick(
     true
 }
 
+/// Implement the recovered redraw current game screen operation.
 /// C: `effacts.c::redraw_current_game_screen`.
 // @c-function redraw_current_game_screen
 pub fn redraw_current_game_screen(
@@ -784,6 +814,7 @@ pub fn redraw_current_game_screen(
     EffectActionGameServices::redraw_map_viewport(services, game, true);
 }
 
+/// Select mode six and show text using the recovered rules.
 /// C: `effacts.c::select_mode_six_and_show_text`.
 // @c-function select_mode_six_and_show_text
 pub fn select_mode_six_and_show_text(services: &mut impl EffectActionGameServices) -> bool {
@@ -792,6 +823,7 @@ pub fn select_mode_six_and_show_text(services: &mut impl EffectActionGameService
     true
 }
 
+/// Apply current action pair using the recovered rules.
 /// C: `effacts.c::apply_current_action_pair`.
 // @c-function apply_current_action_pair
 pub fn apply_current_action_pair(
@@ -804,6 +836,7 @@ pub fn apply_current_action_pair(
     true
 }
 
+/// Implement the recovered teleport actor operation.
 /// C: `effacts.c::teleport_actor`.
 // @c-function teleport_actor
 pub fn teleport_actor(
@@ -877,6 +910,7 @@ fn change_focus_glyph(
     true
 }
 
+/// Implement the recovered change focus glyph b operation.
 /// C: `effacts.c::change_focus_glyph_b`.
 // @c-function change_focus_glyph_b
 pub fn change_focus_glyph_b(
@@ -887,6 +921,7 @@ pub fn change_focus_glyph_b(
     change_focus_glyph(state, game, services, b'b', " turns into a bat!")
 }
 
+/// Implement the recovered change focus glyph v operation.
 /// C: `effacts.c::change_focus_glyph_v`.
 // @c-function change_focus_glyph_v
 pub fn change_focus_glyph_v(
@@ -897,6 +932,7 @@ pub fn change_focus_glyph_v(
     change_focus_glyph(state, game, services, b'V', " regains his form!")
 }
 
+/// Implement the recovered change focus glyph a operation.
 /// C: `effacts.c::change_focus_glyph_a`.
 // @c-function change_focus_glyph_a
 pub fn change_focus_glyph_a(
@@ -917,6 +953,7 @@ fn lose_stat_pair(game: &mut GameState, actor: Id<Actor>, stat: usize) {
     stats.base_stats[stat] = stats.base_stats[stat].wrapping_sub(1);
 }
 
+/// Implement the recovered drain experience level operation.
 /// C: `effacts.c::drain_experience_level`.
 // @c-function drain_experience_level
 pub fn drain_experience_level(
@@ -1052,6 +1089,7 @@ pub fn drain_experience_level(
     true
 }
 
+/// Return the player-facing summon monster by name.
 /// C: `effacts.c::summon_monster_by_name`.
 // @c-function summon_monster_by_name
 pub fn summon_monster_by_name(
@@ -1096,6 +1134,7 @@ pub fn summon_monster_by_name(
     true
 }
 
+/// Implement the recovered drain aura bearer operation.
 /// C: `effacts.c::drain_aura_bearer`.
 // @c-function drain_aura_bearer
 pub fn drain_aura_bearer(
@@ -1141,6 +1180,7 @@ pub fn drain_aura_bearer(
     false
 }
 
+/// Implement the recovered spawn timed context effect operation.
 /// C: `effacts.c::spawn_timed_context_effect`.
 // @c-function spawn_timed_context_effect
 pub fn spawn_timed_context_effect(
@@ -1192,6 +1232,7 @@ pub fn spawn_timed_context_effect(
     true
 }
 
+/// Apply conditional damage using the recovered rules.
 /// C: `effacts.c::apply_conditional_damage`.
 // @c-function apply_conditional_damage
 pub fn apply_conditional_damage(
@@ -1252,6 +1293,7 @@ pub fn apply_conditional_damage(
     false
 }
 
+/// Clear blindness status using the recovered rules.
 /// C: `effacts.c::clear_blindness_status`.
 // @c-function clear_blindness_status
 pub fn clear_blindness_status(
@@ -1284,6 +1326,7 @@ pub fn clear_blindness_status(
     false
 }
 
+/// Implement the recovered mix carried potions operation.
 /// C: `effacts.c::mix_carried_potions`.
 // @c-function mix_carried_potions
 pub fn mix_carried_potions(
@@ -1391,6 +1434,7 @@ pub fn mix_carried_potions(
     true
 }
 
+/// Implement the recovered activate special object operation.
 /// C: `effacts.c::activate_special_object`.
 // @c-function activate_special_object
 pub fn activate_special_object(
@@ -1462,6 +1506,7 @@ pub fn activate_special_object(
     false
 }
 
+/// Implement the recovered teleport group action operation.
 /// C: `effacts.c::teleport_group_action`.
 // @c-function teleport_group_action
 pub fn teleport_group_action(
@@ -1554,6 +1599,7 @@ fn targeted_actor(
         .map(|position| (position, game.map.cell(position).actor))
 }
 
+/// Implement the recovered yell at tamed monster operation.
 /// C: `effacts.c::yell_at_tamed_monster`.
 // @c-function yell_at_tamed_monster
 pub fn yell_at_tamed_monster(

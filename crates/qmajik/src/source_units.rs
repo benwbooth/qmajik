@@ -4,7 +4,9 @@
 /// A recovered C translation unit and its same-named Rust destination.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SourceUnit {
+    /// Semantic c file value.
     pub c_file: &'static str,
+    /// Semantic rust module value.
     pub rust_module: &'static str,
 }
 

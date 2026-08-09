@@ -25,9 +25,13 @@ const LAST_MAP_COLUMN: GameInt = 49;
 const MASTER_VARIANT_INDEX_MASK: GameWord = 32_767;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Closed set of semantic action target choices.
 pub enum ActionTarget {
+    /// Use the actor case.
     Actor(Id<Actor>),
+    /// Use the item case.
     Item(Id<Item>),
+    /// Use the position case.
     Position(Position),
 }
 
@@ -35,6 +39,7 @@ pub enum ActionTarget {
 /// Definition handler numbers remain data and are dispatched explicitly by
 /// the final composition instead of being cast to native function pointers.
 pub trait TypeGameServices: CommandGameServices {
+    /// Dispatch definition handler.
     fn dispatch_definition_handler(
         &mut self,
         game: &mut GameState,
@@ -42,13 +47,17 @@ pub trait TypeGameServices: CommandGameServices {
         target: ActionTarget,
         source: Id<EffectRecord>,
     ) -> GameInt;
+    /// Draw effect glyph.
     fn draw_effect_glyph(&mut self, game: &GameState, position: Position, glyph: u8);
+    /// Resolve record position.
     fn resolve_record_position(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
     ) -> Option<Position>;
+    /// Perform the keyboard key ready operation.
     fn keyboard_key_ready(&mut self) -> bool;
+    /// Perform the adjust scrolling view operation.
     fn adjust_scrolling_view(
         &mut self,
         game: &mut GameState,
@@ -81,6 +90,7 @@ fn opposite(direction: Direction) -> Direction {
     }
 }
 
+/// Count link groups using the recovered rules.
 /// C: `typeall.c::count_link_groups`.
 // @c-function count_link_groups
 pub fn count_link_groups(game: &GameState, mut item: Option<Id<Item>>) -> usize {
@@ -101,6 +111,7 @@ pub fn count_link_groups(game: &GameState, mut item: Option<Id<Item>>) -> usize 
     groups
 }
 
+/// Count adjacent kind two using the recovered rules.
 /// C: `typeall.c::count_adjacent_kind_two`.
 // @c-function count_adjacent_kind_two
 pub fn count_adjacent_kind_two(game: &GameState, position: Position) -> usize {
@@ -120,6 +131,7 @@ pub fn count_adjacent_kind_two(game: &GameState, position: Position) -> usize {
     count
 }
 
+/// Return whether four kind transitions under the recovered rules.
 /// C: `typeall.c::has_four_kind_transitions`.
 // @c-function has_four_kind_transitions
 pub fn has_four_kind_transitions(game: &GameState, position: Position) -> bool {
@@ -149,6 +161,7 @@ pub fn has_four_kind_transitions(game: &GameState, position: Position) -> bool {
     transitions == REQUIRED_TRANSITIONS
 }
 
+/// Return whether two open directions under the recovered rules.
 /// C: `typeall.c::has_two_open_directions`.
 // @c-function has_two_open_directions
 pub fn has_two_open_directions(game: &GameState, position: Position, direction: Direction) -> bool {
@@ -165,12 +178,14 @@ pub fn has_two_open_directions(game: &GameState, position: Position, direction: 
         >= 2
 }
 
+/// Implement the recovered clamp map row operation.
 /// C: `typeall.c::clamp_map_row`.
 // @c-function clamp_map_row
 pub fn clamp_map_row(row: GameInt) -> u8 {
     row.clamp(0, LAST_MAP_ROW) as u8
 }
 
+/// Implement the recovered clamp map column operation.
 /// C: `typeall.c::clamp_map_column`.
 // @c-function clamp_map_column
 pub fn clamp_map_column(column: GameInt) -> u8 {
@@ -258,6 +273,7 @@ impl LineStepper {
     }
 }
 
+/// Mark line path using the recovered rules.
 /// C: `typeall.c::mark_line_path`.
 // @c-function mark_line_path
 pub fn mark_line_path(
@@ -289,6 +305,7 @@ fn position_in_bounds(position: Position) -> bool {
             .contains(&GameInt::from(position.column))
 }
 
+/// Update cell record amount using the recovered rules.
 /// C: `typeall.c::update_cell_record_amount`.
 // @c-function update_cell_record_amount
 pub fn update_cell_record_amount(
@@ -386,6 +403,7 @@ fn dispatch_at_position(
     result
 }
 
+/// Execute position callbacks using the recovered rules.
 /// C: `typeall.c::execute_position_callbacks`.
 // @c-function execute_position_callbacks
 pub fn execute_position_callbacks(
@@ -403,6 +421,7 @@ pub fn execute_position_callbacks(
     dispatch_at_position(game, services, position, action)
 }
 
+/// Execute cell position callbacks using the recovered rules.
 /// C: `typeall.c::execute_cell_position_callbacks`.
 // @c-function execute_cell_position_callbacks
 pub fn execute_cell_position_callbacks(
@@ -421,6 +440,7 @@ pub fn execute_cell_position_callbacks(
     result
 }
 
+/// Execute item callbacks using the recovered rules.
 /// C: `typeall.c::execute_item_callbacks`.
 // @c-function execute_item_callbacks
 pub fn execute_item_callbacks(
@@ -470,6 +490,7 @@ pub fn execute_item_callbacks(
     result
 }
 
+/// Apply bounded area using the recovered rules.
 /// C: `typeall.c::apply_bounded_area`.
 // @c-function apply_bounded_area
 pub fn apply_bounded_area(
@@ -557,6 +578,7 @@ pub fn apply_bounded_area(
     }
 }
 
+/// Implement the recovered spread map effect operation.
 /// C: `typeall.c::spread_map_effect`.
 // @c-function spread_map_effect
 pub fn spread_map_effect(
@@ -668,6 +690,7 @@ pub fn spread_map_effect(
     }
 }
 
+/// Apply effect at compact position using the recovered rules.
 /// C: `typeall.c::apply_effect_at_compact_position`.
 // @c-function apply_effect_at_compact_position
 pub fn apply_effect_at_compact_position(
@@ -687,6 +710,7 @@ pub fn apply_effect_at_compact_position(
     );
 }
 
+/// Apply pair at actor position using the recovered rules.
 /// C: `typeall.c::apply_pair_at_actor_position`.
 // @c-function apply_pair_at_actor_position
 pub fn apply_pair_at_actor_position(
@@ -699,6 +723,7 @@ pub fn apply_pair_at_actor_position(
     true
 }
 
+/// Apply effect at actor position using the recovered rules.
 /// C: `typeall.c::apply_effect_at_actor_position`.
 // @c-function apply_effect_at_actor_position
 pub fn apply_effect_at_actor_position(
@@ -719,6 +744,7 @@ pub fn apply_effect_at_actor_position(
     true
 }
 
+/// Apply pair at compact position using the recovered rules.
 /// C: `typeall.c::apply_pair_at_compact_position`.
 // @c-function apply_pair_at_compact_position
 pub fn apply_pair_at_compact_position(
@@ -730,6 +756,7 @@ pub fn apply_pair_at_compact_position(
     spread_map_effect(pool, game, source, game.items.get(position).position());
 }
 
+/// Apply positioned chain using the recovered rules.
 /// C: `typeall.c::apply_positioned_chain`.
 // @c-function apply_positioned_chain
 pub fn apply_positioned_chain(
@@ -756,6 +783,7 @@ pub fn apply_positioned_chain(
     }
 }
 
+/// Apply actor effect chain using the recovered rules.
 /// C: `typeall.c::apply_actor_effect_chain`.
 // @c-function apply_actor_effect_chain
 pub fn apply_actor_effect_chain(
@@ -788,6 +816,7 @@ pub fn apply_actor_effect_chain(
     true
 }
 
+/// Implement the recovered visible actor reaction operation.
 /// C: `typeall.c::visible_actor_reaction`.
 // @c-function visible_actor_reaction
 pub fn visible_actor_reaction(
@@ -855,6 +884,7 @@ pub fn visible_actor_reaction(
     services.write_message_line(&format!("{subject}{}", REACTIONS[choice]));
 }
 
+/// Create actor position record using the recovered rules.
 /// C: `typeall.c::create_actor_position_record`.
 // @c-function create_actor_position_record
 pub fn create_actor_position_record(
@@ -883,6 +913,7 @@ pub fn create_actor_position_record(
     free_record_chain(pool, &mut game.effects, Some(effect));
 }
 
+/// Select terrain direction using the recovered rules.
 /// C: `typeall.c::select_terrain_direction`.
 // @c-function select_terrain_direction
 pub fn select_terrain_direction(
@@ -961,6 +992,7 @@ fn detach_actor_effect(
     free_record_chain(pool, &mut game.effects, Some(effect));
 }
 
+/// Update actor directed walk using the recovered rules.
 /// C: `typeall.c::update_actor_directed_walk`.
 // @c-function update_actor_directed_walk
 pub fn update_actor_directed_walk(
@@ -1087,6 +1119,7 @@ fn update_sight_square(
     }
 }
 
+/// Implement the recovered keep sight line current operation.
 /// C: `typeall.c::keep_sight_line_current`.
 // @c-function keep_sight_line_current
 pub fn keep_sight_line_current(
@@ -1136,6 +1169,7 @@ pub fn keep_sight_line_current(
     }
 }
 
+/// Refresh actor view edges using the recovered rules.
 /// C: `typeall.c::refresh_actor_view_edges`.
 // @c-function refresh_actor_view_edges
 pub fn refresh_actor_view_edges(
@@ -1159,6 +1193,7 @@ pub fn refresh_actor_view_edges(
     }
 }
 
+/// Walk visible coordinate line using the recovered rules.
 /// C: `typeall.c::walk_visible_coordinate_line`.
 // @c-function walk_visible_coordinate_line
 pub fn walk_visible_coordinate_line(
@@ -1197,18 +1232,26 @@ pub fn walk_visible_coordinate_line(
     (true, position)
 }
 
+/// Implement the recovered trace grid effect operation.
 /// C: `typeall.c::trace_grid_effect`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GridEffectTrace {
+    /// Semantic source value.
     pub source: Id<EffectRecord>,
+    /// Semantic start value.
     pub start: Position,
+    /// Semantic target value.
     pub target: Position,
+    /// Semantic remaining range value.
     pub remaining_range: GameInt,
+    /// Semantic glyph value.
     pub glyph: u8,
+    /// Semantic ignore terrain value.
     pub ignore_terrain: bool,
 }
 
 // @c-function trace_grid_effect
+/// Perform the trace grid effect operation.
 pub fn trace_grid_effect(
     game: &mut GameState,
     services: &mut impl TypeGameServices,
@@ -1271,6 +1314,7 @@ fn charge_nonhero_action(
         game.actors.get(actor).stored_moves.wrapping_add(cost);
 }
 
+/// Apply actor action using the recovered rules.
 /// C: `typeall.c::apply_actor_action`.
 // @c-function apply_actor_action
 pub fn apply_actor_action(
@@ -1307,6 +1351,7 @@ pub fn apply_actor_action(
     handler_result
 }
 
+/// Implement the recovered begin actor touch operation.
 /// C: `typeall.c::begin_actor_touch`.
 // @c-function begin_actor_touch
 pub fn begin_actor_touch(
@@ -1349,6 +1394,7 @@ pub fn begin_actor_touch(
     result
 }
 
+/// Execute selected action using the recovered rules.
 /// C: `typeall.c::execute_selected_action`.
 // @c-function execute_selected_action
 pub fn execute_selected_action(
@@ -1395,6 +1441,7 @@ pub fn execute_selected_action(
     true
 }
 
+/// Dispatch kind descriptor using the recovered rules.
 /// C: `typeall.c::dispatch_kind_descriptor`.
 // @c-function dispatch_kind_descriptor
 pub fn dispatch_kind_descriptor(
@@ -1447,6 +1494,7 @@ fn equipped_items(game: &GameState, actor: Id<Actor>) -> Vec<Id<Item>> {
     items
 }
 
+/// Dispatch item action using the recovered rules.
 /// C: `typeall.c::dispatch_item_action`.
 // @c-function dispatch_item_action
 pub fn dispatch_item_action(

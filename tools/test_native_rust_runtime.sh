@@ -36,7 +36,7 @@ game="$repo_root/target/release/qmajik"
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
 QMAJIK_AUTOMATED_KEY_CODES="$scripted_keys" QMAJIK_RUNTIME_TRACE=1 \
 QMAJIK_RANDOM_SEED=2 QMAJIK_AUTOMATED_FAST=1 \
-    "$game" "$repo_root/original/game/qmajik" >"$gameplay_log" 2>&1 &
+    "$game" >"$gameplay_log" 2>&1 &
 gameplay_pid=$!
 
 reached_gameplay=false
@@ -73,7 +73,7 @@ set +e
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
 QMAJIK_AUTOMATED_INPUT='xxsQy ' QMAJIK_RUNTIME_TRACE=1 QMAJIK_RANDOM_SEED=2 \
 QMAJIK_AUTOMATED_FAST=1 \
-    timeout --kill-after=2s 30s "$game" "$repo_root/original/game/qmajik" \
+    timeout --kill-after=2s 30s "$game" \
     >"$quit_log" 2>&1
 quit_status=$?
 set -e

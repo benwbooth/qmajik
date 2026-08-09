@@ -106,7 +106,9 @@ const DEITY_MOODS: [&str; 6] = [
 /// State owned by the recovered `deitysys.c` data segment.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DeityState {
+    /// Semantic favor value.
     pub favor: [GameInt; 9],
+    /// Semantic controlling value.
     pub controlling: Deity,
 }
 
@@ -120,10 +122,12 @@ impl Default for DeityState {
 }
 
 impl DeityState {
+    /// Perform the favor operation.
     pub fn favor(&self, deity: Deity) -> GameInt {
         self.favor[deity.index()]
     }
 
+    /// Set favor.
     pub fn set_favor(&mut self, deity: Deity, favor: GameInt) {
         self.favor[deity.index()] = favor;
     }
@@ -140,13 +144,16 @@ impl DeityState {
 /// this boundary makes those dependencies testable without pretending they are
 /// platform I/O or filling them with no-op implementations.
 pub trait DeityGameServices: RandomSource + MessageSink + SoundSink + KeyInput {
+    /// Refresh creature panel.
     fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>);
+    /// Perform the execute cell effect operation.
     fn execute_cell_effect(
         &mut self,
         game: &mut GameState,
         position: Position,
         effect: EffectRecord,
     );
+    /// Perform the drop hoard operation.
     fn drop_hoard(
         &mut self,
         game: &mut GameState,
@@ -154,22 +161,34 @@ pub trait DeityGameServices: RandomSource + MessageSink + SoundSink + KeyInput {
         count: GameInt,
         position: Position,
     );
+    /// Resolve strike damage.
     fn resolve_strike_damage(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         effect: EffectRecord,
     );
+    /// Create creature.
     fn create_creature(&mut self, game: &mut GameState, level: GameInt) -> Option<Id<Actor>>;
+    /// Find open position.
     fn find_open_position(&mut self, game: &GameState, origin: Position) -> Position;
+    /// Perform the place actor operation.
     fn place_actor(&mut self, game: &mut GameState, actor: Id<Actor>, position: Position);
+    /// Perform the actor is visible operation.
     fn actor_is_visible(&mut self, game: &GameState, actor: Id<Actor>) -> bool;
+    /// Perform the describe actor operation.
     fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
+    /// Choose sacrifice.
     fn choose_sacrifice(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Id<Item>>;
+    /// Perform the unlink actor item operation.
     fn unlink_actor_item(&mut self, game: &mut GameState, actor: Id<Actor>, item: Id<Item>);
+    /// Run item tag.
     fn run_item_tag(&mut self, game: &mut GameState, item: Option<Id<Item>>, tag: u16);
+    /// Perform the place item operation.
     fn place_item(&mut self, game: &mut GameState, item: Id<Item>, position: Position);
+    /// Remove actor record.
     fn remove_actor_record(&mut self, game: &mut GameState, item: Id<Item>, announce: bool);
+    /// Perform the pace after effects operation.
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> u16;
 }
 
@@ -197,6 +216,7 @@ fn detach_actor_effect(game: &mut GameState, actor: Id<Actor>, effect: Id<Effect
     game.actors.get_mut(actor).effects = head;
 }
 
+/// Implement the recovered ensure level events operation.
 /// C: `deitysys.c::ensure_level_events`.
 // @c-function ensure_level_events
 pub fn ensure_level_events(game: &mut GameState) {
@@ -237,6 +257,7 @@ pub fn ensure_level_events(game: &mut GameState) {
     }
 }
 
+/// Implement the recovered deity favor tick operation.
 /// C: `deitysys.c::deity_favor_tick`.
 // @c-function deity_favor_tick
 pub fn deity_favor_tick(
@@ -423,6 +444,7 @@ pub fn deity_favor_tick(
     }
 }
 
+/// Implement the recovered pray or sacrifice operation.
 /// C: `deitysys.c::pray_or_sacrifice`.
 // @c-function pray_or_sacrifice
 pub fn pray_or_sacrifice(
@@ -560,6 +582,7 @@ fn charge_prayer_moves(
         game.actors.get(actor).stored_moves.wrapping_add(cost);
 }
 
+/// Update deity prayer using the recovered rules.
 /// C: `deitysys.c::update_deity_prayer`.
 // @c-function update_deity_prayer
 pub fn update_deity_prayer(
@@ -601,6 +624,7 @@ pub fn update_deity_prayer(
     true
 }
 
+/// Implement the recovered object tell time effect operation.
 /// C: `deitysys.c::object_tell_time_effect`.
 // @c-function object_tell_time_effect
 pub fn object_tell_time_effect(game: &GameState, services: &mut impl DeityGameServices) {
@@ -618,6 +642,7 @@ pub fn object_tell_time_effect(game: &GameState, services: &mut impl DeityGameSe
     }
 }
 
+/// Advance calendar clock using the recovered rules.
 /// C: `deitysys.c::advance_calendar_clock`.
 // @c-function advance_calendar_clock
 pub fn advance_calendar_clock(game: &mut GameState, services: &mut impl DeityGameServices) {
@@ -666,6 +691,7 @@ pub fn advance_calendar_clock(game: &mut GameState, services: &mut impl DeityGam
     }
 }
 
+/// Implement the recovered transform random actors operation.
 /// C: `deitysys.c::transform_random_actors`.
 // @c-function transform_random_actors
 pub fn transform_random_actors(game: &mut GameState, services: &mut impl DeityGameServices) {
@@ -723,6 +749,7 @@ pub fn transform_random_actors(game: &mut GameState, services: &mut impl DeityGa
     }
 }
 
+/// Implement the recovered wake matching actors operation.
 /// C: `deitysys.c::wake_matching_actors`.
 // @c-function wake_matching_actors
 pub fn wake_matching_actors(game: &mut GameState, services: &mut impl DeityGameServices) {
@@ -747,6 +774,7 @@ pub fn wake_matching_actors(game: &mut GameState, services: &mut impl DeityGameS
     }
 }
 
+/// Implement the recovered put matching actors to sleep operation.
 /// C: `deitysys.c::put_matching_actors_to_sleep`.
 // @c-function put_matching_actors_to_sleep
 pub fn put_matching_actors_to_sleep(game: &mut GameState, services: &mut impl DeityGameServices) {

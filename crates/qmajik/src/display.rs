@@ -93,27 +93,47 @@ const GRAPHICS_CHARACTER_MAP: [u8; 256] = [
     0, 0,
 ];
 
+/// Return the packed `VGAPIC` record selected by an original DOS glyph byte.
+///
+/// Game definitions store character codes, while the VGA resource stores a
+/// compact list of pictures. The recovered renderer uses this sparse table to
+/// bridge those two namespaces. Exposing the lookup also lets documentation
+/// tools render the exact in-game picture without duplicating display logic.
+pub const fn packed_glyph_kind(character: u8) -> usize {
+    GRAPHICS_CHARACTER_MAP[character as usize] as usize
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Coordinate used by pixel operations.
 pub struct PixelPoint {
+    /// Semantic x value.
     pub x: i16,
+    /// Semantic y value.
     pub y: i16,
 }
 
 impl PixelPoint {
+    /// Construct a value with the supplied semantic fields.
     pub const fn new(x: i16, y: i16) -> Self {
         Self { x, y }
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Semantic data carried by pixel rect.
 pub struct PixelRect {
+    /// Semantic left value.
     pub left: i16,
+    /// Semantic top value.
     pub top: i16,
+    /// Semantic right value.
     pub right: i16,
+    /// Semantic bottom value.
     pub bottom: i16,
 }
 
 impl PixelRect {
+    /// Construct a value with the supplied semantic fields.
     pub const fn new(left: i16, top: i16, right: i16, bottom: i16) -> Self {
         Self {
             left,
@@ -123,59 +143,90 @@ impl PixelRect {
         }
     }
 
+    /// Perform the width operation.
     pub const fn width(self) -> i16 {
         self.right - self.left
     }
 
+    /// Perform the height operation.
     pub const fn height(self) -> i16 {
         self.bottom - self.top
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Closed set of semantic video class choices.
 pub enum VideoClass {
+    /// Use the cga monochrome case.
     CgaMonochrome,
     #[default]
+    /// Use the planar case.
     Planar,
+    /// Use the cga colour case.
     CgaColour,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Closed set of semantic graphics adapter choices.
 pub enum GraphicsAdapter {
+    /// Use the cga case.
     Cga,
+    /// Use the hercules case.
     Hercules,
+    /// Use the ega standard case.
     EgaStandard,
+    /// Use the ega high resolution case.
     EgaHighResolution,
     #[default]
+    /// Use the vga standard case.
     VgaStandard,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Closed set of semantic graphics mode choices.
 pub enum GraphicsMode {
+    /// Use the cga colour case.
     CgaColour,
+    /// Use the cga monochrome case.
     CgaMonochrome,
+    /// Use the cga alternate text case.
     CgaAlternateText,
+    /// Use the ega standard case.
     EgaStandard,
+    /// Use the ega high resolution case.
     EgaHighResolution,
     #[default]
+    /// Use the vga standard case.
     VgaStandard,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Closed set of semantic picture style choices.
 pub enum PictureStyle {
+    /// Use the standard case.
     Standard,
+    /// Use the cga dragon case.
     CgaDragon,
+    /// Use the cga logo case.
     CgaLogo,
+    /// Use the planar dragon case.
     PlanarDragon,
+    /// Use the full palette case.
     FullPalette,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Closed set of semantic splash picture choices.
 pub enum SplashPicture {
+    /// Use the title case.
     Title,
+    /// Use the illustration four case.
     IllustrationFour,
+    /// Use the death case.
     Death,
+    /// Use the background case.
     Background,
+    /// Use the illustration zero case.
     IllustrationZero,
 }
 
@@ -200,27 +251,43 @@ const PLANAR_ILLUSTRATION_ZERO: PixelPoint = PixelPoint::new(215, 20);
 const CGA_ILLUSTRATION_ZERO: PixelPoint = PixelPoint::new(220, 4);
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
+/// Semantic data carried by packed bitmap.
 pub struct PackedBitmap {
+    /// Semantic width value.
     pub width: u16,
+    /// Semantic height value.
     pub height: u16,
+    /// Semantic bits value.
     pub bits: Vec<u8>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// Semantic data carried by picture blit.
 pub struct PictureBlit<'a> {
+    /// Semantic bytes value.
     pub bytes: &'a [u8],
+    /// Current dungeon-map position.
     pub position: PixelPoint,
+    /// Semantic style value.
     pub style: PictureStyle,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// Closed set of semantic display error choices.
 pub enum DisplayError {
+    /// Use the unsupported adapter case.
     UnsupportedAdapter,
+    /// Use the missing resource case.
     MissingResource(String),
+    /// Use the truncated resource case.
     TruncatedResource(String),
+    /// Use the invalid glyph dimensions case.
     InvalidGlyphDimensions {
+        /// Semantic resource value.
         resource: String,
+        /// Semantic kind discriminator used by the recovered rules.
         kind: usize,
+        /// Semantic plane value.
         plane: usize,
     },
 }
@@ -252,31 +319,57 @@ impl std::error::Error for DisplayError {}
 /// and complete resource buffers; gameplay never sees an address or byte
 /// offset into DOS memory.
 pub trait DisplayBackend: MessageSink + KeyInput {
+    /// Perform the calibration ticks operation.
     fn calibration_ticks(&mut self, spins_per_pass: u32, passes: u8) -> u16;
+    /// Perform the audio available operation.
     fn audio_available(&self) -> bool;
+    /// Perform the graphics adapter operation.
     fn graphics_adapter(&self) -> GraphicsAdapter;
+    /// Set graphics mode.
     fn set_graphics_mode(&mut self, mode: GraphicsMode);
+    /// Clear screen.
     fn clear_screen(&mut self);
+    /// Clear message area.
     fn clear_message_area(&mut self);
+    /// Perform the configure text operation.
     fn configure_text(&mut self, horizontal_scale: (i16, i16), vertical_scale: (i16, i16));
+    /// Perform the text size operation.
     fn text_size(&self, text: &str) -> (i16, i16);
+    /// Perform the image byte size operation.
     fn image_byte_size(&self, bounds: PixelRect) -> usize;
+    /// Perform the capture image operation.
     fn capture_image(&mut self, bounds: PixelRect) -> Vec<u8>;
+    /// Read resource.
     fn read_resource(&mut self, name: &str) -> Option<Vec<u8>>;
+    /// Perform the blit bgi image operation.
     fn blit_bgi_image(&mut self, position: PixelPoint, bytes: &[u8]);
+    /// Perform the blit picture operation.
     fn blit_picture(&mut self, picture: PictureBlit<'_>);
+    /// Draw text.
     fn draw_text(&mut self, colour: u8, text: &str);
+    /// Draw text at.
     fn draw_text_at(&mut self, colour: u8, position: PixelPoint, text: &str);
+    /// Perform the pen position operation.
     fn pen_position(&self) -> PixelPoint;
+    /// Move pen.
     fn move_pen(&mut self, position: PixelPoint);
+    /// Perform the put pixel operation.
     fn put_pixel(&mut self, position: PixelPoint, colour: u8);
+    /// Perform the current viewport operation.
     fn current_viewport(&self) -> PixelRect;
+    /// Draw rectangle.
     fn draw_rectangle(&mut self, bounds: PixelRect, colour: u8);
+    /// Perform the key ready operation.
     fn key_ready(&mut self) -> bool;
+    /// Perform the echo key operation.
     fn echo_key(&mut self, key: u8);
+    /// Choose a random u16.
     fn random_u16(&mut self) -> u16;
+    /// Set tone.
     fn set_tone(&mut self, frequency_hz: u16);
+    /// Perform the silence operation.
     fn silence(&mut self);
+    /// Perform the delay ms operation.
     fn delay_ms(&mut self, duration_ms: u16);
 }
 
@@ -285,43 +378,78 @@ pub trait DisplayBackend: MessageSink + KeyInput {
 /// messages through `mapall.c`'s canonical scrolling state while the SDL
 /// backend continues to own keys and pixels.
 pub trait OptionsBackend: MessageSink + KeyInput {
+    /// Clear options message area.
     fn clear_options_message_area(&mut self);
+    /// Perform the echo options key operation.
     fn echo_options_key(&mut self, key: u8);
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// Persistent state for display operations.
 pub struct DisplayState {
+    /// Semantic message line limit value.
     pub message_line_limit: u16,
+    /// Semantic panel gap value.
     pub panel_gap: u16,
+    /// Semantic flash rate value.
     pub flash_rate: u16,
+    /// Semantic dwell rate value.
     pub dwell_rate: u16,
+    /// Semantic scroll early value.
     pub scroll_early: bool,
+    /// Semantic sound enabled value.
     pub sound_enabled: bool,
+    /// Semantic pictures enabled value.
     pub pictures_enabled: bool,
+    /// Semantic machine pace value.
     pub machine_pace: u16,
+    /// Semantic glyph plane colours value.
     pub glyph_plane_colours: [u8; GLYPH_PLANE_COUNT],
+    /// Semantic viewport scale value.
     pub viewport_scale: PixelRect,
+    /// Semantic video class value.
     pub video_class: VideoClass,
+    /// Semantic step across value.
     pub step_across: i16,
+    /// Semantic step down value.
     pub step_down: i16,
+    /// Semantic region squares value.
     pub region_squares: u16,
+    /// Semantic message x value.
     pub message_x: i16,
+    /// Semantic character pixel width value.
     pub character_pixel_width: i16,
+    /// Semantic character height value.
     pub character_height: i16,
+    /// Semantic effect glyph colour value.
     pub effect_glyph_colour: u8,
+    /// Semantic deep border colour value.
     pub deep_border_colour: u8,
+    /// Semantic text colour value.
     pub text_colour: u8,
+    /// Semantic inner border colour value.
     pub inner_border_colour: u8,
+    /// Semantic accent border colour value.
     pub accent_border_colour: u8,
+    /// Semantic run limit value.
     pub run_limit: u16,
+    /// Name of tile set.
     pub tile_set_name: String,
+    /// Semantic packed glyphs value.
     pub packed_glyphs: Vec<[PackedBitmap; GLYPH_PLANE_COUNT]>,
+    /// Semantic tile images value.
     pub tile_images: Vec<Vec<u8>>,
+    /// Semantic view wipe image value.
     pub view_wipe_image: Vec<u8>,
+    /// Semantic view run image value.
     pub view_run_image: Vec<u8>,
+    /// Semantic view region buffer value.
     pub view_region_buffer: Vec<u8>,
+    /// Semantic alternate wipe image value.
     pub alternate_wipe_image: Vec<u8>,
+    /// Semantic alternate run image value.
     pub alternate_run_image: Vec<u8>,
+    /// Semantic alternate region buffer value.
     pub alternate_region_buffer: Vec<u8>,
 }
 
@@ -460,6 +588,7 @@ fn configure_planar(state: &mut DisplayState, backend: &mut impl DisplayBackend)
     state.region_squares = PLANAR_REGION_SQUARES;
 }
 
+/// Initialize graphics resources using the recovered rules.
 /// C: `display.c::initialize_graphics_resources`.
 // @c-function initialize_graphics_resources
 pub fn initialize_graphics_resources(
@@ -528,6 +657,7 @@ pub fn initialize_graphics_resources(
     Ok(())
 }
 
+/// Initialize graph backing buffers using the recovered rules.
 /// C: `display.c::initialize_graph_backing_buffers`.
 // @c-function initialize_graph_backing_buffers
 pub fn initialize_graph_backing_buffers(
@@ -576,6 +706,7 @@ fn read_u16(resource_name: &str, bytes: &[u8], cursor: &mut usize) -> Result<u16
     Ok(u16::from_le_bytes([word[0], word[1]]))
 }
 
+/// Load packed pictures using the recovered rules.
 /// C: `display.c::load_packed_pictures`.
 // @c-function load_packed_pictures
 pub fn load_packed_pictures(
@@ -636,6 +767,7 @@ fn rubble_tile_index(chosen_rubble_glyph: u8) -> usize {
         .unwrap_or(DEFAULT_RUBBLE_TILE_INDEX)
 }
 
+/// Draw packed glyph using the recovered rules.
 /// C: `display.c::draw_packed_glyph`.
 // @c-function draw_packed_glyph
 pub fn draw_packed_glyph(
@@ -644,7 +776,7 @@ pub fn draw_packed_glyph(
     position: PixelPoint,
     character: u8,
 ) {
-    let kind = usize::from(GRAPHICS_CHARACTER_MAP[usize::from(character)]);
+    let kind = packed_glyph_kind(character);
     for (plane, bitmap) in state.packed_glyphs[kind].iter().enumerate() {
         if bitmap.bits.is_empty() {
             continue;
@@ -719,6 +851,7 @@ fn draw_game_text_at_position(
     );
 }
 
+/// Draw game text using the recovered rules.
 /// C: `display.c::draw_game_text`.
 // @c-function draw_game_text
 pub fn draw_game_text(
@@ -736,6 +869,7 @@ pub fn draw_game_text(
     }
 }
 
+/// Draw game text at using the recovered rules.
 /// C: `display.c::draw_game_text_at`.
 // @c-function draw_game_text_at
 pub fn draw_game_text_at(
@@ -749,6 +883,7 @@ pub fn draw_game_text_at(
     draw_game_text_at_position(state, game, backend, colour, position, text);
 }
 
+/// Draw layered viewport border using the recovered rules.
 /// C: `display.c::draw_layered_viewport_border`.
 // @c-function draw_layered_viewport_border
 pub fn draw_layered_viewport_border(state: &DisplayState, backend: &mut impl DisplayBackend) {
@@ -784,6 +919,7 @@ fn swap_graphics_buffers(state: &mut DisplayState) {
     );
 }
 
+/// Initialize graphics text layout using the recovered rules.
 /// C: `display.c::initialize_graphics_text_layout`.
 // @c-function initialize_graphics_text_layout
 pub fn initialize_graphics_text_layout(
@@ -807,6 +943,7 @@ pub fn initialize_graphics_text_layout(
     state.run_limit = CGA_COLOUR_RUN_LIMIT;
 }
 
+/// Initialize alternate text layout using the recovered rules.
 /// C: `display.c::initialize_alternate_text_layout`.
 // @c-function initialize_alternate_text_layout
 pub fn initialize_alternate_text_layout(
@@ -840,6 +977,7 @@ fn reaction_extension(state: &DisplayState, backend: &impl DisplayBackend) -> &'
     }
 }
 
+/// Load reaction resource using the recovered rules.
 /// C: `display.c::load_reaction_resource`.
 // @c-function load_reaction_resource
 pub fn load_reaction_resource(
@@ -891,6 +1029,7 @@ fn choose_rate(
     }
 }
 
+/// Open options menu using the recovered rules.
 /// C: `display.c::open_options_menu`.
 // @c-function open_options_menu
 pub fn open_options_menu(
@@ -968,6 +1107,7 @@ fn draw_splash_resource(
     load_reaction_resource(state, backend, name, position, style);
 }
 
+/// Show splash art using the recovered rules.
 /// C: `display.c::show_splash_art`.
 // @c-function show_splash_art
 pub fn show_splash_art(
@@ -1151,6 +1291,7 @@ pub fn show_splash_art(
     }
 }
 
+/// Run modal wait using the recovered rules.
 /// C: `display.c::run_modal_wait`.
 // @c-function run_modal_wait
 pub fn run_modal_wait(state: &DisplayState, backend: &mut impl DisplayBackend) {
@@ -1163,6 +1304,7 @@ pub fn run_modal_wait(state: &DisplayState, backend: &mut impl DisplayBackend) {
     backend.read_key_code();
 }
 
+/// Show title information using the recovered rules.
 /// C: `display.c::show_title_information`.
 // @c-function show_title_information
 pub fn show_title_information(
@@ -1392,6 +1534,7 @@ fn play_random_crackle(state: &DisplayState, backend: &mut impl DisplayBackend, 
     play_random_noise(state, backend, base, LONG_CRACKLE_WIDTH, duration);
 }
 
+/// Play random noise using the recovered rules.
 /// C: `display.c::play_random_noise`.
 // @c-function play_random_noise
 pub fn play_random_noise(
@@ -1411,6 +1554,7 @@ pub fn play_random_noise(
     backend.silence();
 }
 
+/// Play tone sweep using the recovered rules.
 /// C: `display.c::play_tone_sweep`.
 // @c-function play_tone_sweep
 pub fn play_tone_sweep(
@@ -1429,6 +1573,7 @@ pub fn play_tone_sweep(
     backend.silence();
 }
 
+/// Play alternating tones using the recovered rules.
 /// C: `display.c::play_alternating_tones`.
 // @c-function play_alternating_tones
 pub fn play_alternating_tones(
@@ -1481,6 +1626,7 @@ fn play_pattern_tone_group(
     }
 }
 
+/// Play sound effect using the recovered rules.
 /// C: `display.c::play_sound_effect`.
 // @c-function play_sound_effect
 pub fn play_sound_effect(

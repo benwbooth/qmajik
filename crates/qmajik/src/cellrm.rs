@@ -30,22 +30,31 @@ const CONFUSION_GLYPH_COUNT: GameInt = 58;
 const CONFUSION_GLYPH_BASE: u8 = b'@';
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Closed set of semantic actor display style choices.
 pub enum ActorDisplayStyle {
+    /// Use the allied case.
     Allied,
+    /// Use the hostile case.
     Hostile,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Semantic data carried by rendered glyph.
 pub struct RenderedGlyph {
+    /// Semantic character value.
     pub character: u8,
+    /// Semantic colour value.
     pub colour: u8,
 }
 
 /// Behavior called by `cellrm.c` but owned by effect, visibility, and display
 /// translation units. The completed game wires these calls to those modules.
 pub trait CellGameServices: RandomSource {
+    /// Run item tag.
     fn run_item_tag(&mut self, game: &mut GameState, first_item: Id<Item>, tag: EffectTag);
+    /// Run actor tag.
     fn run_actor_tag(&mut self, game: &mut GameState, actor: Id<Actor>, tag: EffectTag);
+    /// Run effect tag.
     fn run_effect_tag(
         &mut self,
         game: &mut GameState,
@@ -53,20 +62,25 @@ pub trait CellGameServices: RandomSource {
         tag: EffectTag,
         actor: Id<Actor>,
     );
+    /// Perform the actor is visible from operation.
     fn actor_is_visible_from(
         &mut self,
         game: &GameState,
         viewer_position: Position,
         actor: Id<Actor>,
     ) -> bool;
+    /// Return whether this value can see coordinate.
     fn can_see_coordinate(
         &mut self,
         game: &GameState,
         viewer: Id<Actor>,
         position: Position,
     ) -> bool;
+    /// Perform the position is in view operation.
     fn position_is_in_view(&mut self, game: &GameState, position: Position) -> bool;
+    /// Perform the map cell glyph operation.
     fn map_cell_glyph(&mut self, game: &GameState, position: Position) -> RenderedGlyph;
+    /// Draw actor.
     fn draw_actor(
         &mut self,
         game: &GameState,
@@ -74,6 +88,7 @@ pub trait CellGameServices: RandomSource {
         glyph: u8,
         style: ActorDisplayStyle,
     );
+    /// Draw map cell.
     fn draw_map_cell(&mut self, game: &GameState, position: Position, glyph: RenderedGlyph);
 }
 
@@ -143,6 +158,7 @@ fn unlink_actor_from_world(game: &mut GameState, actor: Id<Actor>) {
     detached.previous = None;
 }
 
+/// Remove cell link using the recovered rules.
 /// C: `cellrm.c::remove_cell_link`.
 // @c-function remove_cell_link
 pub fn remove_cell_link(
@@ -164,6 +180,7 @@ pub fn remove_cell_link(
     true
 }
 
+/// Add node chain to cell using the recovered rules.
 /// C: `cellrm.c::add_node_chain_to_cell`.
 // @c-function add_node_chain_to_cell
 pub fn add_node_chain_to_cell(game: &mut GameState, position: Position, chain: Id<EffectRecord>) {
@@ -183,6 +200,7 @@ pub fn add_node_chain_to_cell(game: &mut GameState, position: Position, chain: I
     mark_display_dirty(game, position);
 }
 
+/// Add object chain to cell using the recovered rules.
 /// C: `cellrm.c::add_object_chain_to_cell`.
 // @c-function add_object_chain_to_cell
 pub fn add_object_chain_to_cell(
@@ -219,6 +237,7 @@ fn stamp_equipped_item(
     services.run_item_tag(game, item, tag);
 }
 
+/// Add actor to cell using the recovered rules.
 /// C: `cellrm.c::add_actor_to_cell`.
 // @c-function add_actor_to_cell
 pub fn add_actor_to_cell(
@@ -312,12 +331,14 @@ pub fn add_actor_to_cell(
     }
 }
 
+/// Mark square using the recovered rules.
 /// C: `cellrm.c::mark_square`.
 // @c-function mark_square
 pub fn mark_square(game: &mut GameState, position: Position) {
     game.map.cell_mut(position).terrain = TerrainKind::OCCUPIED;
 }
 
+/// Implement the recovered reset square operation.
 /// C: `cellrm.c::reset_square`.
 // @c-function reset_square
 pub fn reset_square(pool: &mut PoolState, game: &mut GameState, position: Position) {
@@ -329,6 +350,7 @@ pub fn reset_square(pool: &mut PoolState, game: &mut GameState, position: Positi
     }
 }
 
+/// Implement the recovered set square kind operation.
 /// C: `cellrm.c::set_square_kind`.
 // @c-function set_square_kind
 pub fn set_square_kind(
@@ -343,6 +365,7 @@ pub fn set_square_kind(
     game.map.cell_mut(position).terrain = terrain;
 }
 
+/// Remove cell object using the recovered rules.
 /// C: `cellrm.c::remove_cell_object`.
 // @c-function remove_cell_object
 pub fn remove_cell_object(pool: &mut PoolState, game: &mut GameState, position: Position) {
@@ -350,6 +373,7 @@ pub fn remove_cell_object(pool: &mut PoolState, game: &mut GameState, position: 
     release_item_chain(pool, game, objects);
 }
 
+/// Remove map cell link using the recovered rules.
 /// C: `cellrm.c::remove_map_cell_link`.
 // @c-function remove_map_cell_link
 pub fn remove_map_cell_link(pool: &mut PoolState, game: &mut GameState, position: Position) {
@@ -357,6 +381,7 @@ pub fn remove_map_cell_link(pool: &mut PoolState, game: &mut GameState, position
     free_record_chain(pool, &mut game.effects, effects);
 }
 
+/// Unlink cell link using the recovered rules.
 /// C: `cellrm.c::unlink_cell_link`.
 // @c-function unlink_cell_link
 pub fn unlink_cell_link(game: &mut GameState, record: Id<EffectRecord>, position: Position) {
@@ -376,6 +401,7 @@ pub fn unlink_cell_link(game: &mut GameState, record: Id<EffectRecord>, position
     game.effects.get_mut(record).previous = None;
 }
 
+/// Detach object chain using the recovered rules.
 /// C: `cellrm.c::detach_object_chain`.
 // @c-function detach_object_chain
 pub fn detach_object_chain(
@@ -451,6 +477,7 @@ pub fn detach_object_chain(
     stamp_item_chain(game, Some(record), Position::default());
 }
 
+/// Detach actor from cell using the recovered rules.
 /// C: `cellrm.c::detach_actor_from_cell`.
 // @c-function detach_actor_from_cell
 pub fn detach_actor_from_cell(
@@ -505,6 +532,7 @@ pub fn detach_actor_from_cell(
     }
 }
 
+/// Remove creature at using the recovered rules.
 /// C: `cellrm.c::remove_creature_at`.
 // @c-function remove_creature_at
 pub fn remove_creature_at(
@@ -530,6 +558,7 @@ fn terrain_matches(game: &GameState, row: i16, column: i16, kind: TerrainKind) -
     terrain == kind || terrain == TerrainKind::WALL
 }
 
+/// Implement the recovered matching cell near step operation.
 /// C: `cellrm.c::matching_cell_near_step`.
 // @c-function matching_cell_near_step
 pub fn matching_cell_near_step(
@@ -555,6 +584,7 @@ pub fn matching_cell_near_step(
     }
 }
 
+/// Clear square list tables using the recovered rules.
 /// C: `cellrm.c::clear_square_list_tables`.
 // @c-function clear_square_list_tables
 pub fn clear_square_list_tables(game: &mut GameState) {
@@ -576,6 +606,7 @@ fn checked_position(game: &GameState, row: GameInt, column: GameInt) -> Option<P
     game.map.contains(position).then_some(position)
 }
 
+/// Implement the recovered cell accepts object operation.
 /// C: `cellrm.c::cell_accepts_object`.
 // @c-function cell_accepts_object
 pub fn cell_accepts_object(game: &GameState, row: GameInt, column: GameInt) -> bool {
@@ -592,6 +623,7 @@ pub fn cell_accepts_object(game: &GameState, row: GameInt, column: GameInt) -> b
         && !item_chain_has_blocker(game, cell.floor_items)
 }
 
+/// Implement the recovered cell transmits sight operation.
 /// C: `cellrm.c::cell_transmits_sight`.
 // @c-function cell_transmits_sight
 pub fn cell_transmits_sight(game: &GameState, row: GameInt, column: GameInt) -> bool {
@@ -638,6 +670,7 @@ fn random_open_position(
     }
 }
 
+/// Implement the recovered place cell payload operation.
 /// C: `cellrm.c::place_cell_payload`.
 // @c-function place_cell_payload
 pub fn place_cell_payload(
@@ -654,6 +687,7 @@ pub fn place_cell_payload(
     selected
 }
 
+/// Implement the recovered place on map operation.
 /// C: `cellrm.c::place_on_map`.
 // @c-function place_on_map
 pub fn place_on_map(

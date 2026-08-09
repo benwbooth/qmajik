@@ -230,10 +230,11 @@ impl IndexedFrame {
     }
 }
 
+/// Semantic data carried by native backend.
 pub struct NativeBackend {
     host: Host,
     frame: IndexedFrame,
-    game_root: PathBuf,
+    resource_override: Option<PathBuf>,
     keys: VecDeque<KeyCode>,
     quit_requested: bool,
     dirty: bool,
@@ -254,7 +255,12 @@ pub struct NativeBackend {
 }
 
 impl NativeBackend {
-    pub fn new(game_root: PathBuf) -> Result<Self, String> {
+    /// Construct the native backend with an optional resource override.
+    ///
+    /// Passing `None` uses only the original resources compiled into the Rust
+    /// executable. A directory is useful when testing replacement files; any
+    /// resource absent there falls back to the embedded copy.
+    pub fn new(resource_override: Option<PathBuf>) -> Result<Self, String> {
         let keys = scripted_key_queue()?;
         let host = Host::new(
             "Quik Majik Adventure - Native Rust",
@@ -266,7 +272,7 @@ impl NativeBackend {
         Ok(Self {
             host,
             frame: IndexedFrame::new(DEFAULT_WIDTH, DEFAULT_HEIGHT),
-            game_root,
+            resource_override,
             keys,
             quit_requested: false,
             dirty: true,
@@ -287,11 +293,13 @@ impl NativeBackend {
         })
     }
 
+    /// Perform the quit requested operation.
     pub fn quit_requested(&mut self) -> bool {
         self.pump_events();
         self.quit_requested
     }
 
+    /// Perform the present operation.
     pub fn present(&mut self) {
         if self.dirty {
             self.host
@@ -301,14 +309,17 @@ impl NativeBackend {
         }
     }
 
+    /// Perform the seed random operation.
     pub fn seed_random(&mut self, seed: u32) {
         self.random_state = seed;
     }
 
+    /// Set background colour.
     pub fn set_background_colour(&mut self, colour: u8) {
         self.background_colour = colour & 15;
     }
 
+    /// Render message line.
     pub fn render_message_line(&mut self, line: usize, text: &str) {
         if line >= 5 {
             return;
@@ -325,6 +336,7 @@ impl NativeBackend {
         self.present();
     }
 
+    /// Perform the scroll message panel operation.
     pub fn scroll_message_panel(&mut self, previous_line_width: usize) {
         self.frame.scroll_rows(
             usize::try_from(self.message_origin.y).unwrap_or(0),
@@ -338,6 +350,7 @@ impl NativeBackend {
         self.present();
     }
 
+    /// Clear message cells.
     pub fn clear_message_cells(&mut self, column: usize, line: usize, count: usize) {
         if line >= 5 {
             return;
@@ -355,6 +368,7 @@ impl NativeBackend {
         self.present();
     }
 
+    /// Perform the configure message layout operation.
     pub fn configure_message_layout(
         &mut self,
         origin: PixelPoint,
@@ -368,6 +382,7 @@ impl NativeBackend {
         self.message_run_limit = run_limit;
     }
 
+    /// Clear pixel region.
     pub fn clear_pixel_region(&mut self, top: usize, bottom: usize, left: usize, right: usize) {
         let bottom = bottom.min(self.frame.height);
         let left = left.min(self.frame.width);
@@ -454,13 +469,14 @@ impl NativeBackend {
     }
 
     fn resource_path(&self, name: &str) -> Option<PathBuf> {
+        let game_root = self.resource_override.as_ref()?;
         let normalized = name.replace('\\', "/");
-        let direct = self.game_root.join(&normalized);
+        let direct = game_root.join(&normalized);
         if direct.is_file() {
             return Some(direct);
         }
         let requested = Path::new(&normalized).file_name()?.to_string_lossy();
-        std::fs::read_dir(&self.game_root)
+        std::fs::read_dir(game_root)
             .ok()?
             .filter_map(Result::ok)
             .find(|entry| {
@@ -649,7 +665,9 @@ impl DisplayBackend for NativeBackend {
     }
 
     fn read_resource(&mut self, name: &str) -> Option<Vec<u8>> {
-        std::fs::read(self.resource_path(name)?).ok()
+        self.resource_path(name)
+            .and_then(|path| std::fs::read(path).ok())
+            .or_else(|| crate::embedded_resources::get(name).map(<[u8]>::to_vec))
     }
 
     fn blit_bgi_image(&mut self, position: PixelPoint, bytes: &[u8]) {

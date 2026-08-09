@@ -10,8 +10,8 @@ use crate::cellrm::{
     place_on_map, remove_creature_at, CellGameServices,
 };
 use crate::model::{
-    Actor, ActorGrant, ActorModes, ActorStateFlags, ActorTemplate, EffectKind, EffectRecord,
-    GameInt, GameState, GameWord, Id, Item, Position,
+    Actor, ActorGrant, ActorModes, ActorStateFlags, ActorTemplate, CharacterClass, EffectKind,
+    EffectRecord, GameInt, GameState, GameWord, Id, Item, Position,
 };
 use crate::platform::{KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
 use crate::poolmem::{
@@ -25,9 +25,15 @@ use crate::worldsys::{
 
 const RANDOM_CHOICE: GameInt = -1;
 const FACTORY_MAXIMUM_LEVEL: GameInt = 30;
+
+// Actor grants may store either a direct effect kind or the high-bit-marked
+// index of an action definition. Keep the marker and payload mask together.
 const MASTER_VARIANT_MARK: EffectKind = 32_768;
 const MASTER_VARIANT_INDEX_MASK: EffectKind = 32_767;
 
+// Effect identities consumed while manufacturing, describing, following, or
+// destroying actors. Numeric identities remain data-protocol values, so names
+// carry the semantics without pretending combinable identifiers are an enum.
 const EFFECT_FORM_NAME: EffectKind = 28;
 const EFFECT_TRUE_SIGHT: EffectKind = 57;
 const EFFECT_HERO_FIRST_POWER: EffectKind = 80;
@@ -48,12 +54,15 @@ const OPTIONAL_SPAWN_ACTION_INDEX: usize = 149;
 const OPTIONAL_SPAWN_EFFECT: EffectKind =
     MASTER_VARIANT_MARK | OPTIONAL_SPAWN_ACTION_INDEX as EffectKind;
 
+// Stable indexes into ActorStats' recovered six-byte attribute arrays.
 const STAT_STRENGTH: usize = 0;
 const STAT_AGILITY: usize = 1;
 const STAT_CONSTITUTION: usize = 2;
 const STAT_INTELLIGENCE: usize = 3;
 const STAT_WISDOM: usize = 4;
 
+// Bit layout of an actor template's generation traits and grant masks. These
+// flags are combinable, so named masks are more accurate than an enum.
 const TEMPLATE_LEVELLED: GameWord = 0x0001;
 const TEMPLATE_SPECIAL_EQUIPMENT: GameWord = 0x0002;
 const TEMPLATE_EQUIPPED: GameWord = 0x0004;
@@ -70,6 +79,7 @@ const TEMPLATE_TRAIT_GRANT_FIRST_BIT: GameWord = 0x0800;
 const ITEM_TWO_HANDED: GameWord = 0x0800;
 const ITEM_AI_MARK: GameWord = 0x0004;
 
+// Creature-description table limits, special forms, and restored VGA glyphs.
 const DESCRIPTION_CHOICE_COUNT: GameInt = 9;
 const GLOBAL_FORM_NAME_INDEX: usize = 27;
 const DISGUISED_HUMAN_KIND: u8 = 7;
@@ -89,6 +99,8 @@ const TRUE_SIGHT_ALERT: &str = "you see through the disguise!";
 const SECONDARY_DESCRIPTION_SEPARATOR: &str = " ";
 const CORPSE_SUFFIX: &str = " corpse";
 
+// Bounded placement searches grow outward from an origin instead of scanning
+// the whole dungeon. Separate limits preserve the two recovered algorithms.
 const FIRST_SEARCH_RADIUS: GameInt = 2;
 const SEARCH_RADIUS_GROWTH: GameInt = 2;
 const SEARCH_ATTEMPTS_PER_RADIUS: usize = 32;
@@ -96,6 +108,8 @@ const SEARCH_RADIUS_LIMIT: GameInt = 65;
 const NEARBY_ATTEMPTS_PER_RADIUS: usize = 16;
 const NEARBY_RADIUS_LIMIT: GameInt = 16;
 
+// Creature-factory scaling. Division intentionally truncates like Turbo C and
+// all fixed-width results retain the original wrap/saturation behavior.
 const LEVEL_VARIATION_ROLL: GameInt = 4;
 const NONLEVELLED_LEVEL_ROLL: GameInt = 5;
 const LEVEL_SCALING_DIVISOR: u8 = 10;
@@ -136,6 +150,8 @@ const TIMID_TEST_LIMIT: GameInt = 6;
 const TIMID_TEMPERAMENT: u8 = 0;
 const WARY_TEMPERAMENT: u8 = 6;
 
+// Starting equipment and spell-library generation policy for levelled human
+// actors. Tradition values are data selectors, not combinable Rust state.
 const SPECIAL_WEAPON_ROLL: GameInt = 20;
 const SPECIAL_WEAPON_THRESHOLD: GameInt = 11;
 const PERCENT_ROLL: GameInt = 100;
@@ -150,6 +166,8 @@ const LIBRARY_MINIMUM_LEVEL: GameInt = 1;
 const DIVINE_SPELL_TRADITION: GameWord = 1;
 const ARCANE_SPELL_TRADITION: GameWord = 2;
 
+// Status classification and advancement curve. random_below is one-based, so
+// rolls below 6 and 3 correspond to 25% and 10% respectively.
 const STATUS_BAND_COUNT: usize = 5;
 const FILTER_CAPACITY: usize = 20;
 const LEVEL_GROWTH_ROLL: GameInt = 20;
@@ -159,6 +177,7 @@ const LEVEL_STAT_DIVISOR: GameInt = 5;
 const ADVANCEMENT_BASE_GAIN: GameInt = 1;
 const EXPERIENCE_REQUIREMENT_INCREMENT: u32 = 262_144;
 
+// Death cleanup, feedback, and retained party/name-record limits.
 const ESCAPE_KEY: u8 = 27;
 const DEATH_PHRASE_COUNT: GameInt = 7;
 const SPECIAL_DEATH_KIND: u8 = 0;
@@ -234,19 +253,28 @@ const RELATED_EFFECT_KIND_COUNT: usize = 11;
 pub trait ActorGameServices:
     CellGameServices + WorldGameServices + SoundSink + MessageSink + KeyInput
 {
+    /// Draw level.
     fn draw_level(&mut self, game: &GameState, actor: Id<Actor>);
+    /// Draw experience.
     fn draw_experience(&mut self, game: &GameState, actor: Id<Actor>);
+    /// Refresh creature panel.
     fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>);
+    /// Draw six line panel.
     fn draw_six_line_panel(&mut self, game: &GameState);
+    /// Perform the pace after effects operation.
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> GameWord;
+    /// Update actor rest.
     fn update_actor_rest(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Update actor awareness.
     fn update_actor_awareness(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool;
+    /// Run ai action.
     fn run_ai_action(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         action: Id<EffectRecord>,
     ) -> bool;
+    /// Perform the pick map target operation.
     fn pick_map_target(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Position>;
 }
 
@@ -311,6 +339,7 @@ fn actor_variant(game: &GameState, actor: Id<Actor>) -> &ActorTemplate {
     &game.bestiary.species[usize::from(actor.kind_index)].variants[usize::from(actor.variant.0)]
 }
 
+/// Select related record using the recovered rules.
 /// C: `actorsys.c::choose_related_record`.
 // @c-function choose_related_record
 pub fn choose_related_record(
@@ -331,6 +360,7 @@ pub fn choose_related_record(
     game.bestiary.related_choices[index].clone()
 }
 
+/// Build the player-facing description of related owner using the recovered rules.
 /// C: `actorsys.c::describe_related_owner`.
 // @c-function describe_related_owner
 pub fn describe_related_owner(
@@ -411,6 +441,7 @@ pub fn describe_related_owner(
     text
 }
 
+/// Format corpse name using the recovered rules.
 /// C: `actorsys.c::format_corpse_name`.
 // @c-function format_corpse_name
 pub fn format_corpse_name(game: &GameState, record: Id<EffectRecord>) -> String {
@@ -420,6 +451,7 @@ pub fn format_corpse_name(game: &GameState, record: Id<EffectRecord>) -> String 
     format!("{}{}", template.name, CORPSE_SUFFIX)
 }
 
+/// Add described entry using the recovered rules.
 /// C: `actorsys.c::add_described_entry`.
 // @c-function add_described_entry
 pub fn add_described_entry(
@@ -455,6 +487,7 @@ pub fn add_described_entry(
     entry
 }
 
+/// Add default entry using the recovered rules.
 /// C: `actorsys.c::add_default_entry`.
 // @c-function add_default_entry
 pub fn add_default_entry(pool: &mut PoolState, game: &mut GameState, owner: Id<Actor>) {
@@ -469,6 +502,7 @@ pub fn add_default_entry(pool: &mut PoolState, game: &mut GameState, owner: Id<A
     set_actor_state(game, owner, ActorStateFlags::HUNTING);
 }
 
+/// Count templates within level using the recovered rules.
 /// C: `actorsys.c::count_templates_within_level`.
 // @c-function count_templates_within_level
 pub fn count_templates_within_level(game: &GameState, group: usize, level: GameInt) -> usize {
@@ -479,6 +513,7 @@ pub fn count_templates_within_level(game: &GameState, group: usize, level: GameI
         .count()
 }
 
+/// Count level ids using the recovered rules.
 /// C: `actorsys.c::count_level_ids`.
 // @c-function count_level_ids
 pub fn count_level_ids(game: &GameState, template: &ActorTemplate, level: GameInt) -> usize {
@@ -489,6 +524,7 @@ pub fn count_level_ids(game: &GameState, template: &ActorTemplate, level: GameIn
         .count()
 }
 
+/// Find open position using the recovered rules.
 /// C: `actorsys.c::find_open_position`.
 // @c-function find_open_position
 pub fn find_open_position(
@@ -528,6 +564,7 @@ pub fn find_open_position(
     None
 }
 
+/// Find random nearby object using the recovered rules.
 /// C: `actorsys.c::find_random_nearby_object`.
 // @c-function find_random_nearby_object
 pub fn find_random_nearby_object(
@@ -749,6 +786,7 @@ fn apply_template_grants(
     }
 }
 
+/// Create creature using the recovered rules.
 /// C: `actorsys.c::create_creature`.
 // @c-function create_creature
 pub fn create_creature(
@@ -852,6 +890,7 @@ pub fn create_creature(
     pack_leader
 }
 
+/// Initialize creature extras using the recovered rules.
 /// C: `actorsys.c::initialize_creature_extras`.
 // @c-function initialize_creature_extras
 pub fn initialize_creature_extras(
@@ -949,6 +988,7 @@ pub fn initialize_creature_extras(
     }
 }
 
+/// Classify value into a recovered status band.
 /// C: `actorsys.c::value_band`.
 // @c-function value_band
 pub fn value_band(game: &GameState, actor: Id<Actor>) -> usize {
@@ -962,6 +1002,7 @@ pub fn value_band(game: &GameState, actor: Id<Actor>) -> usize {
         .unwrap_or(0) as usize
 }
 
+/// Implement the recovered collect filter nodes operation.
 /// C: `actorsys.c::collect_filter_nodes`.
 // @c-function collect_filter_nodes
 pub fn collect_filter_nodes(
@@ -984,6 +1025,7 @@ pub fn collect_filter_nodes(
     result
 }
 
+/// Classify intelligence shortfall into a recovered status band.
 /// C: `actorsys.c::intelligence_shortfall_band`.
 // @c-function intelligence_shortfall_band
 pub fn intelligence_shortfall_band(game: &GameState, creature: Id<Actor>) -> usize {
@@ -1004,10 +1046,38 @@ pub fn intelligence_shortfall_band(game: &GameState, creature: Id<Actor>) -> usi
         .unwrap_or(0) as usize
 }
 
-const STRENGTH_GROWTH_CLASSES: [u8; 8] = [1, 21, 4, 5, 3, 13, 15, 6];
-const INTELLIGENCE_GROWTH_CLASSES: [u8; 7] = [2, 7, 8, 9, 3, 21, 20];
-const WISDOM_GROWTH_CLASSES: [u8; 5] = [12, 14, 15, 6, 20];
-const AGILITY_GROWTH_CLASSES: [u8; 4] = [6, 11, 5, 13];
+const STRENGTH_GROWTH_CLASSES: [u8; 8] = [
+    CharacterClass::Fighter as u8,
+    CharacterClass::Samurai as u8,
+    CharacterClass::Knight as u8,
+    CharacterClass::Assassin as u8,
+    CharacterClass::Ranger as u8,
+    CharacterClass::Ninja as u8,
+    CharacterClass::Paladin as u8,
+    CharacterClass::Monk as u8,
+];
+const INTELLIGENCE_GROWTH_CLASSES: [u8; 7] = [
+    CharacterClass::Mage as u8,
+    CharacterClass::Illusionist as u8,
+    CharacterClass::Necromancer as u8,
+    CharacterClass::Alchemist as u8,
+    CharacterClass::Ranger as u8,
+    CharacterClass::Samurai as u8,
+    CharacterClass::Bishop as u8,
+];
+const WISDOM_GROWTH_CLASSES: [u8; 5] = [
+    CharacterClass::Priest as u8,
+    CharacterClass::Druid as u8,
+    CharacterClass::Paladin as u8,
+    CharacterClass::Monk as u8,
+    CharacterClass::Bishop as u8,
+];
+const AGILITY_GROWTH_CLASSES: [u8; 4] = [
+    CharacterClass::Monk as u8,
+    CharacterClass::Thief as u8,
+    CharacterClass::Assassin as u8,
+    CharacterClass::Ninja as u8,
+];
 
 fn grow_stat(
     game: &mut GameState,
@@ -1028,6 +1098,7 @@ fn grow_stat(
     }
 }
 
+/// Advance actor level using the recovered rules.
 /// C: `actorsys.c::advance_actor_level`.
 // @c-function advance_actor_level
 pub fn advance_actor_level(
@@ -1037,6 +1108,10 @@ pub fn advance_actor_level(
 ) {
     let character_class = game.actors.get(actor).variant.0;
     loop {
+        // Thresholds are totals, not per-level deltas. The table supplies a
+        // tiny class-specific seed: it doubles once per early level, then
+        // advances in 262,144-point bands. Recomputing it for every pass is
+        // necessary because one XP award can cross several levels at once.
         let mut requirement = game.bestiary.experience_requirements[usize::from(character_class)];
         for _ in 0..game.actors.get(actor).level.saturating_sub(1) {
             requirement = if requirement < EXPERIENCE_REQUIREMENT_INCREMENT {
@@ -1071,6 +1146,9 @@ pub fn advance_actor_level(
             .maximum_mana
             .wrapping_add(mana_gain as u8);
 
+        // Favoured attributes each receive an independent 25% roll. Charisma
+        // intentionally has no ordinary advancement path in the recovered
+        // routine.
         grow_stat(
             game,
             services,
@@ -1143,6 +1221,7 @@ fn clear_name_slot(game: &mut GameState, effect: Id<EffectRecord>) {
     game.item_catalog.name_slots[slot].clear();
 }
 
+/// Release name slots using the recovered rules.
 /// C: `actorsys.c::release_name_slots`.
 // @c-function release_name_slots
 pub fn release_name_slots(pool: &mut PoolState, game: &mut GameState, actor: Id<Actor>) {
@@ -1207,6 +1286,7 @@ fn clear_actor_relationships(
     }
 }
 
+/// Remove parley actor using the recovered rules.
 /// C: `actorsys.c::remove_parley_actor`.
 // @c-function remove_parley_actor
 pub fn remove_parley_actor(
@@ -1228,6 +1308,7 @@ pub fn remove_parley_actor(
     remove_creature_at(pool, game, services, game.actors.get(actor).position);
 }
 
+/// Destroy actor using the recovered rules.
 /// C: `actorsys.c::destroy_actor`.
 // @c-function destroy_actor
 pub fn destroy_actor(
@@ -1368,6 +1449,7 @@ fn link_actor_chain_into_world(game: &mut GameState, leader: Id<Actor>) {
     game.creature_head = Some(leader);
 }
 
+/// Populate level actors using the recovered rules.
 /// C: `actorsys.c::populate_level_actors`.
 // @c-function populate_level_actors
 pub fn populate_level_actors(
@@ -1544,6 +1626,7 @@ fn try_ai_candidates(
     false
 }
 
+/// Implement the recovered object ai turn operation.
 /// C: `actorsys.c::object_ai_turn`.
 // @c-function object_ai_turn
 pub fn object_ai_turn(
@@ -1646,6 +1729,7 @@ pub fn object_ai_turn(
     }
 }
 
+/// Create chained cell entity using the recovered rules.
 /// C: `actorsys.c::create_chained_cell_entity`.
 // @c-function create_chained_cell_entity
 pub fn create_chained_cell_entity(
@@ -1674,6 +1758,7 @@ pub fn create_chained_cell_entity(
     }
 }
 
+/// Create level cell entity using the recovered rules.
 /// C: `actorsys.c::create_level_cell_entity`.
 // @c-function create_level_cell_entity
 pub fn create_level_cell_entity(
@@ -1704,17 +1789,24 @@ pub fn create_level_cell_entity(
     }
 }
 
+/// Populate actors using the recovered rules.
 /// C: `actorsys.c::populate_actors`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ActorPopulationRequest {
+    /// Semantic kind discriminator used by the recovered rules.
     pub kind: usize,
+    /// Catalog variant selecting the concrete form.
     pub variant: Option<usize>,
+    /// Population strength/depth parameter used to scale the placement run.
     pub strength: GameInt,
+    /// Semantic requested value.
     pub requested: Option<usize>,
+    /// Semantic origin value.
     pub origin: Position,
 }
 
 // @c-function populate_actors
+/// Perform the populate actors operation.
 pub fn populate_actors(
     pool: &mut PoolState,
     game: &mut GameState,
@@ -1784,6 +1876,7 @@ pub fn populate_actors(
     true
 }
 
+/// Apply random focus action using the recovered rules.
 /// C: `actorsys.c::apply_random_focus_action`.
 // @c-function apply_random_focus_action
 pub fn apply_random_focus_action(
@@ -1822,6 +1915,7 @@ pub fn apply_random_focus_action(
     true
 }
 
+/// Apply source focus action using the recovered rules.
 /// C: `actorsys.c::apply_source_focus_action`.
 // @c-function apply_source_focus_action
 pub fn apply_source_focus_action(
@@ -1865,6 +1959,7 @@ pub fn apply_source_focus_action(
     true
 }
 
+/// Update focused actor using the recovered rules.
 /// C: `actorsys.c::update_focused_actor`.
 // @c-function update_focused_actor
 pub fn update_focused_actor(
@@ -1901,6 +1996,7 @@ pub fn update_focused_actor(
     true
 }
 
+/// Apply all related records using the recovered rules.
 /// C: `actorsys.c::apply_all_related_records`.
 // @c-function apply_all_related_records
 pub fn apply_all_related_records(pool: &mut PoolState, game: &mut GameState, owner: Id<Actor>) {

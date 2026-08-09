@@ -97,7 +97,9 @@ const STAT_AGILITY: usize = 1;
 const STAT_INTELLIGENCE: usize = 3;
 
 #[derive(Clone, Debug, Default)]
+/// Persistent state for stat operations.
 pub struct StatState {
+    /// Semantic fight value.
     pub fight: FightState,
 }
 
@@ -105,12 +107,14 @@ pub struct StatState {
 /// final event dispatcher. They remain explicit real operations rather than
 /// integer-to-function-pointer conversions.
 pub trait StatGameServices: FightGameServices {
+    /// Apply pool immersion.
     fn apply_pool_immersion(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         source: Id<EffectRecord>,
     );
+    /// Run leaving handlers.
     fn run_leaving_handlers(
         &mut self,
         game: &mut GameState,
@@ -232,6 +236,7 @@ fn detach_item_record(
     detach_item_effect_run(pool(state), game, item, effect);
 }
 
+/// Implement the recovered effect resistance succeeds operation.
 /// C: `statall.c::effect_resistance_succeeds`.
 // @c-function effect_resistance_succeeds
 pub fn effect_resistance_succeeds(
@@ -255,6 +260,7 @@ pub fn effect_resistance_succeeds(
     services.random_below(PERCENT_ROLL_FACES) < total.wrapping_add(resistance)
 }
 
+/// Create record using the recovered rules.
 /// C: `statall.c::make_record`.
 // @c-function make_record
 pub fn make_record(
@@ -278,6 +284,7 @@ pub fn make_record(
     record
 }
 
+/// Create record effect using the recovered rules.
 /// C: `statall.c::create_record_effect`.
 // @c-function create_record_effect
 pub fn create_record_effect(
@@ -298,6 +305,7 @@ pub fn create_record_effect(
     false
 }
 
+/// Dispatch acting item success using the recovered rules.
 /// C: `statall.c::dispatch_acting_item_success`.
 // @c-function dispatch_acting_item_success
 pub fn dispatch_acting_item_success(
@@ -312,6 +320,7 @@ pub fn dispatch_acting_item_success(
     true
 }
 
+/// Implement the recovered record value plus operation.
 /// C: `statall.c::record_value_plus`.
 // @c-function record_value_plus
 pub fn record_value_plus(
@@ -322,6 +331,7 @@ pub fn record_value_plus(
     running_total.wrapping_add(game.effects.get(record).magnitude)
 }
 
+/// Implement the recovered decay record operation.
 /// C: `statall.c::decay_record`.
 // @c-function decay_record
 pub fn decay_record(
@@ -339,6 +349,7 @@ pub fn decay_record(
     true
 }
 
+/// Prepend effect node using the recovered rules.
 /// C: `statall.c::prepend_effect_node`.
 // @c-function prepend_effect_node
 pub fn prepend_effect_node(game: &mut GameState, owner: Id<Actor>, effect: Id<EffectRecord>) {
@@ -351,6 +362,7 @@ pub fn prepend_effect_node(game: &mut GameState, owner: Id<Actor>, effect: Id<Ef
     game.actors.get_mut(owner).effects = Some(effect);
 }
 
+/// Insert node after using the recovered rules.
 /// C: `statall.c::insert_node_after`.
 // @c-function insert_node_after
 pub fn insert_node_after(
@@ -361,6 +373,7 @@ pub fn insert_node_after(
     link_existing_effect_after(game, position, record);
 }
 
+/// Return the dungeon position for blink map.
 /// C: `statall.c::blink_map_position`.
 // @c-function blink_map_position
 pub fn blink_map_position(
@@ -376,6 +389,7 @@ pub fn blink_map_position(
     }
 }
 
+/// Apply healing or pain using the recovered rules.
 /// C: `statall.c::apply_healing_or_pain`.
 // @c-function apply_healing_or_pain
 pub fn apply_healing_or_pain(
@@ -460,6 +474,7 @@ fn apply_scaled_effect(
     true
 }
 
+/// Apply scaled effect one using the recovered rules.
 /// C: `statall.c::apply_scaled_effect_one`.
 // @c-function apply_scaled_effect_one
 pub fn apply_scaled_effect_one(
@@ -472,6 +487,7 @@ pub fn apply_scaled_effect_one(
     apply_scaled_effect(state, game, services, source, position)
 }
 
+/// Apply scaled effect two using the recovered rules.
 /// C: `statall.c::apply_scaled_effect_two`.
 // @c-function apply_scaled_effect_two
 pub fn apply_scaled_effect_two(
@@ -538,6 +554,7 @@ fn attach_timed_three_record_status(
     insert_node_after(game, secondary, marker);
 }
 
+/// Apply blessing using the recovered rules.
 /// C: `statall.c::apply_blessing`.
 // @c-function apply_blessing
 pub fn apply_blessing(
@@ -577,6 +594,7 @@ pub fn apply_blessing(
     true
 }
 
+/// Apply random intoxication using the recovered rules.
 /// C: `statall.c::apply_random_intoxication`.
 // @c-function apply_random_intoxication
 pub fn apply_random_intoxication(
@@ -621,6 +639,7 @@ pub fn apply_random_intoxication(
     false
 }
 
+/// Restore actor resources using the recovered rules.
 /// C: `statall.c::restore_actor_resources`.
 // @c-function restore_actor_resources
 pub fn restore_actor_resources(
@@ -669,6 +688,7 @@ pub fn restore_actor_resources(
     false
 }
 
+/// Apply actor curse using the recovered rules.
 /// C: `statall.c::apply_actor_curse`.
 // @c-function apply_actor_curse
 pub fn apply_actor_curse(
@@ -708,6 +728,7 @@ pub fn apply_actor_curse(
     true
 }
 
+/// Update paralyzed actor using the recovered rules.
 /// C: `statall.c::update_paralyzed_actor`.
 // @c-function update_paralyzed_actor
 pub fn update_paralyzed_actor(
@@ -757,6 +778,7 @@ pub fn update_paralyzed_actor(
     true
 }
 
+/// Handle resistance message using the recovered rules.
 /// C: `statall.c::handle_resistance_message`.
 // @c-function handle_resistance_message
 pub fn handle_resistance_message(
@@ -800,6 +822,7 @@ pub fn handle_resistance_message(
     false
 }
 
+/// Report lingering status using the recovered rules.
 /// C: `statall.c::report_lingering_status`.
 // @c-function report_lingering_status
 pub fn report_lingering_status(
@@ -819,6 +842,7 @@ pub fn report_lingering_status(
     true
 }
 
+/// Apply definition spell using the recovered rules.
 /// C: `statall.c::apply_definition_spell`.
 // @c-function apply_definition_spell
 pub fn apply_definition_spell(
@@ -889,6 +913,7 @@ pub fn apply_definition_spell(
     true
 }
 
+/// Update actor fleeing using the recovered rules.
 /// C: `statall.c::update_actor_fleeing`.
 // @c-function update_actor_fleeing
 pub fn update_actor_fleeing(
@@ -921,6 +946,7 @@ pub fn update_actor_fleeing(
     true
 }
 
+/// Create directional fear action using the recovered rules.
 /// C: `statall.c::create_directional_fear_action`.
 // @c-function create_directional_fear_action
 pub fn create_directional_fear_action(
@@ -975,6 +1001,7 @@ pub fn create_directional_fear_action(
     true
 }
 
+/// Apply fleeing if vulnerable using the recovered rules.
 /// C: `statall.c::apply_fleeing_if_vulnerable`.
 // @c-function apply_fleeing_if_vulnerable
 pub fn apply_fleeing_if_vulnerable(
@@ -1010,6 +1037,7 @@ fn random_noncenter_direction(services: &mut impl StatGameServices) -> Direction
     }
 }
 
+/// Implement the recovered possibly escape charm operation.
 /// C: `statall.c::possibly_escape_charm`.
 // @c-function possibly_escape_charm
 pub fn possibly_escape_charm(
@@ -1035,6 +1063,7 @@ pub fn possibly_escape_charm(
     false
 }
 
+/// Implement the recovered object confusion effect tick operation.
 /// C: `statall.c::object_confusion_effect_tick`.
 // @c-function object_confusion_effect_tick
 pub fn object_confusion_effect_tick(
@@ -1061,6 +1090,7 @@ pub fn object_confusion_effect_tick(
     true
 }
 
+/// Remove spirit using the recovered rules.
 /// C: `statall.c::remove_spirit`.
 // @c-function remove_spirit
 pub fn remove_spirit(
@@ -1081,6 +1111,7 @@ pub fn remove_spirit(
     true
 }
 
+/// Implement the recovered regenerate focus actor operation.
 /// C: `statall.c::regenerate_focus_actor`.
 // @c-function regenerate_focus_actor
 pub fn regenerate_focus_actor(game: &mut GameState, services: &mut impl StatGameServices) -> bool {
@@ -1113,6 +1144,7 @@ pub fn regenerate_focus_actor(game: &mut GameState, services: &mut impl StatGame
     false
 }
 
+/// Process flinch using the recovered rules.
 /// C: `statall.c::process_flinch`.
 // @c-function process_flinch
 pub fn process_flinch(
@@ -1142,6 +1174,7 @@ pub fn process_flinch(
     false
 }
 
+/// Create map field using the recovered rules.
 /// C: `statall.c::create_map_field`.
 // @c-function create_map_field
 pub fn create_map_field(
@@ -1221,6 +1254,7 @@ pub fn create_map_field(
     false
 }
 
+/// Implement the recovered noticing roll operation.
 /// C: `statall.c::noticing_roll`.
 // @c-function noticing_roll
 pub fn noticing_roll(game: &GameState, position: Position) -> GameInt {
@@ -1243,6 +1277,7 @@ pub fn noticing_roll(game: &GameState, position: Position) -> GameInt {
     light.wrapping_add(depth_score)
 }
 
+/// Apply rank gated focus link using the recovered rules.
 /// C: `statall.c::apply_rank_gated_focus_link`.
 // @c-function apply_rank_gated_focus_link
 pub fn apply_rank_gated_focus_link(
@@ -1284,6 +1319,7 @@ pub fn apply_rank_gated_focus_link(
     false
 }
 
+/// Create sensitivity using the recovered rules.
 /// C: `statall.c::create_sensitivity`.
 // @c-function create_sensitivity
 pub fn create_sensitivity(
@@ -1319,6 +1355,7 @@ pub fn create_sensitivity(
     true
 }
 
+/// Apply two operations using the recovered rules.
 /// C: `statall.c::apply_two_operations`.
 // @c-function apply_two_operations
 pub fn apply_two_operations(
@@ -1333,6 +1370,7 @@ pub fn apply_two_operations(
     false
 }
 
+/// Apply light using the recovered rules.
 /// C: `statall.c::apply_light`.
 // @c-function apply_light
 pub fn apply_light(
@@ -1392,6 +1430,7 @@ pub fn apply_light(
     false
 }
 
+/// Report visible effect using the recovered rules.
 /// C: `statall.c::report_visible_effect`.
 // @c-function report_visible_effect
 pub fn report_visible_effect(
@@ -1454,6 +1493,7 @@ fn change_cell_light(
     true
 }
 
+/// Add cell light using the recovered rules.
 /// C: `statall.c::add_cell_light`.
 // @c-function add_cell_light
 pub fn add_cell_light(
@@ -1465,6 +1505,7 @@ pub fn add_cell_light(
     change_cell_light(state, game, source, position, 1)
 }
 
+/// Implement the recovered subtract cell light operation.
 /// C: `statall.c::subtract_cell_light`.
 // @c-function subtract_cell_light
 pub fn subtract_cell_light(
@@ -1476,6 +1517,7 @@ pub fn subtract_cell_light(
     change_cell_light(state, game, source, position, -1)
 }
 
+/// Apply cell silence using the recovered rules.
 /// C: `statall.c::apply_cell_silence`.
 // @c-function apply_cell_silence
 pub fn apply_cell_silence(
@@ -1525,6 +1567,7 @@ pub fn apply_cell_silence(
     true
 }
 
+/// Add high level value using the recovered rules.
 /// C: `statall.c::add_high_level_value`.
 // @c-function add_high_level_value
 pub fn add_high_level_value(
@@ -1548,6 +1591,7 @@ pub fn add_high_level_value(
     }
 }
 
+/// Add low level value using the recovered rules.
 /// C: `statall.c::add_low_level_value`.
 // @c-function add_low_level_value
 pub fn add_low_level_value(
@@ -1571,6 +1615,7 @@ pub fn add_low_level_value(
     }
 }
 
+/// Apply protection using the recovered rules.
 /// C: `statall.c::apply_protection`.
 // @c-function apply_protection
 pub fn apply_protection(
@@ -1627,6 +1672,7 @@ pub fn apply_protection(
     true
 }
 
+/// Apply actor linked effects using the recovered rules.
 /// C: `statall.c::apply_actor_linked_effects`.
 // @c-function apply_actor_linked_effects
 pub fn apply_actor_linked_effects(
@@ -1672,6 +1718,7 @@ pub fn apply_actor_linked_effects(
     true
 }
 
+/// Implement the recovered drain positioned actor operation.
 /// C: `statall.c::drain_positioned_actor`.
 // @c-function drain_positioned_actor
 pub fn drain_positioned_actor(
@@ -1704,6 +1751,7 @@ pub fn drain_positioned_actor(
     false
 }
 
+/// Create poison effects using the recovered rules.
 /// C: `statall.c::create_poison_effects`.
 // @c-function create_poison_effects
 pub fn create_poison_effects(
@@ -1743,6 +1791,7 @@ pub fn create_poison_effects(
     false
 }
 
+/// Apply action at position using the recovered rules.
 /// C: `statall.c::apply_action_at_position`.
 // @c-function apply_action_at_position
 pub fn apply_action_at_position(
@@ -1759,6 +1808,7 @@ pub fn apply_action_at_position(
     apply_poison_damage(state, game, services, actor, source)
 }
 
+/// Apply poison using the recovered rules.
 /// C: `statall.c::apply_poison`.
 // @c-function apply_poison
 pub fn apply_poison(
@@ -1816,6 +1866,7 @@ pub fn apply_poison(
     true
 }
 
+/// Implement the recovered cure poison operation.
 /// C: `statall.c::cure_poison`.
 // @c-function cure_poison
 pub fn cure_poison(
@@ -1851,6 +1902,7 @@ pub fn cure_poison(
     true
 }
 
+/// Apply poison damage using the recovered rules.
 /// C: `statall.c::apply_poison_damage`.
 // @c-function apply_poison_damage
 pub fn apply_poison_damage(
@@ -1901,6 +1953,7 @@ pub fn apply_poison_damage(
     false
 }
 
+/// Finish item poisoning using the recovered rules.
 /// C: `statall.c::finish_item_poisoning`.
 // @c-function finish_item_poisoning
 pub fn finish_item_poisoning(
@@ -1945,6 +1998,7 @@ pub fn finish_item_poisoning(
     true
 }
 
+/// Implement the recovered poison item operation.
 /// C: `statall.c::poison_item`.
 // @c-function poison_item
 pub fn poison_item(
@@ -1968,6 +2022,7 @@ pub fn poison_item(
     false
 }
 
+/// Implement the recovered reduce fear operation.
 /// C: `statall.c::reduce_fear`.
 // @c-function reduce_fear
 pub fn reduce_fear(
@@ -2005,6 +2060,7 @@ pub fn reduce_fear(
     false
 }
 
+/// Implement the recovered resist fear operation.
 /// C: `statall.c::resist_fear`.
 // @c-function resist_fear
 pub fn resist_fear(
@@ -2034,6 +2090,7 @@ pub fn resist_fear(
     true
 }
 
+/// Apply fear using the recovered rules.
 /// C: `statall.c::apply_fear`.
 // @c-function apply_fear
 pub fn apply_fear(
@@ -2112,6 +2169,7 @@ fn distant_position(
     }
 }
 
+/// Implement the recovered relocate feature distant operation.
 /// C: `statall.c::relocate_feature_distant`.
 // @c-function relocate_feature_distant
 pub fn relocate_feature_distant(
@@ -2128,6 +2186,7 @@ pub fn relocate_feature_distant(
     false
 }
 
+/// Implement the recovered relocate actor operation.
 /// C: `statall.c::relocate_actor`.
 // @c-function relocate_actor
 pub fn relocate_actor(
@@ -2184,6 +2243,7 @@ pub fn relocate_actor(
     true
 }
 
+/// Implement the recovered phase actor away operation.
 /// C: `statall.c::phase_actor_away`.
 // @c-function phase_actor_away
 pub fn phase_actor_away(

@@ -100,12 +100,19 @@ const EXCHANGE_ABORTED: &str = "exchange aborted";
 /// The unused 400-byte linker-layout spacer has no native representation.
 #[derive(Clone, Debug)]
 pub struct ParleyState {
+    /// Semantic shared buffer value.
     pub shared_buffer: Vec<u8>,
+    /// Semantic shared buffer size value.
     pub shared_buffer_size: usize,
+    /// Semantic shared buffer cursor value.
     pub shared_buffer_cursor: usize,
+    /// Semantic shared buffer ready value.
     pub shared_buffer_ready: bool,
+    /// Semantic party slots value.
     pub party_slots: Vec<Id<Actor>>,
+    /// Semantic transit event records value.
     pub transit_event_records: Vec<Id<EventRecord>>,
+    /// Semantic transit creature head value.
     pub transit_creature_head: Option<Id<Actor>>,
 }
 
@@ -127,6 +134,7 @@ impl Default for ParleyState {
 /// Implementations in the finished game connect these methods to translated
 /// modules and the SDL platform rather than silently accepting work.
 pub trait ParleyGameServices: CellGameServices + WorldGameServices + SoundSink {
+    /// Perform the total actor effect operation.
     fn total_actor_effect(
         &mut self,
         game: &GameState,
@@ -134,6 +142,7 @@ pub trait ParleyGameServices: CellGameServices + WorldGameServices + SoundSink {
         effect_or_tag: GameWord,
         base: GameInt,
     ) -> GameInt;
+    /// Dispatch to hit handler.
     fn dispatch_to_hit_handler(
         &mut self,
         game: &mut GameState,
@@ -141,13 +150,17 @@ pub trait ParleyGameServices: CellGameServices + WorldGameServices + SoundSink {
         effect: Id<EffectRecord>,
         running_to_hit: GameInt,
     ) -> GameInt;
+    /// Perform the pace after effects operation.
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> u16;
+    /// Perform the describe related owner operation.
     fn describe_related_owner(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
+    /// Select applicable object.
     fn select_applicable_object(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
     ) -> Option<Id<Item>>;
+    /// Perform the item effects handle operation.
     fn item_effects_handle(
         &mut self,
         game: &mut GameState,
@@ -163,9 +176,13 @@ pub trait ParleyGameServices: CellGameServices + WorldGameServices + SoundSink {
         actor: Id<Actor>,
         item: Id<Item>,
     ) -> bool;
+    /// Perform the unlink inventory chain operation.
     fn unlink_inventory_chain(&mut self, game: &mut GameState, actor: Id<Actor>, item: Id<Item>);
+    /// Read text input.
     fn read_text_input(&mut self) -> String;
+    /// Perform the try allocate shared buffer operation.
     fn try_allocate_shared_buffer(&mut self, size: usize) -> Option<Vec<u8>>;
+    /// Perform the report cell group failure operation.
     fn report_cell_group_failure(&mut self, code: &str) -> !;
 }
 
@@ -190,6 +207,7 @@ fn item_variant(game: &GameState, item: Id<Item>) -> &crate::model::ItemVariant 
         [usize::from(item.variant)]
 }
 
+/// Implement the recovered effective seeing operation.
 /// C: `parley.c::effective_seeing`.
 // @c-function effective_seeing
 pub fn effective_seeing(
@@ -206,6 +224,7 @@ pub fn effective_seeing(
     )
 }
 
+/// Run to hit handlers using the recovered rules.
 /// C: `parley.c::run_to_hit_handlers`.
 // @c-function run_to_hit_handlers
 pub fn run_to_hit_handlers(
@@ -244,6 +263,7 @@ fn add_weapon_to_hit(
     ))
 }
 
+/// Resolve actor attack using the recovered rules.
 /// C: `parley.c::resolve_actor_attack`.
 // @c-function resolve_actor_attack
 pub fn resolve_actor_attack(
@@ -376,6 +396,7 @@ pub fn resolve_actor_attack(
     attack_hit
 }
 
+/// Implement the recovered attack speed tier operation.
 /// C: `parley.c::attack_speed_tier`.
 // @c-function attack_speed_tier
 pub fn attack_speed_tier(
@@ -430,6 +451,7 @@ pub fn attack_speed_tier(
     tier.max(SPEED_TIER_MINIMUM)
 }
 
+/// Implement the recovered place near actor operation.
 /// C: `parley.c::place_near_actor`.
 // @c-function place_near_actor
 pub fn place_near_actor(
@@ -483,6 +505,7 @@ fn item_chain_ids(game: &GameState, mut item: Option<Id<Item>>) -> Vec<Id<Item>>
     records
 }
 
+/// Implement the recovered gather square records operation.
 /// C: `parley.c::gather_square_records`.
 // @c-function gather_square_records
 pub fn gather_square_records(
@@ -519,6 +542,7 @@ pub fn gather_square_records(
     }
 }
 
+/// Implement the recovered appraise item operation.
 /// C: `parley.c::appraise_item`.
 // @c-function appraise_item
 pub fn appraise_item(
@@ -572,6 +596,7 @@ pub fn appraise_item(
     appraised_value
 }
 
+/// Implement the recovered give parley change operation.
 /// C: `parley.c::give_parley_change`.
 // @c-function give_parley_change
 pub fn give_parley_change(
@@ -613,6 +638,7 @@ pub fn give_parley_change(
     }
 }
 
+/// Implement the recovered collect party operation.
 /// C: `parley.c::collect_party`.
 // @c-function collect_party
 pub fn collect_party(state: &mut ParleyState, game: &mut GameState, leader: Id<Actor>) -> usize {
@@ -634,6 +660,7 @@ pub fn collect_party(state: &mut ParleyState, game: &mut GameState, leader: Id<A
     state.party_slots.len()
 }
 
+/// Prepend node using the recovered rules.
 /// C: `parley.c::prepend_node`.
 // @c-function prepend_node
 pub fn prepend_node(actors: &mut Arena<Actor>, head: &mut Option<Id<Actor>>, record: Id<Actor>) {
@@ -646,6 +673,7 @@ pub fn prepend_node(actors: &mut Arena<Actor>, head: &mut Option<Id<Actor>>, rec
     *head = Some(record);
 }
 
+/// Unlink node from using the recovered rules.
 /// C: `parley.c::unlink_node_from`.
 // @c-function unlink_node_from
 pub fn unlink_node_from(
@@ -668,6 +696,7 @@ pub fn unlink_node_from(
     actors.get_mut(record).next = None;
 }
 
+/// Detach party for transit using the recovered rules.
 /// C: `parley.c::detach_party_for_transit`.
 // @c-function detach_party_for_transit
 pub fn detach_party_for_transit(
@@ -686,6 +715,7 @@ pub fn detach_party_for_transit(
     }
 }
 
+/// Implement the recovered replant party operation.
 /// C: `parley.c::replant_party`.
 // @c-function replant_party
 pub fn replant_party(
@@ -717,6 +747,7 @@ pub fn replant_party(
     }
 }
 
+/// Find name template by letter using the recovered rules.
 /// C: `parley.c::find_name_template_by_letter`.
 // @c-function find_name_template_by_letter
 pub fn find_name_template_by_letter(game: &GameState, command: u8) -> usize {
@@ -779,6 +810,7 @@ fn parse_c_integer(text: &str) -> GameInt {
     sign.wrapping_mul(value) as GameInt
 }
 
+/// Implement the recovered exchange object operation.
 /// C: `parley.c::exchange_object`.
 // @c-function exchange_object
 pub fn exchange_object(
@@ -876,6 +908,7 @@ pub fn exchange_object(
     Some(item)
 }
 
+/// Implement the recovered pad line to forty operation.
 /// C: `parley.c::pad_line_to_forty`.
 // @c-function pad_line_to_forty
 pub fn pad_line_to_forty(text: &mut String) {
@@ -884,6 +917,7 @@ pub fn pad_line_to_forty(text: &mut String) {
     }
 }
 
+/// Implement the recovered allocate shared far buffer operation.
 /// C: `parley.c::allocate_shared_far_buffer`.
 // @c-function allocate_shared_far_buffer
 pub fn allocate_shared_far_buffer(state: &mut ParleyState, services: &mut impl ParleyGameServices) {

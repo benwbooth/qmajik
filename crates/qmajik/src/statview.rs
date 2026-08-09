@@ -8,8 +8,8 @@
 
 use crate::actorsys::{apply_all_related_records, create_creature, ActorGameServices};
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, EffectRecord, GameInt, GameState, GameWord, Id, Item,
-    ItemFlags,
+    Actor, ActorModes, ActorStateFlags, CharacterClass, EffectRecord, GameInt, GameState, GameWord,
+    Id, Item, ItemFlags,
 };
 use crate::parley::ParleyState;
 use crate::platform::SoundEffect;
@@ -174,7 +174,26 @@ const DISGUISED_KIND_EIGHT: u8 = 8;
 const KIND_SEVEN_RESTORED_GLYPH: u8 = 168;
 const KIND_EIGHT_RESTORED_GLYPH: u8 = 235;
 
-const HERO_VARIANTS: [usize; 16] = [1, 11, 12, 2, 21, 3, 15, 4, 13, 5, 20, 14, 6, 7, 8, 9];
+// Exact shareware draw table. Rogue has a catalog entry but is deliberately
+// absent; Bishop is the dual-tradition class in its place.
+const HERO_VARIANTS: [usize; 16] = [
+    CharacterClass::Fighter as usize,
+    CharacterClass::Thief as usize,
+    CharacterClass::Priest as usize,
+    CharacterClass::Mage as usize,
+    CharacterClass::Samurai as usize,
+    CharacterClass::Ranger as usize,
+    CharacterClass::Paladin as usize,
+    CharacterClass::Knight as usize,
+    CharacterClass::Ninja as usize,
+    CharacterClass::Assassin as usize,
+    CharacterClass::Bishop as usize,
+    CharacterClass::Druid as usize,
+    CharacterClass::Monk as usize,
+    CharacterClass::Illusionist as usize,
+    CharacterClass::Necromancer as usize,
+    CharacterClass::Alchemist as usize,
+];
 const STARTING_ITEM_KINDS: [usize; 10] = [7, 8, 9, 10, 14, 16, 22, 24, 29, 30];
 const TITLE_START_KEY: u8 = b's';
 const HERO_KIND: usize = 0;
@@ -206,22 +225,34 @@ const FAREWELL_LINES: [&str; 6] = [
 ];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// Display row for status stat operations.
 pub struct StatusStatRow {
+    /// Player-facing or catalog name.
     pub name: &'static str,
+    /// Semantic current value.
     pub current: GameInt,
+    /// Semantic maximum value.
     pub maximum: GameInt,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// Semantic data carried by monster status screen.
 pub struct MonsterStatusScreen {
+    /// Semantic title value.
     pub title: &'static str,
+    /// Semantic stat rows value.
     pub stat_rows: Vec<StatusStatRow>,
+    /// Semantic species value.
     pub species: String,
+    /// Semantic creature type value.
     pub creature_type: String,
+    /// Semantic level value.
     pub level: u8,
+    /// Semantic alignment value.
     pub alignment: String,
     /// Pre-wrapped lines, including `CONDITION: ` on the first rendered line.
     pub condition_lines: Vec<String>,
+    /// Semantic continue prompt value.
     pub continue_prompt: &'static str,
 }
 
@@ -229,10 +260,15 @@ pub struct MonsterStatusScreen {
 /// coordinates do not cross this boundary: the SDL backend receives complete
 /// panel lines and a semantic status sheet.
 pub trait StatViewGameServices: ActorGameServices {
+    /// Render status panel line.
     fn render_status_panel_line(&mut self, game: &GameState, line: u8, text: &str);
+    /// Perform the echo input glyph operation.
     fn echo_input_glyph(&mut self, glyph: u8);
+    /// Perform the erase input glyph operation.
     fn erase_input_glyph(&mut self);
+    /// Load text resource.
     fn load_text_resource(&mut self, name: &str) -> Option<String>;
+    /// Perform the total actor effect operation.
     fn total_actor_effect(
         &mut self,
         game: &GameState,
@@ -240,14 +276,23 @@ pub trait StatViewGameServices: ActorGameServices {
         effect_or_tag: GameWord,
         base: GameInt,
     ) -> GameInt;
+    /// Choose related record.
     fn choose_related_record(&mut self, game: &GameState, actor: Id<Actor>) -> String;
+    /// Render monster status screen.
     fn render_monster_status_screen(&mut self, screen: &MonsterStatusScreen);
+    /// Perform the restore alternate text border operation.
     fn restore_alternate_text_border(&mut self);
+    /// Perform the enter alternate text layout operation.
     fn enter_alternate_text_layout(&mut self);
+    /// Perform the initialize graphics text layout operation.
     fn initialize_graphics_text_layout(&mut self);
+    /// Perform the redraw map viewport operation.
     fn redraw_map_viewport(&mut self, game: &mut GameState);
+    /// Render new game menu.
     fn render_new_game_menu(&mut self, lines: &[&str; 3]);
+    /// Render farewell panel.
     fn render_farewell_panel(&mut self, lines: &[&str; 6]);
+    /// Perform the shutdown and exit operation.
     fn shutdown_and_exit(&mut self, status: i32) -> !;
     /// Return `true` when the pack rejected the item and dropped it.
     fn insert_inventory_chain(
@@ -257,12 +302,14 @@ pub trait StatViewGameServices: ActorGameServices {
         actor: Id<Actor>,
         item: Id<Item>,
     ) -> bool;
+    /// Choose pack item.
     fn choose_pack_item(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         choices: &[Id<Item>],
     ) -> Option<Id<Item>>;
+    /// Perform the clone item record operation.
     fn clone_item_record(
         &mut self,
         pool: &mut PoolState,
@@ -276,14 +323,18 @@ pub trait StatViewGameServices: ActorGameServices {
         actor: Id<Actor>,
         item: Id<Item>,
     ) -> bool;
+    /// Run item tag until handled.
     fn run_item_tag_until_handled(
         &mut self,
         game: &mut GameState,
         item: Id<Item>,
         tag: GameWord,
     ) -> bool;
+    /// Perform the walk mutating item effects operation.
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: GameWord);
+    /// Select held item.
     fn select_held_item(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Id<Item>>;
+    /// Perform the report cell group failure operation.
     fn report_cell_group_failure(&mut self, code: &str) -> !;
 }
 
@@ -321,6 +372,8 @@ fn detach_and_free_item_effect(
     free_record_chain(pool, &mut game.effects, Some(effect));
 }
 
+/// Redraw every compact side-panel statistic for the focused actor.
+///
 /// C: `statview.c::refresh_creature_panel`.
 // @c-function refresh_creature_panel
 pub fn refresh_creature_panel(
@@ -335,6 +388,8 @@ pub fn refresh_creature_panel(
     draw_mana(game, services, actor);
 }
 
+/// Draw `Royal City`, `City Sewers`, or the numeric `DunLev` depth heading.
+///
 /// C: `statview.c::draw_dungeon_level_heading`.
 // @c-function draw_dungeon_level_heading
 pub fn draw_dungeon_level_heading(game: &GameState, services: &mut impl StatViewGameServices) {
@@ -346,6 +401,8 @@ pub fn draw_dungeon_level_heading(game: &GameState, services: &mut impl StatView
     services.render_status_panel_line(game, 1, &text);
 }
 
+/// Draw the actor's current hit points as the side-panel `HPS` value.
+///
 /// C: `statview.c::draw_hit_points`.
 // @c-function draw_hit_points
 pub fn draw_hit_points(
@@ -360,6 +417,11 @@ pub fn draw_hit_points(
     );
 }
 
+/// Draw total accumulated experience points as the side-panel `EPS` value.
+///
+/// EPS is intentionally a 32-bit total and reaches seven digits for the
+/// pre-levelled shareware hero.
+///
 /// C: `statview.c::draw_experience`.
 // @c-function draw_experience
 pub fn draw_experience(
@@ -374,6 +436,8 @@ pub fn draw_experience(
     );
 }
 
+/// Draw character/creature level as `LEV`, distinct from dungeon depth.
+///
 /// C: `statview.c::draw_level`.
 // @c-function draw_level
 pub fn draw_level(game: &GameState, services: &mut impl StatViewGameServices, actor: Id<Actor>) {
@@ -384,6 +448,8 @@ pub fn draw_level(game: &GameState, services: &mut impl StatViewGameServices, ac
     );
 }
 
+/// Draw effective armour class as `AC` after active armour/power effects.
+///
 /// C: `statview.c::draw_armor_class`.
 // @c-function draw_armor_class
 pub fn draw_armor_class(
@@ -396,6 +462,8 @@ pub fn draw_armor_class(
     services.render_status_panel_line(game, STATUS_PANEL_ARMOR_LINE, &format!("AC:{armour}"));
 }
 
+/// Draw the actor's current spendable spell mana.
+///
 /// C: `statview.c::draw_mana`.
 // @c-function draw_mana
 pub fn draw_mana(game: &GameState, services: &mut impl StatViewGameServices, actor: Id<Actor>) {
@@ -406,6 +474,8 @@ pub fn draw_mana(game: &GameState, services: &mut impl StatViewGameServices, act
     );
 }
 
+/// Draw the wrapping scheduler tick as `TIME`; this is not the calendar clock.
+///
 /// C: `statview.c::draw_time`.
 // @c-function draw_time
 pub fn draw_time(game: &GameState, services: &mut impl StatViewGameServices) {
@@ -416,6 +486,7 @@ pub fn draw_time(game: &GameState, services: &mut impl StatViewGameServices) {
     );
 }
 
+/// Read text input using the recovered rules.
 /// C: `statview.c::read_text_input`.
 // @c-function read_text_input
 pub fn read_text_input(services: &mut impl StatViewGameServices) -> String {
@@ -439,6 +510,7 @@ pub fn read_text_input(services: &mut impl StatViewGameServices) -> String {
     String::from_utf8_lossy(&text).into_owned()
 }
 
+/// Read and echo key using the recovered rules.
 /// C: `statview.c::read_and_echo_key`.
 // @c-function read_and_echo_key
 pub fn read_and_echo_key(services: &mut impl StatViewGameServices) -> u8 {
@@ -449,6 +521,7 @@ pub fn read_and_echo_key(services: &mut impl StatViewGameServices) -> u8 {
     key
 }
 
+/// Implement the recovered parse number operation.
 /// C: `statview.c::parse_number`.
 // @c-function parse_number
 pub fn parse_number(text: &[u8]) -> u16 {
@@ -474,6 +547,7 @@ pub fn parse_number(text: &[u8]) -> u16 {
     parsed
 }
 
+/// Implement the recovered decode rumor operation.
 /// C: `statview.c::decode_rumor`.
 // @c-function decode_rumor
 pub fn decode_rumor(text: &mut [u8]) {
@@ -488,6 +562,7 @@ pub fn decode_rumor(text: &mut [u8]) {
     }
 }
 
+/// Show random rumor using the recovered rules.
 /// C: `statview.c::show_random_rumor`.
 // @c-function show_random_rumor
 pub fn show_random_rumor(services: &mut impl StatViewGameServices) -> String {
@@ -511,6 +586,7 @@ pub fn show_random_rumor(services: &mut impl StatViewGameServices) -> String {
     String::from_utf8_lossy(&decoded).into_owned()
 }
 
+/// Show rumor event using the recovered rules.
 /// C: `statview.c::show_rumor_event`. The recovered argument is unused; the
 /// intelligence check is against the shared focus actor.
 // @c-function show_rumor_event
@@ -681,6 +757,7 @@ fn build_condition_lines(game: &GameState, subject: Id<Actor>, species_known: bo
     lines
 }
 
+/// Draw monster status screen using the recovered rules.
 /// C: `statview.c::draw_monster_status_screen`.
 // @c-function draw_monster_status_screen
 pub fn draw_monster_status_screen(
@@ -737,6 +814,7 @@ pub fn draw_monster_status_screen(
     services.restore_alternate_text_border();
 }
 
+/// Show monster status using the recovered rules.
 /// C: `statview.c::show_monster_status`.
 // @c-function show_monster_status
 pub fn show_monster_status(
@@ -807,6 +885,7 @@ fn create_starting_item(
     let _ = services.insert_inventory_chain(pool, game, hero, item);
 }
 
+/// Set up new game using the recovered rules.
 /// C: `statview.c::setup_new_game`.
 // @c-function setup_new_game
 pub fn setup_new_game(
@@ -843,6 +922,10 @@ pub fn setup_new_game(
         let actor = game.actors.get_mut(hero);
         actor.state_flags.insert(ActorStateFlags::HUNTING);
         actor.stored_moves = HERO_START_MOVES;
+        // This shareware scenario supplies a level-20 sample hero rather than
+        // a new level-one character. Its seven-digit EPS total is built with
+        // the same doubling/large-step curve used by advancement. The first
+        // later kill runs the normal level loop and can award several levels.
         let mut experience = HERO_START_EXPERIENCE;
         for _ in 0..actor.level.saturating_sub(HERO_EXPERIENCE_LEVEL_BASE) {
             experience = if experience < HERO_EXPERIENCE_STEP {
@@ -897,6 +980,7 @@ pub fn setup_new_game(
     hero
 }
 
+/// Draw six line panel using the recovered rules.
 /// C: `statview.c::draw_six_line_panel`.
 // @c-function draw_six_line_panel
 pub fn draw_six_line_panel(services: &mut impl StatViewGameServices) -> ! {
@@ -1086,6 +1170,7 @@ fn finish_pack_action(
     true
 }
 
+/// Implement the recovered get item from pack operation.
 /// C: `statview.c::get_item_from_pack`.
 // @c-function get_item_from_pack
 pub fn get_item_from_pack(

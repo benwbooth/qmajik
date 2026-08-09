@@ -156,32 +156,42 @@ const WOOD_VULNERABILITY_EFFECT: u16 = 160;
 /// translation units. Tests supply observable implementations; the completed
 /// game wires these methods to their same-named Rust modules.
 pub trait WorldGameServices: RandomSource + MessageSink + KeyInput {
+    /// Perform the position in bounds operation.
     fn position_in_bounds(&mut self, game: &GameState, position: Position) -> bool;
+    /// Perform the place item operation.
     fn place_item(&mut self, game: &mut GameState, item: Id<Item>, position: Option<Position>);
+    /// Return whether this value can see coordinate.
     fn can_see_coordinate(
         &mut self,
         game: &GameState,
         actor: Id<Actor>,
         position: Position,
     ) -> bool;
+    /// Perform the activate special object operation.
     fn activate_special_object(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Perform the format corpse name operation.
     fn format_corpse_name(
         &mut self,
         game: &GameState,
         item: Id<Item>,
         effect: Id<EffectRecord>,
     ) -> String;
+    /// Perform the describe actor operation.
     fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
+    /// Apply poison.
     fn apply_poison(&mut self, game: &mut GameState, actor: Id<Actor>, effect: EffectRecord);
+    /// Roll dice total.
     fn roll_dice_total(&mut self, base: GameInt, count: GameInt, faces: GameInt) -> GameInt;
 }
 
+/// Gem victory messages.
 pub const GEM_VICTORY_MESSAGES: [&str; 3] = [
     "you have collected all the gems!",
     "you are a winner!!!",
     "please retire this character",
 ];
 
+/// Clear bytes using the recovered rules.
 /// C: `worldsys.c::clear_bytes`.
 ///
 /// The C function accepted a pointer and byte count. A mutable slice carries
@@ -191,6 +201,7 @@ pub fn clear_bytes(bytes: &mut [u8]) {
     bytes.fill(0);
 }
 
+/// Implement the recovered randomize text operation.
 /// C: `worldsys.c::randomize_text`.
 ///
 /// Replace every byte of the logical string with the original 58-character
@@ -204,6 +215,7 @@ pub fn randomize_text(random: &mut impl RandomSource, text: &mut [u8]) {
     }
 }
 
+/// Implement the recovered no op item factory callback operation.
 /// C: `worldsys.c::no_op_item_factory_callback`.
 ///
 /// This is a genuine recovered callback whose contract is to accept the
@@ -213,6 +225,7 @@ pub const fn no_op_item_factory_callback(_callback_context: GameInt) -> GameInt 
     0
 }
 
+/// Count entries within rank using the recovered rules.
 /// C: `worldsys.c::count_entries_within_rank`.
 // @c-function count_entries_within_rank
 pub fn count_entries_within_rank(
@@ -227,6 +240,7 @@ pub fn count_entries_within_rank(
         .count()
 }
 
+/// Count paired entries using the recovered rules.
 /// C: `worldsys.c::count_paired_entries`.
 ///
 /// The C catalog stored every enchantment choice as a word followed by a
@@ -237,12 +251,14 @@ pub fn count_paired_entries(descriptor: &ItemVariant, _generation_level: GameInt
     descriptor.enchantments.len()
 }
 
+/// Count table entries using the recovered rules.
 /// C: `worldsys.c::count_table_entries`.
 // @c-function count_table_entries
 pub fn count_table_entries(catalog: &ItemCatalog, item_class: u8) -> usize {
     catalog.class_tables[usize::from(item_class)].len()
 }
 
+/// Count groups within rank using the recovered rules.
 /// C: `worldsys.c::count_groups_within_rank`.
 ///
 /// Property groups remain ordered by minimum rank. As in C, the first group
@@ -264,6 +280,7 @@ pub fn count_groups_within_rank(
         .count()
 }
 
+/// Implement the recovered position of group operation.
 /// C: `worldsys.c::position_of_group`.
 ///
 /// C returned an offset into a zero-delimited word array. The native catalog
@@ -277,6 +294,7 @@ pub fn position_of_group(descriptor: &ItemVariant, wanted_group: usize) -> Optio
         .map(Vec::as_slice)
 }
 
+/// Implement the recovered attach generation record operation.
 /// C: `worldsys.c::attach_generation_record`.
 ///
 /// Append an effect at the tail of an intrusive chain and retain the supplied
@@ -304,6 +322,7 @@ pub fn attach_generation_record(
     records.get_mut(tail).next = Some(record);
 }
 
+/// Implement the recovered attach item effect operation.
 /// C: `worldsys.c::attach_item_effect`.
 ///
 /// Allocate one effect and prepend it to the item's intrusive effect chain.
@@ -385,6 +404,7 @@ fn append_property_chain(
     }
 }
 
+/// Manufacture item using the recovered rules.
 /// C: `worldsys.c::manufacture_item`.
 ///
 /// The C API used `-1` for random selections and offsets into serialized word
@@ -392,15 +412,22 @@ fn append_property_chain(
 /// indices for variants, enchantments, and property groups.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ItemManufactureRequest {
+    /// Semantic item class value.
     pub item_class: u8,
+    /// Semantic kind discriminator used by the recovered rules.
     pub kind: Option<usize>,
+    /// Catalog variant selecting the concrete form.
     pub variant: Option<usize>,
+    /// Semantic level value.
     pub level: GameInt,
+    /// Semantic enchantment value.
     pub enchantment: Option<usize>,
+    /// Semantic property group value.
     pub property_group: Option<usize>,
 }
 
 // @c-function manufacture_item
+/// Perform the manufacture item operation.
 pub fn manufacture_item(
     game: &mut GameState,
     services: &mut impl WorldGameServices,
@@ -604,6 +631,7 @@ pub fn manufacture_item(
     Some(item)
 }
 
+/// Implement the recovered place door operation.
 /// C: `worldsys.c::place_door`.
 // @c-function place_door
 pub fn place_door(
@@ -662,6 +690,7 @@ pub fn place_door(
     }
 }
 
+/// Implement the recovered map cell glyph operation.
 /// C: `worldsys.c::map_cell_glyph`.
 // @c-function map_cell_glyph
 pub fn map_cell_glyph(
@@ -749,6 +778,7 @@ pub fn map_cell_glyph(
     u16::from(game.item_catalog.terrain_and_fixture_kinds[terrain].glyph)
 }
 
+/// Format item display name using the recovered rules.
 /// C: `worldsys.c::format_item_display_name`.
 // @c-function format_item_display_name
 pub fn format_item_display_name(
@@ -958,6 +988,7 @@ fn advance_past_chained_items(game: &GameState, mut item: Option<Id<Item>>) -> O
     None
 }
 
+/// Implement the recovered inspect current cell operation.
 /// C: `worldsys.c::inspect_current_cell`.
 // @c-function inspect_current_cell
 pub fn inspect_current_cell(
@@ -1076,6 +1107,7 @@ fn insert_effect_after_head(game: &mut GameState, item: Id<Item>, effect: Effect
     }
 }
 
+/// Populate generated items using the recovered rules.
 /// C: `worldsys.c::populate_generated_items`.
 // @c-function populate_generated_items
 pub fn populate_generated_items(
@@ -1233,6 +1265,7 @@ pub fn populate_generated_items(
     }
 }
 
+/// Implement the recovered drop hoard operation.
 /// C: `worldsys.c::drop_hoard`.
 // @c-function drop_hoard
 pub fn drop_hoard(
@@ -1283,6 +1316,7 @@ fn append_effect_to_item(game: &mut GameState, item: Id<Item>, effect: EffectRec
     game.items.get_mut(item).effects = head;
 }
 
+/// Manufacture spell library using the recovered rules.
 /// C: `worldsys.c::manufacture_spell_library`.
 // @c-function manufacture_spell_library
 pub fn manufacture_spell_library(
@@ -1393,6 +1427,7 @@ pub fn manufacture_spell_library(
     Some(anchor)
 }
 
+/// Apply material reaction using the recovered rules.
 /// C: `worldsys.c::apply_material_reaction`.
 // @c-function apply_material_reaction
 pub fn apply_material_reaction(
@@ -1438,6 +1473,7 @@ pub fn apply_material_reaction(
     amount.wrapping_mul(2)
 }
 
+/// Check gem win condition using the recovered rules.
 /// C: `worldsys.c::check_gem_win_condition`.
 ///
 /// Validate the touchstone/gem chain and emit the original victory messages.

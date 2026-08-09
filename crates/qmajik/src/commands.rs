@@ -124,8 +124,11 @@ const SHIELD_BLOCK_SKILL_MULTIPLIER: GameInt = 2;
 const SHIELD_DURABILITY_DIVISOR: GameInt = 4;
 
 #[derive(Clone, Debug, Default)]
+/// Persistent state for command operations.
 pub struct CommandState {
+    /// Semantic menu value.
     pub menu: MenuState,
+    /// Semantic pool value.
     pub pool: PoolState,
     /// Set by object-selection flows that explicitly request the pack rather
     /// than an available hand.
@@ -136,36 +139,47 @@ pub struct CommandState {
 /// composition.  Each method performs real gameplay work; none is a native
 /// compatibility placeholder.
 pub trait CommandGameServices: MenuGameServices {
+    /// Perform the recycle event operation.
     fn recycle_event(&mut self, game: &mut GameState, event: Id<EventRecord>);
+    /// Perform the report command invariant operation.
     fn report_command_invariant(&mut self, code: &str) -> !;
+    /// Create actor attachment.
     fn create_actor_attachment(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         master_variant: GameWord,
     );
+    /// Dispatch pending effect.
     fn dispatch_pending_effect(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         effect: Id<EffectRecord>,
     );
+    /// Apply definition effect.
     fn apply_definition_effect(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         effect: Id<EffectRecord>,
     );
+    /// Remove item record.
     fn remove_item_record(&mut self, game: &mut GameState, item: Id<Item>, announce: bool);
+    /// Perform the move actor along line operation.
     fn move_actor_along_line(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         movement: Id<EffectRecord>,
     );
+    /// Perform the blink visible actor operation.
     fn blink_visible_actor(&mut self, game: &GameState, actor: Id<Actor>);
+    /// Return whether cga colour is true.
     fn is_cga_colour(&self) -> bool;
+    /// Clear message area.
     fn clear_message_area(&mut self);
+    /// Perform the echo command key operation.
     fn echo_command_key(&mut self, key: u8);
 }
 
@@ -305,6 +319,7 @@ fn select_item_candidates(
     })
 }
 
+/// Implement the recovered list pack spellbooks operation.
 /// C: `commands.c::list_pack_spellbooks`.
 // @c-function list_pack_spellbooks
 pub fn list_pack_spellbooks(
@@ -335,6 +350,7 @@ pub fn list_pack_spellbooks(
     last
 }
 
+/// Implement the recovered list spellbook pages operation.
 /// C: `commands.c::list_spellbook_pages`.
 // @c-function list_spellbook_pages
 pub fn list_spellbook_pages(
@@ -361,6 +377,7 @@ pub fn list_spellbook_pages(
     last
 }
 
+/// Implement the recovered cast spell operation.
 /// C: `commands.c::cast_spell`.
 // @c-function cast_spell
 pub fn cast_spell(
@@ -586,6 +603,7 @@ pub fn cast_spell(
     true
 }
 
+/// Apply entity pending command using the recovered rules.
 /// C: `commands.c::apply_entity_pending_command`.
 // @c-function apply_entity_pending_command
 pub fn apply_entity_pending_command(
@@ -637,6 +655,7 @@ pub fn apply_entity_pending_command(
     true
 }
 
+/// Select actor direction using the recovered rules.
 /// C: `commands.c::choose_actor_direction`.
 // @c-function choose_actor_direction
 pub fn choose_actor_direction(
@@ -682,6 +701,7 @@ pub fn choose_actor_direction(
     }
 }
 
+/// Implement the recovered operate adjacent object operation.
 /// C: `commands.c::operate_adjacent_object`.
 // @c-function operate_adjacent_object
 pub fn operate_adjacent_object(
@@ -768,6 +788,7 @@ pub fn operate_adjacent_object(
     false
 }
 
+/// Search surroundings using the recovered rules.
 /// C: `commands.c::search_surroundings`.
 // @c-function search_surroundings
 pub fn search_surroundings(
@@ -837,6 +858,7 @@ fn held_tool(game: &GameState, actor: Id<Actor>, variant: u8) -> Option<Id<Item>
         })
 }
 
+/// Open locked object using the recovered rules.
 /// C: `commands.c::open_locked_object`.
 // @c-function open_locked_object
 pub fn open_locked_object(
@@ -962,6 +984,7 @@ pub fn open_locked_object(
     true
 }
 
+/// Close special object using the recovered rules.
 /// C: `commands.c::close_special_object`.
 // @c-function close_special_object
 pub fn close_special_object(
@@ -1047,6 +1070,7 @@ pub fn close_special_object(
     false
 }
 
+/// Implement the recovered eat item operation.
 /// C: `commands.c::eat_item`.
 // @c-function eat_item
 pub fn eat_item(
@@ -1151,6 +1175,7 @@ fn apply_bash_recoil(
     free_record_chain(&mut state.pool, &mut game.effects, Some(effect));
 }
 
+/// Implement the recovered bash direction operation.
 /// C: `commands.c::bash_direction`.
 // @c-function bash_direction
 pub fn bash_direction(
@@ -1283,6 +1308,7 @@ pub fn bash_direction(
     true
 }
 
+/// Implement the recovered kick direction operation.
 /// C: `commands.c::kick_direction`.
 // @c-function kick_direction
 pub fn kick_direction(
@@ -1341,6 +1367,9 @@ pub fn kick_direction(
     };
     services.play_sound_effect(SoundEffect::AlternatingNoise);
     services.write_message_line("you kick it!");
+    // This intentionally includes doors and other fixtures. The recovered C
+    // detaches any visible, uncontained floor item and starts item flight;
+    // opening a door is the separate Operate command.
     detach_object_chain(game, services, item);
     game.items.get_mut(item).row = target_position.row;
     game.items.get_mut(item).column = target_position.column;
@@ -1449,6 +1478,7 @@ fn examine_visible_items(game: &GameState, mut cursor: Option<Id<Item>>) -> Vec<
     visible
 }
 
+/// Implement the recovered examine map cell operation.
 /// C: `commands.c::examine_map_cell`.
 // @c-function examine_map_cell
 pub fn examine_map_cell(
@@ -1659,6 +1689,7 @@ pub fn examine_map_cell(
     true
 }
 
+/// Implement the recovered disarm trap operation.
 /// C: `commands.c::disarm_trap`.
 // @c-function disarm_trap
 pub fn disarm_trap(
@@ -1803,6 +1834,7 @@ pub fn disarm_trap(
     true
 }
 
+/// Implement the recovered jump actor operation.
 /// C: `commands.c::jump_actor`.
 // @c-function jump_actor
 pub fn jump_actor(
@@ -1932,6 +1964,7 @@ pub fn jump_actor(
     true
 }
 
+/// Implement the recovered pick up item operation.
 /// C: `commands.c::pick_up_item`.
 // @c-function pick_up_item
 pub fn pick_up_item(
@@ -2061,6 +2094,7 @@ pub fn pick_up_item(
     true
 }
 
+/// Implement the recovered throw actor item operation.
 /// C: `commands.c::throw_actor_item`.
 // @c-function throw_actor_item
 pub fn throw_actor_item(
@@ -2176,6 +2210,7 @@ fn detach_actor_effect_record(
     free_record_chain(&mut state.pool, &mut game.effects, Some(effect));
 }
 
+/// Resolve item impact using the recovered rules.
 /// C: `commands.c::resolve_item_impact`.
 // @c-function resolve_item_impact
 pub fn resolve_item_impact(
@@ -2313,6 +2348,7 @@ pub fn resolve_item_impact(
     true
 }
 
+/// Apply mode four action using the recovered rules.
 /// C: `commands.c::apply_mode_four_action`.
 // @c-function apply_mode_four_action
 pub fn apply_mode_four_action(
@@ -2328,6 +2364,7 @@ pub fn apply_mode_four_action(
     false
 }
 
+/// Implement the recovered intercept damage with shield operation.
 /// C: `commands.c::intercept_damage_with_shield`.
 // @c-function intercept_damage_with_shield
 pub fn intercept_damage_with_shield(
@@ -2446,6 +2483,7 @@ fn truncate_name(mut name: String) -> String {
     name
 }
 
+/// Implement the recovered action n name monster operation.
 /// C: `commands.c::action_n_name_monster`.
 // @c-function action_n_name_monster
 pub fn action_n_name_monster(
@@ -2516,6 +2554,7 @@ pub fn action_n_name_monster(
     true
 }
 
+/// Implement the recovered action n name item operation.
 /// C: `commands.c::action_n_name_item`.
 // @c-function action_n_name_item
 pub fn action_n_name_item(
@@ -2627,6 +2666,7 @@ pub fn action_n_name_item(
     true
 }
 
+/// Implement the recovered name target operation.
 /// C: `commands.c::name_target`.
 // @c-function name_target
 pub fn name_target(

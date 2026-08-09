@@ -42,20 +42,31 @@ use crate::backend::NativeBackend;
 /// translated unit states are linked to the same canonical allocator before
 /// gameplay starts, mirroring the DOS executable's single set of pool globals.
 pub struct NativeRuntime {
+    /// Native framebuffer, input queue, files, timing, and sound backend.
     pub backend: NativeBackend,
+    /// Persistent state formerly owned by the display translation unit.
     pub display: DisplayState,
+    /// Persistent state formerly owned by the effect-action translation unit.
     pub effects: EffectActionState,
+    /// Persistent top-level command state.
     pub command: CommandState,
+    /// Persistent item-selection and targeting state.
     pub item_command: ItemCommandState,
+    /// Deity favour and calendar-system state.
     pub deities: DeityState,
+    /// Persistent condition/effect-maintenance state.
     pub stat: StatState,
     game_init: GameInitState,
 }
 
 impl NativeRuntime {
-    pub fn new(game_root: PathBuf) -> Result<Self, String> {
+    /// Construct the runtime with an optional external resource override.
+    ///
+    /// With no override, all read-only game data comes from bytes embedded in
+    /// the executable. The override exists for resource-format development.
+    pub fn new(resource_override: Option<PathBuf>) -> Result<Self, String> {
         Ok(Self {
-            backend: NativeBackend::new(game_root)?,
+            backend: NativeBackend::new(resource_override)?,
             display: DisplayState::default(),
             effects: EffectActionState::default(),
             command: CommandState::default(),
@@ -66,6 +77,7 @@ impl NativeRuntime {
         })
     }
 
+    /// Perform the link allocator operation.
     pub fn link_allocator(&mut self, state: &GameInitState) {
         self.game_init = state.clone();
         let allocator = state.map.stat.fight.item.command.pool.clone();
@@ -74,6 +86,7 @@ impl NativeRuntime {
         self.stat.fight.item.command.pool = allocator;
     }
 
+    /// Perform the seed random from system clock operation.
     pub fn seed_random_from_system_clock(&mut self) {
         let seed = std::env::var("QMAJIK_RANDOM_SEED")
             .ok()

@@ -65,22 +65,31 @@ const STAT_DEXTERITY: usize = 1;
 const POOL_BLOCK_BYTES: usize = 4_096;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// Semantic data carried by object menu entry.
 pub struct ObjectMenuEntry<T> {
+    /// Semantic key value.
     pub key: u8,
+    /// Semantic target value.
     pub target: T,
+    /// Semantic text value.
     pub text: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// Semantic data carried by object menu page entry.
 pub struct ObjectMenuPageEntry {
+    /// Semantic key value.
     pub key: u8,
+    /// Semantic text value.
     pub text: String,
 }
 
 /// Calls made by `itemcmd.c` whose implementations belong to display,
 /// effects, movement, and type-system translation units.
 pub trait ItemCommandGameServices: ActorGameServices {
+    /// Render object menu page.
     fn render_object_menu_page(&mut self, prompt: &str, entries: &[ObjectMenuPageEntry]);
+    /// Select item from menu.
     fn select_item_from_menu(
         &mut self,
         game: &mut GameState,
@@ -88,6 +97,7 @@ pub trait ItemCommandGameServices: ActorGameServices {
         choices: &[Id<Item>],
         open_full_page_immediately: bool,
     ) -> Option<Id<Item>>;
+    /// Select effect from menu.
     fn select_effect_from_menu(
         &mut self,
         game: &mut GameState,
@@ -95,24 +105,33 @@ pub trait ItemCommandGameServices: ActorGameServices {
         choices: &[Id<EffectRecord>],
         show_details: bool,
     ) -> Option<Id<EffectRecord>>;
+    /// Perform the echo menu key operation.
     fn echo_menu_key(&mut self, key: u8);
+    /// Perform the target key ready operation.
     fn target_key_ready(&mut self) -> bool;
+    /// Perform the flash target cursor operation.
     fn flash_target_cursor(&mut self, game: &GameState, position: Position);
+    /// Perform the redraw map viewport operation.
     fn redraw_map_viewport(&mut self, game: &mut GameState);
+    /// Run item tag until handled.
     fn run_item_tag_until_handled(
         &mut self,
         game: &mut GameState,
         item: Id<Item>,
         tag: GameWord,
     ) -> bool;
+    /// Perform the blink map position operation.
     fn blink_map_position(&mut self, game: &GameState, glyph: u8, position: Position);
+    /// Perform the release bound actor operation.
     fn release_bound_actor(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         record: Id<EffectRecord>,
     );
+    /// Perform the actor weight operation.
     fn actor_weight(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt;
+    /// Perform the total actor effect operation.
     fn total_actor_effect(
         &mut self,
         game: &GameState,
@@ -120,18 +139,21 @@ pub trait ItemCommandGameServices: ActorGameServices {
         effect_or_tag: GameWord,
         base: GameInt,
     ) -> GameInt;
+    /// Perform the object attempt step operation.
     fn object_attempt_step(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         direction: Direction,
     ) -> bool;
+    /// Dispatch invoke handler.
     fn dispatch_invoke_handler(
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
         effect: Id<EffectRecord>,
     );
+    /// Perform the action blocked message operation.
     fn action_blocked_message(&self) -> &str;
 }
 
@@ -163,6 +185,7 @@ fn item_menu_entry(
     }
 }
 
+/// Select applicable object using the recovered rules.
 /// C: `itemcmd.c::select_applicable_object`.
 // @c-function select_applicable_object
 pub fn select_applicable_object(
@@ -236,6 +259,7 @@ pub fn select_applicable_object(
     }
 }
 
+/// Implement the recovered pick menu object operation.
 /// C: `itemcmd.c::pick_menu_object`.
 // @c-function pick_menu_object
 pub fn pick_menu_object<T: Copy>(
@@ -320,6 +344,7 @@ fn move_cursor_axis(
     }
 }
 
+/// Implement the recovered pick map target operation.
 /// C: `itemcmd.c::pick_map_target`.
 // @c-function pick_map_target
 pub fn pick_map_target(
@@ -395,6 +420,7 @@ pub fn pick_map_target(
     }
 }
 
+/// Implement the recovered place current linked target operation.
 /// C: `itemcmd.c::place_current_linked_target`.
 // @c-function place_current_linked_target
 pub fn place_current_linked_target(
@@ -491,6 +517,7 @@ fn detach_actor_effect(
     free_record_chain(pool, &mut game.effects, Some(effect));
 }
 
+/// Implement the recovered feed actor operation.
 /// C: `itemcmd.c::feed_actor`.
 // @c-function feed_actor
 pub fn feed_actor(
@@ -585,6 +612,7 @@ pub fn feed_actor(
     false
 }
 
+/// Clear food abuse using the recovered rules.
 /// C: `itemcmd.c::clear_food_abuse`.
 // @c-function clear_food_abuse
 pub fn clear_food_abuse(
@@ -621,6 +649,7 @@ fn hero_or_tame(game: &GameState, actor: Id<Actor>) -> (bool, bool) {
     (hero, tame)
 }
 
+/// Implement the recovered hunger progression turn operation.
 /// C: `itemcmd.c::hunger_progression_turn`.
 // @c-function hunger_progression_turn
 pub fn hunger_progression_turn(
@@ -753,13 +782,18 @@ pub fn hunger_progression_turn(
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Semantic data carried by byte allocation.
 pub struct ByteAllocation {
+    /// Semantic block value.
     pub block: usize,
+    /// Semantic start value.
     pub start: usize,
+    /// Semantic length value.
     pub length: usize,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
+/// Persistent state for item command operations.
 pub struct ItemCommandState {
     blocks: Vec<Vec<u8>>,
     next: usize,
@@ -767,12 +801,14 @@ pub struct ItemCommandState {
 }
 
 impl ItemCommandState {
+    /// Perform the bytes mut operation.
     pub fn bytes_mut(&mut self, allocation: ByteAllocation) -> &mut [u8] {
         let end = allocation.start + allocation.length;
         &mut self.blocks[allocation.block][allocation.start..end]
     }
 }
 
+/// Implement the recovered allocate from pool operation.
 /// C: `itemcmd.c::allocate_from_pool`.
 // @c-function allocate_from_pool
 pub fn allocate_from_pool(
@@ -803,6 +839,7 @@ pub fn allocate_from_pool(
     Ok(allocation)
 }
 
+/// Implement the recovered strcpy operation.
 /// C: `itemcmd.c::strcpy` (`qmajik_far_strcpy` in the symbol map).
 // @c-function qmajik_far_strcpy
 pub fn qmajik_far_strcpy(destination: &mut String, source: &str) {
@@ -810,24 +847,28 @@ pub fn qmajik_far_strcpy(destination: &mut String, source: &str) {
     destination.push_str(source);
 }
 
+/// Implement the recovered strcat operation.
 /// C: `itemcmd.c::strcat` (`qmajik_far_strcat` in the symbol map).
 // @c-function qmajik_far_strcat
 pub fn qmajik_far_strcat(destination: &mut String, source: &str) {
     destination.push_str(source);
 }
 
+/// Implement the recovered strlen operation.
 /// C: `itemcmd.c::strlen` (`qmajik_far_strlen` in the symbol map).
 // @c-function qmajik_far_strlen
 pub fn qmajik_far_strlen(text: &str) -> usize {
     text.len()
 }
 
+/// Implement the recovered text different operation.
 /// C: `itemcmd.c::text_different`.
 // @c-function text_different
 pub fn text_different(left: &str, right: &str) -> bool {
     left != right
 }
 
+/// Implement the recovered appraise actor operation.
 /// C: `itemcmd.c::appraise_actor`.
 // @c-function appraise_actor
 pub fn appraise_actor(
@@ -871,6 +912,7 @@ fn direction_position(position: Position, direction: Direction) -> Option<Positi
         .map(|()| Position::new(row as u8, column as u8))
 }
 
+/// Update actor wandering using the recovered rules.
 /// C: `itemcmd.c::update_actor_wandering`.
 // @c-function update_actor_wandering
 pub fn update_actor_wandering(
@@ -939,6 +981,7 @@ pub fn update_actor_wandering(
     true
 }
 
+/// Move toward linked actor using the recovered rules.
 /// C: `itemcmd.c::move_toward_linked_actor`.
 // @c-function move_toward_linked_actor
 pub fn move_toward_linked_actor(
@@ -1014,6 +1057,7 @@ pub fn move_toward_linked_actor(
     update_actor_wandering(pool, game, services, actor, wandering)
 }
 
+/// Count record chain using the recovered rules.
 /// C: `itemcmd.c::count_record_chain`.
 // @c-function count_record_chain
 pub fn count_record_chain(game: &GameState, mut record: Option<Id<EffectRecord>>) -> usize {
@@ -1131,6 +1175,7 @@ fn unlink_inventory_chain(
     game.items.get_mut(first).previous = None;
 }
 
+/// Implement the recovered quaff item operation.
 /// C: `itemcmd.c::quaff_item`.
 // @c-function quaff_item
 pub fn quaff_item(
@@ -1257,6 +1302,7 @@ fn invoked_item_choices(game: &GameState, actor: Id<Actor>) -> Vec<Id<Item>> {
     choices
 }
 
+/// Implement the recovered invoke equipped abilities operation.
 /// C: `itemcmd.c::invoke_equipped_abilities`.
 // @c-function invoke_equipped_abilities
 pub fn invoke_equipped_abilities(
@@ -1349,6 +1395,7 @@ fn intrinsic_ability_choices(game: &GameState, actor: Id<Actor>) -> Vec<Id<Effec
     choices
 }
 
+/// Implement the recovered invoke item or ability operation.
 /// C: `itemcmd.c::invoke_item_or_ability`.
 // @c-function invoke_item_or_ability
 pub fn invoke_item_or_ability(

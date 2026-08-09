@@ -1,5 +1,7 @@
 //! Native Rust translation and SDL runtime for Quik Majik Adventure.
 
+#![warn(missing_docs)]
+
 pub mod actorsys;
 pub mod backend;
 pub mod catalogs;
@@ -8,6 +10,7 @@ pub mod commands;
 pub mod deitysys;
 pub mod display;
 pub mod effacts;
+mod embedded_resources;
 pub mod fightall;
 pub mod gameinit;
 mod host;

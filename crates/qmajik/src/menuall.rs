@@ -66,56 +66,84 @@ const STAT_STRENGTH: usize = 0;
 const STAT_DEXTERITY: usize = 1;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Closed set of semantic menu target choices.
 pub enum MenuTarget {
+    /// Use the item case.
     Item(Id<Item>),
+    /// Use the effect case.
     Effect(Id<EffectRecord>),
+    /// Use the actor case.
     Actor(Id<Actor>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// Semantic data carried by menu entry.
 pub struct MenuEntry {
+    /// Semantic key value.
     pub key: u8,
+    /// Semantic caption value.
     pub caption: String,
+    /// Semantic target value.
     pub target: MenuTarget,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
+/// Persistent state for menu operations.
 pub struct MenuState {
+    /// Semantic entries value.
     pub entries: Vec<MenuEntry>,
+    /// Semantic next label value.
     pub next_label: usize,
+    /// Semantic saved screen cells value.
     pub saved_screen_cells: Vec<Vec<u8>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// Semantic data carried by rendered menu entry.
 pub struct RenderedMenuEntry {
+    /// Semantic key value.
     pub key: u8,
+    /// Semantic caption value.
     pub caption: String,
+    /// Semantic detail value.
     pub detail: String,
 }
 
 /// Cross-unit and host operations used by `menuall.c`.
 pub trait MenuGameServices: ItemCommandGameServices {
+    /// Clear menu rows.
     fn clear_menu_rows(&mut self, rows: usize);
+    /// Render menu page.
     fn render_menu_page(&mut self, prompt: &str, entries: &[RenderedMenuEntry]);
+    /// Perform the restore menu rows operation.
     fn restore_menu_rows(&mut self, game: &GameState, rows: usize, saved_cells: &[Vec<u8>]);
+    /// Perform the echo menu key operation.
     fn echo_menu_key(&mut self, key: u8);
+    /// Resolve actor attack.
     fn resolve_actor_attack(
         &mut self,
         game: &mut GameState,
         attacker: Id<Actor>,
         defender: Id<Actor>,
     ) -> bool;
+    /// Perform the melee apply hit damage operation.
     fn melee_apply_hit_damage(
         &mut self,
         game: &mut GameState,
         attacker: Id<Actor>,
         defender: Id<Actor>,
     );
+    /// Perform the attack speed tier operation.
     fn attack_speed_tier(&mut self, game: &GameState, actor: Id<Actor>) -> GameWord;
+    /// Perform the scan actor cell objects operation.
     fn scan_actor_cell_objects(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool;
+    /// Perform the trigger cell transition operation.
     fn trigger_cell_transition(&mut self, game: &mut GameState, position: Position);
+    /// Show wall collision message.
     fn show_wall_collision_message(&mut self, game: &GameState, actor: Id<Actor>);
+    /// Perform the inspect current cell operation.
     fn inspect_current_cell(&mut self, game: &mut GameState, item: Id<Item>);
+    /// Perform the start item flight operation.
     fn start_item_flight(
         &mut self,
         game: &mut GameState,
@@ -123,19 +151,28 @@ pub trait MenuGameServices: ItemCommandGameServices {
         item: Id<Item>,
         target: Position,
     );
+    /// Refresh actor view edges.
     fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>);
+    /// Perform the noticing roll operation.
     fn noticing_roll(&mut self, game: &GameState, position: Position) -> GameInt;
+    /// Perform the effective seeing operation.
     fn effective_seeing(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt;
+    /// Read text input.
     fn read_text_input(&mut self, maximum_bytes: usize) -> String;
+    /// Perform the walk mutating item effects operation.
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: GameWord);
+    /// Check gem win condition.
     fn check_gem_win_condition(&mut self, game: &mut GameState, actor: Id<Actor>, item: Id<Item>);
+    /// Show cursed item message.
     fn show_cursed_item_message(&mut self);
+    /// Apply item effect to actor.
     fn apply_item_effect_to_actor(
         &mut self,
         game: &mut GameState,
         source: MenuTarget,
         actor: Id<Actor>,
     );
+    /// Apply mode four action.
     fn apply_mode_four_action(&mut self, game: &mut GameState, source: MenuTarget, item: Id<Item>);
 }
 
@@ -173,6 +210,7 @@ fn target_detail(
     }
 }
 
+/// Clear screen entries using the recovered rules.
 /// C: `menuall.c::clear_screen_entries`.
 // @c-function clear_screen_entries
 pub fn clear_screen_entries(state: &mut MenuState) {
@@ -180,6 +218,7 @@ pub fn clear_screen_entries(state: &mut MenuState) {
     state.next_label = 0;
 }
 
+/// Add text list entry using the recovered rules.
 /// C: `menuall.c::add_text_list_entry`.
 // @c-function add_text_list_entry
 pub fn add_text_list_entry(
@@ -203,12 +242,14 @@ pub fn add_text_list_entry(
     });
 }
 
+/// Clear screen rows using the recovered rules.
 /// C: `menuall.c::clear_screen_rows`.
 // @c-function clear_screen_rows
 pub fn clear_screen_rows(services: &mut impl MenuGameServices, rows: usize) {
     services.clear_menu_rows(rows);
 }
 
+/// Copy visible terrain using the recovered rules.
 /// C: `menuall.c::copy_visible_terrain`.
 // @c-function copy_visible_terrain
 pub fn copy_visible_terrain(state: &mut MenuState, game: &GameState, width: usize) {
@@ -228,6 +269,7 @@ pub fn copy_visible_terrain(state: &mut MenuState, game: &GameState, width: usiz
     }
 }
 
+/// Implement the recovered redraw screen rows operation.
 /// C: `menuall.c::redraw_screen_rows`.
 // @c-function redraw_screen_rows
 pub fn redraw_screen_rows(
@@ -239,6 +281,7 @@ pub fn redraw_screen_rows(
     services.restore_menu_rows(game, rows, &state.saved_screen_cells);
 }
 
+/// Select menu list record using the recovered rules.
 /// C: `menuall.c::select_menu_list_record`.
 // @c-function select_menu_list_record
 pub fn select_menu_list_record(
@@ -335,6 +378,7 @@ pub fn select_menu_list_record(
     selected
 }
 
+/// Select ability from menu using the recovered rules.
 /// C: `menuall.c::select_ability_from_menu`.
 // @c-function select_ability_from_menu
 pub fn select_ability_from_menu(
@@ -415,6 +459,7 @@ fn detach_item_effect(
     free_record_chain(pool, &mut game.effects, Some(effect));
 }
 
+/// Unlink and recycle record using the recovered rules.
 /// C: `menuall.c::unlink_and_recycle_record`.
 // @c-function unlink_and_recycle_record
 pub fn unlink_and_recycle_record(pool: &mut PoolState, game: &mut GameState, record: Id<Item>) {
@@ -429,6 +474,7 @@ pub fn unlink_and_recycle_record(pool: &mut PoolState, game: &mut GameState, rec
     release_item_chain(pool, game, Some(record));
 }
 
+/// Unlink headed node using the recovered rules.
 /// C: `menuall.c::unlink_headed_node`.
 // @c-function unlink_headed_node
 pub fn unlink_headed_node(game: &mut GameState, actor: Id<Actor>) {
@@ -447,6 +493,7 @@ pub fn unlink_headed_node(game: &mut GameState, actor: Id<Actor>) {
     game.actors.get_mut(actor).next = None;
 }
 
+/// Unlink fastened item run using the recovered rules.
 /// C: `menuall.c::unlink_fastened_item_run`.
 // @c-function unlink_fastened_item_run
 pub fn unlink_fastened_item_run(game: &mut GameState, first_item: Id<Item>) {
@@ -469,6 +516,7 @@ pub fn unlink_fastened_item_run(game: &mut GameState, first_item: Id<Item>) {
     game.items.get_mut(last_item).next = None;
 }
 
+/// Unlink node using the recovered rules.
 /// C: `menuall.c::unlink_node`.
 // @c-function unlink_node
 pub fn unlink_node(game: &mut GameState, record: MenuTarget) {
@@ -501,6 +549,7 @@ pub fn unlink_node(game: &mut GameState, record: MenuTarget) {
     }
 }
 
+/// Unlink actor node using the recovered rules.
 /// C: `menuall.c::unlink_actor_node`.
 // @c-function unlink_actor_node
 pub fn unlink_actor_node(
@@ -565,6 +614,7 @@ pub fn unlink_actor_node(
     false
 }
 
+/// Implement the recovered items do not stack operation.
 /// C: `menuall.c::items_do_not_stack`.
 // @c-function items_do_not_stack
 pub fn items_do_not_stack(game: &GameState, candidate: Id<Item>, existing: Id<Item>) -> bool {
@@ -604,6 +654,7 @@ pub fn items_do_not_stack(game: &GameState, candidate: Id<Item>, existing: Id<It
     false
 }
 
+/// Clone object record using the recovered rules.
 /// C: `menuall.c::clone_object_record`.
 // @c-function clone_object_record
 pub fn clone_object_record(
@@ -635,6 +686,7 @@ pub fn clone_object_record(
     copy
 }
 
+/// Implement the recovered actor weight operation.
 /// C: `menuall.c::actor_weight`.
 // @c-function actor_weight
 pub fn actor_weight(
@@ -677,6 +729,7 @@ pub fn actor_weight(
     total
 }
 
+/// Apply record at encoded position using the recovered rules.
 /// C: `menuall.c::apply_record_at_encoded_position`.
 // @c-function apply_record_at_encoded_position
 pub fn apply_record_at_encoded_position(
@@ -694,6 +747,7 @@ pub fn apply_record_at_encoded_position(
     }
 }
 
+/// Resolve record position using the recovered rules.
 /// C: `menuall.c::resolve_record_position`.
 // @c-function resolve_record_position
 pub fn resolve_record_position(
@@ -727,6 +781,7 @@ fn item_matches_filters(
     (category_match, flag_match)
 }
 
+/// Implement the recovered notify matching items operation.
 /// C: `menuall.c::notify_matching_items`.
 // @c-function notify_matching_items
 pub fn notify_matching_items(
@@ -797,6 +852,7 @@ pub fn notify_matching_items(
     })
 }
 
+/// Select held item by category using the recovered rules.
 /// C: `menuall.c::select_held_item_by_category`.
 // @c-function select_held_item_by_category
 pub fn select_held_item_by_category(
@@ -837,6 +893,7 @@ pub fn select_held_item_by_category(
     })
 }
 
+/// Select filtered pack item using the recovered rules.
 /// C: `menuall.c::select_filtered_pack_item`.
 // @c-function select_filtered_pack_item
 pub fn select_filtered_pack_item(
@@ -872,6 +929,7 @@ pub fn select_filtered_pack_item(
     })
 }
 
+/// Implement the recovered list pack operation.
 /// C: `menuall.c::list_pack`.
 // @c-function list_pack
 pub fn list_pack(
@@ -906,6 +964,7 @@ pub fn list_pack(
     }
 }
 
+/// Draw actor inventory using the recovered rules.
 /// C: `menuall.c::draw_actor_inventory`.
 // @c-function draw_actor_inventory
 pub fn draw_actor_inventory(
@@ -939,6 +998,7 @@ pub fn draw_actor_inventory(
     }
 }
 
+/// Implement the recovered list equipment operation.
 /// C: `menuall.c::list_equipment`.
 // @c-function list_equipment
 pub fn list_equipment(
@@ -960,6 +1020,7 @@ pub fn list_equipment(
     }
 }
 
+/// Select pin anchor slot using the recovered rules.
 /// C: `menuall.c::select_pin_anchor_slot`.
 // @c-function select_pin_anchor_slot
 pub fn select_pin_anchor_slot(
@@ -992,6 +1053,7 @@ pub fn select_pin_anchor_slot(
         .position(|item| item == Some(selected))
 }
 
+/// Find free equipment slot using the recovered rules.
 /// C: `menuall.c::find_free_equipment_slot`.
 // @c-function find_free_equipment_slot
 pub fn find_free_equipment_slot(
@@ -1035,6 +1097,7 @@ fn stepped_position(position: Position, direction: Direction) -> Option<Position
     Some(Position::new(row as u8, column as u8))
 }
 
+/// Insert inventory chain using the recovered rules.
 /// C: `menuall.c::insert_inventory_chain`.
 // @c-function insert_inventory_chain
 pub fn insert_inventory_chain(
@@ -1118,6 +1181,7 @@ pub fn insert_inventory_chain(
     false
 }
 
+/// Implement the recovered stow held item operation.
 /// C: `menuall.c::stow_held_item`.
 // @c-function stow_held_item
 pub fn stow_held_item(
@@ -1179,6 +1243,7 @@ pub fn stow_held_item(
     true
 }
 
+/// Implement the recovered zap held wand operation.
 /// C: `menuall.c::zap_held_wand`.
 // @c-function zap_held_wand
 pub fn zap_held_wand(
@@ -1232,6 +1297,7 @@ pub fn zap_held_wand(
     true
 }
 
+/// Read scroll using the recovered rules.
 /// C: `menuall.c::read_scroll`.
 // @c-function read_scroll
 pub fn read_scroll(
@@ -1315,6 +1381,7 @@ pub fn read_scroll(
     true
 }
 
+/// Move actor direction using the recovered rules.
 /// C: `menuall.c::move_actor_direction`.
 // @c-function move_actor_direction
 pub fn move_actor_direction(
@@ -1426,6 +1493,7 @@ fn actor_has_adjacent_wall(game: &GameState, actor: Id<Actor>) -> bool {
     false
 }
 
+/// Implement the recovered object attempt step operation.
 /// C: `menuall.c::object_attempt_step`.
 // @c-function object_attempt_step
 pub fn object_attempt_step(
@@ -1689,6 +1757,7 @@ fn detach_wear_selection(
     false
 }
 
+/// Implement the recovered throw item operation.
 /// C: `menuall.c::throw_item`.
 // @c-function throw_item
 pub fn throw_item(
@@ -1779,6 +1848,7 @@ pub fn throw_item(
     true
 }
 
+/// Implement the recovered wear item operation.
 /// C: `menuall.c::wear_item`.
 // @c-function wear_item
 pub fn wear_item(
@@ -1917,6 +1987,7 @@ pub fn wear_item(
     true
 }
 
+/// Implement the recovered take off item operation.
 /// C: `menuall.c::take_off_item`.
 // @c-function take_off_item
 pub fn take_off_item(
@@ -2087,6 +2158,7 @@ fn next_ground_item_after_run(game: &GameState, item: Id<Item>) -> Option<Id<Ite
     }
 }
 
+/// Implement the recovered drop item operation.
 /// C: `menuall.c::drop_item`.
 // @c-function drop_item
 pub fn drop_item(

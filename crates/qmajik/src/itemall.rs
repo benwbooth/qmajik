@@ -94,7 +94,9 @@ const STAT_AGILITY: usize = 2;
 const SCHEDULE_NEXT_TURN: GameInt = 1;
 
 #[derive(Clone, Debug, Default)]
+/// Persistent state for item operations.
 pub struct ItemState {
+    /// Semantic command value.
     pub command: CommandState,
 }
 
@@ -102,6 +104,7 @@ pub struct ItemState {
 /// selectors and host presentation stay explicit so no integer is converted
 /// into a native function pointer.
 pub trait ItemGameServices: TypeGameServices + EffectActionGameServices {
+    /// Perform the schedule effect event operation.
     fn schedule_effect_event(
         &mut self,
         game: &mut GameState,
@@ -111,8 +114,11 @@ pub trait ItemGameServices: TypeGameServices + EffectActionGameServices {
         callback: EventCallback,
         argument: GameInt,
     );
+    /// Mark terrain grid.
     fn mark_terrain_grid(&mut self, game: &mut GameState);
+    /// Draw hit points.
     fn draw_hit_points(&mut self, game: &GameState, actor: Id<Actor>);
+    /// Dispatch mutating item handler.
     fn dispatch_mutating_item_handler(
         &mut self,
         game: &mut GameState,
@@ -120,6 +126,7 @@ pub trait ItemGameServices: TypeGameServices + EffectActionGameServices {
         owner: Id<Item>,
         effect: Id<EffectRecord>,
     ) -> GameInt;
+    /// Run item effects for actor.
     fn run_item_effects_for_actor(
         &mut self,
         game: &mut GameState,
@@ -127,15 +134,20 @@ pub trait ItemGameServices: TypeGameServices + EffectActionGameServices {
         tag: GameWord,
         actor: Id<Actor>,
     ) -> bool;
+    /// Resolve actor collision.
     fn resolve_actor_collision(
         &mut self,
         game: &mut GameState,
         moving: Id<Actor>,
         occupant: Id<Actor>,
     );
+    /// Apply position damage.
     fn apply_position_damage(&mut self, game: &mut GameState, actor: Id<Actor>, feature: Id<Item>);
+    /// Perform the animate projectile step operation.
     fn animate_projectile_step(&mut self, game: &mut GameState, position: Position, glyph: u8);
+    /// Perform the record is in view operation.
     fn record_is_in_view(&mut self, game: &GameState, actor: Id<Actor>) -> bool;
+    /// Perform the adjust view after forced move operation.
     fn adjust_view_after_forced_move(
         &mut self,
         game: &mut GameState,
@@ -298,6 +310,7 @@ fn mark_all_actor_squares_dirty(game: &mut GameState) {
     }
 }
 
+/// Unlink inventory node using the recovered rules.
 /// C: `itemall.c::unlink_inventory_node`.
 // @c-function unlink_inventory_node
 pub fn unlink_inventory_node(
@@ -333,6 +346,7 @@ pub fn unlink_inventory_node(
     false
 }
 
+/// Implement the recovered set record state operation.
 /// C: `itemall.c::set_record_state`.
 // @c-function set_record_state
 pub fn set_record_state(game: &mut GameState, actor: Id<Actor>, mode: u8) -> bool {
@@ -343,6 +357,7 @@ pub fn set_record_state(game: &mut GameState, actor: Id<Actor>, mode: u8) -> boo
     false
 }
 
+/// Clear other flags using the recovered rules.
 /// C: `itemall.c::clear_other_flags`.
 // @c-function clear_other_flags
 pub fn clear_other_flags(game: &mut GameState, actor: Id<Actor>, mask: u8) -> bool {
@@ -357,6 +372,7 @@ pub fn clear_other_flags(game: &mut GameState, actor: Id<Actor>, mask: u8) -> bo
     true
 }
 
+/// Resolve strike damage using the recovered rules.
 /// C: `itemall.c::resolve_strike_damage`.
 // @c-function resolve_strike_damage
 pub fn resolve_strike_damage(
@@ -476,6 +492,7 @@ pub fn resolve_strike_damage(
     false
 }
 
+/// Apply definition effect using the recovered rules.
 /// C: `itemall.c::apply_definition_effect`.
 // @c-function apply_definition_effect
 pub fn apply_definition_effect(
@@ -593,6 +610,7 @@ pub fn apply_definition_effect(
     false
 }
 
+/// Update timed effect using the recovered rules.
 /// C: `itemall.c::update_timed_effect`.
 // @c-function update_timed_effect
 pub fn update_timed_effect(
@@ -628,6 +646,7 @@ pub fn update_timed_effect(
     true
 }
 
+/// Apply actor effect using the recovered rules.
 /// C: `itemall.c::apply_actor_effect`.
 // @c-function apply_actor_effect
 pub fn apply_actor_effect(
@@ -710,6 +729,7 @@ pub fn apply_actor_effect(
     false
 }
 
+/// Create actor attachment using the recovered rules.
 /// C: `itemall.c::create_actor_attachment`.
 // @c-function create_actor_attachment
 pub fn create_actor_attachment(
@@ -738,6 +758,7 @@ pub fn create_actor_attachment(
     false
 }
 
+/// Implement the recovered reveal hidden hazard operation.
 /// C: `itemall.c::reveal_hidden_hazard`.
 // @c-function reveal_hidden_hazard
 pub fn reveal_hidden_hazard(
@@ -772,6 +793,7 @@ pub fn reveal_hidden_hazard(
     true
 }
 
+/// Clear map hazard using the recovered rules.
 /// C: `itemall.c::clear_map_hazard`.
 // @c-function clear_map_hazard
 pub fn clear_map_hazard(
@@ -812,6 +834,7 @@ pub fn clear_map_hazard(
     true
 }
 
+/// Implement the recovered split source records operation.
 /// C: `itemall.c::split_source_records`.
 // @c-function split_source_records
 pub fn split_source_records(
@@ -883,6 +906,7 @@ pub fn split_source_records(
     true
 }
 
+/// Implement the recovered identify item by level operation.
 /// C: `itemall.c::identify_item_by_level`.
 // @c-function identify_item_by_level
 pub fn identify_item_by_level(
@@ -901,6 +925,7 @@ pub fn identify_item_by_level(
     true
 }
 
+/// Dispatch acting item failure using the recovered rules.
 /// C: `itemall.c::dispatch_acting_item_failure`.
 // @c-function dispatch_acting_item_failure
 pub fn dispatch_acting_item_failure(
@@ -914,6 +939,7 @@ pub fn dispatch_acting_item_failure(
     false
 }
 
+/// Return the recovered accumulate record value.
 /// C: `itemall.c::accumulate_record_value`.
 // @c-function accumulate_record_value
 pub fn accumulate_record_value(
@@ -928,6 +954,7 @@ pub fn accumulate_record_value(
     true
 }
 
+/// Update active record value using the recovered rules.
 /// C: `itemall.c::update_active_record_value`.
 // @c-function update_active_record_value
 pub fn update_active_record_value(
@@ -944,6 +971,7 @@ pub fn update_active_record_value(
     true
 }
 
+/// Scan actor cell objects using the recovered rules.
 /// C: `itemall.c::scan_actor_cell_objects`.
 // @c-function scan_actor_cell_objects
 pub fn scan_actor_cell_objects(
@@ -971,6 +999,7 @@ pub fn scan_actor_cell_objects(
     true
 }
 
+/// Apply pit trap using the recovered rules.
 /// C: `itemall.c::apply_pit_trap`.
 // @c-function apply_pit_trap
 pub fn apply_pit_trap(
@@ -1084,6 +1113,7 @@ pub fn apply_pit_trap(
     false
 }
 
+/// Apply web to actor using the recovered rules.
 /// C: `itemall.c::apply_web_to_actor`.
 // @c-function apply_web_to_actor
 pub fn apply_web_to_actor(
@@ -1136,6 +1166,7 @@ pub fn apply_web_to_actor(
     false
 }
 
+/// Create item in empty cell using the recovered rules.
 /// C: `itemall.c::create_item_in_empty_cell`.
 // @c-function create_item_in_empty_cell
 pub fn create_item_in_empty_cell(
@@ -1183,6 +1214,7 @@ pub fn create_item_in_empty_cell(
     true
 }
 
+/// Add scaled charge using the recovered rules.
 /// C: `itemall.c::add_scaled_charge`.
 // @c-function add_scaled_charge
 pub fn add_scaled_charge(
@@ -1202,6 +1234,7 @@ pub fn add_scaled_charge(
     false
 }
 
+/// Apply actor boost using the recovered rules.
 /// C: `itemall.c::apply_actor_boost`.
 // @c-function apply_actor_boost
 pub fn apply_actor_boost(
@@ -1244,6 +1277,7 @@ pub fn apply_actor_boost(
     true
 }
 
+/// Implement the recovered trigger cell transition operation.
 /// C: `itemall.c::trigger_cell_transition`.
 // @c-function trigger_cell_transition
 pub fn trigger_cell_transition(
@@ -1286,6 +1320,7 @@ pub fn trigger_cell_transition(
     false
 }
 
+/// Mark wall cell using the recovered rules.
 /// C: `itemall.c::mark_wall_cell`.
 // @c-function mark_wall_cell
 pub fn mark_wall_cell(
@@ -1307,6 +1342,7 @@ pub fn mark_wall_cell(
     false
 }
 
+/// Apply potion effect using the recovered rules.
 /// C: `itemall.c::apply_potion_effect`.
 // @c-function apply_potion_effect
 pub fn apply_potion_effect(
@@ -1358,6 +1394,7 @@ pub fn apply_potion_effect(
     true
 }
 
+/// Implement the recovered warn about fog operation.
 /// C: `itemall.c::warn_about_fog`.
 // @c-function warn_about_fog
 pub fn warn_about_fog(
@@ -1388,6 +1425,7 @@ pub fn warn_about_fog(
     false
 }
 
+/// Walk mutating effects using the recovered rules.
 /// C: `itemall.c::walk_mutating_effects`.
 // @c-function walk_mutating_effects
 pub fn walk_mutating_effects(
@@ -1440,6 +1478,7 @@ pub fn walk_mutating_effects(
     false
 }
 
+/// Implement the recovered consume eligible effect operation.
 /// C: `itemall.c::consume_eligible_effect`.
 // @c-function consume_eligible_effect
 pub fn consume_eligible_effect(
@@ -1463,6 +1502,7 @@ pub fn consume_eligible_effect(
     true
 }
 
+/// Process charged wand using the recovered rules.
 /// C: `itemall.c::process_charged_wand`.
 // @c-function process_charged_wand
 pub fn process_charged_wand(
@@ -1527,6 +1567,7 @@ fn selected_menu_item(
     }
 }
 
+/// Apply potion to held item using the recovered rules.
 /// C: `itemall.c::apply_potion_to_held_item`.
 // @c-function apply_potion_to_held_item
 pub fn apply_potion_to_held_item(
@@ -1595,6 +1636,7 @@ pub fn apply_potion_to_held_item(
     false
 }
 
+/// Implement the recovered spawn random single record operation.
 /// C: `itemall.c::spawn_random_single_record`.
 // @c-function spawn_random_single_record
 pub fn spawn_random_single_record(
@@ -1658,6 +1700,7 @@ fn rolled_direction(roll: GameInt) -> Option<Direction> {
     }
 }
 
+/// Resolve actor cast using the recovered rules.
 /// C: `itemall.c::resolve_actor_cast`.
 // @c-function resolve_actor_cast
 pub fn resolve_actor_cast(
@@ -1899,6 +1942,7 @@ fn packed_target(game: &GameState, effect: Id<EffectRecord>) -> Option<Position>
     ))
 }
 
+/// Implement the recovered projectile fly to target operation.
 /// C: `itemall.c::projectile_fly_to_target`.
 // @c-function projectile_fly_to_target
 pub fn projectile_fly_to_target(
@@ -1984,6 +2028,7 @@ pub fn projectile_fly_to_target(
     false
 }
 
+/// Move actor along line using the recovered rules.
 /// C: `itemall.c::move_actor_along_line`.
 // @c-function move_actor_along_line
 pub fn move_actor_along_line(
@@ -2108,6 +2153,7 @@ fn make_effect(
     effect
 }
 
+/// Implement the recovered craft item attachment operation.
 /// C: `itemall.c::craft_item_attachment`.
 // @c-function craft_item_attachment
 pub fn craft_item_attachment(
@@ -2344,6 +2390,7 @@ fn book_is_readable(game: &GameState, item: Id<Item>, first_tradition: bool) -> 
     }
 }
 
+/// Implement the recovered transfer selected item operation.
 /// C: `itemall.c::transfer_selected_item`.
 // @c-function transfer_selected_item
 pub fn transfer_selected_item(
