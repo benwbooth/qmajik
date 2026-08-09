@@ -6,9 +6,10 @@ Every rename in `recomp/source` must (a) come from this dictionary or be
 derived from in-file usage evidence, and (b) leave the rebuilt MAJIK.EXE
 byte-identical (`nix develop path:. -c tools/verify_exact.sh <TUs>`).
 
-Evidence tags: [shims] = lockstep-verified Rust re-implementation in
-`crates/dos/src/shims/*.rs`; [RE] = cited reverse-engineering notes from
-the port campaign; [src] = usage evidence inside the recovered C itself.
+Evidence tags: [shims] = lockstep-verified Rust re-implementation preserved
+at Git tag `all-oracles-rust-port-complete`; [RE] = cited reverse-engineering
+notes from that campaign; [src] = usage evidence inside the recovered C
+itself.
 
 
 Hard rules for every edit
@@ -102,9 +103,9 @@ hide the historical C representation without adding meaning.
 Canonical record layouts
 ------------------------
 
-The full verified catalog lives in `recomp/NAMING-catalog.md` (extracted
-from the lockstep shims — read the sections for your files before
-naming anything). The load-bearing core:
+The full verified catalog lives in `recomp/NAMING-catalog.md` (extracted from
+the lockstep shims preserved at `all-oracles-rust-port-complete`; read the
+sections for your files before naming anything). The load-bearing core:
 
 All game objects (creatures, items, effects, events, map features) are
 records from the pool allocator at image 0x337FB and share an intrusive
@@ -256,8 +257,8 @@ Placeholder policy
   (`header_04`, `unused_0c`, `pad_18`) are still placeholders — do not
   introduce them. Split every gap field into the real named fields of
   the family the code handles (sizes must sum identically so the layout
-  cannot move). Resolve unknowns from callers, the shims in
-  `crates/dos/src/shims/`, and this dictionary before settling on a
+  cannot move). Resolve unknowns from callers, the shims preserved at
+  `all-oracles-rust-port-complete`, and this dictionary before settling on a
   name; if a byte's purpose is genuinely undetermined after that, give
   it the most specific honest role name the evidence supports (e.g.
   `detail`, `spare_word`) and note the uncertainty in a comment — never

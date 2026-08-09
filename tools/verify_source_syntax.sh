@@ -19,8 +19,10 @@ while IFS= read -r -d '' source_file; do
         -Wno-format-security \
         -Wno-int-conversion -Wno-incompatible-library-redeclaration \
         -Dfar= -Dnear= -Dhuge= -Dinterrupt= -Dpascal= -Dcdecl= \
-        -D__HUGE__=1 -D__TURBOC__=0x0201 \
+        -DQMAJIK_MODERN=1 -DQMAJIK_MODERN64=1 \
+        -include "$repo_root/recomp/modern/qmajik_dos_abi.h" \
         -I"$source_root" \
+        -I"$repo_root/recomp/modern" \
         -I"$repo_root/recomp/candidates" \
         -I"$repo_root/recomp/toolchains/tc201/TC/INCLUDE" \
         "$source_file" >"$log_file" 2>&1; then

@@ -23,7 +23,7 @@
   "runtime_oracle": "partial: 29 generated original-versus-Rust cases cover 27/49 public entry points",
   "native_rust_entrypoints": "49/49",
   "runtime_oracle_evidence": {
-    "test": "crates/dos/tests/graph_public_oracle.rs",
+    "test": "all-oracles-rust-port-complete:crates/dos/tests/graph_public_oracle.rs",
     "generated_cases": 29,
     "direct_entrypoints": 27,
     "device_oracle": "synthetic far driver and mode-callback recorders plus deterministic emulator BIOS/port state",

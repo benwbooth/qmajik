@@ -22,17 +22,17 @@ CLANG_ARGUMENTS = [
     "-Wno-incompatible-library-redeclaration",
     "-Wno-deprecated-non-prototype",
     "-Dfar=", "-Dnear=", "-Dhuge=", "-Dinterrupt=", "-Dpascal=",
-    "-Dcdecl=", "-D__HUGE__=1", "-D__TURBOC__=0x0201",
+    "-Dcdecl=", "-DQMAJIK_MODERN=1", "-DQMAJIK_MODERN64=1",
+    "-include", str(ROOT / "recomp" / "modern" / "qmajik_dos_abi.h"),
     f"-I{SOURCE_ROOT}", f"-I{ROOT / 'recomp' / 'candidates'}",
+    f"-I{ROOT / 'recomp' / 'modern'}",
     f"-I{ROOT / 'recomp' / 'toolchains' / 'tc201' / 'TC' / 'INCLUDE'}",
     "-Xclang", "-ast-dump=json",
 ]
 
-# This is an observed property of the original executable, not a declaration
-# workaround.  The fightall caller pushes one far pointer; the poolmem callee
-# reads a second one from the adjacent caller frame.  Supplying the obvious
-# list-head argument changes the exact binary, so keep this exception visible
-# until the recovered implementation can model it semantically and exactly.
+# These two malformed historical calls are preserved because supplying the
+# apparently missing argument changes Turbo C's emitted bytes.  Keep them
+# explicit and fail if either call disappears or any new mismatch appears.
 EXACT_ABI_EXCEPTIONS = {
     ("recomp/source/fightall.c", "take_holder_of_record", 1):
         "original fightall call omits the callee's second far pointer",

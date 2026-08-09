@@ -2,8 +2,8 @@
 # Recompile the named translation units, relink, and prove the rebuilt
 # MAJIK.EXE is still byte-identical to the original.
 #
-#   tools/verify_exact.sh gameinit menuall ...   # recompile these TUs first
-#   tools/verify_exact.sh                        # link + diff only
+#   tools/verify_exact.sh gameinit menuall ...   # recompile selected TUs first
+#   tools/verify_exact.sh                        # clean full verification
 set -e
 cd "$(dirname "$0")/.."
 
@@ -19,6 +19,12 @@ declare -A FLAGS=(
   [display]="-zCC36250"             [statview]="-zCC38740"
   [deitysys]="-zCC3AC80 -zSD52BD0"
 )
+
+if (($# == 0)); then
+  set -- gameinit mapall cellrm worldsys actorsys menuall commands itemcmd \
+    typeall statall effacts navall fightall itemall poolmem parley display \
+    statview deitysys
+fi
 
 for tu in "$@"; do
   extra=${FLAGS[$tu]:?unknown TU $tu}

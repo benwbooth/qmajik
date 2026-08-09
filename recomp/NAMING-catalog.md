@@ -1,10 +1,10 @@
 Verified offset catalog from the lockstep shims
 ===============================================
 
-Extracted from crates/dos/src/shims/*.rs and crates/port/src — every
-named offset/address constant with its doc-comment meaning. These names
-were verified by running the shims in lockstep against the real binary,
-so they are the strongest evidence available for the rename campaign.
+Extracted from the lockstep shims preserved at Git tag
+`all-oracles-rust-port-complete` — every named offset/address constant with
+its doc-comment meaning. These names were verified against the real binary,
+so they remain strong evidence for the rename campaign.
 Address conventions: 0x4_0AD2-style values are flat load-image offsets
 (MAJIK+n); small values are struct field offsets.
 
@@ -216,7 +216,7 @@ Blocks: 0x0_0000 LIBRARY/GRAPHICS (0810), 0x0_41D0 MAIN/DICE/KEY (0C2D), 0x0_74E
 - Records/effects: 0x0_6818 FIND_BY_KIND, 0x0_66F1 LINK_EFFECT, 0x0_68AE/0x0_6923/0x0_6979 SCHEDULE/ENQUEUE/NEW_EVENT, 0x0_7321 ANY_EFFECT_HANDLES, 0x0_73F3/0x0_74BE RUN_TAG_ITEMS/HOLDER, 0x0_7A53 ROLL_DIE, 0x0_7AB3 INIT_EFFECT, 0x0_5923 ROLL_DICE_POOL, 0x2_1C29 MAKE_RECORD, 0x2_1CFB INSERT_RECORD_AFTER, 0x2_3760 NOTICING_ROLL, 0x2_DF97 PACE_AFTER_EFFECTS, 0x2_DFF6 TOTAL_EFFECTS, 0x3_3709 SET_STATE, 0x3_37FB TAKE_RECORD, 0x3_3F57 FREE_RECORD, 0x3_4F95 STEALTH, 0x0_E7C6 MANUFACTURE_ITEM, 0x0_E2AB COUNT_TABLE_ENTRIES; factory block 0x0_D010: +0x117A attach_item_effect, +0x121D count_entries_within_rank, +0x1249 count_paired_entries, +0x129B count_table_entries, +0x12D3 count_groups_within_rank, +0x134D position_of_group, +0x1E0B append_record, +0x000D place_entrance, +0x17B6 maker, +0x172C drop_hoard, +0x05C1 clear_bytes.
 - Display/text: 0x0_11C6 MOVE_PEN, 0x0_16BC DRAW_IMAGE/PUT_REGION, 0x0_17AB PLACE_TEXT, 0x0_19B0 DRAW_RECTANGLE, 0x0_20D0 DRAW_STRING_AT, 0x0_217D DRAW_STRING/MEASURE_STRING, 0x0_21EC PUT_PIXEL, 0x0_220C CAPTURE_IMAGE, 0x0_757E SCROLL_MESSAGES, 0x0_774E ICON_RUN, 0x0_77EB SHOW_MESSAGE, 0x1_D058/0x1_D08A/0x1_D0CA COPY_TO/APPEND_TO/MEASURE_STRING, 0x3_6F9C DRAW_ONE_GLYPH, 0x3_70A5 DRAW_AT, 0x3_719D DRAW_BORDER, 0x3_85C1 DRAW_GLYPH_LAYERS, 0x3_874A REFRESH_PANEL, 0x3_8799 PANEL_PLACE, 0x3_EB56/0x3_EB6F FREE/GET_GRAPHICS_MEMORY, 0x3_F00E RANDOM, 0x3_F4E3 FORMAT_INTO_STRING, 0x4_52E4 AWAIT_KEY, 0x0_72E4 READ_KEY.
 - main: 0x0_41D0+0x026B MAIN_RESUME (MAJIK+0x0443B), +0x0546 OUT_OF_MEMORY (MAJIK+0x04716); allocator 0x3_C390+0x022D.
-- crates/dos/src/shims/table.rs PORTED array (line ~127) maps every ported function name to its image offset — the best single source for function naming.
+- The preservation tag's `crates/dos/src/shims/table.rs` maps every ported function name to its image offset and remains recoverable naming evidence.
 
 ## 18. Rules / generation magic numbers
 

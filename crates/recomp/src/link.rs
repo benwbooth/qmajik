@@ -8,7 +8,7 @@ use crate::extract_omf_library_module;
 use crate::object::{compare_public, parse_omf_object, ComparedFixup, OmfObject};
 use crate::omf_link::{
     normalize_link_object, opaque_code_gap, restore_data_declaration_order, slice_code_public,
-    FixupAlias,
+    CodePublicSliceRequest, FixupAlias,
 };
 use crate::{mz_load_image, mz_relocation_offsets};
 use serde::Serialize;
@@ -139,6 +139,20 @@ pub struct UnrecoveredDataPublic {
 type ObjectAliases = BTreeMap<String, BTreeMap<String, String>>;
 type ObjectFixupAliases = BTreeMap<String, BTreeMap<(u16, u32), FixupAlias>>;
 
+#[derive(Default)]
+struct FunctionAliasPlan {
+    aliases: ObjectAliases,
+    conflicts: Vec<ExternalAliasConflict>,
+    publics_by_offset: BTreeMap<usize, BTreeSet<String>>,
+    selected_publics_by_offset: BTreeMap<usize, BTreeSet<String>>,
+}
+
+#[derive(Default)]
+struct ArchivedExternalEvidence {
+    names: BTreeSet<String>,
+    targets: BTreeMap<String, BTreeSet<u32>>,
+}
+
 fn source_object_name(source: &str) -> Result<String, String> {
     let source = Path::new(source);
     let stem = source
@@ -199,15 +213,7 @@ fn function_alias_plan(
     archived_publics_by_offset: &BTreeMap<usize, BTreeSet<String>>,
     archived_externals: &BTreeSet<String>,
     archived_external_targets: &BTreeMap<String, BTreeSet<u32>>,
-) -> Result<
-    (
-        ObjectAliases,
-        Vec<ExternalAliasConflict>,
-        BTreeMap<usize, BTreeSet<String>>,
-        BTreeMap<usize, BTreeSet<String>>,
-    ),
-    String,
-> {
+) -> Result<FunctionAliasPlan, String> {
     // Keep the manifest's canonical public even when the compiler object uses
     // an alternate C identifier.  Recovered historical translation units can
     // deliberately use an ABI-compatible alias to make Turbo C recognize an
@@ -473,12 +479,12 @@ fn function_alias_plan(
             });
         }
     }
-    Ok((
+    Ok(FunctionAliasPlan {
         aliases,
         conflicts,
         publics_by_offset,
         selected_publics_by_offset,
-    ))
+    })
 }
 
 fn infer_historical_code_segment_bases(
@@ -605,7 +611,7 @@ fn archived_publics_by_offset(
 fn archived_external_evidence(
     census: &ProgramCensusReport,
     executable: &Path,
-) -> Result<(BTreeSet<String>, BTreeMap<String, BTreeSet<u32>>), String> {
+) -> Result<ArchivedExternalEvidence, String> {
     let executable = fs::read(executable)
         .map_err(|error| format!("cannot read {}: {error}", executable.display()))?;
     let image = mz_load_image(&executable)?;
@@ -656,7 +662,7 @@ fn archived_external_evidence(
                 + usize::try_from(public.offset)
                     .map_err(|_| format!("public {} offset is too large", public.name))?;
             let comparison =
-                compare_public(&object, &public.name, &image, image_offset, &relocations)?;
+                compare_public(&object, &public.name, image, image_offset, &relocations)?;
             if !comparison.relocation_aware_match {
                 return Err(format!(
                     "archived public {} no longer matches its executable range",
@@ -677,7 +683,10 @@ fn archived_external_evidence(
             }
         }
     }
-    Ok((externals, targets))
+    Ok(ArchivedExternalEvidence {
+        names: externals,
+        targets,
+    })
 }
 
 fn raw_fixup_value(fixup: &ComparedFixup) -> Result<u32, String> {
@@ -1712,17 +1721,12 @@ pub fn link_whole_program(
                 assembler_source.display()
             )
         })?;
-        let object = if reuse_objects {
-            object_path(&source)?
+        let reusable_object = object_path(&source)?;
+        let object = if reuse_objects && reusable_object.is_file() {
+            reusable_object
         } else {
             PathBuf::from(assemble_turbo_asm(dosbox, &toolchain, &source)?.object_path)
         };
-        if !object.is_file() {
-            return Err(format!(
-                "missing {}; run without --reuse-objects to assemble it",
-                object.display()
-            ));
-        }
         assembler_objects.push(object);
     }
     let mut selected_code_offsets_by_object = BTreeMap::<String, BTreeSet<usize>>::new();
@@ -1872,18 +1876,21 @@ pub fn link_whole_program(
         .map(archived_publics_by_offset)
         .transpose()?
         .unwrap_or_default();
-    let (archived_externals, archived_external_targets) = census
+    let ArchivedExternalEvidence {
+        names: archived_externals,
+        targets: archived_external_targets,
+    } = census
         .as_ref()
         .map(|census| archived_external_evidence(census, &manifest.executable))
         .transpose()?
         .unwrap_or_default();
     let archived_public_targets = archived_publics.values().map(BTreeSet::len).sum();
-    let (
+    let FunctionAliasPlan {
         mut aliases,
-        mut external_alias_conflicts,
-        code_publics_by_offset,
+        conflicts: mut external_alias_conflicts,
+        publics_by_offset: code_publics_by_offset,
         selected_publics_by_offset,
-    ) = if normalize_symbols {
+    } = if normalize_symbols {
         function_alias_plan(
             &manifest,
             &selected_object_names,
@@ -1894,12 +1901,7 @@ pub fn link_whole_program(
             &archived_external_targets,
         )?
     } else {
-        (
-            ObjectAliases::new(),
-            Vec::new(),
-            BTreeMap::new(),
-            BTreeMap::new(),
-        )
+        FunctionAliasPlan::default()
     };
     if normalize_symbols {
         let confirmed_historical_code_segment_bases = infer_historical_code_segment_bases(
@@ -2126,7 +2128,7 @@ pub fn link_whole_program(
                     continue;
                 }
                 let comparison =
-                    compare_public(&object, &public.name, &image, image_offset, &relocations)?;
+                    compare_public(&object, &public.name, image, image_offset, &relocations)?;
                 if !comparison.relocation_aware_match {
                     return Err(format!(
                         "refusing to lay out byte-mismatched CODE public {}",
@@ -2286,7 +2288,7 @@ pub fn link_whole_program(
                     ));
                 }
                 let comparison =
-                    compare_public(&object, &public, &image, image_offset, &relocations)?;
+                    compare_public(&object, &public, image, image_offset, &relocations)?;
                 if !comparison.relocation_aware_match {
                     return Err(format!(
                         "refusing to slice byte-mismatched CODE public {public}"
@@ -2298,15 +2300,17 @@ pub fn link_whole_program(
                 )?;
                 let sliced = slice_code_public(
                     &bytes,
-                    &object,
-                    &public,
-                    &comparison,
-                    &historical_segment_name,
-                    public == data_owner,
-                    &target_publics_by_image,
-                    code_publics_by_offset
-                        .get(&image_offset)
-                        .ok_or("selected CODE public has no alias set")?,
+                    CodePublicSliceRequest {
+                        object: &object,
+                        public_name: &public,
+                        comparison: &comparison,
+                        original_code_segment_name: &historical_segment_name,
+                        retain_non_code_segments: public == data_owner,
+                        target_publics_by_image: &target_publics_by_image,
+                        public_aliases: code_publics_by_offset
+                            .get(&image_offset)
+                            .ok_or("selected CODE public has no alias set")?,
+                    },
                 )?;
                 let path = slice_directory.join(format!("S{slice_index:04}.OBJ"));
                 fs::write(&path, sliced)

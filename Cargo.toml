@@ -1,14 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/x86",
-    "crates/video",
-    "crates/dos",
-    "crates/port",
     "crates/host",
+    "crates/game",
     "crates/qmajik",
-    "crates/native-game",
-    "crates/native-qmajik",
     "crates/recomp",
 ]
 
@@ -18,15 +13,7 @@ rust-version = "1.85"
 license = "MIT"
 
 [workspace.lints.rust]
-# An unimplemented opcode must abort loudly with its address and bytes, never
-# fall through silently. Anything that would let emulation continue past
-# something we do not understand is a correctness hazard, not a warning.
 unused_must_use = "deny"
 
 [profile.release]
 debug = true
-
-# Conformance runs chew through ~3.2M test vectors; an unoptimised CPU core
-# makes that a coffee break instead of a keystroke.
-[profile.test]
-opt-level = 2

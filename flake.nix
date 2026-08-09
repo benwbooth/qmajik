@@ -34,15 +34,11 @@
               curl
               dosbox-staging
               ghidra
-              imagemagick
               nasm
               mtools
-              # capstone drives the static call-graph tool; unicorn is kept as
-              # an independent oracle to differential-test the interpreter
-              # against.
+              # Capstone drives the static call-graph and disassembly tools.
               (python3.withPackages (ps: [
                 ps.capstone
-                ps.unicorn
               ]))
               p7zip
               radare2
@@ -51,18 +47,16 @@
               clippy
               rustfmt
               unzip
-              xdotool
-              # Native libs for the built-in graphics (SDL2) and sound (rodio ->
-              # cpal -> ALSA) so `cargo build`/`cargo run` produce the playable game.
+              # SDL2 is the direct Rust game's window, input, timing, and
+              # speaker-audio host.
               pkg-config
               SDL2
-              sdl3
               alsa-lib
             ];
 
             shellHook = ''
-              echo "qmajik dev shell: run ./tools/mz_extract.py, ndisasm, r2, ghidra, dosbox, or xdotool"
-              echo "build the game: cargo run   (headless tests: cargo test --no-default-features)"
+              echo "qmajik dev shell: cargo run --release -p qmajik"
+              echo "verification: cargo test --workspace"
             '';
           };
 

@@ -4,14 +4,19 @@ version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "Quik Majik Adventure: the playable hybrid of emulated original and ported Rust."
+description = "Native 64-bit Rust executable and SDL composition for Quik Majik Adventure."
+build = "build.rs"
 
-[[bin]]
+[lib]
 name = "qmajik"
-path = "src/main.rs"
+path = "src/lib.rs"
 
 [dependencies]
-dos = { path = "../dos" }
-port = { path = "../port" }
 host = { path = "../host" }
-video = { path = "../video" }
+qmajik-game = { path = "../game" }
+
+[build-dependencies]
+pkg-config = "0.3"
+
+[lints]
+workspace = true

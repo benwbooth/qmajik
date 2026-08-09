@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "crates/native-game/src/catalogs.rs"
+OUTPUT = ROOT / "crates/game/src/catalogs.rs"
 KNOWN_RECORDS = {
     "E", "P", "K", "V", "N", "A", "DIV", "ARC", "CRAFT", "BN", "BT",
     "BS", "BG", "BR", "BX", "BD", "BE", "ML", "MC", "MR",

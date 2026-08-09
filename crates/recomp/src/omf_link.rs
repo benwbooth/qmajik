@@ -857,16 +857,29 @@ fn resolved_image_target(value: u32) -> usize {
 /// remain ordinary OMF fixups and are resolved again by TLINK. One slice per
 /// compiler object retains its non-CODE data; the other slices keep zero-length
 /// references to those combined segments.
+pub struct CodePublicSliceRequest<'a> {
+    pub object: &'a OmfObject,
+    pub public_name: &'a str,
+    pub comparison: &'a PublicComparison,
+    pub original_code_segment_name: &'a str,
+    pub retain_non_code_segments: bool,
+    pub target_publics_by_image: &'a BTreeMap<usize, String>,
+    pub public_aliases: &'a BTreeSet<String>,
+}
+
 pub fn slice_code_public(
     input: &[u8],
-    object: &OmfObject,
-    public_name: &str,
-    comparison: &PublicComparison,
-    original_code_segment_name: &str,
-    retain_non_code_segments: bool,
-    target_publics_by_image: &BTreeMap<usize, String>,
-    public_aliases: &BTreeSet<String>,
+    request: CodePublicSliceRequest<'_>,
 ) -> Result<Vec<u8>, String> {
+    let CodePublicSliceRequest {
+        object,
+        public_name,
+        comparison,
+        original_code_segment_name,
+        retain_non_code_segments,
+        target_publics_by_image,
+        public_aliases,
+    } = request;
     let public = object
         .publics
         .iter()

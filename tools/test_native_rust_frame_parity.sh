@@ -3,7 +3,7 @@ set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
 c_game=${QMAJIK_C_GAME:-$repo_root/recomp/build/modern64-game/qmajik-c-modern64}
-rust_game=${QMAJIK_RUST_GAME:-$repo_root/target/release/qmajik-native-app}
+rust_game=${QMAJIK_RUST_GAME:-$repo_root/target/release/qmajik}
 game_root=${QMAJIK_GAME_ROOT:-$repo_root/original/game/qmajik}
 work_dir=$(mktemp -d)
 c_pid=

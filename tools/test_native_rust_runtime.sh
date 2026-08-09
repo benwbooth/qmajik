@@ -26,8 +26,8 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-cargo build --release -p qmajik-native-app
-game="$repo_root/target/release/qmajik-native-app"
+cargo build --release -p qmajik
+game="$repo_root/target/release/qmajik"
 
 # Cross both intro waits, start a new game, generate the dungeon, and spend a
 # deterministic sequence of player turns by moving and resting.  The trace

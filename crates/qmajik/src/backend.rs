@@ -1,0 +1,740 @@
+//! Native SDL implementation of the recovered display/platform boundary.
+
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use host::{Host, HostEvent};
+use qmajik_game::display::{
+    DisplayBackend, GraphicsAdapter, GraphicsMode, PictureBlit, PixelPoint, PixelRect,
+};
+use qmajik_game::platform::{KeyCode, KeyInput, MessageSink};
+
+const DEFAULT_WIDTH: usize = 640;
+const DEFAULT_HEIGHT: usize = 480;
+const WINDOW_WIDTH: u32 = 1_280;
+const WINDOW_HEIGHT: u32 = 960;
+const FONT_WIDTH: usize = 8;
+const FONT_HEIGHT: usize = 8;
+const BGI_ALLOCATION_OVERHEAD_BYTES: usize = 18;
+const BGI_PLANE_COUNT: usize = 4;
+const BGI_PLANE_COLOUR_BITS: [u8; BGI_PLANE_COUNT] = [1, 4, 2, 8];
+const BIOS_ASCII_MASK: u16 = 255;
+const EXTENDED_KEY_BIAS: u16 = 255;
+const INPUT_POLL_INTERVAL: Duration = Duration::from_millis(4);
+const AUDIO_QUEUE_HIGH_WATER: usize = 3_072;
+const AUDIO_QUEUE_LOW_WATER: usize = 2_048;
+const AUDIO_WAIT_TIMEOUT: Duration = Duration::from_secs(5);
+const NOISE_SAMPLE_NUMERATOR: usize = 15;
+const NOISE_SAMPLE_DENOMINATOR: usize = 2;
+
+const EGA_PALETTE: [[u8; 3]; 16] = [
+    [0, 0, 0],
+    [0, 0, 170],
+    [0, 170, 0],
+    [0, 170, 170],
+    [170, 0, 0],
+    [170, 0, 170],
+    [170, 85, 0],
+    [170, 170, 170],
+    [85, 85, 85],
+    [85, 85, 255],
+    [85, 255, 85],
+    [85, 255, 255],
+    [255, 85, 85],
+    [255, 85, 255],
+    [255, 255, 85],
+    [255, 255, 255],
+];
+
+#[derive(Clone, Debug)]
+struct IndexedFrame {
+    width: usize,
+    height: usize,
+    pixels: Vec<u8>,
+}
+
+impl IndexedFrame {
+    fn new(width: usize, height: usize) -> Self {
+        Self {
+            width,
+            height,
+            pixels: vec![0; width * height],
+        }
+    }
+
+    fn resize(&mut self, width: usize, height: usize) {
+        self.width = width;
+        self.height = height;
+        self.pixels.clear();
+        self.pixels.resize(width * height, 0);
+    }
+
+    fn clear(&mut self, colour: u8) {
+        self.pixels.fill(colour & 15);
+    }
+
+    fn put(&mut self, point: PixelPoint, colour: u8) {
+        let Ok(x) = usize::try_from(point.x) else {
+            return;
+        };
+        let Ok(y) = usize::try_from(point.y) else {
+            return;
+        };
+        if x < self.width && y < self.height {
+            self.pixels[y * self.width + x] = colour & 15;
+        }
+    }
+
+    fn colour(&self, x: isize, y: isize) -> u8 {
+        if x < 0 || y < 0 || x as usize >= self.width || y as usize >= self.height {
+            0
+        } else {
+            self.pixels[y as usize * self.width + x as usize]
+        }
+    }
+
+    fn draw_rectangle(&mut self, bounds: PixelRect, colour: u8) {
+        for x in bounds.left..=bounds.right {
+            self.put(PixelPoint::new(x, bounds.top), colour);
+            self.put(PixelPoint::new(x, bounds.bottom), colour);
+        }
+        for y in bounds.top..=bounds.bottom {
+            self.put(PixelPoint::new(bounds.left, y), colour);
+            self.put(PixelPoint::new(bounds.right, y), colour);
+        }
+    }
+
+    fn draw_character(
+        &mut self,
+        position: PixelPoint,
+        character: u8,
+        colour: u8,
+        scale: (usize, usize),
+    ) {
+        let Some(glyph) = crate::rom_font::ROM_FONT_8X8.get(
+            usize::from(character) * FONT_HEIGHT
+                ..usize::from(character) * FONT_HEIGHT + FONT_HEIGHT,
+        ) else {
+            return;
+        };
+        let (scale_x, scale_y) = scale;
+        for output_y in 0..FONT_HEIGHT * scale_y {
+            let source_row = output_y / scale_y;
+            for output_x in 0..FONT_WIDTH * scale_x {
+                let source_column = output_x / scale_x;
+                if glyph[source_row] & (128 >> source_column) != 0 {
+                    self.put(
+                        PixelPoint::new(position.x + output_x as i16, position.y + output_y as i16),
+                        colour,
+                    );
+                }
+            }
+        }
+    }
+
+    fn capture_bgi(&self, bounds: PixelRect, allocation_size: usize) -> Vec<u8> {
+        let left = bounds.left.min(bounds.right);
+        let right = bounds.left.max(bounds.right);
+        let top = bounds.top.min(bounds.bottom);
+        let bottom = bounds.top.max(bounds.bottom);
+        let width = usize::try_from(right - left + 1).unwrap_or(1);
+        let height = usize::try_from(bottom - top + 1).unwrap_or(1);
+        let plane_bytes = width.div_ceil(8);
+        let required = 4 + height * plane_bytes * BGI_PLANE_COUNT;
+        let mut image = vec![0; allocation_size.max(required)];
+        image[0..2].copy_from_slice(&(width as u16 - 1).to_le_bytes());
+        image[2..4].copy_from_slice(&(height as u16 - 1).to_le_bytes());
+        for y in 0..height {
+            let row_offset = 4 + y * plane_bytes * BGI_PLANE_COUNT;
+            for x in 0..width {
+                let colour = self.colour(
+                    isize::from(left) + x as isize,
+                    isize::from(top) + y as isize,
+                );
+                let bit = 7 - (x & 7);
+                for (plane, colour_bit) in BGI_PLANE_COLOUR_BITS.iter().enumerate() {
+                    if colour & colour_bit != 0 {
+                        image[row_offset + plane * plane_bytes + x / 8] |= 1 << bit;
+                    }
+                }
+            }
+        }
+        image
+    }
+
+    fn blit_bgi(&mut self, position: PixelPoint, image: &[u8]) {
+        let Some(header) = image.get(..4) else {
+            return;
+        };
+        let width = usize::from(u16::from_le_bytes([header[0], header[1]])) + 1;
+        let height = usize::from(u16::from_le_bytes([header[2], header[3]])) + 1;
+        let plane_bytes = width.div_ceil(8);
+        let required = 4 + height * plane_bytes * BGI_PLANE_COUNT;
+        if image.len() < required {
+            return;
+        }
+        for y in 0..height {
+            let row_offset = 4 + y * plane_bytes * BGI_PLANE_COUNT;
+            for x in 0..width {
+                let bit = 7 - (x & 7);
+                let mut colour = 0;
+                for (plane, colour_bit) in BGI_PLANE_COLOUR_BITS.iter().enumerate() {
+                    if image[row_offset + plane * plane_bytes + x / 8] & (1 << bit) != 0 {
+                        colour |= colour_bit;
+                    }
+                }
+                self.put(
+                    PixelPoint::new(position.x + x as i16, position.y + y as i16),
+                    colour,
+                );
+            }
+        }
+    }
+
+    fn rgb(&self) -> Vec<u8> {
+        let mut rgb = Vec::with_capacity(self.pixels.len() * 3);
+        for colour in &self.pixels {
+            rgb.extend_from_slice(&EGA_PALETTE[usize::from(*colour & 15)]);
+        }
+        rgb
+    }
+
+    fn scroll_rows(&mut self, top: usize, line_height: usize, lines: usize, width: usize) {
+        let bottom = (top + line_height * lines).min(self.height);
+        let right = width.min(self.width);
+        if top + line_height >= bottom || right == 0 {
+            return;
+        }
+        for y in top..bottom - line_height {
+            let source = (y + line_height) * self.width;
+            let destination = y * self.width;
+            self.pixels.copy_within(source..source + right, destination);
+        }
+    }
+}
+
+pub struct NativeBackend {
+    host: Host,
+    frame: IndexedFrame,
+    game_root: PathBuf,
+    keys: VecDeque<KeyCode>,
+    quit_requested: bool,
+    dirty: bool,
+    pen: PixelPoint,
+    text_scale: (usize, usize),
+    message_origin: PixelPoint,
+    message_line_height: usize,
+    message_cell_width: usize,
+    message_run_limit: usize,
+    random_state: u32,
+    current_tone: u16,
+    sound_sample_remainder: usize,
+    automated_fast: bool,
+    frame_dump_path: Option<PathBuf>,
+    frame_dumped: bool,
+}
+
+impl NativeBackend {
+    pub fn new(game_root: PathBuf) -> Result<Self, String> {
+        let keys = scripted_key_queue()?;
+        let host = Host::new(
+            "Quik Majik Adventure - Native Rust",
+            DEFAULT_WIDTH as u32,
+            DEFAULT_HEIGHT as u32,
+            WINDOW_WIDTH,
+            WINDOW_HEIGHT,
+        )?;
+        Ok(Self {
+            host,
+            frame: IndexedFrame::new(DEFAULT_WIDTH, DEFAULT_HEIGHT),
+            game_root,
+            keys,
+            quit_requested: false,
+            dirty: true,
+            pen: PixelPoint::default(),
+            text_scale: (1, 1),
+            message_origin: PixelPoint::default(),
+            message_line_height: FONT_HEIGHT,
+            message_cell_width: FONT_WIDTH,
+            message_run_limit: 60,
+            random_state: 1,
+            current_tone: 0,
+            sound_sample_remainder: 0,
+            automated_fast: std::env::var_os("QMAJIK_AUTOMATED_FAST").is_some(),
+            frame_dump_path: std::env::var_os("QMAJIK_FRAME_DUMP").map(PathBuf::from),
+            frame_dumped: false,
+        })
+    }
+
+    pub fn quit_requested(&mut self) -> bool {
+        self.pump_events();
+        self.quit_requested
+    }
+
+    pub fn present(&mut self) {
+        if self.dirty {
+            self.host
+                .present(&self.frame.rgb())
+                .expect("SDL must present the native game framebuffer");
+            self.dirty = false;
+        }
+    }
+
+    pub fn seed_random(&mut self, seed: u32) {
+        self.random_state = seed;
+    }
+
+    pub fn render_message_line(&mut self, line: usize, text: &str) {
+        if line >= 5 {
+            return;
+        }
+        self.clear_message_cells(0, line, self.message_run_limit);
+        self.draw_text_internal(
+            15,
+            PixelPoint::new(
+                self.message_origin.x,
+                self.message_origin.y + (line * self.message_line_height) as i16,
+            ),
+            text,
+        );
+        self.present();
+    }
+
+    pub fn scroll_message_panel(&mut self, previous_line_width: usize) {
+        self.frame.scroll_rows(
+            usize::try_from(self.message_origin.y).unwrap_or(0),
+            self.message_line_height,
+            5,
+            usize::try_from(self.message_origin.x).unwrap_or(0)
+                + self.message_cell_width * self.message_run_limit,
+        );
+        self.dirty = true;
+        self.clear_message_cells(0, 4, previous_line_width + 3);
+        self.present();
+    }
+
+    pub fn clear_message_cells(&mut self, column: usize, line: usize, count: usize) {
+        if line >= 5 {
+            return;
+        }
+        let left =
+            usize::try_from(self.message_origin.x).unwrap_or(0) + column * self.message_cell_width;
+        let right = (left + count * self.message_cell_width).min(self.frame.width);
+        let top =
+            usize::try_from(self.message_origin.y).unwrap_or(0) + line * self.message_line_height;
+        let bottom = (top + self.message_line_height).min(self.frame.height);
+        for y in top..bottom {
+            self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right].fill(0);
+        }
+        self.dirty = true;
+        self.present();
+    }
+
+    pub fn configure_message_layout(
+        &mut self,
+        origin: PixelPoint,
+        line_height: usize,
+        cell_width: usize,
+        run_limit: usize,
+    ) {
+        self.message_origin = origin;
+        self.message_line_height = line_height;
+        self.message_cell_width = cell_width;
+        self.message_run_limit = run_limit;
+    }
+
+    pub fn clear_pixel_region(&mut self, top: usize, bottom: usize, left: usize, right: usize) {
+        let bottom = bottom.min(self.frame.height);
+        let left = left.min(self.frame.width);
+        let right = right.min(self.frame.width).max(left);
+        for y in top.min(bottom)..bottom {
+            self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right].fill(0);
+        }
+        self.dirty = true;
+    }
+
+    fn pump_events(&mut self) {
+        for event in self.host.poll() {
+            match event {
+                HostEvent::Key(key) => self.keys.push_back(game_key_code(key)),
+                HostEvent::Quit => self.quit_requested = true,
+            }
+        }
+    }
+
+    fn scaled_component(numerator: i16, denominator: i16) -> usize {
+        if numerator <= 0 || denominator <= 0 {
+            1
+        } else {
+            usize::try_from((numerator + denominator - 1) / denominator)
+                .unwrap_or(1)
+                .max(1)
+        }
+    }
+
+    fn text_cell_size(&self) -> (usize, usize) {
+        (
+            FONT_WIDTH * self.text_scale.0,
+            FONT_HEIGHT * self.text_scale.1,
+        )
+    }
+
+    fn draw_text_internal(&mut self, colour: u8, position: PixelPoint, text: &str) {
+        let (cell_width, _) = self.text_cell_size();
+        for (index, character) in text.bytes().enumerate() {
+            self.frame.draw_character(
+                PixelPoint::new(position.x + (index * cell_width) as i16, position.y),
+                character,
+                colour,
+                self.text_scale,
+            );
+        }
+        self.pen = PixelPoint::new(position.x + (text.len() * cell_width) as i16, position.y);
+        self.dirty = true;
+    }
+
+    fn resource_path(&self, name: &str) -> Option<PathBuf> {
+        let normalized = name.replace('\\', "/");
+        let direct = self.game_root.join(&normalized);
+        if direct.is_file() {
+            return Some(direct);
+        }
+        let requested = Path::new(&normalized).file_name()?.to_string_lossy();
+        std::fs::read_dir(&self.game_root)
+            .ok()?
+            .filter_map(Result::ok)
+            .find(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .eq_ignore_ascii_case(&requested)
+            })
+            .map(|entry| entry.path())
+    }
+
+    fn queue_noise_sample_run(&mut self, frequency: u16) {
+        if self.automated_fast {
+            return;
+        }
+        self.sound_sample_remainder += NOISE_SAMPLE_NUMERATOR;
+        let samples = self.sound_sample_remainder / NOISE_SAMPLE_DENOMINATOR;
+        self.sound_sample_remainder %= NOISE_SAMPLE_DENOMINATOR;
+        self.host.queue_tone_samples(f32::from(frequency), samples);
+        if self.host.queued_sample_count() > AUDIO_QUEUE_HIGH_WATER {
+            self.wait_for_audio_below(AUDIO_QUEUE_LOW_WATER);
+        }
+    }
+
+    fn wait_for_audio_below(&mut self, target: usize) {
+        if self.automated_fast {
+            return;
+        }
+        let deadline = Instant::now() + AUDIO_WAIT_TIMEOUT;
+        while self.host.queued_sample_count() > target && Instant::now() < deadline {
+            self.pump_events();
+            self.present();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn dump_frame_once(&mut self) {
+        if self.frame_dumped {
+            return;
+        }
+        let Some(path) = self.frame_dump_path.as_ref() else {
+            return;
+        };
+        let mut bytes =
+            format!("P5\n{} {}\n255\n", self.frame.width, self.frame.height).into_bytes();
+        bytes.extend_from_slice(&self.frame.pixels);
+        std::fs::write(path, bytes)
+            .unwrap_or_else(|error| panic!("cannot write frame dump {}: {error}", path.display()));
+        self.frame_dumped = true;
+    }
+}
+
+fn parse_scripted_key_codes(input: &str) -> Result<VecDeque<KeyCode>, String> {
+    input
+        .split(',')
+        .filter(|field| !field.trim().is_empty())
+        .map(|field| {
+            field.trim().parse::<KeyCode>().map_err(|error| {
+                format!("invalid QMAJIK_AUTOMATED_KEY_CODES value {field:?}: {error}")
+            })
+        })
+        .collect()
+}
+
+fn scripted_key_queue() -> Result<VecDeque<KeyCode>, String> {
+    if let Ok(input) = std::env::var("QMAJIK_AUTOMATED_KEY_CODES") {
+        parse_scripted_key_codes(&input)
+    } else {
+        Ok(std::env::var("QMAJIK_AUTOMATED_INPUT")
+            .map(|input| input.bytes().map(KeyCode::from).collect())
+            .unwrap_or_default())
+    }
+}
+
+fn game_key_code(bios_key: u16) -> KeyCode {
+    let ascii = bios_key & BIOS_ASCII_MASK;
+    if ascii != 0 {
+        ascii
+    } else {
+        (bios_key >> 8).wrapping_add(EXTENDED_KEY_BIAS)
+    }
+}
+
+impl MessageSink for NativeBackend {
+    fn write_message_line(&mut self, text: &str) {
+        self.render_message_line(0, text);
+    }
+}
+
+impl KeyInput for NativeBackend {
+    fn read_key_code(&mut self) -> KeyCode {
+        loop {
+            self.pump_events();
+            if let Some(key) = self.keys.pop_front() {
+                return key;
+            }
+            if self.quit_requested {
+                return 27;
+            }
+            self.present();
+            std::thread::sleep(INPUT_POLL_INTERVAL);
+        }
+    }
+}
+
+impl DisplayBackend for NativeBackend {
+    fn calibration_ticks(&mut self, _spins_per_pass: u32, _passes: u8) -> u16 {
+        20
+    }
+
+    fn audio_available(&self) -> bool {
+        self.host.audio_available()
+    }
+
+    fn graphics_adapter(&self) -> GraphicsAdapter {
+        GraphicsAdapter::VgaStandard
+    }
+
+    fn set_graphics_mode(&mut self, mode: GraphicsMode) {
+        let (width, height) = match mode {
+            GraphicsMode::VgaStandard => (640, 480),
+            GraphicsMode::EgaStandard | GraphicsMode::EgaHighResolution => (640, 350),
+            GraphicsMode::CgaColour
+            | GraphicsMode::CgaMonochrome
+            | GraphicsMode::CgaAlternateText => (640, 200),
+        };
+        self.frame.resize(width, height);
+        self.host
+            .resize(width as u32, height as u32)
+            .expect("SDL must resize the native logical framebuffer");
+        self.pen = PixelPoint::default();
+        self.dirty = true;
+    }
+
+    fn clear_screen(&mut self) {
+        self.frame.clear(0);
+        self.pen = PixelPoint::default();
+        self.dirty = true;
+        self.present();
+    }
+
+    fn clear_message_area(&mut self) {
+        for line in 0..5 {
+            self.clear_message_cells(0, line, self.message_run_limit);
+        }
+        self.dirty = true;
+    }
+
+    fn configure_text(&mut self, horizontal_scale: (i16, i16), vertical_scale: (i16, i16)) {
+        self.text_scale = (
+            Self::scaled_component(horizontal_scale.0, horizontal_scale.1),
+            Self::scaled_component(vertical_scale.0, vertical_scale.1),
+        );
+    }
+
+    fn text_size(&self, text: &str) -> (i16, i16) {
+        let (width, height) = self.text_cell_size();
+        ((text.len() * width) as i16, height as i16)
+    }
+
+    fn image_byte_size(&self, bounds: PixelRect) -> usize {
+        let width = usize::from(bounds.left.abs_diff(bounds.right)).max(1);
+        let height = usize::from(bounds.top.abs_diff(bounds.bottom)).max(1);
+        BGI_ALLOCATION_OVERHEAD_BYTES + height * width.div_ceil(8) * BGI_PLANE_COUNT
+    }
+
+    fn capture_image(&mut self, bounds: PixelRect) -> Vec<u8> {
+        self.frame.capture_bgi(bounds, self.image_byte_size(bounds))
+    }
+
+    fn read_resource(&mut self, name: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.resource_path(name)?).ok()
+    }
+
+    fn blit_bgi_image(&mut self, position: PixelPoint, bytes: &[u8]) {
+        self.frame.blit_bgi(position, bytes);
+        self.dirty = true;
+    }
+
+    fn blit_picture(&mut self, picture: PictureBlit<'_>) {
+        self.frame.blit_bgi(picture.position, picture.bytes);
+        self.dirty = true;
+        self.present();
+    }
+
+    fn draw_text(&mut self, colour: u8, text: &str) {
+        self.draw_text_internal(colour, self.pen, text);
+    }
+
+    fn draw_text_at(&mut self, colour: u8, position: PixelPoint, text: &str) {
+        self.draw_text_internal(colour, position, text);
+    }
+
+    fn pen_position(&self) -> PixelPoint {
+        self.pen
+    }
+
+    fn move_pen(&mut self, position: PixelPoint) {
+        self.pen = position;
+    }
+
+    fn put_pixel(&mut self, position: PixelPoint, colour: u8) {
+        self.frame.put(position, colour);
+        self.dirty = true;
+    }
+
+    fn current_viewport(&self) -> PixelRect {
+        PixelRect::new(
+            0,
+            0,
+            self.frame.width as i16 - 1,
+            self.frame.height as i16 - 1,
+        )
+    }
+
+    fn draw_rectangle(&mut self, bounds: PixelRect, colour: u8) {
+        self.frame.draw_rectangle(bounds, colour);
+        self.dirty = true;
+    }
+
+    fn key_ready(&mut self) -> bool {
+        self.pump_events();
+        if self.keys.is_empty() {
+            self.dump_frame_once();
+        }
+        !self.keys.is_empty() || self.quit_requested
+    }
+
+    fn echo_key(&mut self, key: u8) {
+        self.draw_text_internal(15, self.pen, &char::from(key).to_string());
+    }
+
+    fn random_u16(&mut self) -> u16 {
+        self.random_state = self.random_state.wrapping_mul(22_695_477).wrapping_add(1);
+        ((self.random_state >> 16) & 32_767) as u16
+    }
+
+    fn set_tone(&mut self, frequency_hz: u16) {
+        self.current_tone = frequency_hz;
+        self.queue_noise_sample_run(frequency_hz);
+    }
+
+    fn silence(&mut self) {
+        self.wait_for_audio_below(0);
+        self.current_tone = 0;
+        self.host.set_tone(0.0, false);
+    }
+
+    fn delay_ms(&mut self, duration_ms: u16) {
+        if self.automated_fast {
+            self.pump_events();
+            self.present();
+            return;
+        }
+        if self.current_tone != 0 && self.host.audio_available() {
+            self.host
+                .queue_tone_milliseconds(f32::from(self.current_tone), duration_ms);
+            self.wait_for_audio_below(0);
+        } else {
+            let deadline = Instant::now() + Duration::from_millis(u64::from(duration_ms));
+            while Instant::now() < deadline {
+                self.pump_events();
+                self.present();
+                std::thread::sleep(
+                    INPUT_POLL_INTERVAL.min(deadline.saturating_duration_since(Instant::now())),
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bios_extended_keys_become_the_recovered_game_key_codes() {
+        assert_eq!(game_key_code(0x4800), 327);
+        assert_eq!(game_key_code(0x5000), 335);
+        assert_eq!(game_key_code(0x1474), u16::from(b't'));
+    }
+
+    #[test]
+    fn scripted_key_codes_accept_bios_style_extended_game_keys() {
+        assert_eq!(
+            parse_scripted_key_codes("120, 328,333").unwrap(),
+            VecDeque::from([120, 328, 333])
+        );
+        assert!(parse_scripted_key_codes("120,north").is_err());
+    }
+
+    #[test]
+    fn bgi_capture_and_blit_preserve_all_four_colour_bits() {
+        let mut source = IndexedFrame::new(16, 2);
+        for colour in 0..16 {
+            source.put(PixelPoint::new(colour, 0), colour as u8);
+        }
+        let image = source.capture_bgi(PixelRect::new(0, 0, 15, 1), 0);
+        let mut destination = IndexedFrame::new(20, 4);
+        destination.blit_bgi(PixelPoint::new(2, 1), &image);
+        for colour in 0..16 {
+            assert_eq!(destination.colour(colour + 2, 1), colour as u8);
+        }
+    }
+
+    #[test]
+    fn dos_font_renderer_draws_crisp_unfiltered_pixels() {
+        let mut frame = IndexedFrame::new(8, 8);
+        frame.draw_character(PixelPoint::default(), b'A', 15, (1, 1));
+        assert!(frame.pixels.contains(&15));
+        assert!(frame.pixels.contains(&0));
+        assert!(frame.pixels.iter().all(|pixel| *pixel == 0 || *pixel == 15));
+    }
+
+    #[test]
+    fn message_scroll_moves_complete_pixel_rows_and_preserves_the_last_line() {
+        let mut frame = IndexedFrame::new(4, 14);
+        for row in 0..frame.height {
+            frame.pixels[row * frame.width..(row + 1) * frame.width].fill(row as u8);
+        }
+
+        frame.scroll_rows(4, 2, 5, 4);
+
+        for row in 0..12 {
+            let expected = if row < 4 { row as u8 } else { (row + 2) as u8 };
+            assert!(frame.pixels[row * frame.width..(row + 1) * frame.width]
+                .iter()
+                .all(|pixel| *pixel == expected));
+        }
+        for row in 12..14 {
+            assert!(frame.pixels[row * frame.width..(row + 1) * frame.width]
+                .iter()
+                .all(|pixel| *pixel == row as u8));
+        }
+    }
+}

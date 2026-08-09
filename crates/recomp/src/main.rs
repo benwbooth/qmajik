@@ -1,6 +1,6 @@
 use qmajik_recomp::bgiovr::analyze_bgi_overlay;
 use qmajik_recomp::bootstrap::bootstrap;
-use qmajik_recomp::census::{census_manifest, census_program};
+use qmajik_recomp::census::{census_manifest, census_program, ProgramCensusInput};
 use qmajik_recomp::compiler::compile_turbo_c;
 use qmajik_recomp::decompile::decompile_drafts;
 use qmajik_recomp::executable::compare_executables;
@@ -396,16 +396,16 @@ fn census_command(mut args: impl Iterator<Item = String>) -> Result<(), String> 
     if libraries.is_empty() && objects.is_empty() {
         return Err("census requires at least one --library or --object".into());
     }
-    let report = census_program(
-        &executable,
-        &callgraph,
-        &libraries,
-        &objects,
-        None,
-        &[],
-        &[],
-        &[],
-    )?;
+    let report = census_program(ProgramCensusInput {
+        executable_path: &executable,
+        callgraph_path: &callgraph,
+        libraries: &libraries,
+        objects: &objects,
+        code_image_end: None,
+        module_base_overrides: &[],
+        source_units: &[],
+        required_entrypoints: &[],
+    })?;
     println!(
         "{}",
         serde_json::to_string_pretty(&report)

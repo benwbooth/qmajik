@@ -1,7 +1,4 @@
 /target/
-# 792 MB of hardware-derived CPU test vectors, fetched on demand by
-# ./tools/fetch-cpu-tests.sh. Never checked in.
-/testdata/
 __pycache__/
 .claude/
 

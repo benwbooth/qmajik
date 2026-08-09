@@ -245,7 +245,14 @@ fn decode_hex(value: &str) -> Result<Vec<u8>, String> {
         .collect()
 }
 
-fn code_pattern(object: &OmfObject) -> Result<(String, Vec<Option<u8>>, usize, usize), String> {
+struct CodePattern {
+    segment_name: String,
+    bytes: Vec<Option<u8>>,
+    initialized_bytes: usize,
+    linker_selected_bytes: usize,
+}
+
+fn code_pattern(object: &OmfObject) -> Result<CodePattern, String> {
     let code = object
         .segments
         .iter()
@@ -307,12 +314,12 @@ fn code_pattern(object: &OmfObject) -> Result<(String, Vec<Option<u8>>, usize, u
     for offset in &linker_selected {
         pattern[*offset] = None;
     }
-    Ok((
-        code.name.clone(),
-        pattern,
+    Ok(CodePattern {
+        segment_name: code.name.clone(),
+        bytes: pattern,
         initialized_bytes,
-        linker_selected.len(),
-    ))
+        linker_selected_bytes: linker_selected.len(),
+    })
 }
 
 fn fixed_runs(pattern: &[Option<u8>]) -> Vec<(usize, Vec<u8>)> {
@@ -413,7 +420,12 @@ fn scan_object(
         }
     };
     let module = object.module_name.clone();
-    let (segment, pattern, initialized_bytes, linker_selected_bytes) = match code_pattern(&object) {
+    let CodePattern {
+        segment_name,
+        bytes: pattern,
+        initialized_bytes,
+        linker_selected_bytes,
+    } = match code_pattern(&object) {
         Ok(pattern) => pattern,
         Err(error) => {
             return ModuleScan {
@@ -460,7 +472,7 @@ fn scan_object(
     ModuleScan {
         input: input_name,
         module,
-        code_segment: Some(segment),
+        code_segment: Some(segment_name),
         code_segment_bytes: pattern.len(),
         initialized_bytes,
         compiler_selected_bytes,
@@ -524,16 +536,28 @@ fn covered_bytes(ranges: &[ExactModuleRange]) -> usize {
     total
 }
 
-pub fn census_program(
-    executable_path: &Path,
-    callgraph_path: &Path,
-    libraries: &[PathBuf],
-    objects: &[PathBuf],
-    code_image_end: Option<usize>,
-    module_base_overrides: &[ModuleBaseOverride],
-    source_units: &[SourceUnitDeclaration],
-    required_entrypoints: &[RequiredEntrypoint],
-) -> Result<ProgramCensusReport, String> {
+pub struct ProgramCensusInput<'a> {
+    pub executable_path: &'a Path,
+    pub callgraph_path: &'a Path,
+    pub libraries: &'a [PathBuf],
+    pub objects: &'a [PathBuf],
+    pub code_image_end: Option<usize>,
+    pub module_base_overrides: &'a [ModuleBaseOverride],
+    pub source_units: &'a [SourceUnitDeclaration],
+    pub required_entrypoints: &'a [RequiredEntrypoint],
+}
+
+pub fn census_program(input: ProgramCensusInput<'_>) -> Result<ProgramCensusReport, String> {
+    let ProgramCensusInput {
+        executable_path,
+        callgraph_path,
+        libraries,
+        objects,
+        code_image_end,
+        module_base_overrides,
+        source_units,
+        required_entrypoints,
+    } = input;
     let executable = fs::read(executable_path)
         .map_err(|error| format!("cannot read {}: {error}", executable_path.display()))?;
     let image = mz_load_image(&executable)?;
@@ -739,16 +763,16 @@ pub fn census_manifest(path: &Path) -> Result<ProgramCensusReport, String> {
             manifest.schema
         ));
     }
-    census_program(
-        &manifest.executable,
-        &manifest.callgraph,
-        &manifest.libraries,
-        &manifest.objects,
-        Some(manifest.code_image_end),
-        &manifest.module_base_overrides,
-        &manifest.source_units,
-        &manifest.required_entrypoints,
-    )
+    census_program(ProgramCensusInput {
+        executable_path: &manifest.executable,
+        callgraph_path: &manifest.callgraph,
+        libraries: &manifest.libraries,
+        objects: &manifest.objects,
+        code_image_end: Some(manifest.code_image_end),
+        module_base_overrides: &manifest.module_base_overrides,
+        source_units: &manifest.source_units,
+        required_entrypoints: &manifest.required_entrypoints,
+    })
 }
 
 #[cfg(test)]
