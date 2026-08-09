@@ -1982,6 +1982,10 @@ impl GameInitServices for NativeRuntime {
         display::show_title_information(&self.display, &GameState::default(), &mut self.backend);
     }
 
+    fn set_background_colour(&mut self, colour: u8) {
+        self.backend.set_background_colour(colour);
+    }
+
     fn setup_new_game(&mut self, state: &mut GameInitState, game: &mut GameState) {
         self.link_allocator(state);
         let pool = &mut state.map.stat.fight.item.command.pool;

@@ -185,6 +185,7 @@ const HERCULES_LOGO: PixelPoint = PixelPoint::new(140, 242);
 const PLANAR_DRAGON_LEFT: PixelPoint = PixelPoint::new(130, 30);
 const PLANAR_DRAGON_RIGHT: PixelPoint = PixelPoint::new(369, 20);
 const PLANAR_CGA_LOGO: PixelPoint = PixelPoint::new(170, 270);
+const PLANAR_VGA_LOGO: PixelPoint = PixelPoint::new(120, 300);
 const CGA_DRAGON: PixelPoint = PixelPoint::new(35, 0);
 const CGA_LOGO: PixelPoint = PixelPoint::new(30, 134);
 const BORDERED_CGA_DRAGON: PixelPoint = PixelPoint::new(50, 25);
@@ -1004,6 +1005,10 @@ pub fn show_splash_art(
                 );
             }
             VideoClass::Planar => {
+                let vga_title = backend.graphics_adapter() == GraphicsAdapter::VgaStandard;
+                if vga_title {
+                    draw_layered_viewport_border(state, backend);
+                }
                 draw_splash_resource(
                     state,
                     backend,
@@ -1019,13 +1024,23 @@ pub fn show_splash_art(
                     PictureStyle::PlanarDragon,
                 );
                 play_sound_effect(state, backend, SoundEffect::RisingComplex);
-                draw_splash_resource(
-                    state,
-                    backend,
-                    "mlogocga",
-                    PLANAR_CGA_LOGO,
-                    PictureStyle::FullPalette,
-                );
+                if vga_title {
+                    draw_splash_resource(
+                        state,
+                        backend,
+                        "majlogo",
+                        PLANAR_VGA_LOGO,
+                        PictureStyle::FullPalette,
+                    );
+                } else {
+                    draw_splash_resource(
+                        state,
+                        backend,
+                        "mlogocga",
+                        PLANAR_CGA_LOGO,
+                        PictureStyle::FullPalette,
+                    );
+                }
             }
             VideoClass::CgaColour => {
                 draw_splash_resource(
@@ -1975,6 +1990,34 @@ mod tests {
                 PictureStyle::FullPalette
             )]
         );
+    }
+
+    #[test]
+    fn vga_title_uses_the_full_majik_logo_resource() {
+        let state = DisplayState::default();
+        let mut backend = TestBackend {
+            adapter: GraphicsAdapter::VgaStandard,
+            viewport: PixelRect::new(0, 0, 639, 479),
+            resources: HashMap::from([
+                ("drag1.ega".to_owned(), vec![1]),
+                ("drag2.ega".to_owned(), vec![2]),
+                ("majlogo.ega".to_owned(), vec![3]),
+                ("mlogocga.ega".to_owned(), vec![4]),
+            ]),
+            ..TestBackend::default()
+        };
+
+        show_splash_art(&state, &mut backend, SplashPicture::Title);
+
+        assert_eq!(
+            backend.pictures,
+            [
+                (vec![1], PLANAR_DRAGON_LEFT, PictureStyle::PlanarDragon),
+                (vec![2], PLANAR_DRAGON_RIGHT, PictureStyle::PlanarDragon),
+                (vec![3], PLANAR_VGA_LOGO, PictureStyle::FullPalette),
+            ]
+        );
+        assert!(!backend.rectangles.is_empty());
     }
 
     #[test]

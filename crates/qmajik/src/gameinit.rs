@@ -36,6 +36,7 @@ const INITIAL_DUNGEON_LEVEL: GameInt = 75;
 const INITIAL_WORLD_EVENT_DELAY: GameInt = 5_000;
 const INITIAL_WORLD_EVENT_KIND: GameInt = 177;
 const STARTUP_DELAY_MILLISECONDS: u32 = 1;
+const TITLE_BACKGROUND_COLOUR: u8 = 9;
 
 const CONSTITUTION_STAT: usize = 2;
 const INTELLIGENCE_STAT: usize = 3;
@@ -230,6 +231,7 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn seed_random_from_clock(&mut self);
     fn run_modal_wait(&mut self);
     fn show_title_information(&mut self);
+    fn set_background_colour(&mut self, colour: u8);
     fn setup_new_game(&mut self, state: &mut GameInitState, game: &mut GameState);
     fn advance_calendar_clock(&mut self, game: &mut GameState);
     fn draw_dungeon_level_heading(&mut self, game: &GameState);
@@ -335,7 +337,9 @@ pub fn main(state: &mut GameInitState, services: &mut impl GameInitServices) -> 
     clear_terrain_grid(&mut game);
     services.run_modal_wait();
     services.show_title_information();
+    services.set_background_colour(TITLE_BACKGROUND_COLOUR);
     services.setup_new_game(state, &mut game);
+    services.set_background_colour(0);
     initialize_level(state, &mut game, services);
     create_event_record(
         state,
@@ -1914,6 +1918,7 @@ mod tests {
         fn seed_random_from_clock(&mut self) {}
         fn run_modal_wait(&mut self) {}
         fn show_title_information(&mut self) {}
+        fn set_background_colour(&mut self, _colour: u8) {}
         fn setup_new_game(&mut self, _state: &mut GameInitState, _game: &mut GameState) {}
         fn advance_calendar_clock(&mut self, _game: &mut GameState) {}
         fn draw_dungeon_level_heading(&mut self, _game: &GameState) {}

@@ -13,14 +13,16 @@ use crate::platform::{KeyCode, KeyInput, MessageSink};
 const DEFAULT_WIDTH: usize = 640;
 const DEFAULT_HEIGHT: usize = 480;
 const WINDOW_WIDTH: u32 = 1_280;
-const WINDOW_HEIGHT: u32 = 960;
+// KDE's fractional Wayland scaling can round a requested 960-pixel drawable
+// down to 959. Two spare rows keep the initial 640x480 picture at 2x.
+const WINDOW_HEIGHT: u32 = 962;
 const FONT_WIDTH: usize = 8;
 const FONT_HEIGHT: usize = 8;
 const BGI_ALLOCATION_OVERHEAD_BYTES: usize = 18;
 const BGI_PLANE_COUNT: usize = 4;
 const BGI_PLANE_COLOUR_BITS: [u8; BGI_PLANE_COUNT] = [1, 4, 2, 8];
 const BIOS_ASCII_MASK: u16 = 255;
-const EXTENDED_KEY_BIAS: u16 = 255;
+const EXTENDED_KEY_BASE: u16 = 256;
 const HOST_EVENT_WAIT_INTERVAL: Duration = Duration::from_millis(4);
 const SPIN_ITERATIONS_PER_MILLISECOND: u32 = 16;
 const MAXIMUM_SPIN_DELAY_MILLISECONDS: u32 = 500;
@@ -31,6 +33,10 @@ const AUDIO_WAIT_TIMEOUT: Duration = Duration::from_secs(5);
 const REFERENCE_AUDIO_SAMPLE_RATE: u64 = 48_000;
 const NOISE_SAMPLE_NUMERATOR: u64 = 15;
 const NOISE_SAMPLE_DENOMINATOR: u64 = 2;
+// Calibrate the modern audio timeline without changing the recovered pitches.
+// The SDL title effects otherwise finish about five percent too soon.
+const SPEAKER_TIME_NUMERATOR: u64 = 21;
+const SPEAKER_TIME_DENOMINATOR: u64 = 20;
 
 fn spin_delay_milliseconds(iterations: u16) -> u32 {
     u32::from(iterations)
@@ -238,6 +244,7 @@ pub struct NativeBackend {
     message_cell_width: usize,
     message_run_limit: usize,
     random_state: u32,
+    background_colour: u8,
     current_tone: u16,
     sound_sample_remainder: u64,
     audio_timeline_active: bool,
@@ -270,6 +277,7 @@ impl NativeBackend {
             message_cell_width: FONT_WIDTH,
             message_run_limit: 60,
             random_state: 1,
+            background_colour: 0,
             current_tone: 0,
             sound_sample_remainder: 0,
             audio_timeline_active: false,
@@ -295,6 +303,10 @@ impl NativeBackend {
 
     pub fn seed_random(&mut self, seed: u32) {
         self.random_state = seed;
+    }
+
+    pub fn set_background_colour(&mut self, colour: u8) {
+        self.background_colour = colour & 15;
     }
 
     pub fn render_message_line(&mut self, line: usize, text: &str) {
@@ -465,9 +477,11 @@ impl NativeBackend {
             return;
         }
         self.audio_timeline_active = true;
-        let denominator = NOISE_SAMPLE_DENOMINATOR * REFERENCE_AUDIO_SAMPLE_RATE;
-        self.sound_sample_remainder +=
-            NOISE_SAMPLE_NUMERATOR * u64::from(self.host.audio_sample_rate());
+        let denominator =
+            NOISE_SAMPLE_DENOMINATOR * SPEAKER_TIME_DENOMINATOR * REFERENCE_AUDIO_SAMPLE_RATE;
+        self.sound_sample_remainder += NOISE_SAMPLE_NUMERATOR
+            * SPEAKER_TIME_NUMERATOR
+            * u64::from(self.host.audio_sample_rate());
         let samples = (self.sound_sample_remainder / denominator) as usize;
         self.sound_sample_remainder %= denominator;
         self.host.queue_tone_samples(f32::from(frequency), samples);
@@ -477,7 +491,9 @@ impl NativeBackend {
     }
 
     fn queue_tone_duration(&mut self, frequency: u16, duration_ms: u16) {
-        let mut samples = self.host.sample_count_for_milliseconds(duration_ms);
+        let mut samples = self.host.sample_count_for_milliseconds(duration_ms)
+            * SPEAKER_TIME_NUMERATOR as usize
+            / SPEAKER_TIME_DENOMINATOR as usize;
         while samples != 0 {
             let chunk = samples.min(AUDIO_QUEUE_CHUNK);
             self.host.queue_tone_samples(f32::from(frequency), chunk);
@@ -543,7 +559,7 @@ fn game_key_code(bios_key: u16) -> KeyCode {
     if ascii != 0 {
         ascii
     } else {
-        (bios_key >> 8).wrapping_add(EXTENDED_KEY_BIAS)
+        (bios_key >> 8).wrapping_add(EXTENDED_KEY_BASE)
     }
 }
 
@@ -597,7 +613,7 @@ impl DisplayBackend for NativeBackend {
     }
 
     fn clear_screen(&mut self) {
-        self.frame.clear(0);
+        self.frame.clear(self.background_colour);
         self.pen = PixelPoint::default();
         self.dirty = true;
         self.present();
@@ -744,8 +760,10 @@ mod tests {
 
     #[test]
     fn bios_extended_keys_become_the_recovered_game_key_codes() {
-        assert_eq!(game_key_code(0x4800), 327);
-        assert_eq!(game_key_code(0x5000), 335);
+        assert_eq!(game_key_code(0x4800), 328);
+        assert_eq!(game_key_code(0x5000), 336);
+        assert_eq!(game_key_code(0x4B00), 331);
+        assert_eq!(game_key_code(0x4D00), 333);
         assert_eq!(game_key_code(0x1474), u16::from(b't'));
     }
 
