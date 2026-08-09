@@ -34,9 +34,9 @@ const REFERENCE_AUDIO_SAMPLE_RATE: u64 = 48_000;
 const NOISE_SAMPLE_NUMERATOR: u64 = 15;
 const NOISE_SAMPLE_DENOMINATOR: u64 = 2;
 // Calibrate the modern audio timeline without changing the recovered pitches.
-// The SDL title effects otherwise finish about five percent too soon.
-const SPEAKER_TIME_NUMERATOR: u64 = 21;
-const SPEAKER_TIME_DENOMINATOR: u64 = 20;
+// The SDL title effects otherwise finish about ten percent too soon.
+const SPEAKER_TIME_NUMERATOR: u64 = 11;
+const SPEAKER_TIME_DENOMINATOR: u64 = 10;
 
 fn spin_delay_milliseconds(iterations: u16) -> u32 {
     u32::from(iterations)
