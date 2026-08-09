@@ -1,0 +1,36 @@
+# Native Rust port
+
+This crate is the direct native Rust translation of the checksum-exact C
+reconstruction in `recomp/source`. It is separate from the emulator-backed
+`qmajik` binary and the older partial `port` crate so those remain usable as
+oracles during the migration.
+
+The final module boundary is deliberately mechanical: each of the nineteen C
+translation units maps to one same-named Rust module. Shared C headers map to
+`model`, while DOS, SDL, file, input, timing, graphics, and audio operations map
+to explicit traits in `platform`.
+
+A C function counts as translated only when its Rust implementation carries an
+`@c-function` annotation. The audit denominator comes from symbols actually
+compiled into the 64-bit C objects, not from inactive preprocessor branches:
+
+```sh
+tools/check_native_rust_port.py
+tools/check_native_rust_port.py --require-complete
+```
+
+The second command is the totality gate and intentionally fails until all C
+functions have real implementations. It must be green before the Rust game is
+described as feature-complete.
+
+Routine checks for the current translated slice are:
+
+```sh
+cargo test -p qmajik-native
+cargo clippy -p qmajik-native --all-targets -- -D warnings
+nix develop path:.#modern64-c -c tools/test_native_worldsys_oracle.sh
+```
+
+Completion additionally requires the existing full modern-C gameplay/quit
+smokes, the exact DOS checksum gate, and replay comparisons between the native
+Rust binary and the modern C oracle.
