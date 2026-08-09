@@ -17,7 +17,7 @@ use crate::itemcmd::{text_different, ItemCommandGameServices};
 use crate::menuall::{unlink_actor_node, MenuGameServices};
 use crate::model::{
     ActionApplicability, ActionExpiry, Actor, ActorModes, ActorStateFlags, Direction, EffectFlags,
-    EffectRecord, GameInt, GameState, GameWord, Id, Item, ItemKindRole, Position,
+    EffectRecord, GameInt, GameState, GameWord, Id, Item, ItemKindCapabilities, Position,
 };
 use crate::navall::direction_from_delta;
 use crate::parley::{
@@ -1403,8 +1403,11 @@ pub fn activate_special_object(
     let mut special = None;
     while let Some(item) = cursor {
         let record = game.items.get(item);
-        if game.item_catalog.kind(record.item_class, record.kind).role
-            == ItemKindRole::SpecialActivator
+        if game
+            .item_catalog
+            .kind(record.item_class, record.kind)
+            .capabilities
+            .contains(ItemKindCapabilities::SPECIAL_ACTIVATOR)
         {
             special = Some(item);
             break;

@@ -3,7 +3,7 @@
 //! This unit owns the player-facing verbs that combine menu selection with
 //! actors, items, effects, and map cells.  The native representation keeps
 //! those relationships as typed arena identifiers; table-address tests from
-//! the recovered C are expressed as [`ItemKindRole`] values.
+//! the recovered C are expressed as [`ItemKindCapabilities`] values.
 
 use crate::actorsys::destroy_actor;
 use crate::cellrm::{detach_object_chain, place_on_map, CellGameServices};
@@ -14,7 +14,7 @@ use crate::menuall::{
 };
 use crate::model::{
     Actor, ActorModes, ActorStateFlags, Direction, EffectFlags, EffectRecord, EventCallback,
-    EventRecord, GameInt, GameState, GameWord, Id, Item, ItemFlags, ItemKindRole, Position,
+    EventRecord, GameInt, GameState, GameWord, Id, Item, ItemFlags, ItemKindCapabilities, Position,
 };
 use crate::navall::{direction_from_delta, direction_from_roll};
 use crate::platform::{KeyCode, SoundEffect};
@@ -169,9 +169,12 @@ pub trait CommandGameServices: MenuGameServices {
     fn echo_command_key(&mut self, key: u8);
 }
 
-fn item_role(game: &GameState, item: Id<Item>) -> ItemKindRole {
+fn item_has_capability(game: &GameState, item: Id<Item>, capability: ItemKindCapabilities) -> bool {
     let item = game.items.get(item);
-    game.item_catalog.kind(item.item_class, item.kind).role
+    game.item_catalog
+        .kind(item.item_class, item.kind)
+        .capabilities
+        .contains(capability)
 }
 
 fn action_index(effect: &EffectRecord) -> Option<usize> {
@@ -312,7 +315,7 @@ pub fn list_pack_spellbooks(
     let mut cursor = game.actors.get(holder).inventory;
     let mut last = None;
     while let Some(item) = cursor {
-        if item_role(game, item) == ItemKindRole::SpellbookAnchor
+        if item_has_capability(game, item, ItemKindCapabilities::SPELLBOOK)
             && game.items.get(item).variant == 0
         {
             add_text_list_entry(&mut state.menu, game, MenuTarget::Item(item), None);
@@ -829,7 +832,7 @@ fn held_tool(game: &GameState, actor: Id<Actor>, variant: u8) -> Option<Id<Item>
         .into_iter()
         .flatten()
         .find(|tool| {
-            item_role(game, *tool) == ItemKindRole::LockTool
+            item_has_capability(game, *tool, ItemKindCapabilities::LOCK_TOOL)
                 && game.items.get(*tool).variant == variant
         })
 }
@@ -990,7 +993,7 @@ pub fn close_special_object(
             ..EffectRecord::default()
         },
     );
-    if item_role(game, object) == ItemKindRole::Door {
+    if item_has_capability(game, object, ItemKindCapabilities::DOOR) {
         game.effects
             .get_mut(closed)
             .flags
@@ -2087,17 +2090,18 @@ pub fn throw_actor_item(
     let Some(right_hand) = equipment.right_hand() else {
         return false;
     };
-    let mut item = (item_role(game, right_hand) == ItemKindRole::Throwable).then_some(right_hand);
+    let mut item = item_has_capability(game, right_hand, ItemKindCapabilities::THROWABLE)
+        .then_some(right_hand);
     if item.is_none() {
         let Some(left_hand) = equipment.left_hand() else {
             return false;
         };
-        if item_role(game, left_hand) == ItemKindRole::Throwable {
+        if item_has_capability(game, left_hand, ItemKindCapabilities::THROWABLE) {
             item = Some(left_hand);
         } else {
             let mut cursor = game.actors.get(actor).inventory;
             while let Some(candidate) = cursor {
-                if item_role(game, candidate) == ItemKindRole::Throwable {
+                if item_has_capability(game, candidate, ItemKindCapabilities::THROWABLE) {
                     item = Some(candidate);
                     break;
                 }
@@ -2667,12 +2671,12 @@ mod tests {
             class_tables: vec![vec![
                 ItemKind {
                     variants: vec![ItemVariant::default()],
-                    role: ItemKindRole::SpellbookAnchor,
+                    capabilities: ItemKindCapabilities::SPELLBOOK,
                     ..ItemKind::default()
                 },
                 ItemKind {
                     variants: vec![ItemVariant::default()],
-                    role: ItemKindRole::Ordinary,
+                    capabilities: ItemKindCapabilities::NONE,
                     ..ItemKind::default()
                 },
             ]],

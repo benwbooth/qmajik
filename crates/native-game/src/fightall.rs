@@ -19,7 +19,7 @@ use crate::itemall::{
 use crate::menuall::{resolve_record_position, MenuGameServices};
 use crate::model::{
     Actor, ActorStateFlags, Direction, EffectFlags, EffectRecord, EventCallback, EventRecord,
-    GameInt, GameState, GameWord, Id, Item, ItemFlags, ItemKindRole, Position, TerrainKind,
+    GameInt, GameState, GameWord, Id, Item, ItemFlags, ItemKindCapabilities, Position, TerrainKind,
 };
 use crate::navall::{direction_from_delta, direction_from_roll};
 use crate::platform::SoundEffect;
@@ -1869,7 +1869,11 @@ pub fn update_map_display_cell(
 
 fn item_is_drawable_on_map(game: &GameState, item: Id<Item>) -> bool {
     let record = game.items.get(item);
-    game.item_catalog.kind(record.item_class, record.kind).role != ItemKindRole::UndrawnMapFeature
+    !game
+        .item_catalog
+        .kind(record.item_class, record.kind)
+        .capabilities
+        .contains(ItemKindCapabilities::UNDRAWN_MAP_FEATURE)
 }
 
 /// C: `fightall.c::refresh_object_cell`.

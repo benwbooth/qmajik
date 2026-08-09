@@ -12,7 +12,7 @@ use crate::cellrm::{
 use crate::itemcmd::{pick_map_target, place_current_linked_target, ItemCommandGameServices};
 use crate::model::{
     Actor, ActorModes, ActorStateFlags, Direction, EffectRecord, GameInt, GameState, GameWord, Id,
-    Item, ItemFlags, ItemKindRole, Position, TerrainKind,
+    Item, ItemFlags, ItemKindCapabilities, Position, TerrainKind,
 };
 use crate::navall::direction_from_roll;
 use crate::platform::SoundEffect;
@@ -299,7 +299,7 @@ pub fn select_menu_list_record(
             break;
         }
         if key == KEY_NEXT_PAGE && state.entries.len() > MENU_PAGING_THRESHOLD {
-            if last + MENU_PAGE_ENTRIES <= state.entries.len() - 1 {
+            if last + MENU_PAGE_ENTRIES < state.entries.len() {
                 last += MENU_PAGE_ENTRIES;
                 first += MENU_PAGE_ENTRIES;
             } else {
@@ -1567,8 +1567,8 @@ pub fn object_attempt_step(
             .find(|item| {
                 game.item_catalog
                     .kind(game.items.get(*item).item_class, game.items.get(*item).kind)
-                    .role
-                    == ItemKindRole::DiggingTool
+                    .capabilities
+                    .contains(ItemKindCapabilities::DIGGING_TOOL)
                     && game.items.get(*item).variant == 3
             });
         if tool.is_some() {

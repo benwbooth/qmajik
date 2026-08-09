@@ -8,6 +8,7 @@
 //! translation unit has been implemented.
 
 pub mod actorsys;
+pub mod catalogs;
 pub mod cellrm;
 pub mod commands;
 pub mod deitysys;

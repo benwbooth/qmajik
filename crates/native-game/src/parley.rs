@@ -11,7 +11,7 @@ use crate::cellrm::{
 };
 use crate::model::{
     Actor, ActorStateFlags, Arena, EffectRecord, EventRecord, GameInt, GameState, GameWord, Id,
-    Item, ItemKindRole, Position,
+    Item, ItemKindCapabilities, Position,
 };
 use crate::platform::{SoundEffect, SoundSink};
 use crate::poolmem::{
@@ -214,10 +214,7 @@ pub fn run_to_hit_handlers(
     let mut adjusted_to_hit = base_to_hit;
     services.play_sound_effect(SoundEffect::HissHighRandom);
     let mut cursor = game.items.get(owner).effects;
-    loop {
-        let Some(effect) = game.effects.find_by_kind(cursor, TAG_TO_HIT_BONUS) else {
-            break;
-        };
+    while let Some(effect) = game.effects.find_by_kind(cursor, TAG_TO_HIT_BONUS) {
         if game.effects.get(effect).handler != 0 {
             adjusted_to_hit =
                 services.dispatch_to_hit_handler(game, target, effect, adjusted_to_hit);
@@ -531,7 +528,7 @@ pub fn appraise_item(
     let descriptor = &kind.variants[usize::from(item.variant)];
     let mut appraised_value = (i32::from(descriptor.base_value)) as u32;
 
-    if kind.role == ItemKindRole::Coin {
+    if kind.capabilities.contains(ItemKindCapabilities::COIN) {
         if let Some(quantity) = game.effects.find_by_kind(item.effects, EFFECT_QUANTITY) {
             appraised_value = appraised_value
                 .wrapping_mul(i32::from(game.effects.get(quantity).magnitude) as u32);
@@ -1134,13 +1131,13 @@ mod tests {
         }
     }
 
-    fn game_with_item_kind(role: ItemKindRole, base_value: GameInt) -> GameState {
+    fn game_with_item_kind(capabilities: ItemKindCapabilities, base_value: GameInt) -> GameState {
         GameState {
             map: MapGrid::new(66, 66),
             item_catalog: ItemCatalog {
                 class_tables: vec![vec![ItemKind {
                     name: "test item".to_owned(),
-                    role,
+                    capabilities,
                     variants: vec![ItemVariant {
                         name: "test item".to_owned(),
                         base_value,
@@ -1161,7 +1158,7 @@ mod tests {
 
     #[test]
     fn attack_roll_wakes_target_and_reports_visible_hit() {
-        let mut game = game_with_item_kind(ItemKindRole::Ordinary, 10);
+        let mut game = game_with_item_kind(ItemKindCapabilities::NONE, 10);
         let attacker = game.actors.insert(Actor {
             name: "hero".to_owned(),
             position: Position::new(10, 10),
@@ -1206,7 +1203,7 @@ mod tests {
 
     #[test]
     fn speed_tier_uses_last_distinct_hand() {
-        let mut game = game_with_item_kind(ItemKindRole::Ordinary, 10);
+        let mut game = game_with_item_kind(ItemKindCapabilities::NONE, 10);
         let right = game.items.insert(Item {
             grade: 4,
             ..Item::default()
@@ -1234,7 +1231,7 @@ mod tests {
 
     #[test]
     fn appraisal_uses_semantic_coin_role_and_property_records() {
-        let mut game = game_with_item_kind(ItemKindRole::Ordinary, 100);
+        let mut game = game_with_item_kind(ItemKindCapabilities::NONE, 100);
         let actor = game.actors.insert(Actor {
             stats: ActorStats {
                 base_stats: [0, 0, 0, 0, 0, 12],
@@ -1254,7 +1251,7 @@ mod tests {
         let mut services = TestServices::default();
         assert_eq!(appraise_item(&game, &mut services, actor, item), 1_100);
 
-        game.item_catalog.class_tables[0][0].role = ItemKindRole::Coin;
+        game.item_catalog.class_tables[0][0].capabilities = ItemKindCapabilities::COIN;
         game.item_catalog.class_tables[0][0].variants[0].base_value = 10;
         let quantity = game.effects.insert(EffectRecord {
             kind: EFFECT_QUANTITY,

@@ -1826,13 +1826,10 @@ pub fn cure_poison(
     source: Id<EffectRecord>,
 ) -> bool {
     let mut remaining = game.effects.get(source).magnitude;
-    loop {
-        let Some(poison) = game
-            .effects
-            .find_by_kind(game.actors.get(actor).effects, EFFECT_POISON)
-        else {
-            break;
-        };
+    while let Some(poison) = game
+        .effects
+        .find_by_kind(game.actors.get(actor).effects, EFFECT_POISON)
+    {
         if remaining <= 0 {
             break;
         }

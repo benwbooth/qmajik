@@ -22,8 +22,8 @@ use crate::menuall::{
 };
 use crate::model::{
     Actor, ActorModes, ActorStateFlags, CraftAttachmentKind, Direction, EffectFlags, EffectRecord,
-    EventCallback, GameInt, GameState, GameWord, Id, Item, ItemFlags, ItemKindRole, Position,
-    TerrainKind,
+    EventCallback, GameInt, GameState, GameWord, Id, Item, ItemFlags, ItemKindCapabilities,
+    Position, TerrainKind,
 };
 use crate::parley::{attack_speed_tier, resolve_actor_attack, run_to_hit_handlers};
 use crate::platform::SoundEffect;
@@ -426,20 +426,24 @@ pub fn resolve_strike_damage(
     game.actors.get_mut(actor).stats.hit_points -= damage;
     if game.hero == Some(actor) {
         services.draw_hit_points(game, actor);
-        let damaging_role = if BURN_STRIKES.contains(&definition_index) {
-            Some((ItemKindRole::Scroll, "burned"))
+        let damaging_capability = if BURN_STRIKES.contains(&definition_index) {
+            Some((ItemKindCapabilities::SCROLL, "burned"))
         } else if BURST_STRIKES.contains(&definition_index) {
-            Some((ItemKindRole::Potion, "burst"))
+            Some((ItemKindCapabilities::POTION, "burst"))
         } else {
             None
         };
-        if let Some((role, status)) = damaging_role {
+        if let Some((capability, status)) = damaging_capability {
             if services.random_below(PERCENT_ROLL_FACES) < source_amount {
                 let mut item = game.actors.get(actor).inventory;
                 while let Some(current) = item {
                     let next = game.items.get(current).next;
                     let record = game.items.get(current);
-                    if game.item_catalog.kind(record.item_class, record.kind).role == role
+                    if game
+                        .item_catalog
+                        .kind(record.item_class, record.kind)
+                        .capabilities
+                        .contains(capability)
                         && services.random_below(PERCENT_ROLL_FACES) < ITEM_DAMAGE_CHANCE
                     {
                         unlink_inventory_node(state, game, services, actor, current, status);
@@ -2075,10 +2079,12 @@ pub fn move_actor_along_line(
 
 fn is_gem(game: &GameState, item: Id<Item>) -> bool {
     let record = game.items.get(item);
-    matches!(
-        game.item_catalog.kind(record.item_class, record.kind).role,
-        ItemKindRole::GemChainAnchor | ItemKindRole::GemChainFollower
-    )
+    let capabilities = game
+        .item_catalog
+        .kind(record.item_class, record.kind)
+        .capabilities;
+    capabilities.contains(ItemKindCapabilities::GEM_CHAIN_ANCHOR)
+        || capabilities.contains(ItemKindCapabilities::GEM_CHAIN_FOLLOWER)
 }
 
 fn make_effect(

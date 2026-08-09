@@ -614,7 +614,7 @@ pub struct MenuCatalog {
     pub label_templates: Vec<String>,
     pub equipment_slot_captions: Vec<String>,
     pub equipment_slot_enabled: [bool; 16],
-    pub equipment_slot_routes: [EquipmentSlotRoute; 10],
+    pub equipment_slot_routes: [EquipmentSlotRoute; 14],
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -737,28 +737,39 @@ impl GameState {
     }
 }
 
-/// Semantic identity of item definitions that C compared by table address.
+/// Semantic capabilities of an item-kind definition. The recovered C tested
+/// table addresses to recognize these cases. A bit set is required because a
+/// single kind can have several meanings: tools include both lock-opening and
+/// digging variants, while fountains and thrones are also special activators.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum ItemKindRole {
-    #[default]
-    Ordinary,
-    GemChainAnchor,
-    GemChainFollower,
-    Scroll,
-    Potion,
-    SpellbookAnchor,
-    SpellbookPage,
-    Coin,
-    Throne,
-    Fountain,
-    DiggingTool,
-    Door,
-    LockTool,
-    Throwable,
-    SpecialActivator,
+pub struct ItemKindCapabilities(pub GameWord);
+
+impl ItemKindCapabilities {
+    pub const NONE: Self = Self(0);
+    pub const GEM_CHAIN_ANCHOR: Self = Self(1 << 0);
+    pub const GEM_CHAIN_FOLLOWER: Self = Self(1 << 1);
+    pub const SCROLL: Self = Self(1 << 2);
+    pub const POTION: Self = Self(1 << 3);
+    pub const SPELLBOOK: Self = Self(1 << 4);
+    pub const COIN: Self = Self(1 << 5);
+    pub const THRONE: Self = Self(1 << 6);
+    pub const FOUNTAIN: Self = Self(1 << 7);
+    pub const DIGGING_TOOL: Self = Self(1 << 8);
+    pub const DOOR: Self = Self(1 << 9);
+    pub const LOCK_TOOL: Self = Self(1 << 10);
+    pub const THROWABLE: Self = Self(1 << 11);
+    pub const SPECIAL_ACTIVATOR: Self = Self(1 << 12);
     /// Definition entries that exist for map semantics but are deliberately
     /// omitted from the topmost lying-object display pass.
-    UndrawnMapFeature,
+    pub const UNDRAWN_MAP_FEATURE: Self = Self(1 << 13);
+
+    pub const fn contains(self, capability: Self) -> bool {
+        self.0 & capability.0 == capability.0
+    }
+
+    pub const fn union(self, capability: Self) -> Self {
+        Self(self.0 | capability.0)
+    }
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -767,7 +778,7 @@ pub struct ItemKind {
     pub name: String,
     pub variants: Vec<ItemVariant>,
     pub rank_flags: GameWord,
-    pub role: ItemKindRole,
+    pub capabilities: ItemKindCapabilities,
 }
 
 pub type EnchantmentDefinitionId = usize;

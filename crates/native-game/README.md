@@ -23,6 +23,18 @@ The second command is the totality gate and intentionally fails until all C
 functions have real implementations. It must be green before the Rust game is
 described as feature-complete.
 
+The item, action, bestiary, and menu definitions are ordinary semantic Rust
+values in `src/catalogs.rs`. They are generated from the typed C initializers,
+not from an executable byte image, and can be reproduced with:
+
+```sh
+nix develop path:.#modern64-c -c tools/generate_native_catalogs.py
+```
+
+The generator compiles a development-only C dumper, reads named fields and
+typed table links, and emits fully named Rust struct literals. The shipped Rust
+crate neither links to C nor parses serialized DOS memory.
+
 Routine checks for the current translated slice are:
 
 ```sh

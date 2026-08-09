@@ -6,8 +6,8 @@
 
 use crate::model::{
     Actor, ActorModes, ActorStateFlags, Arena, EffectHandler, EffectRecord, EffectTag, GameInt,
-    GameState, GameWord, Id, Item, ItemCatalog, ItemFlags, ItemKindRole, ItemVariant, Position,
-    TerrainKind,
+    GameState, GameWord, Id, Item, ItemCatalog, ItemFlags, ItemKindCapabilities, ItemVariant,
+    Position, TerrainKind,
 };
 use crate::platform::{KeyInput, MessageSink, RandomSource};
 
@@ -1049,8 +1049,8 @@ pub fn inspect_current_cell(
                 game.items.get(visible_item).item_class,
                 game.items.get(visible_item).kind,
             )
-            .role
-            == ItemKindRole::Throne
+            .capabilities
+            .contains(ItemKindCapabilities::THRONE)
     {
         services.write_message_line("sit on the throne? (y/n)");
         if services.read_key_code() == u16::from(b'y') {
@@ -1459,7 +1459,10 @@ pub fn check_gem_win_condition(
 
 fn is_gem_win_chain(items: &Arena<Item>, catalog: &ItemCatalog, item: Id<Item>) -> bool {
     let anchor = items.get(item);
-    if catalog.kind(anchor.item_class, anchor.kind).role != ItemKindRole::GemChainAnchor
+    if !catalog
+        .kind(anchor.item_class, anchor.kind)
+        .capabilities
+        .contains(ItemKindCapabilities::GEM_CHAIN_ANCHOR)
         || anchor.variant != GEM_CHAIN_REQUIRED_VARIANT
         || !anchor.flags.contains(crate::model::ItemFlags::CHAINED)
     {
@@ -1470,7 +1473,10 @@ fn is_gem_win_chain(items: &Arena<Item>, catalog: &ItemCatalog, item: Id<Item>) 
     let mut followers = 0;
     while let Some(item_id) = cursor {
         let follower = items.get(item_id);
-        if catalog.kind(follower.item_class, follower.kind).role != ItemKindRole::GemChainFollower
+        if !catalog
+            .kind(follower.item_class, follower.kind)
+            .capabilities
+            .contains(ItemKindCapabilities::GEM_CHAIN_FOLLOWER)
             || follower.variant != GEM_CHAIN_REQUIRED_VARIANT
         {
             return false;
@@ -1744,11 +1750,11 @@ mod tests {
             ..Default::default()
         };
         catalog.class_tables[0].push(ItemKind {
-            role: ItemKindRole::GemChainAnchor,
+            capabilities: ItemKindCapabilities::GEM_CHAIN_ANCHOR,
             ..ItemKind::default()
         });
         catalog.class_tables[0].push(ItemKind {
-            role: ItemKindRole::GemChainFollower,
+            capabilities: ItemKindCapabilities::GEM_CHAIN_FOLLOWER,
             ..ItemKind::default()
         });
 
@@ -1793,7 +1799,7 @@ mod tests {
         let catalog = ItemCatalog {
             class_tables: vec![vec![
                 ItemKind {
-                    role: ItemKindRole::GemChainAnchor,
+                    capabilities: ItemKindCapabilities::GEM_CHAIN_ANCHOR,
                     ..Default::default()
                 },
                 ItemKind::default(),
@@ -2004,7 +2010,7 @@ mod tests {
     fn throne_inspection_prompts_and_activates_on_yes() {
         let mut game = game_with_hero();
         let mut throne = plain_kind("throne");
-        throne.role = ItemKindRole::Throne;
+        throne.capabilities = ItemKindCapabilities::THRONE;
         game.item_catalog.class_tables = vec![vec![throne]];
         let item = game.items.insert(Item {
             row: 1,

@@ -9,7 +9,7 @@ use crate::actorsys::{destroy_actor, ActorGameServices};
 use crate::cellrm::add_object_chain_to_cell;
 use crate::model::{
     Actor, ActorModes, ActorStateFlags, Direction, EffectRecord, GameInt, GameState, GameWord, Id,
-    Item, ItemFlags, ItemKindRole, Position, TerrainKind,
+    Item, ItemFlags, ItemKindCapabilities, Position, TerrainKind,
 };
 use crate::navall::{direction_from_delta, direction_from_roll, left_turn, right_turn};
 use crate::platform::{KeyCode, SoundEffect};
@@ -278,7 +278,7 @@ pub fn pick_menu_object<T: Copy>(
             return None;
         }
         if key == KEY_NEXT_PAGE && entries.len() > OBJECT_MENU_PAGE_ENTRIES {
-            if last + OBJECT_MENU_PAGE_ENTRIES <= entries.len() - 1 {
+            if last + OBJECT_MENU_PAGE_ENTRIES < entries.len() {
                 last += OBJECT_MENU_PAGE_ENTRIES;
                 first += OBJECT_MENU_PAGE_ENTRIES;
             } else {
@@ -1166,8 +1166,8 @@ pub fn quaff_item(
         if game
             .item_catalog
             .kind(snapshot.item_class, snapshot.kind)
-            .role
-            == ItemKindRole::Fountain
+            .capabilities
+            .contains(ItemKindCapabilities::FOUNTAIN)
         {
             services.write_message_line("drink from fountain? (y/n)");
             if services.read_key_code() == u16::from(b'y') {

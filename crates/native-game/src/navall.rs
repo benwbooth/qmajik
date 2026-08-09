@@ -17,7 +17,7 @@ use crate::cellrm::{
 use crate::model::{
     Actor, ActorModes, ActorStateFlags, Direction, EffectHandler, EffectKind, EffectRecord,
     EffectTag, EventCallback, EventRecord, GameInt, GameState, GameWord, Id, Item, ItemFlags,
-    ItemKindRole, Position,
+    ItemKindCapabilities, Position,
 };
 use crate::platform::SoundEffect;
 use crate::poolmem::{allocate_pool_record, free_record_chain, PoolGameServices, PoolState};
@@ -1472,14 +1472,20 @@ fn parley_spell_list(game: &GameState, teacher: Id<Actor>, student: Id<Actor>) -
     }
 }
 
-fn find_item_with_role(
+fn find_spellbook_variant(
     game: &GameState,
     mut cursor: Option<Id<Item>>,
-    role: ItemKindRole,
+    variant: u8,
 ) -> Option<Id<Item>> {
     while let Some(item) = cursor {
         let record = game.items.get(item);
-        if game.item_catalog.kind(record.item_class, record.kind).role == role {
+        if record.variant == variant
+            && game
+                .item_catalog
+                .kind(record.item_class, record.kind)
+                .capabilities
+                .contains(ItemKindCapabilities::SPELLBOOK)
+        {
             return Some(item);
         }
         cursor = record.next;
@@ -1532,16 +1538,11 @@ pub fn parley_spell_endowment(
     let chosen = eligible[(services.random_below(eligible.len() as i16) - 1) as usize];
     let spell = game.type_catalog.actions[chosen].clone();
 
-    let Some(book) = find_item_with_role(
-        game,
-        game.actors.get(student).inventory,
-        ItemKindRole::SpellbookAnchor,
-    ) else {
+    let Some(book) = find_spellbook_variant(game, game.actors.get(student).inventory, 0) else {
         services.write_message_line("you have no spellbook, too bad!");
         return false;
     };
-    let mut page =
-        find_item_with_role(game, game.items.get(book).next, ItemKindRole::SpellbookPage);
+    let mut page = find_spellbook_variant(game, game.items.get(book).next, 3);
     let mut page_level = PARLEY_FIRST_SPELL_LEVEL;
     while page.is_some() && page_level != spell.spell_level {
         page = page.and_then(|current| game.items.get(current).next);
