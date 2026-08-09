@@ -13,6 +13,7 @@ pub mod commands;
 pub mod deitysys;
 pub mod display;
 pub mod effacts;
+pub mod itemall;
 pub mod itemcmd;
 pub mod menuall;
 pub mod model;

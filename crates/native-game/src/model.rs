@@ -340,6 +340,8 @@ impl ActorModes {
     /// Recovered alias: the same mode byte means wall-clinging to movement.
     pub const WALL_CLINGING: u8 = 32;
     pub const SCANS_FLOOR: u8 = 64;
+    /// Recovered alias: the same bit means a trap or web is holding the actor.
+    pub const HELD: u8 = 64;
     pub const CANNOT_SEE: u8 = 128;
 
     pub const fn contains(self, flags: u8) -> bool {
@@ -352,6 +354,10 @@ impl ActorModes {
 
     pub fn remove(&mut self, flags: u8) {
         self.0 &= !flags;
+    }
+
+    pub fn clear_mask(&mut self, mask: u8) {
+        self.0 &= !mask;
     }
 }
 
@@ -717,6 +723,8 @@ pub enum ItemKindRole {
     Ordinary,
     GemChainAnchor,
     GemChainFollower,
+    Scroll,
+    Potion,
     SpellbookAnchor,
     SpellbookPage,
     Coin,
@@ -772,6 +780,54 @@ pub struct EnchantmentDefinition {
     pub dice: Dice,
 }
 
+/// Semantic alternatives stored in the recovered action table's
+/// `applicability` union. An action either carries a mask to set/clear or an
+/// actor kind used as an applicability gate; native code never aliases the
+/// two through raw storage.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ActionApplicability {
+    #[default]
+    None,
+    ClearMask(GameWord),
+    RequiredActorKind(u8),
+}
+
+/// Semantic alternatives stored in the recovered action table's `expiry`
+/// union. `RequiredActorVariant(None)` is the original negative wildcard.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ActionExpiry {
+    #[default]
+    None,
+    DurationScale(GameInt),
+    RequiredActorVariant(Option<u8>),
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum CraftAttachmentKind {
+    #[default]
+    Unsupported,
+    Paired,
+    Single,
+}
+
+impl ActionApplicability {
+    pub const fn clear_mask(self) -> GameWord {
+        match self {
+            Self::ClearMask(mask) => mask,
+            Self::None | Self::RequiredActorKind(_) => 0,
+        }
+    }
+}
+
+impl ActionExpiry {
+    pub const fn duration_scale(self) -> GameInt {
+        match self {
+            Self::DurationScale(scale) => scale,
+            Self::None | Self::RequiredActorVariant(_) => 0,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ActionDefinition {
     pub name: String,
@@ -795,10 +851,9 @@ pub struct ActionDefinition {
     /// Signed 16-bit effect identifier from the original `int` field.
     pub effect_kind: GameInt,
     pub flags: GameWord,
-    /// Optional actor-kind and actor-variant gate used by definition-driven
-    /// effects such as taming.
-    pub required_actor_kind: Option<u8>,
-    pub required_actor_variant: Option<u8>,
+    pub applicability: ActionApplicability,
+    pub expiry: ActionExpiry,
+    pub created_record_handler: GameInt,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -806,6 +861,9 @@ pub struct TypeCatalog {
     pub actions: Vec<ActionDefinition>,
     pub divine_spells: Vec<usize>,
     pub arcane_spells: Vec<usize>,
+    /// One semantic craft route per action definition. This replaces the
+    /// recovered parallel integer table.
+    pub craft_attachments: Vec<CraftAttachmentKind>,
     /// Scratch origin used while a positioned chained action is expanded.
     pub positioned_effect_origin: Position,
 }
@@ -817,6 +875,10 @@ pub struct ItemCatalog {
     pub enchantment_definitions: Vec<EnchantmentDefinition>,
     pub terrain_and_fixture_kinds: Vec<ItemKind>,
     pub name_slots: Vec<String>,
+    /// Structured property-group selections for the two actor contexts used
+    /// when an active field item is manufactured on an empty cell.
+    pub hero_field_property_group: usize,
+    pub other_field_property_group: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

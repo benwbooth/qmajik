@@ -16,8 +16,8 @@ use crate::commands::CommandGameServices;
 use crate::itemcmd::{text_different, ItemCommandGameServices};
 use crate::menuall::{unlink_actor_node, MenuGameServices};
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, Direction, EffectFlags, EffectRecord, GameInt, GameState,
-    GameWord, Id, Item, ItemKindRole, Position,
+    ActionApplicability, ActionExpiry, Actor, ActorModes, ActorStateFlags, Direction, EffectFlags,
+    EffectRecord, GameInt, GameState, GameWord, Id, Item, ItemKindRole, Position,
 };
 use crate::navall::direction_from_delta;
 use crate::parley::{
@@ -525,10 +525,16 @@ pub fn apply_effect_if_type_matches(
         return true;
     };
     let record = game.actors.get(actor);
-    let matches = definition.required_actor_kind == Some(record.kind_index)
-        && definition
-            .required_actor_variant
-            .is_none_or(|variant| variant == record.variant.0);
+    let matches_kind = matches!(
+        definition.applicability,
+        ActionApplicability::RequiredActorKind(kind) if kind == record.kind_index
+    );
+    let matches_variant = matches!(
+        definition.expiry,
+        ActionExpiry::RequiredActorVariant(required)
+            if required.is_none_or(|variant| variant == record.variant.0)
+    );
+    let matches = matches_kind && matches_variant;
     if matches {
         game.actors
             .get_mut(actor)

@@ -1,0 +1,2596 @@
+//! Direct translation of `recomp/source/itemall.c`.
+//!
+//! This unit owns definition-driven status effects, hazards, traps, item
+//! crafting and transcription, projectile/forced movement, and several item
+//! effect handlers. Native records are typed arena identities; action-table
+//! handler numbers remain typed selectors dispatched by the final game
+//! composition.
+
+use crate::actorsys::{create_creature, destroy_actor};
+use crate::cellrm::{
+    add_actor_to_cell, add_object_chain_to_cell, cell_accepts_object, detach_actor_from_cell,
+    place_cell_payload, place_on_map, CellGameServices,
+};
+use crate::commands::{
+    intercept_damage_with_shield, list_pack_spellbooks, list_spellbook_pages, resolve_item_impact,
+    CommandState,
+};
+use crate::effacts::EffectActionGameServices;
+use crate::menuall::{
+    add_text_list_entry, clear_screen_entries, select_ability_from_menu, select_menu_list_record,
+    MenuTarget,
+};
+use crate::model::{
+    Actor, ActorModes, ActorStateFlags, CraftAttachmentKind, Direction, EffectFlags, EffectRecord,
+    EventCallback, GameInt, GameState, GameWord, Id, Item, ItemFlags, ItemKindRole, Position,
+    TerrainKind,
+};
+use crate::parley::{attack_speed_tier, resolve_actor_attack, run_to_hit_handlers};
+use crate::platform::SoundEffect;
+use crate::poolmem::{allocate_pool_record, free_record_chain, release_item_chain, PoolState};
+use crate::typeall::{apply_bounded_area, refresh_actor_view_edges, TypeGameServices};
+use crate::worldsys::{
+    attach_generation_record, format_item_display_name, manufacture_item, map_cell_glyph,
+    ItemManufactureRequest, WorldGameServices,
+};
+
+const MASTER_VARIANT_MARK: GameWord = 32_768;
+const MASTER_VARIANT_INDEX_MASK: GameWord = 32_767;
+const PERCENT_ROLL_FACES: GameInt = 100;
+
+const DEFINITION_STACKS_AMOUNT: GameWord = 2;
+const DEFINITION_SUPPRESSES_EVENT: GameWord = 8;
+const DEFINITION_QUADRUPLES_AMOUNT: GameWord = 32;
+const DEFINITION_REDUCES_AMOUNT: GameWord = 64;
+const DEFINITION_NEGATES_AMOUNT: GameWord = 128;
+const DEFINITION_ZEROES_STRENGTH: GameWord = 256;
+const DEFINITION_INVALIDATES_ACTORS: GameWord = 512;
+const DEFINITION_INVALIDATES_TERRAIN: GameWord = 1_024;
+const DEFINITION_UNIQUE: GameWord = 4_096;
+const DEFINITION_MODIFIES_STATE: GameWord = 16_384;
+const DEFINITION_MODIFIES_MODES: GameWord = 32_768;
+const DEFINITION_REDUCTION_DIVISOR: GameInt = 5;
+const DEFINITION_REDUCTION_BASE: GameInt = 1;
+const DEFINITION_QUADRUPLE_MULTIPLIER: GameInt = 4;
+
+const EFFECT_NONE: GameWord = 0;
+const EFFECT_ITEM_FLIGHT: GameWord = 11;
+const EFFECT_ITEM_CHARGES: GameWord = 12;
+const EFFECT_REMOVED_ON_HIT: GameWord = 26;
+const EFFECT_GRIP_RESISTANCE: GameWord = 29;
+const EFFECT_TIMED_HERO_MARKER: GameWord = 73;
+const EFFECT_CONCEALED_ITEM: GameWord = 85;
+const EFFECT_HAZARD: GameWord = 86;
+const EFFECT_CURSE_INVERSION: GameWord = 128;
+const EFFECT_CELL_VALUE: GameWord = 130;
+const EFFECT_CONFUSION: GameWord = 137;
+const EFFECT_BROKEN_SHIELD: GameWord = 142;
+const EFFECT_ACTIVE_CELL_VALUE: GameWord = 147;
+const EFFECT_TO_HIT_BONUS: GameInt = 153;
+const EFFECT_DAMAGE_BONUS: GameInt = 154;
+const EFFECT_POWER_BONUS: GameInt = 155;
+const EFFECT_HAZARD_TRIGGER: GameWord = 66;
+const HIDDEN_HAZARD_MARKER: GameWord = MASTER_VARIANT_MARK | 133;
+
+const TAG_NONE: GameWord = 0;
+const TAG_FASTENED_ITEM: GameWord = 1_003;
+const TAG_ON_PICK_UP: GameWord = 1_004;
+const TAG_ARRIVAL: GameWord = 1_009;
+const TAG_STRENGTH: GameWord = 1_030;
+const TAG_DAMAGE_BONUS: GameWord = 1_033;
+const TAG_ARMOUR_OR_POWER: GameWord = 1_034;
+const TAG_DEXTERITY: GameWord = 1_054;
+const TAG_TAUGHT_SPELL: GameWord = 1_047;
+const TAG_MAP_FIELD: GameWord = 1_118;
+
+const DEFINITION_COUNTDOWN_EVENT: GameInt = 174;
+const DEFINITION_REMOVAL_EVENT: GameInt = 142;
+const HAZARD_DISARMED_HANDLER: GameInt = 121;
+const RECORD_SUPPRESSES_EVENT: GameWord = 8;
+const AREA_HALF_DIVISOR: GameInt = 2;
+const AREA_SMALL_DIVISOR: GameInt = 7;
+const AREA_BASE_MAGNITUDE: GameInt = 1;
+const STAT_AGILITY: usize = 2;
+const SCHEDULE_NEXT_TURN: GameInt = 1;
+
+#[derive(Clone, Debug, Default)]
+pub struct ItemState {
+    pub command: CommandState,
+}
+
+/// Cross-unit operations used by the recovered item/effect system. Handler
+/// selectors and host presentation stay explicit so no integer is converted
+/// into a native function pointer.
+pub trait ItemGameServices: TypeGameServices + EffectActionGameServices {
+    fn schedule_effect_event(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        effect: Option<Id<EffectRecord>>,
+        delay: GameInt,
+        callback: EventCallback,
+        argument: GameInt,
+    );
+    fn mark_terrain_grid(&mut self, game: &mut GameState);
+    fn draw_hit_points(&mut self, game: &GameState, actor: Id<Actor>);
+    fn dispatch_mutating_item_handler(
+        &mut self,
+        game: &mut GameState,
+        handler: GameInt,
+        owner: Id<Item>,
+        effect: Id<EffectRecord>,
+    ) -> GameInt;
+    fn run_item_effects_for_actor(
+        &mut self,
+        game: &mut GameState,
+        item: Id<Item>,
+        tag: GameWord,
+        actor: Id<Actor>,
+    ) -> bool;
+    fn resolve_actor_collision(
+        &mut self,
+        game: &mut GameState,
+        moving: Id<Actor>,
+        occupant: Id<Actor>,
+    );
+    fn apply_position_damage(&mut self, game: &mut GameState, actor: Id<Actor>, feature: Id<Item>);
+    fn animate_projectile_step(&mut self, game: &mut GameState, position: Position, glyph: u8);
+    fn record_is_in_view(&mut self, game: &GameState, actor: Id<Actor>) -> bool;
+    fn adjust_view_after_forced_move(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        margin: GameInt,
+    );
+}
+
+fn action_index(effect: &EffectRecord) -> usize {
+    usize::from(effect.kind & MASTER_VARIANT_INDEX_MASK)
+}
+
+fn action_mask(definition: &crate::model::ActionDefinition) -> GameWord {
+    definition.applicability.clear_mask()
+}
+
+fn transformed_amount(flags: GameWord, mut amount: GameInt) -> GameInt {
+    if flags & DEFINITION_REDUCES_AMOUNT != 0 {
+        amount = amount / DEFINITION_REDUCTION_DIVISOR + DEFINITION_REDUCTION_BASE;
+    }
+    if flags & DEFINITION_QUADRUPLES_AMOUNT != 0 {
+        amount = amount.wrapping_mul(DEFINITION_QUADRUPLE_MULTIPLIER);
+    }
+    if flags & DEFINITION_NEGATES_AMOUNT != 0 {
+        amount = amount.wrapping_neg();
+    }
+    amount
+}
+
+fn actor_effect(game: &GameState, actor: Id<Actor>, kind: GameWord) -> Option<Id<EffectRecord>> {
+    game.effects
+        .find_by_kind(game.actors.get(actor).effects, kind)
+}
+
+fn item_effect(game: &GameState, item: Id<Item>, kind: GameWord) -> Option<Id<EffectRecord>> {
+    game.effects
+        .find_by_kind(game.items.get(item).effects, kind)
+}
+
+fn actor_visible_to_hero(
+    game: &GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    game.hero.is_some_and(|hero| {
+        CellGameServices::can_see_coordinate(services, game, hero, game.actors.get(actor).position)
+    })
+}
+
+fn prepend_actor_effect(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    actor: Id<Actor>,
+    mut record: EffectRecord,
+) -> Id<EffectRecord> {
+    let id = allocate_pool_record(pool, game);
+    let head = game.actors.get(actor).effects;
+    record.previous = None;
+    record.next = head;
+    *game.effects.get_mut(id) = record;
+    if let Some(head) = head {
+        game.effects.get_mut(head).previous = Some(id);
+    }
+    game.actors.get_mut(actor).effects = Some(id);
+    id
+}
+
+fn insert_effect_after(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    previous: Id<EffectRecord>,
+    mut record: EffectRecord,
+) -> Id<EffectRecord> {
+    let id = allocate_pool_record(pool, game);
+    let next = game.effects.get(previous).next;
+    record.previous = Some(previous);
+    record.next = next;
+    *game.effects.get_mut(id) = record;
+    game.effects.get_mut(previous).next = Some(id);
+    if let Some(next) = next {
+        game.effects.get_mut(next).previous = Some(id);
+    }
+    id
+}
+
+fn detach_actor_effect(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    actor: Id<Actor>,
+    effect: Id<EffectRecord>,
+) {
+    let mut head = game.actors.get(actor).effects;
+    game.effects.detach(&mut head, effect);
+    game.actors.get_mut(actor).effects = head;
+    free_record_chain(pool, &mut game.effects, Some(effect));
+}
+
+/// Detach exactly one chained effect group. The continuation flag belongs to
+/// the record before the link, matching the recovered intrusive-list rule.
+fn detach_actor_effect_run(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    actor: Id<Actor>,
+    first: Id<EffectRecord>,
+) {
+    let previous = game.effects.get(first).previous;
+    let mut last = first;
+    while game.effects.get(last).flags.contains(EffectFlags::CHAINED) {
+        let Some(next) = game.effects.get(last).next else {
+            break;
+        };
+        last = next;
+    }
+    let after = game.effects.get(last).next;
+    if let Some(previous) = previous {
+        game.effects.get_mut(previous).next = after;
+    } else {
+        game.actors.get_mut(actor).effects = after;
+    }
+    if let Some(after) = after {
+        game.effects.get_mut(after).previous = previous;
+    }
+    game.effects.get_mut(last).next = None;
+    game.effects.get_mut(first).previous = None;
+    free_record_chain(pool, &mut game.effects, Some(first));
+}
+
+fn detach_item_effect_run(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    item: Id<Item>,
+    first: Id<EffectRecord>,
+) {
+    let previous = game.effects.get(first).previous;
+    let mut last = first;
+    while game.effects.get(last).flags.contains(EffectFlags::CHAINED) {
+        let Some(next) = game.effects.get(last).next else {
+            break;
+        };
+        last = next;
+    }
+    let after = game.effects.get(last).next;
+    if let Some(previous) = previous {
+        game.effects.get_mut(previous).next = after;
+    } else {
+        game.items.get_mut(item).effects = after;
+    }
+    if let Some(after) = after {
+        game.effects.get_mut(after).previous = previous;
+    }
+    game.effects.get_mut(last).next = None;
+    game.effects.get_mut(first).previous = None;
+    free_record_chain(pool, &mut game.effects, Some(first));
+}
+
+fn mark_all_actor_squares_dirty(game: &mut GameState) {
+    for actor in game.creature_ids() {
+        let position = game.actors.get(actor).position;
+        game.map.cell_mut(position).screen.display_dirty = true;
+    }
+}
+
+/// C: `itemall.c::unlink_inventory_node`.
+// @c-function unlink_inventory_node
+pub fn unlink_inventory_node(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    owner: Id<Actor>,
+    node: Id<Item>,
+    status_text: &str,
+) -> bool {
+    let snapshot = game.items.get(node).clone();
+    if game.actors.get(owner).inventory == Some(node) {
+        game.actors.get_mut(owner).inventory = snapshot.next;
+    }
+    if let Some(previous) = snapshot.previous {
+        game.items.get_mut(previous).next = snapshot.next;
+    }
+    if let Some(next) = snapshot.next {
+        game.items.get_mut(next).previous = snapshot.previous;
+    }
+    let kind_name = game
+        .item_catalog
+        .kind(snapshot.item_class, snapshot.kind)
+        .name
+        .clone();
+    services.write_message_line(&format!("A {kind_name} in your pack is {status_text}"));
+    let record = game.items.get_mut(node);
+    record.previous = None;
+    record.next = None;
+    record.row = 0;
+    record.column = 0;
+    release_item_chain(&mut state.command.pool, game, Some(node));
+    false
+}
+
+/// C: `itemall.c::set_record_state`.
+// @c-function set_record_state
+pub fn set_record_state(game: &mut GameState, actor: Id<Actor>, mode: u8) -> bool {
+    game.actors
+        .get_mut(actor)
+        .state_flags
+        .set_exclusive_mode(mode);
+    false
+}
+
+/// C: `itemall.c::clear_other_flags`.
+// @c-function clear_other_flags
+pub fn clear_other_flags(game: &mut GameState, actor: Id<Actor>, mask: u8) -> bool {
+    if !game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::GONE)
+    {
+        game.actors.get_mut(actor).modes.clear_mask(mask);
+    }
+    true
+}
+
+/// C: `itemall.c::resolve_strike_damage`.
+// @c-function resolve_strike_damage
+pub fn resolve_strike_damage(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    source: Id<EffectRecord>,
+) -> bool {
+    const NONHERO_RESISTANCE_MULTIPLIER: GameInt = 3;
+    const MAXIMUM_RESISTANCE_PERCENT: GameInt = 90;
+    const DAMAGE_DIE_DIVISOR: GameInt = 7;
+    const BASE_DAMAGE: GameInt = 2;
+    const ITEM_DAMAGE_CHANCE: GameInt = 34;
+    const BURN_STRIKES: [usize; 5] = [38, 79, 18, 56, 62];
+    const BURST_STRIKES: [usize; 4] = [81, 20, 55, 61];
+
+    let definition_index = action_index(game.effects.get(source));
+    let definition = game.type_catalog.actions[definition_index].clone();
+    let source_amount = game.effects.get(source).magnitude;
+    let position = game.actors.get(actor).position;
+    game.map.cell_mut(position).screen.display_dirty = true;
+
+    if game.hero == Some(actor) {
+        services.play_sound_effect(SoundEffect::CrackleRising);
+        services.write_message_line(&format!("a{} hits you!", definition.name));
+    } else if actor_visible_to_hero(game, services, actor) {
+        services.play_sound_effect(SoundEffect::CrackleRising);
+        let name = WorldGameServices::describe_actor(services, game, actor);
+        services.write_message_line(&format!("a{} hits the {name}!", definition.name));
+    }
+    if game.focus_actor != Some(actor)
+        && game.actors.get(actor).leader.is_none()
+        && game.focus_actor == game.hero
+    {
+        game.actors.get_mut(actor).quarry = game.focus_actor;
+    }
+
+    let mut resistance = crate::itemcmd::ItemCommandGameServices::total_actor_effect(
+        services,
+        game,
+        actor,
+        definition.effect_kind as GameWord,
+        0,
+    );
+    if game.hero != Some(actor) {
+        resistance = resistance.wrapping_mul(NONHERO_RESISTANCE_MULTIPLIER);
+    }
+    resistance = resistance.min(MAXIMUM_RESISTANCE_PERCENT);
+    let mut damage = WorldGameServices::roll_dice_total(
+        services,
+        1,
+        source_amount / DAMAGE_DIE_DIVISOR + 1,
+        definition.expiry.duration_scale(),
+    );
+    damage = damage.wrapping_add(BASE_DAMAGE);
+    damage -= damage * resistance / PERCENT_ROLL_FACES;
+    damage = damage.max(0);
+    if damage == 0 {
+        if game.hero == Some(actor) {
+            services.write_message_line("you resist the effect!");
+        } else if actor_visible_to_hero(game, services, actor) {
+            let name = WorldGameServices::describe_actor(services, game, actor);
+            services.write_message_line(&format!("the {name} resists the effect!"));
+        }
+    }
+    game.actors.get_mut(actor).stats.hit_points -= damage;
+    if game.hero == Some(actor) {
+        services.draw_hit_points(game, actor);
+        let damaging_role = if BURN_STRIKES.contains(&definition_index) {
+            Some((ItemKindRole::Scroll, "burned"))
+        } else if BURST_STRIKES.contains(&definition_index) {
+            Some((ItemKindRole::Potion, "burst"))
+        } else {
+            None
+        };
+        if let Some((role, status)) = damaging_role {
+            if services.random_below(PERCENT_ROLL_FACES) < source_amount {
+                let mut item = game.actors.get(actor).inventory;
+                while let Some(current) = item {
+                    let next = game.items.get(current).next;
+                    let record = game.items.get(current);
+                    if game.item_catalog.kind(record.item_class, record.kind).role == role
+                        && services.random_below(PERCENT_ROLL_FACES) < ITEM_DAMAGE_CHANCE
+                    {
+                        unlink_inventory_node(state, game, services, actor, current, status);
+                        break;
+                    }
+                    item = next;
+                }
+            }
+        }
+    }
+    if game.actors.get(actor).stats.hit_points < 0 {
+        let _ = destroy_actor(&mut state.command.pool, game, services, actor);
+        return true;
+    }
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::ASLEEP)
+    {
+        set_record_state(game, actor, ActorStateFlags::HUNTING);
+        if actor_visible_to_hero(game, services, actor) {
+            services.write_message_line("it wakes up....");
+        }
+    }
+    crate::typeall::visible_actor_reaction(&mut state.command.pool, game, services, actor);
+    if let Some(effect) = actor_effect(game, actor, EFFECT_REMOVED_ON_HIT) {
+        detach_actor_effect(&mut state.command.pool, game, actor, effect);
+    }
+    false
+}
+
+/// C: `itemall.c::apply_definition_effect`.
+// @c-function apply_definition_effect
+pub fn apply_definition_effect(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    source: Id<EffectRecord>,
+) -> bool {
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::GONE)
+        || game.effects.get(source).flags.0 == EffectFlags::FREED
+    {
+        return true;
+    }
+    let source_record = game.effects.get(source).clone();
+    let definition_index = action_index(&source_record);
+    let definition = game.type_catalog.actions[definition_index].clone();
+    let effect_kind = definition.effect_kind as GameWord;
+    let mut existing = None;
+    if definition.flags & DEFINITION_UNIQUE != 0 {
+        existing = actor_effect(game, actor, effect_kind);
+        if existing.is_some() {
+            return false;
+        }
+    }
+    if definition.flags & DEFINITION_INVALIDATES_ACTORS != 0 {
+        mark_all_actor_squares_dirty(game);
+    }
+    if definition.flags & DEFINITION_STACKS_AMOUNT != 0 {
+        existing = actor_effect(game, actor, effect_kind);
+    }
+    let amount = transformed_amount(definition.flags, source_record.magnitude);
+    let effect = if let Some(existing) = existing {
+        game.effects.get_mut(existing).magnitude =
+            game.effects.get(existing).magnitude.wrapping_add(amount);
+        existing
+    } else {
+        let mask = action_mask(&definition);
+        let tag = if definition.flags & DEFINITION_MODIFIES_STATE != 0 {
+            game.actors.get_mut(actor).state_flags.insert(mask as u8);
+            0
+        } else if definition.flags & DEFINITION_MODIFIES_MODES != 0 {
+            game.actors.get_mut(actor).modes.insert(mask as u8);
+            0
+        } else {
+            mask
+        };
+        let strength = if definition.flags & DEFINITION_ZEROES_STRENGTH == 0 {
+            definition.strength as GameInt
+        } else {
+            0
+        };
+        let effect = prepend_actor_effect(
+            &mut state.command.pool,
+            game,
+            actor,
+            EffectRecord {
+                kind: effect_kind,
+                strength,
+                magnitude: amount,
+                tag,
+                handler: definition.created_record_handler,
+                ..EffectRecord::default()
+            },
+        );
+        insert_effect_after(
+            &mut state.command.pool,
+            game,
+            effect,
+            EffectRecord {
+                kind: EFFECT_TIMED_HERO_MARKER,
+                magnitude: definition_index as GameInt,
+                ..EffectRecord::default()
+            },
+        );
+        game.effects
+            .get_mut(effect)
+            .flags
+            .insert(EffectFlags::CHAINED);
+        effect
+    };
+
+    if !source_record.flags.contains(RECORD_SUPPRESSES_EVENT)
+        && definition.flags & DEFINITION_SUPPRESSES_EVENT == 0
+    {
+        let (callback, argument) = if definition.flags & DEFINITION_STACKS_AMOUNT != 0 {
+            (EventCallback::Other(DEFINITION_COUNTDOWN_EVENT), amount)
+        } else {
+            (EventCallback::Other(DEFINITION_REMOVAL_EVENT), 0)
+        };
+        services.schedule_effect_event(
+            game,
+            actor,
+            Some(effect),
+            definition
+                .expiry
+                .duration_scale()
+                .wrapping_mul(source_record.magnitude),
+            callback,
+            argument,
+        );
+    }
+    if !definition.condition_text.is_empty() {
+        if game.hero == Some(actor) {
+            services.write_message_line(&format!("you are {}", definition.condition_text));
+        } else if actor_visible_to_hero(game, services, actor) {
+            let name = WorldGameServices::describe_actor(services, game, actor);
+            services.write_message_line(&format!("the {name} is {}", definition.condition_text));
+        }
+    }
+    false
+}
+
+/// C: `itemall.c::update_timed_effect`.
+// @c-function update_timed_effect
+pub fn update_timed_effect(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    effect: Id<EffectRecord>,
+    amount: GameInt,
+) -> bool {
+    if game.effects.get(effect).flags.0 != EffectFlags::FREED
+        && !game
+            .actors
+            .get(actor)
+            .state_flags
+            .contains(ActorStateFlags::GONE)
+    {
+        game.effects.get_mut(effect).magnitude -= amount;
+        let remaining = game.effects.get(effect).magnitude;
+        if remaining != 0 && game.hero == Some(actor) {
+            if let Some(companion) = game.effects.get(effect).next {
+                if game.effects.get(companion).kind == EFFECT_TIMED_HERO_MARKER {
+                    let definition = game.effects.get(companion).magnitude as usize;
+                    let text = &game.type_catalog.actions[definition].condition_text;
+                    services.write_message_line(&format!("you are no longer as {text}"));
+                }
+            }
+        }
+        if remaining == 0 {
+            detach_actor_effect_run(&mut state.command.pool, game, actor, effect);
+        }
+    }
+    true
+}
+
+/// C: `itemall.c::apply_actor_effect`.
+// @c-function apply_actor_effect
+pub fn apply_actor_effect(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    source: Id<Item>,
+    action: Id<EffectRecord>,
+) -> bool {
+    if game.effects.get(action).flags.0 == EffectFlags::FREED {
+        return true;
+    }
+    let Some(actor) = game.map.cell(game.items.get(source).position()).actor else {
+        return true;
+    };
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::GONE)
+    {
+        return true;
+    }
+    let action_record = game.effects.get(action).clone();
+    let definition_index = action_index(&action_record);
+    let definition = game.type_catalog.actions[definition_index].clone();
+    let amount = transformed_amount(definition.flags, action_record.magnitude);
+    if definition.flags & DEFINITION_INVALIDATES_ACTORS != 0 {
+        mark_all_actor_squares_dirty(game);
+    }
+    if definition.flags & DEFINITION_INVALIDATES_TERRAIN != 0 {
+        services.mark_terrain_grid(game);
+    }
+    let effect_kind = definition.effect_kind as GameWord;
+    let mut cursor = actor_effect(game, actor, effect_kind);
+    let mut changed = false;
+    while let Some(mut effect) = cursor {
+        if definition.flags & DEFINITION_STACKS_AMOUNT != 0 {
+            game.effects.get_mut(effect).magnitude -= amount;
+            if game.effects.get(effect).magnitude == 0 {
+                detach_actor_effect_run(&mut state.command.pool, game, actor, effect);
+            } else if game.hero == Some(actor) {
+                services.write_message_line(&format!(
+                    "you are no longer as {}",
+                    definition.condition_text
+                ));
+            }
+            changed = true;
+            break;
+        }
+        if game.effects.get(effect).magnitude == amount {
+            while let Some(previous) = game.effects.get(effect).previous {
+                if !game
+                    .effects
+                    .get(previous)
+                    .flags
+                    .contains(EffectFlags::CHAINED)
+                {
+                    break;
+                }
+                effect = previous;
+            }
+            detach_actor_effect_run(&mut state.command.pool, game, actor, effect);
+            changed = true;
+            break;
+        }
+        cursor = game
+            .effects
+            .find_by_kind(game.effects.get(effect).next, effect_kind);
+    }
+    if changed && actor_effect(game, actor, effect_kind).is_none() {
+        let mask = action_mask(&definition) as u8;
+        if definition.flags & DEFINITION_MODIFIES_STATE != 0 {
+            game.actors.get_mut(actor).state_flags.0 &= !mask;
+        }
+        if definition.flags & DEFINITION_MODIFIES_MODES != 0 {
+            game.actors.get_mut(actor).modes.clear_mask(mask);
+        }
+    }
+    false
+}
+
+/// C: `itemall.c::create_actor_attachment`.
+// @c-function create_actor_attachment
+pub fn create_actor_attachment(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    kind: GameWord,
+) -> bool {
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::GONE)
+    {
+        return true;
+    }
+    let scratch = allocate_pool_record(&mut state.command.pool, game);
+    *game.effects.get_mut(scratch) = EffectRecord {
+        kind,
+        magnitude: GameInt::from(game.actors.get(actor).level),
+        ..EffectRecord::default()
+    };
+    apply_definition_effect(state, game, services, actor, scratch);
+    free_record_chain(&mut state.command.pool, &mut game.effects, Some(scratch));
+    false
+}
+
+/// C: `itemall.c::reveal_hidden_hazard`.
+// @c-function reveal_hidden_hazard
+pub fn reveal_hidden_hazard(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    position: Position,
+) -> bool {
+    let mut item = game.map.cell(position).floor_items;
+    while let Some(current) = item {
+        if item_effect(game, current, EFFECT_CONCEALED_ITEM).is_none()
+            && item_effect(game, current, HIDDEN_HAZARD_MARKER).is_some()
+        {
+            let record = game.items.get(current);
+            let glyph = game.item_catalog.kind(record.item_class, record.kind).glyph;
+            game.map.cell_mut(position).screen.glyph = glyph;
+            if CellGameServices::position_is_in_view(services, game, position) {
+                services.draw_map_cell(
+                    game,
+                    position,
+                    crate::cellrm::RenderedGlyph {
+                        character: glyph,
+                        colour: 0,
+                    },
+                );
+            } else {
+                game.map.cell_mut(position).screen.display_dirty = true;
+            }
+            return false;
+        }
+        item = game.items.get(current).next;
+    }
+    true
+}
+
+/// C: `itemall.c::clear_map_hazard`.
+// @c-function clear_map_hazard
+pub fn clear_map_hazard(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    position: Position,
+) -> bool {
+    let mut item = game.map.cell(position).floor_items;
+    while let Some(current) = item {
+        let record = game.items.get(current);
+        let is_hazard = game.item_catalog.kind(record.item_class, record.kind).glyph == b'^'
+            || item_effect(game, current, EFFECT_HAZARD).is_some();
+        if is_hazard {
+            if let Some(trigger) = item_effect(game, current, EFFECT_HAZARD_TRIGGER) {
+                game.effects.get_mut(trigger).handler = HAZARD_DISARMED_HANDLER;
+            }
+            if let Some(concealment) = item_effect(game, current, EFFECT_CONCEALED_ITEM) {
+                game.effects.get_mut(concealment).kind = EFFECT_NONE;
+                game.effects.get_mut(concealment).tag = TAG_NONE;
+            }
+            let glyph = map_cell_glyph(game, services, position) as u8;
+            game.map.cell_mut(position).screen.glyph = glyph;
+            if CellGameServices::position_is_in_view(services, game, position) {
+                services.draw_map_cell(
+                    game,
+                    position,
+                    crate::cellrm::RenderedGlyph {
+                        character: glyph,
+                        colour: 0,
+                    },
+                );
+            }
+            game.map.cell_mut(position).screen.display_dirty = true;
+            return false;
+        }
+        item = game.items.get(current).next;
+    }
+    true
+}
+
+/// C: `itemall.c::split_source_records`.
+// @c-function split_source_records
+pub fn split_source_records(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    source: Id<EffectRecord>,
+    position: Position,
+) -> bool {
+    const PRIMARY_A: GameWord = MASTER_VARIANT_MARK | 62;
+    const PRIMARY_B: GameWord = MASTER_VARIANT_MARK | 61;
+    const PRIMARY_C: GameWord = MASTER_VARIANT_MARK | 63;
+    const SOURCE_A: GameWord = MASTER_VARIANT_MARK | 79;
+    const SOURCE_B: GameWord = MASTER_VARIANT_MARK | 81;
+    const SECONDARY_A: GameWord = MASTER_VARIANT_MARK | 42;
+    const SECONDARY_B: GameWord = MASTER_VARIANT_MARK | 31;
+    const EXTRA_A: GameWord = MASTER_VARIANT_MARK | 32;
+    const EXTRA_B: GameWord = MASTER_VARIANT_MARK | 20;
+    services.play_sound_effect(SoundEffect::CrackleDescending);
+    let source_record = game.effects.get(source).clone();
+    let divisor = game.type_catalog.actions[action_index(&source_record)].amount_divisor;
+    let count = source_record.magnitude / GameInt::from(divisor);
+    let scratch = allocate_pool_record(&mut state.command.pool, game);
+    *game.effects.get_mut(scratch) = EffectRecord {
+        kind: match source_record.kind {
+            SOURCE_A => PRIMARY_A,
+            SOURCE_B => PRIMARY_B,
+            _ => PRIMARY_C,
+        },
+        magnitude: source_record.magnitude,
+        ..EffectRecord::default()
+    };
+    apply_bounded_area(game, services, scratch, count, position);
+    game.effects.get_mut(scratch).magnitude =
+        source_record.magnitude / AREA_HALF_DIVISOR + AREA_BASE_MAGNITUDE;
+    for kind in [SECONDARY_A, SECONDARY_B] {
+        game.effects.get_mut(scratch).kind = kind;
+        apply_bounded_area(
+            game,
+            services,
+            scratch,
+            count / AREA_HALF_DIVISOR + AREA_BASE_MAGNITUDE,
+            position,
+        );
+    }
+    if source_record.kind == SOURCE_A {
+        game.effects.get_mut(scratch).kind = EXTRA_A;
+        apply_bounded_area(
+            game,
+            services,
+            scratch,
+            count / AREA_SMALL_DIVISOR + AREA_BASE_MAGNITUDE,
+            position,
+        );
+    } else if source_record.kind == SOURCE_B {
+        game.effects.get_mut(scratch).kind = EXTRA_B;
+        apply_bounded_area(
+            game,
+            services,
+            scratch,
+            count / AREA_HALF_DIVISOR + AREA_BASE_MAGNITUDE,
+            position,
+        );
+    }
+    free_record_chain(&mut state.command.pool, &mut game.effects, Some(scratch));
+    if let Some(hero) = game.hero {
+        refresh_actor_view_edges(game, services, hero);
+    }
+    true
+}
+
+/// C: `itemall.c::identify_item_by_level`.
+// @c-function identify_item_by_level
+pub fn identify_item_by_level(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    item: Id<Item>,
+    source: Id<EffectRecord>,
+) -> bool {
+    if game.effects.get(source).magnitude >= game.items.get(item).level - 1 {
+        game.items.get_mut(item).flags.insert(ItemFlags::IDENTIFIED);
+        let name = format_item_display_name(game, services, item);
+        services.write_message_line(&format!("a{name}"));
+    } else {
+        services.write_message_line("item is too high level");
+    }
+    true
+}
+
+/// C: `itemall.c::dispatch_acting_item_failure`.
+// @c-function dispatch_acting_item_failure
+pub fn dispatch_acting_item_failure(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    item: Id<Item>,
+) -> bool {
+    if let Some(actor) = game.focus_actor {
+        services.dispatch_item_action(game, actor, item);
+    }
+    false
+}
+
+/// C: `itemall.c::accumulate_record_value`.
+// @c-function accumulate_record_value
+pub fn accumulate_record_value(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    services.write_message_line("you are still stuck in the pit");
+    let pace = crate::actorsys::ActorGameServices::pace_after_effects(services, game, actor);
+    game.actors.get_mut(actor).stored_moves =
+        game.actors.get(actor).stored_moves.wrapping_add(pace);
+    true
+}
+
+/// C: `itemall.c::update_active_record_value`.
+// @c-function update_active_record_value
+pub fn update_active_record_value(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    if game.hero == Some(actor) {
+        services.write_message_line("you are still stuck in the web");
+    }
+    let pace = crate::actorsys::ActorGameServices::pace_after_effects(services, game, actor);
+    game.actors.get_mut(actor).stored_moves =
+        game.actors.get(actor).stored_moves.wrapping_add(pace);
+    true
+}
+
+/// C: `itemall.c::scan_actor_cell_objects`.
+// @c-function scan_actor_cell_objects
+pub fn scan_actor_cell_objects(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    let position = game.actors.get(actor).position;
+    let mut item = game.map.cell(position).floor_items;
+    while let Some(current) = item {
+        if item_effect(game, current, EFFECT_CELL_VALUE).is_some() {
+            accumulate_record_value(game, services, actor);
+            return false;
+        }
+        if item_effect(game, current, EFFECT_ACTIVE_CELL_VALUE).is_some() {
+            update_active_record_value(game, services, actor);
+            return false;
+        }
+        item = game.items.get(current).next;
+    }
+    game.actors
+        .get_mut(actor)
+        .modes
+        .remove(ActorModes::SCANS_FLOOR);
+    true
+}
+
+/// C: `itemall.c::apply_pit_trap`.
+// @c-function apply_pit_trap
+pub fn apply_pit_trap(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    victim: Id<Actor>,
+    source: Id<EffectRecord>,
+) -> bool {
+    const SPIKE_THRESHOLD: GameInt = 5;
+    const STUN_THRESHOLD: GameInt = 10;
+    const POISON_THRESHOLD: GameInt = 15;
+    const BOULDER_THRESHOLD: GameInt = 20;
+    const KEEPER_THRESHOLD: GameInt = 25;
+    const HOLD_TURNS_PER_LEVEL: GameInt = 30;
+    const STUN_DEFINITION: GameWord = MASTER_VARIANT_MARK | 31;
+    const RELEASE_EVENT: GameInt = 150;
+    let source_record = game.effects.get(source).clone();
+    let agility = GameInt::from(game.actors.get(victim).stats.base_stats[STAT_AGILITY]);
+    let avoidance = crate::itemcmd::ItemCommandGameServices::total_actor_effect(
+        services,
+        game,
+        victim,
+        TAG_DEXTERITY,
+        agility,
+    );
+    if services.random_below(PERCENT_ROLL_FACES) - 1 + source_record.magnitude < avoidance {
+        services.write_message_line("you avoid a pit trap");
+        return false;
+    }
+    let position = game.actors.get(victim).position;
+    let trap_level = game
+        .map
+        .cell(position)
+        .floor_items
+        .map_or(0, |trap| game.items.get(trap).level);
+    services.play_sound_effect(SoundEffect::AlternatingRise);
+    services.write_message_line("you fall into a pit!");
+    game.actors.get_mut(victim).stats.hit_points -= trap_level;
+    if game.actors.get(victim).stats.hit_points < 0 {
+        let _ = destroy_actor(&mut state.command.pool, game, services, victim);
+        return false;
+    }
+    game.actors.get_mut(victim).modes.insert(ActorModes::HELD);
+    services.schedule_effect_event(
+        game,
+        victim,
+        None,
+        trap_level.wrapping_mul(HOLD_TURNS_PER_LEVEL),
+        EventCallback::Other(RELEASE_EVENT),
+        GameInt::from(ActorModes::HELD),
+    );
+    if trap_level < SPIKE_THRESHOLD {
+        return true;
+    }
+    if trap_level > SPIKE_THRESHOLD {
+        services.write_message_line("you hit spikes at the bottom!");
+        game.actors.get_mut(victim).stats.hit_points -= trap_level;
+        if game.actors.get(victim).stats.hit_points < 0 {
+            let _ = destroy_actor(&mut state.command.pool, game, services, victim);
+            return true;
+        }
+    }
+    if trap_level > STUN_THRESHOLD {
+        services.write_message_line("you are stunned");
+        let stun = allocate_pool_record(&mut state.command.pool, game);
+        *game.effects.get_mut(stun) = EffectRecord {
+            kind: STUN_DEFINITION,
+            magnitude: trap_level,
+            ..EffectRecord::default()
+        };
+        apply_definition_effect(state, game, services, victim, stun);
+        free_record_chain(&mut state.command.pool, &mut game.effects, Some(stun));
+    }
+    if trap_level > POISON_THRESHOLD {
+        services.write_message_line("the spikes were poisoned!");
+        WorldGameServices::apply_poison(services, game, victim, source_record.clone());
+    }
+    if trap_level > BOULDER_THRESHOLD {
+        services.write_message_line("a boulder falls on your head!");
+        game.actors.get_mut(victim).stats.hit_points -= trap_level;
+        if game.actors.get(victim).stats.hit_points < 0 {
+            let _ = destroy_actor(&mut state.command.pool, game, services, victim);
+            return false;
+        }
+    }
+    if trap_level <= KEEPER_THRESHOLD {
+        return false;
+    }
+    services.write_message_line("the trapkeeper arrives!");
+    let trapkeeper = loop {
+        if let Some(actor) = create_creature(
+            &mut state.command.pool,
+            game,
+            services,
+            None,
+            None,
+            None,
+            trap_level,
+        ) {
+            break actor;
+        }
+    };
+    game.actors.get_mut(trapkeeper).quarry = game.hero;
+    set_record_state(game, trapkeeper, ActorStateFlags::HUNTING);
+    game.actors.get_mut(trapkeeper).stored_moves =
+        game.game_clock.wrapping_add(SCHEDULE_NEXT_TURN) as u16;
+    let placed = crate::actorsys::find_open_position(game, services, position);
+    place_cell_payload(game, services, placed, trapkeeper);
+    game.prepend_creature(trapkeeper);
+    false
+}
+
+/// C: `itemall.c::apply_web_to_actor`.
+// @c-function apply_web_to_actor
+pub fn apply_web_to_actor(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    source: Id<EffectRecord>,
+) -> bool {
+    const STRENGTH_DIVISOR: GameInt = 6;
+    const ESCAPE_THRESHOLD: GameInt = 17;
+    const HOLD_TICKS_PER_LEVEL: GameInt = 50;
+    const RELEASE_EVENT: GameInt = 150;
+    let strength = GameInt::from(game.actors.get(actor).stats.base_stats[0]);
+    let strength = crate::itemcmd::ItemCommandGameServices::total_actor_effect(
+        services,
+        game,
+        actor,
+        TAG_STRENGTH,
+        strength,
+    );
+    if strength - game.effects.get(source).magnitude / STRENGTH_DIVISOR > ESCAPE_THRESHOLD {
+        if game.hero == Some(actor) {
+            services.write_message_line("you rip through the web!");
+        } else if actor_visible_to_hero(game, services, actor) {
+            services.write_message_line(" it rips through the web!");
+        }
+        return false;
+    }
+    let position = game.actors.get(actor).position;
+    let web_level = game
+        .map
+        .cell(position)
+        .floor_items
+        .map_or(0, |web| game.items.get(web).level);
+    if game.hero == Some(actor) {
+        services.write_message_line("you stick to the web!");
+    } else if actor_visible_to_hero(game, services, actor) {
+        let name = WorldGameServices::describe_actor(services, game, actor);
+        services.write_message_line(&format!("the {name} is stuck to the web"));
+    }
+    game.actors.get_mut(actor).modes.insert(ActorModes::HELD);
+    services.schedule_effect_event(
+        game,
+        actor,
+        None,
+        web_level.wrapping_mul(HOLD_TICKS_PER_LEVEL),
+        EventCallback::Other(RELEASE_EVENT),
+        GameInt::from(ActorModes::HELD),
+    );
+    false
+}
+
+/// C: `itemall.c::create_item_in_empty_cell`.
+// @c-function create_item_in_empty_cell
+pub fn create_item_in_empty_cell(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    source: Id<EffectRecord>,
+    position: Position,
+) -> bool {
+    const FIELD_ITEM_CLASS: u8 = 8;
+    const FIELD_ITEM_KIND: usize = 0;
+    const FIELD_ITEM_VARIANT: usize = 1;
+    let mut cursor = game.map.cell(position).floor_items;
+    while let Some(item) = cursor {
+        if item_effect(game, item, EFFECT_ACTIVE_CELL_VALUE).is_some() {
+            return false;
+        }
+        cursor = game.items.get(item).next;
+    }
+    let property_group = if game.focus_actor == game.hero {
+        game.item_catalog.hero_field_property_group
+    } else {
+        game.item_catalog.other_field_property_group
+    };
+    let Some(item) = manufacture_item(
+        game,
+        services,
+        ItemManufactureRequest {
+            item_class: FIELD_ITEM_CLASS,
+            kind: Some(FIELD_ITEM_KIND),
+            variant: Some(FIELD_ITEM_VARIANT),
+            level: game.effects.get(source).magnitude,
+            enchantment: None,
+            property_group: Some(property_group),
+        },
+    ) else {
+        return false;
+    };
+    add_object_chain_to_cell(game, services, position, Some(item));
+    if let Some(actor) = game.map.cell(position).actor {
+        if game.hero == Some(actor) {
+            services.run_item_effects_for_actor(game, item, TAG_MAP_FIELD, actor);
+        }
+        services.run_item_effects_for_actor(game, item, TAG_ARRIVAL, actor);
+    }
+    true
+}
+
+/// C: `itemall.c::add_scaled_charge`.
+// @c-function add_scaled_charge
+pub fn add_scaled_charge(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    effect: Id<EffectRecord>,
+) -> bool {
+    const MANA_RESTORE_SCALE: GameInt = 30;
+    let maximum = GameInt::from(game.actors.get(actor).stats.maximum_mana);
+    let restored = maximum * game.effects.get(effect).magnitude / MANA_RESTORE_SCALE;
+    let mana = (GameInt::from(game.actors.get(actor).stats.mana) + restored).min(maximum);
+    game.actors.get_mut(actor).stats.mana = mana as u8;
+    if game.hero == Some(actor) {
+        services.write_message_line("your magical energies swell");
+    }
+    false
+}
+
+/// C: `itemall.c::apply_actor_boost`.
+// @c-function apply_actor_boost
+pub fn apply_actor_boost(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    item: Id<Item>,
+    effect: Id<EffectRecord>,
+) -> bool {
+    const QUALITY_RANGE: GameInt = 50;
+    const MAXIMUM_QUALITY: u8 = 50;
+    const RESET_QUALITY: u8 = 1;
+    const WARNING_ROLL: GameInt = 20;
+    const WARNING_LIMIT: GameInt = 4;
+    let name = format_item_display_name(game, services, item);
+    let amount = game.effects.get(effect).magnitude;
+    let upper = QUALITY_RANGE - amount;
+    let gain = QUALITY_RANGE - services.random_below(upper);
+    game.items.get_mut(item).quality = game.items.get(item).quality.wrapping_add(gain as u8);
+    let suffix = if let Some(damage) = item_effect(game, item, EFFECT_BROKEN_SHIELD) {
+        game.effects.get_mut(damage).magnitude -= amount;
+        if game.effects.get(damage).magnitude <= 1 {
+            detach_item_effect_run(&mut state.command.pool, game, item, damage);
+            "mended"
+        } else {
+            "partially mended"
+        }
+    } else {
+        "strengthened"
+    };
+    services.write_message_line(&format!("the{name} is {suffix}"));
+    if item_effect(game, item, EFFECT_CURSE_INVERSION).is_none()
+        && game.items.get(item).quality > MAXIMUM_QUALITY
+    {
+        game.items.get_mut(item).quality = RESET_QUALITY;
+        if services.random_below(WARNING_ROLL) < WARNING_LIMIT {
+            services.write_message_line("but it looks too fragile!");
+        }
+    }
+    true
+}
+
+/// C: `itemall.c::trigger_cell_transition`.
+// @c-function trigger_cell_transition
+pub fn trigger_cell_transition(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    position: Position,
+) -> bool {
+    const DROP_ROLL_FACES: GameInt = 10;
+    const DROP_ROLL_UNDER: GameInt = 4;
+    const DROP_ITEM_CLASS: u8 = 9;
+    const DROP_ITEM_KIND: usize = 9;
+    const DROP_ITEM_LEVEL: GameInt = 1;
+    if game.map.cell(position).terrain == TerrainKind::WALLED {
+        game.map.cell_mut(position).terrain = TerrainKind::OCCUPIED;
+        if services.random_below(DROP_ROLL_FACES) < DROP_ROLL_UNDER {
+            if let Some(item) = manufacture_item(
+                game,
+                services,
+                ItemManufactureRequest {
+                    item_class: DROP_ITEM_CLASS,
+                    kind: Some(DROP_ITEM_KIND),
+                    variant: None,
+                    level: DROP_ITEM_LEVEL,
+                    enchantment: None,
+                    property_group: None,
+                },
+            ) {
+                place_on_map(game, services, Some(position), Some(item));
+            }
+        }
+        game.map.cell_mut(position).screen.display_dirty = true;
+        if game.focus_actor == game.hero
+            && game.focus_actor.is_some_and(|actor| {
+                CellGameServices::can_see_coordinate(services, game, actor, position)
+            })
+        {
+            services.write_message_line("the wall collapses!");
+        }
+    }
+    false
+}
+
+/// C: `itemall.c::mark_wall_cell`.
+// @c-function mark_wall_cell
+pub fn mark_wall_cell(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    position: Position,
+) -> bool {
+    if game.map.cell(position).terrain == TerrainKind::OCCUPIED {
+        game.map.cell_mut(position).terrain = TerrainKind::WALLED;
+        game.map.cell_mut(position).screen.display_dirty = true;
+        if game.focus_actor == game.hero
+            && game.focus_actor.is_some_and(|actor| {
+                CellGameServices::can_see_coordinate(services, game, actor, position)
+            })
+        {
+            services.write_message_line("a wall appears!");
+        }
+    }
+    false
+}
+
+/// C: `itemall.c::apply_potion_effect`.
+// @c-function apply_potion_effect
+pub fn apply_potion_effect(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    item: Id<Item>,
+    potion: Id<EffectRecord>,
+) -> bool {
+    const DAMAGE_DIVISOR: GameInt = 2;
+    const DAMAGE_MAXIMUM: GameInt = 10;
+    const TO_HIT_MULTIPLIER: GameInt = 5;
+    const TO_HIT_MAXIMUM: GameInt = 50;
+    const POWER_MAXIMUM: GameInt = 10;
+    let potion_record = game.effects.get(potion).clone();
+    let definition = game.type_catalog.actions[action_index(&potion_record)].clone();
+    let Some(effect) = item_effect(game, item, definition.effect_kind as GameWord) else {
+        services.write_message_line("nothing happens!");
+        return false;
+    };
+    let mut amount = transformed_amount(definition.flags, potion_record.magnitude);
+    if definition.effect_kind == EFFECT_DAMAGE_BONUS {
+        amount /= DAMAGE_DIVISOR;
+        if amount == 0 {
+            amount = 1;
+        }
+        if game.effects.get(effect).magnitude + amount > DAMAGE_MAXIMUM {
+            amount = 0;
+        }
+    }
+    if definition.effect_kind == EFFECT_TO_HIT_BONUS {
+        amount = amount.wrapping_mul(TO_HIT_MULTIPLIER);
+        if game.effects.get(effect).magnitude + amount > TO_HIT_MAXIMUM {
+            amount = 0;
+        }
+    }
+    if definition.effect_kind == EFFECT_POWER_BONUS
+        && game.effects.get(effect).magnitude + amount > POWER_MAXIMUM
+    {
+        amount = 0;
+    }
+    services.play_sound_effect(SoundEffect::RisingComplex);
+    if amount != 0 {
+        let name = format_item_display_name(game, services, item);
+        services.write_message_line(&format!("the{name} is {}", definition.condition_text));
+        game.effects.get_mut(effect).magnitude += amount;
+    } else {
+        services.write_message_line("it glows and fades!");
+    }
+    true
+}
+
+/// C: `itemall.c::warn_about_fog`.
+// @c-function warn_about_fog
+pub fn warn_about_fog(
+    game: &GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    condition: Id<EffectRecord>,
+) -> bool {
+    const SKIP_ROLL: GameInt = 4;
+    const MESSAGE_ROLL: GameInt = 10;
+    const FIRST_MESSAGE_LIMIT: GameInt = 6;
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::GONE)
+        || game.effects.get(condition).flags.0 == EffectFlags::FREED
+    {
+        return true;
+    }
+    if services.random_below(SKIP_ROLL) - 1 != 0 && game.hero == Some(actor) {
+        if services.random_below(MESSAGE_ROLL) < FIRST_MESSAGE_LIMIT {
+            services.write_message_line("the fog obscures your vision!");
+        } else {
+            services.write_message_line("a deep fog rises up!");
+        }
+    }
+    false
+}
+
+/// C: `itemall.c::walk_mutating_effects`.
+// @c-function walk_mutating_effects
+pub fn walk_mutating_effects(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    mut owner: Option<Id<Item>>,
+    tag: GameWord,
+) -> bool {
+    const HANDLER_RUNNING: GameWord = 8;
+    while let Some(item) = owner {
+        let mut effect = game.effects.find_by_tag(game.items.get(item).effects, tag);
+        while let Some(current) = effect {
+            let original_next = game.effects.get(current).next;
+            let mut scan = original_next;
+            while let Some(record) = scan {
+                if !game
+                    .effects
+                    .get(record)
+                    .flags
+                    .contains(EffectFlags::CHAINED)
+                {
+                    break;
+                }
+                scan = game.effects.get(record).next;
+            }
+            if let Some(record) = scan {
+                scan = game.effects.get(record).next;
+            }
+            let handler = game.effects.get(current).handler;
+            if handler != 0 {
+                game.effects.get_mut(current).flags.insert(HANDLER_RUNNING);
+                services.dispatch_mutating_item_handler(game, handler, item, current);
+                game.effects.get_mut(current).flags.0 &= !HANDLER_RUNNING;
+            }
+            effect = if original_next
+                .is_some_and(|next| game.effects.get(next).flags.0 != EffectFlags::FREED)
+            {
+                original_next
+            } else {
+                scan
+            };
+            effect = game.effects.find_by_tag(effect, tag);
+        }
+        owner = if game.items.get(item).flags.contains(ItemFlags::CHAINED) {
+            game.items.get(item).next
+        } else {
+            None
+        };
+    }
+    false
+}
+
+/// C: `itemall.c::consume_eligible_effect`.
+// @c-function consume_eligible_effect
+pub fn consume_eligible_effect(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    owner: Id<Item>,
+    threshold: Id<EffectRecord>,
+) -> bool {
+    let limit = game.effects.get(threshold).magnitude;
+    let mut effect = game.items.get(owner).effects;
+    while let Some(current) = effect {
+        let record = game.effects.get(current);
+        if record.kind & MASTER_VARIANT_MARK != 0 && record.magnitude <= limit {
+            detach_item_effect_run(&mut state.command.pool, game, owner, current);
+            services.write_message_line("the magical aura fades away");
+            break;
+        }
+        effect = record.next;
+    }
+    true
+}
+
+/// C: `itemall.c::process_charged_wand`.
+// @c-function process_charged_wand
+pub fn process_charged_wand(
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    wand: Id<Item>,
+    source: Id<EffectRecord>,
+) -> bool {
+    const CHARGE_DIVISOR: GameInt = 6;
+    const OVERLOAD_CHARGE: GameInt = 6;
+    const FUMBLE_ROLL: GameInt = 20;
+    const FUMBLE_LIMIT: GameInt = 2;
+    const EXPLOSION_CHANCE: GameInt = 51;
+    if let Some(charge) = item_effect(game, wand, EFFECT_ITEM_CHARGES) {
+        game.effects.get_mut(charge).magnitude +=
+            game.effects.get(source).magnitude / CHARGE_DIVISOR + 1;
+        if (game.effects.get(charge).magnitude > OVERLOAD_CHARGE
+            || services.random_below(FUMBLE_ROLL) < FUMBLE_LIMIT)
+            && services.random_below(PERCENT_ROLL_FACES) < EXPLOSION_CHANCE
+        {
+            services.play_sound_effect(SoundEffect::CrackleDescending);
+            services.write_message_line("it explodes in multi-colored fire!!");
+            let position = game.items.get(wand).position();
+            let mut floor = game.map.cell(position).floor_items;
+            while floor.is_some_and(|item| item != wand) {
+                floor = floor.and_then(|item| game.items.get(item).next);
+            }
+            if floor.is_none() {
+                if let Some(actor) = game.focus_actor {
+                    if let Some(slots) = game.actors.get_mut(actor).equipment.as_mut() {
+                        if slots.right_hand() == Some(wand) {
+                            slots.set_right_hand(None);
+                        } else if slots.left_hand() == Some(wand) {
+                            slots.set_left_hand(None);
+                        } else {
+                            services.write_message_line("no wand");
+                        }
+                    }
+                    let actor_position = game.actors.get(actor).position;
+                    add_object_chain_to_cell(game, services, actor_position, Some(wand));
+                }
+            }
+            services.remove_item_record(game, wand, true);
+            return false;
+        }
+    }
+    services.write_message_line("it glows for a while");
+    game.items.get_mut(wand).flags.remove(ItemFlags::IDENTIFIED);
+    false
+}
+
+fn selected_menu_item(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    prompt: &str,
+    full_page: bool,
+) -> Option<Id<Item>> {
+    match select_menu_list_record(&mut state.command.menu, game, services, prompt, full_page) {
+        Some(MenuTarget::Item(item)) => Some(item),
+        _ => None,
+    }
+}
+
+/// C: `itemall.c::apply_potion_to_held_item`.
+// @c-function apply_potion_to_held_item
+pub fn apply_potion_to_held_item(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    source: Id<EffectRecord>,
+) -> bool {
+    const SHATTER_CHANCE_SCALE: GameInt = 2;
+    clear_screen_entries(&mut state.command.menu);
+    let (right, left, shield) = game
+        .actors
+        .get(actor)
+        .equipment
+        .as_ref()
+        .map(|slots| {
+            (
+                slots.right_hand(),
+                slots.left_hand(),
+                slots.items[crate::model::EquipmentSlots::SHIELD_ARM],
+            )
+        })
+        .unwrap_or((None, None, None));
+    if let Some(item) = right {
+        add_text_list_entry(&mut state.command.menu, game, MenuTarget::Item(item), None);
+    }
+    if let Some(item) = left.filter(|item| Some(*item) != right && Some(*item) != shield) {
+        add_text_list_entry(&mut state.command.menu, game, MenuTarget::Item(item), None);
+    }
+    let mut item = if state.command.menu.entries.is_empty() {
+        services.write_message_line("nothing in hand!");
+        None
+    } else if state.command.menu.entries.len() > 1 {
+        selected_menu_item(state, game, services, "which hand? ", true)
+    } else {
+        right.or(left)
+    };
+    if state.command.menu.entries.is_empty() {
+        return false;
+    }
+    let Some(selected) = item.take() else {
+        services.write_message_line("must have item in hand!");
+        return false;
+    };
+    if apply_potion_effect(game, services, selected, source)
+        && services.random_below(PERCENT_ROLL_FACES)
+            < game
+                .effects
+                .get(source)
+                .magnitude
+                .wrapping_mul(SHATTER_CHANCE_SCALE)
+    {
+        if let Some(slots) = game.actors.get_mut(actor).equipment.as_mut() {
+            if slots.left_hand() == Some(selected) {
+                slots.set_left_hand(None);
+            }
+            if slots.right_hand() == Some(selected) {
+                slots.set_right_hand(None);
+            }
+        }
+        release_item_chain(&mut state.command.pool, game, Some(selected));
+        services.play_sound_effect(SoundEffect::CrackleDescending);
+        services.write_message_line("it explodes into fine shards");
+    }
+    false
+}
+
+/// C: `itemall.c::spawn_random_single_record`.
+// @c-function spawn_random_single_record
+pub fn spawn_random_single_record(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+) -> bool {
+    const PRIMARY_A: GameWord = MASTER_VARIANT_MARK | 62;
+    const PRIMARY_B: GameWord = MASTER_VARIANT_MARK | 61;
+    const PRIMARY_C: GameWord = MASTER_VARIANT_MARK | 63;
+    const KIND_ROLL: GameInt = 10;
+    const PRIMARY_A_LIMIT: GameInt = 4;
+    const PRIMARY_B_LIMIT: GameInt = 6;
+    const LEVEL_DIVISOR: GameInt = 4;
+    services.play_sound_effect(SoundEffect::CrackleDescending);
+    let kind = if services.random_below(KIND_ROLL) < PRIMARY_A_LIMIT {
+        PRIMARY_A
+    } else if services.random_below(KIND_ROLL) < PRIMARY_B_LIMIT {
+        PRIMARY_B
+    } else {
+        PRIMARY_C
+    };
+    let magnitude = game.dungeon_level / LEVEL_DIVISOR + AREA_BASE_MAGNITUDE;
+    let divisor =
+        game.type_catalog.actions[usize::from(kind & MASTER_VARIANT_INDEX_MASK)].amount_divisor;
+    let radius = magnitude / GameInt::from(divisor);
+    let record = allocate_pool_record(&mut state.command.pool, game);
+    *game.effects.get_mut(record) = EffectRecord {
+        kind,
+        magnitude,
+        ..EffectRecord::default()
+    };
+    let position = loop {
+        let row = GameInt::from(game.viewport.top)
+            + services.random_below(GameInt::from(game.viewport.rows))
+            - 1;
+        let column = GameInt::from(game.viewport.left)
+            + services.random_below(GameInt::from(game.viewport.columns))
+            - 1;
+        let position = Position::new(row as u8, column as u8);
+        if game.map.cell(position).terrain == TerrainKind::OCCUPIED {
+            break position;
+        }
+    };
+    apply_bounded_area(game, services, record, radius, position);
+    free_record_chain(&mut state.command.pool, &mut game.effects, Some(record));
+    false
+}
+
+fn rolled_direction(roll: GameInt) -> Option<Direction> {
+    match roll {
+        1 => Some(Direction::SouthWest),
+        2 => Some(Direction::South),
+        3 => Some(Direction::SouthEast),
+        4 => Some(Direction::West),
+        6 => Some(Direction::East),
+        7 => Some(Direction::NorthWest),
+        8 => Some(Direction::North),
+        9 => Some(Direction::NorthEast),
+        _ => None,
+    }
+}
+
+/// C: `itemall.c::resolve_actor_cast`.
+// @c-function resolve_actor_cast
+pub fn resolve_actor_cast(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    source: Id<EffectRecord>,
+) -> bool {
+    const NONHERO_RESISTANCE_MULTIPLIER: GameInt = 3;
+    const MAXIMUM_RESISTANCE_PERCENT: GameInt = 90;
+    const DIRECTION_ROLL_FACES: GameInt = 9;
+    if game.actors.get(actor).quarry == Some(actor) {
+        services.write_message_line("ph1");
+    }
+    let Some(target) = game.actors.get(actor).quarry else {
+        return true;
+    };
+    if actor_effect(game, actor, EFFECT_CONFUSION).is_some() {
+        let direction = loop {
+            if let Some(direction) = rolled_direction(services.random_below(DIRECTION_ROLL_FACES)) {
+                break direction;
+            }
+        };
+        return crate::itemcmd::ItemCommandGameServices::object_attempt_step(
+            services, game, actor, direction,
+        );
+    }
+    if let Some(effect) = actor_effect(game, target, EFFECT_REMOVED_ON_HIT) {
+        detach_actor_effect(&mut state.command.pool, game, target, effect);
+    }
+    let caster_visible = !game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::HIDDEN)
+        || game
+            .actors
+            .get(target)
+            .state_flags
+            .contains(ActorStateFlags::SEES_HIDDEN);
+    let actor_name = if caster_visible {
+        WorldGameServices::describe_actor(services, game, actor)
+    } else {
+        String::new()
+    };
+    if game
+        .actors
+        .get(target)
+        .state_flags
+        .contains(ActorStateFlags::GONE)
+    {
+        return true;
+    }
+    let hit = resolve_actor_attack(game, services, actor, target);
+    let mut interrupted = false;
+    let mut damage = 0;
+    if hit {
+        services.play_sound_effect(SoundEffect::CrashLayered);
+        let target_state = game.actors.get(target).state_flags;
+        if target_state.contains(ActorStateFlags::CASTING)
+            || target_state.contains(ActorStateFlags::ASLEEP)
+        {
+            set_record_state(game, target, ActorStateFlags::HUNTING);
+            game.actors.get_mut(target).stored_moves =
+                game.game_clock.wrapping_add(SCHEDULE_NEXT_TURN) as u16;
+            interrupted = true;
+        }
+        damage = crate::itemcmd::ItemCommandGameServices::total_actor_effect(
+            services,
+            game,
+            actor,
+            TAG_DAMAGE_BONUS,
+            GameInt::from(game.actors.get(actor).stats.damage),
+        );
+    }
+    let action = &game.type_catalog.actions[action_index(game.effects.get(source))];
+    let prefix = if caster_visible {
+        format!("the {actor_name} ")
+    } else {
+        "it ".to_owned()
+    };
+    let verb = if hit {
+        format!("{}s", action.name)
+    } else {
+        format!("tries to {}", action.name)
+    };
+    let target_name = if game.hero == Some(target) {
+        " you!".to_owned()
+    } else {
+        let name = WorldGameServices::describe_actor(services, game, target);
+        format!(" the {name}")
+    };
+    if actor_visible_to_hero(game, services, actor) {
+        services.write_message_line(&format!("{prefix}{verb}{target_name}"));
+    }
+    if damage != 0 {
+        damage = intercept_damage_with_shield(&mut state.command, game, services, target, damage);
+        let mut resistance = crate::itemcmd::ItemCommandGameServices::total_actor_effect(
+            services,
+            game,
+            target,
+            EFFECT_GRIP_RESISTANCE,
+            0,
+        );
+        if game.hero != Some(target) {
+            resistance = resistance.wrapping_mul(NONHERO_RESISTANCE_MULTIPLIER);
+        }
+        resistance = resistance.min(MAXIMUM_RESISTANCE_PERCENT);
+        damage -= damage * resistance / PERCENT_ROLL_FACES;
+        let armour = crate::itemcmd::ItemCommandGameServices::total_actor_effect(
+            services,
+            game,
+            target,
+            TAG_ARMOUR_OR_POWER,
+            GameInt::from(game.actors.get(target).stats.armour_base),
+        )
+        .min(MAXIMUM_RESISTANCE_PERCENT);
+        damage -= damage * armour / PERCENT_ROLL_FACES;
+        game.actors.get_mut(target).stats.hit_points -= damage;
+        game.actors.get_mut(target).stats.hit_points = game
+            .actors
+            .get(target)
+            .stats
+            .hit_points
+            .min(game.actors.get(target).stats.maximum_hit_points);
+        if (game.actors.get(target).leader.is_some() || game.hero == Some(target)) && interrupted {
+            services.write_message_line("the spellcast is interrupted");
+        }
+    }
+    let speed = attack_speed_tier(game, services, actor);
+    if speed == 0 {
+        services.write_message_line("no hits!");
+    } else {
+        let pace = crate::actorsys::ActorGameServices::pace_after_effects(services, game, actor);
+        game.actors.get_mut(actor).stored_moves = game
+            .actors
+            .get(actor)
+            .stored_moves
+            .wrapping_add(pace / speed as u16 + 1);
+    }
+    if game.actors.get(target).stats.hit_points < 0 {
+        let _ = destroy_actor(&mut state.command.pool, game, services, target);
+    }
+    true
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum LineShape {
+    Diagonal,
+    RowOnly,
+    ColumnOnly,
+    ColumnMajor,
+    RowMajor,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct GridLine {
+    target_row: GameInt,
+    target_column: GameInt,
+    original_row_delta: GameInt,
+    original_column_delta: GameInt,
+    row_step: GameInt,
+    column_step: GameInt,
+    determinant: GameInt,
+    shape: LineShape,
+}
+
+impl GridLine {
+    fn new(start: Position, target: Position) -> Self {
+        let start_row = GameInt::from(start.row);
+        let start_column = GameInt::from(start.column);
+        let row_delta = GameInt::from(target.row) - start_row;
+        let column_delta = GameInt::from(target.column) - start_column;
+        let row_distance = row_delta.abs();
+        let column_distance = column_delta.abs();
+        let mut shape = if row_distance == column_distance {
+            LineShape::Diagonal
+        } else if column_distance > row_distance {
+            LineShape::ColumnMajor
+        } else {
+            LineShape::RowMajor
+        };
+        if row_distance == 0 {
+            shape = LineShape::ColumnOnly;
+        }
+        if column_distance == 0 {
+            shape = LineShape::RowOnly;
+        }
+        Self {
+            target_row: GameInt::from(target.row),
+            target_column: GameInt::from(target.column),
+            original_row_delta: row_delta,
+            original_column_delta: column_delta,
+            row_step: if row_delta > 0 { 1 } else { -1 },
+            column_step: if column_delta > 0 { 1 } else { -1 },
+            determinant: -(column_delta * start_row) + row_delta * start_column,
+            shape,
+        }
+    }
+
+    fn reached(self, position: Position) -> bool {
+        GameInt::from(position.row) == self.target_row
+            && GameInt::from(position.column) == self.target_column
+    }
+
+    fn advance(self, position: Position) -> Position {
+        let mut row = GameInt::from(position.row);
+        let mut column = GameInt::from(position.column);
+        match self.shape {
+            LineShape::Diagonal => {
+                row += self.row_step;
+                column += self.column_step;
+            }
+            LineShape::ColumnOnly => column += self.column_step,
+            LineShape::RowOnly => row += self.row_step,
+            LineShape::ColumnMajor => {
+                column += self.column_step;
+                row = (self.determinant - self.original_row_delta * column)
+                    / -self.original_column_delta;
+            }
+            LineShape::RowMajor => {
+                row += self.row_step;
+                column =
+                    (self.original_column_delta * row + self.determinant) / self.original_row_delta;
+            }
+        }
+        Position::new(row as u8, column as u8)
+    }
+}
+
+fn packed_target(game: &GameState, effect: Id<EffectRecord>) -> Option<Position> {
+    const TARGET_ROW_SHIFT: u32 = 8;
+    let target = game.effects.get(effect).next?;
+    let packed = game.effects.get(target).magnitude as GameWord;
+    Some(Position::new(
+        (packed >> TARGET_ROW_SHIFT) as u8,
+        packed as u8,
+    ))
+}
+
+/// C: `itemall.c::projectile_fly_to_target`.
+// @c-function projectile_fly_to_target
+pub fn projectile_fly_to_target(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    projectile: Id<Item>,
+    flight: Id<EffectRecord>,
+) -> bool {
+    const RANGE_COST_PER_SQUARE: GameInt = 10;
+    const BLOCKING_APPEARANCE: u8 = 50;
+    let start = game.items.get(projectile).position();
+    if game
+        .hero
+        .is_some_and(|hero| CellGameServices::can_see_coordinate(services, game, hero, start))
+    {
+        services.play_sound_effect(SoundEffect::NoiseLong);
+    }
+    if game.effects.get(flight).magnitude == 0 {
+        place_on_map(game, services, Some(start), Some(projectile));
+        detach_item_effect_run(&mut state.command.pool, game, projectile, flight);
+        return false;
+    }
+    let Some(target) = packed_target(game, flight) else {
+        detach_item_effect_run(&mut state.command.pool, game, projectile, flight);
+        return false;
+    };
+    let mut remaining = game.effects.get(flight).magnitude / RANGE_COST_PER_SQUARE;
+    let record = game.items.get(projectile);
+    let glyph = game.item_catalog.kind(record.item_class, record.kind).glyph;
+    let line = GridLine::new(start, target);
+    let mut position = start;
+    while !line.reached(position) {
+        let previous = position;
+        position = line.advance(position);
+        if !cell_accepts_object(
+            game,
+            GameInt::from(position.row),
+            GameInt::from(position.column),
+        ) {
+            if let Some(actor) = game.map.cell(position).actor {
+                if run_to_hit_handlers(game, services, actor, projectile, 0) != 0 {
+                    resolve_item_impact(&mut state.command, game, services, actor, projectile);
+                    break;
+                }
+            }
+            if let Some(feature) = game.map.cell(position).floor_items {
+                if game.items.get(feature).appearance >= BLOCKING_APPEARANCE {
+                    crate::commands::apply_mode_four_action(game, services, projectile, feature);
+                    break;
+                }
+            }
+            place_on_map(game, services, Some(previous), Some(projectile));
+            break;
+        }
+        if game.items.get(projectile).flags.0 == ItemFlags::FREED {
+            return false;
+        }
+        if CellGameServices::position_is_in_view(services, game, position)
+            && game.hero.is_some_and(|hero| {
+                CellGameServices::can_see_coordinate(services, game, hero, position)
+            })
+        {
+            services.animate_projectile_step(game, position, glyph);
+            game.map.cell_mut(position).screen.display_dirty = true;
+        }
+        if remaining <= 0 {
+            break;
+        }
+        remaining -= 1;
+    }
+    if game.items.get(projectile).flags.0 != ItemFlags::FREED
+        && game.items.get(projectile).row == start.row
+        && game.items.get(projectile).column == start.column
+    {
+        place_on_map(game, services, Some(position), Some(projectile));
+    }
+    if game.items.get(projectile).flags.0 != ItemFlags::FREED
+        && game.effects.get(flight).flags.0 != EffectFlags::FREED
+    {
+        detach_item_effect_run(&mut state.command.pool, game, projectile, flight);
+    }
+    false
+}
+
+/// C: `itemall.c::move_actor_along_line`.
+// @c-function move_actor_along_line
+pub fn move_actor_along_line(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    movement: Id<EffectRecord>,
+) -> bool {
+    const STEP_DIVISOR: GameInt = 10;
+    const COLLISION_APPEARANCE: u8 = 50;
+    const SCROLL_MARGIN: GameInt = 4;
+    let start = game.actors.get(actor).position;
+    if game.effects.get(movement).kind == EFFECT_ITEM_FLIGHT
+        && game.effects.get(movement).magnitude == 0
+    {
+        return false;
+    }
+    let mut remaining = game.effects.get(movement).magnitude / STEP_DIVISOR;
+    if actor_visible_to_hero(game, services, actor) {
+        services.play_sound_effect(SoundEffect::NoiseLong);
+    }
+    let Some(target) = packed_target(game, movement) else {
+        detach_actor_effect(&mut state.command.pool, game, actor, movement);
+        return false;
+    };
+    let line = GridLine::new(start, target);
+    let mut position = start;
+    let mut last_open = start;
+    while !line.reached(position) {
+        position = line.advance(position);
+        if !cell_accepts_object(
+            game,
+            GameInt::from(position.row),
+            GameInt::from(position.column),
+        ) {
+            if last_open != start {
+                detach_actor_from_cell(game, services, actor);
+                add_actor_to_cell(game, services, last_open, actor);
+            }
+            if let Some(occupant) = game.map.cell(position).actor {
+                services.resolve_actor_collision(game, actor, occupant);
+            } else if let Some(feature) = game.map.cell(position).floor_items {
+                if game.items.get(feature).appearance >= COLLISION_APPEARANCE {
+                    services.apply_position_damage(game, actor, feature);
+                }
+            }
+            if !game
+                .actors
+                .get(actor)
+                .state_flags
+                .contains(ActorStateFlags::GONE)
+            {
+                detach_actor_effect(&mut state.command.pool, game, actor, movement);
+            }
+            return false;
+        }
+        last_open = position;
+        if game
+            .actors
+            .get(actor)
+            .state_flags
+            .contains(ActorStateFlags::GONE)
+        {
+            return false;
+        }
+        if remaining <= 0 {
+            break;
+        }
+        remaining -= 1;
+    }
+    if position != start {
+        detach_actor_from_cell(game, services, actor);
+        add_actor_to_cell(game, services, position, actor);
+    }
+    detach_actor_effect(&mut state.command.pool, game, actor, movement);
+    if game.hero == Some(actor) {
+        if !services.record_is_in_view(game, actor) {
+            services.adjust_view_after_forced_move(game, actor, SCROLL_MARGIN);
+        }
+        refresh_actor_view_edges(game, services, actor);
+    }
+    if game
+        .actors
+        .get(actor)
+        .modes
+        .contains(ActorModes::SCANS_FLOOR)
+    {
+        scan_actor_cell_objects(game, services, actor);
+    }
+    false
+}
+
+fn is_gem(game: &GameState, item: Id<Item>) -> bool {
+    let record = game.items.get(item);
+    matches!(
+        game.item_catalog.kind(record.item_class, record.kind).role,
+        ItemKindRole::GemChainAnchor | ItemKindRole::GemChainFollower
+    )
+}
+
+fn make_effect(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    kind: GameWord,
+    strength: GameInt,
+    magnitude: GameInt,
+    tag: GameWord,
+    handler: GameInt,
+) -> Id<EffectRecord> {
+    let effect = allocate_pool_record(pool, game);
+    *game.effects.get_mut(effect) = EffectRecord {
+        kind,
+        strength,
+        magnitude,
+        tag,
+        handler,
+        ..EffectRecord::default()
+    };
+    effect
+}
+
+/// C: `itemall.c::craft_item_attachment`.
+// @c-function craft_item_attachment
+pub fn craft_item_attachment(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+    action: Id<EffectRecord>,
+) -> bool {
+    const ATTEMPT_DIVISOR: GameInt = 5;
+    const SHATTER_ROLL_MULTIPLIER: GameInt = 3;
+    const ATTACHMENT_LEVEL_DIVISOR: u8 = 2;
+    const PICKUP_HANDLER: GameInt = 110;
+    const FASTENED_HANDLER: GameInt = 123;
+    if game.actors.get(actor).equipment.is_none() {
+        return false;
+    }
+    clear_screen_entries(&mut state.command.menu);
+    let (right, left) = game
+        .actors
+        .get(actor)
+        .equipment
+        .as_ref()
+        .map(|slots| (slots.right_hand(), slots.left_hand()))
+        .unwrap_or((None, None));
+    let mut tool = None;
+    for candidate in [right, left].into_iter().flatten() {
+        if is_gem(game, candidate) {
+            add_text_list_entry(
+                &mut state.command.menu,
+                game,
+                MenuTarget::Item(candidate),
+                None,
+            );
+            tool = Some(candidate);
+        }
+    }
+    if state.command.menu.entries.is_empty() {
+        services.write_message_line("no gem in hand!");
+        return false;
+    }
+    if state.command.menu.entries.len() > 1 {
+        tool = selected_menu_item(state, game, services, "which gem? ", true);
+    }
+    let Some(tool) = tool else {
+        services.write_message_line("neither");
+        return false;
+    };
+    if game.items.get(tool).flags.contains(ItemFlags::SPELL_WOVEN) {
+        services.write_message_line("gem has spells on it already ");
+        return false;
+    }
+    let attempt_count = game.effects.get(action).magnitude / ATTEMPT_DIVISOR + 1;
+    let mut attempt = 0;
+    while attempt < attempt_count {
+        clear_screen_entries(&mut state.command.menu);
+        let mut book = list_pack_spellbooks(&mut state.command, game, actor);
+        if state.command.menu.entries.is_empty() {
+            services.write_message_line("no spellbook in pack");
+            return false;
+        }
+        if state.command.menu.entries.len() > 1 {
+            book = selected_menu_item(state, game, services, "which book?", false);
+        }
+        let Some(book) = book else {
+            services.write_message_line("none");
+            walk_mutating_effects(game, services, Some(tool), TAG_ON_PICK_UP);
+            return false;
+        };
+        clear_screen_entries(&mut state.command.menu);
+        let mut page = list_spellbook_pages(&mut state.command, game, book);
+        if state.command.menu.entries.is_empty() {
+            services.write_message_line("no pages in spellbook!");
+            walk_mutating_effects(game, services, Some(tool), TAG_ON_PICK_UP);
+            return false;
+        }
+        if state.command.menu.entries.len() > 1 {
+            page = selected_menu_item(state, game, services, "Which page?", false);
+        }
+        let Some(page) = page else {
+            services.write_message_line("none");
+            walk_mutating_effects(game, services, Some(tool), TAG_ON_PICK_UP);
+            return false;
+        };
+
+        clear_screen_entries(&mut state.command.menu);
+        let mut record = game.items.get(page).effects;
+        while let Some(effect) = record {
+            let snapshot = game.effects.get(effect);
+            let definition = usize::from(snapshot.kind & MASTER_VARIANT_INDEX_MASK);
+            let craftable = snapshot.kind & MASTER_VARIANT_MARK != 0
+                && game
+                    .type_catalog
+                    .craft_attachments
+                    .get(definition)
+                    .copied()
+                    .unwrap_or_default()
+                    != CraftAttachmentKind::Unsupported;
+            if craftable {
+                add_text_list_entry(
+                    &mut state.command.menu,
+                    game,
+                    MenuTarget::Effect(effect),
+                    None,
+                );
+            }
+            let mut end = effect;
+            while game.effects.get(end).flags.contains(EffectFlags::CHAINED) {
+                let Some(next) = game.effects.get(end).next else {
+                    break;
+                };
+                end = next;
+            }
+            record = game.effects.get(end).next;
+        }
+        let Some(selected) = select_ability_from_menu(
+            &mut state.command.menu,
+            game,
+            services,
+            "which spell?",
+            false,
+        ) else {
+            services.write_message_line("none");
+            continue;
+        };
+        if services.random_below(attempt_count * SHATTER_ROLL_MULTIPLIER) <= attempt + 1 {
+            if let Some(slots) = game.actors.get_mut(actor).equipment.as_mut() {
+                if slots.right_hand() == Some(tool) {
+                    slots.set_right_hand(None);
+                }
+                if slots.left_hand() == Some(tool) {
+                    slots.set_left_hand(None);
+                }
+            }
+            release_item_chain(&mut state.command.pool, game, Some(tool));
+            services.play_sound_effect(SoundEffect::CrackleDescending);
+            services.write_message_line("the gem explodes into fine shards!");
+            return true;
+        }
+        let selected_record = game.effects.get(selected).clone();
+        let definition_index = usize::from(selected_record.kind & MASTER_VARIANT_INDEX_MASK);
+        let scale = GameInt::from(game.actors.get(actor).level / ATTACHMENT_LEVEL_DIVISOR);
+        match game
+            .type_catalog
+            .craft_attachments
+            .get(definition_index)
+            .copied()
+            .unwrap_or_default()
+        {
+            CraftAttachmentKind::Paired => {
+                let pickup = make_effect(
+                    &mut state.command.pool,
+                    game,
+                    selected_record.kind,
+                    selected_record.strength,
+                    scale,
+                    TAG_ON_PICK_UP,
+                    PICKUP_HANDLER,
+                );
+                let mut head = game.items.get(tool).effects;
+                attach_generation_record(
+                    &mut game.effects,
+                    &mut head,
+                    pickup,
+                    EffectFlags::CHAINED,
+                );
+                game.items.get_mut(tool).effects = head;
+                let fastened = make_effect(
+                    &mut state.command.pool,
+                    game,
+                    selected_record.kind,
+                    selected_record.strength,
+                    scale,
+                    TAG_FASTENED_ITEM,
+                    FASTENED_HANDLER,
+                );
+                let mut head = game.items.get(tool).effects;
+                attach_generation_record(&mut game.effects, &mut head, fastened, 0);
+                game.items.get_mut(tool).effects = head;
+            }
+            CraftAttachmentKind::Single => {
+                let handler = game.type_catalog.actions[definition_index].handler;
+                let taught = make_effect(
+                    &mut state.command.pool,
+                    game,
+                    selected_record.kind,
+                    selected_record.strength,
+                    scale,
+                    TAG_TAUGHT_SPELL,
+                    handler,
+                );
+                let mut head = game.items.get(tool).effects;
+                attach_generation_record(&mut game.effects, &mut head, taught, 0);
+                game.items.get_mut(tool).effects = head;
+            }
+            CraftAttachmentKind::Unsupported => {
+                services.write_message_line("cannot weave this spell!");
+                attempt += 1;
+                continue;
+            }
+        }
+        game.items
+            .get_mut(tool)
+            .flags
+            .insert(ItemFlags::SPELL_WOVEN);
+        let name = &game.type_catalog.actions[definition_index].name;
+        services.write_message_line(&format!("adding{name} to gem"));
+        attempt += 1;
+    }
+    walk_mutating_effects(game, services, Some(tool), TAG_ON_PICK_UP);
+    true
+}
+
+fn actor_uses_first_spell_tradition(game: &GameState, actor: Id<Actor>) -> bool {
+    const DIVINE_LIBRARY_TRAIT: GameWord = 8;
+    let record = game.actors.get(actor);
+    game.bestiary.species[usize::from(record.kind_index)].variants[usize::from(record.variant.0)]
+        .traits
+        & DIVINE_LIBRARY_TRAIT
+        != 0
+}
+
+fn book_is_readable(game: &GameState, item: Id<Item>, first_tradition: bool) -> bool {
+    if first_tradition {
+        game.items
+            .get(item)
+            .flags
+            .contains(ItemFlags::FIRST_SPELL_TRADITION)
+    } else {
+        game.items
+            .get(item)
+            .flags
+            .contains(ItemFlags::SECOND_SPELL_TRADITION)
+    }
+}
+
+/// C: `itemall.c::transfer_selected_item`.
+// @c-function transfer_selected_item
+pub fn transfer_selected_item(
+    state: &mut ItemState,
+    game: &mut GameState,
+    services: &mut impl ItemGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    let first_tradition = actor_uses_first_spell_tradition(game, actor);
+    clear_screen_entries(&mut state.command.menu);
+    let mut chosen = list_pack_spellbooks(&mut state.command, game, actor);
+    if state.command.menu.entries.is_empty() {
+        services.write_message_line("no spellbook in pack");
+        return false;
+    }
+    if state.command.menu.entries.len() > 1 {
+        chosen = selected_menu_item(state, game, services, "copy from which book?", false);
+    }
+    let Some(chosen) = chosen else {
+        services.write_message_line("none");
+        return false;
+    };
+    if !book_is_readable(game, chosen, first_tradition) {
+        services.write_message_line("cannot read this spellbook!");
+        return false;
+    }
+    clear_screen_entries(&mut state.command.menu);
+    let mut source = list_spellbook_pages(&mut state.command, game, chosen);
+    if state.command.menu.entries.is_empty() {
+        services.write_message_line("no pages in spellbook!");
+        return false;
+    }
+    if state.command.menu.entries.len() > 1 {
+        source = selected_menu_item(state, game, services, "which page?", false);
+    }
+    let Some(source) = source else {
+        services.write_message_line("none");
+        return false;
+    };
+    clear_screen_entries(&mut state.command.menu);
+    let mut effect = game.items.get(source).effects;
+    while let Some(record) = effect {
+        if game.effects.get(record).kind & MASTER_VARIANT_MARK != 0 {
+            add_text_list_entry(
+                &mut state.command.menu,
+                game,
+                MenuTarget::Effect(record),
+                None,
+            );
+        }
+        effect = game.effects.get(record).next;
+    }
+    let Some(selected) = select_ability_from_menu(
+        &mut state.command.menu,
+        game,
+        services,
+        "which spell?",
+        false,
+    ) else {
+        services.write_message_line("none");
+        return false;
+    };
+    clear_screen_entries(&mut state.command.menu);
+    let _ = list_pack_spellbooks(&mut state.command, game, actor);
+    if state.command.menu.entries.is_empty() {
+        services.write_message_line("no spellbook in pack");
+        return false;
+    }
+    if state.command.menu.entries.len() == 1 {
+        services.write_message_line("no spellbook to copy to");
+        return false;
+    }
+    let target = selected_menu_item(state, game, services, "copy to which book?", false);
+    let Some(mut target) = target else {
+        services.write_message_line("none");
+        return false;
+    };
+    if !book_is_readable(game, target, first_tradition) {
+        services.write_message_line("cannot read this spellbook!");
+        return false;
+    }
+    if target == chosen {
+        services.write_message_line("cannot copy a spell onto itself");
+        return true;
+    }
+    let selected_kind = game.effects.get(selected).kind;
+    let spell_level = game.type_catalog.actions
+        [usize::from(selected_kind & MASTER_VARIANT_INDEX_MASK)]
+    .spell_level;
+    for _ in 0..spell_level {
+        target = game
+            .items
+            .get(target)
+            .next
+            .expect("spellbook target has one page for every spell level");
+    }
+    let mut insertion = game.items.get(target).effects;
+    while let Some(current) = insertion {
+        let current_kind = game.effects.get(current).kind;
+        if current_kind & MASTER_VARIANT_MARK != 0 && current_kind as i16 >= selected_kind as i16 {
+            break;
+        }
+        insertion = game.effects.get(current).next;
+    }
+    let snapshot = game.effects.get(selected).clone();
+    if game.items.get(source).effects == Some(selected) {
+        game.items.get_mut(source).effects = snapshot.next;
+    }
+    if let Some(previous) = snapshot.previous {
+        game.effects.get_mut(previous).next = snapshot.next;
+    }
+    if let Some(next) = snapshot.next {
+        game.effects.get_mut(next).previous = snapshot.previous;
+    }
+    game.effects.get_mut(selected).previous = None;
+    game.effects.get_mut(selected).next = None;
+    if let Some(insertion) = insertion {
+        if game.effects.get(insertion).kind == selected_kind {
+            services.write_message_line("cannot copy spell onto itself");
+            free_record_chain(&mut state.command.pool, &mut game.effects, Some(selected));
+            return true;
+        }
+        let previous = game.effects.get(insertion).previous;
+        if game.items.get(target).effects == Some(insertion) {
+            game.items.get_mut(target).effects = Some(selected);
+        }
+        game.effects.get_mut(selected).previous = previous;
+        game.effects.get_mut(selected).next = Some(insertion);
+        if let Some(previous) = previous {
+            game.effects.get_mut(previous).next = Some(selected);
+        }
+        game.effects.get_mut(insertion).previous = Some(selected);
+    } else {
+        let mut head = game.items.get(target).effects;
+        attach_generation_record(&mut game.effects, &mut head, selected, 0);
+        game.items.get_mut(target).effects = head;
+    }
+    services.write_message_line("spell transcribed");
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Actor, MapGrid};
+
+    #[test]
+    fn definition_amount_transform_preserves_recovered_order() {
+        assert_eq!(transformed_amount(0, 19), 19);
+        assert_eq!(transformed_amount(DEFINITION_REDUCES_AMOUNT, 19), 4);
+        assert_eq!(
+            transformed_amount(
+                DEFINITION_REDUCES_AMOUNT
+                    | DEFINITION_QUADRUPLES_AMOUNT
+                    | DEFINITION_NEGATES_AMOUNT,
+                19,
+            ),
+            -16
+        );
+    }
+
+    #[test]
+    fn grid_line_matches_axis_diagonal_and_uneven_steps() {
+        fn positions(start: Position, target: Position) -> Vec<Position> {
+            let line = GridLine::new(start, target);
+            let mut result = Vec::new();
+            let mut position = start;
+            while !line.reached(position) {
+                position = line.advance(position);
+                result.push(position);
+            }
+            result
+        }
+
+        assert_eq!(
+            positions(Position::new(10, 10), Position::new(13, 13)),
+            [
+                Position::new(11, 11),
+                Position::new(12, 12),
+                Position::new(13, 13)
+            ]
+        );
+        assert_eq!(
+            positions(Position::new(10, 10), Position::new(10, 7)),
+            [
+                Position::new(10, 9),
+                Position::new(10, 8),
+                Position::new(10, 7)
+            ]
+        );
+        assert_eq!(
+            positions(Position::new(10, 10), Position::new(12, 15)),
+            [
+                Position::new(10, 11),
+                Position::new(10, 12),
+                Position::new(11, 13),
+                Position::new(11, 14),
+                Position::new(12, 15)
+            ]
+        );
+    }
+
+    #[test]
+    fn effect_run_detach_releases_only_the_flagged_group() {
+        let mut state = ItemState::default();
+        let mut game = GameState {
+            map: MapGrid::new(100, 50),
+            ..GameState::default()
+        };
+        let actor = game.actors.insert(Actor::default());
+        let first = game.effects.insert(EffectRecord {
+            flags: EffectFlags(EffectFlags::CHAINED),
+            ..EffectRecord::default()
+        });
+        let second = game.effects.insert(EffectRecord {
+            previous: Some(first),
+            ..EffectRecord::default()
+        });
+        let retained = game.effects.insert(EffectRecord {
+            previous: Some(second),
+            ..EffectRecord::default()
+        });
+        game.effects.get_mut(first).next = Some(second);
+        game.effects.get_mut(second).next = Some(retained);
+        game.actors.get_mut(actor).effects = Some(first);
+
+        detach_actor_effect_run(&mut state.command.pool, &mut game, actor, first);
+
+        assert_eq!(game.actors.get(actor).effects, Some(retained));
+        assert_eq!(game.effects.get(retained).previous, None);
+        assert_eq!(game.effects.get(first).flags.0, EffectFlags::FREED);
+        assert_eq!(game.effects.get(second).flags.0, EffectFlags::FREED);
+        assert_ne!(game.effects.get(retained).flags.0, EffectFlags::FREED);
+    }
+
+    #[test]
+    fn exclusive_actor_states_match_the_three_c_cases() {
+        let mut game = GameState::default();
+        let actor = game.actors.insert(Actor {
+            state_flags: ActorStateFlags(
+                ActorStateFlags::HUNTING | ActorStateFlags::ASLEEP | ActorStateFlags::CASTING,
+            ),
+            ..Actor::default()
+        });
+        set_record_state(&mut game, actor, ActorStateFlags::ASLEEP);
+        assert_eq!(
+            game.actors.get(actor).state_flags.0 & 7,
+            ActorStateFlags::ASLEEP
+        );
+        set_record_state(&mut game, actor, ActorStateFlags::CASTING);
+        assert_eq!(
+            game.actors.get(actor).state_flags.0 & 7,
+            ActorStateFlags::CASTING
+        );
+    }
+}

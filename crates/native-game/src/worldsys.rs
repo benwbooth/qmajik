@@ -1492,8 +1492,8 @@ fn is_gem_win_chain(items: &Arena<Item>, catalog: &ItemCatalog, item: Id<Item>) 
 mod tests {
     use super::*;
     use crate::model::{
-        ActionDefinition, Dice, EnchantmentDefinition, GenerationTemplate, ItemFlags, ItemKind,
-        MapGrid,
+        ActionApplicability, ActionDefinition, ActionExpiry, Dice, EnchantmentDefinition,
+        GenerationTemplate, ItemFlags, ItemKind, MapGrid,
     };
     use std::collections::VecDeque;
 
@@ -2077,8 +2077,9 @@ mod tests {
             amount_divisor: 0,
             effect_kind: 0,
             flags: 0,
-            required_actor_kind: None,
-            required_actor_variant: None,
+            applicability: ActionApplicability::None,
+            expiry: ActionExpiry::None,
+            created_record_handler: 0,
         }];
         game.type_catalog.divine_spells = vec![0];
         let mut random_values = vec![1; 9];
