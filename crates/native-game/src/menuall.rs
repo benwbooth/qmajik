@@ -1,0 +1,2367 @@
+//! Direct translation of `recomp/source/menuall.c`.
+//!
+//! This unit owns the shared keyed menus, inventory/equipment chains, item
+//! commands, and one-cell movement. The native representation uses typed
+//! menu targets and arena identities instead of the recovered global union
+//! buffer and pointer casts.
+
+use crate::cellrm::{
+    add_actor_to_cell, add_object_chain_to_cell, cell_accepts_object, cell_transmits_sight,
+    detach_actor_from_cell, place_on_map,
+};
+use crate::itemcmd::{pick_map_target, place_current_linked_target, ItemCommandGameServices};
+use crate::model::{
+    Actor, ActorModes, ActorStateFlags, Direction, EffectRecord, GameInt, GameState, GameWord, Id,
+    Item, ItemFlags, ItemKindRole, Position, TerrainKind,
+};
+use crate::navall::direction_from_roll;
+use crate::platform::SoundEffect;
+use crate::poolmem::{
+    allocate_item_record, allocate_pool_record, free_record_chain, release_item_chain, PoolState,
+};
+use crate::worldsys::{attach_item_effect, format_item_display_name};
+
+const MENU_BUFFER_CAPACITY: usize = 52;
+const MENU_PAGE_ENTRIES: usize = 14;
+const MENU_PAGING_THRESHOLD: usize = 15;
+const MENU_MAXIMUM_TEXT_WIDTH: usize = 56;
+const KEY_ESCAPE: u16 = 27;
+const KEY_FULL_PAGE: u16 = b'?' as u16;
+const KEY_NEXT_PAGE: u16 = b' ' as u16;
+const KEY_PREVIOUS_PAGE: u16 = b'-' as u16;
+const EFFECT_QUANTITY: GameWord = 10;
+const EFFECT_ITEM_CHARGES: GameWord = 12;
+const EFFECT_CONTAINER: GameWord = 83;
+const EFFECT_CURSED_ITEM: GameWord = 128;
+const EFFECT_CONFUSION: GameWord = 137;
+const EFFECT_WALL_PASSAGE: GameWord = 135;
+const EFFECT_ENCHANTMENT: GameWord = 4;
+const EFFECT_LIGHT: GameWord = MASTER_VARIANT_MARK | 16;
+const EFFECT_DARKNESS: GameWord = MASTER_VARIANT_MARK | 17;
+const TAG_ON_TAKE_OFF: GameWord = 1_002;
+const TAG_FASTENED_ITEM: GameWord = 1_003;
+const TAG_ON_WEAR: GameWord = 1_001;
+const TAG_DEPARTURE: GameWord = 1_006;
+const TAG_ENTITY_ARRIVAL: GameWord = 1_008;
+const TAG_ON_OPERATE: GameWord = 1_016;
+const TAG_ON_READ: GameWord = 1_020;
+const TAG_ZAP_ACTION: GameWord = 1_021;
+const TAG_STRENGTH: GameWord = 1_030;
+const TAG_INVENTORY_VALUE: GameWord = 1_035;
+const TAG_DEXTERITY: GameWord = 1_054;
+const CATEGORY_LOCATION_MASK: GameWord = 0x03ff;
+const CATEGORY_SHIELD_ARM: GameWord = 0x0100;
+const CATEGORY_READABLE: GameWord = 0x1000;
+const CATEGORY_WEARABLE: GameWord = 0x4000;
+const CATEGORY_WAND: GameWord = 0x8000;
+const DESCRIPTOR_STACKS: GameWord = 0x1000;
+const DESCRIPTOR_FASTENS_TO_ITEM: GameWord = 0x4000;
+const DESCRIPTOR_LIST_WHEN_CONTAINED: GameWord = 0x4000;
+const DESCRIPTOR_EFFECTS_STOP: GameWord = 0x8000;
+const RECORD_RUN_CONTINUES: GameWord = 1;
+const MASTER_VARIANT_MARK: GameWord = 0x8000;
+const MASTER_VARIANT_INDEX_MASK: GameWord = 0x7fff;
+const EQUIPMENT_SLOT_COUNT: usize = 16;
+const STAT_STRENGTH: usize = 0;
+const STAT_DEXTERITY: usize = 1;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MenuTarget {
+    Item(Id<Item>),
+    Effect(Id<EffectRecord>),
+    Actor(Id<Actor>),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MenuEntry {
+    pub key: u8,
+    pub caption: String,
+    pub target: MenuTarget,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct MenuState {
+    pub entries: Vec<MenuEntry>,
+    pub next_label: usize,
+    pub saved_screen_cells: Vec<Vec<u8>>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RenderedMenuEntry {
+    pub key: u8,
+    pub caption: String,
+    pub detail: String,
+}
+
+/// Cross-unit and host operations used by `menuall.c`.
+pub trait MenuGameServices: ItemCommandGameServices {
+    fn clear_menu_rows(&mut self, rows: usize);
+    fn render_menu_page(&mut self, prompt: &str, entries: &[RenderedMenuEntry]);
+    fn restore_menu_rows(&mut self, rows: usize, saved_cells: &[Vec<u8>]);
+    fn echo_menu_key(&mut self, key: u8);
+    fn resolve_actor_attack(
+        &mut self,
+        game: &mut GameState,
+        attacker: Id<Actor>,
+        defender: Id<Actor>,
+    ) -> bool;
+    fn melee_apply_hit_damage(
+        &mut self,
+        game: &mut GameState,
+        attacker: Id<Actor>,
+        defender: Id<Actor>,
+    );
+    fn attack_speed_tier(&mut self, game: &GameState, actor: Id<Actor>) -> GameWord;
+    fn scan_actor_cell_objects(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool;
+    fn trigger_cell_transition(&mut self, game: &mut GameState, position: Position);
+    fn show_wall_collision_message(&mut self, game: &GameState, actor: Id<Actor>);
+    fn inspect_current_cell(&mut self, game: &mut GameState, item: Id<Item>);
+    fn start_item_flight(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        item: Id<Item>,
+        target: Position,
+    );
+    fn refresh_actor_view_edges(&mut self, game: &GameState, actor: Id<Actor>);
+    fn noticing_roll(&mut self, game: &GameState, position: Position) -> GameInt;
+    fn effective_seeing(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt;
+    fn read_text_input(&mut self, maximum_bytes: usize) -> String;
+    fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: GameWord);
+    fn check_gem_win_condition(&mut self, game: &mut GameState, actor: Id<Actor>, item: Id<Item>);
+    fn show_cursed_item_message(&mut self);
+    fn apply_item_effect_to_actor(
+        &mut self,
+        game: &mut GameState,
+        source: MenuTarget,
+        actor: Id<Actor>,
+    );
+    fn apply_mode_four_action(&mut self, game: &mut GameState, source: MenuTarget, item: Id<Item>);
+}
+
+fn label_key(game: &GameState, index: usize) -> u8 {
+    game.menu_catalog
+        .label_templates
+        .get(index)
+        .and_then(|label| label.bytes().next())
+        .unwrap_or(b'a'.wrapping_add(index as u8))
+}
+
+fn target_detail(
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    target: MenuTarget,
+    show_details: bool,
+) -> String {
+    match target {
+        MenuTarget::Item(item) => format_item_display_name(game, services, item),
+        MenuTarget::Effect(effect) => {
+            let record = game.effects.get(effect);
+            if record.kind & MASTER_VARIANT_MARK == 0 {
+                String::new()
+            } else {
+                let action = &game.type_catalog.actions
+                    [usize::from(record.kind & MASTER_VARIANT_INDEX_MASK)];
+                if show_details {
+                    format!("{} ({})", action.name, action.mana_cost)
+                } else {
+                    action.name.clone()
+                }
+            }
+        }
+        MenuTarget::Actor(actor) => game.actors.get(actor).name.clone(),
+    }
+}
+
+/// C: `menuall.c::clear_screen_entries`.
+// @c-function clear_screen_entries
+pub fn clear_screen_entries(state: &mut MenuState) {
+    state.entries.clear();
+    state.next_label = 0;
+}
+
+/// C: `menuall.c::add_text_list_entry`.
+// @c-function add_text_list_entry
+pub fn add_text_list_entry(
+    state: &mut MenuState,
+    game: &GameState,
+    target: MenuTarget,
+    suffix: Option<&str>,
+) {
+    if state.entries.len() >= MENU_BUFFER_CAPACITY {
+        return;
+    }
+    let key = label_key(game, state.next_label);
+    state.next_label += 1;
+    let caption = suffix
+        .map(|suffix| format!("{}:{suffix}:", char::from(key)))
+        .unwrap_or_else(|| format!("{}:", char::from(key)));
+    state.entries.push(MenuEntry {
+        key,
+        caption,
+        target,
+    });
+}
+
+/// C: `menuall.c::clear_screen_rows`.
+// @c-function clear_screen_rows
+pub fn clear_screen_rows(services: &mut impl MenuGameServices, rows: usize) {
+    services.clear_menu_rows(rows);
+}
+
+/// C: `menuall.c::copy_visible_terrain`.
+// @c-function copy_visible_terrain
+pub fn copy_visible_terrain(state: &mut MenuState, game: &GameState, width: usize) {
+    state.saved_screen_cells = vec![vec![b' '; width]; 24];
+    for screen_row in 0..24usize {
+        for screen_column in 0..width {
+            let row = usize::from(game.viewport.top) + screen_row;
+            let column = usize::from(game.viewport.left) + screen_column;
+            if row <= 99 && column <= 49 {
+                state.saved_screen_cells[screen_row][screen_column] = game
+                    .map
+                    .cell(Position::new(row as u8, column as u8))
+                    .screen
+                    .glyph;
+            }
+        }
+    }
+}
+
+/// C: `menuall.c::redraw_screen_rows`.
+// @c-function redraw_screen_rows
+pub fn redraw_screen_rows(state: &MenuState, services: &mut impl MenuGameServices, rows: usize) {
+    services.restore_menu_rows(rows, &state.saved_screen_cells);
+}
+
+/// C: `menuall.c::select_menu_list_record`.
+// @c-function select_menu_list_record
+pub fn select_menu_list_record(
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    prompt: &str,
+    open_full_page_immediately: bool,
+) -> Option<MenuTarget> {
+    if state.entries.is_empty() {
+        return None;
+    }
+    let mut full_page_opened = false;
+    let mut key = if open_full_page_immediately {
+        KEY_FULL_PAGE
+    } else {
+        services.write_message_line(&format!(
+            "{prompt}[{} - {} ? <ESC>]",
+            char::from(state.entries[0].key),
+            char::from(state.entries[state.entries.len() - 1].key)
+        ));
+        services.read_key_code()
+    };
+    if key <= u16::from(u8::MAX) {
+        MenuGameServices::echo_menu_key(services, key as u8);
+    }
+    let mut first = 0usize;
+    let mut last = state.entries.len().saturating_sub(1).min(MENU_PAGE_ENTRIES);
+    let page_rows = if state.entries.len() > MENU_PAGING_THRESHOLD {
+        16
+    } else {
+        state.entries.len() + 1
+    };
+    copy_visible_terrain(state, game, page_rows);
+    while key == KEY_FULL_PAGE {
+        clear_screen_rows(services, page_rows);
+        full_page_opened = true;
+        let mut rendered = Vec::new();
+        for entry in &state.entries[first..=last] {
+            let detail = target_detail(game, services, entry.target, false);
+            let allowed = MENU_MAXIMUM_TEXT_WIDTH.saturating_sub(entry.caption.len());
+            rendered.push(RenderedMenuEntry {
+                key: entry.key,
+                caption: entry.caption.clone(),
+                detail: detail.chars().take(allowed).collect(),
+            });
+        }
+        let mut page_prompt = format!(
+            "{prompt}[{} - {}",
+            char::from(state.entries[first].key),
+            char::from(state.entries[last].key)
+        );
+        if state.entries.len() > MENU_PAGING_THRESHOLD {
+            page_prompt.push_str(", <SPACE> next page, - previous page,");
+        }
+        page_prompt.push_str(" <ESC> ]");
+        services.render_menu_page(&page_prompt, &rendered);
+        key = services.read_key_code();
+        if key <= u16::from(u8::MAX) {
+            MenuGameServices::echo_menu_key(services, key as u8);
+        }
+        if key == KEY_ESCAPE {
+            break;
+        }
+        if key == KEY_NEXT_PAGE && state.entries.len() > MENU_PAGING_THRESHOLD {
+            if last + MENU_PAGE_ENTRIES <= state.entries.len() - 1 {
+                last += MENU_PAGE_ENTRIES;
+                first += MENU_PAGE_ENTRIES;
+            } else {
+                last = state.entries.len() - 1;
+                first = last - MENU_PAGE_ENTRIES;
+            }
+            key = KEY_FULL_PAGE;
+        } else if key == KEY_PREVIOUS_PAGE && state.entries.len() > MENU_PAGING_THRESHOLD {
+            if first >= MENU_PAGE_ENTRIES {
+                first -= MENU_PAGE_ENTRIES;
+                last -= MENU_PAGE_ENTRIES;
+            } else {
+                first = 0;
+                last = MENU_PAGE_ENTRIES;
+            }
+            key = KEY_FULL_PAGE;
+        }
+    }
+    let selected = state
+        .entries
+        .iter()
+        .find(|entry| u16::from(entry.key) == key)
+        .map(|entry| entry.target);
+    if full_page_opened {
+        redraw_screen_rows(state, services, page_rows);
+    }
+    selected
+}
+
+/// C: `menuall.c::select_ability_from_menu`.
+// @c-function select_ability_from_menu
+pub fn select_ability_from_menu(
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    prompt: &str,
+    show_details: bool,
+) -> Option<Id<EffectRecord>> {
+    if state.entries.is_empty() {
+        return None;
+    }
+    services.write_message_line(&format!(
+        "{prompt}[{} - {} ? <ESC>]",
+        char::from(state.entries[0].key),
+        char::from(state.entries[state.entries.len() - 1].key)
+    ));
+    let mut key = services.read_key_code();
+    let page_rows = if state.entries.len() > 15 {
+        16
+    } else {
+        state.entries.len() + 1
+    };
+    let mut displayed = false;
+    while key == KEY_FULL_PAGE {
+        copy_visible_terrain(state, game, page_rows);
+        clear_screen_rows(services, page_rows);
+        displayed = true;
+        let rendered = state
+            .entries
+            .clone()
+            .into_iter()
+            .map(|entry| RenderedMenuEntry {
+                key: entry.key,
+                caption: entry.caption,
+                detail: target_detail(game, services, entry.target, show_details),
+            })
+            .collect::<Vec<_>>();
+        services.render_menu_page(prompt, &rendered);
+        key = services.read_key_code();
+    }
+    let selected = state
+        .entries
+        .iter()
+        .find(|entry| u16::from(entry.key) == key)
+        .and_then(|entry| match entry.target {
+            MenuTarget::Effect(effect) => Some(effect),
+            _ => None,
+        });
+    if displayed {
+        redraw_screen_rows(state, services, page_rows);
+    }
+    selected
+}
+
+fn item_effect(game: &GameState, item: Id<Item>, kind: GameWord) -> Option<Id<EffectRecord>> {
+    game.effects
+        .find_by_kind(game.items.get(item).effects, kind)
+}
+
+fn item_descriptor(game: &GameState, item: Id<Item>) -> &crate::model::ItemVariant {
+    let record = game.items.get(item);
+    &game
+        .item_catalog
+        .kind(record.item_class, record.kind)
+        .variants[usize::from(record.variant)]
+}
+
+fn detach_item_effect(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    item: Id<Item>,
+    effect: Id<EffectRecord>,
+) {
+    let mut head = game.items.get(item).effects;
+    game.effects.detach(&mut head, effect);
+    game.items.get_mut(item).effects = head;
+    free_record_chain(pool, &mut game.effects, Some(effect));
+}
+
+/// C: `menuall.c::unlink_and_recycle_record`.
+// @c-function unlink_and_recycle_record
+pub fn unlink_and_recycle_record(pool: &mut PoolState, game: &mut GameState, record: Id<Item>) {
+    let previous = game.items.get(record).previous;
+    let next = game.items.get(record).next;
+    if let Some(previous) = previous {
+        game.items.get_mut(previous).next = next;
+    }
+    if let Some(next) = next {
+        game.items.get_mut(next).previous = previous;
+    }
+    release_item_chain(pool, game, Some(record));
+}
+
+/// C: `menuall.c::unlink_headed_node`.
+// @c-function unlink_headed_node
+pub fn unlink_headed_node(game: &mut GameState, actor: Id<Actor>) {
+    let previous = game.actors.get(actor).previous;
+    let next = game.actors.get(actor).next;
+    if let Some(previous) = previous {
+        game.actors.get_mut(previous).next = next;
+    }
+    if game.creature_head == Some(actor) {
+        game.creature_head = next;
+    }
+    if let Some(next) = next {
+        game.actors.get_mut(next).previous = previous;
+    }
+    game.actors.get_mut(actor).previous = None;
+    game.actors.get_mut(actor).next = None;
+}
+
+/// C: `menuall.c::unlink_fastened_item_run`.
+// @c-function unlink_fastened_item_run
+pub fn unlink_fastened_item_run(game: &mut GameState, first_item: Id<Item>) {
+    let mut last_item = first_item;
+    while game.items.get(last_item).flags.contains(ItemFlags::CHAINED) {
+        let Some(next) = game.items.get(last_item).next else {
+            break;
+        };
+        last_item = next;
+    }
+    let previous = game.items.get(first_item).previous;
+    let next = game.items.get(last_item).next;
+    if let Some(previous) = previous {
+        game.items.get_mut(previous).next = next;
+    }
+    if let Some(next) = next {
+        game.items.get_mut(next).previous = previous;
+    }
+    game.items.get_mut(first_item).previous = None;
+    game.items.get_mut(last_item).next = None;
+}
+
+/// C: `menuall.c::unlink_node`.
+// @c-function unlink_node
+pub fn unlink_node(game: &mut GameState, record: MenuTarget) {
+    match record {
+        MenuTarget::Item(item) => {
+            let previous = game.items.get(item).previous;
+            let next = game.items.get(item).next;
+            if let Some(previous) = previous {
+                game.items.get_mut(previous).next = next;
+            }
+            if let Some(next) = next {
+                game.items.get_mut(next).previous = previous;
+            }
+            game.items.get_mut(item).previous = None;
+            game.items.get_mut(item).next = None;
+        }
+        MenuTarget::Effect(effect) => {
+            let previous = game.effects.get(effect).previous;
+            let next = game.effects.get(effect).next;
+            if let Some(previous) = previous {
+                game.effects.get_mut(previous).next = next;
+            }
+            if let Some(next) = next {
+                game.effects.get_mut(next).previous = previous;
+            }
+            game.effects.get_mut(effect).previous = None;
+            game.effects.get_mut(effect).next = None;
+        }
+        MenuTarget::Actor(actor) => unlink_headed_node(game, actor),
+    }
+}
+
+/// C: `menuall.c::unlink_actor_node`.
+// @c-function unlink_actor_node
+pub fn unlink_actor_node(
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    owner: Id<Actor>,
+    node: Id<Item>,
+) -> bool {
+    let mut cursor = game.actors.get(owner).inventory;
+    while cursor.is_some() && cursor != Some(node) {
+        cursor = game.items.get(cursor.unwrap()).next;
+    }
+    if cursor != Some(node) {
+        return true;
+    }
+    let position = game.actors.get(owner).position;
+    game.items.get_mut(node).row = position.row;
+    game.items.get_mut(node).column = position.column;
+    let _ = services.run_item_tag_until_handled(game, node, TAG_ENTITY_ARRIVAL);
+    let descriptor_stops = item_descriptor(game, node).flags & DESCRIPTOR_EFFECTS_STOP != 0;
+    let mut last = node;
+    if descriptor_stops {
+        while let Some(next) = game.items.get(last).next {
+            if !game.items.get(next).flags.contains(ItemFlags::IN_PILE) {
+                break;
+            }
+            last = next;
+            game.items.get_mut(last).row = position.row;
+            game.items.get_mut(last).column = position.column;
+            while game.items.get(last).flags.contains(ItemFlags::CHAINED) {
+                let Some(next) = game.items.get(last).next else {
+                    break;
+                };
+                last = next;
+                game.items.get_mut(last).row = position.row;
+                game.items.get_mut(last).column = position.column;
+            }
+        }
+    } else {
+        while game.items.get(last).flags.contains(ItemFlags::CHAINED) {
+            let Some(next) = game.items.get(last).next else {
+                break;
+            };
+            last = next;
+            game.items.get_mut(last).row = position.row;
+            game.items.get_mut(last).column = position.column;
+        }
+    }
+    let previous = game.items.get(node).previous;
+    let next = game.items.get(last).next;
+    if game.actors.get(owner).inventory == Some(node) {
+        game.actors.get_mut(owner).inventory = next;
+    }
+    if let Some(previous) = previous {
+        game.items.get_mut(previous).next = next;
+    }
+    if let Some(next) = next {
+        game.items.get_mut(next).previous = previous;
+    }
+    game.items.get_mut(last).next = None;
+    game.items.get_mut(node).previous = None;
+    false
+}
+
+/// C: `menuall.c::items_do_not_stack`.
+// @c-function items_do_not_stack
+pub fn items_do_not_stack(game: &GameState, candidate: Id<Item>, existing: Id<Item>) -> bool {
+    let candidate_item = game.items.get(candidate);
+    let existing_item = game.items.get(existing);
+    if candidate_item.appearance != existing_item.appearance
+        || candidate_item.item_class != existing_item.item_class
+        || candidate_item.variant != existing_item.variant
+        || candidate_item.flags != existing_item.flags
+        || candidate_item.kind != existing_item.kind
+    {
+        return true;
+    }
+    let mut effect = candidate_item.effects;
+    while let Some(current) = effect {
+        let candidate_effect = game.effects.get(current);
+        if candidate_effect.kind != EFFECT_QUANTITY {
+            let Some(matching) = game
+                .effects
+                .find_by_kind(existing_item.effects, candidate_effect.kind)
+            else {
+                return true;
+            };
+            let matching = game.effects.get(matching);
+            if candidate_effect.handler != matching.handler
+                || candidate_effect.flags != matching.flags
+                || candidate_effect.tag != matching.tag
+                || candidate_effect.strength != matching.strength
+                || (candidate_effect.kind == EFFECT_ENCHANTMENT
+                    && candidate_effect.magnitude != matching.magnitude)
+            {
+                return true;
+            }
+        }
+        effect = candidate_effect.next;
+    }
+    false
+}
+
+/// C: `menuall.c::clone_object_record`.
+// @c-function clone_object_record
+pub fn clone_object_record(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    source: Id<Item>,
+) -> Id<Item> {
+    let mut copy_record = game.items.get(source).clone();
+    copy_record.next = None;
+    copy_record.previous = None;
+    copy_record.effects = None;
+    let copy = allocate_item_record(pool, game);
+    *game.items.get_mut(copy) = copy_record;
+    let mut source_detail = game.items.get(source).effects;
+    while let Some(detail) = source_detail {
+        let snapshot = game.effects.get(detail).clone();
+        source_detail = snapshot.next;
+        let copy_detail = allocate_pool_record(pool, game);
+        *game.effects.get_mut(copy_detail) = EffectRecord {
+            next: game.items.get(copy).effects,
+            previous: None,
+            ..snapshot
+        };
+        if let Some(old_head) = game.items.get(copy).effects {
+            game.effects.get_mut(old_head).previous = Some(copy_detail);
+        }
+        game.items.get_mut(copy).effects = Some(copy_detail);
+    }
+    copy
+}
+
+/// C: `menuall.c::actor_weight`.
+// @c-function actor_weight
+pub fn actor_weight(
+    game: &GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) -> GameInt {
+    let mut total = services.total_actor_effect(game, actor, TAG_INVENTORY_VALUE, 0);
+    if let Some(equipment) = game.actors.get(actor).equipment.as_ref() {
+        for (index, mut item) in equipment.items.into_iter().enumerate() {
+            while let Some(current) = item {
+                if index == crate::model::EquipmentSlots::LEFT_HAND
+                    && equipment.right_hand() == Some(current)
+                {
+                    break;
+                }
+                if index == crate::model::EquipmentSlots::SHIELD_ARM
+                    && equipment.left_hand() == Some(current)
+                {
+                    break;
+                }
+                let mut value = GameInt::from(game.items.get(current).grade);
+                if let Some(quantity) = item_effect(game, current, EFFECT_QUANTITY) {
+                    value *= game.effects.get(quantity).magnitude;
+                }
+                total += value;
+                item = game.items.get(current).next;
+            }
+        }
+    }
+    let mut item = game.actors.get(actor).inventory;
+    while let Some(current) = item {
+        let mut value = GameInt::from(game.items.get(current).grade);
+        if let Some(quantity) = item_effect(game, current, EFFECT_QUANTITY) {
+            value *= game.effects.get(quantity).magnitude;
+        }
+        total += value;
+        item = game.items.get(current).next;
+    }
+    total
+}
+
+/// C: `menuall.c::apply_record_at_encoded_position`.
+// @c-function apply_record_at_encoded_position
+pub fn apply_record_at_encoded_position(
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    record: MenuTarget,
+    target_effect: Id<EffectRecord>,
+) {
+    let encoded = game.effects.get(target_effect).magnitude as u16;
+    let position = Position::new((encoded & 255) as u8, (encoded >> 8) as u8);
+    if let Some(actor) = game.map.cell(position).actor {
+        services.apply_item_effect_to_actor(game, record, actor);
+    } else if let Some(item) = game.map.cell(position).floor_items {
+        services.apply_mode_four_action(game, record, item);
+    }
+}
+
+/// C: `menuall.c::resolve_record_position`.
+// @c-function resolve_record_position
+pub fn resolve_record_position(
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) -> (bool, Position) {
+    let record = game.actors.get(actor).clone();
+    if game.hero == Some(actor)
+        || (record.leader.is_some() && record.state_flags.contains(ActorStateFlags::CASTING))
+    {
+        return pick_map_target(game, services, actor)
+            .map(|position| (true, position))
+            .unwrap_or((false, record.position));
+    }
+    if let Some(quarry) = record.quarry {
+        return (true, game.actors.get(quarry).position);
+    }
+    (false, record.position)
+}
+
+fn item_matches_filters(
+    game: &GameState,
+    item: Id<Item>,
+    category_mask: GameWord,
+    flag_mask: GameWord,
+) -> (bool, bool) {
+    let descriptor = item_descriptor(game, item);
+    let category_match = category_mask == 0 || descriptor.categories & category_mask != 0;
+    let flag_match = flag_mask != 0 && descriptor.flags & flag_mask != 0;
+    (category_match, flag_match)
+}
+
+/// C: `menuall.c::notify_matching_items`.
+// @c-function notify_matching_items
+pub fn notify_matching_items(
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    owner: Id<Actor>,
+    category_mask: GameWord,
+    flag_mask: GameWord,
+) -> Option<Id<Item>> {
+    clear_screen_entries(state);
+    if let Some(equipment) = game.actors.get(owner).equipment.clone() {
+        if let Some(right) = equipment.right_hand() {
+            let (category_match, flag_match) =
+                item_matches_filters(game, right, category_mask, flag_mask);
+            if category_match {
+                add_text_list_entry(state, game, MenuTarget::Item(right), Some("right hand"));
+            }
+            if flag_match {
+                add_text_list_entry(state, game, MenuTarget::Item(right), Some("right hand"));
+            }
+        }
+        if let Some(left) = equipment.left_hand() {
+            let eligible_hand = Some(left)
+                != equipment.items[crate::model::EquipmentSlots::SHIELD_ARM]
+                && Some(left) != equipment.right_hand();
+            let (category_match, flag_match) =
+                item_matches_filters(game, left, category_mask, flag_mask);
+            if eligible_hand && category_match {
+                add_text_list_entry(state, game, MenuTarget::Item(left), Some("left hand"));
+            }
+            if eligible_hand && flag_match {
+                add_text_list_entry(state, game, MenuTarget::Item(left), Some("left hand"));
+            }
+        }
+    }
+    let mut current = game.actors.get(owner).inventory;
+    while let Some(item) = current {
+        let (category_match, flag_match) =
+            item_matches_filters(game, item, category_mask, flag_mask);
+        if !game.items.get(item).flags.contains(ItemFlags::IN_PILE) {
+            if category_match {
+                add_text_list_entry(state, game, MenuTarget::Item(item), None);
+            }
+            if flag_match {
+                add_text_list_entry(state, game, MenuTarget::Item(item), None);
+            }
+        }
+        let mut end = item;
+        while game.items.get(end).flags.contains(ItemFlags::CHAINED) {
+            let Some(next) = game.items.get(end).next else {
+                break;
+            };
+            end = next;
+        }
+        current = game.items.get(end).next;
+    }
+    if state.entries.is_empty() {
+        services.write_message_line("No applicable objects");
+        return None;
+    }
+    select_menu_list_record(state, game, services, "Which one: ", false).and_then(|target| {
+        if let MenuTarget::Item(item) = target {
+            Some(item)
+        } else {
+            None
+        }
+    })
+}
+
+/// C: `menuall.c::select_held_item_by_category`.
+// @c-function select_held_item_by_category
+pub fn select_held_item_by_category(
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+    category_mask: GameWord,
+) -> Option<Id<Item>> {
+    clear_screen_entries(state);
+    let equipment = game.actors.get(actor).equipment.clone()?;
+    if let Some(right) = equipment.right_hand() {
+        let matches =
+            category_mask == 0 || item_descriptor(game, right).categories & category_mask != 0;
+        if matches {
+            if equipment.left_hand().is_none() || equipment.left_hand() == Some(right) {
+                return Some(right);
+            }
+            add_text_list_entry(state, game, MenuTarget::Item(right), None);
+        }
+    }
+    if let Some(left) = equipment.left_hand() {
+        let matches =
+            category_mask == 0 || item_descriptor(game, left).categories & category_mask != 0;
+        if matches {
+            if equipment.right_hand().is_none() || equipment.right_hand() == Some(left) {
+                return Some(left);
+            }
+            add_text_list_entry(state, game, MenuTarget::Item(left), None);
+        }
+    }
+    select_menu_list_record(state, game, services, "In hand: ", true).and_then(|target| {
+        if let MenuTarget::Item(item) = target {
+            Some(item)
+        } else {
+            None
+        }
+    })
+}
+
+/// C: `menuall.c::select_filtered_pack_item`.
+// @c-function select_filtered_pack_item
+pub fn select_filtered_pack_item(
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    owner: Id<Actor>,
+    category_filter: GameWord,
+) -> Option<Id<Item>> {
+    clear_screen_entries(state);
+    let mut current = game.actors.get(owner).inventory;
+    while let Some(item) = current {
+        if (category_filter == 0 || item_descriptor(game, item).categories & category_filter != 0)
+            && !game.items.get(item).flags.contains(ItemFlags::IN_PILE)
+        {
+            add_text_list_entry(state, game, MenuTarget::Item(item), None);
+        }
+        let mut end = item;
+        while game.items.get(end).flags.contains(ItemFlags::CHAINED) {
+            let Some(next) = game.items.get(end).next else {
+                break;
+            };
+            end = next;
+        }
+        current = game.items.get(end).next;
+    }
+    select_menu_list_record(state, game, services, "In pack: ", true).and_then(|target| {
+        if let MenuTarget::Item(item) = target {
+            Some(item)
+        } else {
+            None
+        }
+    })
+}
+
+/// C: `menuall.c::list_pack`.
+// @c-function list_pack
+pub fn list_pack(
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) {
+    if game.actors.get(actor).inventory.is_none() {
+        services.write_message_line("nothing in your pack");
+        return;
+    }
+    clear_screen_entries(state);
+    let mut current = game.actors.get(actor).inventory;
+    while let Some(item) = current {
+        if !game.items.get(item).flags.contains(ItemFlags::IN_PILE) {
+            add_text_list_entry(state, game, MenuTarget::Item(item), None);
+        }
+        let mut end = item;
+        while game.items.get(end).flags.contains(ItemFlags::CHAINED) {
+            let Some(next) = game.items.get(end).next else {
+                break;
+            };
+            end = next;
+        }
+        current = game.items.get(end).next;
+    }
+    if state.entries.is_empty() {
+        services.write_message_line("nothing in your pack");
+    } else {
+        let _ = select_menu_list_record(state, game, services, "Pack: ", true);
+    }
+}
+
+/// C: `menuall.c::draw_actor_inventory`.
+// @c-function draw_actor_inventory
+pub fn draw_actor_inventory(
+    state: &mut MenuState,
+    game: &GameState,
+    actor: Id<Actor>,
+    display_mask: GameWord,
+) {
+    let Some(equipment) = game.actors.get(actor).equipment.as_ref() else {
+        return;
+    };
+    for (index, item) in equipment.items.into_iter().enumerate() {
+        let Some(item) = item else {
+            continue;
+        };
+        if display_mask == 0 || item_descriptor(game, item).categories & display_mask != 0 {
+            let caption = game
+                .menu_catalog
+                .equipment_slot_captions
+                .get(index)
+                .map(String::as_str);
+            add_text_list_entry(state, game, MenuTarget::Item(item), caption);
+        }
+        let mut nested = game.items.get(item).next;
+        while let Some(item) = nested {
+            if item_descriptor(game, item).flags & DESCRIPTOR_LIST_WHEN_CONTAINED != 0 {
+                add_text_list_entry(state, game, MenuTarget::Item(item), Some(" pin"));
+            }
+            nested = game.items.get(item).next;
+        }
+    }
+}
+
+/// C: `menuall.c::list_equipment`.
+// @c-function list_equipment
+pub fn list_equipment(
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) {
+    if game.actors.get(actor).equipment.is_none() {
+        services.write_message_line("You have no limbs!");
+        return;
+    }
+    clear_screen_entries(state);
+    draw_actor_inventory(state, game, actor, 0);
+    if state.entries.is_empty() {
+        services.write_message_line("not wearing anything");
+    } else {
+        let _ = select_menu_list_record(state, game, services, "Equipment:", true);
+    }
+}
+
+/// C: `menuall.c::select_pin_anchor_slot`.
+// @c-function select_pin_anchor_slot
+pub fn select_pin_anchor_slot(
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) -> Option<usize> {
+    let equipment = game.actors.get(actor).equipment.clone()?;
+    clear_screen_entries(state);
+    for (index, item) in equipment.items.into_iter().enumerate() {
+        if game.menu_catalog.equipment_slot_enabled[index] {
+            if let Some(item) = item {
+                let caption = game
+                    .menu_catalog
+                    .equipment_slot_captions
+                    .get(index)
+                    .map(String::as_str);
+                add_text_list_entry(state, game, MenuTarget::Item(item), caption);
+            }
+        }
+    }
+    let target = select_menu_list_record(state, game, services, "Fasten it to what? ", true)?;
+    let MenuTarget::Item(selected) = target else {
+        return None;
+    };
+    equipment
+        .items
+        .into_iter()
+        .position(|item| item == Some(selected))
+}
+
+/// C: `menuall.c::find_free_equipment_slot`.
+// @c-function find_free_equipment_slot
+pub fn find_free_equipment_slot(
+    game: &GameState,
+    actor: Id<Actor>,
+    item: Id<Item>,
+) -> Option<usize> {
+    let locations = item_descriptor(game, item).categories & CATEGORY_LOCATION_MASK;
+    let equipment = game.actors.get(actor).equipment.as_ref()?;
+    for index in 0..10usize {
+        if locations & (1 << index) == 0 {
+            continue;
+        }
+        let mut route = index;
+        loop {
+            let definition = game.menu_catalog.equipment_slot_routes[route];
+            if equipment.items[definition.slot].is_none() {
+                return Some(definition.slot);
+            }
+            let fallback = definition.fallback?;
+            route = fallback;
+        }
+    }
+    Some(0)
+}
+
+fn item_chain_tail(game: &GameState, first: Id<Item>) -> Id<Item> {
+    let mut tail = first;
+    while let Some(next) = game.items.get(tail).next {
+        tail = next;
+    }
+    tail
+}
+
+fn stepped_position(position: Position, direction: Direction) -> Option<Position> {
+    let row = i16::from(position.row) + direction.row_step();
+    let column = i16::from(position.column) + direction.column_step();
+    if !(0..=99).contains(&row) || !(0..=49).contains(&column) {
+        return None;
+    }
+    Some(Position::new(row as u8, column as u8))
+}
+
+/// C: `menuall.c::insert_inventory_chain`.
+// @c-function insert_inventory_chain
+pub fn insert_inventory_chain(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+    item: Id<Item>,
+) -> bool {
+    let position = game.actors.get(actor).position;
+    game.items.get_mut(item).row = position.row;
+    game.items.get_mut(item).column = position.column;
+    let tail = item_chain_tail(game, item);
+    if item_descriptor(game, item).flags & DESCRIPTOR_STACKS != 0 {
+        let mut scan = game.actors.get(actor).inventory;
+        while let Some(existing) = scan {
+            if items_do_not_stack(game, item, existing) {
+                let mut end = existing;
+                while game.items.get(end).flags.contains(ItemFlags::CHAINED) {
+                    let Some(next) = game.items.get(end).next else {
+                        break;
+                    };
+                    end = next;
+                }
+                scan = game.items.get(end).next;
+                continue;
+            }
+            let existing_quantity = item_effect(game, existing, EFFECT_QUANTITY);
+            let source_quantity = item_effect(game, item, EFFECT_QUANTITY);
+            if let Some(existing_quantity) = existing_quantity {
+                game.effects.get_mut(existing_quantity).magnitude += source_quantity
+                    .map(|quantity| game.effects.get(quantity).magnitude)
+                    .unwrap_or(1);
+            } else {
+                let quantity = source_quantity
+                    .map(|quantity| game.effects.get(quantity).magnitude + 1)
+                    .unwrap_or(2);
+                let _ = attach_item_effect(game, existing, EFFECT_QUANTITY, 0, quantity, 0, 0);
+            }
+            release_item_chain(pool, game, Some(item));
+            return false;
+        }
+    }
+
+    let mut count = 0usize;
+    let mut scan = game.actors.get(actor).inventory;
+    while let Some(current) = scan {
+        if count > 49 {
+            services.write_message_line("your pack is full, it falls to the ground");
+            let _ = services.run_item_tag_until_handled(game, item, TAG_DEPARTURE);
+            add_object_chain_to_cell(game, services, position, Some(item));
+            return true;
+        }
+        let mut end = current;
+        while game.items.get(end).flags.contains(ItemFlags::CHAINED)
+            || game.items.get(end).flags.contains(ItemFlags::IN_PILE)
+        {
+            let Some(next) = game.items.get(end).next else {
+                break;
+            };
+            end = next;
+        }
+        count += 1;
+        scan = game.items.get(end).next;
+    }
+
+    let old_head = game.actors.get(actor).inventory;
+    if let Some(old_head) = old_head {
+        game.items.get_mut(old_head).previous = Some(tail);
+        game.items.get_mut(tail).next = Some(old_head);
+    }
+    let _ = services.run_item_tag_until_handled(game, item, TAG_DEPARTURE);
+    game.actors.get_mut(actor).inventory = Some(item);
+    game.items.get_mut(item).row = 0;
+    game.items.get_mut(item).column = 0;
+    while let Some(effect) =
+        item_effect(game, item, EFFECT_LIGHT).or_else(|| item_effect(game, item, EFFECT_DARKNESS))
+    {
+        detach_item_effect(pool, game, item, effect);
+    }
+    false
+}
+
+/// C: `menuall.c::stow_held_item`.
+// @c-function stow_held_item
+pub fn stow_held_item(
+    pool: &mut PoolState,
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    if game.actors.get(actor).equipment.is_none() {
+        services.write_message_line("having no hands, you can't put items in a pack!");
+        return false;
+    }
+    let Some(selected) = select_held_item_by_category(state, game, services, actor, 0) else {
+        services.write_message_line("Nothing chosen.");
+        return false;
+    };
+    let (right, left, shield) = {
+        let equipment = game.actors.get(actor).equipment.as_ref().unwrap();
+        (
+            equipment.right_hand(),
+            equipment.left_hand(),
+            equipment.items[crate::model::EquipmentSlots::SHIELD_ARM],
+        )
+    };
+    if left == Some(selected) && shield == Some(selected) {
+        let name = format_item_display_name(game, services, selected);
+        services.write_message_line(&format!("You must take off the{name} first"));
+        return false;
+    }
+    if right == Some(selected) {
+        if services.run_item_tag_until_handled(game, selected, TAG_FASTENED_ITEM) {
+            return true;
+        }
+        let _ = insert_inventory_chain(pool, game, services, actor, selected);
+        let equipment = game.actors.get_mut(actor).equipment.as_mut().unwrap();
+        equipment.set_right_hand(None);
+        if equipment.left_hand() == Some(selected) {
+            equipment.set_left_hand(None);
+        }
+    }
+    if left == Some(selected) && right != Some(selected) {
+        if services.run_item_tag_until_handled(game, selected, TAG_FASTENED_ITEM) {
+            return true;
+        }
+        let _ = insert_inventory_chain(pool, game, services, actor, selected);
+        game.actors
+            .get_mut(actor)
+            .equipment
+            .as_mut()
+            .unwrap()
+            .set_left_hand(None);
+    }
+    let name = format_item_display_name(game, services, selected);
+    services.write_message_line(&format!("the{name} goes in the pack."));
+    services.play_sound_effect(SoundEffect::BurstDescending);
+    let pace = services.pace_after_effects(game, actor);
+    game.actors.get_mut(actor).stored_moves += pace;
+    true
+}
+
+/// C: `menuall.c::zap_held_wand`.
+// @c-function zap_held_wand
+pub fn zap_held_wand(
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    if game.hero == Some(actor)
+        && game
+            .actors
+            .get(actor)
+            .modes
+            .contains(ActorModes::SHOP_RESTRICTED)
+    {
+        let message = services.action_blocked_message().to_owned();
+        services.write_message_line(&message);
+        return false;
+    }
+    if game
+        .effects
+        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .is_some()
+    {
+        services.write_message_line("too confused to zap!");
+        return false;
+    }
+    if game.actors.get(actor).equipment.is_none() {
+        services.write_message_line("You have no hands!");
+        return false;
+    }
+    let Some(wand) = select_held_item_by_category(state, game, services, actor, CATEGORY_WAND)
+    else {
+        services.write_message_line("Nothing chosen.");
+        return false;
+    };
+    let Some(charges) = item_effect(game, wand, EFFECT_ITEM_CHARGES) else {
+        services.write_message_line("No charges on this puppy!");
+        return false;
+    };
+    if game.effects.get(charges).magnitude == 0 {
+        services.write_message_line("Zero charges left!");
+        let pace = services.pace_after_effects(game, actor) / 2 + 1;
+        game.actors.get_mut(actor).stored_moves += pace;
+    } else {
+        let _ = services.run_item_tag_until_handled(game, wand, TAG_ZAP_ACTION);
+        game.effects.get_mut(charges).magnitude -= 1;
+        let pace = services.pace_after_effects(game, actor);
+        game.actors.get_mut(actor).stored_moves += pace;
+    }
+    true
+}
+
+/// C: `menuall.c::read_scroll`.
+// @c-function read_scroll
+pub fn read_scroll(
+    pool: &mut PoolState,
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    let modes = game.actors.get(actor).modes;
+    if modes.contains(ActorModes::SHOP_RESTRICTED) {
+        let message = services.action_blocked_message().to_owned();
+        services.write_message_line(&message);
+        return false;
+    }
+    if modes.contains(ActorModes::CANNOT_SEE) {
+        services.write_message_line("You are blind!");
+        return false;
+    }
+    let position = game.actors.get(actor).position;
+    if services.noticing_roll(game, position) < 100 - services.effective_seeing(game, actor) {
+        services.write_message_line("too dark to read scrolls!");
+        return false;
+    }
+    if game.actors.get(actor).equipment.is_none() {
+        services.write_message_line("You have no hands!");
+        return false;
+    }
+    if modes.contains(ActorModes::FLYING) {
+        services.write_message_line("cannot read while flying!");
+        return false;
+    }
+    let selected = notify_matching_items(state, game, services, actor, CATEGORY_READABLE, 0);
+    if state.entries.is_empty() {
+        return false;
+    }
+    let Some(item) = selected else {
+        services.write_message_line("Nothing read");
+        return false;
+    };
+    let name = format_item_display_name(game, services, item);
+    services.write_message_line(&format!("You read the{name}"));
+    let quantity = item_effect(game, item, EFFECT_QUANTITY);
+    let final_scroll = quantity.is_none_or(|effect| game.effects.get(effect).magnitude == 1);
+    if final_scroll {
+        let (right, left) = {
+            let equipment = game.actors.get(actor).equipment.as_ref().unwrap();
+            (equipment.right_hand(), equipment.left_hand())
+        };
+        if right != Some(item) && left != Some(item) {
+            let dexterity = services.total_actor_effect(
+                game,
+                actor,
+                TAG_DEXTERITY,
+                GameInt::from(game.actors.get(actor).stats.base_stats[STAT_DEXTERITY]),
+            );
+            if services.random_below(100) > dexterity * 7 {
+                services.write_message_line("your hands twitch");
+                let _ = place_current_linked_target(game, services, actor);
+            }
+            let _ = unlink_actor_node(game, services, actor, item);
+        }
+        let equipment = game.actors.get_mut(actor).equipment.as_mut().unwrap();
+        if equipment.right_hand() == Some(item) {
+            equipment.set_right_hand(None);
+        }
+        if equipment.left_hand() == Some(item) {
+            equipment.set_left_hand(None);
+        }
+        let _ = services.run_item_tag_until_handled(game, item, TAG_ON_READ);
+        release_item_chain(pool, game, Some(item));
+    } else {
+        game.effects.get_mut(quantity.unwrap()).magnitude -= 1;
+        game.items.get_mut(item).row = position.row;
+        game.items.get_mut(item).column = position.column;
+        let _ = services.run_item_tag_until_handled(game, item, TAG_ON_READ);
+    }
+    services.write_message_line("it disintegrates after being read!");
+    let pace = services.pace_after_effects(game, actor);
+    game.actors.get_mut(actor).stored_moves += pace;
+    true
+}
+
+/// C: `menuall.c::move_actor_direction`.
+// @c-function move_actor_direction
+pub fn move_actor_direction(
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+    direction: Direction,
+) -> bool {
+    let mut position = game.actors.get(actor).position;
+    let mut last_accepted = position;
+    for step in 0..4 {
+        if cell_accepts_object(
+            game,
+            GameInt::from(position.row),
+            GameInt::from(position.column),
+        ) {
+            last_accepted = position;
+            if game.hero != Some(actor) {
+                if let Some(quarry) = game.actors.get(actor).quarry {
+                    let quarry_position = game.actors.get(quarry).position;
+                    if (i16::from(quarry_position.row) - i16::from(position.row)).abs() <= 1
+                        && (i16::from(quarry_position.column) - i16::from(position.column)).abs()
+                            <= 1
+                        && services.random_below(20) < 11
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        let Some(next) = stepped_position(position, direction) else {
+            break;
+        };
+        position = next;
+        if cell_transmits_sight(
+            game,
+            GameInt::from(position.row),
+            GameInt::from(position.column),
+        ) {
+            continue;
+        }
+        let can_pass_wall = game.map.cell(position).terrain == TerrainKind::WALLED
+            && game
+                .effects
+                .find_by_kind(game.actors.get(actor).effects, EFFECT_WALL_PASSAGE)
+                .is_some();
+        if !can_pass_wall {
+            if step == 0 && game.hero != Some(actor) {
+                return false;
+            }
+            if services.random_below(20) < 11 {
+                let hero = game.hero.expect("movement visibility requires the hero");
+                if services.actor_is_visible_from(game, game.actors.get(hero).position, actor) {
+                    services.play_sound_effect(SoundEffect::NoiseLong);
+                }
+            }
+            detach_actor_from_cell(game, services, actor);
+            add_actor_to_cell(game, services, last_accepted, actor);
+            let pace = services.pace_after_effects(game, actor);
+            game.actors.get_mut(actor).stored_moves += pace;
+            if game.hero == Some(actor) {
+                if let Some(item) = game.map.cell(position).floor_items {
+                    services.inspect_current_cell(game, item);
+                }
+            }
+            return true;
+        }
+    }
+    if !cell_accepts_object(
+        game,
+        GameInt::from(position.row),
+        GameInt::from(position.column),
+    ) {
+        position = last_accepted;
+    }
+    detach_actor_from_cell(game, services, actor);
+    add_actor_to_cell(game, services, position, actor);
+    if services.random_below(20) < 11 {
+        let hero = game.hero.expect("movement visibility requires the hero");
+        if services.actor_is_visible_from(game, game.actors.get(hero).position, actor) {
+            services.play_sound_effect(SoundEffect::NoiseLong);
+        }
+    }
+    if game.hero == Some(actor) {
+        if let Some(item) = game.map.cell(position).floor_items {
+            services.inspect_current_cell(game, item);
+        }
+    }
+    let pace = services.pace_after_effects(game, actor);
+    game.actors.get_mut(actor).stored_moves += pace;
+    true
+}
+
+fn actor_has_adjacent_wall(game: &GameState, actor: Id<Actor>) -> bool {
+    for roll in 1..=9 {
+        if roll == 5 {
+            continue;
+        }
+        let direction = direction_from_roll(roll).unwrap();
+        if let Some(position) = stepped_position(game.actors.get(actor).position, direction) {
+            if matches!(
+                game.map.cell(position).terrain,
+                TerrainKind::WALLED | TerrainKind::WALL
+            ) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// C: `menuall.c::object_attempt_step`.
+// @c-function object_attempt_step
+pub fn object_attempt_step(
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+    direction: Direction,
+) -> bool {
+    if game.actors.get(actor).modes.contains(ActorModes::FLYING) {
+        return move_actor_direction(game, services, actor, direction);
+    }
+    if (game.hero == Some(actor) || game.actors.get(actor).leader.is_some())
+        && actor_weight(game, services, actor)
+            > services.total_actor_effect(
+                game,
+                actor,
+                TAG_STRENGTH,
+                GameInt::from(game.actors.get(actor).stats.base_stats[STAT_STRENGTH]),
+            ) * 10
+                + 50
+    {
+        if game.hero == Some(actor) {
+            services.write_message_line("you collapse under the load!");
+        } else {
+            let hero = game.hero.expect("overload visibility requires the hero");
+            if services.actor_is_visible_from(game, game.actors.get(hero).position, actor) {
+                services.write_message_line("it collapses under the load!");
+            }
+        }
+        let pace = services.pace_after_effects(game, actor);
+        game.actors.get_mut(actor).stored_moves += pace;
+        return true;
+    }
+
+    let destination = stepped_position(game.actors.get(actor).position, direction)
+        .expect("map border prevents stepping outside the map");
+    if game
+        .actors
+        .get(actor)
+        .modes
+        .contains(ActorModes::WALL_CLINGING)
+    {
+        if let Some(occupant) = game.map.cell(destination).actor {
+            if game.hero == Some(actor) {
+                return attack_occupant(game, services, actor, occupant);
+            }
+        }
+        if actor_has_adjacent_wall(game, actor) {
+            if game.hero == Some(actor) {
+                services.write_message_line("you push yourself off the wall");
+            } else {
+                let hero = game
+                    .hero
+                    .expect("wall movement visibility requires the hero");
+                if services.actor_is_visible_from(game, game.actors.get(hero).position, actor) {
+                    services.write_message_line("it pushes itself off the wall");
+                }
+            }
+        } else if game.hero == Some(actor) {
+            services.write_message_line("you can't walk with your feet dangling in the air");
+            let pace = services.pace_after_effects(game, actor);
+            game.actors.get_mut(actor).stored_moves += pace;
+            return false;
+        } else {
+            return false;
+        }
+    }
+    if game
+        .actors
+        .get(actor)
+        .modes
+        .contains(ActorModes::SCANS_FLOOR)
+        && !services.scan_actor_cell_objects(game, actor)
+    {
+        return true;
+    }
+    if let Some(occupant) = game.map.cell(destination).actor {
+        let collision = game.hero == Some(actor)
+            || game.hero == Some(occupant)
+            || (game.actors.get(actor).leader.is_some()
+                && game.actors.get(occupant).leader.is_some());
+        if collision {
+            if game.hero != Some(actor) {
+                return false;
+            }
+            return attack_occupant(game, services, actor, occupant);
+        }
+        if services.random_below(10) >= 7 {
+            return false;
+        }
+        let old_state = game.actors.get(occupant).state_flags;
+        game.actors
+            .get_mut(occupant)
+            .state_flags
+            .set_exclusive_mode(ActorStateFlags::HUNTING);
+        if game.actors.get(occupant).leader.is_some()
+            && old_state.contains(ActorStateFlags::CASTING)
+        {
+            let hero = game
+                .hero
+                .expect("spell interruption visibility requires the hero");
+            if services.actor_is_visible_from(game, game.actors.get(hero).position, occupant) {
+                services.write_message_line("the spellcast was interrupted");
+            }
+        }
+        return false;
+    }
+
+    let open = cell_accepts_object(
+        game,
+        GameInt::from(destination.row),
+        GameInt::from(destination.column),
+    );
+    let passes_wall = game.map.cell(destination).terrain == TerrainKind::WALLED
+        && game
+            .effects
+            .find_by_kind(game.actors.get(actor).effects, EFFECT_WALL_PASSAGE)
+            .is_some();
+    if open || passes_wall {
+        detach_actor_from_cell(game, services, actor);
+        add_actor_to_cell(game, services, destination, actor);
+        if game.hero == Some(actor) {
+            services.play_sound_effect(SoundEffect::BurstDescending);
+            if let Some(item) = game.map.cell(destination).floor_items {
+                services.inspect_current_cell(game, item);
+            }
+        }
+        let pace = services.pace_after_effects(game, actor);
+        game.actors.get_mut(actor).stored_moves += pace;
+        return true;
+    }
+    if game.hero != Some(actor) {
+        return false;
+    }
+    let terrain = game.map.cell(destination).terrain;
+    if !matches!(terrain, TerrainKind::WALLED | TerrainKind::WALL) {
+        if let Some(feature) = game.map.cell(destination).floor_items {
+            let _ = services.run_item_tag_until_handled(game, feature, TAG_ON_OPERATE);
+        }
+    } else {
+        let equipment = game.actors.get(actor).equipment.clone().unwrap_or_default();
+        let tool = [equipment.left_hand(), equipment.right_hand()]
+            .into_iter()
+            .flatten()
+            .find(|item| {
+                game.item_catalog
+                    .kind(game.items.get(*item).item_class, game.items.get(*item).kind)
+                    .role
+                    == ItemKindRole::DiggingTool
+                    && game.items.get(*item).variant == 3
+            });
+        if tool.is_some() {
+            services.play_sound_effect(SoundEffect::HissHighRandom);
+            services.write_message_line("you start digging through the wall");
+            let strength = services.total_actor_effect(
+                game,
+                actor,
+                TAG_STRENGTH,
+                GameInt::from(game.actors.get(actor).stats.base_stats[STAT_STRENGTH]),
+            );
+            if services.random_below(100) <= strength {
+                services.write_message_line("you dig through the wall");
+                services.trigger_cell_transition(game, destination);
+            } else {
+                services.write_message_line("digging is a tiring task, don't you think?");
+            }
+        } else {
+            services.show_wall_collision_message(game, actor);
+        }
+    }
+    let pace = services.pace_after_effects(game, actor);
+    game.actors.get_mut(actor).stored_moves += pace;
+    false
+}
+
+fn attack_occupant(
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    attacker: Id<Actor>,
+    occupant: Id<Actor>,
+) -> bool {
+    if services.resolve_actor_attack(game, attacker, occupant) {
+        services.play_sound_effect(SoundEffect::CrashLayered);
+        services.melee_apply_hit_damage(game, attacker, occupant);
+    }
+    let speed = services.attack_speed_tier(game, attacker).max(1);
+    let pace = services.pace_after_effects(game, attacker) / speed + 1;
+    game.actors.get_mut(attacker).stored_moves += pace;
+    true
+}
+
+fn item_is_held(game: &GameState, actor: Id<Actor>, item: Id<Item>) -> bool {
+    game.actors
+        .get(actor)
+        .equipment
+        .as_ref()
+        .is_some_and(|equipment| {
+            equipment.right_hand() == Some(item) || equipment.left_hand() == Some(item)
+        })
+}
+
+fn actor_fumbles_pack_item(
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) {
+    let dexterity = services.total_actor_effect(
+        game,
+        actor,
+        TAG_DEXTERITY,
+        GameInt::from(game.actors.get(actor).stats.base_stats[STAT_DEXTERITY]),
+    );
+    if services.random_below(100) > dexterity * 6 {
+        services.write_message_line("your hands twitch");
+        let _ = place_current_linked_target(game, services, actor);
+    }
+}
+
+/// Remove an item selected for wearing from either the pack or the hands.
+/// `true` means a fastened-item handler vetoed removing it from a hand.
+fn detach_wear_selection(
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+    selected: Id<Item>,
+) -> bool {
+    let (right, left) = game
+        .actors
+        .get(actor)
+        .equipment
+        .as_ref()
+        .map(|equipment| (equipment.right_hand(), equipment.left_hand()))
+        .unwrap_or((None, None));
+    if right != Some(selected) && left != Some(selected) {
+        actor_fumbles_pack_item(game, services, actor);
+        let _ = unlink_actor_node(game, services, actor, selected);
+        return false;
+    }
+    if right == Some(selected) {
+        if services.run_item_tag_until_handled(game, selected, TAG_FASTENED_ITEM) {
+            return true;
+        }
+        game.actors
+            .get_mut(actor)
+            .equipment
+            .as_mut()
+            .expect("held item requires equipment slots")
+            .set_right_hand(None);
+    }
+    if left == Some(selected) {
+        if services.run_item_tag_until_handled(game, selected, TAG_FASTENED_ITEM) {
+            return true;
+        }
+        game.actors
+            .get_mut(actor)
+            .equipment
+            .as_mut()
+            .expect("held item requires equipment slots")
+            .set_left_hand(None);
+    }
+    false
+}
+
+/// C: `menuall.c::throw_item`.
+// @c-function throw_item
+pub fn throw_item(
+    pool: &mut PoolState,
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    if game.hero == Some(actor)
+        && game
+            .actors
+            .get(actor)
+            .modes
+            .contains(ActorModes::SHOP_RESTRICTED)
+    {
+        let message = services.action_blocked_message().to_owned();
+        services.write_message_line(&message);
+        return false;
+    }
+    if game.actors.get(actor).equipment.is_none() {
+        services.write_message_line("You have no hands!");
+        return false;
+    }
+    let Some(item) = notify_matching_items(state, game, services, actor, 0, 0) else {
+        services.write_message_line("Nothing thrown.");
+        return false;
+    };
+    let (position_selected, target) = resolve_record_position(game, services, actor);
+    if !position_selected {
+        services.write_message_line("throw aborted");
+        return false;
+    }
+
+    let (right, left) = {
+        let equipment = game.actors.get(actor).equipment.as_ref().unwrap();
+        (equipment.right_hand(), equipment.left_hand())
+    };
+    if (right == Some(item) && services.run_item_tag_until_handled(game, item, TAG_FASTENED_ITEM))
+        || (left == Some(item)
+            && right != Some(item)
+            && services.run_item_tag_until_handled(game, item, TAG_FASTENED_ITEM))
+    {
+        let pace = services.pace_after_effects(game, actor);
+        game.actors.get_mut(actor).stored_moves += pace;
+        return true;
+    }
+
+    let quantity = item_effect(game, item, EFFECT_QUANTITY);
+    let actor_position = game.actors.get(actor).position;
+    let thrown = if quantity.is_none_or(|quantity| game.effects.get(quantity).magnitude == 1) {
+        if right != Some(item) && left != Some(item) {
+            actor_fumbles_pack_item(game, services, actor);
+            let _ = unlink_actor_node(game, services, actor, item);
+        }
+        let equipment = game.actors.get_mut(actor).equipment.as_mut().unwrap();
+        if right == Some(item) {
+            equipment.set_right_hand(None);
+            if left == Some(item) {
+                equipment.set_left_hand(None);
+            }
+        }
+        if left == Some(item) {
+            equipment.set_left_hand(None);
+        }
+        let record = game.items.get_mut(item);
+        record.row = actor_position.row;
+        record.column = actor_position.column;
+        item
+    } else {
+        game.effects.get_mut(quantity.unwrap()).magnitude -= 1;
+        let copy = clone_object_record(pool, game, item);
+        let record = game.items.get_mut(copy);
+        record.row = actor_position.row;
+        record.column = actor_position.column;
+        if let Some(copy_quantity) = item_effect(game, copy, EFFECT_QUANTITY) {
+            detach_item_effect(pool, game, copy, copy_quantity);
+        }
+        copy
+    };
+
+    services.write_message_line("nice toss");
+    let _ = services.run_item_tag_until_handled(game, item, TAG_DEPARTURE);
+    services.start_item_flight(game, actor, thrown, target);
+    services.refresh_actor_view_edges(game, actor);
+    let pace = services.pace_after_effects(game, actor) / 2 + 1;
+    game.actors.get_mut(actor).stored_moves += pace;
+    true
+}
+
+/// C: `menuall.c::wear_item`.
+// @c-function wear_item
+pub fn wear_item(
+    pool: &mut PoolState,
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    if game.hero == Some(actor)
+        && game
+            .actors
+            .get(actor)
+            .modes
+            .contains(ActorModes::SHOP_RESTRICTED)
+    {
+        let message = services.action_blocked_message().to_owned();
+        services.write_message_line(&message);
+        return false;
+    }
+    if game.actors.get(actor).inventory.is_none() {
+        services.write_message_line("nothing in your pack!");
+        return false;
+    }
+    if game.actors.get(actor).modes.contains(ActorModes::FLYING) {
+        services.write_message_line("cannot wear things while flying!");
+        return false;
+    }
+    if game.actors.get(actor).equipment.is_none() {
+        return false;
+    }
+
+    let Some(selected) = notify_matching_items(
+        state,
+        game,
+        services,
+        actor,
+        CATEGORY_LOCATION_MASK,
+        CATEGORY_WEARABLE,
+    ) else {
+        if !state.entries.is_empty() {
+            services.write_message_line("Nothing chosen.");
+        }
+        return false;
+    };
+    let descriptor = item_descriptor(game, selected).clone();
+    if descriptor.flags & DESCRIPTOR_FASTENS_TO_ITEM != 0 {
+        let Some(slot) = select_pin_anchor_slot(state, game, services, actor) else {
+            services.write_message_line("nothing to fasten it to!");
+            return false;
+        };
+        let Some(anchor) = game
+            .actors
+            .get(actor)
+            .equipment
+            .as_ref()
+            .and_then(|equipment| equipment.items[slot])
+        else {
+            services.write_message_line("nothing to fasten it to!");
+            return false;
+        };
+        let mut chain_length = 0usize;
+        let mut tail = anchor;
+        loop {
+            chain_length += 1;
+            let Some(next) = game.items.get(tail).next else {
+                break;
+            };
+            tail = next;
+        }
+        if chain_length > 7 {
+            services.write_message_line("no room for more pins!");
+            return false;
+        }
+        if detach_wear_selection(game, services, actor, selected) {
+            let pace = services.pace_after_effects(game, actor);
+            game.actors.get_mut(actor).stored_moves += pace;
+            return true;
+        }
+        let _ = services.run_item_tag_until_handled(game, selected, TAG_DEPARTURE);
+        game.items.get_mut(tail).next = Some(selected);
+        game.items.get_mut(tail).flags.insert(ItemFlags::CHAINED);
+        game.items.get_mut(selected).previous = Some(tail);
+    } else {
+        let Some(slot) = find_free_equipment_slot(game, actor, selected) else {
+            services.write_message_line("remove the one you are wearing first!");
+            return false;
+        };
+        if detach_wear_selection(game, services, actor, selected) {
+            let pace = services.pace_after_effects(game, actor);
+            game.actors.get_mut(actor).stored_moves += pace;
+            return true;
+        }
+        let _ = services.run_item_tag_until_handled(game, selected, TAG_DEPARTURE);
+
+        if descriptor.categories & CATEGORY_SHIELD_ARM != 0 {
+            let left = game
+                .actors
+                .get(actor)
+                .equipment
+                .as_ref()
+                .unwrap()
+                .left_hand();
+            if let Some(left) = left {
+                if services.run_item_tag_until_handled(game, left, TAG_FASTENED_ITEM) {
+                    let pace = services.pace_after_effects(game, actor);
+                    game.actors.get_mut(actor).stored_moves += pace;
+                    return true;
+                }
+                let left_name = format_item_display_name(game, services, left);
+                if !insert_inventory_chain(pool, game, services, actor, left) {
+                    services.write_message_line(&format!("the{left_name} goes in the pack."));
+                }
+                let equipment = game.actors.get_mut(actor).equipment.as_mut().unwrap();
+                if equipment.right_hand() == Some(left) {
+                    equipment.set_right_hand(None);
+                }
+            }
+            game.actors
+                .get_mut(actor)
+                .equipment
+                .as_mut()
+                .unwrap()
+                .set_left_hand(Some(selected));
+        }
+        game.actors.get_mut(actor).equipment.as_mut().unwrap().items[slot] = Some(selected);
+    }
+
+    services.play_sound_effect(SoundEffect::BurstDescending);
+    let name = format_item_display_name(game, services, selected);
+    services.write_message_line(&format!("You put on the{name}"));
+    services.walk_mutating_item_effects(game, selected, TAG_ON_WEAR);
+    let pace = services.pace_after_effects(game, actor);
+    game.actors.get_mut(actor).stored_moves += pace;
+    services.check_gem_win_condition(game, actor, selected);
+    true
+}
+
+/// C: `menuall.c::take_off_item`.
+// @c-function take_off_item
+pub fn take_off_item(
+    pool: &mut PoolState,
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    if game.hero == Some(actor)
+        && game
+            .actors
+            .get(actor)
+            .modes
+            .contains(ActorModes::SHOP_RESTRICTED)
+    {
+        let message = services.action_blocked_message().to_owned();
+        services.write_message_line(&message);
+        return false;
+    }
+    clear_screen_entries(state);
+    draw_actor_inventory(state, game, actor, CATEGORY_LOCATION_MASK);
+    let selected = select_menu_list_record(state, game, services, "Take off what?", true);
+    if state.entries.is_empty() {
+        return false;
+    }
+    let Some(MenuTarget::Item(selected)) = selected else {
+        services.write_message_line("Nothing chosen.");
+        return false;
+    };
+    let equipment = game.actors.get(actor).equipment.as_ref().unwrap();
+    if equipment.right_hand() == Some(selected)
+        || (equipment.left_hand() == Some(selected)
+            && equipment.items[crate::model::EquipmentSlots::SHIELD_ARM] != Some(selected))
+    {
+        services.write_message_line("(P)ut things in your hand in the pack");
+        return false;
+    }
+
+    let position = game.actors.get(actor).position;
+    game.items.get_mut(selected).row = position.row;
+    game.items.get_mut(selected).column = position.column;
+    let fastened = item_descriptor(game, selected).flags & DESCRIPTOR_FASTENS_TO_ITEM != 0;
+    if !fastened {
+        let mut cursor = Some(selected);
+        while let Some(item) = cursor {
+            let record = game.items.get_mut(item);
+            record.row = position.row;
+            record.column = position.column;
+            if item_effect(game, item, EFFECT_CURSED_ITEM).is_some() {
+                services.show_cursed_item_message();
+                let pace = services.pace_after_effects(game, actor);
+                game.actors.get_mut(actor).stored_moves += pace;
+                return true;
+            }
+            cursor = if game.items.get(item).flags.contains(RECORD_RUN_CONTINUES) {
+                game.items.get(item).next
+            } else {
+                None
+            };
+        }
+        if services.run_item_tag_until_handled(game, selected, TAG_ON_TAKE_OFF) {
+            let pace = services.pace_after_effects(game, actor);
+            game.actors.get_mut(actor).stored_moves += pace;
+            return true;
+        }
+    }
+
+    if fastened {
+        if services.run_item_tag_until_handled(game, selected, TAG_ON_TAKE_OFF) {
+            let pace = services.pace_after_effects(game, actor);
+            game.actors.get_mut(actor).stored_moves += pace;
+            return true;
+        }
+        let previous = game
+            .items
+            .get(selected)
+            .previous
+            .expect("a fastened item must have an anchor");
+        let next = game.items.get(selected).next;
+        if !game
+            .items
+            .get(selected)
+            .flags
+            .contains(RECORD_RUN_CONTINUES)
+        {
+            game.items
+                .get_mut(previous)
+                .flags
+                .remove(ItemFlags::CHAINED);
+        }
+        game.items
+            .get_mut(selected)
+            .flags
+            .remove(ItemFlags::CHAINED);
+        game.items.get_mut(previous).next = next;
+        if let Some(next) = next {
+            game.items.get_mut(next).previous = Some(previous);
+        }
+        game.items.get_mut(selected).next = None;
+        game.items.get_mut(selected).previous = None;
+    } else {
+        let equipment = game.actors.get_mut(actor).equipment.as_mut().unwrap();
+        for index in 0..EQUIPMENT_SLOT_COUNT {
+            if equipment.items[index] == Some(selected) {
+                equipment.items[index] = None;
+            }
+        }
+    }
+
+    game.items.get_mut(selected).row = position.row;
+    game.items.get_mut(selected).column = position.column;
+    let _ = services.run_item_tag_until_handled(game, selected, TAG_ENTITY_ARRIVAL);
+    let _ = insert_inventory_chain(pool, game, services, actor, selected);
+    services.play_sound_effect(SoundEffect::BurstDescending);
+    let name = format_item_display_name(game, services, selected);
+    services.write_message_line(&format!("You take off the{name}"));
+    let pace = services.pace_after_effects(game, actor);
+    game.actors.get_mut(actor).stored_moves += pace;
+    true
+}
+
+fn split_item_quantity(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    source: Id<Item>,
+    amount: GameInt,
+    position: Position,
+) -> Id<Item> {
+    let source_quantity = item_effect(game, source, EFFECT_QUANTITY)
+        .expect("a split stack must have a quantity effect");
+    let copy = clone_object_record(pool, game, source);
+    game.effects.get_mut(source_quantity).magnitude -= amount;
+    let record = game.items.get_mut(copy);
+    record.row = position.row;
+    record.column = position.column;
+    if let Some(copy_quantity) = item_effect(game, copy, EFFECT_QUANTITY) {
+        if amount > 1 {
+            game.effects.get_mut(copy_quantity).magnitude = amount;
+        } else {
+            detach_item_effect(pool, game, copy, copy_quantity);
+        }
+    }
+    copy
+}
+
+fn next_ground_item_after_run(game: &GameState, item: Id<Item>) -> Option<Id<Item>> {
+    let descriptor_stops = item_descriptor(game, item).flags & DESCRIPTOR_EFFECTS_STOP != 0;
+    let mut cursor = item;
+    if descriptor_stops {
+        while let Some(next) = game.items.get(cursor).next {
+            if !game.items.get(next).flags.contains(ItemFlags::IN_PILE) {
+                return Some(next);
+            }
+            cursor = next;
+            while game.items.get(cursor).flags.contains(ItemFlags::CHAINED) {
+                let next = game.items.get(cursor).next?;
+                cursor = next;
+            }
+        }
+        None
+    } else {
+        while game.items.get(cursor).flags.contains(ItemFlags::CHAINED) {
+            let next = game.items.get(cursor).next?;
+            cursor = next;
+        }
+        game.items.get(cursor).next
+    }
+}
+
+/// C: `menuall.c::drop_item`.
+// @c-function drop_item
+pub fn drop_item(
+    pool: &mut PoolState,
+    state: &mut MenuState,
+    game: &mut GameState,
+    services: &mut impl MenuGameServices,
+    actor: Id<Actor>,
+) -> bool {
+    if game.actors.get(actor).equipment.is_none() {
+        services.write_message_line("You cannot drop anything, having no hands!");
+        return false;
+    }
+    let Some(mut selected) = notify_matching_items(state, game, services, actor, 0, 0) else {
+        services.write_message_line("nothing dropped");
+        return false;
+    };
+    let equipment = game.actors.get(actor).equipment.as_ref().unwrap();
+    if equipment.left_hand() == Some(selected)
+        && equipment.items[crate::model::EquipmentSlots::SHIELD_ARM] == Some(selected)
+    {
+        let name = format_item_display_name(game, services, selected);
+        services.write_message_line(&format!("You must take off the{name} first"));
+        return false;
+    }
+
+    let quantity = item_effect(game, selected, EFFECT_QUANTITY);
+    let mut amount: GameInt = 1;
+    if quantity.is_some_and(|quantity| game.effects.get(quantity).magnitude > 1) {
+        let name = format_item_display_name(game, services, selected);
+        services.write_message_line(&name);
+        let maximum = game.effects.get(quantity.unwrap()).magnitude;
+        services.write_message_line(&format!("How many? [0 - {maximum}] "));
+        amount = services.read_text_input(8).trim().parse().unwrap_or(0);
+        if amount == 0 {
+            services.write_message_line("nothing dropped");
+            return false;
+        }
+    }
+
+    let position = game.actors.get(actor).position;
+    let mut container = None;
+    let mut ground = game.map.cell(position).floor_items;
+    while let Some(item) = ground {
+        if item_descriptor(game, item).flags & DESCRIPTOR_EFFECTS_STOP != 0
+            && item_effect(game, item, EFFECT_CONTAINER).is_some()
+        {
+            let name = format_item_display_name(game, services, item);
+            let prompt = format!("put it{name} (y/n/<ESC>)? ");
+            let key = loop {
+                services.write_message_line(&prompt);
+                let key = services.read_key_code();
+                if key == KEY_ESCAPE || key == u16::from(b'n') || key == u16::from(b'y') {
+                    break key;
+                }
+            };
+            if key == KEY_ESCAPE {
+                services.write_message_line("nothing dropped");
+                return false;
+            }
+            if key == b'y' as u16 {
+                container = Some(item);
+                break;
+            }
+        }
+        ground = next_ground_item_after_run(game, item);
+    }
+
+    let held = item_is_held(game, actor, selected);
+    if !held {
+        actor_fumbles_pack_item(game, services, actor);
+        if quantity.is_some_and(|quantity| game.effects.get(quantity).magnitude > amount) {
+            selected = split_item_quantity(pool, game, selected, amount, position);
+            let _ = services.run_item_tag_until_handled(game, selected, TAG_ENTITY_ARRIVAL);
+        } else {
+            let _ = unlink_actor_node(game, services, actor, selected);
+            let _ = services.run_item_tag_until_handled(game, selected, TAG_DEPARTURE);
+        }
+    } else {
+        if services.run_item_tag_until_handled(game, selected, TAG_FASTENED_ITEM) {
+            let pace = services.pace_after_effects(game, actor);
+            game.actors.get_mut(actor).stored_moves += pace;
+            return true;
+        }
+        if quantity.is_some_and(|quantity| game.effects.get(quantity).magnitude > amount) {
+            selected = split_item_quantity(pool, game, selected, amount, position);
+        } else {
+            let equipment = game.actors.get_mut(actor).equipment.as_mut().unwrap();
+            if equipment.right_hand() == Some(selected) {
+                equipment.set_right_hand(None);
+            }
+            if equipment.left_hand() == Some(selected) {
+                equipment.set_left_hand(None);
+            }
+        }
+        let _ = services.run_item_tag_until_handled(game, selected, TAG_DEPARTURE);
+    }
+
+    let message = if let Some(container) = container {
+        let tail = item_chain_tail(game, selected);
+        let after_container = game.items.get(container).next;
+        game.items.get_mut(tail).next = after_container;
+        game.items
+            .get_mut(selected)
+            .flags
+            .insert(ItemFlags::IN_PILE);
+        if let Some(after_container) = after_container {
+            game.items.get_mut(after_container).previous = Some(selected);
+        }
+        game.items.get_mut(container).next = Some(selected);
+        game.items.get_mut(selected).previous = Some(container);
+        let item_name = format_item_display_name(game, services, selected);
+        let container_name = format_item_display_name(game, services, container);
+        format!("You put the{item_name} in the{container_name}")
+    } else {
+        let _ = place_on_map(game, services, Some(position), Some(selected));
+        let name = format_item_display_name(game, services, selected);
+        format!("you dropped{name}")
+    };
+    services.play_sound_effect(SoundEffect::BurstDescending);
+    services.write_message_line(&message);
+    let pace = services.pace_after_effects(game, actor);
+    game.actors.get_mut(actor).stored_moves += pace;
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::EffectFlags;
+
+    fn append_effect(
+        game: &mut GameState,
+        head: &mut Option<Id<EffectRecord>>,
+        record: EffectRecord,
+    ) -> Id<EffectRecord> {
+        let effect = game.effects.insert(record);
+        match *head {
+            None => *head = Some(effect),
+            Some(first) => {
+                let mut tail = first;
+                while let Some(next) = game.effects.get(tail).next {
+                    tail = next;
+                }
+                game.effects.get_mut(tail).next = Some(effect);
+                game.effects.get_mut(effect).previous = Some(tail);
+            }
+        }
+        effect
+    }
+
+    #[test]
+    fn stack_comparison_ignores_quantity_but_checks_enchantment_magnitude() {
+        let mut game = GameState::default();
+        let candidate = game.items.insert(Item {
+            appearance: 4,
+            item_class: 2,
+            variant: 3,
+            kind: 7,
+            flags: ItemFlags(ItemFlags::IDENTIFIED),
+            ..Item::default()
+        });
+        let existing = game.items.insert(game.items.get(candidate).clone());
+
+        let mut candidate_effects = None;
+        append_effect(
+            &mut game,
+            &mut candidate_effects,
+            EffectRecord {
+                kind: EFFECT_QUANTITY,
+                magnitude: 2,
+                ..EffectRecord::default()
+            },
+        );
+        append_effect(
+            &mut game,
+            &mut candidate_effects,
+            EffectRecord {
+                kind: EFFECT_ENCHANTMENT,
+                handler: 11,
+                flags: EffectFlags(3),
+                tag: 1_234,
+                strength: 5,
+                magnitude: 9,
+                ..EffectRecord::default()
+            },
+        );
+        game.items.get_mut(candidate).effects = candidate_effects;
+
+        let mut existing_effects = None;
+        append_effect(
+            &mut game,
+            &mut existing_effects,
+            EffectRecord {
+                kind: EFFECT_QUANTITY,
+                magnitude: 99,
+                ..EffectRecord::default()
+            },
+        );
+        let existing_enchantment = append_effect(
+            &mut game,
+            &mut existing_effects,
+            EffectRecord {
+                kind: EFFECT_ENCHANTMENT,
+                handler: 11,
+                flags: EffectFlags(3),
+                tag: 1_234,
+                strength: 5,
+                magnitude: 9,
+                ..EffectRecord::default()
+            },
+        );
+        game.items.get_mut(existing).effects = existing_effects;
+
+        assert!(!items_do_not_stack(&game, candidate, existing));
+        game.effects.get_mut(existing_enchantment).magnitude = 10;
+        assert!(items_do_not_stack(&game, candidate, existing));
+    }
+
+    #[test]
+    fn cloning_reverses_effects_and_starts_with_detached_item_links() {
+        let mut pool = PoolState::default();
+        let mut game = GameState::default();
+        let linked_neighbor = game.items.insert(Item::default());
+        let source = game.items.insert(Item {
+            next: Some(linked_neighbor),
+            level: 12,
+            grade: 6,
+            ..Item::default()
+        });
+        let first = game.effects.insert(EffectRecord {
+            kind: 21,
+            ..EffectRecord::default()
+        });
+        let second = game.effects.insert(EffectRecord {
+            previous: Some(first),
+            kind: 22,
+            ..EffectRecord::default()
+        });
+        game.effects.get_mut(first).next = Some(second);
+        game.items.get_mut(source).effects = Some(first);
+
+        let copy = clone_object_record(&mut pool, &mut game, source);
+        assert_eq!(game.items.get(copy).next, None);
+        assert_eq!(game.items.get(copy).previous, None);
+        assert_eq!(game.items.get(copy).level, 12);
+        assert_eq!(game.items.get(copy).grade, 6);
+        let copy_first = game.items.get(copy).effects.unwrap();
+        let copy_second = game.effects.get(copy_first).next.unwrap();
+        assert_eq!(game.effects.get(copy_first).kind, 22);
+        assert_eq!(game.effects.get(copy_second).kind, 21);
+        assert_eq!(game.effects.get(copy_second).previous, Some(copy_first));
+    }
+
+    #[test]
+    fn fastened_unlink_detaches_the_whole_run_from_its_neighbors() {
+        let mut game = GameState::default();
+        let before = game.items.insert(Item::default());
+        let first = game.items.insert(Item {
+            previous: Some(before),
+            flags: ItemFlags(ItemFlags::CHAINED),
+            ..Item::default()
+        });
+        let last = game.items.insert(Item {
+            previous: Some(first),
+            ..Item::default()
+        });
+        let after = game.items.insert(Item {
+            previous: Some(last),
+            ..Item::default()
+        });
+        game.items.get_mut(before).next = Some(first);
+        game.items.get_mut(first).next = Some(last);
+        game.items.get_mut(last).next = Some(after);
+
+        unlink_fastened_item_run(&mut game, first);
+
+        assert_eq!(game.items.get(before).next, Some(after));
+        assert_eq!(game.items.get(after).previous, Some(before));
+        assert_eq!(game.items.get(first).previous, None);
+        assert_eq!(game.items.get(first).next, Some(last));
+        assert_eq!(game.items.get(last).next, None);
+    }
+}

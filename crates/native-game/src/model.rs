@@ -328,6 +328,9 @@ impl ActorModes {
     pub const SHOP_RESTRICTED: u8 = 4;
     pub const FLYING: u8 = 16;
     pub const LEVITATED: u8 = 32;
+    /// Recovered alias: the same mode byte means wall-clinging to movement.
+    pub const WALL_CLINGING: u8 = 32;
+    pub const SCANS_FLOOR: u8 = 64;
     pub const CANNOT_SEE: u8 = 128;
 
     pub const fn contains(self, flags: u8) -> bool {
@@ -574,6 +577,15 @@ pub struct GameState {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct MenuCatalog {
     pub label_templates: Vec<String>,
+    pub equipment_slot_captions: Vec<String>,
+    pub equipment_slot_enabled: [bool; 16],
+    pub equipment_slot_routes: [EquipmentSlotRoute; 10],
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EquipmentSlotRoute {
+    pub slot: usize,
+    pub fallback: Option<usize>,
 }
 
 /// Map cells currently framed by the gameplay viewport. The DOS renderer
@@ -696,6 +708,7 @@ pub enum ItemKindRole {
     Coin,
     Throne,
     Fountain,
+    DiggingTool,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

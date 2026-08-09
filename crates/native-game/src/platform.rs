@@ -29,6 +29,7 @@ pub enum SoundEffect {
     SweepDouble,
     SweepsThree,
     PulsesThree,
+    NoiseLong,
 }
 
 pub trait SoundSink {
