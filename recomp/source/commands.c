@@ -95,22 +95,8 @@ enum spell_cast_rule {
 #define SPELL_CAST_FIRST_BOOK_FLAG 0x0040U
 
 extern char far shared_message_buffer[];
-#define cast_class_groups bestiary_data.species
-#define cast_spell_definitions \
-    type_catalog.action_definitions
-#define cast_map \
-    shared_game_state.grid
-#define cast_hero \
-    shared_game_state.hero
-#define SPELL_ACTION_COST(definition) ((definition)->definition_parameters[0])
-#define SPELL_MANA_COST(definition) ((definition)->definition_parameters[1])
-#define SPELL_REQUIRED_LEVEL(definition) ((definition)->definition_parameters[2])
 extern int menu_list_count;
 extern char far *action_blocked_message;
-#define menu_list_count menu_display_data.entry_count
-#define action_blocked_message menu_display_data.action_blocked_message
-#define minimum_action_value \
-    type_catalog.action_definitions[115].definition_parameters[0]
 
 /* The 'c' command: cast from a spellbook. The class template's traits
    word must allow casting; light, sight, calm (no kind-0x89 confusion)
@@ -133,7 +119,7 @@ int cast_spell(qmajik_actor far *actor)
     register int actor_level;
 
     class_definition =
-        cast_class_groups[actor->kind_index].variants;
+        bestiary_data.species[actor->kind_index].variants;
     class_definition += actor->variant;
     if ((class_definition->traits & SPELL_CAST_ANY_TRADITION_MASK) == 0) {
         write_message_line(cmd_cast_unavailable);
@@ -148,9 +134,9 @@ int cast_spell(qmajik_actor far *actor)
         write_message_line(cmd_cast_words_swim);
         goto failed;
     }
-    if (actor == cast_hero &&
+    if (actor == shared_game_state.hero &&
         (actor->modes & QMAJIK_CREATURE_CASTING) != 0) {
-        write_message_line(action_blocked_message);
+        write_message_line(menu_display_data.action_blocked_message);
         goto failed;
     }
     if ((actor->modes & QMAJIK_CREATURE_CANNOT_SEE) != 0) {
@@ -168,11 +154,11 @@ int cast_spell(qmajik_actor far *actor)
 
     clear_screen_entries();
     selected_book_or_page = list_pack_spellbooks(actor);
-    if (menu_list_count == 0) {
+    if (menu_display_data.entry_count == 0) {
         write_message_line(cmd_cast_no_book);
         goto failed;
     }
-    if (menu_list_count > 1)
+    if (menu_display_data.entry_count > 1)
         selected_book_or_page =
             select_menu_list_record(cmd_cast_which_book, 0);
     if (selected_book_or_page == 0)
@@ -191,11 +177,11 @@ int cast_spell(qmajik_actor far *actor)
 
     clear_screen_entries();
     selected_book_or_page = list_spellbook_pages(selected_book_or_page);
-    if (menu_list_count == 0) {
+    if (menu_display_data.entry_count == 0) {
         write_message_line(cmd_cast_no_pages);
         goto failed;
     }
-    if (menu_list_count > 1)
+    if (menu_display_data.entry_count > 1)
         selected_book_or_page =
             select_menu_list_record(cmd_cast_which_page, 0);
     if (selected_book_or_page == 0)
@@ -204,15 +190,16 @@ int cast_spell(qmajik_actor far *actor)
     if ((spell_record = selected_book_or_page->effects) != 0) {
         while (spell_record != 0) {
             if ((spell_record->kind & QMAJIK_MASTER_VARIANT_MARK) != 0) {
-                if (SPELL_REQUIRED_LEVEL(&cast_spell_definitions[
-                        spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]) >
+                if (type_catalog.action_definitions[
+                        spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
+                        .requirements.spell_level >
                     actor->level / SPELL_CAST_HERO_LEVELS_PER_SPELL_LEVEL +
                         SPELL_CAST_LEVEL_BASE) {
                     write_message_line(cmd_cast_headache);
                     create_actor_attachment(
                         actor, QMAJIK_MASTER_VARIANT_MARK |
                                    SPELL_CAST_HEADACHE_VARIANT_INDEX);
-                    actor->stored_moves += minimum_action_value;
+                    actor->stored_moves += type_catalog.action_definitions[115].requirements.action_cost;
                     goto succeeded;
                 }
                 break;
@@ -251,8 +238,9 @@ spell_selected:
         goto default_level;
 
     minimum_level =
-        (SPELL_REQUIRED_LEVEL(&cast_spell_definitions[
-             spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]) -
+        (type_catalog.action_definitions[
+             spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
+             .requirements.spell_level -
          SPELL_CAST_LEVEL_BASE) *
             SPELL_CAST_HERO_LEVELS_PER_SPELL_LEVEL +
         SPELL_CAST_LEVEL_BASE;
@@ -284,21 +272,24 @@ default_level:
 level_ready:
 
     actor->stored_moves +=
-        SPELL_ACTION_COST(&cast_spell_definitions[
-            spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]);
+        type_catalog.action_definitions[
+            spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
+            .requirements.action_cost;
     if (actor->stats->mana <
-        SPELL_MANA_COST(&cast_spell_definitions[
-            spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK])) {
+        type_catalog.action_definitions[
+            spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
+            .requirements.mana_cost) {
         write_message_line(cmd_cast_not_enough_mana);
         goto succeeded;
     }
     actor->stats->mana -=
-        SPELL_MANA_COST(&cast_spell_definitions[
-            spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]);
+        type_catalog.action_definitions[
+            spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
+            .requirements.mana_cost;
 
     if (find_record_by_kind(
             cell_record_lists.objects[
-                cast_map[actor->row].cells[actor->column].record_list],
+                shared_game_state.grid[actor->row].cells[actor->column].record_list],
             QMAJIK_EFFECT_SILENCING_FIELD) != 0) {
         write_message_line(cmd_cast_silence);
         goto succeeded;
@@ -307,7 +298,7 @@ level_ready:
     set_record_state(actor, QMAJIK_CREATURE_CASTING);
     strcpy(shared_message_buffer, cmd_cast_begin);
     strcat(shared_message_buffer,
-                cast_spell_definitions[
+                type_catalog.action_definitions[
                     spell_record->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK]
                     .name);
     write_message_line(shared_message_buffer);
@@ -325,16 +316,6 @@ succeeded:
     return 1;
 }
 
-#undef action_blocked_message
-#undef menu_list_count
-#undef minimum_action_value
-#undef cast_hero
-#undef cast_map
-#undef cast_spell_definitions
-#undef cast_class_groups
-#undef SPELL_REQUIRED_LEVEL
-#undef SPELL_MANA_COST
-#undef SPELL_ACTION_COST
 /* ===== End inlined source: castcmd.c ===== */
 /* ===== End inlined source: castsel.c ===== */
 /* ===== Begin inlined source: cmduse.c ===== */
@@ -353,9 +334,7 @@ succeeded:
  * or empty-cell action through the game's definition-driven handler table.
  */
 
-#define atol qmajik_unused_atol
 #include <stdlib.h>
-#undef atol
 
 typedef int (far *item_handler)();
 typedef int (far *pending_handler)();
@@ -375,14 +354,9 @@ enum item_action_rule {
 #define ITEM_ACTIONS_BLOCKED_MODE 0x20
 
 extern int object_selection_state;
-#define object_selection_state menu_display_data.entry_count
 
 /* The hero pointer (DGROUP+0x143, 0x406B3). */
-#define current_actor \
-    shared_game_state.hero
 /* The 100x50 grid pointer (DGROUP+0x108, 0x40678). */
-#define world_grid \
-    shared_game_state.grid
 /* Floor-list table pointer (0x40ACA) and creature-list table pointer
    (0x40ACE). */
 
@@ -398,13 +372,8 @@ typedef qmajik_event_record pending_command;
 
 /* Game-state block view; only the hero pointer is read. */
 
-#define pending_hero \
-    shared_game_state.hero
 /* The master variant table at 0x4CA50 (stride 0x21; +5 holds the
    variant's display-name pointer) and the handler table at 0x4E121. */
-#define pending_definitions qmajik_action_catalog
-#define pending_handlers \
-    ((pending_handler far *)(qmajik_effect_handler_table))
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_COMMAND_SYSTEM
 
@@ -426,17 +395,17 @@ int apply_entity_pending_command(pending_entity far *entity)
 
     saved_magnitude = subject->magnitude;
     if (subject->handler != 0) {
-        refresh_actor_view_edges(pending_hero);
+        refresh_actor_view_edges(shared_game_state.hero);
         play_sound_effect(QMAJIK_SOUND_SWEEP_DOUBLE);
-        write_message_line(pending_definitions[
+        write_message_line(type_catalog.action_definitions[
             subject->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK].name);
         subject->magnitude = command->integer_argument;
-        pending_handlers[subject->handler](entity, subject);
+        ((pending_handler far *)(type_catalog.effect_handlers))[subject->handler](entity, subject);
         subject->magnitude = saved_magnitude;
     }
 
     if ((entity->state_flags & QMAJIK_CREATURE_GONE) == 0) {
-        refresh_creature_panel(pending_hero);
+        refresh_creature_panel(shared_game_state.hero);
         entity->stored_moves++;
         set_record_state(entity, ITEM_ACTION_RECORD_HUNTING_STATE);
         entity->pending_action = 0;
@@ -448,19 +417,6 @@ int apply_entity_pending_command(pending_entity far *entity)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_TYPE_SYSTEM
 #include "typeview.h"
-#define dispatch_item_definitions qmajik_action_catalog
-#define dispatch_item_handlers ((item_handler near *)type_catalog.effect_handlers)
-#define invalid_actor_message type_catalog.text.touch_internal_error_text
-#define current_actor_message type_catalog.text.touch_prompt_text
-#define invalid_target_message type_catalog.text.target_too_far_text
-#define retry_action_message type_catalog.text.touch_prompt_text
-#define selection_failed_message type_catalog.text.action_aborted_text
-#define blocked_action_message type_catalog.text.touch_location_prompt_text
-#define missing_action_message type_catalog.text.levitated_cannot_touch_text
-#define no_object_message type_catalog.text.nothing_to_touch_text
-#define allocation_message type_catalog.text.none_text
-#define clone_message cmd_name_no_equipment
-#define selection_prompt type_catalog.text.touch_prompt_text
 
 
 /* Aim an item at an adjacent square and run its master-variant handlers
@@ -482,39 +438,39 @@ int dispatch_item_action(qmajik_actor far *actor,
     register int handler_result;
 
     if (actor == 0) {
-        write_message_line(invalid_actor_message);
+        write_message_line(type_catalog.text.touch_internal_error_text);
         goto failed;
     }
 
     handler_result = 0;
 choose_target:
-    if (actor == current_actor)
-        write_message_line(current_actor_message);
+    if (actor == shared_game_state.hero)
+        write_message_line(type_catalog.text.touch_prompt_text);
     row = 0;
     column = 0;
     row_address = &row;
     column_address = &column;
-    if (actor == current_actor)
+    if (actor == shared_game_state.hero)
         adjust_scrolling_view(actor->row, actor->column,
                               0, ITEM_ACTION_TARGETING_MODE,
                               actor->glyph);
     if (!resolve_record_position(actor, row_address, column_address)) {
-        if (actor != current_actor)
+        if (actor != shared_game_state.hero)
             goto failed;
 selection_failure:
-        write_message_line(selection_failed_message);
+        write_message_line(type_catalog.text.action_aborted_text);
         goto failed;
     }
 
-    if (actor != current_actor) {
+    if (actor != shared_game_state.hero) {
         if (abs(row - actor->row) >
                 ITEM_ACTION_ADJACENT_DISTANCE) {
-            write_message_line(invalid_target_message);
+            write_message_line(type_catalog.text.target_too_far_text);
             goto failed;
         }
         if (abs(column - actor->column) >
                 ITEM_ACTION_ADJACENT_DISTANCE) {
-            write_message_line(invalid_target_message);
+            write_message_line(type_catalog.text.target_too_far_text);
             goto failed;
         }
     }
@@ -527,15 +483,15 @@ selection_failure:
 
     variant_index = item->kind &
         QMAJIK_MASTER_VARIANT_INDEX_MASK;
-    if (dispatch_item_definitions[variant_index].on_creature_handler != 0) {
+    if (type_catalog.action_definitions[variant_index].on_creature_handler != 0) {
         cell_actor = cell_actor_lists[
-            world_grid[row].cells[column].creature];
+            shared_game_state.grid[row].cells[column].creature];
         if (cell_actor == 0)
             goto no_actor_handler;
-        handler_result = dispatch_item_handlers[
-            dispatch_item_definitions[variant_index].on_creature_handler](
+        handler_result = ((item_handler near *)type_catalog.effect_handlers)[
+            type_catalog.action_definitions[variant_index].on_creature_handler](
                 cell_actor, item);
-        if (actor == current_actor)
+        if (actor == shared_game_state.hero)
             goto succeeded;
         if (handler_result != 0)
             actor->stored_moves += pace_after_effects(actor);
@@ -543,17 +499,17 @@ selection_failure:
     }
 
 no_actor_handler:
-    if (dispatch_item_definitions[variant_index].on_lying_handler != 0) {
-      if (actor != current_actor) {
+    if (type_catalog.action_definitions[variant_index].on_lying_handler != 0) {
+      if (actor != shared_game_state.hero) {
         cell_object = floor_item_lists[
-            world_grid[row].cells[column].floor_list];
+            shared_game_state.grid[row].cells[column].floor_list];
         if (cell_object != 0)
-            handler_result = dispatch_item_handlers[
-                dispatch_item_definitions[variant_index].on_lying_handler](
+            handler_result = ((item_handler near *)type_catalog.effect_handlers)[
+                type_catalog.action_definitions[variant_index].on_lying_handler](
                     cell_object, item);
-        else if (dispatch_item_definitions[variant_index].always_handler != 0)
-            handler_result = dispatch_item_handlers[
-                dispatch_item_definitions[variant_index].always_handler](
+        else if (type_catalog.action_definitions[variant_index].always_handler != 0)
+            handler_result = ((item_handler near *)type_catalog.effect_handlers)[
+                type_catalog.action_definitions[variant_index].always_handler](
                     item, row, column);
         if (handler_result == 0)
             goto failed;
@@ -561,13 +517,13 @@ no_actor_handler:
       } else {
         action = 0;
         cell_actor = cell_actor_lists[
-            world_grid[row].cells[column].creature];
-        if (cell_actor != current_actor)
+            shared_game_state.grid[row].cells[column].creature];
+        if (cell_actor != shared_game_state.hero)
             action = 'f';
 
 prompt_action:
         while (action != 'f' && action != 'e') {
-            write_message_line(blocked_action_message);
+            write_message_line(type_catalog.text.touch_location_prompt_text);
             action = getch();
             if (action == ITEM_ACTION_ESCAPE_KEY)
                 goto failed;
@@ -578,11 +534,11 @@ prompt_action:
                     ITEM_ACTIONS_BLOCKED_MODE)
                 goto blocked;
             cell_object = floor_item_lists[
-                world_grid[row].cells[column].floor_list];
+                shared_game_state.grid[row].cells[column].floor_list];
             if (cell_object == 0) {
-                if (dispatch_item_definitions[variant_index].always_handler != 0)
-                    handler_result = dispatch_item_handlers[
-                        dispatch_item_definitions[variant_index].always_handler](
+                if (type_catalog.action_definitions[variant_index].always_handler != 0)
+                    handler_result = ((item_handler near *)type_catalog.effect_handlers)[
+                        type_catalog.action_definitions[variant_index].always_handler](
                             item, row, column);
                 if (handler_result != 0)
                     goto failed;
@@ -597,7 +553,7 @@ prompt_action:
                         if (find_record_by_kind(
                                 cell_object->effects,
                                 QMAJIK_EFFECT_CONCEALED_ITEM) == 0)
-                            add_text_list_entry(cell_object, (char far *)0);
+                            add_text_list_entry(cell_object, 0);
                     }
                     while (cell_object != 0 &&
                            (cell_object->flags &
@@ -606,22 +562,22 @@ prompt_action:
                     if (cell_object != 0)
                         cell_object = cell_object->next;
                 }
-                if (object_selection_state == 0 &&
-                    dispatch_item_definitions[variant_index].always_handler == 0)
+                if (menu_display_data.entry_count == 0 &&
+                    type_catalog.action_definitions[variant_index].always_handler == 0)
                     goto no_object;
                 goto acquire_object;
 no_object:
-                write_message_line(no_object_message);
+                write_message_line(type_catalog.text.nothing_to_touch_text);
                 goto failed;
 acquire_object:
-                cell_object = select_menu_list_record(selection_prompt, 0);
+                cell_object = select_menu_list_record(type_catalog.text.touch_prompt_text, 0);
                 if (cell_object == 0) {
-                    write_message_line(allocation_message);
+                    write_message_line(type_catalog.text.none_text);
                     goto failed;
                 }
             }
-            handler_result = dispatch_item_handlers[
-                dispatch_item_definitions[variant_index].on_lying_handler](
+            handler_result = ((item_handler near *)type_catalog.effect_handlers)[
+                type_catalog.action_definitions[variant_index].on_lying_handler](
                     cell_object, item);
 return_result:
             return handler_result;
@@ -629,13 +585,13 @@ return_result:
 
         clear_screen_entries();
         draw_actor_inventory(cell_actor, 0);
-        cell_object = select_menu_list_record(selection_prompt, 0);
-        if (object_selection_state == 0) {
-            write_message_line(clone_message);
+        cell_object = select_menu_list_record(type_catalog.text.touch_prompt_text, 0);
+        if (menu_display_data.entry_count == 0) {
+            write_message_line(cmd_name_no_equipment);
         } else if (cell_object == 0) {
-            if (dispatch_item_definitions[variant_index].always_handler != 0)
-                handler_result = dispatch_item_handlers[
-                    dispatch_item_definitions[variant_index].always_handler](
+            if (type_catalog.action_definitions[variant_index].always_handler != 0)
+                handler_result = ((item_handler near *)type_catalog.effect_handlers)[
+                    type_catalog.action_definitions[variant_index].always_handler](
                         item, row, column);
             if (handler_result != 0)
                 goto failed;
@@ -643,8 +599,8 @@ return_result:
         } else {
             cell_object->row = cell_actor->row;
             cell_object->column = cell_actor->column;
-            handler_result = dispatch_item_handlers[
-                dispatch_item_definitions[variant_index].on_lying_handler](
+            handler_result = ((item_handler near *)type_catalog.effect_handlers)[
+                type_catalog.action_definitions[variant_index].on_lying_handler](
                     cell_object, item);
             goto succeeded;
         }
@@ -653,17 +609,17 @@ return_result:
     }
 
     if ((actor->modes &
-         ITEM_ACTIONS_BLOCKED_MODE) && actor == current_actor) {
+         ITEM_ACTIONS_BLOCKED_MODE) && actor == shared_game_state.hero) {
 blocked:
-        write_message_line(missing_action_message);
+        write_message_line(type_catalog.text.levitated_cannot_touch_text);
 failed:
         return 0;
     }
-    if (dispatch_item_definitions[variant_index].always_handler != 0)
-        dispatch_item_handlers[
-            dispatch_item_definitions[variant_index].always_handler](
+    if (type_catalog.action_definitions[variant_index].always_handler != 0)
+        ((item_handler near *)type_catalog.effect_handlers)[
+            type_catalog.action_definitions[variant_index].always_handler](
                 item, row, column);
-    if (actor == current_actor)
+    if (actor == shared_game_state.hero)
         goto succeeded;
 
 charge_turn:
@@ -673,12 +629,6 @@ succeeded:
 }
 #endif
 
-#undef object_selection_state
-#undef pending_handlers
-#undef pending_definitions
-#undef pending_hero
-#undef world_grid
-#undef current_actor
 /* ===== End inlined source: useitem.c ===== */
 /* ===== End inlined source: cmduse.c ===== */
 #undef QMAJIK_PART
@@ -694,11 +644,7 @@ succeeded:
 /* Actor direction selection recovered from MAJIK.EXE. */
 
 /* +0x143: the hero far pointer (0x4_06B3). */
-#define current_actor \
-    shared_game_state.hero
 /* +0x114/+0x116: the map corner the view shows (0x4_0684/0x4_0686). */
-#define viewport_row shared_game_state.view_top
-#define viewport_column shared_game_state.view_left
 
 
 
@@ -711,12 +657,12 @@ int choose_actor_direction(qmajik_actor far *actor)
 {
     register int direction;
 
-    if (actor != current_actor && actor->quarry != 0)
+    if (actor != shared_game_state.hero && actor->quarry != 0)
         return direction_from_delta(
             actor->row - actor->quarry->row,
             actor->row - actor->quarry->row);
 
-    if (actor != current_actor) {
+    if (actor != shared_game_state.hero) {
         do {
         } while ((direction = random_below(9)) == 5);
         return direction;
@@ -724,8 +670,8 @@ int choose_actor_direction(qmajik_actor far *actor)
 
     write_message_line(cmd_direction_prompt_message);
     gotoxy(
-        actor->row - viewport_row + 1,
-        actor->column - viewport_column + 1);
+        actor->row - shared_game_state.view_top + 1,
+        actor->column - shared_game_state.view_left + 1);
 
     direction = 0;
     for (;;) {
@@ -760,9 +706,6 @@ cancelled:
     return 0;
 }
 
-#undef viewport_column
-#undef viewport_row
-#undef current_actor
 /* ===== End inlined source: dirpick.c ===== */
 /* ===== Begin inlined source: operate.c ===== */
 #include "qapi.h"
@@ -772,8 +715,6 @@ cancelled:
 /* Lowercase-O open/close-adjacent-object action recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
-#define operate_map \
-    shared_game_state.grid
 
 
 
@@ -804,14 +745,14 @@ int operate_adjacent_object(qmajik_actor far *actor)
                     shared_game_state.column_steps[key];
 
     if (cell_actor_lists[
-            operate_map[target_row].cells[target_column].creature] != 0) {
+            shared_game_state.grid[target_row].cells[target_column].creature] != 0) {
         write_message_line(cmd_operate_monster);
         actor->stored_moves += pace_after_effects(actor);
         goto succeeded;
     }
     if (position_in_bounds(target_row, target_column) != 0) {
         item = floor_item_lists[
-            operate_map[target_row].cells[target_column].floor_list];
+            shared_game_state.grid[target_row].cells[target_column].floor_list];
         if (item == 0) {
             write_message_line(cmd_operate_nothing_chosen);
             goto failed;
@@ -872,7 +813,6 @@ failed:
     return 0;
 }
 
-#undef operate_map
 /* ===== End inlined source: operate.c ===== */
 #undef special_shared
 /* ===== Begin inlined source: search.c ===== */
@@ -882,10 +822,6 @@ failed:
 /* Hidden-object search command. Recovered from MAJIK.EXE. */
 /* S search-for-hidden-objects keyboard action recovered from MAJIK.EXE. */
 
-#define search_map \
-    shared_game_state.grid
-#define search_visibility \
-    shared_game_state.screen_cells
 
 
 
@@ -909,7 +845,7 @@ int search_surroundings(qmajik_actor far *actor)
                  shared_game_state.column_steps[direction];
         if (position_in_bounds(row, column) != 0 &&
             (object = floor_item_lists[
-                search_map[row].cells[column].floor_list]) != 0) {
+                shared_game_state.grid[row].cells[column].floor_list]) != 0) {
             if (random_below(QMAJIK_PERCENT_ROLL_FACES) <
                 total_actor_effect(actor, QMAJIK_TAG_DEXTERITY,
                     actor->stats->base_stats[
@@ -924,7 +860,7 @@ int search_surroundings(qmajik_actor far *actor)
                         effect->kind = 0;
                         effect->tag = 0;
                         write_message_line(cmd_search_found_message);
-                        search_visibility[row].cells[column].flags |=
+                        shared_game_state.screen_cells[row].cells[column].flags |=
                             QMAJIK_TERRAIN_CHANGED;
                     }
                     object = object->next;
@@ -936,8 +872,6 @@ int search_surroundings(qmajik_actor far *actor)
     return 1;
 }
 
-#undef search_visibility
-#undef search_map
 /* ===== End inlined source: search.c ===== */
 /* ===== Begin inlined source: openlock.c ===== */
 #include "qapi.h"
@@ -964,8 +898,6 @@ enum lock_open_rule {
 
 /* One screen cell: glyph plus change/seen flag bits. */
 extern char far shared_message_buffer[];
-#define open_lock_kind_tables \
-    item_catalog.class_tables
 
 
 /* Open an adjacent closed object. A concealed object only earns
@@ -1004,17 +936,17 @@ int open_locked_object(qmajik_actor far *actor, qmajik_item far *object)
     if (lock_or_companion != 0) {
         write_message_line(cmd_open_lock_locked);
 
-        tool = actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT];
+        tool = actor->equipment_slots->hands.left_hand;
         if (tool != 0) {
-            if (open_lock_kind_tables[tool->item_class] + tool->kind !=
+            if (item_catalog.class_tables[tool->item_class] + tool->kind !=
                     &item_catalog.general_item_kinds[23] ||
                 tool->variant != LOCK_TOOL_KEY_VARIANT)
                 tool = 0;
         }
         if (tool == 0) {
-            tool = actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT];
+            tool = actor->equipment_slots->hands.right_hand;
             if (tool != 0) {
-                if (open_lock_kind_tables[tool->item_class] + tool->kind !=
+                if (item_catalog.class_tables[tool->item_class] + tool->kind !=
                         &item_catalog.general_item_kinds[23] ||
                     tool->variant != LOCK_TOOL_KEY_VARIANT)
                     tool = 0;
@@ -1025,17 +957,17 @@ int open_locked_object(qmajik_actor far *actor, qmajik_item far *object)
             goto calculate;
         }
 
-        tool = actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT];
+        tool = actor->equipment_slots->hands.left_hand;
         if (tool != 0) {
-            if (open_lock_kind_tables[tool->item_class] + tool->kind !=
+            if (item_catalog.class_tables[tool->item_class] + tool->kind !=
                     &item_catalog.general_item_kinds[23] ||
                 tool->variant != LOCK_TOOL_PICK_VARIANT)
                 tool = 0;
         }
         if (tool == 0) {
-            tool = actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT];
+            tool = actor->equipment_slots->hands.right_hand;
             if (tool != 0) {
-                if (open_lock_kind_tables[tool->item_class] + tool->kind !=
+                if (item_catalog.class_tables[tool->item_class] + tool->kind !=
                         &item_catalog.general_item_kinds[23] ||
                     tool->variant != LOCK_TOOL_PICK_VARIANT)
                     tool = 0;
@@ -1092,7 +1024,6 @@ finish:
     return 1;
 }
 
-#undef open_lock_kind_tables
 /* ===== End inlined source: openlock.c ===== */
 /* ===== Begin inlined source: closeobj.c ===== */
 #include "qapi.h"
@@ -1107,11 +1038,6 @@ enum close_door_rule {
 };
 
 extern char far shared_message_buffer[];
-#define close_display \
-    shared_game_state.screen_cells
-#define close_hero shared_game_state.hero
-#define close_kind_tables \
-    item_catalog.class_tables
 /* Replace an open-container marker with a closed marker. Door items also
    receive an operate handler, a cell blocker, and a concealment guard;
    their screen cell is then marked for redraw. The hero gets a message,
@@ -1133,11 +1059,11 @@ int close_special_object(qmajik_actor far *actor,
     created = prepend_contents_record(object, QMAJIK_EFFECT_CLOSED_CONTAINER,
                                       0, CLOSE_DOOR_MARKER_MAGNITUDE, 0, 0);
 
-    if (close_kind_tables[object->item_class] + object->kind ==
+    if (item_catalog.class_tables[object->item_class] + object->kind ==
             &item_catalog.terrain_and_fixture_kinds[5] ||
-        close_kind_tables[object->item_class] + object->kind ==
+        item_catalog.class_tables[object->item_class] + object->kind ==
             &item_catalog.terrain_and_fixture_kinds[6] ||
-        close_kind_tables[object->item_class] + object->kind ==
+        item_catalog.class_tables[object->item_class] + object->kind ==
             &item_catalog.terrain_and_fixture_kinds[4]) {
         created->flags = QMAJIK_RECORD_RUN_CONTINUES;
         record = make_record(QMAJIK_EFFECT_CLOSED_CONTAINER, 0,
@@ -1153,11 +1079,11 @@ int close_special_object(qmajik_actor far *actor,
                              CLOSE_DOOR_GUARD_MAGNITUDE,
                              QMAJIK_TAG_CONCEALED_ITEM, 0);
         insert_node_after(created, record);
-        close_display[object->row].cells[object->column].flags |=
+        shared_game_state.screen_cells[object->row].cells[object->column].flags |=
             QMAJIK_TERRAIN_CHANGED;
     }
 
-    if (close_hero == actor) {
+    if (shared_game_state.hero == actor) {
         strcpy(shared_message_buffer, cmd_close_message_prefix);
         strcat(shared_message_buffer, format_item_display_name(object));
         write_message_line(shared_message_buffer);
@@ -1168,9 +1094,6 @@ close_finished:
     return 0;
 }
 
-#undef close_kind_tables
-#undef close_hero
-#undef close_display
 /* ===== End inlined source: closeobj.c ===== */
 /* ===== Begin inlined source: eatcmd.c ===== */
 #include "qapi.h"
@@ -1181,9 +1104,7 @@ close_finished:
 /* Uppercase-E eat action recovered from MAJIK.EXE. */
 
 extern char far shared_message_buffer[];
-#define current_actor_record shared_game_state
 extern char far *action_blocked_message;
-#define action_blocked_message menu_display_data.action_blocked_message
 
 
 /* The 'E' command: eat something edible (descriptor-category mask
@@ -1196,9 +1117,9 @@ int eat_item(qmajik_actor far *actor)
     qmajik_item far *item;
     qmajik_pool_record far *record;
 
-    if (current_actor_record.hero == actor &&
+    if (shared_game_state.hero == actor &&
         (actor->modes & QMAJIK_CREATURE_ACTION_BLOCKED) != 0) {
-        write_message_line(action_blocked_message);
+        write_message_line(menu_display_data.action_blocked_message);
     } else if (actor->equipment_slots != 0) {
         clear_screen_entries();
         item = notify_matching_items(actor, QMAJIK_CATEGORY_EDIBLE, 0);
@@ -1206,16 +1127,16 @@ int eat_item(qmajik_actor far *actor)
             record = find_record_by_kind(item->effects,
                                          QMAJIK_EFFECT_QUANTITY);
             if (record == 0 || record->magnitude == 1) {
-                if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != item &&
-                    actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != item) {
+                if (actor->equipment_slots->hands.right_hand != item &&
+                    actor->equipment_slots->hands.left_hand != item) {
                     unlink_actor_node(actor, item);
                     item->row = actor->row;
                     item->column = actor->column;
                 }
-                if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] == item)
-                    actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = 0;
-                if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == item)
-                    actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
+                if (actor->equipment_slots->hands.right_hand == item)
+                    actor->equipment_slots->hands.right_hand = 0;
+                if (actor->equipment_slots->hands.left_hand == item)
+                    actor->equipment_slots->hands.left_hand = 0;
                 any_effect_handles(item->effects, QMAJIK_TAG_ITEM_USE, item);
                 any_effect_handles(item->effects, QMAJIK_TAG_ITEM_SHATTER, item);
                 strcpy(shared_message_buffer, cmd_eat_prefix);
@@ -1241,8 +1162,6 @@ int eat_item(qmajik_actor far *actor)
     return 0;
 }
 
-#undef action_blocked_message
-#undef current_actor_record
 /* ===== End inlined source: eatcmd.c ===== */
 /* ===== Begin inlined source: bash.c ===== */
 #include "qapi.h"
@@ -1281,12 +1200,7 @@ enum bash_effect_identity {
     BASH_LOCK_EFFECT = 87
 };
 
-#define BASH_DESTROY_ANNOUNCE_SOURCE ((void far *)1L)
 
-#define bash_map \
-    shared_game_state.grid
-#define bash_display_map \
-    shared_game_state.screen_cells
 
 
 
@@ -1327,7 +1241,7 @@ int bash_direction(qmajik_actor far *actor)
                             direction_or_candidate_count];
 
     if ((target_actor = cell_actor_lists[
-             bash_map[target_row].cells[target_column].creature]) != 0) {
+             shared_game_state.grid[target_row].cells[target_column].creature]) != 0) {
         if (resolve_actor_attack(actor, target_actor) == 0)
             goto bash_succeeded;
         play_sound_effect(QMAJIK_SOUND_ALTERNATING_NOISE);
@@ -1373,7 +1287,7 @@ int bash_direction(qmajik_actor far *actor)
     }
 
     selected_item = floor_item_lists[
-        bash_map[target_row].cells[target_column].floor_list];
+        shared_game_state.grid[target_row].cells[target_column].floor_list];
     if (selected_item == 0)
         goto nothing_to_bash;
 
@@ -1455,9 +1369,10 @@ object_selected:
     if (selected_item->quality < 0) {
         play_sound_effect(QMAJIK_SOUND_CRACKLE_DESCENDING);
         write_message_line(cmd_bash_explodes);
-        bash_display_map[selected_item->row].cells[selected_item->column]
+        shared_game_state.screen_cells[selected_item->row].cells[selected_item->column]
             .flags |= QMAJIK_TERRAIN_CHANGED;
-        remove_actor_record(selected_item, BASH_DESTROY_ANNOUNCE_SOURCE);
+        remove_actor_record(
+            selected_item, (void far *)QMAJIK_ANNOUNCED_REMOVAL_SOURCE);
     }
 
     if ((lock_record = find_record_by_kind(
@@ -1478,8 +1393,6 @@ action_done:
     return 1;
 }
 
-#undef bash_display_map
-#undef bash_map
 /* ===== End inlined source: bash.c ===== */
 #undef special_shared
 /* ===== Begin inlined source: kickcmd.c ===== */
@@ -1494,7 +1407,6 @@ enum kick_layout {
     KICK_VIEW_EVENT_BYTES = 47
 };
 
-#define KICK_DESTROY_SOURCE ((void far *)1L)
 
 enum kick_rule {
     KICK_DAMAGE_ROLL_FACES = 4,
@@ -1514,13 +1426,7 @@ enum kick_rule {
     KICK_SINGLE_CANDIDATE = 1
 };
 
-#define kick_map \
-    shared_game_state.grid
-#define kick_display_map \
-    shared_game_state.screen_cells
-#define kick_hero shared_game_state.hero
 extern char far *action_blocked_message;
-#define action_blocked_message menu_display_data.action_blocked_message
 
 
 
@@ -1542,9 +1448,9 @@ int kick_direction(qmajik_actor far *actor)
     register int direction_or_candidate_count; /* direction, then menu candidate count */
     register int kick_direction_index;
 
-    if (actor == kick_hero &&
+    if (actor == shared_game_state.hero &&
         (actor->modes & QMAJIK_CREATURE_CASTING) != 0) {
-        write_message_line(action_blocked_message);
+        write_message_line(menu_display_data.action_blocked_message);
         goto kick_failed;
     }
     if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
@@ -1563,7 +1469,7 @@ int kick_direction(qmajik_actor far *actor)
                             direction_or_candidate_count];
 
     if ((target_actor = cell_actor_lists[
-             kick_map[target_row].cells[target_column].creature]) != 0) {
+             shared_game_state.grid[target_row].cells[target_column].creature]) != 0) {
         if (resolve_actor_attack(actor, target_actor) == 0)
             goto kick_succeeded;
         write_message_line(cmd_kick_monster);
@@ -1581,7 +1487,7 @@ int kick_direction(qmajik_actor far *actor)
     }
 
     kicked_item = floor_item_lists[
-        kick_map[target_row].cells[target_column].floor_list];
+        shared_game_state.grid[target_row].cells[target_column].floor_list];
     if (kicked_item == 0)
         goto nothing_to_kick;
 
@@ -1654,9 +1560,10 @@ kick_selected_item:
     if (kicked_item->quality < 0) {
         play_sound_effect(QMAJIK_SOUND_CRACKLE_DESCENDING);
         write_message_line(cmd_bash_explodes);
-        kick_display_map[kicked_item->row].cells[kicked_item->column]
+        shared_game_state.screen_cells[kicked_item->row].cells[kicked_item->column]
             .flags |= QMAJIK_TERRAIN_CHANGED;
-        remove_actor_record(kicked_item, KICK_DESTROY_SOURCE);
+        remove_actor_record(
+            kicked_item, (void far *)QMAJIK_ANNOUNCED_REMOVAL_SOURCE);
         goto kick_succeeded;
     }
 
@@ -1679,10 +1586,6 @@ action_done:
     return 1;
 }
 
-#undef action_blocked_message
-#undef kick_hero
-#undef kick_display_map
-#undef kick_map
 /* ===== End inlined source: kickcmd.c ===== */
 #undef special_shared
 /* ===== Begin inlined source: examine.c ===== */
@@ -1712,15 +1615,8 @@ enum examine_floor_glyph {
    is read here (0x8000: a closed container ends its listing). */
 /* Eleven-byte kind entry from a class table (catalog 7). */
 extern char far shared_message_buffer[];
-#define examine_map \
-    shared_game_state.grid
-#define examine_hero shared_game_state.hero
-#define definition_groups \
-    item_catalog.class_tables
 extern qmajik_menu_entry menu_list_entries[];
 extern int menu_list_count;
-#define menu_list_entries menu_display_data.entries
-#define menu_list_count menu_display_data.entry_count
 
 
 
@@ -1776,7 +1672,7 @@ examination_failed:
 
     ++actor->stored_moves;
     target = cell_actor_lists[
-        examine_map[*row_pointer].cells[*column_pointer].creature];
+        shared_game_state.grid[*row_pointer].cells[*column_pointer].creature];
     if (target != 0) {
         if ((examination_value =
                  target->state_flags & QMAJIK_CREATURE_HIDDEN) == 0 ||
@@ -1821,14 +1717,14 @@ examination_failed:
                 strcat(shared_message_buffer, cmd_examine_flying);
             write_message_line(shared_message_buffer);
 
-            if (target->quarry == examine_hero) {
+            if (target->quarry == shared_game_state.hero) {
                 write_message_line(cmd_examine_after_you);
             } else if (target->quarry != 0) {
                 strcpy(shared_message_buffer, cmd_examine_attacking);
                 strcat(shared_message_buffer, describe_related_owner(target->quarry));
                 write_message_line(shared_message_buffer);
                 blink_visible_target(target);
-            } else if (target != examine_hero) {
+            } else if (target != shared_game_state.hero) {
                 write_message_line(cmd_examine_wandering);
             }
             if (target->quarry != 0) {
@@ -1846,7 +1742,7 @@ examination_failed:
         }
 
         if (target->equipment_slots != 0) {
-            if (target->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != 0) {
+            if (target->equipment_slots->hands.right_hand != 0) {
                 strcpy(shared_message_buffer, cmd_examine_holding);
                 strcat(shared_message_buffer,
                             format_item_display_name(
@@ -1855,9 +1751,9 @@ examination_failed:
                 strcat(shared_message_buffer, cmd_examine_right_hand);
                 write_message_line(shared_message_buffer);
             }
-            if (target->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != 0 &&
-                target->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] !=
-                    target->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT]) {
+            if (target->equipment_slots->hands.left_hand != 0 &&
+                target->equipment_slots->hands.left_hand !=
+                    target->equipment_slots->hands.right_hand) {
                 strcpy(shared_message_buffer, cmd_examine_holding);
                 strcat(shared_message_buffer,
                             format_item_display_name(
@@ -1875,14 +1771,14 @@ examination_failed:
     }
 
     floor_items_head = floor_item_lists[
-        examine_map[*row_pointer].cells[*column_pointer].floor_list];
+        shared_game_state.grid[*row_pointer].cells[*column_pointer].floor_list];
     clear_screen_entries();
     examination_value = 0;
     item_cursor = floor_items_head;
     goto continue_item_scan;
 
 scan_visible_item:
-    definition = &definition_groups[item_cursor->item_class][item_cursor->kind];
+    definition = &item_catalog.class_tables[item_cursor->item_class][item_cursor->kind];
     descriptor = &definition->variants[item_cursor->variant];
     if (find_record_by_kind(item_cursor->effects,
                             QMAJIK_EFFECT_CONCEALED_ITEM) != 0) {
@@ -1904,7 +1800,7 @@ scan_visible_item:
     } else {
         add_text_list_entry(item_cursor, 0);
         ++examination_value;
-        definition = &definition_groups[item_cursor->item_class]
+        definition = &item_catalog.class_tables[item_cursor->item_class]
                                        [item_cursor->kind];
         descriptor = &definition->variants[item_cursor->variant];
         if ((descriptor->flags & QMAJIK_DESCRIPTOR_EFFECTS_STOP) != 0 &&
@@ -1932,33 +1828,33 @@ continue_item_scan:
     if (item_cursor != 0)
         goto scan_visible_item;
 
-    if (target != 0 && menu_list_count != 0 &&
+    if (target != 0 && menu_display_data.entry_count != 0 &&
         video_class == EXAMINE_CGA_COLOUR_VIDEO_CLASS) {
         write_message_line(cmd_examine_items_key);
         read_and_echo_key();
     }
-    if (menu_list_count > EXAMINE_SINGLE_ITEM_COUNT) {
+    if (menu_display_data.entry_count > EXAMINE_SINGLE_ITEM_COUNT) {
         floor_items_head = select_menu_list_record(
             cmd_examine_items_prompt, EXAMINE_MENU_PROMPT_SILENT);
         goto examination_succeeded;
     }
-    if (menu_list_count == EXAMINE_SINGLE_ITEM_COUNT) {
+    if (menu_display_data.entry_count == EXAMINE_SINGLE_ITEM_COUNT) {
         sprintf(shared_message_buffer, cmd_examine_one_item,
                        format_item_display_name(
-                           menu_list_entries[0].target.record));
+                           menu_display_data.entries[0].target.record));
         write_message_line(shared_message_buffer);
         goto examination_succeeded;
     }
     if (find_record_by_kind(
             cell_record_lists.objects[
-                examine_map[*row_pointer].cells[*column_pointer].record_list],
+                shared_game_state.grid[*row_pointer].cells[*column_pointer].record_list],
             QMAJIK_EFFECT_CLOUD) != 0) {
         write_message_line(cmd_examine_cloud);
         goto examination_succeeded;
     }
     if (find_record_by_kind(
             cell_record_lists.objects[
-                examine_map[*row_pointer].cells[*column_pointer].record_list],
+                shared_game_state.grid[*row_pointer].cells[*column_pointer].record_list],
             QMAJIK_EFFECT_MAP_FIELD) != 0) {
         write_message_line(cmd_examine_pool);
         goto examination_succeeded;
@@ -1977,12 +1873,7 @@ examination_succeeded:
     return 1;
 }
 
-#undef menu_list_entries
 #undef examine_display
-#undef menu_list_count
-#undef definition_groups
-#undef examine_hero
-#undef examine_map
 /* ===== End inlined source: examine.c ===== */
 #undef special_shared
 /* ===== Begin inlined source: disarm.c ===== */
@@ -1993,11 +1884,7 @@ examination_succeeded:
 /* Adjacent-trap disarming command. Recovered from MAJIK.EXE. */
 /* Uppercase-D trap-disarming action recovered from MAJIK.EXE. */
 
-#define disarm_map \
-    shared_game_state.grid
-#define disarm_hero shared_game_state.hero
 extern char far *action_blocked_message;
-#define action_blocked_message menu_display_data.action_blocked_message
 
 
 
@@ -2016,9 +1903,9 @@ int disarm_trap(qmajik_actor far *actor)
     register int direction;         /* the direction, then the candidate count */
     register int target_row;
 
-    if (disarm_hero == actor &&
+    if (shared_game_state.hero == actor &&
         (actor->modes & QMAJIK_CREATURE_ACTION_BLOCKED) != 0) {
-        write_message_line(action_blocked_message);
+        write_message_line(menu_display_data.action_blocked_message);
     } else if ((actor->modes & QMAJIK_CREATURE_FLYING) != 0) {
         write_message_line(cmd_disarm_flying);
     } else if (find_record_by_kind(actor->effects,
@@ -2033,7 +1920,7 @@ int disarm_trap(qmajik_actor far *actor)
                             shared_game_state.column_steps[direction];
             direction = 0;
             item = floor_item_lists[
-                disarm_map[target_row].cells[target_column].floor_list];
+                shared_game_state.grid[target_row].cells[target_column].floor_list];
             clear_screen_entries();
             while (item != 0) {
                 if ((record = find_record_by_kind(
@@ -2087,9 +1974,6 @@ selected_trap:
     return 1;
 }
 
-#undef action_blocked_message
-#undef disarm_hero
-#undef disarm_map
 /* ===== End inlined source: disarm.c ===== */
 #undef special_shared
 /* ===== Begin inlined source: jumpcmd.c ===== */
@@ -2262,19 +2146,13 @@ enum pickup_rule {
     PICKUP_MAXIMUM_PORTABLE_BULK = 50
 };
 
-#define PICKUP_ITEM_BULK(item) ((item)->appearance)
 
 /* 33-byte variant descriptor (catalog 7): the category word at +0x1d
    (0x800: needs both hands) and the flag word at +0x1f (0x8000: a
    closed container ends its listing) are read here. */
 /* Eleven-byte kind entry from a class table (catalog 7). */
 extern char far shared_message_buffer[];
-#define pickup_map \
-    shared_game_state.grid
-#define definition_groups \
-    item_catalog.class_tables
 extern int object_selection_state;
-#define object_selection_state menu_display_data.object_selection_state
 
 
 
@@ -2322,7 +2200,7 @@ int pick_up_item(qmajik_actor far *actor)
     row = actor->row;
     column = actor->column;
     selected = floor_item_lists[
-        pickup_map[row].cells[column].floor_list];
+        shared_game_state.grid[row].cells[column].floor_list];
     if (selected == 0) {
         write_message_line(cmd_pickup_nothing_here);
         goto failed;
@@ -2343,7 +2221,7 @@ scan_body:
             add_text_list_entry(cursor, 0);
             selected = cursor;
             ++count;
-            definition = &definition_groups[cursor->item_class][cursor->kind];
+            definition = &item_catalog.class_tables[cursor->item_class][cursor->kind];
             descriptor = &definition->variants[cursor->variant];
             if ((descriptor->flags & QMAJIK_DESCRIPTOR_EFFECTS_STOP) != 0 &&
                 find_record_by_kind(cursor->effects,
@@ -2377,7 +2255,7 @@ scan_condition:
         }
     }
 
-    if (PICKUP_ITEM_BULK(selected) >= PICKUP_MAXIMUM_PORTABLE_BULK) {
+    if (selected->appearance >= PICKUP_MAXIMUM_PORTABLE_BULK) {
         write_message_line(cmd_pickup_too_big);
 failed:
         return 0;
@@ -2394,12 +2272,12 @@ failed:
         selected->flags &= QMAJIK_CLEAR_WORD_BIT_4_MASK;
     }
 
-    if (object_selection_state != 0)
+    if (menu_display_data.object_selection_state != 0)
         goto use_inventory;
 
     hands = actor->equipment_slots->items;
     descriptor_base =
-        definition_groups[selected->item_class][selected->kind].variants;
+        item_catalog.class_tables[selected->item_class][selected->kind].variants;
     descriptor_base = &descriptor_base[selected->variant];
     if ((descriptor_base->categories & QMAJIK_CATEGORY_TWO_HANDED) != 0) {
         if (hands[QMAJIK_RIGHT_HAND_SLOT] == 0 &&
@@ -2454,11 +2332,7 @@ succeeded:
     return 1;
 }
 
-#undef definition_groups
-#undef pickup_map
-#undef PICKUP_ITEM_BULK
 
-#undef object_selection_state
 /* ===== End inlined source: pickup.c ===== */
 /* ===== Begin inlined source: throwitm.c ===== */
 #include "qapi.h"
@@ -2475,10 +2349,6 @@ enum actor_throw_rule {
 
 extern char far shared_message_buffer[];
 /* +0x143: the hero far pointer (0x4_06B3). */
-#define throwing_hero \
-    shared_game_state.hero
-#define thrown_definition_groups \
-    item_catalog.class_tables
 
 
 /* A monster's throw at its quarry, taken when the quarry is within
@@ -2508,19 +2378,19 @@ int throw_actor_item(qmajik_actor far *actor)
         return 0;
     }
 
-    item = actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT];
+    item = actor->equipment_slots->hands.right_hand;
     if (item == 0)
         return 0;
-    if (thrown_definition_groups[item->item_class][item->kind].variants !=
+    if (item_catalog.class_tables[item->item_class][item->kind].variants !=
         item_catalog.missile_variants) {
-        item = actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT];
+        item = actor->equipment_slots->hands.left_hand;
         if (item == 0)
             return 0;
-        if (thrown_definition_groups[item->item_class][item->kind].variants !=
+        if (item_catalog.class_tables[item->item_class][item->kind].variants !=
             item_catalog.missile_variants) {
             item = actor->inventory;
             while (item != 0) {
-                if (thrown_definition_groups[item->item_class][item->kind]
+                if (item_catalog.class_tables[item->item_class][item->kind]
                         .variants == item_catalog.missile_variants)
                     break;
                 item = item->next;
@@ -2530,14 +2400,14 @@ int throw_actor_item(qmajik_actor far *actor)
     if (item == 0)
         return 0;
 
-    if ((actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] == item &&
+    if ((actor->equipment_slots->hands.right_hand == item &&
          run_tag_items(
-             actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT],
+             actor->equipment_slots->hands.right_hand,
              QMAJIK_TAG_FASTENED_ITEM) != 0) ||
-        (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == item &&
-         actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != item &&
+        (actor->equipment_slots->hands.left_hand == item &&
+         actor->equipment_slots->hands.right_hand != item &&
          run_tag_items(
-             actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT],
+             actor->equipment_slots->hands.left_hand,
              QMAJIK_TAG_FASTENED_ITEM) != 0)) {
         actor->stored_moves += pace_after_effects(actor);
         return 1;
@@ -2545,17 +2415,17 @@ int throw_actor_item(qmajik_actor far *actor)
 
     record = find_record_by_kind(item->effects, QMAJIK_EFFECT_QUANTITY);
     if (record == 0 || record->magnitude == ACTOR_THROW_SINGLE_ITEM) {
-        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != item &&
-            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != item)
+        if (actor->equipment_slots->hands.right_hand != item &&
+            actor->equipment_slots->hands.left_hand != item)
             unlink_actor_node(actor, item);
 
-        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] == item) {
-            actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = 0;
-            if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == item)
-                actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
+        if (actor->equipment_slots->hands.right_hand == item) {
+            actor->equipment_slots->hands.right_hand = 0;
+            if (actor->equipment_slots->hands.left_hand == item)
+                actor->equipment_slots->hands.left_hand = 0;
         }
-        if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == item)
-            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
+        if (actor->equipment_slots->hands.left_hand == item)
+            actor->equipment_slots->hands.left_hand = 0;
 
         item->row = actor->row;
         item->column = actor->column;
@@ -2573,7 +2443,7 @@ int throw_actor_item(qmajik_actor far *actor)
         free_record_chain(record);
     }
 
-    if (can_see_coordinate(throwing_hero,
+    if (can_see_coordinate(shared_game_state.hero,
                                   actor->row, actor->column) != 0) {
         sprintf(shared_message_buffer,
                                 cmd_throwing_message_format,
@@ -2591,8 +2461,6 @@ int throw_actor_item(qmajik_actor far *actor)
     return 1;
 }
 
-#undef thrown_definition_groups
-#undef throwing_hero
 /* ===== End inlined source: throwitm.c ===== */
 /* ===== Begin inlined source: itemhit.c ===== */
 #include "qapi.h"
@@ -2607,8 +2475,6 @@ int throw_actor_item(qmajik_actor far *actor)
 /* Eleven-byte kind entry from a class table (catalog 7). */
 
 extern char far shared_message_buffer[];
-#define impact_definition_groups \
-    item_catalog.class_tables
 
 
 
@@ -2665,7 +2531,7 @@ int resolve_item_impact(qmajik_actor far *actor,
         detach_and_free_effect(actor, record);
 
     amount = 0;
-    variants = impact_definition_groups[item->item_class][item->kind].variants;
+    variants = item_catalog.class_tables[item->item_class][item->kind].variants;
     definition = &variants[item->variant];
     if ((definition->flags & QMAJIK_DESCRIPTOR_HAS_DAMAGE_DICE) != 0) {
         amount += roll_dice_total(definition->secondary_dice_base,
@@ -2727,7 +2593,6 @@ damage_item:
     return 1;
 }
 
-#undef impact_definition_groups
 /* ===== End inlined source: itemhit.c ===== */
 
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_COMMAND_SYSTEM
@@ -2765,11 +2630,7 @@ char still_webbed_message[] = "you are still stuck in the web";
 #endif
 
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
-#define selected_record \
-    shared_game_state.focus_actor
 /* The hero pointer (DGROUP+0x143, 0x406B3). */
-#define active_record \
-    shared_game_state.hero
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* Cursed-equipment message: play sound 0x13 and, when the acting
@@ -2777,7 +2638,7 @@ char still_webbed_message[] = "you are still stuck in the web";
 int show_if_selected_record(void)
 {
     play_sound_effect(QMAJIK_SOUND_PAIRS_REPEATED);
-    if (selected_record == active_record)
+    if (shared_game_state.focus_actor == shared_game_state.hero)
         write_message_line(cursed_item_weld_message);
     return 0;
 }
@@ -2789,7 +2650,7 @@ int show_if_selected_record(void)
 int update_active_record_value(qmajik_actor far *actor,
                                void far *unused_context)
 {
-    if (active_record == actor)
+    if (shared_game_state.hero == actor)
         write_message_line(still_webbed_message);
     actor->stored_moves += pace_after_effects(actor);
     return 1;
@@ -2828,8 +2689,6 @@ enum protection_temperament_rule {
 };
 
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
-#define selected_actor \
-    shared_game_state.focus_actor
 
 /* Effect-total callback: when the acting creature ranks wary or above
    (temperament >= 6), add the protection record's magnitude, telling
@@ -2838,8 +2697,8 @@ int add_high_level_value(void far *candidate,
                          qmajik_pool_record far *record,
                          int running_total)
 {
-    if (selected_actor->temperament >= PROTECTION_WARY_MINIMUM) {
-        if (active_record == candidate)
+    if (shared_game_state.focus_actor->temperament >= PROTECTION_WARY_MINIMUM) {
+        if (shared_game_state.hero == candidate)
             write_message_line(feel_protected_message);
         return record->magnitude + running_total;
     }
@@ -2852,8 +2711,8 @@ int add_low_level_value(void far *candidate,
                         qmajik_pool_record far *record,
                         int running_total)
 {
-    if (selected_actor->temperament <= PROTECTION_LOW_MAXIMUM) {
-        if (active_record == candidate)
+    if (shared_game_state.focus_actor->temperament <= PROTECTION_LOW_MAXIMUM) {
+        if (shared_game_state.hero == candidate)
             write_message_line(feel_protected_message);
         return record->magnitude + running_total;
     }
@@ -2861,8 +2720,6 @@ int add_low_level_value(void far *candidate,
 }
 #endif
 
-#undef active_record
-#undef selected_record
 /* ===== End inlined source: actutil.c ===== */
 #undef QMAJIK_SEGMENT
 
@@ -2897,7 +2754,7 @@ int intercept_damage_with_shield(qmajik_actor far *actor,
     register int absorbed;
 
     if (actor->equipment_slots != 0 &&
-        (shield = actor->equipment_slots->items[QMAJIK_SHIELD_ARM_SLOT]) != 0 &&
+        (shield = actor->equipment_slots->hands.shield_arm) != 0 &&
         (broken = (qmajik_pool_record far *)
              find_record_by_kind(
                  shield->effects, QMAJIK_EFFECT_BROKEN_SHIELD)) == 0) {
@@ -3005,12 +2862,9 @@ struct naming_target_input {
     int typed_length;
 };
 
-#define naming_map \
-    shared_game_state.grid
 typedef qmajik_actor far * far *naming_actor_table;
 typedef qmajik_item far * far *naming_item_table;
 extern int menu_list_count;
-#define menu_list_count menu_display_data.entry_count
 extern char far shared_message_buffer[];
 
 
@@ -3050,7 +2904,7 @@ int action_n_name_monster(qmajik_actor far *actor)
     }
 
     target_monster = cell_actor_lists[
-        naming_map[*row_pointer].cells[*column_pointer].creature];
+        shared_game_state.grid[*row_pointer].cells[*column_pointer].creature];
     if (target_monster == 0) {
         write_message_line(cmd_name_no_monster);
         goto monster_naming_failed;
@@ -3138,7 +2992,7 @@ int action_n_name_item(qmajik_actor far *actor)
 
     if (choice_key == NAMING_FLOOR_KEY) {
         target_item = floor_item_lists[
-            naming_map[actor->row].cells[actor->column].floor_list];
+            shared_game_state.grid[actor->row].cells[actor->column].floor_list];
         if (target_item == 0) {
             write_message_line(cmd_name_no_item);
             goto item_naming_failed;
@@ -3161,7 +3015,7 @@ int action_n_name_item(qmajik_actor far *actor)
         clear_screen_entries();
         draw_actor_inventory(actor, 0);
         target_item = select_menu_list_record(cmd_name_item_prompt, 0);
-        if (menu_list_count == 0) {
+        if (menu_display_data.entry_count == 0) {
             write_message_line(cmd_name_no_equipment);
             goto item_naming_failed;
         }
@@ -3216,6 +3070,4 @@ item_naming_succeeded:
     return 1;
 }
 
-#undef menu_list_count
-#undef naming_map
 /* ===== End inlined source: nameacts.c ===== */

@@ -41,18 +41,4 @@ extern int near step_across;
 extern int near region_squares;
 extern int near run_limit;
 
-#define layout_video_class video_class
-#define view_frame_left viewport_left
-#define view_frame_top viewport_top
-#define view_frame_right viewport_right
-#define view_frame_bottom viewport_bottom
-#define layout_character_height char_height
-#define layout_message_x message_x
-#define layout_step_down step_down
-#define layout_step_across step_across
-#define layout_region_squares region_squares
-#define layout_run_limit run_limit
-#define text_height_sample title_continue_text.parts.height_sample
-#define text_width_sample cga_driver_text.parts.width_sample
-
 #endif

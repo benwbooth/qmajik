@@ -6,7 +6,7 @@
 /* Canonical C89 declarations for the character status display Turbo C translation unit. */
 int add_text_list_entry(void far *object, char far *suffix);
 int apply_all_related_records QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
-void far *choose_related_record QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
+char far *choose_related_record QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
 int clear_screen_entries();
 void far * clone_object_record();
 qmajik_actor far *create_creature(int kind_index, int variant, int form, int level);

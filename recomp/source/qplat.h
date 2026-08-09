@@ -21,14 +21,9 @@ typedef union qmajik_far_pointer_reference {
 #ifdef QMAJIK_MODERN
 
 #ifdef QMAJIK_MODERN64
-#define QMAJIK_INITIALIZE_GAME_STATE()
-#define QMAJIK_EQUIPMENT_STORAGE_BYTES sizeof(qmajik_equipment_slots)
-#define QMAJIK_LIST_TABLE_STORAGE_BYTES(entry_count)                  \
-    ((entry_count) * sizeof(void far *))
 #define QMAJIK_PUT_FAR_IMAGE(x, y, image, operation)                    \
     putimage((x), (y), (image),                                         \
              (operation))
-#define QMAJIK_CLEAR_FAR_POINTER(pointer_field) ((pointer_field) = 0)
 #define QMAJIK_INSERT_AFTER_FIRST_EFFECT(owner, effect)                 \
     do {                                                               \
         if ((owner)->effects == 0)                                     \
@@ -37,13 +32,8 @@ typedef union qmajik_far_pointer_reference {
             insert_node_after((owner)->effects, (effect));             \
     } while (0)
 #else
-#define QMAJIK_INITIALIZE_GAME_STATE()
-#define QMAJIK_EQUIPMENT_STORAGE_BYTES QMAJIK_EQUIPMENT_BUNDLE_BYTES
-#define QMAJIK_LIST_TABLE_STORAGE_BYTES(entry_count)                  \
-    ((entry_count) * QMAJIK_FAR_POINTER_BYTES)
 #define QMAJIK_PUT_FAR_IMAGE(x, y, image, operation)                    \
     putimage((x), (y), (image), (operation))
-#define QMAJIK_CLEAR_FAR_POINTER(pointer_field) ((pointer_field) = 0)
 #define QMAJIK_INSERT_AFTER_FIRST_EFFECT(owner, effect)                 \
     insert_node_after((owner)->effects, (effect))
 #endif
@@ -105,16 +95,11 @@ typedef union qmajik_far_pointer_reference {
 
 #include <dos.h>
 
-#define QMAJIK_INITIALIZE_GAME_STATE()
-#define QMAJIK_EQUIPMENT_STORAGE_BYTES QMAJIK_EQUIPMENT_BUNDLE_BYTES
-#define QMAJIK_LIST_TABLE_STORAGE_BYTES(entry_count)                  \
-    ((entry_count) * QMAJIK_FAR_POINTER_BYTES)
 #define QMAJIK_PUT_FAR_IMAGE(x, y, image, operation)                    \
     putimage((x), (y),                                                  \
              (*(qmajik_far_pointer_reference near *)&(image)).words.offset, \
              (*(qmajik_far_pointer_reference near *)&(image)).words.segment, \
              (operation))
-#define QMAJIK_CLEAR_FAR_POINTER(pointer_field) ((pointer_field) = 0)
 #define QMAJIK_INSERT_AFTER_FIRST_EFFECT(owner, effect)                 \
     insert_node_after((owner)->effects, (effect))
 #define QMAJIK_RETURN_IF_AUDIO_UNAVAILABLE()

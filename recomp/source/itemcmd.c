@@ -15,11 +15,6 @@
 extern int menu_list_count;
 extern char far *right_hand_name;
 extern char far *left_hand_name;
-#define menu_list_count menu_display_data.entry_count
-#define right_hand_name \
-    menu_display_data.equipment_slot_captions[QMAJIK_RIGHT_HAND_SLOT]
-#define left_hand_name \
-    menu_display_data.equipment_slot_captions[QMAJIK_LEFT_HAND_SLOT]
 
 
 /* List what the actor could apply -- the wielded items first, then
@@ -35,21 +30,21 @@ qmajik_item far *select_applicable_object(
 
     clear_screen_entries();
     if (actor->equipment_slots != 0) {
-        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != 0) {
+        if (actor->equipment_slots->hands.right_hand != 0) {
             add_text_list_entry(
-                actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT],
-                right_hand_name);
-            choice = actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT];
+                actor->equipment_slots->hands.right_hand,
+                menu_display_data.equipment_slot_captions[QMAJIK_RIGHT_HAND_SLOT]);
+            choice = actor->equipment_slots->hands.right_hand;
         }
-        if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != 0 &&
-            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] !=
-                actor->equipment_slots->items[QMAJIK_SHIELD_ARM_SLOT] &&
-            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] !=
-                actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT]) {
+        if (actor->equipment_slots->hands.left_hand != 0 &&
+            actor->equipment_slots->hands.left_hand !=
+                actor->equipment_slots->hands.shield_arm &&
+            actor->equipment_slots->hands.left_hand !=
+                actor->equipment_slots->hands.right_hand) {
             add_text_list_entry(
-                actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT],
-                left_hand_name);
-            choice = actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT];
+                actor->equipment_slots->hands.left_hand,
+                menu_display_data.equipment_slot_captions[QMAJIK_LEFT_HAND_SLOT]);
+            choice = actor->equipment_slots->hands.left_hand;
         }
     }
 
@@ -68,19 +63,16 @@ qmajik_item far *select_applicable_object(
         }
     }
 
-    if (menu_list_count == 0) {
+    if (menu_display_data.entry_count == 0) {
         write_message_line(itcmd_no_applicable_objects);
         return 0;
     }
-    if (menu_list_count == 1)
+    if (menu_display_data.entry_count == 1)
         return choice;
     item = pick_menu_object(itcmd_applicable_object_prompt);
     return item;
 }
 
-#undef menu_list_count
-#undef right_hand_name
-#undef left_hand_name
 /* ===== End inlined source: objsel.c ===== */
 /* ===== Begin inlined source: menupick.c ===== */
 #include "qapi.h"
@@ -102,9 +94,6 @@ extern qmajik_menu_entry menu_entries[];
 extern int menu_entry_count;
 extern char far *menu_boundary_names[];
 extern char far shared_message_buffer[];
-#define menu_entries menu_display_data.entries
-#define menu_entry_count menu_display_data.entry_count
-#define menu_boundary_names menu_display_data.label_templates
 
 
 /* The linked prompt pieces read, in the original data: "%s%s", " [",
@@ -124,13 +113,13 @@ void far *pick_menu_object(char far *prompt)
     register int first_entry;
     register int last_entry;
 
-    if (menu_entry_count == 0)
+    if (menu_display_data.entry_count == 0)
         return 0;
 
     key = 0;
     first_entry = 0;
-    last_entry = menu_entry_count > OBJECT_MENU_PAGE_ENTRIES
-        ? OBJECT_MENU_PAGE_ENTRIES : menu_entry_count - 1;
+    last_entry = menu_display_data.entry_count > OBJECT_MENU_PAGE_ENTRIES
+        ? OBJECT_MENU_PAGE_ENTRIES : menu_display_data.entry_count - 1;
 
     while (key != OBJECT_MENU_ESCAPE_KEY) {
         cleardevice();
@@ -138,13 +127,13 @@ void far *pick_menu_object(char far *prompt)
         row_number = OBJECT_MENU_FIRST_ROW;
         entry_index = first_entry;
         while (entry_index < last_entry + 1) {
-            if (menu_entries[entry_index].target.record != 0) {
+            if (menu_display_data.entries[entry_index].target.record != 0) {
                 /* The label (starting at its selection letter), then
                    the record's display name. */
                 sprintf(shared_message_buffer, itcmd_menu_line_format,
-                        menu_entries[entry_index].text,
+                        menu_display_data.entries[entry_index].text,
                         format_item_display_name(
-                            menu_entries[entry_index].target.record));
+                            menu_display_data.entries[entry_index].target.record));
                 /* Successive lines sit half a character height plus
                    five pixels apart, one square step down the page. */
                 draw_game_text_at(text_colour,
@@ -160,10 +149,10 @@ void far *pick_menu_object(char far *prompt)
 
         strcpy(shared_message_buffer, prompt);
         strcat(shared_message_buffer, itcmd_menu_prompt_separator);
-        strcat(shared_message_buffer, menu_boundary_names[first_entry]);
+        strcat(shared_message_buffer, menu_display_data.label_templates[first_entry]);
         strcat(shared_message_buffer, itcmd_menu_range_separator);
-        strcat(shared_message_buffer, menu_boundary_names[last_entry]);
-        if (menu_entry_count > OBJECT_MENU_PAGE_ENTRIES)
+        strcat(shared_message_buffer, menu_display_data.label_templates[last_entry]);
+        if (menu_display_data.entry_count > OBJECT_MENU_PAGE_ENTRIES)
             strcat(shared_message_buffer, itcmd_menu_more_marker);
         strcat(shared_message_buffer, itcmd_menu_prompt_suffix);
         write_message_line(shared_message_buffer);
@@ -171,19 +160,19 @@ void far *pick_menu_object(char far *prompt)
         if (key == OBJECT_MENU_ESCAPE_KEY)
             break;
         if (key == OBJECT_MENU_NEXT_PAGE_KEY &&
-            menu_entry_count > OBJECT_MENU_PAGE_ENTRIES) {
+            menu_display_data.entry_count > OBJECT_MENU_PAGE_ENTRIES) {
             if (last_entry + OBJECT_MENU_PAGE_ENTRIES <=
-                menu_entry_count - 1) {
+                menu_display_data.entry_count - 1) {
                 last_entry += OBJECT_MENU_PAGE_ENTRIES;
                 first_entry += OBJECT_MENU_PAGE_ENTRIES;
             }
             else {
-                last_entry = menu_entry_count - 1;
+                last_entry = menu_display_data.entry_count - 1;
                 first_entry = last_entry - OBJECT_MENU_PAGE_ENTRIES;
             }
         }
         else if (key == OBJECT_MENU_PREVIOUS_PAGE_KEY &&
-                 menu_entry_count > OBJECT_MENU_PAGE_ENTRIES) {
+                 menu_display_data.entry_count > OBJECT_MENU_PAGE_ENTRIES) {
             if (first_entry - OBJECT_MENU_PAGE_ENTRIES >= 0) {
                 first_entry -= OBJECT_MENU_PAGE_ENTRIES;
                 last_entry -= OBJECT_MENU_PAGE_ENTRIES;
@@ -199,9 +188,9 @@ void far *pick_menu_object(char far *prompt)
 
     selection = 0;
     search_index = 0;
-    while (search_index < menu_entry_count) {
-        if (menu_entries[search_index].text[0] == key) {
-            selection = menu_entries[search_index].target.record;
+    while (search_index < menu_display_data.entry_count) {
+        if (menu_display_data.entries[search_index].text[0] == key) {
+            selection = menu_display_data.entries[search_index].target.record;
             break;
         }
         search_index++;
@@ -209,9 +198,6 @@ void far *pick_menu_object(char far *prompt)
     return selection;
 }
 
-#undef menu_entries
-#undef menu_entry_count
-#undef menu_boundary_names
 /* ===== End inlined source: menupick.c ===== */
 /* ===== Begin inlined source: movall.c ===== */
 /* Original targeting, movement, food, and quaff translation unit. */
@@ -252,13 +238,6 @@ typedef qmajik_actor target_actor;
 extern int option_flash_rate;
 extern int option_dwell_rate;
 
-#define view_width shared_game_state.view_columns
-#define view_height shared_game_state.view_rows
-#define view_row shared_game_state.view_top
-#define view_column shared_game_state.view_left
-#define parked_glyph shared_game_state.glyph_echo.bytes[0]
-#define cursor_flash_delay option_flash_rate
-#define cursor_glyph_delay option_dwell_rate
 
 
 
@@ -288,50 +267,50 @@ int pick_map_target(target_actor far *actor,
                the square's own glyph for the dwell spins. The +1 skips
                the view border. */
             putimage(
-                (*row - view_row + TARGET_PICKER_VIEW_BORDER_CELLS) *
+                (*row - shared_game_state.view_top + TARGET_PICKER_VIEW_BORDER_CELLS) *
                     step_across,
-                (*column - view_column + TARGET_PICKER_VIEW_BORDER_CELLS) *
+                (*column - shared_game_state.view_left + TARGET_PICKER_VIEW_BORDER_CELLS) *
                     step_down,
                 shared_game_state.view_wipe_image,
                 TARGET_PICKER_COPY_IMAGE_MODE);
             draw_game_text_at(
                 TARGET_PICKER_CURSOR_COLOUR,
-                (*row - view_row + TARGET_PICKER_VIEW_BORDER_CELLS) *
+                (*row - shared_game_state.view_top + TARGET_PICKER_VIEW_BORDER_CELLS) *
                     step_across,
-                (*column - view_column + TARGET_PICKER_VIEW_BORDER_CELLS) *
+                (*column - shared_game_state.view_left + TARGET_PICKER_VIEW_BORDER_CELLS) *
                     step_down,
                 itcmd_target_cursor_text);
 
-            QMAJIK_SPIN_DELAY(delay, cursor_flash_delay);
+            QMAJIK_SPIN_DELAY(delay, option_flash_rate);
 
             putimage(
-                (*row - view_row + TARGET_PICKER_VIEW_BORDER_CELLS) *
+                (*row - shared_game_state.view_top + TARGET_PICKER_VIEW_BORDER_CELLS) *
                     step_across,
-                (*column - view_column + TARGET_PICKER_VIEW_BORDER_CELLS) *
+                (*column - shared_game_state.view_left + TARGET_PICKER_VIEW_BORDER_CELLS) *
                     step_down,
                 shared_game_state.view_wipe_image,
                 TARGET_PICKER_COPY_IMAGE_MODE);
 
-            if ((parked_glyph = shared_game_state.screen_cells[*row]
+            if ((shared_game_state.glyph_echo.parts.character = shared_game_state.screen_cells[*row]
                                     .cells[*column].glyph) != ' ') {
                 moveto(
-                    (*row - view_row + TARGET_PICKER_VIEW_BORDER_CELLS) *
+                    (*row - shared_game_state.view_top + TARGET_PICKER_VIEW_BORDER_CELLS) *
                         step_across,
-                    (*column - view_column +
+                    (*column - shared_game_state.view_left +
                      TARGET_PICKER_VIEW_BORDER_CELLS) * step_down);
                 draw_game_text(TARGET_PICKER_CURSOR_COLOUR,
-                               &parked_glyph);
+                               &shared_game_state.glyph_echo.parts.character);
             }
 
-            QMAJIK_SPIN_DELAY(delay, cursor_glyph_delay);
+            QMAJIK_SPIN_DELAY(delay, option_dwell_rate);
         }
 
         if (bioskey(TARGET_PICKER_KEY_READY_QUERY) == 0)
             continue;
 
         key = read_key_code();
-        saved_view_row = view_row;
-        saved_view_column = view_column;
+        saved_view_row = shared_game_state.view_top;
+        saved_view_column = shared_game_state.view_left;
 
         switch (key) {
         case QMAJIK_KEY_ENTER:
@@ -345,136 +324,136 @@ int pick_map_target(target_actor far *actor,
             return TARGET_PICKER_CANCELLED;
 
         case QMAJIK_KEY_HOME: /* row and column both back */
-            if (*row > view_row) {
+            if (*row > shared_game_state.view_top) {
                 --*row;
             } else {
                 --*row;
                 *row = *row < 0 ? 0 : *row;
-                --view_row;
-                view_row = clamp_map_row(view_row);
+                --shared_game_state.view_top;
+                shared_game_state.view_top = clamp_map_row(shared_game_state.view_top);
             }
-            if (*column > view_column) {
+            if (*column > shared_game_state.view_left) {
                 --*column;
             } else {
                 --*column;
                 *column = *column < 0 ? 0 : *column;
-                --view_column;
-                view_column =
-                    clamp_map_column(view_column);
+                --shared_game_state.view_left;
+                shared_game_state.view_left =
+                    clamp_map_column(shared_game_state.view_left);
             }
             break;
 
         case QMAJIK_KEY_END: /* row back, column on */
-            if (*row > view_row) {
+            if (*row > shared_game_state.view_top) {
                 --*row;
             } else {
                 --*row;
                 *row = *row < 0 ? 0 : *row;
-                --view_row;
-                view_row = clamp_map_row(view_row);
+                --shared_game_state.view_top;
+                shared_game_state.view_top = clamp_map_row(shared_game_state.view_top);
             }
-            if (*column < view_column + view_width - 1) {
+            if (*column < shared_game_state.view_left + shared_game_state.view_columns - 1) {
                 ++*column;
                 *column = clamp_map_column(*column);
             } else {
                 ++*column;
                 *column = clamp_map_column(*column);
-                ++view_column;
-                view_column = clamp_panel_row(view_column);
+                ++shared_game_state.view_left;
+                shared_game_state.view_left = clamp_panel_row(shared_game_state.view_left);
             }
             break;
 
         case QMAJIK_KEY_PAGE_UP: /* row on, column back */
-            if (*row < view_row + view_height - 1) {
+            if (*row < shared_game_state.view_top + shared_game_state.view_rows - 1) {
                 ++*row;
                 *row = clamp_map_row(*row);
             } else {
                 ++*row;
                 *row = clamp_map_row(*row);
-                ++view_row;
-                view_row = clamp_panel_column(view_row);
+                ++shared_game_state.view_top;
+                shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
             }
-            if (*column > view_column) {
+            if (*column > shared_game_state.view_left) {
                 --*column;
             } else {
                 --*column;
                 *column = clamp_map_column(*column);
-                --view_column;
-                view_column = clamp_panel_row(view_column);
+                --shared_game_state.view_left;
+                shared_game_state.view_left = clamp_panel_row(shared_game_state.view_left);
             }
             break;
 
         case QMAJIK_KEY_PAGE_DOWN: /* row and column both on */
-            if (*row < view_row + view_height - 1) {
+            if (*row < shared_game_state.view_top + shared_game_state.view_rows - 1) {
                 ++*row;
                 *row = clamp_map_row(*row);
             } else {
                 ++*row;
                 *row = clamp_map_row(*row);
-                ++view_row;
-                view_row = clamp_panel_column(view_row);
+                ++shared_game_state.view_top;
+                shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
             }
-            if (*column < view_column + view_width - 1) {
+            if (*column < shared_game_state.view_left + shared_game_state.view_columns - 1) {
                 ++*column;
                 *column = clamp_map_column(*column);
             } else {
                 ++*column;
                 *column = clamp_map_column(*column);
-                ++view_column;
-                view_column = clamp_panel_row(view_column);
+                ++shared_game_state.view_left;
+                shared_game_state.view_left = clamp_panel_row(shared_game_state.view_left);
             }
             break;
 
         case QMAJIK_KEY_LEFT: /* row back */
-            if (*row > view_row) {
+            if (*row > shared_game_state.view_top) {
                 --*row;
             } else {
                 --*row;
                 *row = clamp_map_row(*row);
-                --view_row;
-                view_row = clamp_panel_column(view_row);
+                --shared_game_state.view_top;
+                shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
             }
             break;
 
         case QMAJIK_KEY_RIGHT: /* row on */
-            if (*row < view_row + view_height - 1) {
+            if (*row < shared_game_state.view_top + shared_game_state.view_rows - 1) {
                 ++*row;
                 *row = clamp_map_row(*row);
             } else {
                 ++*row;
                 *row = clamp_map_row(*row);
-                ++view_row;
-                view_row = clamp_panel_column(view_row);
+                ++shared_game_state.view_top;
+                shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
             }
             break;
 
         case QMAJIK_KEY_UP: /* column back */
-            if (*column > view_column) {
+            if (*column > shared_game_state.view_left) {
                 --*column;
             } else {
                 --*column;
                 *column = clamp_map_column(*column);
-                --view_column;
-                view_column = clamp_panel_row(view_column);
+                --shared_game_state.view_left;
+                shared_game_state.view_left = clamp_panel_row(shared_game_state.view_left);
             }
             break;
 
         case QMAJIK_KEY_DOWN: /* column on */
-            if (*column < view_column + view_width - 1) {
+            if (*column < shared_game_state.view_left + shared_game_state.view_columns - 1) {
                 ++*column;
                 *column = clamp_map_column(*column);
             } else {
                 ++*column;
                 *column = clamp_map_column(*column);
-                ++view_column;
-                view_column = clamp_panel_row(view_column);
+                ++shared_game_state.view_left;
+                shared_game_state.view_left = clamp_panel_row(shared_game_state.view_left);
             }
             break;
         }
 
-        if (view_row != saved_view_row ||
-            view_column != saved_view_column)
-            redraw_map_viewport(view_row, view_column,
+        if (shared_game_state.view_top != saved_view_row ||
+            shared_game_state.view_left != saved_view_column)
+            redraw_map_viewport(shared_game_state.view_top, shared_game_state.view_left,
                                 TARGET_PICKER_REDRAW_MODE);
 
         /* Unreached: the switch already returned for these three; any
@@ -502,27 +481,27 @@ int place_current_linked_target(qmajik_actor far *actor)
     qmajik_item far *target;
 
     if (shared_game_state.hero == actor) {
-        target = actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT];
+        target = actor->equipment_slots->hands.right_hand;
         if (target != 0) {
             if (run_tag_items(target, QMAJIK_TAG_FASTENED_ITEM) == 0) {
-                actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = 0;
-                if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == target)
-                    actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
+                actor->equipment_slots->hands.right_hand = 0;
+                if (actor->equipment_slots->hands.left_hand == target)
+                    actor->equipment_slots->hands.left_hand = 0;
             } else {
                 target = 0;
             }
         }
         if (target == 0) {
-            target = actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT];
+            target = actor->equipment_slots->hands.left_hand;
             if (run_tag_items(target, QMAJIK_TAG_FASTENED_ITEM) != 0)
                 return 0;
-            if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] ==
-                actor->equipment_slots->items[QMAJIK_SHIELD_ARM_SLOT]) {
+            if (actor->equipment_slots->hands.left_hand ==
+                actor->equipment_slots->hands.shield_arm) {
                 if (run_tag_items(target, QMAJIK_TAG_ON_TAKE_OFF) != 0)
                     return 0;
-                actor->equipment_slots->items[QMAJIK_SHIELD_ARM_SLOT] = 0;
+                actor->equipment_slots->hands.shield_arm = 0;
             }
-            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
+            actor->equipment_slots->hands.left_hand = 0;
         }
         if (target != 0) {
             target->row = actor->row;
@@ -551,8 +530,6 @@ typedef qmajik_effect_record feeding_record;
 
 /* The creature lists at 0x4_0ACE. */
 /* Per-class kind-table pointers (the class-table region at 0x4_4C67). */
-#define feeding_class_tables \
-    item_catalog.class_tables
 
 
 /* Handler: digest a bite. The food descriptor's nutrition raises the
@@ -570,7 +547,7 @@ int feed_actor(feeding_item far *item)
     actor = cell_actor_lists[
         shared_game_state.grid[item->row].cells[item->column].creature];
     hunger = find_record_by_kind(actor->effects, QMAJIK_EFFECT_HUNGER);
-    food = feeding_class_tables[item->item_class][item->kind].variants;
+    food = item_catalog.class_tables[item->item_class][item->kind].variants;
     food = food + item->variant;
     hunger->magnitude += food->primary_dice_count;
 
@@ -676,7 +653,6 @@ enum hunger_rule {
 };
 
 /* The hero far pointer at DGROUP+0x143 (0x4_06B3). */
-#define fungus_hero shared_game_state.hero
 
 /* Hunger messages for the player and for a tame monster; the fungus_
    prefix is historical (see hunger_progression_turn). */
@@ -706,21 +682,21 @@ int hunger_progression_turn(qmajik_actor far *actor,
         actor->stats->hit_points =
             actor->stats->hit_points - HUNGER_STARVATION_DAMAGE;
         if (actor->stats->hit_points < 0) {
-            if (fungus_hero == actor) {
+            if (shared_game_state.hero == actor) {
                 write_message_line(itcmd_fungus_dead_player);
             } else if (actor->leader != 0 &&
-                       actor->leader == fungus_hero) {
+                       actor->leader == shared_game_state.hero) {
                 write_message_line(itcmd_fungus_dead_owner);
             }
             destroy_actor(actor);
             return 1;
         }
 
-        if (fungus_hero == actor) {
+        if (shared_game_state.hero == actor) {
             write_message_line(itcmd_fungus_low_player);
             return 0;
         }
-        if (actor->leader == 0 || actor->leader != fungus_hero)
+        if (actor->leader == 0 || actor->leader != shared_game_state.hero)
             return 0;
         write_message_line(itcmd_fungus_low_owner);
         blink_map_position('+', actor->row, actor->column);
@@ -734,10 +710,10 @@ int hunger_progression_turn(qmajik_actor far *actor,
         if (random_below(HUNGER_TICK_ROLL_FACES) <
             HUNGER_FAMISHED_MESSAGE_ROLL_UNDER)
             return 0;
-        if (fungus_hero == actor) {
+        if (shared_game_state.hero == actor) {
             write_message_line(itcmd_fungus_growing_player);
         } else if (actor->leader != 0 &&
-                   actor->leader == fungus_hero) {
+                   actor->leader == shared_game_state.hero) {
             write_message_line(itcmd_fungus_growing_owner);
             blink_map_position(actor->glyph, actor->row, actor->column);
         }
@@ -745,11 +721,11 @@ int hunger_progression_turn(qmajik_actor far *actor,
         if (random_below(HUNGER_TICK_ROLL_FACES) <
             HUNGER_WEAK_MESSAGE_ROLL_UNDER)
             return 0;
-        if (fungus_hero == actor) {
+        if (shared_game_state.hero == actor) {
             write_message_line(itcmd_fungus_spreading_player);
         }
         if (actor->leader != 0 &&
-            actor->leader == fungus_hero) {
+            actor->leader == shared_game_state.hero) {
             write_message_line(itcmd_fungus_spreading_owner);
             blink_map_position(actor->glyph, actor->row, actor->column);
         }
@@ -765,10 +741,10 @@ int hunger_progression_turn(qmajik_actor far *actor,
     } else if (hunger->magnitude < HUNGER_VERY_HUNGRY_THRESHOLD) {
         if (random_below(HUNGER_TICK_ROLL_FACES) >=
             HUNGER_MILD_MESSAGE_ROLL_AT_LEAST) {
-            if (fungus_hero == actor) {
+            if (shared_game_state.hero == actor) {
                 write_message_line(itcmd_fungus_high_player);
             } else if (actor->leader != 0 &&
-                       actor->leader == fungus_hero) {
+                       actor->leader == shared_game_state.hero) {
                 write_message_line(itcmd_fungus_high_owner);
                 blink_map_position(actor->glyph, actor->row,
                                    actor->column);
@@ -777,10 +753,10 @@ int hunger_progression_turn(qmajik_actor far *actor,
     } else if (hunger->magnitude < HUNGER_HUNGRY_THRESHOLD &&
                random_below(HUNGER_TICK_ROLL_FACES) >=
                    HUNGER_MILD_MESSAGE_ROLL_AT_LEAST) {
-        if (fungus_hero == actor) {
+        if (shared_game_state.hero == actor) {
             write_message_line(itcmd_fungus_final_player);
         } else if (actor->leader != 0 &&
-                   actor->leader == fungus_hero) {
+                   actor->leader == shared_game_state.hero) {
             write_message_line(itcmd_fungus_final_owner);
             blink_map_position(actor->glyph, actor->row, actor->column);
         }
@@ -802,10 +778,6 @@ enum pool_allocation_rule {
 
 /* The arena head opens this unit's data block (image 0x4_C590,
    catalog 15): the bump pointer at +0, the bytes left at +4. */
-#define pool_next \
-    item_command_data.pool.next
-#define pool_remaining \
-    item_command_data.pool.remaining
 
 /* Hand out the bytes (rounded up to even) from the current block,
    fetching a fresh 4 KiB block from farmalloc when the remainder runs
@@ -818,15 +790,15 @@ void far *allocate_from_pool(unsigned int bytes)
     size = bytes;
     if ((size & POOL_ODD_BYTE_MASK) != 0)
         ++size;
-    if (size > pool_remaining) {
-        pool_next = farmalloc((unsigned long)POOL_ALLOCATION_BLOCK_BYTES);
-        if (pool_next == 0)
+    if (size > item_command_data.pool.remaining) {
+        item_command_data.pool.next = farmalloc((unsigned long)POOL_ALLOCATION_BLOCK_BYTES);
+        if (item_command_data.pool.next == 0)
             report_cell_group_failure(itcmd_pool_out_of_memory);
-        pool_remaining = POOL_ALLOCATION_BLOCK_BYTES;
+        item_command_data.pool.remaining = POOL_ALLOCATION_BLOCK_BYTES;
     }
-    allocated_block = pool_next;
-    pool_next += size;
-    pool_remaining -= size;
+    allocated_block = item_command_data.pool.next;
+    item_command_data.pool.next += size;
+    item_command_data.pool.remaining -= size;
     return allocated_block;
 }
 /* ===== End inlined source: pool.c ===== */
@@ -979,19 +951,16 @@ int position_in_bounds(int row, int column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
-#define core_map_grid \
-    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
    does not need. */
 int mark_square(int row, int column, int ignored_level)
 {
-    core_map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+    shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
     return 0;
 }
 
-#undef core_map_grid
 #endif
 
 /* Creature-record view (catalog 3). */
@@ -1116,13 +1085,12 @@ unsigned int pointer_flag_mask(qmajik_event_record far *record)
 
 
 extern char far shared_message_buffer[];
-#define hero shared_game_state.hero
 
 
 
 /* The W command: pick a square with the map cursor and appraise the
    creature standing there. Nothing there, or no line of sight from the
-   hero, complains; otherwise its weight is reported, then a carrying
+   shared_game_state.hero, complains; otherwise its weight is reported, then a carrying
    capacity of ten pounds per point of strength (tag-0x406 effects over
    the first base stat) plus fifty. Never costs a turn. */
 int appraise_actor(qmajik_actor far *actor)
@@ -1143,7 +1111,7 @@ int appraise_actor(qmajik_actor far *actor)
             shared_game_state.grid[*row_pointer]
                 .cells[*column_pointer].creature];
         if (target == 0 ||
-            find_visible_actor(hero->row, hero->column,
+            find_visible_actor(shared_game_state.hero->row, shared_game_state.hero->column,
                                target->row, target->column) == 0) {
             write_message_line(itcmd_action_wu_no_monster);
         } else {
@@ -1161,7 +1129,6 @@ int appraise_actor(qmajik_actor far *actor)
     return 0;
 }
 
-#undef hero
 /* ===== End inlined source: actorval.c ===== */
 
 /* ===== Begin inlined source: wandmove.c ===== */
@@ -1233,7 +1200,7 @@ search_directions:
             direction = random_below(WANDERING_DIRECTION_ROLL_FACES);
             if (direction == QMAJIK_DIRECTION_CENTER)
                 ++direction;
-            if (wandering_grid[(unsigned int)actor->row +
+            if (shared_game_state.grid[(unsigned int)actor->row +
                                shared_game_state.row_steps[
                                    direction]]
                     .cells[(unsigned int)actor->column +
@@ -1250,7 +1217,6 @@ finished:
     return 1;
 }
 
-#undef wandering_grid
 /* ===== End inlined source: wandmove.c ===== */
 
 /* ===== Begin inlined source: linkmove.c ===== */
@@ -1264,8 +1230,6 @@ enum linked_chase_rule {
     LINKED_CHASE_RIGHT_FIRST_COUNT = 51,
     LINKED_CHASE_DIRECTION_FACES = 9
 };
-#define update_linked_actor_wandering(actor, action) \
-    update_actor_wandering((actor), (action))
 
 /* Handler: one chase step toward the quarry. Already adjacent: the
    record is spent and a turn credit banked. Otherwise (the record is
@@ -1352,7 +1316,7 @@ int move_toward_linked_actor(qmajik_actor far *actor,
             actor, QMAJIK_EFFECT_WANDERING, 0,
             random_below(LINKED_CHASE_DIRECTION_FACES),
             QMAJIK_TAG_ACTION_PHASE, QMAJIK_HANDLER_WANDERING);
-        update_linked_actor_wandering(actor, action);
+        update_actor_wandering(actor, action);
     }
 
 movement_finished:
@@ -1382,8 +1346,6 @@ int count_record_chain(qmajik_link_node far *record)
 /* ===== End inlined source: reccount.c ===== */
 
 /* quaff.c's text helpers are the unit's own strcpy/strcat. */
-#define copy_text strcpy
-#define append_text strcat
 /* ===== Begin inlined source: quaff.c ===== */
 #include "qapi.h"
 #include "itcdata.h"
@@ -1397,14 +1359,10 @@ int count_record_chain(qmajik_link_node far *record)
 /* 11-byte kind entry within a class table (catalog 7). */
 /* The floor lists at 0x4_0ACA. */
 /* Per-class kind-table pointers (the class-table region at 0x4_4C67). */
-#define quaff_class_tables \
-    item_catalog.class_tables
 /* The fountain's kind entry: the item on the square is a fountain when
    its class and kind resolve to the catalog's fountain definition. */
 extern int menu_list_count;
 extern char far *action_blocked_message;
-#define menu_list_count menu_display_data.entry_count
-#define action_blocked_message menu_display_data.action_blocked_message
 extern char far shared_message_buffer[];
 
 
@@ -1425,7 +1383,7 @@ int quaff_item(qmajik_actor far *actor)
 
     if (shared_game_state.hero == actor &&
         (actor->modes & QMAJIK_CREATURE_SHOP_RESTRICTED) != 0) {
-        write_message_line(action_blocked_message);
+        write_message_line(menu_display_data.action_blocked_message);
     } else if (find_record_by_kind(
                    actor->effects, QMAJIK_EFFECT_CONFUSION) != 0) {
         write_message_line(itcmd_quaff_confused);
@@ -1433,7 +1391,7 @@ int quaff_item(qmajik_actor far *actor)
         item = floor_item_lists[
             shared_game_state.grid[actor->row].cells[actor->column].floor_list];
         while (item != 0) {
-            if (quaff_class_tables[item->item_class] + item->kind ==
+            if (item_catalog.class_tables[item->item_class] + item->kind ==
                 &item_catalog.general_item_kinds[20]) {
                 write_message_line(itcmd_quaff_fountain_prompt);
                 if (read_key_code() == 'y') {
@@ -1447,10 +1405,10 @@ int quaff_item(qmajik_actor far *actor)
         if (actor->equipment_slots != 0) {
             clear_screen_entries();
             item = notify_matching_items(actor, QMAJIK_CATEGORY_QUAFFABLE, 0);
-            if (menu_list_count != 0) {
+            if (menu_display_data.entry_count != 0) {
                 if (item != 0) {
-                    copy_text(shared_message_buffer, itcmd_quaff_prefix);
-                    append_text(shared_message_buffer,
+                    strcpy(shared_message_buffer, itcmd_quaff_prefix);
+                    strcat(shared_message_buffer,
                                 format_item_display_name(item));
                     write_message_line(shared_message_buffer);
                     record = find_record_by_kind(
@@ -1458,8 +1416,8 @@ int quaff_item(qmajik_actor far *actor)
                     item->row = actor->row;
                     item->column = actor->column;
                     if (record == 0 || record->magnitude == 1) {
-                        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != item &&
-                            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != item) {
+                        if (actor->equipment_slots->hands.right_hand != item &&
+                            actor->equipment_slots->hands.left_hand != item) {
                             if (random_below(100) >
                                 total_actor_effect(
                                     actor, QMAJIK_TAG_DEXTERITY,
@@ -1469,10 +1427,10 @@ int quaff_item(qmajik_actor far *actor)
                             }
                             unlink_actor_node(actor, item);
                         }
-                        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] == item)
-                            actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = 0;
-                        if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == item)
-                            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
+                        if (actor->equipment_slots->hands.right_hand == item)
+                            actor->equipment_slots->hands.right_hand = 0;
+                        if (actor->equipment_slots->hands.left_hand == item)
+                            actor->equipment_slots->hands.left_hand = 0;
                         run_tag_items(item, QMAJIK_TAG_ITEM_SHATTER);
                         release_item_chain(item);
                     } else {
@@ -1492,13 +1450,8 @@ quaff_succeeded:
     return 0;
 }
 
-#undef action_blocked_message
-#undef menu_list_count
-#undef quaff_class_tables
 #undef special_shared
 /* ===== End inlined source: quaff.c ===== */
-#undef append_text
-#undef copy_text
 
 /* ===== End inlined source: movall.c ===== */
 
@@ -1507,7 +1460,6 @@ quaff_succeeded:
 /* Innate and commanded invocation translation unit. */
 
 /* The hero far pointer at DGROUP+0x143 (0x4_06B3). */
-#define current_actor shared_game_state.hero
 /* ===== Begin inlined source: invoke.c ===== */
 #include "qapi.h"
 #include "itcdata.h"
@@ -1516,16 +1468,9 @@ quaff_succeeded:
 
 extern char far *action_blocked_message;
 extern int menu_list_count;
-#define action_blocked_message \
-    menu_display_data.action_blocked_message
-#define menu_list_count menu_display_data.entry_count
 /* The master variant table lies 4257 bytes before the type-data tail
    anchor; 5841 bytes past the table sits the handler table (0x4_E121,
    catalog 8). */
-#define master_variants \
-    type_catalog.action_definitions
-#define invoke_handlers \
-    ((qmajik_invoke_handler far *)type_catalog.effect_handlers)
 
 
 
@@ -1545,9 +1490,9 @@ int invoke_equipped_abilities(qmajik_actor far *actor)
     qmajik_pool_record far *effect;
     register int index;
 
-    if (actor == current_actor &&
+    if (actor == shared_game_state.hero &&
         (actor->modes & QMAJIK_CREATURE_ACTION_BLOCKED) != 0) {
-        write_message_line(action_blocked_message);
+        write_message_line(menu_display_data.action_blocked_message);
         return 0;
     }
     if (find_record_by_kind(actor->effects, QMAJIK_EFFECT_CONFUSION) != 0) {
@@ -1568,7 +1513,7 @@ int invoke_equipped_abilities(qmajik_actor far *actor)
         }
         ++slot;
     }
-    if (menu_list_count == 0) {
+    if (menu_display_data.entry_count == 0) {
         write_message_line(itcmd_innate_none_available);
         return 0;
     }
@@ -1581,23 +1526,21 @@ int invoke_equipped_abilities(qmajik_actor far *actor)
     effect = find_record_by_tag(item->effects, QMAJIK_TAG_TAUGHT_SPELL);
     while (effect != 0) {
         index = effect->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK;
-        write_message_line(master_variants[index].name);
+        write_message_line(type_catalog.action_definitions[index].name);
         if (actor->stats->mana <
-            master_variants[index].definition_parameters[
-                QMAJIK_ACTION_MANA_COST_PARAMETER_INDEX]) {
+            type_catalog.action_definitions[index].requirements.mana_cost) {
             write_message_line(itcmd_innate_not_enough_mana);
             goto done;
         }
         play_sound_effect(QMAJIK_SOUND_SWEEP_DOUBLE);
         if (effect->handler != 0)
-            invoke_handlers[effect->handler](actor, effect);
+            ((qmajik_invoke_handler far *)type_catalog.effect_handlers)[effect->handler](actor, effect);
         else
             write_message_line(itcmd_innate_missing_handler);
         if ((actor->state_flags & QMAJIK_CREATURE_GONE) != 0)
             return 1;
         actor->stats->mana -=
-            master_variants[index].definition_parameters[
-                QMAJIK_ACTION_MANA_COST_PARAMETER_INDEX];
+            type_catalog.action_definitions[index].requirements.mana_cost;
         effect = find_record_by_tag(effect->next, QMAJIK_TAG_TAUGHT_SPELL);
     }
 
@@ -1608,9 +1551,6 @@ done:
     return 1;
 }
 
-#undef menu_list_count
-#undef action_blocked_message
-#undef master_variants
 /* ===== End inlined source: invoke.c ===== */
 /* ===== Begin inlined source: invkcmd.c ===== */
 #include "qapi.h"
@@ -1620,9 +1560,6 @@ done:
 
 extern char far *action_blocked_message;
 extern int menu_list_count;
-#define action_blocked_message \
-    menu_display_data.action_blocked_message
-#define menu_list_count menu_display_data.entry_count
 
 
 /* The I command: invoke an (i)tem or an intrinsic (a)bility. A watched
@@ -1637,9 +1574,9 @@ int invoke_item_or_ability(qmajik_actor far *actor)
     register int key;
     register int invocation_result;
 
-    if (actor == current_actor &&
+    if (actor == shared_game_state.hero &&
         (actor->modes & QMAJIK_CREATURE_ACTION_BLOCKED) != 0) {
-        write_message_line(action_blocked_message);
+        write_message_line(menu_display_data.action_blocked_message);
         return 0;
     }
     key = 0;
@@ -1666,7 +1603,7 @@ int invoke_item_or_ability(qmajik_actor far *actor)
         if (ability != 0)
             ability = ability->next;
     }
-    if (menu_list_count == 0) {
+    if (menu_display_data.entry_count == 0) {
         write_message_line(itcmd_invoke_nothing_available);
         return 0;
     }
@@ -1677,7 +1614,7 @@ int invoke_item_or_ability(qmajik_actor far *actor)
     }
     play_sound_effect(QMAJIK_SOUND_SWEEP_DOUBLE);
     if (ability->handler != 0)
-        invoke_handlers[ability->handler](actor, ability);
+        ((qmajik_invoke_handler far *)type_catalog.effect_handlers)[ability->handler](actor, ability);
     else
         write_message_line(itcmd_invoke_missing_handler);
     actor->stored_moves +=
@@ -1686,9 +1623,5 @@ int invoke_item_or_ability(qmajik_actor far *actor)
     return 1;
 }
 
-#undef menu_list_count
-#undef action_blocked_message
 /* ===== End inlined source: invkcmd.c ===== */
-#undef invoke_handlers
-#undef current_actor
 /* ===== End inlined source: invokall.c ===== */

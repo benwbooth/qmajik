@@ -164,7 +164,6 @@ void exit();
 void far *farmalloc(unsigned long bytes);
 void finish_action_chain();
 int finish_world_level();
-void free_object_run();
 void gameinit_out_of_memory();
 int getgraphmode();
 void initialize_actor_state();

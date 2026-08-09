@@ -335,7 +335,6 @@ int report_cell_group_failure(char far *name)
 }
 /* ===== End inlined source: msgutil.c ===== */
 
-#define pathgen_random random_below
 /* ===== Begin inlined source: pathgen.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -382,7 +381,7 @@ int generate_terrain_path(int start_row, int start_column,
 
     throws_sparks = 0;
     carving = 0;
-    if (pathgen_random(20) < 2)
+    if (random_below(20) < 2)
         throws_sparks = 1;
 
     /* Doors thin out with depth: one in 200/400/2000 below levels
@@ -416,7 +415,7 @@ int generate_terrain_path(int start_row, int start_column,
         if (carving == 0 && shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALLED)
             carving = 1;
 
-        if (carving != 0 && pathgen_random(door_rarity) < 2 &&
+        if (carving != 0 && random_below(door_rarity) < 2 &&
             shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALLED &&
             map_has_opposite_open_neighbors(row, column) != 0)
             place_door(row, column, shared_game_state.dungeon_level);
@@ -428,13 +427,13 @@ int generate_terrain_path(int start_row, int start_column,
             spark_index = 0;
             while (spark_index < 2) {
                 do {
-                    direction = pathgen_random(9);
+                    direction = random_below(9);
                 } while (direction == QMAJIK_DIRECTION_CENTER);
                 while (position_in_bounds(
                            row + shared_game_state.row_steps[direction],
                            column + shared_game_state.column_steps[direction]) == 0) {
                     do {
-                        direction = pathgen_random(9);
+                        direction = random_below(9);
                     } while (direction == QMAJIK_DIRECTION_CENTER);
                 }
                 reset_square(
@@ -457,17 +456,13 @@ int generate_terrain_path(int start_row, int start_column,
     return 0;
 }
 /* ===== End inlined source: pathgen.c ===== */
-#undef pathgen_random
 
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_MAP_GENERATION
 #define QMAJIK_PART QMAJIK_PART_PRIMARY
-#define map_cell leaf_map_cell
-#define map_row leaf_map_row
 /* ===== Begin inlined source: mapleaf.c ===== */
 #include "qapi.h"
 #include "gstate.h"
 /* Terrain-screen and map-grid leaf routines recovered from MAJIK.EXE. */
-#include "mapleaf.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
@@ -479,8 +474,8 @@ int clear_terrain_grid(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column) {
-            terrain_grid[row].cells[column].glyph = ' ';
-            terrain_grid[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
+            shared_game_state.screen_cells[row].cells[column].glyph = ' ';
+            shared_game_state.screen_cells[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
         }
     }
     return 0;
@@ -496,7 +491,7 @@ int mark_terrain_grid(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row)
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column)
-            terrain_grid[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
+            shared_game_state.screen_cells[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
     return 0;
 }
 #endif
@@ -510,13 +505,13 @@ int map_has_opposite_open_neighbors(int row, int column)
 {
     int state;
 
-    return (((state = map_grid[row + 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
+    return (((state = shared_game_state.grid[row + 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL) &&
-            ((state = map_grid[row - 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
+            ((state = shared_game_state.grid[row - 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL)) ||
-           (((state = map_grid[row].cells[column + 1].terrain) == QMAJIK_TERRAIN_WALLED ||
+           (((state = shared_game_state.grid[row].cells[column + 1].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL) &&
-            ((state = map_grid[row].cells[column - 1].terrain) == QMAJIK_TERRAIN_WALLED ||
+            ((state = shared_game_state.grid[row].cells[column - 1].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL));
 }
 #endif
@@ -530,8 +525,8 @@ int normalize_map_state_six(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column) {
-            if (map_grid[row].cells[column].terrain == QMAJIK_TERRAIN_PLAIN)
-                map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+            if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_PLAIN)
+                shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
         }
     }
     return 0;
@@ -545,8 +540,8 @@ int normalize_inner_map_state_eight(void)
 
     for (row = 1; row < QMAJIK_LAST_MAP_ROW; ++row) {
         for (column = 1; column < QMAJIK_LAST_MAP_COLUMN; ++column) {
-            if (map_grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
-                map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_WALLED;
+            if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
+                shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_WALLED;
         }
     }
     return 0;
@@ -565,7 +560,7 @@ int map_neighborhood_is_walled(int row, int column)
          row_offset < QMAJIK_NEIGHBOR_OFFSET_END; ++row_offset) {
         for (column_offset = QMAJIK_NEIGHBOR_OFFSET_MINIMUM;
              column_offset < QMAJIK_NEIGHBOR_OFFSET_END; ++column_offset) {
-            if (map_grid[row + row_offset].cells[column + column_offset].terrain !=
+            if (shared_game_state.grid[row + row_offset].cells[column + column_offset].terrain !=
                 QMAJIK_TERRAIN_WALLED)
                 return 0;
         }
@@ -574,15 +569,9 @@ int map_neighborhood_is_walled(int row, int column)
 }
 #endif
 /* ===== End inlined source: mapleaf.c ===== */
-#undef map_grid
-#undef map_row
-#undef map_cell
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
 
-#define map_cell carve_map_cell
-#define map_row carve_map_row
-#define shared_map_state_record carve_shared_map_state_record
 /* ===== Begin inlined source: mapcarve.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -637,9 +626,6 @@ int carve_random_map_rectangle(int center_row, int center_column)
 }
 /* ===== End inlined source: mapcarve.c ===== */
 #undef shared_map_state
-#undef shared_map_state_record
-#undef map_row
-#undef map_cell
 
 /* ===== Begin inlined source: circle.c ===== */
 #include "qapi.h"
@@ -766,8 +752,6 @@ int blast_wide_circle(int center_row, int center_column)
 
 /* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
    is read here. */
-#define radial_map \
-    shared_game_state.grid
 
 /* Blast a circle around a point (MAJIK+0x083A2; the shims'
    blast_circle, the mapall TU's carve_disk_with_pillars). Two passes
@@ -795,14 +779,14 @@ int blast_circle(int center_row, int center_column)
                 radius * radius) {
                 if (position_in_bounds(center_row + row_delta,
                                           center_column + column_delta)) {
-                    if (radial_map[center_row + row_delta].cells[center_column + column_delta].terrain == QMAJIK_TERRAIN_OCCUPIED)
+                    if (shared_game_state.grid[center_row + row_delta].cells[center_column + column_delta].terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
                                           center_column + column_delta, 0);
                 }
                 if (position_in_bounds(center_row - row_delta,
                                           center_column + column_delta)) {
-                    if (radial_map[center_row - row_delta].cells[center_column + column_delta].terrain ==
+                    if (shared_game_state.grid[center_row - row_delta].cells[center_column + column_delta].terrain ==
                               QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
@@ -810,14 +794,14 @@ int blast_circle(int center_row, int center_column)
                 }
                 if (position_in_bounds(center_row + row_delta,
                                           center_column - column_delta)) {
-                    if (radial_map[center_row + row_delta].cells[center_column - column_delta].terrain == QMAJIK_TERRAIN_OCCUPIED)
+                    if (shared_game_state.grid[center_row + row_delta].cells[center_column - column_delta].terrain == QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row + row_delta,
                                           center_column - column_delta, 0);
                 }
                 if (position_in_bounds(center_row - row_delta,
                                           center_column - column_delta)) {
-                    if (radial_map[center_row - row_delta].cells[center_column - column_delta].terrain ==
+                    if (shared_game_state.grid[center_row - row_delta].cells[center_column - column_delta].terrain ==
                               QMAJIK_TERRAIN_OCCUPIED)
                         hit_something = 1;
                     reset_square(center_row - row_delta,
@@ -858,18 +842,14 @@ int blast_circle(int center_row, int center_column)
     return hit_something;
 }
 /* ===== End inlined source: radial.c ===== */
-#define map_cell clear_area_map_cell
-#define map_row clear_area_map_row
 /* ===== Begin inlined source: clearea.c ===== */
 #include "qapi.h"
 #include "gstate.h"
 /* Randomized map-area clearing and refill recovered from MAJIK.EXE. */
 
 /* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
-   is read here. The map_cell/map_row tags are renamed per-fragment by
+   is read here. The clear_area_map_cell/clear_area_map_row tags are renamed per-fragment by
    mapall.c's clear_area_* defines. */
-#define map_grid \
-    shared_game_state.grid
 
 /* Carve a room around a point (MAJIK+0x0869B; the shims' carve_room,
    the mapall TU's carve_rect_room_with_block). Three passes whose draw
@@ -898,7 +878,7 @@ int carve_room(int row, int column)
         for (scan_column = minimum_column;
              scan_column <= maximum_column; ++scan_column) {
             if (position_in_bounds(scan_row, scan_column) != 0) {
-                if (map_grid[scan_row].cells[scan_column].terrain == QMAJIK_TERRAIN_OCCUPIED)
+                if (shared_game_state.grid[scan_row].cells[scan_column].terrain == QMAJIK_TERRAIN_OCCUPIED)
                     found_occupied = 1;
                 reset_square(scan_row, scan_column, 0);
             }
@@ -920,10 +900,6 @@ int carve_room(int row, int column)
     return found_occupied;
 }
 /* ===== End inlined source: clearea.c ===== */
-#undef map_grid
-#undef map_row
-#undef map_cell
-#define ellipse_random_below random_below
 /* ===== Begin inlined source: ellipse.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -960,7 +936,7 @@ int blast_close_circle(int center_row, int center_column)
         would_scatter = 1;
     else
         would_scatter = 0;
-    spread = ellipse_random_below(3) + 2;
+    spread = random_below(3) + 2;
 
     for (row_delta = 0; row_delta <= radius; ++row_delta) {
         for (column_delta = 0;
@@ -1031,7 +1007,6 @@ int blast_close_circle(int center_row, int center_column)
     return hit_something;
 }
 /* ===== End inlined source: ellipse.c ===== */
-#undef ellipse_random_below
 /* ===== Begin inlined source: mapfeat.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -1040,9 +1015,6 @@ int blast_close_circle(int center_row, int center_column)
 /* The first field turns 45 degrees left; applying it twice turns a quarter
    of the way
    around, which is how the four arms land at right angles. */
-#define direction_links \
-    shared_game_state.direction_turns
-#define current_level shared_game_state.dungeon_level
 
 /* Dig four corridors out of a point at right angles and drop a hoard
    there (the mapall TU's carve_radial_wedges_and_scatter). The reach is
@@ -1065,11 +1037,11 @@ int place_surrounding_map_features(int row, int column)
     for (arm = 0; arm < 4; ++arm) {
         if (dig_corridor(row, column, direction, reach) != 0)
             hit_something = 1;
-        direction = direction_links[
-            direction_links[direction].left_turn].left_turn;
+        direction = shared_game_state.direction_turns[
+            shared_game_state.direction_turns[direction].left_turn].left_turn;
     }
-    drop_hoard(current_level + 2,
-                                  current_level / 20 + 1,
+    drop_hoard(shared_game_state.dungeon_level + 2,
+                                  shared_game_state.dungeon_level / 20 + 1,
                                   row, column);
     return hit_something;
 }
@@ -1087,7 +1059,6 @@ int place_surrounding_map_features(int row, int column)
 /* The corridor sub-direction table (0x409F0, the head of the mapall
    module's data): the direction each segment sweeps for a given digging
    direction. */
-#define corridor_sweep_directions map_runtime_data.corridor_sweep_directions
 
 
 /* Dig a corridor (MAJIK+0x08BCA; the shims' dig_corridor, the mapall
@@ -1125,7 +1096,7 @@ int dig_corridor(int row, int column, int direction, int size)
         segment_reach = random_below(10) + 10;
         segment_count = random_below(10) + 10;
     }
-    sweep_direction = corridor_sweep_directions[direction];
+    sweep_direction = map_runtime_data.corridor_sweep_directions[direction];
 
     if (position_in_bounds(row, column) != 0) {
         if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_OCCUPIED)
@@ -1161,7 +1132,6 @@ int dig_corridor(int row, int column, int direction, int size)
     return hit_something;
 }
 /* ===== End inlined source: wedge.c ===== */
-#define random_scatter_below random_below
 /* ===== Begin inlined source: cellscat.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -1193,19 +1163,19 @@ int blast_around(int center_row, int center_column)
     register int row_delta;
     register int column_delta;
 
-    if (random_scatter_below(QMAJIK_STAR_SHAPE_ROLL_FACES) <
+    if (random_below(QMAJIK_STAR_SHAPE_ROLL_FACES) <
             QMAJIK_STAR_AXES_ROLL_UNDER)
         along_the_axes = 0;
     else
         along_the_axes = 1;
-    if (random_scatter_below(QMAJIK_STAR_SHAPE_ROLL_FACES) <
+    if (random_below(QMAJIK_STAR_SHAPE_ROLL_FACES) <
             QMAJIK_STAR_SPARK_ROLL_UNDER)
         throws_sparks = 0;
     else
         throws_sparks = 1;
 
     hit_something = 0;
-    radius = random_scatter_below(QMAJIK_STAR_RADIUS_ROLL_FACES) +
+    radius = random_below(QMAJIK_STAR_RADIUS_ROLL_FACES) +
         QMAJIK_STAR_RADIUS_BASE;
     for (row_delta = radius * -1; row_delta < radius; ++row_delta) {
         for (column_delta = radius * -1;
@@ -1255,7 +1225,7 @@ int blast_around(int center_row, int center_column)
                      spark_index < QMAJIK_STAR_SPARKS_PER_SQUARE;
                      ++spark_index) {
                     do {
-                        direction = random_scatter_below(
+                        direction = random_below(
                             QMAJIK_STAR_DIRECTION_ROLL_FACES);
                     } while (direction == QMAJIK_DIRECTION_CENTER);
                     while (position_in_bounds(
@@ -1265,7 +1235,7 @@ int blast_around(int center_row, int center_column)
                                    shared_game_state.column_steps[direction]) ==
                            0) {
                         do {
-                            direction = random_scatter_below(
+                            direction = random_below(
                                 QMAJIK_STAR_DIRECTION_ROLL_FACES);
                         } while (direction == QMAJIK_DIRECTION_CENTER);
                     }
@@ -1282,10 +1252,8 @@ int blast_around(int center_row, int center_column)
     return hit_something;
 }
 /* ===== End inlined source: cellscat.c ===== */
-#undef random_scatter_below
 
 #define QMAJIK_PART QMAJIK_PART_SECONDARY
-#define mapwalk_random_below random_below
 /* ===== Begin inlined source: mapwalk.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -1334,10 +1302,10 @@ int generate_expanding_map_paths(void)
     column = QMAJIK_PATH_START_COLUMN;
     if (column > 0 && column < QMAJIK_MAP_COLUMNS)
         mark_square(row, column, 0);
-    direction = (mapwalk_random_below(QMAJIK_PATH_INITIAL_DIR_LIMIT) %
+    direction = (random_below(QMAJIK_PATH_INITIAL_DIR_LIMIT) %
                  QMAJIK_VEIN_ALL_DIRECTIONS) *
                 QMAJIK_VEIN_ALL_DIRECTIONS;
-    run_length = mapwalk_random_below(QMAJIK_PATH_RUN_ROLL_LIMIT) /
+    run_length = random_below(QMAJIK_PATH_RUN_ROLL_LIMIT) /
                  shared_game_state.dungeon_level + 1;
     bounce_direction = QMAJIK_DIRECTION_EAST;
     use_bounce = 1;
@@ -1369,7 +1337,7 @@ int generate_expanding_map_paths(void)
                 else
                     find_rarity = QMAJIK_DEEP_FIND_RARITY;
 
-                if (mapwalk_random_below(find_rarity) <
+                if (random_below(find_rarity) <
                         QMAJIK_FIND_ROLL_SUCCESS_COUNT &&
                     shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_PLAIN)
                     place_door(row, column,
@@ -1384,10 +1352,10 @@ int generate_expanding_map_paths(void)
             direction = bounce_direction;
         } else {
             use_bounce = 1;
-            direction = mapwalk_random_below(QMAJIK_PATH_RANDOM_DIR_LIMIT) %
+            direction = random_below(QMAJIK_PATH_RANDOM_DIR_LIMIT) %
                         QMAJIK_DIRECTION_ROLL_FACES;
         }
-        run_length = mapwalk_random_below(QMAJIK_PATH_RUN_ROLL_LIMIT) /
+        run_length = random_below(QMAJIK_PATH_RUN_ROLL_LIMIT) /
                      shared_game_state.dungeon_level + 1;
         steps_taken++;
     }
@@ -1508,7 +1476,7 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
                 find_rarity = QMAJIK_DEEP_FIND_RARITY;
             /* Another guard that cannot fail - the square was just
                marked - read and kept all the same. */
-            if (mapwalk_random_below(find_rarity) <
+            if (random_below(find_rarity) <
                     QMAJIK_FIND_ROLL_SUCCESS_COUNT &&
                 shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_PLAIN)
                 place_door(row, column, shared_game_state.dungeon_level);
@@ -1544,11 +1512,9 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
 }
 #endif
 /* ===== End inlined source: mapwalk.c ===== */
-#undef mapwalk_random_below
 #undef QMAJIK_PART
 
 #define QMAJIK_PART QMAJIK_PART_PRIMARY
-#define mapwalk_random_below random_below
 /* ===== Begin inlined source: mapwalk.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -1597,10 +1563,10 @@ int generate_expanding_map_paths(void)
     column = QMAJIK_PATH_START_COLUMN;
     if (column > 0 && column < QMAJIK_MAP_COLUMNS)
         mark_square(row, column, 0);
-    direction = (mapwalk_random_below(QMAJIK_PATH_INITIAL_DIR_LIMIT) %
+    direction = (random_below(QMAJIK_PATH_INITIAL_DIR_LIMIT) %
                  QMAJIK_VEIN_ALL_DIRECTIONS) *
                 QMAJIK_VEIN_ALL_DIRECTIONS;
-    run_length = mapwalk_random_below(QMAJIK_PATH_RUN_ROLL_LIMIT) /
+    run_length = random_below(QMAJIK_PATH_RUN_ROLL_LIMIT) /
                  shared_game_state.dungeon_level + 1;
     bounce_direction = QMAJIK_DIRECTION_EAST;
     use_bounce = 1;
@@ -1632,7 +1598,7 @@ int generate_expanding_map_paths(void)
                 else
                     find_rarity = QMAJIK_DEEP_FIND_RARITY;
 
-                if (mapwalk_random_below(find_rarity) <
+                if (random_below(find_rarity) <
                         QMAJIK_FIND_ROLL_SUCCESS_COUNT &&
                     shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_PLAIN)
                     place_door(row, column,
@@ -1647,10 +1613,10 @@ int generate_expanding_map_paths(void)
             direction = bounce_direction;
         } else {
             use_bounce = 1;
-            direction = mapwalk_random_below(QMAJIK_PATH_RANDOM_DIR_LIMIT) %
+            direction = random_below(QMAJIK_PATH_RANDOM_DIR_LIMIT) %
                         QMAJIK_DIRECTION_ROLL_FACES;
         }
-        run_length = mapwalk_random_below(QMAJIK_PATH_RUN_ROLL_LIMIT) /
+        run_length = random_below(QMAJIK_PATH_RUN_ROLL_LIMIT) /
                      shared_game_state.dungeon_level + 1;
         steps_taken++;
     }
@@ -1771,7 +1737,7 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
                 find_rarity = QMAJIK_DEEP_FIND_RARITY;
             /* Another guard that cannot fail - the square was just
                marked - read and kept all the same. */
-            if (mapwalk_random_below(find_rarity) <
+            if (random_below(find_rarity) <
                     QMAJIK_FIND_ROLL_SUCCESS_COUNT &&
                 shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_PLAIN)
                 place_door(row, column, shared_game_state.dungeon_level);
@@ -1807,14 +1773,10 @@ int trace_veins(qmajik_map_walk_style style, int requested_marks)
 }
 #endif
 /* ===== End inlined source: mapwalk.c ===== */
-#undef mapwalk_random_below
 #undef QMAJIK_PART
 
 /* Private initialized-data storage; definitions remain in this TU. */
 #include "maptextd.h"
-#define shared_map_state_record free_shared_map_state_record
-#define map_cell free_map_cell
-#define map_row free_map_row
 /* ===== Begin inlined source: gridfree.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -1853,9 +1815,6 @@ int raze_the_map(void)
 }
 /* ===== End inlined source: gridfree.c ===== */
 #undef shared_map_state
-#undef map_row
-#undef map_cell
-#undef shared_map_state_record
 
 #define QMAJIK_PART QMAJIK_PART_PRIMARY
 /* ===== Begin inlined source: gridinit.c ===== */
@@ -1863,7 +1822,6 @@ int raze_the_map(void)
 #include "gstate.h"
 /* Whole-grid flooding and border walling recovered from MAJIK.EXE. */
 
-#include "gridinit.h"
 
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Flood the whole 100x50 grid open: mark_square marks every square
@@ -1891,14 +1849,14 @@ int wall_the_border(void)
     register int index;
 
     for (index = 0; index < 100; ++index) {
-        set_square_kind(index, 0, 8, current_level);
+        set_square_kind(index, 0, 8, shared_game_state.dungeon_level);
         set_square_kind(index, QMAJIK_LAST_MAP_COLUMN,
-                        QMAJIK_TERRAIN_WALL, current_level);
+                        QMAJIK_TERRAIN_WALL, shared_game_state.dungeon_level);
     }
     for (index = 0; index < 50; ++index) {
-        set_square_kind(0, index, 8, current_level);
+        set_square_kind(0, index, 8, shared_game_state.dungeon_level);
         set_square_kind(QMAJIK_LAST_MAP_ROW, index,
-                        QMAJIK_TERRAIN_WALL, current_level);
+                        QMAJIK_TERRAIN_WALL, shared_game_state.dungeon_level);
     }
     return 0;
 }
@@ -1908,15 +1866,10 @@ int wall_the_border(void)
 
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_MAP_GENERATION
 #define QMAJIK_PART QMAJIK_PART_SECONDARY
-#define map_cell leaf_map_cell
-#define map_row leaf_map_row
-#define map_grid \
-    shared_game_state.grid
 /* ===== Begin inlined source: mapleaf.c ===== */
 #include "qapi.h"
 #include "gstate.h"
 /* Terrain-screen and map-grid leaf routines recovered from MAJIK.EXE. */
-#include "mapleaf.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
@@ -1928,8 +1881,8 @@ int clear_terrain_grid(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column) {
-            terrain_grid[row].cells[column].glyph = ' ';
-            terrain_grid[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
+            shared_game_state.screen_cells[row].cells[column].glyph = ' ';
+            shared_game_state.screen_cells[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
         }
     }
     return 0;
@@ -1945,7 +1898,7 @@ int mark_terrain_grid(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row)
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column)
-            terrain_grid[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
+            shared_game_state.screen_cells[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
     return 0;
 }
 #endif
@@ -1959,13 +1912,13 @@ int map_has_opposite_open_neighbors(int row, int column)
 {
     int state;
 
-    return (((state = map_grid[row + 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
+    return (((state = shared_game_state.grid[row + 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL) &&
-            ((state = map_grid[row - 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
+            ((state = shared_game_state.grid[row - 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL)) ||
-           (((state = map_grid[row].cells[column + 1].terrain) == QMAJIK_TERRAIN_WALLED ||
+           (((state = shared_game_state.grid[row].cells[column + 1].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL) &&
-            ((state = map_grid[row].cells[column - 1].terrain) == QMAJIK_TERRAIN_WALLED ||
+            ((state = shared_game_state.grid[row].cells[column - 1].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL));
 }
 #endif
@@ -1979,8 +1932,8 @@ int normalize_map_state_six(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column) {
-            if (map_grid[row].cells[column].terrain == QMAJIK_TERRAIN_PLAIN)
-                map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+            if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_PLAIN)
+                shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
         }
     }
     return 0;
@@ -1994,8 +1947,8 @@ int normalize_inner_map_state_eight(void)
 
     for (row = 1; row < QMAJIK_LAST_MAP_ROW; ++row) {
         for (column = 1; column < QMAJIK_LAST_MAP_COLUMN; ++column) {
-            if (map_grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
-                map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_WALLED;
+            if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
+                shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_WALLED;
         }
     }
     return 0;
@@ -2014,7 +1967,7 @@ int map_neighborhood_is_walled(int row, int column)
          row_offset < QMAJIK_NEIGHBOR_OFFSET_END; ++row_offset) {
         for (column_offset = QMAJIK_NEIGHBOR_OFFSET_MINIMUM;
              column_offset < QMAJIK_NEIGHBOR_OFFSET_END; ++column_offset) {
-            if (map_grid[row + row_offset].cells[column + column_offset].terrain !=
+            if (shared_game_state.grid[row + row_offset].cells[column + column_offset].terrain !=
                 QMAJIK_TERRAIN_WALLED)
                 return 0;
         }
@@ -2023,9 +1976,6 @@ int map_neighborhood_is_walled(int row, int column)
 }
 #endif
 /* ===== End inlined source: mapleaf.c ===== */
-#undef map_grid
-#undef map_row
-#undef map_cell
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
 
@@ -2035,7 +1985,6 @@ int map_neighborhood_is_walled(int row, int column)
 #include "gstate.h"
 /* Whole-grid flooding and border walling recovered from MAJIK.EXE. */
 
-#include "gridinit.h"
 
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Flood the whole 100x50 grid open: mark_square marks every square
@@ -2063,14 +2012,14 @@ int wall_the_border(void)
     register int index;
 
     for (index = 0; index < 100; ++index) {
-        set_square_kind(index, 0, 8, current_level);
+        set_square_kind(index, 0, 8, shared_game_state.dungeon_level);
         set_square_kind(index, QMAJIK_LAST_MAP_COLUMN,
-                        QMAJIK_TERRAIN_WALL, current_level);
+                        QMAJIK_TERRAIN_WALL, shared_game_state.dungeon_level);
     }
     for (index = 0; index < 50; ++index) {
-        set_square_kind(0, index, 8, current_level);
+        set_square_kind(0, index, 8, shared_game_state.dungeon_level);
         set_square_kind(QMAJIK_LAST_MAP_ROW, index,
-                        QMAJIK_TERRAIN_WALL, current_level);
+                        QMAJIK_TERRAIN_WALL, shared_game_state.dungeon_level);
     }
     return 0;
 }
@@ -2226,19 +2175,16 @@ int position_in_bounds(int row, int column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
-#define core_map_grid \
-    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
    does not need. */
 int mark_square(int row, int column, int ignored_level)
 {
-    core_map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+    shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
     return 0;
 }
 
-#undef core_map_grid
 #endif
 
 /* Creature-record view (catalog 3). */
@@ -2354,8 +2300,6 @@ unsigned int pointer_flag_mask(qmajik_event_record far *record)
 /* ===== End inlined source: coreutil.c ===== */
 #undef QMAJIK_SEGMENT
 
-#define position_is_open position_in_bounds
-#define fatal_error report_cell_group_failure
 /* ===== Begin inlined source: roomloot.c ===== */
 #include "qapi.h"
 #include "maprdata.h"
@@ -2390,8 +2334,8 @@ int column;
     register int item_class;
     register int item_kind;
 
-    if (position_is_open(row, column) == 0)
-        fatal_error("bds1");
+    if (position_in_bounds(row, column) == 0)
+        report_cell_group_failure("bds1");
     room_result_or_item_index = wall_enclosure(row, column, 0);
     create_level_cell_entity(row, column);
 
@@ -2433,7 +2377,7 @@ int column;
             candidate_column =
                 (column + QMAJIK_ENCLOSURE_COLUMN_RADIUS) -
                 random_below(QMAJIK_ENCLOSURE_COLUMN_ROLL_FACES);
-            while (position_is_open(candidate_row,
+            while (position_in_bounds(candidate_row,
                                     candidate_column) == 0) {
                 candidate_row =
                     (QMAJIK_ENCLOSURE_ROW_RADIUS -
@@ -2449,12 +2393,7 @@ int column;
     return 0;
 }
 /* ===== End inlined source: roomloot.c ===== */
-#undef fatal_error
-#undef position_is_open
 
-#define shared_map_state_record area_shared_map_state_record
-#define map_cell area_map_cell
-#define map_row area_map_row
 /* ===== Begin inlined source: maparea.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -2503,13 +2442,7 @@ int wall_enclosure(int center_row, int center_column, int entrance_side)
 }
 /* ===== End inlined source: maparea.c ===== */
 #undef shared_map_state
-#undef map_row
-#undef map_cell
-#undef shared_map_state_record
 
-#define shared_map_state_record population_shared_map_state_record
-#define map_cell population_map_cell
-#define map_row population_map_row
 /* ===== Begin inlined source: poprec.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -2563,16 +2496,12 @@ int populate_random_linked_records()
 }
 /* ===== End inlined source: poprec.c ===== */
 #undef shared_map_state
-#undef map_row
-#undef map_cell
-#undef shared_map_state_record
 
 /* ===== Begin inlined source: tenitems.c ===== */
 #include "qapi.h"
 #include "gstate.h"
 /* Manufacture a fixed batch of items and scatter them on the map. */
 
-#define current_level shared_game_state.dungeon_level
 
 /* Make ten class-9, kind-7 things at the dungeon level - the maker's
    variant and both choices left to it (-1) - and set each down on the
@@ -2586,7 +2515,7 @@ int place_ten_generated_items(void)
         object = manufacture_item(QMAJIK_SCATTERED_ITEM_CLASS,
                                   QMAJIK_SCATTERED_ITEM_KIND,
                                   QMAJIK_RANDOM_CHOICE,
-                                  current_level,
+                                  shared_game_state.dungeon_level,
                                   QMAJIK_RANDOM_CHOICE,
                                   QMAJIK_RANDOM_CHOICE);
         if (object != 0)
@@ -2595,7 +2524,6 @@ int place_ten_generated_items(void)
     return 0;
 }
 /* ===== End inlined source: tenitems.c ===== */
-#define trap_position_is_valid position_in_bounds
 /* ===== Begin inlined source: trapgen.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -2648,7 +2576,7 @@ int darken_rooms(void)
             row = 0;
             column = row;
             while (shared_game_state.grid[row].cells[column].terrain != QMAJIK_TERRAIN_PLAIN ||
-                   trap_position_is_valid(row, column) == 0) {
+                   position_in_bounds(row, column) == 0) {
                 row = shared_game_state.dungeon_level / 20 + base_row + 1 -
                       random_below((shared_game_state.dungeon_level / 20 + 1) * 2);
                 column = shared_game_state.dungeon_level / 20 + base_column + 1 -
@@ -2667,7 +2595,6 @@ int darken_rooms(void)
     return 0;
 }
 /* ===== End inlined source: trapgen.c ===== */
-#undef trap_position_is_valid
 
 /*
  * mapgen.c's room-shape and pass names, bound to the fragments above.
@@ -2678,24 +2605,6 @@ int darken_rooms(void)
  * carve_directional_wedge is dig_corridor (0x8BCA), and
  * scatter_random_kind25_deductions is the room darkener (0x9C9F).
  */
-#define random_one_to random_below
-#define set_map_border_walls wall_the_border
-#define carve_random_walk_corridors generate_expanding_map_paths
-#define walk_scatter_features trace_veins
-#define carve_random_room carve_random_map_rectangle
-#define carve_circular_room blast_wide_circle
-#define carve_disk_with_pillars blast_circle
-#define carve_directional_wedge dig_corridor
-#define carve_rect_room_with_block carve_room
-#define carve_spoke_room blast_around
-#define carve_radial_wedges_and_scatter place_surrounding_map_features
-#define carve_small_circular_room blast_close_circle
-#define carve_room_and_populate stock_enclosure_room
-#define carve_bresenham_corridor generate_terrain_path
-#define scatter_random_kind25_deductions darken_rooms
-#define replace_cell_state_6_with_2 normalize_map_state_six
-#define set_inner_cells_state_8_to_3 normalize_inner_map_state_eight
-#define scatter_random_object_groups populate_random_linked_records
 /* ===== Begin inlined source: mapgen.c ===== */
 #include "qapi.h"
 #include "maprdata.h"
@@ -2766,14 +2675,10 @@ enum mapgen_rule {
 
 /* One 8-byte grid square (see recomp/NAMING.md); only the terrain word
    is read here. */
-#define world_grid \
-    shared_game_state.grid
-#define current_level shared_game_state.dungeon_level
 
 
 /* Cleared for every map and set only when the object groups are
    scattered over the floor. */
-#define floor_scatter_enabled map_message_data.floor_scatter_enabled
 
 /* Build the varied dungeon (the mapall TU's build_varied_map). After
    the border, a d4 picks the corridor pass: the bouncing maze, or a
@@ -2788,7 +2693,7 @@ enum mapgen_rule {
    first planned room is tied by corridor to a random marked square,
    and every untouched room is then tied to its nearest connected
    neighbour. The closing passes darken rooms past level twenty
-   (scatter_random_kind25_deductions binds to the darkening pass), fold
+   (darken_rooms binds to the darkening pass), fold
    plain squares to open floor, open the inner carved walls, and - past
    level ten, three times in forty - scatter the floor object groups. */
 int generate_large_map(void)
@@ -2811,24 +2716,24 @@ int generate_large_map(void)
     register int row;
     register int column;
 
-    set_map_border_walls();
-    floor_scatter_enabled = 0;
+    wall_the_border();
+    map_message_data.floor_scatter_enabled = 0;
     /* The style roll lands in the row register, as the original has it. */
-    row = random_one_to(MAPGEN_CORRIDOR_STYLE_ROLL);
+    row = random_below(MAPGEN_CORRIDOR_STYLE_ROLL);
     switch (row) {
     case MAPGEN_BOUNCING_CORRIDORS:
-        carve_random_walk_corridors();
+        generate_expanding_map_paths();
         break;
     case MAPGEN_ROOK_VEINS:
-        walk_scatter_features(MAPGEN_ROOK_WALK_DIRECTIONS,
+        trace_veins(MAPGEN_ROOK_WALK_DIRECTIONS,
                               MAPGEN_VEIN_WALK_DEFAULT_MODE);
         break;
     case MAPGEN_BISHOP_VEINS:
-        walk_scatter_features(MAPGEN_BISHOP_WALK_DIRECTIONS,
+        trace_veins(MAPGEN_BISHOP_WALK_DIRECTIONS,
                               MAPGEN_VEIN_WALK_DEFAULT_MODE);
         break;
     case MAPGEN_ALL_DIRECTION_VEINS:
-        walk_scatter_features(MAPGEN_ALL_WALK_DIRECTIONS,
+        trace_veins(MAPGEN_ALL_WALK_DIRECTIONS,
                               MAPGEN_VEIN_WALK_DEFAULT_MODE);
         break;
     }
@@ -2872,48 +2777,48 @@ int generate_large_map(void)
                         MAPGEN_MINIMUM_ROOM_CENTER :
                         column_positions[room_index];
 
-                room_shape = random_one_to(MAPGEN_ROOM_SHAPE_ROLL);
+                room_shape = random_below(MAPGEN_ROOM_SHAPE_ROLL);
                 switch (room_shape) {
                 case MAPGEN_RECTANGULAR_ROOM:
                     room_connected[row][column] =
-                        carve_random_room(column_position, row_position);
+                        carve_random_map_rectangle(column_position, row_position);
                     break;
                 case MAPGEN_CIRCULAR_ROOM:
 circular_room:
                     room_connected[row][column] =
-                        carve_circular_room(column_position, row_position);
+                        blast_wide_circle(column_position, row_position);
                     break;
                 case MAPGEN_PILLARED_DISK_ROOM:
                     room_connected[row][column] =
-                        carve_disk_with_pillars(column_position, row_position);
+                        blast_circle(column_position, row_position);
                     break;
                 case MAPGEN_DIRECTIONAL_WEDGE_ROOM:
-                    room_connected[row][column] = carve_directional_wedge(
+                    room_connected[row][column] = dig_corridor(
                         column_position, row_position, 0, 0);
                     break;
                 case MAPGEN_BLOCKED_RECTANGULAR_ROOM:
-                    room_connected[row][column] = carve_rect_room_with_block(
+                    room_connected[row][column] = carve_room(
                         column_position, row_position);
                     break;
                 case MAPGEN_SPOKE_ROOM:
                     room_connected[row][column] =
-                        carve_spoke_room(column_position, row_position);
+                        blast_around(column_position, row_position);
                     break;
                 case MAPGEN_RADIAL_WEDGE_ROOM:
                     room_connected[row][column] =
-                        carve_radial_wedges_and_scatter(column_position,
+                        place_surrounding_map_features(column_position,
                                                         row_position);
                     break;
                 case MAPGEN_SMALL_CIRCULAR_ROOM:
                     room_connected[row][column] =
-                        carve_small_circular_room(column_position,
+                        blast_close_circle(column_position,
                                                   row_position);
                     break;
                 case MAPGEN_POPULATED_ROOM:
-                    if (current_level <= MAPGEN_POPULATED_ROOM_MINIMUM_LEVEL)
+                    if (shared_game_state.dungeon_level <= MAPGEN_POPULATED_ROOM_MINIMUM_LEVEL)
                         goto circular_room;
                     room_connected[row][column] =
-                        carve_room_and_populate(column_position, row_position);
+                        stock_enclosure_room(column_position, row_position);
                     break;
                 }
             }
@@ -2941,9 +2846,9 @@ circular_room:
                         candidate_column =
                             rand() % MAPGEN_RANDOM_COLUMN_RANGE +
                             MAPGEN_RANDOM_POSITION_BASE;
-                    } while (world_grid[candidate_row]
+                    } while (shared_game_state.grid[candidate_row]
                                  .cells[candidate_column].terrain != QMAJIK_TERRAIN_OCCUPIED);
-                    carve_bresenham_corridor(
+                    generate_terrain_path(
                         column_positions[room_index],
                         row_positions[room_index], candidate_row,
                         candidate_column, QMAJIK_TERRAIN_OCCUPIED);
@@ -2983,7 +2888,7 @@ connect_isolated:
                         ++candidate_index;
                     }
                 }
-                carve_bresenham_corridor(
+                generate_terrain_path(
                     column_positions[room_index], row_positions[room_index],
                     column_positions[nearest_index],
                     row_positions[nearest_index],
@@ -2993,37 +2898,19 @@ connect_isolated:
         }
     }
 
-    if (current_level > MAPGEN_DARK_ROOM_MINIMUM_LEVEL)
-        scatter_random_kind25_deductions();
-    replace_cell_state_6_with_2();
-    set_inner_cells_state_8_to_3();
-    if (current_level > MAPGEN_FLOOR_SCATTER_MINIMUM_LEVEL &&
-        random_one_to(MAPGEN_FLOOR_SCATTER_ROLL) <
+    if (shared_game_state.dungeon_level > MAPGEN_DARK_ROOM_MINIMUM_LEVEL)
+        darken_rooms();
+    normalize_map_state_six();
+    normalize_inner_map_state_eight();
+    if (shared_game_state.dungeon_level > MAPGEN_FLOOR_SCATTER_MINIMUM_LEVEL &&
+        random_below(MAPGEN_FLOOR_SCATTER_ROLL) <
             MAPGEN_FLOOR_SCATTER_LIMIT) {
-        floor_scatter_enabled = 1;
-        scatter_random_object_groups();
+        map_message_data.floor_scatter_enabled = 1;
+        populate_random_linked_records();
     }
     return 0;
 }
 /* ===== End inlined source: mapgen.c ===== */
-#undef scatter_random_object_groups
-#undef set_inner_cells_state_8_to_3
-#undef replace_cell_state_6_with_2
-#undef scatter_random_kind25_deductions
-#undef carve_bresenham_corridor
-#undef carve_room_and_populate
-#undef carve_small_circular_room
-#undef carve_radial_wedges_and_scatter
-#undef carve_spoke_room
-#undef carve_rect_room_with_block
-#undef carve_directional_wedge
-#undef carve_disk_with_pillars
-#undef carve_circular_room
-#undef carve_random_room
-#undef walk_scatter_features
-#undef carve_random_walk_corridors
-#undef set_map_border_walls
-#undef random_one_to
 
 /* ===== Begin inlined source: wallrect.c ===== */
 #include "qapi.h"
@@ -3093,7 +2980,6 @@ int spawn_level_supplies(int dungeon_level)
 }
 /* ===== End inlined source: levelsup.c ===== */
 
-#define shared_map_state_record shape_shared_map_state_record
 /* ===== Begin inlined source: mapshape.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -3304,7 +3190,6 @@ int build_small_map_feature(int base_row, int base_column)
 }
 /* ===== End inlined source: mapshape.c ===== */
 #undef shared_map_state
-#undef shared_map_state_record
 
 /* ===== Begin inlined source: mapscat.c ===== */
 #include "qapi.h"
@@ -3390,16 +3275,14 @@ int scatter_small_map_features(void)
     return 0;
 }
 /* ===== End inlined source: mapscat.c ===== */
-#define carve_map_line generate_terrain_path
 /* ===== Begin inlined source: maprect.c ===== */
 #include "qapi.h"
 #include "gstate.h"
 /* Random corridor web for the corridor-only layout, recovered from MAJIK.EXE. */
 
-/* carve_map_line is the Bresenham corridor digger (the mapall TU binds
+/* generate_terrain_path is the Bresenham corridor digger (the mapall TU binds
    it to generate_terrain_path); the x names follow the grid's long
    axis, its row index. */
-#define current_level shared_game_state.dungeon_level
 
 /* Dig level+10 corridors between random in-bounds points (no stop
    kind), then fold the plain squares (kind 6) back to open floor. The
@@ -3412,47 +3295,40 @@ int create_random_map_paths(void)
     int second_x;
     int second_y;
 
-    for (path = 0; path < current_level + 10; ++path) {
+    for (path = 0; path < shared_game_state.dungeon_level + 10; ++path) {
         first_x = random_below(96) + 1;
         first_y = random_below(46) + 1;
         second_x = random_below(96) + 1;
         second_y = random_below(46) + 1;
-        carve_map_line(first_x, first_y, second_x, second_y, 0);
+        generate_terrain_path(first_x, first_y, second_x, second_y, 0);
     }
     normalize_map_state_six();
     return 0;
 }
 /* ===== End inlined source: maprect.c ===== */
-#undef carve_map_line
-#define initialize_map_grid raze_the_map
-#define build_structured_map scatter_small_map_features
-#define build_varied_map generate_large_map
 /* ===== Begin inlined source: mapsetup.c ===== */
 #include "qapi.h"
 #include "gstate.h"
 /* Top-level map-generation selector recovered from MAJIK.EXE. */
 
 /* The two homes of the level's rubble glyph (see mapcode.c). */
-#define map_code_byte item_catalog.terrain_and_fixture_kinds[2].glyph
-#define chosen_rubble_word shared_game_state.chosen_rubble_glyph
-#define current_level shared_game_state.dungeon_level
 
 /* Roll which of the three layouts this level gets, and build it. Two in
    twenty: the structured town - rubble forced to the primary rubble glyph,
-   (initialize_map_grid binds to the razing pass), every square flooded
+   (raze_the_map binds to the razing pass), every square flooded
    open, and the walled buildings laid out. Otherwise two in twenty of
    the rest: the corridor web over a razed map. Everything else: the
-   varied dungeon (build_varied_map binds to generate_large_map). Each
+   varied dungeon (generate_large_map binds to generate_large_map). Each
    path stocks the level's items - the structured town skips
    populate_generated_items and passes mode 1 to the stocker - and
    every path ends by placing the four origin things. */
 int generate_level_map(void)
 {
     if (random_below(20) < 3) {
-        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH;
-        initialize_map_grid();
+        shared_game_state.chosen_rubble_glyph = item_catalog.terrain_and_fixture_kinds[2].glyph = QMAJIK_RUBBLE_GLYPH;
+        raze_the_map();
         clear_all_cells();
-        build_structured_map();
+        scatter_small_map_features();
         goto finish_mode_one;
     }
 
@@ -3460,29 +3336,26 @@ int generate_level_map(void)
         goto finish_mode_zero;
 
     choose_rubble_glyph();
-    initialize_map_grid();
+    raze_the_map();
     create_random_map_paths();
-    populate_generated_items(current_level);
+    populate_generated_items(shared_game_state.dungeon_level);
 
 finish_mode_one:
-    populate_level_actors(current_level, 1);
+    populate_level_actors(shared_game_state.dungeon_level, 1);
     goto map_ready;
 
 finish_mode_zero:
     choose_rubble_glyph();
-    initialize_map_grid();
-    build_varied_map();
-    populate_generated_items(current_level);
-    populate_level_actors(current_level, 0);
+    raze_the_map();
+    generate_large_map();
+    populate_generated_items(shared_game_state.dungeon_level);
+    populate_level_actors(shared_game_state.dungeon_level, 0);
 
 map_ready:
-    spawn_level_supplies(current_level);
+    spawn_level_supplies(shared_game_state.dungeon_level);
     return 0;
 }
 /* ===== End inlined source: mapsetup.c ===== */
-#undef build_varied_map
-#undef build_structured_map
-#undef initialize_map_grid
 /* ===== Begin inlined source: mapcode.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -3490,8 +3363,6 @@ map_ready:
 
 /* The chosen glyph lands twice: in the rubble kind's catalog glyph and in the
    shared word read by the drawing code. */
-#define map_code_byte item_catalog.terrain_and_fixture_kinds[2].glyph
-#define chosen_rubble_word shared_game_state.chosen_rubble_glyph
 
 /* Choose the level's rubble glyph (MAJIK+0x0AEA5; the shims'
    choose_rubble_glyph): a d5 picks one of the five recovered rubble glyphs
@@ -3503,19 +3374,19 @@ int choose_rubble_glyph(void)
     choice = random_below(5);
     switch (choice) {
     case 1:
-        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH;
+        shared_game_state.chosen_rubble_glyph = item_catalog.terrain_and_fixture_kinds[2].glyph = QMAJIK_RUBBLE_GLYPH;
         break;
     case 2:
-        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH_ONE;
+        shared_game_state.chosen_rubble_glyph = item_catalog.terrain_and_fixture_kinds[2].glyph = QMAJIK_RUBBLE_GLYPH_ONE;
         break;
     case 3:
-        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH_TWO;
+        shared_game_state.chosen_rubble_glyph = item_catalog.terrain_and_fixture_kinds[2].glyph = QMAJIK_RUBBLE_GLYPH_TWO;
         break;
     case 4:
-        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH_THREE;
+        shared_game_state.chosen_rubble_glyph = item_catalog.terrain_and_fixture_kinds[2].glyph = QMAJIK_RUBBLE_GLYPH_THREE;
         break;
     case 5:
-        chosen_rubble_word = map_code_byte = QMAJIK_RUBBLE_GLYPH_FOUR;
+        shared_game_state.chosen_rubble_glyph = item_catalog.terrain_and_fixture_kinds[2].glyph = QMAJIK_RUBBLE_GLYPH_FOUR;
         break;
     }
     return 0;

@@ -78,6 +78,13 @@ def c_string(text):
     return result + '"'
 
 
+def signed_word(little_endian_bytes):
+    """Return the Turbo C signed int represented by two oracle bytes."""
+
+    value = little_endian_bytes[0] | (little_endian_bytes[1] << 8)
+    return value - 65536 if value >= 32768 else value
+
+
 def scan_text(data):
     raw = bytes(data["text_bytes"])
     base = data["text_offset"]
@@ -209,11 +216,11 @@ def generate_storage(data, fields):
                 entry["flags"], entry["strength"], entry["handler"],
                 entry["on_lying_handler"], entry["on_creature_handler"],
                 entry["always_handler"], entry["effect_kind"]))
-        lines.append("          { 0x%04xU }, { { %s } }, %s, { { %s } } }," % (
+        lines.append("          { 0x%04xU }, { %d }, %s, %d }," % (
             entry["clear_mask"],
-            ", ".join(str(value) for value in entry["expiry_parameters"]),
+            signed_word(entry["expiry_parameters"]),
             text_reference(entry["gone_text_offset"], fields),
-            ", ".join(str(value) for value in entry["definition_tail"])))
+            signed_word(entry["definition_tail"])))
     lines.extend(["    },", "    {"])
     for entry in data["handlers"]:
         if entry["name"]:

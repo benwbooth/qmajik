@@ -80,11 +80,7 @@ char deity_message_suffix[] = " is praying to ";
 /* Periodic level-event seeding recovered from MAJIK.EXE. */
 
 /* The event-queue head at DGROUP+0x131 (flat 0x4_06A1). */
-#define event_queue \
-    shared_game_state.event_queue
 /* The dungeon level at DGROUP+0x120 (flat 0x4_0690). */
-#define spawn_dungeon_level \
-    shared_game_state.dungeon_level
 
 /* Make sure the level's periodic kind-0x9b event is on the event
    queue, creating it with a period of 700 minus three per level when
@@ -94,20 +90,20 @@ int ensure_level_events(void)
 {
     qmajik_event_record far *node;
 
-    node = event_queue;
+    node = shared_game_state.event_queue;
     while (node != 0) {
         if (node->callback == QMAJIK_EVENT_LEVEL_PERIODIC)
             return 0;
         node = node->next;
     }
-    create_event_record(700 - spawn_dungeon_level * 3,
+    create_event_record(700 - shared_game_state.dungeon_level * 3,
                         (void far *)0, (void far *)0, (void far *)0,
-                        700 - spawn_dungeon_level * 3,
+                        700 - shared_game_state.dungeon_level * 3,
                         QMAJIK_EVENT_LEVEL_PERIODIC, 0);
-    if (spawn_dungeon_level > 50)
-        create_event_record(320 - spawn_dungeon_level * 3,
+    if (shared_game_state.dungeon_level > 50)
+        create_event_record(320 - shared_game_state.dungeon_level * 3,
                             (void far *)0, (void far *)0, (void far *)0,
-                            320 - spawn_dungeon_level * 3,
+                            320 - shared_game_state.dungeon_level * 3,
                             QMAJIK_EVENT_LEVEL_DEEP, 0);
     return 0;
 }
@@ -183,21 +179,15 @@ enum deity_tick_priest_class {
 
 
 /* The hero pointer at DGROUP+0x143 (flat 0x4_06B3). */
-#define hero shared_game_state.hero
 extern char far *map_actor_heads;
 /* The screen/terrain grid at DGROUP+0x13b: two bytes a cell, the
    second carrying the seen (2) and changed (1) bits. */
-#define screen_cells shared_game_state.screen_cells
 /* Head of the creature list at DGROUP+0x13f (flat 0x4_06AF). */
-#define creatures shared_game_state.creature_list
 /* The game clock (turn counter) at DGROUP+0x11e (flat 0x4_068E). */
-#define game_clock shared_game_state.game_clock
 /* spawn.c supplies this alias in the historical aggregate. */
 
 extern char far shared_message_buffer[];
 
-#define event_damage_names shared_deity_moods
-#define active_timed_event shared_deity_selection
 
 /* One turn of the deity/world tick; see the header comment.  index
    doubles as the controlling deity's favor after the decay loop and
@@ -216,39 +206,39 @@ int deity_favor_tick(void)
 
     player_event = 0;
     for (index = 0; index < DEITY_COUNT; ++index) {
-        if (index != active_timed_event) {
+        if (index != shared_deity_selection) {
             --shared_deity_events[index].favor;
             shared_deity_events[index].favor = shared_deity_events[index].favor < 0
                 ? 0 : shared_deity_events[index].favor;
         }
     }
 
-    index = shared_deity_events[active_timed_event].favor;
-    if (hero->temperament == active_timed_event)
+    index = shared_deity_events[shared_deity_selection].favor;
+    if (shared_game_state.hero->temperament == shared_deity_selection)
         player_event = 1;
 
     /* Priestly character classes hear whose god rules and its mood. */
     if (random_below(DEITY_OMEN_ROLL_FACES) < DEITY_OMEN_ROLL_UNDER &&
-        (hero->variant == DEITY_PRIEST_CLASS_6 ||
-         hero->variant == DEITY_PRIEST_CLASS_12 ||
-         hero->variant == DEITY_PRIEST_CLASS_14 ||
-         hero->variant == DEITY_PRIEST_CLASS_15 ||
-         hero->variant == DEITY_PRIEST_CLASS_20 ||
-         hero->variant == DEITY_PRIEST_CLASS_22 ||
-         hero->variant == DEITY_PRIEST_CLASS_23)) {
+        (shared_game_state.hero->variant == DEITY_PRIEST_CLASS_6 ||
+         shared_game_state.hero->variant == DEITY_PRIEST_CLASS_12 ||
+         shared_game_state.hero->variant == DEITY_PRIEST_CLASS_14 ||
+         shared_game_state.hero->variant == DEITY_PRIEST_CLASS_15 ||
+         shared_game_state.hero->variant == DEITY_PRIEST_CLASS_20 ||
+         shared_game_state.hero->variant == DEITY_PRIEST_CLASS_22 ||
+         shared_game_state.hero->variant == DEITY_PRIEST_CLASS_23)) {
         if (player_event)
             write_message_line(event_first_warning);
         else
             write_message_line(event_first_detail);
         strcpy(shared_message_buffer,
-               shared_deity_events[active_timed_event].name);
+               shared_deity_events[shared_deity_selection].name);
         strcat(shared_message_buffer, event_actor_message);
-        strcat(shared_message_buffer, event_damage_names[index / DEITY_MOOD_FAVOR_BAND]);
+        strcat(shared_message_buffer, shared_deity_moods[index / DEITY_MOOD_FAVOR_BAND]);
         write_message_line(shared_message_buffer);
     }
 
     if (player_event) {
-        /* Favor under five: the god disowns the hero — an eighth off
+        /* Favor under five: the god disowns the shared_game_state.hero — an eighth off
            the maximum hit points and a new deity assigned at random. */
         if (index < DEITY_DISOWN_FAVOR_BELOW &&
             random_below(DEITY_OMEN_ROLL_FACES) <
@@ -256,17 +246,17 @@ int deity_favor_tick(void)
             play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
             write_message_line(event_happens_message);
             write_message_line(event_second_warning);
-            while ((hero->temperament =
+            while ((shared_game_state.hero->temperament =
                     (unsigned char)(random_below(DEITY_COUNT) - 1)) ==
-                active_timed_event)
+                shared_deity_selection)
                 ;
-            hero->stats->maximum_hit_points -=
-                hero->stats->maximum_hit_points /
+            shared_game_state.hero->stats->maximum_hit_points -=
+                shared_game_state.hero->stats->maximum_hit_points /
                     DEITY_DISOWN_HIT_POINT_DIVISOR;
-            if (hero->stats->hit_points > hero->stats->maximum_hit_points)
-                hero->stats->hit_points = hero->stats->maximum_hit_points;
-            refresh_creature_panel(hero);
-            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
+            if (shared_game_state.hero->stats->hit_points > shared_game_state.hero->stats->maximum_hit_points)
+                shared_game_state.hero->stats->hit_points = shared_game_state.hero->stats->maximum_hit_points;
+            refresh_creature_panel(shared_game_state.hero);
+            shared_deity_events[shared_deity_selection].favor = DEITY_FAVOR_AFTER_EVENT;
         }
         if (index > DEITY_REASSURANCE_FAVOR_OVER) {
             play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
@@ -274,28 +264,28 @@ int deity_favor_tick(void)
             write_message_line(event_third_warning);
         }
         /* Favor over sixty: blindness (modes bit 0x80) is lifted and
-           the kind-0x30 effect stripped from the hero's chain. */
+           the kind-0x30 effect stripped from the shared_game_state.hero's chain. */
         if (index > DEITY_CURE_FAVOR_OVER &&
             random_below(DEITY_OMEN_ROLL_FACES) < DEITY_OMEN_ROLL_UNDER) {
-            if (hero->modes & QMAJIK_CREATURE_CANNOT_SEE) {
+            if (shared_game_state.hero->modes & QMAJIK_CREATURE_CANNOT_SEE) {
                 write_message_line(event_fourth_warning);
-                hero->modes &= QMAJIK_CLEAR_BYTE_BIT_7_MASK;
+                shared_game_state.hero->modes &= QMAJIK_CLEAR_BYTE_BIT_7_MASK;
             }
             if ((record = find_record_by_kind(
-                    ((qmajik_actor far *)hero)->effects,
+                    ((qmajik_actor far *)shared_game_state.hero)->effects,
                     DEITY_BLINDNESS_EFFECT)) != 0)
-                detach_and_free_effect(hero, record);
-            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
+                detach_and_free_effect(shared_game_state.hero, record);
+            shared_deity_events[shared_deity_selection].favor = DEITY_FAVOR_AFTER_EVENT;
         }
         /* Favor over seventy: a variant-0x4c blessing lands on the
-           hero's square (0x8000 marks a master-variant reference). */
+           shared_game_state.hero's square (0x8000 marks a master-variant reference). */
         if (index > DEITY_BLESSING_FAVOR_OVER &&
             random_below(DEITY_OMEN_ROLL_FACES) < DEITY_OMEN_ROLL_UNDER) {
             record = make_record(
-                DEITY_BLESSING_KIND, 0, hero->level, 0, 0);
-            screen_cells[hero->row].cells[hero->column].flags |=
+                DEITY_BLESSING_KIND, 0, shared_game_state.hero->level, 0, 0);
+            shared_game_state.screen_cells[shared_game_state.hero->row].cells[shared_game_state.hero->column].flags |=
                 QMAJIK_TERRAIN_SEEN;
-            execute_cell_position_callbacks(hero->row, hero->column,
+            execute_cell_position_callbacks(shared_game_state.hero->row, shared_game_state.hero->column,
                                             record);
             free_record_chain(record);
         }
@@ -305,41 +295,41 @@ int deity_favor_tick(void)
             play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
             write_message_line(event_happens_message);
             write_message_line(event_fifth_warning);
-            hero->stats->maximum_hit_points += DEITY_REWARD_STAT_GAIN;
-            hero->stats->maximum_mana += DEITY_REWARD_STAT_GAIN;
-            hero->stats->hit_points = hero->stats->maximum_hit_points;
-            refresh_creature_panel(hero);
-            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
+            shared_game_state.hero->stats->maximum_hit_points += DEITY_REWARD_STAT_GAIN;
+            shared_game_state.hero->stats->maximum_mana += DEITY_REWARD_STAT_GAIN;
+            shared_game_state.hero->stats->hit_points = shared_game_state.hero->stats->maximum_hit_points;
+            refresh_creature_panel(shared_game_state.hero);
+            shared_deity_events[shared_deity_selection].favor = DEITY_FAVOR_AFTER_EVENT;
         }
-        /* Favor over ninety-five: treasure scaled to the hero's level. */
+        /* Favor over ninety-five: treasure scaled to the shared_game_state.hero's level. */
         if (index > DEITY_TREASURE_FAVOR_OVER) {
             if (random_below(DEITY_TREASURE_ROLL_FACES) <
                     DEITY_TREASURE_ROLL_UNDER) {
-                drop_hoard(hero->level,
-                                      hero->level /
+                drop_hoard(shared_game_state.hero->level,
+                                      shared_game_state.hero->level /
                                           DEITY_TREASURE_LEVEL_DIVISOR + 1,
-                                      hero->row, hero->column);
+                                      shared_game_state.hero->row, shared_game_state.hero->column);
                 write_message_line(event_sixth_warning);
             }
-            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
+            shared_deity_events[shared_deity_selection].favor = DEITY_FAVOR_AFTER_EVENT;
         }
     }
 
     if (!player_event) {
-        /* A rival god below twenty favor strikes the hero (variant
-           0x1c damage record scaled to the hero's level). */
+        /* A rival god below twenty favor strikes the shared_game_state.hero (variant
+           0x1c damage record scaled to the shared_game_state.hero's level). */
         if (index < DEITY_RIVAL_STRIKE_FAVOR_BELOW &&
             random_below(DEITY_OMEN_ROLL_FACES) <
                 DEITY_RIVAL_STRIKE_ROLL_UNDER) {
             write_message_line(event_seventh_warning);
             record = make_record(
-                DEITY_STRIKE_KIND, 0, hero->level, 0, 0);
-            resolve_strike_damage(hero, record);
+                DEITY_STRIKE_KIND, 0, shared_game_state.hero->level, 0, 0);
+            resolve_strike_damage(shared_game_state.hero, record);
             free_record_chain(record);
-            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
+            shared_deity_events[shared_deity_selection].favor = DEITY_FAVOR_AFTER_EVENT;
         }
         /* Below five favor it sends a minion: a random creature fixed
-           on the hero (quarry +0x10), hunting (state bit 1), with its
+           on the shared_game_state.hero (quarry +0x10), hunting (state bit 1), with its
            turn credit due now. */
         if (index < DEITY_MINION_FAVOR_BELOW &&
             random_below(DEITY_OMEN_ROLL_FACES) < DEITY_MINION_ROLL_UNDER) {
@@ -354,34 +344,34 @@ int deity_favor_tick(void)
                 new_actor->modes &= QMAJIK_CLEAR_BYTE_BIT_0_MASK;
                 new_actor->modes |=
                     QMAJIK_CREATURE_REJECTS_RECRUITING;
-                new_actor->quarry = hero;
+                new_actor->quarry = shared_game_state.hero;
                 new_actor->state_flags |=
                     QMAJIK_CREATURE_HUNTING;
                 x_address = &x;
                 y_address = &y;
-                *x_address = hero->row;
-                *y_address = hero->column;
+                *x_address = shared_game_state.hero->row;
+                *y_address = shared_game_state.hero->column;
                 find_open_position(x_address, y_address);
                 place_cell_payload(*x_address, *y_address, new_actor);
-                new_actor->stored_moves = game_clock + 1;
+                new_actor->stored_moves = shared_game_state.game_clock + 1;
                 cursor = new_actor;
-                cursor->next = creatures;
-                if (creatures != 0)
+                cursor->next = shared_game_state.creature_list;
+                if (shared_game_state.creature_list != 0)
                     cursor->next->previous = cursor;
-                creatures = new_actor;
+                shared_game_state.creature_list = new_actor;
                 play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
                 write_message_line(event_happens_message);
                 write_message_line(event_spawn_warning);
-            shared_deity_events[active_timed_event].favor = DEITY_FAVOR_AFTER_EVENT;
+            shared_deity_events[shared_deity_selection].favor = DEITY_FAVOR_AFTER_EVENT;
             }
         }
     }
 
-    active_timed_event = random_below(DEITY_COUNT) - 1;
+    shared_deity_selection = random_below(DEITY_COUNT) - 1;
     /* Past level two, top the creature list back up toward thirty. */
     if (shared_game_state.dungeon_level >
             DEITY_REPOPULATION_LEVEL_OVER) {
-        new_actor = creatures;
+        new_actor = shared_game_state.creature_list;
         index = 0;
         while (new_actor != 0) {
             ++index;
@@ -400,13 +390,13 @@ int deity_favor_tick(void)
                 if (new_actor != 0) {
                     new_actor->state_flags |=
                         QMAJIK_CREATURE_HUNTING;
-                    new_actor->stored_moves = game_clock + 1;
-                    new_actor->next = creatures;
-                    if (creatures != 0)
+                    new_actor->stored_moves = shared_game_state.game_clock + 1;
+                    new_actor->next = shared_game_state.creature_list;
+                    if (shared_game_state.creature_list != 0)
                         new_actor->next->previous = new_actor;
-                    creatures = new_actor;
+                    shared_game_state.creature_list = new_actor;
                     place_cell_payload(0, 0, new_actor);
-                    if (find_visible_actor(hero->row, hero->column,
+                    if (find_visible_actor(shared_game_state.hero->row, shared_game_state.hero->column,
                                            new_actor->row,
                                            new_actor->column) != 0)
                         play_sound_effect(QMAJIK_SOUND_PAIRS_DESCENDING);
@@ -417,10 +407,6 @@ int deity_favor_tick(void)
     return 0;
 }
 /* ===== End inlined source: evtick.c ===== */
-#undef creatures
-#undef screen_cells
-#undef hero
-#undef event_queue
 /* ===== Begin inlined source: praycmd.c ===== */
 #include "qapi.h"
 #include "items.h"
@@ -446,13 +432,9 @@ enum prayer_rule {
 typedef qmajik_item far *prayer_item_address;
 
 /* The per-class kind tables at 0x4_4C67 (catalog 7). */
-#define class_tables \
-    item_catalog.class_tables
 extern char far shared_message_buffer[];
 
 
-#define selected_deity shared_deity_selection
-#define prayer_moods shared_deity_moods
 
 /* The upper-case C prayer command.  Priestly character classes learn
    who rules the world and their god's mood, and earn level-scaled
@@ -484,7 +466,7 @@ int pray_or_sacrifice(qmajik_actor far *actor)
         favor_increment =
             actor->level / QMAJIK_PRIEST_FAVOR_LEVEL_DIVISOR +
             QMAJIK_PRIEST_FAVOR_BASE;
-        deity_name = shared_deity_events[selected_deity].name;
+        deity_name = shared_deity_events[shared_deity_selection].name;
         strcpy(shared_message_buffer, deity_name);
         strcat(shared_message_buffer, control_suffix);
         write_message_line(shared_message_buffer);
@@ -493,7 +475,7 @@ int pray_or_sacrifice(qmajik_actor far *actor)
         strcpy(shared_message_buffer, shared_deity_events[actor->temperament].name);
         strcat(shared_message_buffer, favor_join);
         strcat(shared_message_buffer,
-               prayer_moods[deity_favor / QMAJIK_DEITY_MOOD_FAVOR_BAND]);
+               shared_deity_moods[deity_favor / QMAJIK_DEITY_MOOD_FAVOR_BAND]);
         write_message_line(shared_message_buffer);
     } else {
         favor_increment = PRAYER_DEFAULT_FAVOR_INCREMENT;
@@ -514,8 +496,8 @@ int pray_or_sacrifice(qmajik_actor far *actor)
         if (selected_item_address == 0L)
             goto sacrifice_done;
 
-        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != selected_item_address &&
-            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != selected_item_address) {
+        if (actor->equipment_slots->hands.right_hand != selected_item_address &&
+            actor->equipment_slots->hands.left_hand != selected_item_address) {
             unlink_actor_node(actor, selected_item_address);
             goto calculate_value;
         }
@@ -526,21 +508,21 @@ int pray_or_sacrifice(qmajik_actor far *actor)
             goto prayer_finished;
         }
 
-        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] == selected_item_address) {
-            run_tag_items(actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT], QMAJIK_TAG_FASTENED_ITEM);
-            actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = 0;
-            if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == selected_item_address)
-                actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
+        if (actor->equipment_slots->hands.right_hand == selected_item_address) {
+            run_tag_items(actor->equipment_slots->hands.right_hand, QMAJIK_TAG_FASTENED_ITEM);
+            actor->equipment_slots->hands.right_hand = 0;
+            if (actor->equipment_slots->hands.left_hand == selected_item_address)
+                actor->equipment_slots->hands.left_hand = 0;
         }
-        if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == selected_item_address) {
+        if (actor->equipment_slots->hands.left_hand == selected_item_address) {
             /* Preserve the original game's main-hand cleanup call. */
-            run_tag_items(actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT], QMAJIK_TAG_FASTENED_ITEM);
-            actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
+            run_tag_items(actor->equipment_slots->hands.right_hand, QMAJIK_TAG_FASTENED_ITEM);
+            actor->equipment_slots->hands.left_hand = 0;
         }
 
 calculate_value:
         input_or_item_value =
-            class_tables[selected_item_address->item_class][selected_item_address->kind]
+            item_catalog.class_tables[selected_item_address->item_class][selected_item_address->kind]
                 .variants[selected_item_address->variant].base_value;
         record = selected_item_address->effects;
         while (record != 0) {
@@ -560,13 +542,13 @@ calculate_value:
     }
 
 sacrifice_done:
-    selected_deity = actor->temperament;
+    shared_deity_selection = actor->temperament;
     if (random_below(PRAYER_FAVOR_ROLL) < PRAYER_FAVOR_ROLL_LIMIT) {
-        shared_deity_events[selected_deity].favor += favor_increment;
-        shared_deity_events[selected_deity].favor =
-            shared_deity_events[selected_deity].favor > QMAJIK_MAXIMUM_DEITY_FAVOR
+        shared_deity_events[shared_deity_selection].favor += favor_increment;
+        shared_deity_events[shared_deity_selection].favor =
+            shared_deity_events[shared_deity_selection].favor > QMAJIK_MAXIMUM_DEITY_FAVOR
                 ? QMAJIK_MAXIMUM_DEITY_FAVOR
-                : shared_deity_events[selected_deity].favor;
+                : shared_deity_events[shared_deity_selection].favor;
     }
 
 prayer_finished:
@@ -576,15 +558,6 @@ prayer_finished:
 }
 /* ===== End inlined source: praycmd.c ===== */
 
-#define odin_name prayer_odin_name
-#define zeus_name prayer_zeus_name
-#define freya_name prayer_freya_name
-#define crom_name prayer_crom_name
-#define gaia_name prayer_gaia_name
-#define frigga_name prayer_frigga_name
-#define apollo_name prayer_apollo_name
-#define mars_name prayer_mars_name
-#define loki_name prayer_loki_name
 /* ===== Begin inlined source: deity.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -604,7 +577,6 @@ enum deity_prayer_rule {
 };
 
 
-#define selected_deity shared_deity_selection
 extern char far shared_message_buffer[];
 
 /* A non-hero creature's prayer: only creatures worshipping a deity
@@ -617,8 +589,8 @@ int update_deity_prayer(qmajik_actor far *actor)
     register int increment;
     char far *deity_name;
 
-    selected_deity = shared_game_state.focus_actor->temperament;
-    if (shared_game_state.hero->temperament == selected_deity ||
+    shared_deity_selection = shared_game_state.focus_actor->temperament;
+    if (shared_game_state.hero->temperament == shared_deity_selection ||
         random_below(DEITY_PRAYER_ROLL) < DEITY_PRAYER_SKIP_LIMIT)
         return 0;
 
@@ -632,7 +604,7 @@ int update_deity_prayer(qmajik_actor far *actor)
         strcat(shared_message_buffer,
                describe_related_owner(actor));
         strcat(shared_message_buffer, deity_message_suffix);
-        deity_name = shared_deity_events[selected_deity].name;
+        deity_name = shared_deity_events[shared_deity_selection].name;
         strcat(shared_message_buffer, deity_name);
         write_message_line(shared_message_buffer);
     }
@@ -650,24 +622,15 @@ int update_deity_prayer(qmajik_actor far *actor)
         increment = QMAJIK_PRIEST_FAVOR_BASE;
     }
 
-    shared_deity_events[selected_deity].favor += increment;
-    shared_deity_events[selected_deity].favor =
-        shared_deity_events[selected_deity].favor > QMAJIK_MAXIMUM_DEITY_FAVOR
+    shared_deity_events[shared_deity_selection].favor += increment;
+    shared_deity_events[shared_deity_selection].favor =
+        shared_deity_events[shared_deity_selection].favor > QMAJIK_MAXIMUM_DEITY_FAVOR
             ? QMAJIK_MAXIMUM_DEITY_FAVOR
-            : shared_deity_events[selected_deity].favor;
+            : shared_deity_events[shared_deity_selection].favor;
     actor->stored_moves += pace_after_effects(actor);
     return 1;
 }
 /* ===== End inlined source: deity.c ===== */
-#undef loki_name
-#undef mars_name
-#undef apollo_name
-#undef frigga_name
-#undef gaia_name
-#undef crom_name
-#undef freya_name
-#undef zeus_name
-#undef odin_name
 
 
 #define QMAJIK_PART QMAJIK_PART_PRIMARY
@@ -698,15 +661,15 @@ static char tell_time_format[] = "%d:%d %d-%d-%d";
    the time as hour:minute month-day-year with a tone (sound 6). */
 int object_tell_time_effect(void)
 {
-    if (tell_time_state.focus_actor == tell_time_state.hero) {
+    if (shared_game_state.focus_actor == shared_game_state.hero) {
         write_message_line(tell_time_intro);
-        sprintf(tell_time_buffer, tell_time_format,
-                tell_time_state.calendar_hour,
-                tell_time_state.calendar_ticks / CALENDAR_TICKS_PER_MINUTE,
-                tell_time_state.calendar_month + CALENDAR_DISPLAY_BASE,
-                tell_time_state.calendar_day + CALENDAR_DISPLAY_BASE,
-                tell_time_state.calendar_year);
-        write_message_line(tell_time_buffer);
+        sprintf(shared_message_buffer, tell_time_format,
+                shared_game_state.calendar_hour,
+                shared_game_state.calendar_ticks / CALENDAR_TICKS_PER_MINUTE,
+                shared_game_state.calendar_month + CALENDAR_DISPLAY_BASE,
+                shared_game_state.calendar_day + CALENDAR_DISPLAY_BASE,
+                shared_game_state.calendar_year);
+        write_message_line(shared_message_buffer);
         play_sound_effect(QMAJIK_SOUND_ALTERNATING_RISE);
     }
     return 0;
@@ -720,41 +683,41 @@ int object_tell_time_effect(void)
    the months and winter starts the new year. */
 int advance_calendar_clock(int unused_game_clock)
 {
-    ++calendar_state.calendar_ticks;
-    if (calendar_state.calendar_ticks > CALENDAR_HOUR_TICK_LIMIT) {
-        calendar_state.calendar_ticks = 0;
-        ++calendar_state.calendar_hour;
-        if (calendar_state.calendar_hour == CALENDAR_NIGHT_HOUR) {
+    ++shared_game_state.calendar_ticks;
+    if (shared_game_state.calendar_ticks > CALENDAR_HOUR_TICK_LIMIT) {
+        shared_game_state.calendar_ticks = 0;
+        ++shared_game_state.calendar_hour;
+        if (shared_game_state.calendar_hour == CALENDAR_NIGHT_HOUR) {
             write_message_line(night_message);
             wake_matching_actors();
         }
-        else if (calendar_state.calendar_hour == CALENDAR_MORNING_HOUR) {
+        else if (shared_game_state.calendar_hour == CALENDAR_MORNING_HOUR) {
             write_message_line(morning_message);
             put_matching_actors_to_sleep();
         }
-        if (calendar_state.calendar_hour > CALENDAR_HOUR_LIMIT) {
-            calendar_state.calendar_hour = 0;
-            ++calendar_state.calendar_day;
-            if (calendar_state.calendar_day == CALENDAR_NEW_MOON_DAY)
+        if (shared_game_state.calendar_hour > CALENDAR_HOUR_LIMIT) {
+            shared_game_state.calendar_hour = 0;
+            ++shared_game_state.calendar_day;
+            if (shared_game_state.calendar_day == CALENDAR_NEW_MOON_DAY)
                 write_message_line(new_moon_message);
-            else if (calendar_state.calendar_day == CALENDAR_FULL_MOON_DAY) {
+            else if (shared_game_state.calendar_day == CALENDAR_FULL_MOON_DAY) {
                 write_message_line(full_moon_message);
                 transform_random_actors();
             }
-            if (calendar_state.calendar_day > CALENDAR_DAY_LIMIT) {
-                calendar_state.calendar_day = 0;
-                ++calendar_state.calendar_month;
-                if (calendar_state.calendar_month > CALENDAR_MONTH_LIMIT) {
-                    calendar_state.calendar_month = 0;
-                    ++calendar_state.calendar_year;
+            if (shared_game_state.calendar_day > CALENDAR_DAY_LIMIT) {
+                shared_game_state.calendar_day = 0;
+                ++shared_game_state.calendar_month;
+                if (shared_game_state.calendar_month > CALENDAR_MONTH_LIMIT) {
+                    shared_game_state.calendar_month = 0;
+                    ++shared_game_state.calendar_year;
                 }
-                if (calendar_state.calendar_month == CALENDAR_WINTER_MONTH)
+                if (shared_game_state.calendar_month == CALENDAR_WINTER_MONTH)
                     write_message_line(winter_message);
-                else if (calendar_state.calendar_month == CALENDAR_SPRING_MONTH)
+                else if (shared_game_state.calendar_month == CALENDAR_SPRING_MONTH)
                     write_message_line(spring_message);
-                else if (calendar_state.calendar_month == CALENDAR_SUMMER_MONTH)
+                else if (shared_game_state.calendar_month == CALENDAR_SUMMER_MONTH)
                     write_message_line(summer_message);
-                else if (calendar_state.calendar_month == CALENDAR_AUTUMN_MONTH)
+                else if (shared_game_state.calendar_month == CALENDAR_AUTUMN_MONTH)
                     write_message_line(autumn_message);
             }
         }
@@ -950,15 +913,15 @@ static char tell_time_format[] = "%d:%d %d-%d-%d";
    the time as hour:minute month-day-year with a tone (sound 6). */
 int object_tell_time_effect(void)
 {
-    if (tell_time_state.focus_actor == tell_time_state.hero) {
+    if (shared_game_state.focus_actor == shared_game_state.hero) {
         write_message_line(tell_time_intro);
-        sprintf(tell_time_buffer, tell_time_format,
-                tell_time_state.calendar_hour,
-                tell_time_state.calendar_ticks / CALENDAR_TICKS_PER_MINUTE,
-                tell_time_state.calendar_month + CALENDAR_DISPLAY_BASE,
-                tell_time_state.calendar_day + CALENDAR_DISPLAY_BASE,
-                tell_time_state.calendar_year);
-        write_message_line(tell_time_buffer);
+        sprintf(shared_message_buffer, tell_time_format,
+                shared_game_state.calendar_hour,
+                shared_game_state.calendar_ticks / CALENDAR_TICKS_PER_MINUTE,
+                shared_game_state.calendar_month + CALENDAR_DISPLAY_BASE,
+                shared_game_state.calendar_day + CALENDAR_DISPLAY_BASE,
+                shared_game_state.calendar_year);
+        write_message_line(shared_message_buffer);
         play_sound_effect(QMAJIK_SOUND_ALTERNATING_RISE);
     }
     return 0;
@@ -972,41 +935,41 @@ int object_tell_time_effect(void)
    the months and winter starts the new year. */
 int advance_calendar_clock(int unused_game_clock)
 {
-    ++calendar_state.calendar_ticks;
-    if (calendar_state.calendar_ticks > CALENDAR_HOUR_TICK_LIMIT) {
-        calendar_state.calendar_ticks = 0;
-        ++calendar_state.calendar_hour;
-        if (calendar_state.calendar_hour == CALENDAR_NIGHT_HOUR) {
+    ++shared_game_state.calendar_ticks;
+    if (shared_game_state.calendar_ticks > CALENDAR_HOUR_TICK_LIMIT) {
+        shared_game_state.calendar_ticks = 0;
+        ++shared_game_state.calendar_hour;
+        if (shared_game_state.calendar_hour == CALENDAR_NIGHT_HOUR) {
             write_message_line(night_message);
             wake_matching_actors();
         }
-        else if (calendar_state.calendar_hour == CALENDAR_MORNING_HOUR) {
+        else if (shared_game_state.calendar_hour == CALENDAR_MORNING_HOUR) {
             write_message_line(morning_message);
             put_matching_actors_to_sleep();
         }
-        if (calendar_state.calendar_hour > CALENDAR_HOUR_LIMIT) {
-            calendar_state.calendar_hour = 0;
-            ++calendar_state.calendar_day;
-            if (calendar_state.calendar_day == CALENDAR_NEW_MOON_DAY)
+        if (shared_game_state.calendar_hour > CALENDAR_HOUR_LIMIT) {
+            shared_game_state.calendar_hour = 0;
+            ++shared_game_state.calendar_day;
+            if (shared_game_state.calendar_day == CALENDAR_NEW_MOON_DAY)
                 write_message_line(new_moon_message);
-            else if (calendar_state.calendar_day == CALENDAR_FULL_MOON_DAY) {
+            else if (shared_game_state.calendar_day == CALENDAR_FULL_MOON_DAY) {
                 write_message_line(full_moon_message);
                 transform_random_actors();
             }
-            if (calendar_state.calendar_day > CALENDAR_DAY_LIMIT) {
-                calendar_state.calendar_day = 0;
-                ++calendar_state.calendar_month;
-                if (calendar_state.calendar_month > CALENDAR_MONTH_LIMIT) {
-                    calendar_state.calendar_month = 0;
-                    ++calendar_state.calendar_year;
+            if (shared_game_state.calendar_day > CALENDAR_DAY_LIMIT) {
+                shared_game_state.calendar_day = 0;
+                ++shared_game_state.calendar_month;
+                if (shared_game_state.calendar_month > CALENDAR_MONTH_LIMIT) {
+                    shared_game_state.calendar_month = 0;
+                    ++shared_game_state.calendar_year;
                 }
-                if (calendar_state.calendar_month == CALENDAR_WINTER_MONTH)
+                if (shared_game_state.calendar_month == CALENDAR_WINTER_MONTH)
                     write_message_line(winter_message);
-                else if (calendar_state.calendar_month == CALENDAR_SPRING_MONTH)
+                else if (shared_game_state.calendar_month == CALENDAR_SPRING_MONTH)
                     write_message_line(spring_message);
-                else if (calendar_state.calendar_month == CALENDAR_SUMMER_MONTH)
+                else if (shared_game_state.calendar_month == CALENDAR_SUMMER_MONTH)
                     write_message_line(summer_message);
-                else if (calendar_state.calendar_month == CALENDAR_AUTUMN_MONTH)
+                else if (shared_game_state.calendar_month == CALENDAR_AUTUMN_MONTH)
                     write_message_line(autumn_message);
             }
         }

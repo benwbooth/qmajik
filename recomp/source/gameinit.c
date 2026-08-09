@@ -20,43 +20,9 @@ char startup_out_of_memory_message[] = "no memory";
 
 /* Historical external names recovered from the linked call/data targets;
    the fragment manifests still reference them, so the aliases stay. */
-#define allocate_game_storage farmalloc
-#define gameinit_out_of_memory out_of_memory_exit
-#define initialize_game_buffer clear_bytes
-#define initialize_graphics_runtime delay
-#define initialize_terminal_state initialize_graphics_resources
-#define initialize_world_tables cleardevice
-#define query_runtime_mode time
-#define apply_runtime_mode srand
-#define initialize_local_runtime clear_terrain_grid
-#define initialize_terminal_resources run_modal_wait
-#define initialize_terminal_devices show_title_information
-#define query_option_state getgraphmode
-#define apply_option_state setbkcolor
-#define initialize_external_world setup_new_game
-#define configure_initial_level initialize_level
-#define create_initial_world create_event_record
-#define process_world_level dispatch_deferred_events
-#define update_world_level run_phase_turns
-#define finish_world_level advance_calendar_clock
 
 extern int text_colour;
 
-#define gameinit_view_columns shared_game_state.view_columns
-#define gameinit_view_rows shared_game_state.view_rows
-#define gameinit_map_showing shared_game_state.map_showing
-#define gameinit_spare_event_count shared_game_state.free_event_count
-#define gameinit_grid shared_game_state.grid
-#define gameinit_scroll_margin shared_game_state.scroll_margin
-#define gameinit_game_clock shared_game_state.game_clock
-#define gameinit_dungeon_level shared_game_state.dungeon_level
-#define gameinit_reserved_startup_word shared_game_state.reserved_startup_word
-#define gameinit_event_queue shared_game_state.event_queue
-#define gameinit_active_actor shared_game_state.focus_actor
-#define gameinit_message_line shared_game_state.message_line
-#define gameinit_terrain shared_game_state.screen_cells
-#define gameinit_creature_list shared_game_state.creature_list
-#define gameinit_hero shared_game_state.hero
 
 /* Program entry: allocates the grid, the terrain grid, the three list
    tables, and the kind name slots; clears every pool counter and list
@@ -69,57 +35,55 @@ QMAJIK_MAIN_RETURN main(void)
     register int row;
     register int column;
 
-    QMAJIK_INITIALIZE_GAME_STATE();
-
     /* 100 x 50 grid of 8-byte entries. */
-    gameinit_grid = (qmajik_map_grid_row far *)
-        allocate_game_storage(QMAJIK_MAP_STORAGE_BYTES);
-    if (gameinit_grid == 0)
-        gameinit_out_of_memory();
+    shared_game_state.grid = (qmajik_map_grid_row far *)
+        farmalloc(QMAJIK_MAP_STORAGE_BYTES);
+    if (shared_game_state.grid == 0)
+        out_of_memory_exit();
 
     for (row = 0; row < QMAJIK_MAP_ROWS; row++) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; column++) {
-            gameinit_grid[row].cells[column].creature = 0;
-            gameinit_grid[row].cells[column].floor_list = 0;
-            gameinit_grid[row].cells[column].record_list = 0;
-            gameinit_grid[row].cells[column].terrain = 0;
+            shared_game_state.grid[row].cells[column].creature = 0;
+            shared_game_state.grid[row].cells[column].floor_list = 0;
+            shared_game_state.grid[row].cells[column].record_list = 0;
+            shared_game_state.grid[row].cells[column].terrain = 0;
         }
     }
 
     /* 100 x 50 terrain cells of glyph + flags. */
-    gameinit_terrain =
+    shared_game_state.screen_cells =
         (qmajik_display_row far *)
-            allocate_game_storage(QMAJIK_TERRAIN_STORAGE_BYTES);
-    if (gameinit_terrain == 0)
-        gameinit_out_of_memory();
+            farmalloc(QMAJIK_TERRAIN_STORAGE_BYTES);
+    if (shared_game_state.screen_cells == 0)
+        out_of_memory_exit();
 
     for (row = 0; row < QMAJIK_MAP_ROWS; row++) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; column++) {
-            gameinit_terrain[row].cells[column].glyph = ' ';
-            gameinit_terrain[row].cells[column].flags = 0;
+            shared_game_state.screen_cells[row].cells[column].glyph = ' ';
+            shared_game_state.screen_cells[row].cells[column].flags = 0;
         }
     }
 
     /* The three list tables: 300 floor, 65 creature, 1000 record slots. */
-    floor_item_lists = allocate_game_storage(
+    floor_item_lists = farmalloc(
         QMAJIK_FLOOR_LIST_TABLE_CAPACITY * sizeof(*floor_item_lists));
     if (floor_item_lists == 0)
-        gameinit_out_of_memory();
+        out_of_memory_exit();
     for (row = 0; row < QMAJIK_FLOOR_LIST_TABLE_CAPACITY; row++)
         floor_item_lists[row] = 0;
 
-    cell_actor_lists = allocate_game_storage(
+    cell_actor_lists = farmalloc(
         QMAJIK_CREATURE_LIST_TABLE_CAPACITY * sizeof(*cell_actor_lists));
     if (cell_actor_lists == 0)
-        gameinit_out_of_memory();
+        out_of_memory_exit();
     for (row = 0; row < QMAJIK_CREATURE_LIST_TABLE_CAPACITY; row++)
         cell_actor_lists[row] = 0;
 
-    cell_record_lists.links = allocate_game_storage(
+    cell_record_lists.links = farmalloc(
         QMAJIK_RECORD_LIST_TABLE_CAPACITY *
             sizeof(*cell_record_lists.links));
     if (cell_record_lists.links == 0)
-        gameinit_out_of_memory();
+        out_of_memory_exit();
     for (row = 0; row < QMAJIK_RECORD_LIST_TABLE_CAPACITY; row++)
         cell_record_lists.links[row] = 0;
 
@@ -127,18 +91,18 @@ QMAJIK_MAIN_RETURN main(void)
     for (row = QMAJIK_FIRST_NAMED_ITEM_KIND;
          row < QMAJIK_ITEM_KIND_SLOT_COUNT; row++) {
         item_catalog.name_slots.by_item_kind[row] =
-            allocate_game_storage((long)QMAJIK_ITEM_NAME_BYTES);
-        initialize_game_buffer(
+            farmalloc((long)QMAJIK_ITEM_NAME_BYTES);
+        clear_bytes(
             item_catalog.name_slots.by_item_kind[row],
                                QMAJIK_ITEM_NAME_BYTES);
     }
 
-    initialize_graphics_runtime(QMAJIK_STARTUP_DELAY_MILLISECONDS);
-    gameinit_reserved_startup_word = 0;
+    delay(QMAJIK_STARTUP_DELAY_MILLISECONDS);
+    shared_game_state.reserved_startup_word = 0;
     spare_record_count = 0;
     spare_item_count = 0;
     spare_creature_count = 0;
-    gameinit_spare_event_count = 0;
+    shared_game_state.free_event_count = 0;
     freed_record_count = 0;
     released_item_count = 0;
     released_creature_count = 0;
@@ -153,46 +117,46 @@ QMAJIK_MAIN_RETURN main(void)
     released_creature_head = 0L;
     saved_bundle_count = 0;
     shared_game_state.free_event_head = 0;
-    gameinit_event_queue = 0L;
-    gameinit_creature_list = 0L;
-    gameinit_hero = 0L;
-    gameinit_view_columns = QMAJIK_VIEW_COLUMNS;
-    gameinit_view_rows = QMAJIK_VIEW_ROWS;
-    gameinit_scroll_margin = QMAJIK_INITIAL_SCROLL_MARGIN;
+    shared_game_state.event_queue = 0L;
+    shared_game_state.creature_list = 0L;
+    shared_game_state.hero = 0L;
+    shared_game_state.view_columns = QMAJIK_VIEW_COLUMNS;
+    shared_game_state.view_rows = QMAJIK_VIEW_ROWS;
+    shared_game_state.scroll_margin = QMAJIK_INITIAL_SCROLL_MARGIN;
 
-    initialize_terminal_state();
-    initialize_world_tables();
-    apply_runtime_mode(query_runtime_mode(0, 0));   /* srand(time(NULL)) */
-    initialize_local_runtime();
-    initialize_terminal_resources();
-    initialize_terminal_devices();
+    initialize_graphics_resources();
+    cleardevice();
+    srand(time(0, 0));   /* srand(time(NULL)) */
+    clear_terrain_grid();
+    run_modal_wait();
+    show_title_information();
 
-    gameinit_game_clock = 0;
-    gameinit_message_line = 0;
-    gameinit_dungeon_level = QMAJIK_INITIAL_DUNGEON_LEVEL;
-    gameinit_map_showing = 0;
+    shared_game_state.game_clock = 0;
+    shared_game_state.message_line = 0;
+    shared_game_state.dungeon_level = QMAJIK_INITIAL_DUNGEON_LEVEL;
+    shared_game_state.map_showing = 0;
     /* On EGA/VGA (video class 1) in graphics modes 1 or 2, pick a blue
        background before the title. */
     if (video_class == QMAJIK_EGA_VGA_VIDEO_CLASS) {
-        if (query_option_state() == QMAJIK_FIRST_COLOUR_GRAPHICS_MODE ||
-            query_option_state() == QMAJIK_SECOND_COLOUR_GRAPHICS_MODE)
-            apply_option_state(QMAJIK_TITLE_BACKGROUND_COLOUR);
+        if (getgraphmode() == QMAJIK_FIRST_COLOUR_GRAPHICS_MODE ||
+            getgraphmode() == QMAJIK_SECOND_COLOUR_GRAPHICS_MODE)
+            setbkcolor(QMAJIK_TITLE_BACKGROUND_COLOUR);
     }
-    initialize_external_world();
-    apply_option_state(0);
+    setup_new_game();
+    setbkcolor(0);
     /* initialize_level ignores the pushed arguments. */
-    configure_initial_level(gameinit_dungeon_level, 0);
+    initialize_level(shared_game_state.dungeon_level, 0);
     /* Schedule the initial world event five thousand ticks out. */
-    create_initial_world(0, (void far *)0, (void far *)0, (void far *)0,
+    create_event_record(0, (void far *)0, (void far *)0, (void far *)0,
                          QMAJIK_INITIAL_WORLD_EVENT_DELAY,
                          QMAJIK_INITIAL_WORLD_EVENT_KIND, 0);
-    gameinit_map_showing = 1;
+    shared_game_state.map_showing = 1;
 
     for (;;) {
-        process_world_level(gameinit_game_clock);
-        update_result = update_world_level(gameinit_game_clock);
-        gameinit_game_clock++;
-        finish_world_level(gameinit_game_clock);
+        dispatch_deferred_events(shared_game_state.game_clock);
+        update_result = run_phase_turns(shared_game_state.game_clock);
+        shared_game_state.game_clock++;
+        advance_calendar_clock(shared_game_state.game_clock);
     }
 }
 
@@ -213,16 +177,6 @@ enum qmajik_level_view_rule {
     QMAJIK_LEVEL_REDRAW_MODE = 1
 };
 
-#define current_actor \
-    shared_game_state.hero
-#define display_updates_enabled \
-    shared_game_state.map_showing
-#define level_scroll_margin \
-    shared_game_state.scroll_margin
-#define level_view_top \
-    shared_game_state.view_top
-#define level_view_left \
-    shared_game_state.view_left
 
 
 static char deep_dungeon_message[] = "you are deep in the dungeon";
@@ -237,25 +191,25 @@ int initialize_level(int unused_level, int unused_entrance)
 
     cleardevice();
     draw_dungeon_level_heading();
-    refresh_creature_panel(current_actor);
-    saved_display_updates = display_updates_enabled;
-    display_updates_enabled = 0;
+    refresh_creature_panel(shared_game_state.hero);
+    saved_display_updates = shared_game_state.map_showing;
+    shared_game_state.map_showing = 0;
     clear_terrain_grid();
     generate_level_map();
     replant_party(0, 0);
     draw_dungeon_level_heading();
     write_message_line(deep_dungeon_message);
 
-    level_scroll_margin = QMAJIK_INITIAL_SCROLL_MARGIN;
-    level_view_top = current_actor->row - QMAJIK_LEVEL_VIEW_ROW_MARGIN;
-    level_view_top = clamp_panel_column(level_view_top);
-    level_view_left = current_actor->column - QMAJIK_LEVEL_VIEW_COLUMN_MARGIN;
-    level_view_left = clamp_panel_row(level_view_left);
-    redraw_map_viewport(level_view_top, level_view_left,
+    shared_game_state.scroll_margin = QMAJIK_INITIAL_SCROLL_MARGIN;
+    shared_game_state.view_top = shared_game_state.hero->row - QMAJIK_LEVEL_VIEW_ROW_MARGIN;
+    shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
+    shared_game_state.view_left = shared_game_state.hero->column - QMAJIK_LEVEL_VIEW_COLUMN_MARGIN;
+    shared_game_state.view_left = clamp_panel_row(shared_game_state.view_left);
+    redraw_map_viewport(shared_game_state.view_top, shared_game_state.view_left,
                         QMAJIK_LEVEL_REDRAW_MODE);
     ensure_level_events();
-    refresh_actor_view_edges(current_actor);
-    display_updates_enabled = saved_display_updates;
+    refresh_actor_view_edges(shared_game_state.hero);
+    shared_game_state.map_showing = saved_display_updates;
     return 0;
 }
 /* ===== End inlined source: levelini.c ===== */
@@ -269,9 +223,6 @@ int initialize_level(int unused_level, int unused_entrance)
 /* Small far-call wrappers and their messages recovered from MAJIK.EXE. */
 #include <stdio.h>
 
-#if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
-#define out_of_memory_message ((char near *)startup_out_of_memory_message)
-#endif
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM
 char still_in_pit_message[] = "you are still stuck in the pit";
 #endif
@@ -291,7 +242,7 @@ void out_of_memory_exit(void)
     cleardevice();
     closegraph();
     restorecrtmode();
-    printf(out_of_memory_message);
+    printf(startup_out_of_memory_message);
     exit(1);
 }
 #endif
@@ -308,8 +259,6 @@ int select_mode_six_and_show_text(void)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
-#define current_action \
-    shared_game_state.focus_actor
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
@@ -319,7 +268,7 @@ int select_mode_six_and_show_text(void)
 int apply_current_action_pair(void far *unused_target,
                               qmajik_item far *item)
 {
-    spawn_timed_context_effect(current_action, item);
+    spawn_timed_context_effect(shared_game_state.focus_actor, item);
     return 1;
 }
 #endif
@@ -373,14 +322,8 @@ typedef qmajik_effect_record phase_record;
 
 typedef int (far *phase_handler)();
 
-#define phase_active_actor shared_game_state.focus_actor
-#define phase_creature_list shared_game_state.creature_list
-#define phase_hero shared_game_state.hero
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
-#define phase_handlers \
-    ((phase_handler far *)(qmajik_effect_handler_table))
 
-#define phase_monclock_message startup_monclock_not_incremented
 
 
 /* The phase turn loop (MAJIK+0x4747): for every creature whose turn
@@ -402,11 +345,11 @@ int run_phase_turns(int clock)
     register int hero_hit_points;
 
     player_result = 0;
-    actor = phase_creature_list;
+    actor = shared_game_state.creature_list;
     while (actor != 0) {
         if (actor->stored_moves == clock) {
             handler_result = 0;
-            phase_active_actor = actor;
+            shared_game_state.focus_actor = actor;
 
         if (random_below(QMAJIK_REGENERATION_ROLL_FACES) <
             QMAJIK_REGENERATION_ROLL_UNDER) {
@@ -417,7 +360,7 @@ int run_phase_turns(int clock)
                 actor->stats->hit_points > actor->stats->maximum_hit_points
                     ? actor->stats->maximum_hit_points
                     : actor->stats->hit_points;
-            if (actor == phase_hero)
+            if (actor == shared_game_state.hero)
                 draw_hit_points(actor);
         }
 
@@ -430,11 +373,11 @@ int run_phase_turns(int clock)
                 actor->stats->mana > actor->stats->maximum_mana
                     ? actor->stats->maximum_mana
                     : actor->stats->mana;
-            if (actor == phase_hero)
+            if (actor == shared_game_state.hero)
                 draw_mana(actor);
         }
 
-        hero_hit_points = phase_hero->stats->hit_points;
+        hero_hit_points = shared_game_state.hero->stats->hit_points;
         if ((record = (phase_record far *)find_record_by_tag(
                  actor->effects, QMAJIK_TAG_PRE_ACTION_PHASE)) != 0) {
             do {
@@ -444,7 +387,7 @@ int run_phase_turns(int clock)
                 next = next->next;
 
                 if (record->handler != 0 &&
-                    (handler_result = phase_handlers[record->handler](
+                    (handler_result = ((phase_handler far *)(type_catalog.effect_handlers))[record->handler](
                          actor, record)) != 0)
                     break;
                 if (handler_result != 0 && record->flags != QMAJIK_RECORD_FREED)
@@ -460,19 +403,19 @@ int run_phase_turns(int clock)
                 if ((actor->state_flags & QMAJIK_CREATURE_CASTING) != 0) {
                     if (actor->pending_action != 0)
                         handler_result =
-                            phase_handlers[
+                            ((phase_handler far *)(type_catalog.effect_handlers))[
                                 actor->pending_action->callback](actor);
                     goto action_complete;
                 } else {
-                    if (actor != phase_hero)
+                    if (actor != shared_game_state.hero)
                         goto run_creature_turn;
                     player_result = player_input_loop(actor);
 actor_turn_complete:
-                    if (phase_hero->stats->hit_points !=
+                    if (shared_game_state.hero->stats->hit_points !=
                         hero_hit_points) {
-                        draw_hit_points(phase_hero);
+                        draw_hit_points(shared_game_state.hero);
                         hero_hit_points =
-                            phase_hero->stats->hit_points;
+                            shared_game_state.hero->stats->hit_points;
                     }
                     goto action_complete;
 run_creature_turn:
@@ -485,13 +428,13 @@ run_creature_turn:
                 if (actor->pending_action == 0)
                     goto record_condition;
                 handler_result =
-                    phase_handlers[
+                    ((phase_handler far *)(type_catalog.effect_handlers))[
                         actor->pending_action->callback](actor);
                 goto record_condition;
 record_loop:
                     next = record->next;
                     if (record->handler != 0 &&
-                        (handler_result = phase_handlers[record->handler](
+                        (handler_result = ((phase_handler far *)(type_catalog.effect_handlers))[record->handler](
                              actor, record)) != 0)
                         goto action_complete;
                     record = (phase_record far *)find_record_by_tag(
@@ -504,18 +447,18 @@ record_condition:
             }
 
 action_complete:
-            if (phase_hero->stats->hit_points != hero_hit_points) {
-                draw_hit_points(phase_hero);
-                hero_hit_points = phase_hero->stats->hit_points;
+            if (shared_game_state.hero->stats->hit_points != hero_hit_points) {
+                draw_hit_points(shared_game_state.hero);
+                hero_hit_points = shared_game_state.hero->stats->hit_points;
             }
         }
 
             if (actor != 0 && player_result == 0 &&
                 (actor->state_flags & QMAJIK_CREATURE_GONE) == 0 && actor->stored_moves == clock) {
-                write_message_line(phase_monclock_message);
+                write_message_line(startup_monclock_not_incremented);
                 actor->stored_moves += pace_after_effects(actor);
             }
-            actor = phase_creature_list;
+            actor = shared_game_state.creature_list;
         } else {
             actor = actor->next;
         }
@@ -536,8 +479,6 @@ action_complete:
 int __abs__(int operand);
 
 /* The per-direction step tables at image 0x40580 / 0x40594. */
-#define direction_columns shared_game_state.column_steps
-#define direction_rows shared_game_state.row_steps
 
 /* Returns the keypad-style direction (1..9, never 5) whose row and
    column steps match the delta's signs, or 0 when none does. The scan
@@ -561,8 +502,8 @@ int direction_from_delta(int row_delta, int column_delta)
     }
     for (row_direction = 1; row_direction < 10; ++row_direction) {
         for (column_direction = 1; column_direction < 10; ++column_direction) {
-            if (direction_rows[row_direction] == row_sign &&
-                direction_columns[column_direction] == column_sign &&
+            if (shared_game_state.row_steps[row_direction] == row_sign &&
+                shared_game_state.column_steps[column_direction] == column_sign &&
                 row_direction == column_direction && row_direction != 5)
                 return row_direction;
         }
@@ -649,8 +590,6 @@ enum actor_awareness_rule {
    the modes byte (bit 1 never notices, bit 0x10 treads softly). */
 typedef qmajik_actor notice_actor;
 
-#define notice_hero shared_game_state.hero
-#define notice_map shared_game_state.grid
 /* The record-list table at image 0x40AD2, one far pointer a slot. */
 extern char far shared_message_buffer[];
 
@@ -680,8 +619,8 @@ int update_actor_awareness(notice_actor far *actor)
     hearing_radius =
         actor->level / ACTOR_AWARENESS_LEVEL_DIVISOR +
         ACTOR_AWARENESS_HEARING_BASE;
-    row_difference = notice_hero->row - actor->row;
-    column_difference = notice_hero->column - actor->column;
+    row_difference = shared_game_state.hero->row - actor->row;
+    column_difference = shared_game_state.hero->column - actor->column;
     distance_squared = row_difference * row_difference +
                column_difference * column_difference;
     if (hearing_radius * hearing_radius <= distance_squared)
@@ -693,11 +632,11 @@ int update_actor_awareness(notice_actor far *actor)
         (actor->state_flags & QMAJIK_CREATURE_ASLEEP) != 0) {
         if (find_record_by_kind(
                 cell_record_lists.objects[
-                    notice_map[notice_hero->row]
-                        .cells[notice_hero->column]
+                    shared_game_state.grid[shared_game_state.hero->row]
+                        .cells[shared_game_state.hero->column]
                         .record_list],
                 QMAJIK_EFFECT_SILENCING_FIELD) == 0 &&
-            (notice_hero->modes & QMAJIK_CREATURE_FLYING) == 0)
+            (shared_game_state.hero->modes & QMAJIK_CREATURE_FLYING) == 0)
             set_record_state(actor, QMAJIK_CREATURE_HUNTING);
     }
 
@@ -708,27 +647,27 @@ int update_actor_awareness(notice_actor far *actor)
         (actor->state_flags & QMAJIK_CREATURE_ASLEEP) != 0) {
         if (find_record_by_kind(
                 cell_record_lists.objects[
-                    notice_map[notice_hero->row]
-                        .cells[notice_hero->column]
+                    shared_game_state.grid[shared_game_state.hero->row]
+                        .cells[shared_game_state.hero->column]
                         .record_list],
                 QMAJIK_EFFECT_SILENCING_FIELD) != 0 ||
             find_record_by_kind(
                 cell_record_lists.objects[
-                    notice_map[actor->row]
+                    shared_game_state.grid[actor->row]
                         .cells[actor->column]
                         .record_list],
                 QMAJIK_EFFECT_SILENCING_FIELD) != 0) {
             if (find_visible_actor(
-                    notice_hero->row,
-                    notice_hero->column,
+                    shared_game_state.hero->row,
+                    shared_game_state.hero->column,
                     actor->row, actor->column) != 0)
                 write_message_line(startup_cannot_hear_feet);
             return 0;
         } else if (find_visible_actor(
                        actor->row, actor->column,
-                       notice_hero->row,
-                       notice_hero->column) != 0 &&
-                   (notice_hero->modes & QMAJIK_CREATURE_FLYING) == 0) {
+                       shared_game_state.hero->row,
+                       shared_game_state.hero->column) != 0 &&
+                   (shared_game_state.hero->modes & QMAJIK_CREATURE_FLYING) == 0) {
             write_message_line(startup_footsteps_awoke_monster);
             set_record_state(actor, QMAJIK_CREATURE_HUNTING);
         }
@@ -746,10 +685,10 @@ int update_actor_awareness(notice_actor far *actor)
         actor->temperament !=
             AWARE_ALWAYS_HUNTS_TEMPERAMENT_4) {
         if ((actor->temperament != ACTOR_AWARENESS_TIMID_TEMPERAMENT ||
-             notice_hero->temperament <=
+             shared_game_state.hero->temperament <=
                  ACTOR_AWARENESS_TIMID_HERO_LIMIT) &&
             (actor->temperament != ACTOR_AWARENESS_WARY_TEMPERAMENT ||
-             notice_hero->temperament >=
+             shared_game_state.hero->temperament >=
                  ACTOR_AWARENESS_WARY_HERO_MINIMUM)) {
             if (actor->temperament ==
                     AWARE_RECONSIDERS_TEMPERAMENT ||
@@ -764,16 +703,16 @@ int update_actor_awareness(notice_actor far *actor)
         }
     }
 
-    hero_row = notice_hero->row;
-    hero_column = notice_hero->column;
+    hero_row = shared_game_state.hero->row;
+    hero_column = shared_game_state.hero->column;
     if ((spotted_hero = (notice_actor far *)find_visible_actor(
              actor->row, actor->column,
              hero_row, hero_column)) != 0) {
         actor->quarry = spotted_hero;
 
         if (find_visible_actor(
-                notice_hero->row,
-                notice_hero->column,
+                shared_game_state.hero->row,
+                shared_game_state.hero->column,
                 actor->row, actor->column) != 0) {
             strcpy(shared_message_buffer, startup_actor_subject_prefix);
             strcat(shared_message_buffer, describe_related_owner(actor));
@@ -793,8 +732,6 @@ int update_actor_awareness(notice_actor far *actor)
 /* Creature-to-creature line-of-sight check recovered from MAJIK.EXE (CREATURE_IN_VIEW, MAJIK+0x5071). */
 
 
-#define sight_grid \
-    shared_game_state.grid
 typedef qmajik_actor far * far *sight_actor_table;
 /* The creature-list table at image 0x40ACE, one far pointer a slot. */
 
@@ -826,7 +763,7 @@ qmajik_actor far *find_visible_actor(int start_row, int start_column,
     column = start_column;
     row = start_row;
     source_actor =
-        cell_actor_lists[sight_grid[row].cells[column].creature];
+        cell_actor_lists[shared_game_state.grid[row].cells[column].creature];
     if (source_actor == 0 ||
         __abs__(target_row - row) > QMAJIK_SIGHT_MAXIMUM_AXIS_DISTANCE ||
         __abs__(target_column - column) >
@@ -896,7 +833,7 @@ qmajik_actor far *find_visible_actor(int start_row, int start_column,
     if (row != target_row || column != target_column)
         return 0;
     target_actor =
-        cell_actor_lists[sight_grid[row].cells[column].creature];
+        cell_actor_lists[shared_game_state.grid[row].cells[column].creature];
     if (target_actor == 0 || noticing_roll(row, column) < threshold)
         return 0;
     if ((target_actor->state_flags & QMAJIK_CREATURE_HIDDEN) != 0) {
@@ -927,8 +864,6 @@ typedef qmajik_actor path_actor;
    is what the walk searches for sight-blocking effects. */
 typedef qmajik_pool_record path_node;
 
-#define path_grid \
-    shared_game_state.grid
 typedef path_node far * far *path_floor_table;
 typedef void far * far *path_record_table;
 /* The floor-list table at image 0x40ACA, one far pointer a slot. */
@@ -1024,13 +959,13 @@ int can_see_coordinate(path_actor far *actor,
         remaining_column = target_column - column;
 
         square_records =
-            cell_record_lists.objects[path_grid[row].cells[column].record_list];
+            cell_record_lists.objects[shared_game_state.grid[row].cells[column].record_list];
         if (find_record_by_kind(square_records, QMAJIK_EFFECT_BLOCKS_CELL) != 0 &&
             ignores_obstacles == 0)
             goto path_blocked;
 
         floor_record =
-            floor_item_lists[path_grid[row].cells[column].floor_list];
+            floor_item_lists[shared_game_state.grid[row].cells[column].floor_list];
         while (floor_record != 0) {
             if (find_record_by_kind(floor_record->contents, QMAJIK_EFFECT_BLOCKS_CELL) != 0 &&
                 find_record_by_kind(
@@ -1041,7 +976,7 @@ int can_see_coordinate(path_actor far *actor,
             floor_record = floor_record->next;
         }
 
-        terrain_kind = path_grid[row].cells[column].terrain;
+        terrain_kind = shared_game_state.grid[row].cells[column].terrain;
         if ((terrain_kind == QMAJIK_TERRAIN_WALLED &&
              ignores_obstacles == 0) ||
             terrain_kind == QMAJIK_TERRAIN_WALL)
@@ -1061,7 +996,6 @@ path_blocked:
 #include "gstate.h"
 /* Creature-turn entry recovered from MAJIK.EXE (MAJIK+0x55F9). */
 
-#define initialize_actor_state(actor) update_actor_awareness(actor)
 
 /* The creature turn (MAJIK+0x55F9): a banked (asleep) creature only
    re-rolls its noticing check and banks its pace as turn credit;
@@ -1072,13 +1006,13 @@ int creature_turn(qmajik_actor far *actor)
     register int turn_result;
 
     if (actor->state_flags & QMAJIK_CREATURE_ASLEEP) {
-        initialize_actor_state(actor);
+        update_actor_awareness(actor);
         actor->stored_moves += pace_after_effects(actor);
         return 0;
     }
 
     if (actor->quarry == 0)
-        initialize_actor_state(actor);
+        update_actor_awareness(actor);
     turn_result = object_ai_turn(actor);
     return turn_result;
 }
@@ -1100,7 +1034,6 @@ char event_missing_callback_error[5] = "pe1";
 #include "qapi.h"
 #include "gstate.h"
 /* Terrain-screen and map-grid leaf routines recovered from MAJIK.EXE. */
-#include "mapleaf.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
@@ -1112,8 +1045,8 @@ int clear_terrain_grid(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column) {
-            terrain_grid[row].cells[column].glyph = ' ';
-            terrain_grid[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
+            shared_game_state.screen_cells[row].cells[column].glyph = ' ';
+            shared_game_state.screen_cells[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
         }
     }
     return 0;
@@ -1129,7 +1062,7 @@ int mark_terrain_grid(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row)
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column)
-            terrain_grid[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
+            shared_game_state.screen_cells[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
     return 0;
 }
 #endif
@@ -1143,13 +1076,13 @@ int map_has_opposite_open_neighbors(int row, int column)
 {
     int state;
 
-    return (((state = map_grid[row + 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
+    return (((state = shared_game_state.grid[row + 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL) &&
-            ((state = map_grid[row - 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
+            ((state = shared_game_state.grid[row - 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL)) ||
-           (((state = map_grid[row].cells[column + 1].terrain) == QMAJIK_TERRAIN_WALLED ||
+           (((state = shared_game_state.grid[row].cells[column + 1].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL) &&
-            ((state = map_grid[row].cells[column - 1].terrain) == QMAJIK_TERRAIN_WALLED ||
+            ((state = shared_game_state.grid[row].cells[column - 1].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL));
 }
 #endif
@@ -1163,8 +1096,8 @@ int normalize_map_state_six(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column) {
-            if (map_grid[row].cells[column].terrain == QMAJIK_TERRAIN_PLAIN)
-                map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+            if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_PLAIN)
+                shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
         }
     }
     return 0;
@@ -1178,8 +1111,8 @@ int normalize_inner_map_state_eight(void)
 
     for (row = 1; row < QMAJIK_LAST_MAP_ROW; ++row) {
         for (column = 1; column < QMAJIK_LAST_MAP_COLUMN; ++column) {
-            if (map_grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
-                map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_WALLED;
+            if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
+                shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_WALLED;
         }
     }
     return 0;
@@ -1198,7 +1131,7 @@ int map_neighborhood_is_walled(int row, int column)
          row_offset < QMAJIK_NEIGHBOR_OFFSET_END; ++row_offset) {
         for (column_offset = QMAJIK_NEIGHBOR_OFFSET_MINIMUM;
              column_offset < QMAJIK_NEIGHBOR_OFFSET_END; ++column_offset) {
-            if (map_grid[row + row_offset].cells[column + column_offset].terrain !=
+            if (shared_game_state.grid[row + row_offset].cells[column + column_offset].terrain !=
                 QMAJIK_TERRAIN_WALLED)
                 return 0;
         }
@@ -1375,19 +1308,16 @@ int position_in_bounds(int row, int column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
-#define core_map_grid \
-    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
    does not need. */
 int mark_square(int row, int column, int ignored_level)
 {
-    core_map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+    shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
     return 0;
 }
 
-#undef core_map_grid
 #endif
 
 /* Creature-record view (catalog 3). */
@@ -1530,20 +1460,11 @@ enum viewport_scroll_rule {
 /* Creature record view; only its square matters here. */
 typedef qmajik_actor viewport_actor;
 
-#define viewport_column_span shared_game_state.view_columns
-#define viewport_row_span shared_game_state.view_rows
-#define viewport_cells shared_game_state.grid
-#define viewport_row shared_game_state.view_top
-#define viewport_column shared_game_state.view_left
-#define previous_viewport_row shared_game_state.shown_top
-#define previous_viewport_column shared_game_state.shown_left
 
 /* Typed view of CELLDATA.C's canonical creature-list anchor. */
 /* coreutil.c's clamp_panel_row caps at 34 (50 - 16 columns) and
    clamp_panel_column at 76 (100 - 24 rows): the names are swapped
    there, so the aliases straighten them. */
-#define clamp_viewport_column clamp_panel_row
-#define clamp_viewport_row clamp_panel_column
 /* MAJIK+0x570A: after the creature at (row, column) moves with the given
    arrow-key code, scrolls the view when it stands within `margin`
    squares of the edge it is moving toward, or recentres outright when
@@ -1560,72 +1481,72 @@ int adjust_scrolling_view(int row, int column, register int direction,
     viewport_actor far *focus_creature;
 
     focus_creature = cell_actor_lists[
-        viewport_cells[row].cells[column].creature];
+        shared_game_state.grid[row].cells[column].creature];
     if (record_is_in_view(focus_creature) == 0) {
-        viewport_row =
+        shared_game_state.view_top =
             focus_creature->row - QMAJIK_VIEW_ROWS / VIEWPORT_CENTER_DIVISOR;
-        viewport_column =
+        shared_game_state.view_left =
             focus_creature->column -
             QMAJIK_VIEW_COLUMNS / VIEWPORT_CENTER_DIVISOR;
-        viewport_column = clamp_viewport_column(viewport_column);
-        viewport_row = clamp_viewport_row(viewport_row);
+        shared_game_state.view_left = clamp_panel_row(shared_game_state.view_left);
+        shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
         goto redraw_viewport;
     }
 
-    column_near_edge = viewport_column + margin;
-    column_far_edge = viewport_column + viewport_column_span - margin;
-    row_far_edge = viewport_row + viewport_row_span - margin;
-    row_near_edge = viewport_row + margin;
+    column_near_edge = shared_game_state.view_left + margin;
+    column_far_edge = shared_game_state.view_left + shared_game_state.view_columns - margin;
+    row_far_edge = shared_game_state.view_top + shared_game_state.view_rows - margin;
+    row_near_edge = shared_game_state.view_top + margin;
 
     if (column >= column_far_edge &&
         (direction == QMAJIK_KEY_DOWN || direction == QMAJIK_KEY_END ||
          direction == QMAJIK_KEY_PAGE_DOWN)) {
-        viewport_column =
-            viewport_column + viewport_column_span -
+        shared_game_state.view_left =
+            shared_game_state.view_left + shared_game_state.view_columns -
             margin * QMAJIK_SCROLL_STEP;
-        viewport_column =
+        shared_game_state.view_left =
             QMAJIK_MAP_COLUMNS -
-                        viewport_column_span / VIEWPORT_CENTER_DIVISOR <
-                    viewport_column
+                        shared_game_state.view_columns / VIEWPORT_CENTER_DIVISOR <
+                    shared_game_state.view_left
                 ? QMAJIK_MAP_COLUMNS -
-                      viewport_column_span / VIEWPORT_CENTER_DIVISOR
-                : viewport_column;
-        if (previous_viewport_column != viewport_column)
+                      shared_game_state.view_columns / VIEWPORT_CENTER_DIVISOR
+                : shared_game_state.view_left;
+        if (shared_game_state.shown_left != shared_game_state.view_left)
             goto redraw_viewport;
     }
     if (column <= column_near_edge &&
         (direction == QMAJIK_KEY_UP || direction == QMAJIK_KEY_HOME ||
          direction == QMAJIK_KEY_PAGE_UP)) {
-        viewport_column = margin * QMAJIK_SCROLL_STEP +
-                          (viewport_column - viewport_column_span);
-        viewport_column = clamp_viewport_column(viewport_column);
-        if (previous_viewport_column != viewport_column)
+        shared_game_state.view_left = margin * QMAJIK_SCROLL_STEP +
+                          (shared_game_state.view_left - shared_game_state.view_columns);
+        shared_game_state.view_left = clamp_panel_row(shared_game_state.view_left);
+        if (shared_game_state.shown_left != shared_game_state.view_left)
             goto redraw_viewport;
     }
     if (row >= row_far_edge &&
         (direction == QMAJIK_KEY_PAGE_UP ||
          direction == QMAJIK_KEY_RIGHT ||
          direction == QMAJIK_KEY_PAGE_DOWN)) {
-        viewport_row = viewport_row + viewport_row_span -
+        shared_game_state.view_top = shared_game_state.view_top + shared_game_state.view_rows -
                        margin * QMAJIK_SCROLL_STEP;
-        viewport_row =
-            QMAJIK_MAP_ROWS - viewport_row_span / VIEWPORT_CENTER_DIVISOR <
-                    viewport_row
+        shared_game_state.view_top =
+            QMAJIK_MAP_ROWS - shared_game_state.view_rows / VIEWPORT_CENTER_DIVISOR <
+                    shared_game_state.view_top
                 ? QMAJIK_MAP_ROWS -
-                      viewport_row_span / VIEWPORT_CENTER_DIVISOR
-                : viewport_row;
-        if (previous_viewport_row != viewport_row)
+                      shared_game_state.view_rows / VIEWPORT_CENTER_DIVISOR
+                : shared_game_state.view_top;
+        if (shared_game_state.shown_top != shared_game_state.view_top)
             goto redraw_viewport;
     }
     if (row <= row_near_edge &&
         (direction == QMAJIK_KEY_LEFT || direction == QMAJIK_KEY_HOME ||
          direction == QMAJIK_KEY_END)) {
-        viewport_row = margin * QMAJIK_SCROLL_STEP +
-                       (viewport_row - viewport_row_span);
-        viewport_row = clamp_viewport_row(viewport_row);
-        if (previous_viewport_row != viewport_row) {
+        shared_game_state.view_top = margin * QMAJIK_SCROLL_STEP +
+                       (shared_game_state.view_top - shared_game_state.view_rows);
+        shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
+        if (shared_game_state.shown_top != shared_game_state.view_top) {
 redraw_viewport:
-            redraw_map_viewport(viewport_row, viewport_column,
+            redraw_map_viewport(shared_game_state.view_top, shared_game_state.view_left,
                                 VIEWPORT_REDRAW_MODE);
             return VIEWPORT_REDRAWN;
         }
@@ -1633,12 +1554,6 @@ redraw_viewport:
     return VIEWPORT_UNCHANGED;
 }
 /* ===== End inlined source: viewpan.c ===== */
-#define value_record roll_value_record
-#define map_cell roll_map_cell
-#define map_row roll_map_row
-#define map_grid roll_map_grid
-#define flag_record roll_flag_record
-#define pointer_flags roll_pointer_flags
 /* ===== Begin inlined source: diceroll.c ===== */
 /* coreutil.c part 2 (roll_dice_total) in the C041D segment frame, recovered from MAJIK.EXE. */
 /* Initialization-segment dice-pool helper. */
@@ -1698,11 +1613,11 @@ int clear_bytes(char far *where, int count)
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_TYPE_SYSTEM
 /* Clamp a map row to the 0..99 grid. */
-int clamp_map_row(int map_row)
+int clamp_map_row(int roll_map_row)
 {
-    map_row = map_row < 0 ? 0 : map_row;
-    map_row = map_row > QMAJIK_LAST_MAP_ROW ? QMAJIK_LAST_MAP_ROW : map_row;
-    return map_row;
+    roll_map_row = roll_map_row < 0 ? 0 : roll_map_row;
+    roll_map_row = roll_map_row > QMAJIK_LAST_MAP_ROW ? QMAJIK_LAST_MAP_ROW : roll_map_row;
+    return roll_map_row;
 }
 
 /* Clamp a map column to the 0..49 grid. */
@@ -1797,19 +1712,16 @@ int position_in_bounds(int row, int column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
-#define core_map_grid \
-    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
    does not need. */
 int mark_square(int row, int column, int ignored_level)
 {
-    core_map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+    shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
     return 0;
 }
 
-#undef core_map_grid
 #endif
 
 /* Creature-record view (catalog 3). */
@@ -1933,12 +1845,6 @@ unsigned int pointer_flag_mask(qmajik_event_record far *record)
 /* ===== End inlined source: coreutil.c ===== */
 /* ===== End inlined source: diceroll.c ===== */
 #undef QMAJIK_PART
-#undef pointer_flags
-#undef flag_record
-#undef map_grid
-#undef map_row
-#undef map_cell
-#undef value_record
 /* ===== Begin inlined source: contkey.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -1947,9 +1853,7 @@ unsigned int pointer_flag_mask(qmajik_event_record far *record)
 #include <stdio.h>
 
 /* The presentation context's text colour (image 0x522DD). */
-#define continue_text_color text_colour
 
-#define continue_prompt startup_continue_prompt
 
 /* Flushes stdin, prints the continue prompt at the top corner, and
    blocks on getc for the RETURN; the key itself is discarded. */
@@ -1959,7 +1863,7 @@ int wait_for_continue_key(void)
 
     fflush(stdin);
     moveto(1, 1);
-    draw_game_text(continue_text_color, continue_prompt);
+    draw_game_text(text_colour, startup_continue_prompt);
     key = getc(stdin);
     fflush(stdin);
     key = (char)key;
@@ -1972,26 +1876,9 @@ int wait_for_continue_key(void)
 #include "gstate.h"
 /* Scrolling map viewport redraw recovered from MAJIK.EXE (REDRAW_VIEW, MAJIK+0x59E6). */
 
-#define viewdraw_view_columns \
-    shared_game_state.view_columns
-#define viewdraw_view_rows \
-    shared_game_state.view_rows
-#define viewdraw_view_top \
-    shared_game_state.view_top
-#define viewdraw_view_left \
-    shared_game_state.view_left
-#define viewdraw_shown_top \
-    shared_game_state.shown_top
-#define viewdraw_shown_left \
-    shared_game_state.shown_left
-#define viewdraw_glyph_text shared_game_state.glyph_echo.bytes[0]
-#define viewdraw_terrain \
-    shared_game_state.screen_cells
 extern int step_across;
 extern int step_down;
 /* Square pixel steps from the presentation context (0x522CB/0x522E3). */
-#define viewdraw_step_across step_across
-#define viewdraw_step_down step_down
 
 extern int step_down;
 extern int character_pixel_width;
@@ -2014,55 +1901,55 @@ int redraw_map_viewport(int source_row_start, int source_column_start,
     register int row_offset;
     register int column_offset;
 
-    end_column = source_column_start + viewdraw_view_columns;
+    end_column = source_column_start + shared_game_state.view_columns;
     end_column = end_column > QMAJIK_LAST_MAP_COLUMN ?
                      QMAJIK_LAST_MAP_COLUMN : end_column;
-    end_row = source_row_start + viewdraw_view_rows;
+    end_row = source_row_start + shared_game_state.view_rows;
     end_row = end_row > QMAJIK_LAST_MAP_ROW ?
                QMAJIK_LAST_MAP_ROW : end_row;
     source_column = source_column_start;
     source_row = source_row_start;
 
-    for (row_offset = 0; row_offset < viewdraw_view_rows;
+    for (row_offset = 0; row_offset < shared_game_state.view_rows;
          ++row_offset) {
         for (column_offset = 0;
-             column_offset < viewdraw_view_columns;
+             column_offset < shared_game_state.view_columns;
              ++column_offset) {
             if (source_row > end_row || source_column > end_column) {
                 QMAJIK_PUT_FAR_IMAGE(
-                    (row_offset + 1) * viewdraw_step_across,
-                    (column_offset + 1) * viewdraw_step_down,
+                    (row_offset + 1) * step_across,
+                    (column_offset + 1) * step_down,
                     shared_game_state.view_wipe_image, 0);
             } else {
-                glyph = viewdraw_terrain[source_row]
+                glyph = shared_game_state.screen_cells[source_row]
                             .cells[source_column].glyph;
                 if (glyph != ' ') {
-                    if (viewdraw_shown_top + row_offset > QMAJIK_LAST_MAP_ROW ||
-                        viewdraw_shown_left + column_offset >
+                    if (shared_game_state.shown_top + row_offset > QMAJIK_LAST_MAP_ROW ||
+                        shared_game_state.shown_left + column_offset >
                             QMAJIK_LAST_MAP_COLUMN ||
-                        viewdraw_terrain[viewdraw_shown_top + row_offset]
-                                .cells[viewdraw_shown_left +
+                        shared_game_state.screen_cells[shared_game_state.shown_top + row_offset]
+                                .cells[shared_game_state.shown_left +
                                        column_offset]
                                 .glyph != glyph ||
                         force_redraw != 0) {
                         QMAJIK_PUT_FAR_IMAGE(
-                            (row_offset + 1) * viewdraw_step_across,
-                            (column_offset + 1) * viewdraw_step_down,
+                            (row_offset + 1) * step_across,
+                            (column_offset + 1) * step_down,
                             shared_game_state.view_wipe_image, 0);
                         moveto(
-                            (row_offset + 1) * viewdraw_step_across,
-                            (column_offset + 1) * viewdraw_step_down);
-                        viewdraw_glyph_text = glyph;
+                            (row_offset + 1) * step_across,
+                            (column_offset + 1) * step_down);
+                        shared_game_state.glyph_echo.parts.character = glyph;
                         draw_game_text(
-                            0, &viewdraw_glyph_text);
+                            0, &shared_game_state.glyph_echo.parts.character);
                     }
-                } else if (viewdraw_terrain[viewdraw_shown_top + row_offset]
-                                   .cells[viewdraw_shown_left +
+                } else if (shared_game_state.screen_cells[shared_game_state.shown_top + row_offset]
+                                   .cells[shared_game_state.shown_left +
                                           column_offset]
                                    .glyph != ' ') {
                     QMAJIK_PUT_FAR_IMAGE(
-                        (row_offset + 1) * viewdraw_step_across,
-                        (column_offset + 1) * viewdraw_step_down,
+                        (row_offset + 1) * step_across,
+                        (column_offset + 1) * step_down,
                         shared_game_state.view_wipe_image, 0);
                 }
             }
@@ -2071,8 +1958,8 @@ int redraw_map_viewport(int source_row_start, int source_column_start,
         source_column = source_column_start;
         ++source_row;
     }
-    viewdraw_shown_top = viewdraw_view_top;
-    viewdraw_shown_left = viewdraw_view_left;
+    shared_game_state.shown_top = shared_game_state.view_top;
+    shared_game_state.shown_left = shared_game_state.view_left;
     if (force_redraw != 0)
         draw_layered_viewport_border();
     return 0;
@@ -2083,29 +1970,25 @@ int redraw_map_viewport(int source_row_start, int source_column_start,
 #include "actors.h"
 #include "gstate.h"
 
-#define view_row shared_game_state.view_top
-#define view_height shared_game_state.view_rows
-#define view_column shared_game_state.view_left
-#define view_width shared_game_state.view_columns
 
 /* True when the record's square lies inside the shown view rectangle
    (image 0x5BB1; catalog WITHIN_VIEW). */
 int record_is_in_view(qmajik_actor far *record)
 {
-    return record->row >= view_row &&
-           record->row < view_row + view_height &&
-           record->column >= view_column &&
-           record->column < view_column + view_width;
+    return record->row >= shared_game_state.view_top &&
+           record->row < shared_game_state.view_top + shared_game_state.view_rows &&
+           record->column >= shared_game_state.view_left &&
+           record->column < shared_game_state.view_left + shared_game_state.view_columns;
 }
 
 /* True when a square lies inside the shown view rectangle (image
    0x5C03; catalog SQUARE_WITHIN_VIEW). */
 int position_is_in_view(int row, int column)
 {
-    return row >= view_row &&
-           row < view_row + view_height &&
-           column >= view_column &&
-           column < view_column + view_width;
+    return row >= shared_game_state.view_top &&
+           row < shared_game_state.view_top + shared_game_state.view_rows &&
+           column >= shared_game_state.view_left &&
+           column < shared_game_state.view_left + shared_game_state.view_columns;
 }
 /* ===== End inlined source: misview.c ===== */
 /* ===== Begin inlined source: help.c ===== */
@@ -2127,14 +2010,6 @@ enum help_screen_layout {
 };
 
 /* Presentation-context metrics (recomp/NAMING-catalog.md section 12). */
-#define help_view_top \
-    shared_game_state.view_top
-#define help_view_left \
-    shared_game_state.view_left
-#define help_hero \
-    shared_game_state.hero
-#define help_title startup_command_summary_title
-#define help_entries shared_game_state.commands.help_lines
 
 
 /* Draws the two-column command summary over the play field, waits for a
@@ -2147,7 +2022,7 @@ int help_screen(void)
     cleardevice();
     draw_layered_viewport_border();
     moveto(message_x * HELP_TITLE_COLUMN, step_down);
-    draw_game_text(text_colour, help_title);
+    draw_game_text(text_colour, startup_command_summary_title);
     for (index = 0;
          index < HELP_ENTRY_COUNT;
          index += HELP_ENTRY_COLUMN_COUNT) {
@@ -2155,12 +2030,12 @@ int help_screen(void)
                char_height * index / HELP_ENTRY_COLUMN_COUNT +
                    (char_height / HELP_CHARACTER_HEIGHT_DIVISOR +
                     HELP_LINE_TOP_PADDING) * HELP_ENTRY_TOP_ROW);
-        draw_game_text(text_colour, help_entries[index]);
+        draw_game_text(text_colour, shared_game_state.commands.help_lines[index]);
         moveto(message_x * HELP_RIGHT_COLUMN,
                char_height * index / HELP_ENTRY_COLUMN_COUNT +
                    (char_height / HELP_CHARACTER_HEIGHT_DIVISOR +
                     HELP_LINE_TOP_PADDING) * HELP_ENTRY_TOP_ROW);
-        draw_game_text(text_colour, help_entries[index + 1]);
+        draw_game_text(text_colour, shared_game_state.commands.help_lines[index + 1]);
     }
     moveto(message_x * HELP_TITLE_COLUMN,
            (char_height / HELP_CHARACTER_HEIGHT_DIVISOR +
@@ -2169,8 +2044,8 @@ int help_screen(void)
     initialize_graphics_text_layout();
     cleardevice();
     draw_layered_viewport_border();
-    redraw_map_viewport(help_view_top, help_view_left, HELP_REDRAW_MODE);
-    refresh_creature_panel(help_hero);
+    redraw_map_viewport(shared_game_state.view_top, shared_game_state.view_left, HELP_REDRAW_MODE);
+    refresh_creature_panel(shared_game_state.hero);
     draw_dungeon_level_heading();
     return 0;
 }
@@ -2244,27 +2119,14 @@ enum input_rule {
 /* Square pixel steps from the presentation context (0x522CB/0x522E3). */
 extern int step_across;
 extern int step_down;
-#define input_step_across step_across
-#define input_step_down step_down
 /* Cursor-blink spin counts in the display setup block (0x51950/0x51952). */
 extern int near option_flash_rate;
 extern int near option_dwell_rate;
-/* actor_is_animating really asks whether the hero is on screen. */
-#define actor_is_animating(actor)                                      \
-    record_is_in_view((qmajik_actor far *)(actor))
-#define animate_targeting adjust_scrolling_view
+/* The animation runs only while the hero's record is on screen. */
 /* coreutil.c's clamp_panel_column caps a view row at 76 and
    clamp_panel_row a view column at 34 (the names there are swapped). */
-#define clamp_view_x clamp_panel_column
-#define clamp_view_y clamp_panel_row
-#define redraw_view redraw_map_viewport
 
 
-#define input_view_top shared_game_state.view_top
-#define input_view_left shared_game_state.view_left
-#define input_scroll_margin shared_game_state.scroll_margin
-#define map_cells shared_game_state.screen_cells
-#define input_glyph_char shared_game_state.glyph_echo.bytes[0]
 /* The player's turn (MAJIK+0x5E06): warns and offers death past speed
    27, blinks the hero's cursor between keys, then dispatches one
    command. Arrow keys step (keypad directions; scrambled to a random
@@ -2305,46 +2167,46 @@ int player_input_loop(qmajik_actor far *actor)
             actor->effects,
             QMAJIK_EFFECT_CONFUSION) != 0)
         movement_scrambled = 1;
-    if (actor_is_animating(actor) == 0)
-        animate_targeting(actor->row,
+    if (record_is_in_view((qmajik_actor far *)(actor)) == 0)
+        adjust_scrolling_view(actor->row,
                           actor->column, 0,
-                          input_scroll_margin,
+                          shared_game_state.scroll_margin,
                           actor->glyph);
     refresh_actor_view_edges(actor);
     moveto(
-        (actor->row - input_view_top + 1) *
-            input_step_across,
-        (actor->column - input_view_left + 1) *
-            input_step_down);
+        (actor->row - shared_game_state.view_top + 1) *
+            step_across,
+        (actor->column - shared_game_state.view_left + 1) *
+            step_down);
 
     do {
         turn_spent = 0;
-        if (actor_is_animating(actor) != 0) {
+        if (record_is_in_view((qmajik_actor far *)(actor)) != 0) {
             /* Blink the hero while no key is waiting: wipe the square,
                spin, redraw its glyph, spin again. */
             while (bioskey(INPUT_BIOS_KEY_READY) == 0) {
                 moveto(
                     (actor->row -
-                         input_view_top + 1) * input_step_across,
+                         shared_game_state.view_top + 1) * step_across,
                     (actor->column -
-                         input_view_left + 1) * input_step_down);
+                         shared_game_state.view_left + 1) * step_down);
                 QMAJIK_PUT_FAR_IMAGE(
                     (actor->row -
-                         input_view_top + 1) * input_step_across,
+                         shared_game_state.view_top + 1) * step_across,
                     (actor->column -
-                         input_view_left + 1) * input_step_down,
+                         shared_game_state.view_left + 1) * step_down,
                     shared_game_state.view_wipe_image, 0);
                 QMAJIK_SPIN_DELAY(pace_or_response,
                                   option_flash_rate);
                 moveto(
                     (actor->row -
-                         input_view_top + 1) * input_step_across,
+                         shared_game_state.view_top + 1) * step_across,
                     (actor->column -
-                         input_view_left + 1) * input_step_down);
-                if ((input_glyph_char =
-                         map_cells[actor->row]
+                         shared_game_state.view_left + 1) * step_down);
+                if ((shared_game_state.glyph_echo.parts.character =
+                         shared_game_state.screen_cells[actor->row]
                              .cells[actor->column].glyph) != ' ')
-                    draw_game_text(0, &input_glyph_char);
+                    draw_game_text(0, &shared_game_state.glyph_echo.parts.character);
                 QMAJIK_SPIN_DELAY(pace_or_response,
                                   option_dwell_rate);
             }
@@ -2425,32 +2287,32 @@ interacted:
         /* Digits pan the view (rows by ten, columns by five) without
            spending the turn. */
         case '7':
-            input_view_top = input_view_top + -INPUT_VIEW_ROW_PAN;
+            shared_game_state.view_top = shared_game_state.view_top + -INPUT_VIEW_ROW_PAN;
             goto pan_up;
         case '1':
-            input_view_top = input_view_top + -INPUT_VIEW_ROW_PAN;
+            shared_game_state.view_top = shared_game_state.view_top + -INPUT_VIEW_ROW_PAN;
             goto pan_down;
         case '9':
-            input_view_top = input_view_top + INPUT_VIEW_ROW_PAN;
+            shared_game_state.view_top = shared_game_state.view_top + INPUT_VIEW_ROW_PAN;
 pan_up:
-            input_view_top = clamp_view_x(input_view_top);
+            shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
         case '8':
-            input_view_left = input_view_left + -INPUT_VIEW_COLUMN_PAN;
+            shared_game_state.view_left = shared_game_state.view_left + -INPUT_VIEW_COLUMN_PAN;
             goto clamp_y;
         case '3':
-            input_view_top = input_view_top + INPUT_VIEW_ROW_PAN;
+            shared_game_state.view_top = shared_game_state.view_top + INPUT_VIEW_ROW_PAN;
 pan_down:
-            input_view_top = clamp_view_x(input_view_top);
+            shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
         case '2':
-            input_view_left = input_view_left + INPUT_VIEW_COLUMN_PAN;
+            shared_game_state.view_left = shared_game_state.view_left + INPUT_VIEW_COLUMN_PAN;
             goto clamp_y;
         case '4':
-            input_view_top = input_view_top + -INPUT_VIEW_ROW_PAN;
+            shared_game_state.view_top = shared_game_state.view_top + -INPUT_VIEW_ROW_PAN;
             goto clamp_x;
         case '6':
-            input_view_top = input_view_top + INPUT_VIEW_ROW_PAN;
+            shared_game_state.view_top = shared_game_state.view_top + INPUT_VIEW_ROW_PAN;
 clamp_x:
-            input_view_top = clamp_view_x(input_view_top);
+            shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
             goto redraw;
         case '.':
             update_actor_rest(actor);
@@ -2470,15 +2332,15 @@ action_completed:
             turn_spent = 1;
             goto command_done;
         case INPUT_KEY_INSERT:
-            input_view_top = actor->row -
+            shared_game_state.view_top = actor->row -
                 INPUT_VIEW_HERO_ROW_OFFSET;
-            input_view_top = clamp_view_x(input_view_top);
-            input_view_left = actor->column -
+            shared_game_state.view_top = clamp_panel_column(shared_game_state.view_top);
+            shared_game_state.view_left = actor->column -
                 INPUT_VIEW_HERO_COLUMN_OFFSET;
 clamp_y:
-            input_view_left = clamp_view_y(input_view_left);
+            shared_game_state.view_left = clamp_panel_row(shared_game_state.view_left);
 redraw:
-            redraw_view(input_view_top, input_view_left, 0);
+            redraw_map_viewport(shared_game_state.view_top, shared_game_state.view_left, 0);
             goto command_done;
         case '?':
             help_screen();
@@ -2499,9 +2361,9 @@ command_done:
             key == INPUT_KEY_LEFT || key == INPUT_KEY_RIGHT ||
             key == INPUT_KEY_UP || key == INPUT_KEY_DOWN ||
             key == INPUT_KEY_CTRL_T || key == '.')
-            animate_targeting(actor->row,
+            adjust_scrolling_view(actor->row,
                               actor->column,
-                              key, input_scroll_margin,
+                              key, shared_game_state.scroll_margin,
                               actor->glyph);
         if (turn_spent == 1)
             QMAJIK_PRESENT_COMPLETED_FRAME();
@@ -2641,7 +2503,6 @@ void far *find_record_by_tag(list_record far *record,
 /* Event-record construction recovered from MAJIK.EXE (MAJIK+0x68AE/0x6979). */
 
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
-#define current_tick shared_game_state.game_clock
 
 /* SCHEDULE_EVENT (MAJIK+0x68AE): builds an event due `delay` ticks from
    now and prepends it to the queue. A non-zero repeat period makes it
@@ -2654,7 +2515,7 @@ int create_event_record(int repeat_period, void far *first_argument,
     qmajik_event_record far *record;
 
     record = allocate_event_record();
-    record->due_tick = current_tick + delay;
+    record->due_tick = shared_game_state.game_clock + delay;
     record->repeat_period = repeat_period;
     record->callback = callback;
     record->third_argument = third_argument;
@@ -2667,9 +2528,6 @@ int create_event_record(int repeat_period, void far *first_argument,
 #endif
 
 #if QMAJIK_PART == QMAJIK_PART_SECONDARY
-#define event_free_head shared_game_state.free_event_head
-#define event_free_count shared_game_state.free_event_count
-#define event_exhausted_message event_pool_exhausted_code
 
 
 /* NEW_EVENT (MAJIK+0x6979): takes a record off the spare-event list, or
@@ -2679,14 +2537,14 @@ qmajik_event_record far *allocate_event_record(void)
     qmajik_event_record far *allocated_event;
     qmajik_event_record far *record;
 
-    if (event_free_head != 0) {
-        record = event_free_head;
-        event_free_head = event_free_head->next;
+    if (shared_game_state.free_event_head != 0) {
+        record = shared_game_state.free_event_head;
+        shared_game_state.free_event_head = shared_game_state.free_event_head->next;
         allocated_event = record;
-        --event_free_count;
+        --shared_game_state.free_event_count;
     } else {
         if ((allocated_event = allocate_from_pool(sizeof(qmajik_event_record))) == 0)
-            report_cell_group_failure(event_exhausted_message);
+            report_cell_group_failure(event_pool_exhausted_code);
         record = allocated_event;
     }
     record->next = 0;
@@ -2716,15 +2574,14 @@ qmajik_event_record far *allocate_event_record(void)
 /* Event-queue prepend and the spare-event recycler, recovered from MAJIK.EXE. */
 
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
-#define link_head shared_game_state.event_queue
 
 /* ENQUEUE_EVENT (MAJIK+0x6923): prepends a record to the event queue. */
 int enqueue_event(qmajik_event_record far *record)
 {
     if (record != 0) {
-        record->next = link_head;
+        record->next = shared_game_state.event_queue;
         record->previous = 0;
-        link_head = record;
+        shared_game_state.event_queue = record;
         if (record->next != 0)
             record->next->previous = record;
     }
@@ -2733,8 +2590,6 @@ int enqueue_event(qmajik_event_record far *record)
 #endif
 
 #if QMAJIK_PART == QMAJIK_PART_SECONDARY
-#define freed_event_head shared_game_state.free_event_head
-#define freed_event_count shared_game_state.free_event_count
 
 int free_event(qmajik_event_record far *record);
 
@@ -2765,12 +2620,12 @@ int free_event(qmajik_event_record far *record)
         record->third_argument = 0;
         record->second_argument = 0;
         record->first_argument = 0;
-        record->next = freed_event_head;
+        record->next = shared_game_state.free_event_head;
         record->previous = 0;
         if (record->next != 0)
             record->next->previous = record;
-        freed_event_head = record;
-        ++freed_event_count;
+        shared_game_state.free_event_head = record;
+        ++shared_game_state.free_event_count;
     }
     return 0;
 }
@@ -2790,7 +2645,6 @@ int free_event(qmajik_event_record far *record)
 /* Event-record construction recovered from MAJIK.EXE (MAJIK+0x68AE/0x6979). */
 
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
-#define current_tick shared_game_state.game_clock
 
 /* SCHEDULE_EVENT (MAJIK+0x68AE): builds an event due `delay` ticks from
    now and prepends it to the queue. A non-zero repeat period makes it
@@ -2803,7 +2657,7 @@ int create_event_record(int repeat_period, void far *first_argument,
     qmajik_event_record far *record;
 
     record = allocate_event_record();
-    record->due_tick = current_tick + delay;
+    record->due_tick = shared_game_state.game_clock + delay;
     record->repeat_period = repeat_period;
     record->callback = callback;
     record->third_argument = third_argument;
@@ -2816,9 +2670,6 @@ int create_event_record(int repeat_period, void far *first_argument,
 #endif
 
 #if QMAJIK_PART == QMAJIK_PART_SECONDARY
-#define event_free_head shared_game_state.free_event_head
-#define event_free_count shared_game_state.free_event_count
-#define event_exhausted_message event_pool_exhausted_code
 
 
 /* NEW_EVENT (MAJIK+0x6979): takes a record off the spare-event list, or
@@ -2828,14 +2679,14 @@ qmajik_event_record far *allocate_event_record(void)
     qmajik_event_record far *allocated_event;
     qmajik_event_record far *record;
 
-    if (event_free_head != 0) {
-        record = event_free_head;
-        event_free_head = event_free_head->next;
+    if (shared_game_state.free_event_head != 0) {
+        record = shared_game_state.free_event_head;
+        shared_game_state.free_event_head = shared_game_state.free_event_head->next;
         allocated_event = record;
-        --event_free_count;
+        --shared_game_state.free_event_count;
     } else {
         if ((allocated_event = allocate_from_pool(sizeof(qmajik_event_record))) == 0)
-            report_cell_group_failure(event_exhausted_message);
+            report_cell_group_failure(event_pool_exhausted_code);
         record = allocated_event;
     }
     record->next = 0;
@@ -2870,15 +2721,14 @@ qmajik_event_record far *allocate_event_record(void)
 /* Event-queue prepend and the spare-event recycler, recovered from MAJIK.EXE. */
 
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
-#define link_head shared_game_state.event_queue
 
 /* ENQUEUE_EVENT (MAJIK+0x6923): prepends a record to the event queue. */
 int enqueue_event(qmajik_event_record far *record)
 {
     if (record != 0) {
-        record->next = link_head;
+        record->next = shared_game_state.event_queue;
         record->previous = 0;
-        link_head = record;
+        shared_game_state.event_queue = record;
         if (record->next != 0)
             record->next->previous = record;
     }
@@ -2887,8 +2737,6 @@ int enqueue_event(qmajik_event_record far *record)
 #endif
 
 #if QMAJIK_PART == QMAJIK_PART_SECONDARY
-#define freed_event_head shared_game_state.free_event_head
-#define freed_event_count shared_game_state.free_event_count
 
 int free_event(qmajik_event_record far *record);
 
@@ -2919,12 +2767,12 @@ int free_event(qmajik_event_record far *record)
         record->third_argument = 0;
         record->second_argument = 0;
         record->first_argument = 0;
-        record->next = freed_event_head;
+        record->next = shared_game_state.free_event_head;
         record->previous = 0;
         if (record->next != 0)
             record->next->previous = record;
-        freed_event_head = record;
-        ++freed_event_count;
+        shared_game_state.free_event_head = record;
+        ++shared_game_state.free_event_count;
     }
     return 0;
 }
@@ -3091,19 +2939,16 @@ int position_in_bounds(int row, int column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
-#define core_map_grid \
-    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
    does not need. */
 int mark_square(int row, int column, int ignored_level)
 {
-    core_map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+    shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
     return 0;
 }
 
-#undef core_map_grid
 #endif
 
 /* Creature-record view (catalog 3). */
@@ -3236,7 +3081,6 @@ unsigned int pointer_flag_mask(qmajik_event_record far *record)
 #include "qapi.h"
 #include "gstate.h"
 /* Terrain-screen and map-grid leaf routines recovered from MAJIK.EXE. */
-#include "mapleaf.h"
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_GAME_INITIALIZATION
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
@@ -3248,8 +3092,8 @@ int clear_terrain_grid(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column) {
-            terrain_grid[row].cells[column].glyph = ' ';
-            terrain_grid[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
+            shared_game_state.screen_cells[row].cells[column].glyph = ' ';
+            shared_game_state.screen_cells[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
         }
     }
     return 0;
@@ -3265,7 +3109,7 @@ int mark_terrain_grid(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row)
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column)
-            terrain_grid[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
+            shared_game_state.screen_cells[row].cells[column].flags |= QMAJIK_TERRAIN_CHANGED;
     return 0;
 }
 #endif
@@ -3279,13 +3123,13 @@ int map_has_opposite_open_neighbors(int row, int column)
 {
     int state;
 
-    return (((state = map_grid[row + 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
+    return (((state = shared_game_state.grid[row + 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL) &&
-            ((state = map_grid[row - 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
+            ((state = shared_game_state.grid[row - 1].cells[column].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL)) ||
-           (((state = map_grid[row].cells[column + 1].terrain) == QMAJIK_TERRAIN_WALLED ||
+           (((state = shared_game_state.grid[row].cells[column + 1].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL) &&
-            ((state = map_grid[row].cells[column - 1].terrain) == QMAJIK_TERRAIN_WALLED ||
+            ((state = shared_game_state.grid[row].cells[column - 1].terrain) == QMAJIK_TERRAIN_WALLED ||
              state == QMAJIK_TERRAIN_WALL));
 }
 #endif
@@ -3299,8 +3143,8 @@ int normalize_map_state_six(void)
 
     for (row = 0; row < QMAJIK_MAP_ROWS; ++row) {
         for (column = 0; column < QMAJIK_MAP_COLUMNS; ++column) {
-            if (map_grid[row].cells[column].terrain == QMAJIK_TERRAIN_PLAIN)
-                map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+            if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_PLAIN)
+                shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
         }
     }
     return 0;
@@ -3314,8 +3158,8 @@ int normalize_inner_map_state_eight(void)
 
     for (row = 1; row < QMAJIK_LAST_MAP_ROW; ++row) {
         for (column = 1; column < QMAJIK_LAST_MAP_COLUMN; ++column) {
-            if (map_grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
-                map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_WALLED;
+            if (shared_game_state.grid[row].cells[column].terrain == QMAJIK_TERRAIN_WALL)
+                shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_WALLED;
         }
     }
     return 0;
@@ -3334,7 +3178,7 @@ int map_neighborhood_is_walled(int row, int column)
          row_offset < QMAJIK_NEIGHBOR_OFFSET_END; ++row_offset) {
         for (column_offset = QMAJIK_NEIGHBOR_OFFSET_MINIMUM;
              column_offset < QMAJIK_NEIGHBOR_OFFSET_END; ++column_offset) {
-            if (map_grid[row + row_offset].cells[column + column_offset].terrain !=
+            if (shared_game_state.grid[row + row_offset].cells[column + column_offset].terrain !=
                 QMAJIK_TERRAIN_WALLED)
                 return 0;
         }
@@ -3353,24 +3197,12 @@ int map_neighborhood_is_walled(int row, int column)
 #include "gstate.h"
 /* Creature effect-chain removal and expiry repair recovered from MAJIK.EXE (MAJIK+0x6BF2). */
 
-#define removal_hero \
-    shared_game_state.hero
-#define removal_creature_list \
-    shared_game_state.creature_list
-#define removal_screen_cells \
-    shared_game_state.screen_cells
 /* The master variant table at image 0x4CA50, 33 bytes an entry. */
-#define removal_definitions \
-    type_catalog.action_definitions
-#define REMOVAL_CLEAR_MASK(definition) \
-    ((unsigned char)(definition)->applicability.clear_mask)
-#define rebuild_removal_display mark_terrain_grid
 
 enum effect_removal_storage_rule {
     QMAJIK_REMOVAL_MESSAGE_BUFFER_BYTES = 157
 };
 
-#define removal_message_prefix startup_status_effect_prefix
 extern char far shared_message_buffer[];
 
 /* Remove a run of effect records linked by QMAJIK_RECORD_RUN_CONTINUES
@@ -3392,39 +3224,39 @@ int detach_and_free_effect(qmajik_actor far *actor,
 
     original = node;
     while (node != 0) {
-        if (actor == removal_hero &&
+        if (actor == shared_game_state.hero &&
             node->kind == QMAJIK_EFFECT_TIMED_HERO_MARKER) {
-            if ((removal_definitions[node->magnitude].flags &
+            if ((type_catalog.action_definitions[node->magnitude].flags &
                  QMAJIK_DEFINITION_MODIFIES_STATE) != 0)
                 actor->state_flags &=
-                    ~REMOVAL_CLEAR_MASK(
-                        &removal_definitions[node->magnitude]);
-            if ((removal_definitions[node->magnitude].flags &
+                    ~(unsigned char)type_catalog.action_definitions[
+                        node->magnitude].applicability.clear_mask;
+            if ((type_catalog.action_definitions[node->magnitude].flags &
                  QMAJIK_EXPIRY_CLEARS_MODES) != 0)
                 actor->modes &=
-                    ~REMOVAL_CLEAR_MASK(
-                        &removal_definitions[node->magnitude]);
-            if (removal_definitions[node->magnitude].gone_text != 0) {
+                    ~(unsigned char)type_catalog.action_definitions[
+                        node->magnitude].applicability.clear_mask;
+            if (type_catalog.action_definitions[node->magnitude].gone_text != 0) {
                 strcpy(shared_message_buffer,
-                       removal_message_prefix);
+                       startup_status_effect_prefix);
                 strcat(
                     shared_message_buffer,
-                    removal_definitions[node->magnitude].gone_text);
+                    type_catalog.action_definitions[node->magnitude].gone_text);
                 write_message_line(shared_message_buffer);
-                if ((removal_definitions[node->magnitude].flags &
+                if ((type_catalog.action_definitions[node->magnitude].flags &
                      QMAJIK_DEFINITION_INVALIDATES_ACTORS) != 0) {
-                    actor_cursor = removal_creature_list;
+                    actor_cursor = shared_game_state.creature_list;
                     while (actor_cursor != 0) {
-                        removal_screen_cells[actor_cursor->row].cells[actor_cursor->column]
+                        shared_game_state.screen_cells[actor_cursor->row].cells[actor_cursor->column]
                                                 .flags |=
                             QMAJIK_TERRAIN_CHANGED;
                         actor_cursor = actor_cursor->next;
                     }
                 }
-                if (actor == removal_hero &&
-                    (removal_definitions[node->magnitude].flags &
+                if (actor == shared_game_state.hero &&
+                    (type_catalog.action_definitions[node->magnitude].flags &
                      QMAJIK_DEFINITION_INVALIDATES_TERRAIN) != 0)
-                    rebuild_removal_display();
+                    mark_terrain_grid();
             }
         }
         if ((node->flags & QMAJIK_RECORD_RUN_CONTINUES) == 0)
@@ -3441,15 +3273,11 @@ int detach_and_free_effect(qmajik_actor far *actor,
     node->next = 0;
     original->previous = 0;
     free_record_chain(original);
-    if (actor == removal_hero)
+    if (actor == shared_game_state.hero)
         refresh_creature_panel(actor);
     return 0;
 }
 
-#undef REMOVAL_CLEAR_MASK
-#undef removal_screen_cells
-#undef removal_creature_list
-#undef removal_hero
 /* ===== End inlined source: remchain.c ===== */
 /* ===== Begin inlined source: unlrun.c ===== */
 #include "qapi.h"
@@ -3485,7 +3313,7 @@ int detach_and_free_object_run(object_run_owner far *owner,
 
         node->next = 0;
         run_head->previous = 0;
-        free_object_run(run_head);
+        free_record_chain(run_head);
     }
     return 0;
 }
@@ -3509,11 +3337,6 @@ typedef void (far *action_callback)(qmajik_effect_record far *owner,
                                     leaving_effect far *record);
 
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
-#define action_callbacks \
-    ((action_callback far *)(qmajik_effect_handler_table))
-#define finish_action_chain(owner, chain_head)                          \
-    detach_and_free_object_run((qmajik_pool_record far *)(owner),       \
-                               (qmajik_effect_record far *)(chain_head))
 
 /* Runs the tag-0x3ee (leaving) handler of every record in a departing
    chain -- the counterpart of the tag 0x3f0 an arrival runs -- then
@@ -3545,12 +3368,12 @@ process_records:
         if ((record->flags & 1) == 0)
             stop = 1;
         if (record->tag == QMAJIK_TAG_DEPARTURE)
-            action_callbacks[record->handler](owner, record);
+            ((action_callback far *)(type_catalog.effect_handlers))[record->handler](owner, record);
         if (stop)
             break;
         record = record->next;
     }
-    finish_action_chain(owner, chain_head);
+    detach_and_free_object_run((qmajik_pool_record far *)(owner), (qmajik_effect_record far *)(chain_head));
 
 return_zero:
     return 0;
@@ -3565,15 +3388,7 @@ return_zero:
 
 typedef int (far *event_callback)();
 
-#define deferred_events shared_game_state.event_queue
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
-#define event_callbacks \
-    ((event_callback far *)(qmajik_effect_handler_table))
-#define classify_event_callback(event)                                  \
-    pointer_flag_mask(event)
-#define unlink_deferred_event(head, event)                              \
-    recycle_event((qmajik_event_record far * far *)(head),              \
-                  (qmajik_event_record far *)(event))
 
 /* Runs every queued event whose due tick equals the clock argument
    (MAJIK+0x706E). The named argument-presence bits pick which stored
@@ -3587,60 +3402,60 @@ int dispatch_deferred_events(int clock)
     qmajik_event_record far *next;
     register int dispatch_result;
 
-    event = deferred_events;
+    event = shared_game_state.event_queue;
     while (event != 0) {
         next = event->next;
         if (event->due_tick == clock) {
             if (event->callback == 0)
                 report_cell_group_failure(event_missing_callback_error);
-            dispatch_result = classify_event_callback(event);
+            dispatch_result = pointer_flag_mask(event);
             switch (dispatch_result) {
             case 0:
-                dispatch_result = event_callbacks[event->callback]();
+                dispatch_result = ((event_callback far *)(type_catalog.effect_handlers))[event->callback]();
                 break;
             case QMAJIK_EVENT_HAS_FIRST_ARGUMENT:
-                dispatch_result = event_callbacks[event->callback](
+                dispatch_result = ((event_callback far *)(type_catalog.effect_handlers))[event->callback](
                     event->first_argument);
                 break;
             case QMAJIK_EVENT_HAS_SECOND_ARGUMENT:
-                dispatch_result = event_callbacks[event->callback](
+                dispatch_result = ((event_callback far *)(type_catalog.effect_handlers))[event->callback](
                     event->second_argument);
                 break;
             case QMAJIK_EVENT_HAS_THIRD_ARGUMENT:
-                dispatch_result = event_callbacks[event->callback](
+                dispatch_result = ((event_callback far *)(type_catalog.effect_handlers))[event->callback](
                     event->third_argument);
                 break;
             case QMAJIK_EVENT_HAS_FIRST_ARGUMENT |
                  QMAJIK_EVENT_HAS_SECOND_ARGUMENT:
-                dispatch_result = event_callbacks[event->callback](
+                dispatch_result = ((event_callback far *)(type_catalog.effect_handlers))[event->callback](
                     event->first_argument, event->second_argument);
                 break;
             case QMAJIK_EVENT_HAS_FIRST_ARGUMENT |
                  QMAJIK_EVENT_HAS_THIRD_ARGUMENT:
-                dispatch_result = event_callbacks[event->callback](
+                dispatch_result = ((event_callback far *)(type_catalog.effect_handlers))[event->callback](
                     event->first_argument, event->third_argument);
                 break;
             case QMAJIK_EVENT_HAS_SECOND_ARGUMENT |
                  QMAJIK_EVENT_HAS_THIRD_ARGUMENT:
-                dispatch_result = event_callbacks[event->callback](
+                dispatch_result = ((event_callback far *)(type_catalog.effect_handlers))[event->callback](
                     event->second_argument, event->third_argument);
                 break;
             case QMAJIK_EVENT_HAS_FIRST_ARGUMENT |
                  QMAJIK_EVENT_HAS_SECOND_ARGUMENT |
                  QMAJIK_EVENT_HAS_THIRD_ARGUMENT:
-                dispatch_result = event_callbacks[event->callback](
+                dispatch_result = ((event_callback far *)(type_catalog.effect_handlers))[event->callback](
                     event->first_argument, event->second_argument,
                     event->third_argument);
                 break;
             case QMAJIK_EVENT_HAS_FIRST_ARGUMENT |
                  QMAJIK_EVENT_HAS_INTEGER_ARGUMENT:
-                dispatch_result = event_callbacks[event->callback](
+                dispatch_result = ((event_callback far *)(type_catalog.effect_handlers))[event->callback](
                     event->first_argument, event->integer_argument);
                 break;
             case QMAJIK_EVENT_HAS_FIRST_ARGUMENT |
                  QMAJIK_EVENT_HAS_THIRD_ARGUMENT |
                  QMAJIK_EVENT_HAS_INTEGER_ARGUMENT:
-                dispatch_result = event_callbacks[event->callback](
+                dispatch_result = ((event_callback far *)(type_catalog.effect_handlers))[event->callback](
                     event->first_argument, event->third_argument,
                     event->integer_argument);
                 break;
@@ -3648,7 +3463,7 @@ int dispatch_deferred_events(int clock)
             if (dispatch_result == 0 && event->repeat_period != 0)
                 event->due_tick = event->repeat_period + clock;
             else
-                unlink_deferred_event(&deferred_events, event);
+                recycle_event((qmajik_event_record far * far *)(&shared_game_state.event_queue), (qmajik_event_record far *)(event));
         }
         event = next;
     }
@@ -3682,7 +3497,6 @@ unsigned int read_key_code(void)
     return ascii == 0 ? scan + QMAJIK_EXTENDED_KEY_BASE : ascii;
 }
 /* ===== End inlined source: input.c ===== */
-#define effect_holder walk_effect_holder
 /* ===== Begin inlined source: actwalk.c ===== */
 #include "qapi.h"
 #include "items.h"
@@ -3695,8 +3509,6 @@ typedef int (far *action_node_handler)(void far *context,
                                        qmajik_effect_record far *node);
 
 /* The handler table at image 0x4E121 (54B5:16D1), four bytes a slot. */
-#define action_node_handlers \
-    ((action_node_handler far *)(qmajik_effect_handler_table))
 
 /* ANY_EFFECT_HANDLES (MAJIK+0x7321): walks an effect chain and calls the
    handler of every record carrying the wanted tag; a handler returning
@@ -3718,7 +3530,7 @@ int any_effect_handles(qmajik_effect_record far *node, int wanted_tag,
         if (after_run != 0)
             after_run = after_run->next;
         if (node->tag == wanted_tag && node->handler != 0 &&
-            action_node_handlers[node->handler](context, node) != 0)
+            ((action_node_handler far *)(type_catalog.effect_handlers))[node->handler](context, node) != 0)
             return 1;
         if (next != 0 && next->flags != QMAJIK_RECORD_FREED)
             node = next;
@@ -3734,8 +3546,6 @@ int any_effect_handles(qmajik_effect_record far *node, int wanted_tag,
 /* Item record view (recomp/NAMING.md): class/kind/variant name its
    descriptor; the effect chain hangs at +0x14. */
 /* The per-class kind tables at image 0x44C67, four bytes an entry. */
-#define action_kinds \
-    item_catalog.class_tables
 
 /* RUN_TAG_ITEMS (MAJIK+0x73F3): runs the wanted tag over an item's effect
    chain and over the items chained behind it (flag bit 1), until a freed
@@ -3751,7 +3561,7 @@ int run_tag_items(qmajik_item far *record,
     if (record == 0)
         return 0;
     tag_result = 0;
-    kind_entry = action_kinds[record->item_class] + record->kind;
+    kind_entry = item_catalog.class_tables[record->item_class] + record->kind;
     descriptor = kind_entry->variants + record->variant;
     stop = tag_result;
     if ((descriptor->flags & QMAJIK_DESCRIPTOR_EFFECTS_STOP) != 0)
@@ -3769,14 +3579,13 @@ int run_tag_items(qmajik_item far *record,
     return tag_result;
 }
 
-typedef qmajik_actor effect_holder;
+typedef qmajik_actor walk_effect_holder;
 
 /* RUN_TAG_HOLDER (MAJIK+0x74BE): runs the wanted tag over a holder's own
    effect chain; the tag_result is discarded. */
-int run_tag_holder(effect_holder far *owner, int wanted_tag)
+int run_tag_holder(walk_effect_holder far *owner, int wanted_tag)
 {
     any_effect_handles(owner->effects, wanted_tag, owner);
     return 0;
 }
 /* ===== End inlined source: actwalk.c ===== */
-#undef effect_holder

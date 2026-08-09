@@ -5,7 +5,7 @@
         /* Creature template: 14068_dracolizard. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14068_dracolizard,
+            bestiary_text_14068_dracolizard,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAG_LIZARD_INDEX],
             /* Hit-point roll and experience reward. */
@@ -50,7 +50,7 @@
         /* Creature template: 14080_dracobat. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14080_dracobat,
+            bestiary_text_14080_dracobat,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAG_BAT_INDEX],
             /* Hit-point roll and experience reward. */
@@ -95,7 +95,7 @@
         /* Creature template: 14089_dragon_lizard. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14089_dragon_lizard,
+            bestiary_text_14089_dragon_lizard,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAG_LIZARD_INDEX],
             /* Hit-point roll and experience reward. */
@@ -140,7 +140,7 @@
         /* Creature template: 14103_dragon_bat. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14103_dragon_bat,
+            bestiary_text_14103_dragon_bat,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAG_LIZARD_INDEX],
             /* Hit-point roll and experience reward. */
@@ -185,7 +185,7 @@
         /* Creature template: 14114_green_dragon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14114_green_dragon,
+            bestiary_text_14114_green_dragon,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
@@ -230,7 +230,7 @@
         /* Creature template: 14127_green_dragon_egg. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14127_green_dragon_egg,
+            bestiary_text_14127_green_dragon_egg,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -275,7 +275,7 @@
         /* Creature template: 14144_blue_dragon_egg. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14144_blue_dragon_egg,
+            bestiary_text_14144_blue_dragon_egg,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -320,7 +320,7 @@
         /* Creature template: 14160_blue_dragon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14160_blue_dragon,
+            bestiary_text_14160_blue_dragon,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
@@ -365,7 +365,7 @@
         /* Creature template: 14172_red_dragon_egg. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14172_red_dragon_egg,
+            bestiary_text_14172_red_dragon_egg,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -410,7 +410,7 @@
         /* Creature template: 14187_red_dragon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14187_red_dragon,
+            bestiary_text_14187_red_dragon,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
@@ -455,7 +455,7 @@
         /* Creature template: 14198_godzilla. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14198_godzilla,
+            bestiary_text_14198_godzilla,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -500,7 +500,7 @@
         /* Creature template: 14207_black_dragon_egg. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14207_black_dragon_egg,
+            bestiary_text_14207_black_dragon_egg,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -545,7 +545,7 @@
         /* Creature template: 14224_black_dragon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14224_black_dragon,
+            bestiary_text_14224_black_dragon,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
@@ -590,7 +590,7 @@
         /* Creature template: 14237_white_dragon_egg. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14237_white_dragon_egg,
+            bestiary_text_14237_white_dragon_egg,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -635,7 +635,7 @@
         /* Creature template: 14254_white_dragon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14254_white_dragon,
+            bestiary_text_14254_white_dragon,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
@@ -680,7 +680,7 @@
         /* Creature template: 14267_silver_dragon_egg. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14267_silver_dragon_egg,
+            bestiary_text_14267_silver_dragon_egg,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -725,7 +725,7 @@
         /* Creature template: 14285_silver_dragon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14285_silver_dragon,
+            bestiary_text_14285_silver_dragon,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
@@ -770,7 +770,7 @@
         /* Creature template: 14299_nazgul_mount. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14299_nazgul_mount,
+            bestiary_text_14299_nazgul_mount,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
@@ -815,7 +815,7 @@
         /* Creature template: 14312_gold_dragon_egg. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14312_gold_dragon_egg,
+            bestiary_text_14312_gold_dragon_egg,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -860,7 +860,7 @@
         /* Creature template: 14328_gold_dragon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14328_gold_dragon,
+            bestiary_text_14328_gold_dragon,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
@@ -906,7 +906,7 @@
         /* Creature template: 14340_platinum_dragon_egg. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14340_platinum_dragon_egg,
+            bestiary_text_14340_platinum_dragon_egg,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -951,7 +951,7 @@
         /* Creature template: 14360_platinum_dragon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14360_platinum_dragon,
+            bestiary_text_14360_platinum_dragon,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
@@ -996,7 +996,7 @@
         /* Creature template: 14376_hydra. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14376_hydra,
+            bestiary_text_14376_hydra,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAGON_INDEX],
             /* Hit-point roll and experience reward. */
@@ -1041,7 +1041,7 @@
         /* Creature template: 14382_orc. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14382_orc,
+            bestiary_text_14382_orc,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_HUMANOID_INDEX],
             /* Hit-point roll and experience reward. */
@@ -1086,7 +1086,7 @@
         /* Creature template: 14386_black_orc. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14386_black_orc,
+            bestiary_text_14386_black_orc,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1131,7 +1131,7 @@
         /* Creature template: 14396_white_hand_orc. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14396_white_hand_orc,
+            bestiary_text_14396_white_hand_orc,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1176,7 +1176,7 @@
         /* Creature template: 14411_giant_orc. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14411_giant_orc,
+            bestiary_text_14411_giant_orc,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1221,7 +1221,7 @@
         /* Creature template: 14421_orc_chieften. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14421_orc_chieften,
+            bestiary_text_14421_orc_chieften,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1266,7 +1266,7 @@
         /* Creature template: 14434_orc_warlord. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14434_orc_warlord,
+            bestiary_text_14434_orc_warlord,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1311,7 +1311,7 @@
         /* Creature template: 14446_troll. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14446_troll,
+            bestiary_text_14446_troll,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1356,7 +1356,7 @@
         /* Creature template: 14452_ogre. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14452_ogre,
+            bestiary_text_14452_ogre,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1401,7 +1401,7 @@
         /* Creature template: 14457_wight. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14457_wight,
+            bestiary_text_14457_wight,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1446,7 +1446,7 @@
         /* Creature template: 14463_homunculas. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14463_homunculas,
+            bestiary_text_14463_homunculas,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1491,7 +1491,7 @@
         /* Creature template: 14474_gargoyle. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14474_gargoyle,
+            bestiary_text_14474_gargoyle,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1536,7 +1536,7 @@
         /* Creature template: 14483_juggernaut. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14483_juggernaut,
+            bestiary_text_14483_juggernaut,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1581,7 +1581,7 @@
         /* Creature template: 14494_clay_golem. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14494_clay_golem,
+            bestiary_text_14494_clay_golem,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1626,7 +1626,7 @@
         /* Creature template: 14505_iron_golem. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14505_iron_golem,
+            bestiary_text_14505_iron_golem,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1671,7 +1671,7 @@
         /* Creature template: 14516_stone_golem. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14516_stone_golem,
+            bestiary_text_14516_stone_golem,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1716,7 +1716,7 @@
         /* Creature template: 14528_basilisk. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14528_basilisk,
+            bestiary_text_14528_basilisk,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1761,7 +1761,7 @@
         /* Creature template: 14537_cockatrice. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14537_cockatrice,
+            bestiary_text_14537_cockatrice,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1807,7 +1807,7 @@
         /* Creature template: 14548_salamander. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14548_salamander,
+            bestiary_text_14548_salamander,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1852,7 +1852,7 @@
         /* Creature template: 14559_gorgon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14559_gorgon,
+            bestiary_text_14559_gorgon,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1897,7 +1897,7 @@
         /* Creature template: 14566_medusa. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14566_medusa,
+            bestiary_text_14566_medusa,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -1942,7 +1942,7 @@
         /* Creature template: 14573_golblin. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14573_golblin,
+            bestiary_text_14573_golblin,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_HUMANOID_INDEX],
             /* Hit-point roll and experience reward. */
@@ -1987,7 +1987,7 @@
         /* Creature template: 14581_black_goblin. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14581_black_goblin,
+            bestiary_text_14581_black_goblin,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2032,7 +2032,7 @@
         /* Creature template: 14594_crimson_goblin. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14594_crimson_goblin,
+            bestiary_text_14594_crimson_goblin,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2077,7 +2077,7 @@
         /* Creature template: 14609_hobgoblin. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14609_hobgoblin,
+            bestiary_text_14609_hobgoblin,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2122,7 +2122,7 @@
         /* Creature template: 14619_goblin_chieften. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14619_goblin_chieften,
+            bestiary_text_14619_goblin_chieften,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2167,7 +2167,7 @@
         /* Creature template: 14635_goblin_mage. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14635_goblin_mage,
+            bestiary_text_14635_goblin_mage,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2212,7 +2212,7 @@
         /* Creature template: 14647_goblin_king. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14647_goblin_king,
+            bestiary_text_14647_goblin_king,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2257,7 +2257,7 @@
         /* Creature template: 14659_fairy. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14659_fairy,
+            bestiary_text_14659_fairy,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2302,7 +2302,7 @@
         /* Creature template: 14665_sprite. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14665_sprite,
+            bestiary_text_14665_sprite,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2347,7 +2347,7 @@
         /* Creature template: 14672_brownie. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14672_brownie,
+            bestiary_text_14672_brownie,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2392,7 +2392,7 @@
         /* Creature template: 14680_dryad. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14680_dryad,
+            bestiary_text_14680_dryad,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2437,7 +2437,7 @@
         /* Creature template: 14686_pixie. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14686_pixie,
+            bestiary_text_14686_pixie,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2482,7 +2482,7 @@
         /* Creature template: 14692_nymph. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14692_nymph,
+            bestiary_text_14692_nymph,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2527,7 +2527,7 @@
         /* Creature template: 14698_hobbit. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14698_hobbit,
+            bestiary_text_14698_hobbit,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2572,7 +2572,7 @@
         /* Creature template: 14705_dwarf. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14705_dwarf,
+            bestiary_text_14705_dwarf,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2617,7 +2617,7 @@
         /* Creature template: 14711_leprachan. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14711_leprachan,
+            bestiary_text_14711_leprachan,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2662,7 +2662,7 @@
         /* Creature template: 14721_elf. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14721_elf,
+            bestiary_text_14721_elf,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2708,7 +2708,7 @@
         /* Creature template: 14725_wood_elf. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14725_wood_elf,
+            bestiary_text_14725_wood_elf,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2753,7 +2753,7 @@
         /* Creature template: 14734_dark_elf. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14734_dark_elf,
+            bestiary_text_14734_dark_elf,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2798,7 +2798,7 @@
         /* Creature template: 14743_high_elf. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14743_high_elf,
+            bestiary_text_14743_high_elf,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -2843,7 +2843,7 @@
         /* Creature template: 14752_skeleton. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14752_skeleton,
+            bestiary_text_14752_skeleton,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_UNDEAD_INDEX],
             /* Hit-point roll and experience reward. */
@@ -2888,7 +2888,7 @@
         /* Creature template: 14761_zombie. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14761_zombie,
+            bestiary_text_14761_zombie,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_UNDEAD_INDEX],
             /* Hit-point roll and experience reward. */
@@ -2933,7 +2933,7 @@
         /* Creature template: 14768_ghoul. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14768_ghoul,
+            bestiary_text_14768_ghoul,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_UNDEAD_INDEX],
             /* Hit-point roll and experience reward. */
@@ -2978,7 +2978,7 @@
         /* Creature template: 14774_mummy. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14774_mummy,
+            bestiary_text_14774_mummy,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_UNDEAD_INDEX],
             /* Hit-point roll and experience reward. */
@@ -3023,7 +3023,7 @@
         /* Creature template: 14780_undead_fighter. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14780_undead_fighter,
+            bestiary_text_14780_undead_fighter,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3068,7 +3068,7 @@
         /* Creature template: 14795_undead_priest. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14795_undead_priest,
+            bestiary_text_14795_undead_priest,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3113,7 +3113,7 @@
         /* Creature template: 14809_automaton. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14809_automaton,
+            bestiary_text_14809_automaton,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3158,7 +3158,7 @@
         /* Creature template: 14819_will_o_wisp. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14819_will_o_wisp,
+            bestiary_text_14819_will_o_wisp,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3203,7 +3203,7 @@
         /* Creature template: 14831_nightmare. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14831_nightmare,
+            bestiary_text_14831_nightmare,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3248,7 +3248,7 @@
         /* Creature template: 14841_spirit. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14841_spirit,
+            bestiary_text_14841_spirit,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3293,7 +3293,7 @@
         /* Creature template: 14848_groaning_spirit. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14848_groaning_spirit,
+            bestiary_text_14848_groaning_spirit,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3338,7 +3338,7 @@
         /* Creature template: 14864_poltergeist. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14864_poltergeist,
+            bestiary_text_14864_poltergeist,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3383,7 +3383,7 @@
         /* Creature template: 14876_revenge_spirit. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14876_revenge_spirit,
+            bestiary_text_14876_revenge_spirit,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3428,7 +3428,7 @@
         /* Creature template: 14891_ghost. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14891_ghost,
+            bestiary_text_14891_ghost,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3473,7 +3473,7 @@
         /* Creature template: 14897_banshee. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14897_banshee,
+            bestiary_text_14897_banshee,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3518,7 +3518,7 @@
         /* Creature template: 14905_lich. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14905_lich,
+            bestiary_text_14905_lich,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3563,7 +3563,7 @@
         /* Creature template: 14910_knight_lich. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14910_knight_lich,
+            bestiary_text_14910_knight_lich,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3609,7 +3609,7 @@
         /* Creature template: 14922_prince_lich. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14922_prince_lich,
+            bestiary_text_14922_prince_lich,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3654,7 +3654,7 @@
         /* Creature template: 14934_king_lich. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14934_king_lich,
+            bestiary_text_14934_king_lich,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3699,7 +3699,7 @@
         /* Creature template: 14944_emperor_lich. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14944_emperor_lich,
+            bestiary_text_14944_emperor_lich,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3744,7 +3744,7 @@
         /* Creature template: 14957_ancient_lich. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14957_ancient_lich,
+            bestiary_text_14957_ancient_lich,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3789,7 +3789,7 @@
         /* Creature template: 14970_gnome. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14970_gnome,
+            bestiary_text_14970_gnome,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_HUMANOID_INDEX],
             /* Hit-point roll and experience reward. */
@@ -3834,7 +3834,7 @@
         /* Creature template: 14976_psychic_leech. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14976_psychic_leech,
+            bestiary_text_14976_psychic_leech,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3879,7 +3879,7 @@
         /* Creature template: 14990_demon_dog. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14990_demon_dog,
+            bestiary_text_14990_demon_dog,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3924,7 +3924,7 @@
         /* Creature template: 15000_demon_child. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15000_demon_child,
+            bestiary_text_15000_demon_child,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -3969,7 +3969,7 @@
         /* Creature template: 15012_imp. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15012_imp,
+            bestiary_text_15012_imp,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4014,7 +4014,7 @@
         /* Creature template: 15016_succubus. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15016_succubus,
+            bestiary_text_15016_succubus,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4059,7 +4059,7 @@
         /* Creature template: 15025_azithoth. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15025_azithoth,
+            bestiary_text_15025_azithoth,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4104,7 +4104,7 @@
         /* Creature template: 15034_baalzebub. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15034_baalzebub,
+            bestiary_text_15034_baalzebub,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4149,7 +4149,7 @@
         /* Creature template: 15044_shub_niggurath. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15044_shub_niggurath,
+            bestiary_text_15044_shub_niggurath,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4194,7 +4194,7 @@
         /* Creature template: 15059_ythoth. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15059_ythoth,
+            bestiary_text_15059_ythoth,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4239,7 +4239,7 @@
         /* Creature template: 15066_balrog. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15066_balrog,
+            bestiary_text_15066_balrog,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4284,7 +4284,7 @@
         /* Creature template: 15073_high_daemon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15073_high_daemon,
+            bestiary_text_15073_high_daemon,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4329,7 +4329,7 @@
         /* Creature template: 15085_cthulhu. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15085_cthulhu,
+            bestiary_text_15085_cthulhu,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4374,7 +4374,7 @@
         /* Creature template: 15093_little_devil. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15093_little_devil,
+            bestiary_text_15093_little_devil,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4419,7 +4419,7 @@
         /* Creature template: 15106_grubs. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15106_grubs,
+            bestiary_text_15106_grubs,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4464,7 +4464,7 @@
         /* Creature template: 15112_minor_devil. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15112_minor_devil,
+            bestiary_text_15112_minor_devil,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4510,7 +4510,7 @@
         /* Creature template: 15124_soul_eater. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15124_soul_eater,
+            bestiary_text_15124_soul_eater,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4555,7 +4555,7 @@
         /* Creature template: 15135_lesser_devil. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15135_lesser_devil,
+            bestiary_text_15135_lesser_devil,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4600,7 +4600,7 @@
         /* Creature template: 15148_archdevil. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15148_archdevil,
+            bestiary_text_15148_archdevil,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4645,7 +4645,7 @@
         /* Creature template: 15158_high_devil. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15158_high_devil,
+            bestiary_text_15158_high_devil,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4690,7 +4690,7 @@
         /* Creature template: 15169_tiamat. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15169_tiamat,
+            bestiary_text_15169_tiamat,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4735,7 +4735,7 @@
         /* Creature template: 15176_azimonious. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15176_azimonious,
+            bestiary_text_15176_azimonious,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4780,7 +4780,7 @@
         /* Creature template: 15188_wraith. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15188_wraith,
+            bestiary_text_15188_wraith,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4825,7 +4825,7 @@
         /* Creature template: 15195_spectre. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15195_spectre,
+            bestiary_text_15195_spectre,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4870,7 +4870,7 @@
         /* Creature template: 15203_black_wraith. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15203_black_wraith,
+            bestiary_text_15203_black_wraith,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4915,7 +4915,7 @@
         /* Creature template: 15216_white_wraith. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15216_white_wraith,
+            bestiary_text_15216_white_wraith,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -4960,7 +4960,7 @@
         /* Creature template: 15229_slayer_wraith. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15229_slayer_wraith,
+            bestiary_text_15229_slayer_wraith,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5005,7 +5005,7 @@
         /* Creature template: 15243_high_wraith. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15243_high_wraith,
+            bestiary_text_15243_high_wraith,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5050,7 +5050,7 @@
         /* Creature template: 15255_exaulted_wraith. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15255_exaulted_wraith,
+            bestiary_text_15255_exaulted_wraith,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5095,7 +5095,7 @@
         /* Creature template: 15271_death. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15271_death,
+            bestiary_text_15271_death,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5140,7 +5140,7 @@
         /* Creature template: 15277_vampire_bat. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15277_vampire_bat,
+            bestiary_text_15277_vampire_bat,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5185,7 +5185,7 @@
         /* Creature template: 15289_vampire_wolf. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15289_vampire_wolf,
+            bestiary_text_15289_vampire_wolf,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5230,7 +5230,7 @@
         /* Creature template: 15302_fledgling_vampire. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15302_fledgling_vampire,
+            bestiary_text_15302_fledgling_vampire,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5275,7 +5275,7 @@
         /* Creature template: 15320_young_vampire. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15320_young_vampire,
+            bestiary_text_15320_young_vampire,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5320,7 +5320,7 @@
         /* Creature template: 15312_vampire. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15312_vampire,
+            bestiary_text_15312_vampire,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5365,7 +5365,7 @@
         /* Creature template: 15334_prince_vampire. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15334_prince_vampire,
+            bestiary_text_15334_prince_vampire,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5411,7 +5411,7 @@
         /* Creature template: 15349_count_vladimir. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15349_count_vladimir,
+            bestiary_text_15349_count_vladimir,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5456,7 +5456,7 @@
         /* Creature template: 15364_nosferatu. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15364_nosferatu,
+            bestiary_text_15364_nosferatu,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5501,7 +5501,7 @@
         /* Creature template: 15374_midget_giant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15374_midget_giant,
+            bestiary_text_15374_midget_giant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5546,7 +5546,7 @@
         /* Creature template: 15381_giant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15381_giant,
+            bestiary_text_15381_giant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5591,7 +5591,7 @@
         /* Creature template: 15387_fire_giant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15387_fire_giant,
+            bestiary_text_15387_fire_giant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5636,7 +5636,7 @@
         /* Creature template: 15398_frost_giant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15398_frost_giant,
+            bestiary_text_15398_frost_giant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5681,7 +5681,7 @@
         /* Creature template: 15410_stone_giant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15410_stone_giant,
+            bestiary_text_15410_stone_giant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5726,7 +5726,7 @@
         /* Creature template: 15422_bronze_giant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15422_bronze_giant,
+            bestiary_text_15422_bronze_giant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5771,7 +5771,7 @@
         /* Creature template: 15435_earth_giant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15435_earth_giant,
+            bestiary_text_15435_earth_giant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5816,7 +5816,7 @@
         /* Creature template: 15447_cloud_giant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15447_cloud_giant,
+            bestiary_text_15447_cloud_giant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5861,7 +5861,7 @@
         /* Creature template: 15459_storm_giant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15459_storm_giant,
+            bestiary_text_15459_storm_giant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5906,7 +5906,7 @@
         /* Creature template: 15471_cyclops. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15471_cyclops,
+            bestiary_text_15471_cyclops,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5951,7 +5951,7 @@
         /* Creature template: 15479_mold. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15479_mold,
+            bestiary_text_15479_mold,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -5996,7 +5996,7 @@
         /* Creature template: 15484_fungus. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15484_fungus,
+            bestiary_text_15484_fungus,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6041,7 +6041,7 @@
         /* Creature template: 15491_slime_mold. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15491_slime_mold,
+            bestiary_text_15491_slime_mold,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6086,7 +6086,7 @@
         /* Creature template: 15502_mushroom. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15502_mushroom,
+            bestiary_text_15502_mushroom,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6131,7 +6131,7 @@
         /* Creature template: 15511_red_lichen. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15511_red_lichen,
+            bestiary_text_15511_red_lichen,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6176,7 +6176,7 @@
         /* Creature template: 15522_moss. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15522_moss,
+            bestiary_text_15522_moss,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6221,7 +6221,7 @@
         /* Creature template: 15527_toadstool. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15527_toadstool,
+            bestiary_text_15527_toadstool,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6266,7 +6266,7 @@
         /* Creature template: 15537_truffle. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15537_truffle,
+            bestiary_text_15537_truffle,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6312,7 +6312,7 @@
         /* Creature template: 15545_spores. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15545_spores,
+            bestiary_text_15545_spores,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6357,7 +6357,7 @@
         /* Creature template: 15552_venus_flytrap. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15552_venus_flytrap,
+            bestiary_text_15552_venus_flytrap,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6402,7 +6402,7 @@
         /* Creature template: 15566_sundew. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15566_sundew,
+            bestiary_text_15566_sundew,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6447,7 +6447,7 @@
         /* Creature template: 15573_pitcher_plant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15573_pitcher_plant,
+            bestiary_text_15573_pitcher_plant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6492,7 +6492,7 @@
         /* Creature template: 15587_cactus. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15587_cactus,
+            bestiary_text_15587_cactus,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6537,7 +6537,7 @@
         /* Creature template: 15594_mesquite_tree. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15594_mesquite_tree,
+            bestiary_text_15594_mesquite_tree,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6582,7 +6582,7 @@
         /* Creature template: 15608_treeant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15608_treeant,
+            bestiary_text_15608_treeant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6627,7 +6627,7 @@
         /* Creature template: 15616_triffid. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15616_triffid,
+            bestiary_text_15616_triffid,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6672,7 +6672,7 @@
         /* Creature template: 15624_rat. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15624_rat,
+            bestiary_text_15624_rat,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_ANIMAL_INDEX],
             /* Hit-point roll and experience reward. */
@@ -6717,7 +6717,7 @@
         /* Creature template: 14085_bat. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14085_bat,
+            bestiary_text_14085_bat,
             /* Optional table of adjective/age form-name indices. */
             &bestiary_data.form_name_indices[FORM_NAME_DRAG_BAT_INDEX],
             /* Hit-point roll and experience reward. */
@@ -6762,7 +6762,7 @@
         /* Creature template: 14073_lizard. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14073_lizard,
+            bestiary_text_14073_lizard,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6807,7 +6807,7 @@
         /* Creature template: 15628_possum. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15628_possum,
+            bestiary_text_15628_possum,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6852,7 +6852,7 @@
         /* Creature template: 15635_raccoon. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15635_raccoon,
+            bestiary_text_15635_raccoon,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6897,7 +6897,7 @@
         /* Creature template: 14996_dog. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14996_dog,
+            bestiary_text_14996_dog,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6942,7 +6942,7 @@
         /* Creature template: 15643_hyena. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15643_hyena,
+            bestiary_text_15643_hyena,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -6987,7 +6987,7 @@
         /* Creature template: 15649_giant_bear. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15649_giant_bear,
+            bestiary_text_15649_giant_bear,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7032,7 +7032,7 @@
         /* Creature template: 15660_water_buffalo. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15660_water_buffalo,
+            bestiary_text_15660_water_buffalo,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7077,7 +7077,7 @@
         /* Creature template: 15674_giant_sloth. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15674_giant_sloth,
+            bestiary_text_15674_giant_sloth,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7122,7 +7122,7 @@
         /* Creature template: 15686_large_dog. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15686_large_dog,
+            bestiary_text_15686_large_dog,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7167,7 +7167,7 @@
         /* Creature template: 15297_wolf. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15297_wolf,
+            bestiary_text_15297_wolf,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7213,7 +7213,7 @@
         /* Creature template: 15696_panther. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15696_panther,
+            bestiary_text_15696_panther,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7258,7 +7258,7 @@
         /* Creature template: 15704_jaguar. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15704_jaguar,
+            bestiary_text_15704_jaguar,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7303,7 +7303,7 @@
         /* Creature template: 15711_leopard. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15711_leopard,
+            bestiary_text_15711_leopard,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7348,7 +7348,7 @@
         /* Creature template: 15719_lion. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15719_lion,
+            bestiary_text_15719_lion,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7393,7 +7393,7 @@
         /* Creature template: 15724_sabertooth_tiger. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15724_sabertooth_tiger,
+            bestiary_text_15724_sabertooth_tiger,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7438,7 +7438,7 @@
         /* Creature template: 15741_war_dog. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15741_war_dog,
+            bestiary_text_15741_war_dog,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7483,7 +7483,7 @@
         /* Creature template: 15749_centaur. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15749_centaur,
+            bestiary_text_15749_centaur,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7528,7 +7528,7 @@
         /* Creature template: 15757_pegasus. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15757_pegasus,
+            bestiary_text_15757_pegasus,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7573,7 +7573,7 @@
         /* Creature template: 15765_frog. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15765_frog,
+            bestiary_text_15765_frog,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7618,7 +7618,7 @@
         /* Creature template: 15770_salamander. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15770_salamander,
+            bestiary_text_15770_salamander,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7663,7 +7663,7 @@
         /* Creature template: 15781_toad. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15781_toad,
+            bestiary_text_15781_toad,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7708,7 +7708,7 @@
         /* Creature template: 15786_bullfrog. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15786_bullfrog,
+            bestiary_text_15786_bullfrog,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7753,7 +7753,7 @@
         /* Creature template: 15795_giant_toad. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15795_giant_toad,
+            bestiary_text_15795_giant_toad,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7798,7 +7798,7 @@
         /* Creature template: 15806_killer_frog. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15806_killer_frog,
+            bestiary_text_15806_killer_frog,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7843,7 +7843,7 @@
         /* Creature template: 15818_poison_toad. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15818_poison_toad,
+            bestiary_text_15818_poison_toad,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7888,7 +7888,7 @@
         /* Creature template: 15830_carnivorous_frog. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15830_carnivorous_frog,
+            bestiary_text_15830_carnivorous_frog,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7933,7 +7933,7 @@
         /* Creature template: 15847_red_speckled_frog. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15847_red_speckled_frog,
+            bestiary_text_15847_red_speckled_frog,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -7978,7 +7978,7 @@
         /* Creature template: 15865_giant_flying_vampire_fro. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15865_giant_flying_vampire_fro,
+            bestiary_text_15865_giant_flying_vampire_fro,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8023,7 +8023,7 @@
         /* Creature template: 15891_giant_ant. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15891_giant_ant,
+            bestiary_text_15891_giant_ant,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8068,7 +8068,7 @@
         /* Creature template: 15901_housefly. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15901_housefly,
+            bestiary_text_15901_housefly,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8114,7 +8114,7 @@
         /* Creature template: 15910_giant_scorpian. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15910_giant_scorpian,
+            bestiary_text_15910_giant_scorpian,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8159,7 +8159,7 @@
         /* Creature template: 15925_giant_beetle. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15925_giant_beetle,
+            bestiary_text_15925_giant_beetle,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8204,7 +8204,7 @@
         /* Creature template: 15938_giant_centipede. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15938_giant_centipede,
+            bestiary_text_15938_giant_centipede,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8249,7 +8249,7 @@
         /* Creature template: 15954_giant_spider. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15954_giant_spider,
+            bestiary_text_15954_giant_spider,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8294,7 +8294,7 @@
         /* Creature template: 15967_behemoth_earwig. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15967_behemoth_earwig,
+            bestiary_text_15967_behemoth_earwig,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8339,7 +8339,7 @@
         /* Creature template: 15983_giant_wasp. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15983_giant_wasp,
+            bestiary_text_15983_giant_wasp,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8384,7 +8384,7 @@
         /* Creature template: 15994_dinosaur_tick. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_15994_dinosaur_tick,
+            bestiary_text_15994_dinosaur_tick,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8429,7 +8429,7 @@
         /* Creature template: 16008_silkworm. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16008_silkworm,
+            bestiary_text_16008_silkworm,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8474,7 +8474,7 @@
         /* Creature template: 16017_blue_beetle. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16017_blue_beetle,
+            bestiary_text_16017_blue_beetle,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8519,7 +8519,7 @@
         /* Creature template: 16029_ice_beetle. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16029_ice_beetle,
+            bestiary_text_16029_ice_beetle,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8564,7 +8564,7 @@
         /* Creature template: 16040_boring_beetle. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16040_boring_beetle,
+            bestiary_text_16040_boring_beetle,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8609,7 +8609,7 @@
         /* Creature template: 16054_stag_beetle. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16054_stag_beetle,
+            bestiary_text_16054_stag_beetle,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8654,7 +8654,7 @@
         /* Creature template: 16066_iridescent_beetle. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16066_iridescent_beetle,
+            bestiary_text_16066_iridescent_beetle,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8699,7 +8699,7 @@
         /* Creature template: 16084_mantis. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16084_mantis,
+            bestiary_text_16084_mantis,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8744,7 +8744,7 @@
         /* Creature template: 16091_shelob. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16091_shelob,
+            bestiary_text_16091_shelob,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8789,7 +8789,7 @@
         /* Creature template: 16098_mothra. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16098_mothra,
+            bestiary_text_16098_mothra,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8834,7 +8834,7 @@
         /* Creature template: template 196. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)related_fallback_text,
+            related_fallback_text,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8879,7 +8879,7 @@
         /* Creature template: 14016_fighter. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14016_fighter,
+            bestiary_text_14016_fighter,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8924,7 +8924,7 @@
         /* Creature template: 14642_mage. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14642_mage,
+            bestiary_text_14642_mage,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -8969,7 +8969,7 @@
         /* Creature template: 16117_ranger. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16117_ranger,
+            bestiary_text_16117_ranger,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9015,7 +9015,7 @@
         /* Creature template: 16124_knight. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16124_knight,
+            bestiary_text_16124_knight,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9060,7 +9060,7 @@
         /* Creature template: 16131_assassin. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16131_assassin,
+            bestiary_text_16131_assassin,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9105,7 +9105,7 @@
         /* Creature template: 16140_monk. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16140_monk,
+            bestiary_text_16140_monk,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9150,7 +9150,7 @@
         /* Creature template: 16145_illusionist. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16145_illusionist,
+            bestiary_text_16145_illusionist,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9195,7 +9195,7 @@
         /* Creature template: 16157_necromancer. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16157_necromancer,
+            bestiary_text_16157_necromancer,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9240,7 +9240,7 @@
         /* Creature template: 16169_alchemist. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16169_alchemist,
+            bestiary_text_16169_alchemist,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9285,7 +9285,7 @@
         /* Creature template: 16179_rogue. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16179_rogue,
+            bestiary_text_16179_rogue,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9330,7 +9330,7 @@
         /* Creature template: 16185_thief. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16185_thief,
+            bestiary_text_16185_thief,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9375,7 +9375,7 @@
         /* Creature template: 14802_priest. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_14802_priest,
+            bestiary_text_14802_priest,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9420,7 +9420,7 @@
         /* Creature template: 16191_ninja. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16191_ninja,
+            bestiary_text_16191_ninja,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9465,7 +9465,7 @@
         /* Creature template: 16197_druid. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16197_druid,
+            bestiary_text_16197_druid,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9510,7 +9510,7 @@
         /* Creature template: 16203_paladin. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16203_paladin,
+            bestiary_text_16203_paladin,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9555,7 +9555,7 @@
         /* Creature template: 16211_city_guard. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16211_city_guard,
+            bestiary_text_16211_city_guard,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9600,7 +9600,7 @@
         /* Creature template: 16222_shopkeeper. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16222_shopkeeper,
+            bestiary_text_16222_shopkeeper,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9645,7 +9645,7 @@
         /* Creature template: 16233_master_fighter. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16233_master_fighter,
+            bestiary_text_16233_master_fighter,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9690,7 +9690,7 @@
         /* Creature template: 16248_master_thief. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16248_master_thief,
+            bestiary_text_16248_master_thief,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9735,7 +9735,7 @@
         /* Creature template: 16261_bishop. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16261_bishop,
+            bestiary_text_16261_bishop,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9780,7 +9780,7 @@
         /* Creature template: 16268_samurai. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16268_samurai,
+            bestiary_text_16268_samurai,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9825,7 +9825,7 @@
         /* Creature template: 16276_priestess. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16276_priestess,
+            bestiary_text_16276_priestess,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9870,7 +9870,7 @@
         /* Creature template: 16286_cardinal. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16286_cardinal,
+            bestiary_text_16286_cardinal,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9916,7 +9916,7 @@
         /* Creature template: 16295_old_crone. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16295_old_crone,
+            bestiary_text_16295_old_crone,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -9961,7 +9961,7 @@
         /* Creature template: 16305_witch. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16305_witch,
+            bestiary_text_16305_witch,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10006,7 +10006,7 @@
         /* Creature template: 16311_jelly. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16311_jelly,
+            bestiary_text_16311_jelly,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10051,7 +10051,7 @@
         /* Creature template: 16317_ooze_cube. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16317_ooze_cube,
+            bestiary_text_16317_ooze_cube,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10096,7 +10096,7 @@
         /* Creature template: 16327_red_jelly. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16327_red_jelly,
+            bestiary_text_16327_red_jelly,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10141,7 +10141,7 @@
         /* Creature template: 16337_black_ooze. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16337_black_ooze,
+            bestiary_text_16337_black_ooze,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10186,7 +10186,7 @@
         /* Creature template: 16348_blob. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16348_blob,
+            bestiary_text_16348_blob,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10231,7 +10231,7 @@
         /* Creature template: 16353_giant_amoeba. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16353_giant_amoeba,
+            bestiary_text_16353_giant_amoeba,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10276,7 +10276,7 @@
         /* Creature template: 16366_orange_slime. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16366_orange_slime,
+            bestiary_text_16366_orange_slime,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10321,7 +10321,7 @@
         /* Creature template: 16379_ochre_jelly. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16379_ochre_jelly,
+            bestiary_text_16379_ochre_jelly,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10366,7 +10366,7 @@
         /* Creature template: 16391_air_elemental. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16391_air_elemental,
+            bestiary_text_16391_air_elemental,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10411,7 +10411,7 @@
         /* Creature template: 16405_water_elemental. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16405_water_elemental,
+            bestiary_text_16405_water_elemental,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10456,7 +10456,7 @@
         /* Creature template: 16421_earth_elemental. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16421_earth_elemental,
+            bestiary_text_16421_earth_elemental,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10501,7 +10501,7 @@
         /* Creature template: 16437_fire_elemental. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16437_fire_elemental,
+            bestiary_text_16437_fire_elemental,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10546,7 +10546,7 @@
         /* Creature template: 16452_cherub. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16452_cherub,
+            bestiary_text_16452_cherub,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10591,7 +10591,7 @@
         /* Creature template: 16459_angel. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16459_angel,
+            bestiary_text_16459_angel,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10636,7 +10636,7 @@
         /* Creature template: 16465_seraphim. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16465_seraphim,
+            bestiary_text_16465_seraphim,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10681,7 +10681,7 @@
         /* Creature template: 16474_holy_avenger. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16474_holy_avenger,
+            bestiary_text_16474_holy_avenger,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10726,7 +10726,7 @@
         /* Creature template: 16487_alligator_snapper. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16487_alligator_snapper,
+            bestiary_text_16487_alligator_snapper,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10771,7 +10771,7 @@
         /* Creature template: 16505_alligator. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16505_alligator,
+            bestiary_text_16505_alligator,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10817,7 +10817,7 @@
         /* Creature template: 16515_crocodile. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16515_crocodile,
+            bestiary_text_16515_crocodile,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10862,7 +10862,7 @@
         /* Creature template: 16525_giant_pirhana. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16525_giant_pirhana,
+            bestiary_text_16525_giant_pirhana,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10907,7 +10907,7 @@
         /* Creature template: 16539_giant_octopus. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16539_giant_octopus,
+            bestiary_text_16539_giant_octopus,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10952,7 +10952,7 @@
         /* Creature template: 16553_merman. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16553_merman,
+            bestiary_text_16553_merman,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -10997,7 +10997,7 @@
         /* Creature template: 16560_creature. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16560_creature,
+            bestiary_text_16560_creature,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -11042,7 +11042,7 @@
         /* Creature template: 16569_nellie. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16569_nellie,
+            bestiary_text_16569_nellie,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */
@@ -11087,7 +11087,7 @@
         /* Creature template: 16576_kraken. */
         {
             /* Name fragment used in descriptions. */
-            (char far *)bestiary_text_16576_kraken,
+            bestiary_text_16576_kraken,
             /* Optional table of adjective/age form-name indices. */
             (qmajik_bestiary_name_index far *)0,
             /* Hit-point roll and experience reward. */

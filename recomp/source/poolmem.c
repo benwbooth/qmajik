@@ -151,7 +151,7 @@ allocate:
 initialize:
     record->next = 0;
     record->previous = 0;
-    QMAJIK_CLEAR_FAR_POINTER(record->effects);
+    record->effects = 0;
     record->stored_moves = 0;
     record->variant = 0;
     record->level = 0;
@@ -159,10 +159,10 @@ initialize:
     record->glyph = 0;
     record->row = 0;
     record->column = 0;
-    QMAJIK_CLEAR_FAR_POINTER(record->leader);
-    QMAJIK_CLEAR_FAR_POINTER(record->quarry);
-    QMAJIK_CLEAR_FAR_POINTER(record->inventory);
-    QMAJIK_CLEAR_FAR_POINTER(record->equipment_slots);
+    record->leader = 0;
+    record->quarry = 0;
+    record->inventory = 0;
+    record->equipment_slots = 0;
     record->pending_action = 0;
     record->state_flags = 0;
     record->temperament = 0;
@@ -248,7 +248,7 @@ clear_item_fields:
     item_to_clear->flags = 0;
     item_to_clear->kind = 0;
     item_to_clear->item_class = 0;
-    QMAJIK_CLEAR_FAR_POINTER(item_to_clear->effects);
+    item_to_clear->effects = 0;
     return allocated_item;
 }
 /* ===== End inlined source: itempool.c ===== */
@@ -277,7 +277,7 @@ qmajik_equipment_slots far *allocate_equipment_slots(void)
         --saved_bundle_count;
     } else {
         if ((allocated_bundle = (qmajik_equipment_slots far *)allocate_from_pool(
-                QMAJIK_EQUIPMENT_STORAGE_BYTES)) == 0)
+                sizeof(qmajik_equipment_slots))) == 0)
             report_cell_group_failure(pointer_bundle_allocation_message);
     }
     bundle = allocated_bundle->items;
@@ -464,12 +464,6 @@ typedef qmajik_holder_record holder_of_creature;
 
 /* The event-queue / holder list head at DGROUP+0x131 (flat 0x4_06A1),
    typed per sweep for the held-record slot it inspects. */
-#define record_holders \
-    shared_game_state.event_queue
-#define item_holders \
-    shared_game_state.event_queue
-#define creature_holders \
-    shared_game_state.event_queue
 
 /* Reclaim released creature records (0x5_1584): move each one no
    holder still points at (+0x16) onto the spare-creature list at
@@ -484,7 +478,7 @@ int reclaim_released_creatures(void)
     node = released_creature_head;
     while (node != 0) {
         next = node->next;
-        holder = creature_holders;
+        holder = shared_game_state.event_queue;
         referenced = 0;
         while (holder != 0) {
             if (holder->held_creature == node) {
@@ -528,7 +522,7 @@ int reclaim_released_items(void)
     node = released_item_head;
     while (node != 0) {
         next = node->next;
-        holder = item_holders;
+        holder = shared_game_state.event_queue;
         referenced = 0;
         while (holder != 0) {
             if (holder->held_item == node) {
@@ -572,7 +566,7 @@ int reclaim_freed_records(void)
     node = freed_record_head;
     while (node != 0) {
         next = node->next;
-        holder = record_holders;
+        holder = shared_game_state.event_queue;
         referenced = 0;
         while (holder != 0) {
             if (holder->held_record == node) {
@@ -619,20 +613,20 @@ int rebuild_related_references(void)
     collected = 0;
     goto source_condition;
 source_body:
-    gather_square_records(&record_holders, &collected, source);
+    gather_square_records(&shared_game_state.event_queue, &collected, source);
 source_condition:
-    source = parley_related_results[index];
+    source = parley_party_slots.related_results[index];
     ++index;
     if (source != 0)
         goto source_body;
 
-    cursor = record_holders;
+    cursor = shared_game_state.event_queue;
     while (cursor != 0) {
         next = cursor->next;
-        recycle_event(&record_holders, cursor);
+        recycle_event(&shared_game_state.event_queue, cursor);
         cursor = next;
     }
-    record_holders = collected;
+    shared_game_state.event_queue = collected;
 
     reclaim_released_creatures();
     reclaim_released_items();
@@ -807,18 +801,10 @@ typedef qmajik_effect_record melee_effect;
 /* Game-state block view; only the hero pointer at +0x143 is read. */
 
 /* The per-class kind tables at 0x4_4C67 (catalog 7). */
-#define melee_class_tables \
-    item_catalog.class_tables
 typedef int (far *melee_handler)(
     qmajik_actor far *actor, melee_effect far *record);
 /* The handler table at 0x4_E121, indexed by a record's +0x0a word. */
-#define melee_handlers \
-    ((melee_handler far *)(qmajik_effect_handler_table))
 extern char far shared_message_buffer[];
-#define melee_hands(actor) \
-    (&(actor)->equipment_slots->hands)
-#define melee_effects(actor) \
-    ((melee_effect far *)(actor)->effects)
 
 char health_mortally_injured_message[] = " mortally injured!";
 char health_slightly_hurt_message[] = " slightly hurt!";
@@ -881,23 +867,23 @@ int melee_apply_hit_damage(qmajik_actor far *attacker,
                  ? MELEE_MAXIMUM_ARMOUR_PERCENT
                  : armour;
 
-    if (melee_hands(attacker) == 0)
+    if (attacker->equipment_slots == 0)
         goto apply_damage;
     weapon_rolled = 0;
-    if (melee_hands(attacker)->right_hand == 0)
+    if (attacker->equipment_slots->hands.right_hand == 0)
         goto offhand_gate;
 
-    item = melee_hands(attacker)->right_hand;
+    item = attacker->equipment_slots->hands.right_hand;
     if (find_record_by_kind(item->effects, QMAJIK_EFFECT_POISON) != 0) {
         play_sound_effect(QMAJIK_SOUND_PAIRS_REPEATED);
         if (attacker == shared_game_state.hero)
             write_message_line(corrosion_message);
         --item->quality;
         if (item->quality <= 0) {
-            if (melee_hands(attacker)->right_hand ==
-                melee_hands(attacker)->left_hand)
-                melee_hands(attacker)->left_hand = 0;
-            melee_hands(attacker)->right_hand = 0;
+            if (attacker->equipment_slots->hands.right_hand ==
+                attacker->equipment_slots->hands.left_hand)
+                attacker->equipment_slots->hands.left_hand = 0;
+            attacker->equipment_slots->hands.right_hand = 0;
             if (attacker == shared_game_state.hero)
                 write_message_line(crumble_message);
             item->row = 0;
@@ -906,7 +892,7 @@ int melee_apply_hit_damage(qmajik_actor far *attacker,
         }
     }
 
-    descriptors = melee_class_tables[item->item_class][item->kind].variants;
+    descriptors = item_catalog.class_tables[item->item_class][item->kind].variants;
     descriptor = &descriptors[item->variant];
     if ((descriptor->flags & QMAJIK_DESCRIPTOR_HAS_DAMAGE_DICE) != 0) {
         damage += roll_dice_total(descriptor->secondary_dice_base,
@@ -938,20 +924,20 @@ offhand_gate:
             variant != QMAJIK_CLASS_ROW_06)
             goto apply_damage;
     }
-    if (melee_hands(attacker)->left_hand == 0)
+    if (attacker->equipment_slots->hands.left_hand == 0)
         goto apply_damage;
-    if (melee_hands(attacker)->left_hand ==
-        melee_hands(attacker)->right_hand)
+    if (attacker->equipment_slots->hands.left_hand ==
+        attacker->equipment_slots->hands.right_hand)
         goto apply_damage;
 
-    item = melee_hands(attacker)->left_hand;
+    item = attacker->equipment_slots->hands.left_hand;
     if (find_record_by_kind(item->effects, QMAJIK_EFFECT_POISON) != 0) {
         play_sound_effect(QMAJIK_SOUND_PAIRS_REPEATED);
         if (attacker == shared_game_state.hero)
             write_message_line(corrosion_message);
         --item->quality;
         if (item->quality <= 0) {
-            melee_hands(attacker)->left_hand = 0;
+            attacker->equipment_slots->hands.left_hand = 0;
             if (attacker == shared_game_state.hero)
                 write_message_line(crumble_message);
             item->row = 0;
@@ -960,7 +946,7 @@ offhand_gate:
         }
     }
 
-    descriptors = melee_class_tables[item->item_class][item->kind].variants;
+    descriptors = item_catalog.class_tables[item->item_class][item->kind].variants;
     descriptor = &descriptors[item->variant];
     if ((descriptor->flags & QMAJIK_DESCRIPTOR_HAS_DAMAGE_DICE) == 0)
         goto apply_damage;
@@ -982,9 +968,9 @@ offhand_gate:
 apply_damage:
     /* A tag-0x405 record reacts to incoming damage through its handler. */
     on_damage = find_record_by_tag(
-        melee_effects(defender), QMAJIK_TAG_TOUCH_PRIMARY);
+        defender->effects, QMAJIK_TAG_TOUCH_PRIMARY);
     if (on_damage != 0)
-        melee_handlers[on_damage->handler](defender, on_damage);
+        ((melee_handler far *)(type_catalog.effect_handlers))[on_damage->handler](defender, on_damage);
 
     damage = intercept_damage_with_shield(defender, damage);
     armour += total_actor_effect(
@@ -1053,7 +1039,7 @@ apply_damage:
         return 1;
     /* Being hit stops the defender's running effect. */
     if ((run_record = find_record_by_kind(
-             melee_effects(defender), QMAJIK_EFFECT_REMOVED_ON_HIT)) != 0)
+             defender->effects, QMAJIK_EFFECT_REMOVED_ON_HIT)) != 0)
         detach_and_free_effect(defender, run_record);
 
     if (defender == shared_game_state.hero || defender->leader != 0) {
@@ -1079,6 +1065,4 @@ apply_damage:
     return 1;
 }
 
-#undef melee_effects
-#undef melee_hands
 /* ===== End inlined source: melee.c ===== */

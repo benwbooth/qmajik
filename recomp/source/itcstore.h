@@ -3,9 +3,8 @@
  *
  * This file is included exactly once, at the original declaration
  * position in its owning translation unit.  Keeping the definitions
- * there preserves Turbo C data order and linker relocations.  Raw bytes
- * remain only where the executable image has not yet been decoded into
- * trustworthy field-level semantics.  Do not include this file elsewhere.
+ * there preserves Turbo C data order and linker relocations.  Do not include
+ * this file elsewhere.
  */
 /* ===== Begin inlined source: ITCMDATA.C ===== */
 /* Item-command menu and message data recovered from MAJIK.EXE. */
@@ -14,17 +13,17 @@
 #include "itcdata.h"
 item_command_data_layout item_command_data = {
     { 0, 0 },
-    (void far *)itcmd_text_strength,
+    itcmd_text_strength,
     0,
-    (void far *)itcmd_text_dexterity,
+    itcmd_text_dexterity,
     0,
-    (void far *)itcmd_text_intelligence,
+    itcmd_text_intelligence,
     0,
-    (void far *)itcmd_text_wisdom,
+    itcmd_text_wisdom,
     0,
-    (void far *)itcmd_text_constitution,
+    itcmd_text_constitution,
     0,
-    (void far *)itcmd_text_charisma,
+    itcmd_text_charisma,
     0
 };
 

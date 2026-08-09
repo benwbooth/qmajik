@@ -8,8 +8,6 @@
 /* Original actor creation, advancement, and population translation unit. */
 
 
-#define map_cell description_map_cell
-#define map_row description_map_row
 /* ===== Begin inlined source: actdesc.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -31,24 +29,15 @@ enum actor_description_rule {
 /* Despite its name this is the ACTING creature (+0x135); the hero lives
    in the current_actor macro below (+0x143).  Both names are pinned by
    the fragment manifests. */
-#define secondary_actor \
-    shared_game_state.focus_actor
-#define map_grid \
-    shared_game_state.screen_cells
-#define current_actor \
-    shared_game_state.hero
-#define name_entries bestiary_data.name_entries
-#define category_indices bestiary_data.species
-#define related_choices bestiary_data.related_choices
 /* Picks the phrase appended after the creature's name: a random one of
    the nine choices while it is disguised (effect kind 0x43d), otherwise
    the one its temperament selects. */
-void far *choose_related_record(qmajik_actor far *owner)
+char far *choose_related_record(qmajik_actor far *owner)
 {
     if (find_record_by_kind(owner->effects, QMAJIK_EFFECT_CREATURE_DISGUISE) != 0)
-        return related_choices[
+        return bestiary_data.related_choices[
             random_below(ACTOR_DESC_CHOICE_COUNT) - 1];
-    return related_choices[owner->temperament];
+    return bestiary_data.related_choices[owner->temperament];
 }
 
 /* Builds the creature's display name in its dedicated scratch buffer.  A kind-0x95
@@ -72,10 +61,10 @@ char far *describe_related_owner(qmajik_actor far *owner)
 
     if ((record = find_record_by_kind(owner->effects, QMAJIK_EFFECT_CREATURE_DISGUISE)) != 0) {
         if (find_record_by_kind(
-                current_actor->effects, QMAJIK_EFFECT_TRUE_SIGHT) != 0) {
+                shared_game_state.hero->effects, QMAJIK_EFFECT_TRUE_SIGHT) != 0) {
             write_message_line(related_alert_text);
             detach_and_free_effect(owner, record);
-            map_grid[owner->row].cells[owner->column].flags |=
+            shared_game_state.screen_cells[owner->row].cells[owner->column].flags |=
                 QMAJIK_TERRAIN_CHANGED;
 
             switch (owner->kind_index) {
@@ -104,47 +93,38 @@ char far *describe_related_owner(qmajik_actor far *owner)
     strcpy(item_name_data.display_name, related_prefix_text);
     record = find_record_by_kind(owner->effects, ACTOR_NUMBER_EFFECT);
     while (record != 0) {
-        definitions = category_indices[owner->kind_index].variants;
+        definitions = bestiary_data.species[owner->kind_index].variants;
         if (record->magnitude != ACTOR_GLOBAL_NAME_INDEX)
             strcat(item_name_data.display_name,
-                        name_entries[
+                        bestiary_data.name_entries[
                             definitions[owner->variant]
                                 .form_name_indices[record->magnitude]
                         ].name);
         else
-            strcat(item_name_data.display_name, name_entries[record->magnitude].name);
+            strcat(item_name_data.display_name, bestiary_data.name_entries[record->magnitude].name);
         strcat(item_name_data.display_name, related_separator_text);
         record = record->next;
         record = find_record_by_kind(record, ACTOR_NUMBER_EFFECT);
     }
 
-    definitions = category_indices[owner->kind_index].variants;
+    definitions = bestiary_data.species[owner->kind_index].variants;
     strcat(item_name_data.display_name, definitions[owner->variant].name);
 
-    if (secondary_actor != 0 &&
+    if (shared_game_state.focus_actor != 0 &&
         find_record_by_kind(
-            secondary_actor->effects, QMAJIK_EFFECT_TRUE_SIGHT) != 0) {
+            shared_game_state.focus_actor->effects, QMAJIK_EFFECT_TRUE_SIGHT) != 0) {
         strcat(item_name_data.display_name, secondary_actor_text);
-        strcat(item_name_data.display_name,
-                    (char far *)choose_related_record(owner));
+        strcat(item_name_data.display_name, choose_related_record(owner));
     }
 
-    if (current_actor != 0 &&
-        (current_actor->state_flags & QMAJIK_CREATURE_CONFUSED) != 0)
+    if (shared_game_state.hero != 0 &&
+        (shared_game_state.hero->state_flags & QMAJIK_CREATURE_CONFUSED) != 0)
         randomize_text(item_name_data.display_name);
 
 finished:
     return item_name_data.display_name;
 }
 /* ===== End inlined source: actdesc.c ===== */
-#undef related_choices
-#undef category_indices
-#undef name_entries
-#undef current_actor
-#undef map_grid
-#undef secondary_actor
-#undef map_row
-#undef map_cell
 
 /* ===== Begin inlined source: corpse.c ===== */
 #include "qapi.h"
@@ -160,9 +140,6 @@ enum corpse_effect_rule {
 #define CORPSE_DEFAULT_EFFECT \
     (QMAJIK_MASTER_VARIANT_MARK | CORPSE_DEFAULT_VARIANT_INDEX)
 
-#define corpse_name_groups \
-    bestiary_data.species
-#define kind_properties type_catalog.action_definitions
 
 /* Formats "<template name> corpse" from the kind-0x8d record's stored
    creature coordinates.  The name is built in a stack buffer whose
@@ -175,7 +152,7 @@ char far *format_corpse_name(qmajik_item far *unused_item,
     qmajik_actor_template far *variants;
     char far *name;
 
-    variants = corpse_name_groups[record->strength].variants;
+    variants = bestiary_data.species[record->strength].variants;
     name = variants[record->magnitude].name;
     strcpy(text, name);
     strcat(text, corpse_suffix);
@@ -201,10 +178,10 @@ int add_described_entry(qmajik_actor far *owner,
         entry->handler = descriptor->handler;
     else if ((descriptor->kind & QMAJIK_MASTER_VARIANT_MARK) != 0)
         entry->handler =
-            kind_properties[descriptor->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK].handler;
+            type_catalog.action_definitions[descriptor->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK].handler;
     if ((descriptor->kind & QMAJIK_MASTER_VARIANT_MARK) != 0)
         entry->strength =
-            kind_properties[descriptor->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK].strength;
+            type_catalog.action_definitions[descriptor->kind & QMAJIK_MASTER_VARIANT_INDEX_MASK].strength;
     else
         entry->strength = 0;
     entry->flags = 0;
@@ -241,16 +218,12 @@ int add_default_entry(qmajik_actor far *owner)
 }
 
 #undef CORPSE_DEFAULT_EFFECT
-#undef corpse_name_groups
 /* ===== End inlined source: corpse.c ===== */
-#undef kind_properties
 /* ===== Begin inlined source: tablevel.c ===== */
 #include "qapi.h"
 #include "actors.h"
 #include "bestdata.h"
 
-#define creature_kind_table \
-    bestiary_data.species
 
 /* Count a kind's leading templates whose level passes the gate. */
 int count_templates_within_level(int group, int level)
@@ -259,16 +232,15 @@ int count_templates_within_level(int group, int level)
     qmajik_actor_template far *item;
 
     count = 0;
-    item = creature_kind_table[group].variants;
+    item = bestiary_data.species[group].variants;
     while (item->attributes.base_level <= level &&
-           count < creature_kind_table[group].variant_count) {
+           count < bestiary_data.species[group].variant_count) {
         ++item;
         ++count;
     }
     return count;
 }
 
-#define short_descriptors bestiary_data.name_entries
 
 /* Count the container's leading descriptor ids whose short-descriptor
    rank passes the gate. */
@@ -281,7 +253,7 @@ int count_level_ids(qmajik_actor_template far *container, int level)
     id = container->form_name_indices;
     if (id == 0)
         return 0;
-    while (*id != 0 && short_descriptors[*id].rank <= level) {
+    while (*id != 0 && bestiary_data.name_entries[*id].rank <= level) {
         ++id;
         ++count;
     }
@@ -339,8 +311,6 @@ int find_open_position(int far *row, int far *column)
 }
 /* ===== End inlined source: findspot.c ===== */
 
-#define map_cell nearby_map_cell
-#define map_row nearby_map_row
 /* ===== Begin inlined source: findobj.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -417,10 +387,7 @@ lookup_object:
 }
 /* ===== End inlined source: findobj.c ===== */
 #undef shared_map_state
-#undef map_row
-#undef map_cell
 
-#define add_population_default add_default_entry
 /* ===== Begin inlined source: populate.c ===== */
 #include "qapi.h"
 #include "maprdata.h"
@@ -464,11 +431,7 @@ typedef int creature_level;
 
 /* The map builder's marked-level word (0x40A36): when set, stocking
    caps at twenty creatures instead of thirty (catalog section 5). */
-#define reduced_population map_message_data.floor_scatter_enabled
 /* Game clock (+0x11e) and creature-chain head (+0x13f); section 11. */
-#define population_clock shared_game_state.game_clock
-#define population_head \
-    shared_game_state.creature_list
 
 
 /* Stocks a level with creatures: level*2+8 of them, capped at thirty
@@ -505,7 +468,7 @@ int populate_level_actors(dungeon_depth depth, int reuse_one_random_kind)
         population_limit > POPULATION_NORMAL_LIMIT
             ? POPULATION_NORMAL_LIMIT
             : population_limit;
-    if (reduced_population != 0)
+    if (map_message_data.floor_scatter_enabled != 0)
         population_limit =
             population_limit > POPULATION_REDUCED_LIMIT
                 ? POPULATION_REDUCED_LIMIT
@@ -568,7 +531,7 @@ int populate_level_actors(dungeon_depth depth, int reuse_one_random_kind)
                 band_level = new_actor->level;
                 band_leader = new_actor;
                 set_record_state(band_leader, QMAJIK_CREATURE_HUNTING);
-                add_population_default(band_leader);
+                add_default_entry(band_leader);
             }
         } else {
             if (random_below(POPULATION_BAND_DECAY_ROLL_FACES) <
@@ -617,29 +580,22 @@ int populate_level_actors(dungeon_depth depth, int reuse_one_random_kind)
 
         new_actor->stored_moves =
             random_below(POPULATION_TURN_DELAY_ROLL_FACES) +
-            population_clock + POPULATION_TURN_DELAY_BASE;
+            shared_game_state.game_clock + POPULATION_TURN_DELAY_BASE;
         place_cell_payload(*row_pointer, *column_pointer, new_actor);
 
         actor_chain_tail = new_actor;
         while (actor_chain_tail->next != 0)
             actor_chain_tail = actor_chain_tail->next;
-        actor_chain_tail->next = population_head;
-        if (population_head != 0)
+        actor_chain_tail->next = shared_game_state.creature_list;
+        if (shared_game_state.creature_list != 0)
             actor_chain_tail->next->previous = actor_chain_tail;
-        population_head = new_actor;
+        shared_game_state.creature_list = new_actor;
     }
 
     return 0;
 }
 /* ===== End inlined source: populate.c ===== */
-#undef population_head
-#undef population_clock
-#undef reduced_population
-#undef add_population_default
 
-#define count_class_definitions count_templates_within_level
-#define count_class_forms count_level_ids
-#define add_class_attribute add_described_entry
 /* ===== Begin inlined source: classobj.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -721,27 +677,8 @@ enum class_innate_effect_kind {
 #define CLASS_FOURTH_GRANT_THROUGH_WALLS 0x1000
 #define CLASS_TRAIT_GRANT_FIRST_BIT 0x0800
 
-#define class_groups bestiary_data.species
-#define first_attribute_table \
-    bestiary_data.class_grant_tables.first_attribute_table
-#define second_attribute_table \
-    bestiary_data.class_grant_tables.second_attribute_table
-#define third_attribute_table \
-    bestiary_data.class_grant_tables.third_attribute_table
-#define fourth_attribute_table \
-    bestiary_data.class_grant_tables.fourth_attribute_table
-#define fifth_attribute_table \
-    bestiary_data.class_grant_tables.fifth_attribute_table
-#define sixth_attribute_table \
-    bestiary_data.class_grant_tables.sixth_attribute_table
-#define seventh_attribute_table \
-    bestiary_data.class_grant_tables.seventh_attribute_table
-#define eighth_attribute_table \
-    bestiary_data.class_grant_tables.eighth_flag_table
 
 /* The dungeon level driving generation (game state +0x120). */
-#define current_generation_level \
-    shared_game_state.dungeon_level
 
 /* Fills the prepare_record slots: kind to +0x08, strength to +0x10,
    magnitude to +0x12, tag to +0x0e, handler to +0x0a. */
@@ -775,7 +712,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
     register unsigned int grant_bit;
 
     level = level < CLASS_MINIMUM_LEVEL
-        ? current_generation_level / CLASS_GENERATION_LEVEL_DIVISOR +
+        ? shared_game_state.dungeon_level / CLASS_GENERATION_LEVEL_DIVISOR +
               CLASS_MINIMUM_LEVEL
         : level;
     level = level > QMAJIK_FACTORY_MAXIMUM_LEVEL
@@ -785,9 +722,9 @@ qmajik_actor far *create_creature(int kind_index, int variant,
     if (kind_index < 0)
         kind_index = random_below(QMAJIK_CREATURE_KIND_COUNT) - 1;
 
-    definitions = class_groups[kind_index].variants;
+    definitions = bestiary_data.species[kind_index].variants;
     if (variant < 0) {
-        table_index = count_class_definitions(kind_index, level);
+        table_index = count_templates_within_level(kind_index, level);
         if (table_index != 0)
             variant = random_below(table_index) - 1;
         else
@@ -815,7 +752,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
 
         current_creature->modes =
             definition->attributes.modes & QMAJIK_CLEAR_BYTE_BIT_2_MASK;
-        QMAJIK_CLEAR_FAR_POINTER(current_creature->effects);
+        current_creature->effects = 0;
         current_creature->kind_index = (unsigned char)kind_index;
         current_creature->variant = (unsigned char)variant;
         current_creature->quarry = 0;
@@ -842,7 +779,7 @@ qmajik_actor far *create_creature(int kind_index, int variant,
 
         if (definition->form_name_indices != 0) {
             if (form < 0) {
-                table_index = count_class_forms(definition, level);
+                table_index = count_level_ids(definition, level);
                 form = table_index == 0
                     ? 0
                     : random_below(table_index) - 1;
@@ -910,13 +847,13 @@ qmajik_actor far *create_creature(int kind_index, int variant,
                         current_creature, CLASS_HERO_THIRD_POWER_EFFECT, 0,
                         current_creature->level, 0, 0);
 
-                if (current_generation_level < CLASS_SHALLOW_DEPTH_LIMIT)
+                if (shared_game_state.dungeon_level < CLASS_SHALLOW_DEPTH_LIMIT)
                     current_creature->stats->pace = definition->attributes.pace;
-                else if (current_generation_level < CLASS_MIDDLE_DEPTH_LIMIT)
+                else if (shared_game_state.dungeon_level < CLASS_MIDDLE_DEPTH_LIMIT)
                     current_creature->stats->pace = (unsigned char)
                         (random_below(CLASS_SHALLOW_PACE_ROLL) +
                          CLASS_SHALLOW_PACE_BASE);
-                else if (current_generation_level < CLASS_DEEP_DEPTH_LIMIT)
+                else if (shared_game_state.dungeon_level < CLASS_DEEP_DEPTH_LIMIT)
                     current_creature->stats->pace = (unsigned char)
                         (random_below(CLASS_MIDDLE_PACE_ROLL) +
                          CLASS_MIDDLE_PACE_BASE);
@@ -1023,8 +960,8 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
              ++table_index) {
             if ((definition->grant_masks.first_table & grant_bit) != 0)
-                add_class_attribute(current_creature,
-                                    first_attribute_table + table_index,
+                add_described_entry(current_creature,
+                                    bestiary_data.class_grant_tables.first_attribute_table + table_index,
                                     current_creature->level);
             grant_bit <<= 1;
         }
@@ -1033,8 +970,8 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
              ++table_index) {
             if ((definition->grant_masks.second_table & grant_bit) != 0)
-                add_class_attribute(current_creature,
-                                    second_attribute_table + table_index,
+                add_described_entry(current_creature,
+                                    bestiary_data.class_grant_tables.second_attribute_table + table_index,
                                     current_creature->level);
             grant_bit <<= 1;
         }
@@ -1049,8 +986,8 @@ qmajik_actor far *create_creature(int kind_index, int variant,
                 else if (grant_bit == CLASS_THIRD_GRANT_HIDDEN)
                     current_creature->state_flags |= QMAJIK_CREATURE_HIDDEN;
                 else
-                    add_class_attribute(current_creature,
-                                        third_attribute_table + table_index,
+                    add_described_entry(current_creature,
+                                        bestiary_data.class_grant_tables.third_attribute_table + table_index,
                                         current_creature->level);
             }
             grant_bit <<= 1;
@@ -1061,8 +998,8 @@ qmajik_actor far *create_creature(int kind_index, int variant,
              ++table_index) {
             if ((definition->grant_masks.fourth_table & grant_bit) != 0) {
                 if (grant_bit != CLASS_FOURTH_GRANT_THROUGH_WALLS)
-                    add_class_attribute(current_creature,
-                                        fourth_attribute_table + table_index,
+                    add_described_entry(current_creature,
+                                        bestiary_data.class_grant_tables.fourth_attribute_table + table_index,
                                         current_creature->level);
                 else
                     current_creature->state_flags |=
@@ -1075,8 +1012,8 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
              ++table_index) {
             if ((definition->grant_masks.fifth_table & grant_bit) != 0)
-                add_class_attribute(current_creature,
-                                    fifth_attribute_table + table_index,
+                add_described_entry(current_creature,
+                                    bestiary_data.class_grant_tables.fifth_attribute_table + table_index,
                                     current_creature->level);
             grant_bit <<= 1;
         }
@@ -1085,8 +1022,8 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         for (table_index = 0; table_index < CLASS_GRANT_TABLE_BITS;
              ++table_index) {
             if ((definition->grant_masks.sixth_table & grant_bit) != 0)
-                add_class_attribute(current_creature,
-                                    sixth_attribute_table + table_index,
+                add_described_entry(current_creature,
+                                    bestiary_data.class_grant_tables.sixth_attribute_table + table_index,
                                     current_creature->level);
             grant_bit <<= 1;
         }
@@ -1096,8 +1033,8 @@ qmajik_actor far *create_creature(int kind_index, int variant,
              table_index < CLASS_GRANT_TABLE_BITS; ++table_index) {
             if (table_index != CLASS_TRAIT_GRANT_EXCLUDED_INDEX &&
                 (definition->traits & grant_bit) != 0)
-                add_class_attribute(current_creature,
-                                    seventh_attribute_table + table_index,
+                add_described_entry(current_creature,
+                                    bestiary_data.class_grant_tables.seventh_attribute_table + table_index,
                                     current_creature->level);
             grant_bit <<= 1;
         }
@@ -1106,8 +1043,8 @@ qmajik_actor far *create_creature(int kind_index, int variant,
         for (table_index = 0; table_index < CLASS_FLAGS_GRANT_BITS;
              ++table_index) {
             if ((definition->flags & grant_bit) != 0)
-                add_class_attribute(current_creature,
-                                    eighth_attribute_table + table_index,
+                add_described_entry(current_creature,
+                                    bestiary_data.class_grant_tables.eighth_flag_table + table_index,
                                     current_creature->level);
             grant_bit <<= 1;
         }
@@ -1115,17 +1052,12 @@ qmajik_actor far *create_creature(int kind_index, int variant,
     return pack_leader;
 }
 /* ===== End inlined source: classobj.c ===== */
-#undef current_generation_level
-#undef add_class_attribute
-#undef count_class_forms
-#undef count_class_definitions
 /* ===== Begin inlined source: levelup.c ===== */
 #include "qapi.h"
 #include "actors.h"
 #include "bestdata.h"
 /* Actor advancement and randomized stat growth recovered from MAJIK.EXE. */
 
-#define advancement_requirements bestiary_data.experience_requirements
 
 /* Levels the actor up while its experience clears the threshold: the
    class's base requirement doubles for each level already held (each
@@ -1146,7 +1078,7 @@ int advance_actor_level(qmajik_actor far *actor)
     advancement_complete = 0;
     character_class = actor->variant;
     while (advancement_complete == 0) {
-        requirement = advancement_requirements[character_class];
+        requirement = bestiary_data.experience_requirements[character_class];
         for (level_step_or_growth_limit = 0;
              level_step_or_growth_limit < actor->level - 1;
              ++level_step_or_growth_limit) {
@@ -1266,8 +1198,6 @@ int advance_actor_level(qmajik_actor far *actor)
     return 0;
 }
 /* ===== End inlined source: levelup.c ===== */
-#define refresh_death_actor advance_actor_level
-#define death_actor_name describe_related_owner
 /* ===== Begin inlined source: actdeath.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -1292,10 +1222,7 @@ enum actor_death_rule {
     DEATH_CORPSE_ENCHANTMENT = 0
 };
 
-#define death_shared shared_game_state
 /* These two tables are populated by the recovered game-data initializer. */
-#define death_definition_groups bestiary_data.species
-#define death_phrases bestiary_data.death_phrases
 extern char far shared_message_buffer[];
 
 /* Fills the prepare_record slots: kind to +0x08, strength to +0x10,
@@ -1324,7 +1251,7 @@ void far *destroy_actor(qmajik_actor far *actor)
     if ((actor->state_flags & QMAJIK_CREATURE_GONE) != 0)
         return 0;
 
-    if (death_shared.hero == actor) {
+    if (shared_game_state.hero == actor) {
         write_message_line(dead_player_message);
         play_sound_effect(QMAJIK_SOUND_PATTERN_TONES);
         while (read_key_code() != QMAJIK_KEY_ESCAPE)
@@ -1332,35 +1259,35 @@ void far *destroy_actor(qmajik_actor far *actor)
         draw_six_line_panel();
     }
 
-    if (death_shared.focus_actor == death_shared.hero &&
+    if (shared_game_state.focus_actor == shared_game_state.hero &&
         actor->leader == 0) {
-        death_shared.focus_actor->stats->experience +=
+        shared_game_state.focus_actor->stats->experience +=
             actor->stats->experience;
-        draw_experience(death_shared.focus_actor);
-        refresh_death_actor(death_shared.focus_actor);
+        draw_experience(shared_game_state.focus_actor);
+        advance_actor_level(shared_game_state.focus_actor);
     }
 
-    if (death_shared.focus_actor == death_shared.hero &&
+    if (shared_game_state.focus_actor == shared_game_state.hero &&
         actor->leader != 0)
         write_message_line(pet_death_message);
 
     strcpy(shared_message_buffer, death_prefix);
-    strcat(shared_message_buffer, death_actor_name(actor));
+    strcat(shared_message_buffer, describe_related_owner(actor));
     index = random_below(DEATH_PHRASE_COUNT) -
         DEATH_PHRASE_INDEX_ADJUSTMENT;
-    strcat(shared_message_buffer, death_phrases[index]);
-    if (find_visible_actor(death_shared.hero->row,
-                           death_shared.hero->column,
+    strcat(shared_message_buffer, bestiary_data.death_phrases[index]);
+    if (find_visible_actor(shared_game_state.hero->row,
+                           shared_game_state.hero->column,
                            actor->row, actor->column) != 0)
         write_message_line(shared_message_buffer);
 
-    draw_experience(death_shared.hero);
+    draw_experience(shared_game_state.hero);
 
     /* Kind zero, variant 17 is the creature create_level_cell_entity
        plants; its death clears mode bit 4 on the hero. */
     if (actor->kind_index == DEATH_SPECIAL_CREATURE_KIND &&
         actor->variant == DEATH_SPECIAL_CREATURE_VARIANT)
-        death_shared.hero->modes &= QMAJIK_CLEAR_BYTE_BIT_2_MASK;
+        shared_game_state.hero->modes &= QMAJIK_CLEAR_BYTE_BIT_2_MASK;
 
     if (actor->inventory != 0) {
         add_object_chain_to_cell(actor->row, actor->column,
@@ -1388,7 +1315,7 @@ void far *destroy_actor(qmajik_actor far *actor)
         }
     }
 
-    definition = death_definition_groups[actor->kind_index].variants;
+    definition = bestiary_data.species[actor->kind_index].variants;
     if ((definition[actor->variant].attributes.modes &
          QMAJIK_CREATURE_WITHHOLDS_DEATH_LOOT) == 0)
         drop_hoard(actor->level,
@@ -1412,7 +1339,7 @@ void far *destroy_actor(qmajik_actor far *actor)
         }
     }
 
-    survivor = death_shared.creature_list;
+    survivor = shared_game_state.creature_list;
     while (survivor != 0) {
         if (survivor->quarry == actor)
             survivor->quarry = 0;
@@ -1443,9 +1370,6 @@ void far *destroy_actor(qmajik_actor far *actor)
     return dropped_object;
 }
 /* ===== End inlined source: actdeath.c ===== */
-#undef death_shared
-#undef death_actor_name
-#undef refresh_death_actor
 
 /* ===== Begin inlined source: purgefx.c ===== */
 #include "qapi.h"
@@ -1502,7 +1426,6 @@ int release_name_slots(qmajik_actor far *actor)
 
 /* ===== End inlined source: purgefx.c ===== */
 
-#define remove_actor_from_cell release_name_slots
 /* ===== Begin inlined source: actrmv.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -1513,10 +1436,8 @@ int release_name_slots(qmajik_actor far *actor)
 typedef qmajik_effect_record removal_record;
 
 /* Head of the creature chain at game state +0x13f (catalog section 11). */
-#define actor_list \
-    shared_game_state.creature_list
 
-/* Releases a creature without a death: remove_actor_from_cell (bound to
+/* Releases a creature without a death: release_name_slots (bound to
    release_name_slots in the umbrella unit) frees its name slots, then
    every living creature clearing quarry links at it is unlinked, and each
    follower loses its leader link and the leader-bond effects (kinds 0x58,
@@ -1530,8 +1451,8 @@ int remove_parley_actor(qmajik_actor far *actor)
     if ((actor->state_flags & QMAJIK_CREATURE_GONE) != 0)
         return 0;
 
-    remove_actor_from_cell(actor);
-    scan = actor_list;
+    release_name_slots(actor);
+    scan = shared_game_state.creature_list;
     while (scan != 0) {
         if (scan->quarry == actor)
             scan->quarry = 0;
@@ -1559,19 +1480,7 @@ int remove_parley_actor(qmajik_actor far *actor)
     return 0;
 }
 /* ===== End inlined source: actrmv.c ===== */
-#undef actor_list
-#undef remove_actor_from_cell
 
-#define band_detail value_band_detail
-#define band_record value_band_record
-#define sequence_record value_sequence_record
-#define grouped_sequence_record value_grouped_sequence_record
-#define sequence_kind value_sequence_kind
-#define marked_node value_marked_node
-#define node_groups value_node_groups
-#define filter_node value_filter_node
-#define filter_record value_filter_record
-#define filter_result value_filter_result
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_ACTOR_SYSTEM
 #define QMAJIK_PART QMAJIK_PART_PRIMARY
 /* ===== Begin inlined source: recutil.c ===== */
@@ -1582,13 +1491,13 @@ int remove_parley_actor(qmajik_actor far *actor)
 /* Health banding, descriptor-table counts, and item-mark sweeps
    recovered from MAJIK.EXE. */
 
-typedef qmajik_actor band_record;
+typedef qmajik_actor value_band_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Split the creature's maximum hit points into five equal bands and
    return which band (0 full .. 4 nearly dead) its current hits sit in. */
-int value_band(band_record far *record)
+int value_band(value_band_record far *record)
 {
     int step;
     int band;
@@ -1718,14 +1627,14 @@ int clear_node_marks(qmajik_actor far *record)
 }
 #endif
 
-typedef qmajik_actor filter_record;
+typedef qmajik_actor value_filter_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
 #if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
    quality bits cover the requested mask, zero-terminating the table.
    The visit counter is kept but never read -- a recovered artifact. */
-int collect_filter_nodes(filter_record far *record, unsigned int mask)
+int collect_filter_nodes(value_filter_record far *record, unsigned int mask)
 {
     qmajik_effect_record far *node;
     int visited;
@@ -1753,16 +1662,6 @@ int collect_filter_nodes(filter_record far *record, unsigned int mask)
 /* ===== End inlined source: recutil.c ===== */
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
-#undef filter_result
-#undef filter_record
-#undef filter_node
-#undef node_groups
-#undef marked_node
-#undef sequence_kind
-#undef grouped_sequence_record
-#undef sequence_record
-#undef band_record
-#undef band_detail
 
 /* ===== Begin inlined source: statband.c ===== */
 #include "qapi.h"
@@ -1836,10 +1735,7 @@ enum ai_action_rule {
 typedef int (far *ai_handler)(qmajik_actor far *actor,
                               qmajik_pool_record far *action);
 
-#define ai_grid shared_game_state.grid
 /* The floor-list table at 0x40ACA (catalog section 9). */
-#define ai_handlers \
-    ((ai_handler far *)(qmajik_effect_handler_table))
 
 
 /* One monster turn.  A sleeping/banked creature (state flag 2) only
@@ -1877,7 +1773,7 @@ int object_ai_turn(qmajik_actor far *actor)
     if (random_below(AI_PICKUP_ROLL) < AI_PICKUP_LIMIT &&
         actor->equipment_slots != 0) {
         if ((floor_item = floor_item_lists[
-                ai_grid[actor->row].cells[actor->column].floor_list]) != 0 &&
+                shared_game_state.grid[actor->row].cells[actor->column].floor_list]) != 0 &&
             floor_item->appearance <
                 AI_PICKUP_APPEARANCE_LIMIT &&
             find_record_by_kind(
@@ -1944,7 +1840,7 @@ first_retry:
             goto first_retry;
         action = bestiary_data.work_area.scratch.ai_results[candidate_slot].action;
         if (action->handler != 0)
-            acted = ai_handlers[action->handler](actor, action);
+            acted = ((ai_handler far *)(type_catalog.effect_handlers))[action->handler](actor, action);
         else
             write_message_line(first_missing_action_message);
         if (acted != 0 || candidate_count == 1)
@@ -1977,7 +1873,7 @@ second_retry:
             goto second_retry;
         action = bestiary_data.work_area.scratch.ai_results[candidate_slot].action;
         if (action->handler != 0)
-            acted = ai_handlers[action->handler](actor, action);
+            acted = ((ai_handler far *)(type_catalog.effect_handlers))[action->handler](actor, action);
         else
             write_message_line(second_missing_action_message);
         if (acted != 0 || candidate_count == 1)
@@ -2021,7 +1917,7 @@ no_candidates:
 third_action:
     action = bestiary_data.work_area.scratch.ai_results[candidate_slot].action;
     if (action->handler != 0)
-        acted = ai_handlers[action->handler](actor, action);
+        acted = ((ai_handler far *)(type_catalog.effect_handlers))[action->handler](actor, action);
     else
         write_message_line(third_missing_action_message);
     if (acted != 0 || candidate_count == 1)
@@ -2040,19 +1936,7 @@ regenerate:
     return 1;
 }
 /* ===== End inlined source: objai.c ===== */
-#undef ai_handlers
-#undef ai_grid
 
-#define band_detail filter_band_detail
-#define band_record filter_band_record
-#define sequence_record filter_sequence_record
-#define grouped_sequence_record filter_grouped_sequence_record
-#define sequence_kind filter_sequence_kind
-#define marked_node filter_marked_node
-#define node_groups filter_node_groups
-#define filter_node collected_filter_node
-#define filter_record collected_filter_record
-#define filter_result collected_filter_result
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_ACTOR_SYSTEM
 #define QMAJIK_PART QMAJIK_PART_SECONDARY
 /* ===== Begin inlined source: recutil.c ===== */
@@ -2063,13 +1947,13 @@ regenerate:
 /* Health banding, descriptor-table counts, and item-mark sweeps
    recovered from MAJIK.EXE. */
 
-typedef qmajik_actor band_record;
+typedef qmajik_actor filter_band_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
 #if QMAJIK_PART == QMAJIK_PART_PRIMARY
 /* Split the creature's maximum hit points into five equal bands and
    return which band (0 full .. 4 nearly dead) its current hits sit in. */
-int value_band(band_record far *record)
+int value_band(filter_band_record far *record)
 {
     int step;
     int band;
@@ -2200,14 +2084,14 @@ int clear_node_marks(qmajik_actor far *record)
 }
 #endif
 
-typedef qmajik_actor filter_record;
+typedef qmajik_actor collected_filter_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
 #if QMAJIK_PART == QMAJIK_PART_SECONDARY
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
    quality bits cover the requested mask, zero-terminating the table.
    The visit counter is kept but never read -- a recovered artifact. */
-int collect_filter_nodes(filter_record far *record, unsigned int mask)
+int collect_filter_nodes(collected_filter_record far *record, unsigned int mask)
 {
     qmajik_effect_record far *node;
     int visited;
@@ -2235,18 +2119,7 @@ int collect_filter_nodes(filter_record far *record, unsigned int mask)
 /* ===== End inlined source: recutil.c ===== */
 #undef QMAJIK_PART
 #undef QMAJIK_SEGMENT
-#undef filter_result
-#undef filter_record
-#undef filter_node
-#undef node_groups
-#undef marked_node
-#undef sequence_kind
-#undef grouped_sequence_record
-#undef sequence_record
-#undef band_record
-#undef band_detail
 
-#define add_creature_definition_effect add_described_entry
 /* ===== Begin inlined source: creafx.c ===== */
 #include "qapi.h"
 #include "actors.h"
@@ -2269,14 +2142,10 @@ enum creature_extra_rule {
 /* Thirty-three-byte item variant descriptor (catalog section 7); only
    the categories word at +0x1d is read here. */
 /* Eleven-byte item kind entry (catalog section 7). */
-#define creature_definition_groups bestiary_data.species
-#define item_class_groups item_catalog.class_tables
 
 /* Six bytes at bestiary_data+13464 - entry 1 of the seventh grant table - used
    as the effect template for trait-2 creatures ("crow feather" in the
    stand-alone fallback). */
-#define special_definition \
-    (seventh_attribute_table + 1)
 
 /* Outfits a fresh creature from its template's traits.  Trait bit 2
    attaches the special grant above and, 11 times in 20, hands it a
@@ -2293,12 +2162,12 @@ int initialize_creature_extras(qmajik_actor far *creature,
     qmajik_actor_template far *definition;
     qmajik_item_variant far *descriptor;
 
-    definition = creature_definition_groups[creature->kind_index]
+    definition = bestiary_data.species[creature->kind_index]
                      .variants;
     definition += creature->variant;
 
     if ((definition->traits & QMAJIK_ACTOR_TRAIT_SPECIAL_EQUIPMENT) != 0) {
-        add_creature_definition_effect(creature, special_definition, level);
+        add_described_entry(creature, (bestiary_data.class_grant_tables.seventh_attribute_table + 1), level);
         if (random_below(CREATURE_SPECIAL_WEAPON_ROLL_FACES) <
             CREATURE_SPECIAL_WEAPON_ROLL_UNDER) {
             if (random_below(QMAJIK_PERCENT_SCALE) <
@@ -2315,7 +2184,7 @@ int initialize_creature_extras(qmajik_actor far *creature,
                     QMAJIK_RANDOM_CHOICE);
             if (item == 0)
                 return 0;
-            creature->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = item;
+            creature->equipment_slots->hands.right_hand = item;
             return 0;
         }
     }
@@ -2335,12 +2204,12 @@ int initialize_creature_extras(qmajik_actor far *creature,
                 QMAJIK_RANDOM_CHOICE, level, QMAJIK_RANDOM_CHOICE,
                 QMAJIK_RANDOM_CHOICE);
         if (item != 0) {
-            descriptor = item_class_groups[item->item_class][item->kind]
+            descriptor = item_catalog.class_tables[item->item_class][item->kind]
                              .variants;
             descriptor = descriptor + item->variant;
-            creature->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = item;
+            creature->equipment_slots->hands.right_hand = item;
             if ((descriptor->categories & QMAJIK_CATEGORY_TWO_HANDED) != 0)
-                creature->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = item;
+                creature->equipment_slots->hands.left_hand = item;
         }
     }
 
@@ -2363,11 +2232,7 @@ int initialize_creature_extras(qmajik_actor far *creature,
     return 0;
 }
 /* ===== End inlined source: creafx.c ===== */
-#undef add_creature_definition_effect
 
-#define map_cell entity_map_cell
-#define map_row entity_map_row
-#define allocate_entity create_creature
 /* ===== Begin inlined source: creatmap.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -2387,7 +2252,7 @@ enum chained_cell_entity_rule {
 /* The creature-list table at 0x40ACE (catalog section 9). */
 
 /* If the square holds no creature, makes the chained-cell creature kind
-   (the umbrella unit binds allocate_entity to create_creature), starts it
+   (the umbrella unit binds create_creature to create_creature), starts it
    hunting, banks it until ten turns from now, and prepends its whole band to
    the creatures-alive chain before placing it on the square. */
 int create_chained_cell_entity(int row, int column)
@@ -2397,7 +2262,7 @@ int create_chained_cell_entity(int row, int column)
 
     if (cell_actor_lists[
             shared_game_state.grid[row].cells[column].creature] == 0) {
-        entity = allocate_entity(CHAINED_CELL_ENTITY_KIND,
+        entity = create_creature(CHAINED_CELL_ENTITY_KIND,
                                  QMAJIK_RANDOM_CREATURE_CHOICE,
                                  QMAJIK_RANDOM_CHOICE,
                                  QMAJIK_RANDOM_CHOICE);
@@ -2436,7 +2301,7 @@ int create_level_cell_entity(int row, int column)
     } else {
         limit = FIRST_DUNGEON_ENTITY_LEVEL;
     }
-    entity = allocate_entity(LEVEL_CELL_ENTITY_KIND,
+    entity = create_creature(LEVEL_CELL_ENTITY_KIND,
                              LEVEL_CELL_ENTITY_VARIANT,
                              LEVEL_CELL_ENTITY_FORM, limit);
     if (entity != 0) {
@@ -2452,11 +2317,7 @@ int create_level_cell_entity(int row, int column)
 }
 /* ===== End inlined source: creatmap.c ===== */
 #undef entity_state
-#undef allocate_entity
-#undef map_row
-#undef map_cell
 
-#define actor_record focus_actor_record
 /* ===== Begin inlined source: focusact.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -2523,11 +2384,8 @@ int apply_source_focus_action(qmajik_effect_record far *source,
 }
 /* ===== End inlined source: focusact.c ===== */
 #undef focus_state
-#undef actor_record
 
 #define QMAJIK_SEGMENT QMAJIK_SEGMENT_ACTOR_SYSTEM
-#define create_spawn_actor create_creature
-#define prepare_spawn_coordinates find_open_position
 /* ===== Begin inlined source: spawnact.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -2551,8 +2409,6 @@ enum actor_spawn_rule {
     (QMAJIK_MASTER_VARIANT_MARK | ACTOR_SPAWN_OPTIONAL_EFFECT_INDEX)
 
 extern char far shared_message_buffer[];
-#define spawn_grid \
-    shared_game_state.grid
 /* The creature-list table pointer at 0x40ACE (floor_list_table + 4):
    one far pointer -- the creature standing there -- per slot.  The name
    is kept for the umbrella units that #undef it. */
@@ -2663,11 +2519,11 @@ int populate_actors(int kind, int variant, int strength, int requested,
             pick_map_target(shared_game_state.hero,
                                      row_address, column_address);
             if (cell_actor_lists
-                    [spawn_grid[*row_address].cells
+                    [shared_game_state.grid[*row_address].cells
                          [*column_address].creature] != 0) {
                 shared_game_state.hero->quarry =
                     cell_actor_lists
-                        [spawn_grid[*row_address].cells
+                        [shared_game_state.grid[*row_address].cells
                              [*column_address].creature];
             }
             else {
@@ -2683,7 +2539,7 @@ int populate_actors(int kind, int variant, int strength, int requested,
 
     index = 0;
     while (index < count) {
-        created = create_spawn_actor(
+        created = create_creature(
             kind, variant, ACTOR_SPAWN_RANDOM_CHOICE, strength);
         if (created != 0) {
             if (random_below(ACTOR_SPAWN_EFFECT_ROLL_FACES) <
@@ -2698,7 +2554,7 @@ int populate_actors(int kind, int variant, int strength, int requested,
             created->stored_moves = shared_game_state.game_clock +
                 ACTOR_SPAWN_FIRST_TURN_DELAY;
             created->quarry = shared_game_state.focus_actor->quarry;
-            prepare_spawn_coordinates(row_address, column_address);
+            find_open_position(row_address, column_address);
             created->next = shared_game_state.creature_list;
             if (shared_game_state.creature_list != 0)
                 created->next->previous = created;
@@ -2712,15 +2568,10 @@ int populate_actors(int kind, int variant, int strength, int requested,
 #endif
 
 #undef ACTOR_SPAWN_OPTIONAL_EFFECT
-#undef spawn_grid
 /* ===== End inlined source: spawnact.c ===== */
 #undef spawn_shared
-#undef prepare_spawn_coordinates
-#undef create_spawn_actor
 #undef QMAJIK_SEGMENT
 
-#define actor_record update_actor_record
-#define apply_update_values populate_actors
 /* ===== Begin inlined source: focusup.c ===== */
 #include "qapi.h"
 #include "gstate.h"
@@ -2738,7 +2589,7 @@ enum focused_actor_update_rule {
 int update_focused_actor(qmajik_effect_record far *record,
                          int row, int column)
 {
-    apply_update_values(QMAJIK_FOCUSED_ACTOR_KIND, QMAJIK_RANDOM_CHOICE,
+    populate_actors(QMAJIK_FOCUSED_ACTOR_KIND, QMAJIK_RANDOM_CHOICE,
                         record->magnitude, QMAJIK_RANDOM_CHOICE,
                         row, column);
     if (shared_game_state.focus_actor != shared_game_state.hero) {
@@ -2752,12 +2603,8 @@ int update_focused_actor(qmajik_effect_record far *record,
 }
 /* ===== End inlined source: focusup.c ===== */
 #undef shared_actor_state
-#undef apply_update_values
-#undef actor_record
 /* ===== End inlined source: actorall.c ===== */
 
-#define related_owner applied_related_owner
-#define find_related_record find_applied_related_record
 /* ===== Begin inlined source: effsweep.c ===== */
 #include "qapi.h"
 #include "actors.h"
@@ -2782,6 +2629,4 @@ int apply_all_related_records(qmajik_actor far *owner)
     return 0;
 }
 /* ===== End inlined source: effsweep.c ===== */
-#undef find_related_record
-#undef related_owner
 #endif

@@ -383,19 +383,16 @@ int position_in_bounds(int row, int column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
-#define core_map_grid \
-    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
    does not need. */
 int mark_square(int row, int column, int ignored_level)
 {
-    core_map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+    shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
     return 0;
 }
 
-#undef core_map_grid
 #endif
 
 /* Creature-record view (catalog 3). */
@@ -568,19 +565,16 @@ enum item_name_rule {
 
 
 /* Hero pointer (game state +0x143) and the acting creature (+0x135). */
-#define hero \
-    shared_game_state.hero
-#define acting_creature shared_game_state.focus_actor
 
 /* Compose the item's display name into the shared name buffer: burning
    state (kind 0x8012), full name overrides (0x95/0x94), quantity
    prefix (kind 10), broken state (0x8e), material (enchantment kind 4,
    magnitude 0x36 silver / 0x2e iron / 0x24 wooden / 0 tin / 2 steel),
-   then - once identified (flag 2, granted by the hero's kind-0xa8
+   then - once identified (flag 2, granted by the shared_game_state.hero's kind-0xa8
    knowledge effect or by the acting creature's level) and appraised
    (flag 8) - adjectives (kind 0x1c), corpse names (0x8d), power and
    to-hit/damage bonuses, "of X" suffixes (kind 0x2d) and charges
-   (kind 12).  A confused hero (state bit 0x10 or a kind-0x89 effect)
+   (kind 12).  A confused shared_game_state.hero (state bit 0x10 or a kind-0x89 effect)
    sees the name scrambled. */
 char far *format_item_display_name(qmajik_item far *item)
 {
@@ -661,11 +655,11 @@ char far *format_item_display_name(qmajik_item far *item)
 
     /* knowledge (kind 0xa8) at or above the item's level identifies it,
        as does an acting creature seven or more levels above it */
-    if ((record = find_record_by_kind(hero->effects,
+    if ((record = find_record_by_kind(shared_game_state.hero->effects,
                                       ITEM_NAME_KNOWLEDGE_EFFECT)) != 0 &&
         record->magnitude >= item->level)
         item->flags |= QMAJIK_ITEM_IDENTIFIED;
-    if ((int)acting_creature->level -
+    if ((int)shared_game_state.focus_actor->level -
             ITEM_IDENTIFY_LEVEL_ADVANTAGE >
             item->level)
         item->flags |= QMAJIK_ITEM_IDENTIFIED;
@@ -676,7 +670,7 @@ char far *format_item_display_name(qmajik_item far *item)
         record = find_record_by_kind(item->effects,
                                      ITEM_NAME_ADJECTIVE_EFFECT);
         while (record != 0) {
-            number_text = qmajik_action_catalog[record->tag].name;
+            number_text = type_catalog.action_definitions[record->tag].name;
             strcat(item_name_data.display_name, number_text);
             record = record->next;
             if (record != 0)
@@ -771,7 +765,7 @@ char far *format_item_display_name(qmajik_item far *item)
                 strcat(item_name_data.display_name, item_name_data.comma_text);
             }
             strcat(item_name_data.display_name,
-                   qmajik_action_catalog[record->tag].name);
+                   type_catalog.action_definitions[record->tag].name);
             record = record->next;
             if (record != 0)
                 record = find_record_by_kind(record, ITEM_NAME_SUFFIX_EFFECT);
@@ -801,9 +795,9 @@ char far *format_item_display_name(qmajik_item far *item)
             QMAJIK_ITEM_SHOP_STOCK) != 0)
         strcat(item_name_data.display_name, item_name_data.unpaid_text);
 
-    if ((hero->state_flags &
+    if ((shared_game_state.hero->state_flags &
             QMAJIK_CREATURE_CONFUSED) != 0 ||
-        find_record_by_kind(hero->effects,
+        find_record_by_kind(shared_game_state.hero->effects,
                             QMAJIK_EFFECT_CONFUSION) != 0)
         randomize_text(item_name_data.display_name);
 
@@ -812,11 +806,8 @@ return_name:
 }
 
 
-#undef qmajik_action_catalog
 #undef item_name_text_at
 #undef item_name_buffer_at
-#undef acting_creature
-#undef hero
 /* ===== End inlined source: itemname.c ===== */
 
 /* ===== Begin inlined source: txtrand.c ===== */
@@ -978,19 +969,16 @@ int position_in_bounds(int row, int column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
-#define core_map_grid \
-    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
    does not need. */
 int mark_square(int row, int column, int ignored_level)
 {
-    core_map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+    shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
     return 0;
 }
 
-#undef core_map_grid
 #endif
 
 /* Creature-record view (catalog 3). */
@@ -1120,9 +1108,6 @@ unsigned int pointer_flag_mask(qmajik_event_record far *record)
 #include "gstate.h"
 /* Map-cell display glyph selection recovered from MAJIK.EXE. */
 
-#define glyph_map \
-    shared_game_state.grid
-#define glyph_hero shared_game_state.hero
 
 /* Pick the glyph a map square shows: a confused hero sees a random glyph;
    a concealment effect on the square, creature, or an unburied item
@@ -1139,11 +1124,11 @@ unsigned int map_cell_glyph(register int row, int column)
     int terrain;
     register unsigned int resolved_glyph;
 
-    if ((glyph_hero->state_flags & QMAJIK_CREATURE_CONFUSED) != 0)
+    if ((shared_game_state.hero->state_flags & QMAJIK_CREATURE_CONFUSED) != 0)
         return random_below(QMAJIK_CONFUSION_GLYPH_FACES) +
             QMAJIK_CONFUSION_GLYPH_BASE;
 
-    effect = cell_record_lists.objects[glyph_map[row].cells[column].record_list];
+    effect = cell_record_lists.objects[shared_game_state.grid[row].cells[column].record_list];
     if ((effect = find_record_by_tag(
              effect, QMAJIK_TAG_CONCEALED_ITEM)) != 0) {
         if (effect->magnitude == QMAJIK_RUBBLE_GLYPH)
@@ -1151,11 +1136,11 @@ unsigned int map_cell_glyph(register int row, int column)
         return effect->magnitude;
     }
 
-    actor = cell_actor_lists[glyph_map[row].cells[column].creature];
+    actor = cell_actor_lists[shared_game_state.grid[row].cells[column].creature];
     if (actor != 0) {
         resolved_glyph = 0;
         if ((actor->state_flags & QMAJIK_CREATURE_HIDDEN) == 0 ||
-            (glyph_hero->state_flags & QMAJIK_CREATURE_SEES_HIDDEN) != 0)
+            (shared_game_state.hero->state_flags & QMAJIK_CREATURE_SEES_HIDDEN) != 0)
             resolved_glyph = actor->glyph;
         if ((effect = find_record_by_tag(
                  actor->effects, QMAJIK_TAG_CONCEALED_ITEM)) != 0 &&
@@ -1170,7 +1155,7 @@ unsigned int map_cell_glyph(register int row, int column)
             return resolved_glyph;
     }
 
-    node = floor_item_lists[glyph_map[row].cells[column].floor_list];
+    node = floor_item_lists[shared_game_state.grid[row].cells[column].floor_list];
     while (node != 0) {
         if ((node->flags & QMAJIK_ITEM_IN_PILE) == 0) {
             if ((effect = find_record_by_tag(
@@ -1193,7 +1178,7 @@ unsigned int map_cell_glyph(register int row, int column)
     }
 
     terrain =
-        glyph_map[row].cells[column].terrain;
+        shared_game_state.grid[row].cells[column].terrain;
     definition = &item_catalog.terrain_and_fixture_kinds[terrain];
 
 use_definition:
@@ -1201,8 +1186,6 @@ use_definition:
 }
 
 
-#undef glyph_hero
-#undef glyph_map
 /* ===== End inlined source: mapglyph.c ===== */
 /* ===== Begin inlined source: partyall.c ===== */
 /* Complete item-factory and starting-library implementation. */
@@ -1369,11 +1352,11 @@ int populate_generated_items(int level)
     pile_anchor = 0;
     pile_remaining = 0;
 
-    if (item_factory_level < QMAJIK_STOCK_FIRST_DEPTH_BAND)
+    if (shared_game_state.dungeon_level < QMAJIK_STOCK_FIRST_DEPTH_BAND)
         common_item_threshold = QMAJIK_STOCK_FIRST_COMMON_CHANCE;
-    else if (item_factory_level < QMAJIK_STOCK_SECOND_DEPTH_BAND)
+    else if (shared_game_state.dungeon_level < QMAJIK_STOCK_SECOND_DEPTH_BAND)
         common_item_threshold = QMAJIK_STOCK_SECOND_COMMON_CHANCE;
-    else if (item_factory_level < QMAJIK_STOCK_THIRD_DEPTH_BAND)
+    else if (shared_game_state.dungeon_level < QMAJIK_STOCK_THIRD_DEPTH_BAND)
         common_item_threshold = QMAJIK_STOCK_THIRD_COMMON_CHANCE;
     else
         common_item_threshold = QMAJIK_STOCK_DEEPEST_COMMON_CHANCE;
@@ -1405,12 +1388,12 @@ int populate_generated_items(int level)
         }
 
         kind = random_below(count_table_entries(item_class)) - 1;
-        if (item_factory_level < QMAJIK_STOCK_SPECIAL_LEVEL_LIMIT &&
+        if (shared_game_state.dungeon_level < QMAJIK_STOCK_SPECIAL_LEVEL_LIMIT &&
             random_below(QMAJIK_STOCK_SPECIAL_ROLL_FACES) <
                 QMAJIK_STOCK_SPECIAL_ROLL_UNDER) {
             item_class = QMAJIK_STOCK_EARLY_SPECIAL_ITEM_CLASS;
             kind = QMAJIK_STOCK_EARLY_SPECIAL_KIND;
-        } else if (item_factory_level <
+        } else if (shared_game_state.dungeon_level <
                        QMAJIK_STOCK_SPECIAL_LEVEL_LIMIT &&
                    random_below(QMAJIK_STOCK_SPECIAL_ROLL_FACES) <
                        QMAJIK_STOCK_SPECIAL_ROLL_UNDER) {
@@ -1459,7 +1442,7 @@ int populate_generated_items(int level)
 
 first_item:
         if (random_below(QMAJIK_PERCENT_ROLL_FACES) <
-                item_factory_level) {
+                shared_game_state.dungeon_level) {
             if (random_below(QMAJIK_STOCK_CONCEAL_ROLL_FACES) <
                     QMAJIK_STOCK_CONCEAL_RUBBLE_UNDER)
                 stock_choice = QMAJIK_RUBBLE_GLYPH;
@@ -1493,9 +1476,6 @@ next_attempt:
 }
 /* ===== End inlined source: stockgen.c ===== */
 
-#define record_count_for_kind count_table_entries
-#define create_random_record manufacture_item
-#define place_random_record place_on_map
 /* ===== Begin inlined source: randrec.c ===== */
 #include "qapi.h"
 /* Random record placement loop recovered from MAJIK.EXE. */
@@ -1517,23 +1497,19 @@ int drop_hoard(int class_value, int count, int row, int column)
         } while (kind > QMAJIK_HOARD_COMMON_CLASS_MAXIMUM &&
                  kind != QMAJIK_HOARD_COIN_CLASS);
 
-        variant_index = random_below(record_count_for_kind(kind)) - 1;
-        record = create_random_record(
+        variant_index = random_below(count_table_entries(kind)) - 1;
+        record = manufacture_item(
             kind, variant_index, QMAJIK_RANDOM_CHOICE, class_value,
             QMAJIK_RANDOM_CHOICE, QMAJIK_RANDOM_CHOICE);
         if (record == 0)
             index--;
         else
-            place_random_record(row, column, record);
+            place_on_map(row, column, record);
     }
     return 0;
 }
 /* ===== End inlined source: randrec.c ===== */
-#undef place_random_record
-#undef create_random_record
-#undef record_count_for_kind
 
-#define create_generation_record make_record
 /* ===== Begin inlined source: itemmake.c ===== */
 #include "qapi.h"
 #include "itemgen.h"
@@ -1717,10 +1693,10 @@ qmajik_item far *manufacture_item(
                 while (property != 0) {
                     rolled_or_master_mark =
                         property->kind & QMAJIK_MASTER_VARIANT_MARK;
-                    effect = create_generation_record(
+                    effect = make_record(
                             property->kind,
                             rolled_or_master_mark
-                                ? spell_action_definitions[
+                                ? type_catalog.action_definitions[
                                       property->kind &
                                       QMAJIK_MASTER_VARIANT_INDEX_MASK]
                                       .strength
@@ -1770,7 +1746,6 @@ finished:
     return item_chain;
 }
 /* ===== End inlined source: itemmake.c ===== */
-#undef create_generation_record
 
 /* ===== Begin inlined source: genlink.c ===== */
 #include "qapi.h"
@@ -1797,7 +1772,6 @@ int attach_generation_record(qmajik_pool_record far * far *head,
 }
 /* ===== End inlined source: genlink.c ===== */
 
-#define display_message write_message_line
 /* ===== Begin inlined source: gemwin.c ===== */
 #include "qapi.h"
 #include "items.h"
@@ -1839,9 +1813,9 @@ scan_cursor:
     follower_count++;
     if (follower_count != QMAJIK_GEM_CHAIN_REQUIRED_FOLLOWERS)
         goto advance_cursor;
-    display_message(item_name_data.you_have_collected_all_the_gems_text);
-    display_message(item_name_data.you_are_a_winner_text);
-    display_message(item_name_data.please_retire_this_character_text);
+    write_message_line(item_name_data.you_have_collected_all_the_gems_text);
+    write_message_line(item_name_data.you_are_a_winner_text);
+    write_message_line(item_name_data.please_retire_this_character_text);
 
 invalid_chain:
     return 0;
@@ -1861,7 +1835,6 @@ test_cursor:
     goto invalid_chain;
 }
 /* ===== End inlined source: gemwin.c ===== */
-#undef display_message
 
 /* ===== Begin inlined source: spelllib.c ===== */
 #include "qapi.h"
@@ -1927,9 +1900,8 @@ qmajik_item far *manufacture_spell_library(unsigned int traditions,
     for (level = 0; level < requested_levels; ++level) {
         if ((traditions & QMAJIK_SPELLBOOK_DIVINE) != 0) {
             spell_index = 0;
-            while ((unsigned int)spell_action_definitions[
-                       divine_spells[spell_index]].definition_parameters[
-                           QMAJIK_ACTION_BOOK_DEPTH_PARAMETER_INDEX] !=
+            while ((unsigned int)type_catalog.action_definitions[
+                       divine_spells[spell_index]].requirements.spell_level !=
                    (unsigned int)level + 1)
                 ++spell_index;
 
@@ -1940,10 +1912,10 @@ add_divine_spell:
                     record = make_record(
                         divine_spells[spell_index] |
                             QMAJIK_MASTER_VARIANT_MARK,
-                        spell_action_definitions[
+                        type_catalog.action_definitions[
                             divine_spells[spell_index]].strength,
                         requested_levels, QMAJIK_TAG_SPELL_LIBRARY,
-                        spell_action_definitions[
+                        type_catalog.action_definitions[
                             divine_spells[spell_index]].handler);
                     attach_generation_record(&item->effects, record, 0);
                 }
@@ -1952,9 +1924,8 @@ add_divine_spell:
                         QMAJIK_MASTER_VARIANT_LIST_END)
                     goto divine_done;
 check_divine_spell:
-            if ((unsigned int)spell_action_definitions[
-                    divine_spells[spell_index]].definition_parameters[
-                        QMAJIK_ACTION_BOOK_DEPTH_PARAMETER_INDEX] ==
+            if ((unsigned int)type_catalog.action_definitions[
+                    divine_spells[spell_index]].requirements.spell_level ==
                 (unsigned int)level + 1)
                 goto add_divine_spell;
 divine_done:
@@ -1963,9 +1934,8 @@ divine_done:
 
         if ((traditions & QMAJIK_SPELLBOOK_ARCANE) != 0) {
             spell_index = 0;
-            while ((unsigned int)spell_action_definitions[
-                       arcane_spells[spell_index]].definition_parameters[
-                           QMAJIK_ACTION_BOOK_DEPTH_PARAMETER_INDEX] !=
+            while ((unsigned int)type_catalog.action_definitions[
+                       arcane_spells[spell_index]].requirements.spell_level !=
                    (unsigned int)level + 1)
                 ++spell_index;
 
@@ -1976,10 +1946,10 @@ add_arcane_spell:
                     record = make_record(
                         arcane_spells[spell_index] |
                             QMAJIK_MASTER_VARIANT_MARK,
-                        spell_action_definitions[
+                        type_catalog.action_definitions[
                             arcane_spells[spell_index]].strength,
                         requested_levels, QMAJIK_TAG_SPELL_LIBRARY,
-                        spell_action_definitions[
+                        type_catalog.action_definitions[
                             arcane_spells[spell_index]].handler);
                     attach_generation_record(&item->effects, record, 0);
                 }
@@ -1988,9 +1958,8 @@ add_arcane_spell:
                         QMAJIK_MASTER_VARIANT_LIST_END)
                     goto arcane_done;
 check_arcane_spell:
-            if ((unsigned int)spell_action_definitions[
-                    arcane_spells[spell_index]].definition_parameters[
-                        QMAJIK_ACTION_BOOK_DEPTH_PARAMETER_INDEX] ==
+            if ((unsigned int)type_catalog.action_definitions[
+                    arcane_spells[spell_index]].requirements.spell_level ==
                 (unsigned int)level + 1)
                 goto add_arcane_spell;
 arcane_done:

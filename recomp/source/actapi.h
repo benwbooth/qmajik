@@ -35,6 +35,6 @@ int value_band QMAJIK_CALL_PARAMS((qmajik_actor far *record));
 qmajik_actor far *create_creature(int kind_index, int variant, int form, int level);
 qmajik_item far *find_random_nearby_object QMAJIK_CALL_PARAMS((int far *center_row, int far *center_column));
 void far * destroy_actor();
-void far *choose_related_record QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
+char far *choose_related_record QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
 
 #endif

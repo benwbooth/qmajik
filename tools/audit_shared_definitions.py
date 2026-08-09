@@ -440,12 +440,10 @@ def main():
         )
 
     data_accessor_sites = macros.get("QMAJIK_GAME_DATA_ADDRESS", [])
-    if (len(data_accessor_sites) != 1 or
-            data_accessor_sites[0][0] != "gstate.h"):
+    if data_accessor_sites:
         errors.append(
-            "canonical game-data accessor owner changed: " +
-            (", ".join("%s:%d" % item for item in data_accessor_sites)
-             or "missing")
+            "byte-address game-data accessors remain: " +
+            ", ".join("%s:%d" % item for item in data_accessor_sites)
         )
 
     storage = collections.defaultdict(list)
@@ -501,7 +499,7 @@ def main():
           (len(repeated_cross_file) - len(repeated_constants)))
     print("  legacy conditional game-data layouts: %d" %
           len(legacy_layout_sites))
-    print("  canonical game-data accessor definitions: %d" %
+    print("  byte-address game-data accessor definitions: %d" %
           len(data_accessor_sites))
     print("  duplicate unconditional external storage names: %d" %
           len(duplicate_storage))

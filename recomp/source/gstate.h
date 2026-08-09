@@ -13,11 +13,17 @@ typedef struct qmajik_direction_turn {
     int right_turn;
 } qmajik_direction_turn;
 
-/* The two-byte draw-through glyph buffer is also passed by value to the
-   blink helper, so retain byte-string and word views of the same storage. */
+typedef struct qmajik_glyph_text_parts {
+    char character;
+    char terminator;
+} qmajik_glyph_text_parts;
+
+/* The draw-through glyph is both a terminated one-character string and the
+   packed character/attribute word accepted by the blink helper. */
 typedef union qmajik_glyph_echo {
     unsigned int word;
-    unsigned char bytes[QMAJIK_GLYPH_ECHO_BYTES];
+    char text[QMAJIK_GLYPH_ECHO_BYTES];
+    qmajik_glyph_text_parts parts;
 } qmajik_glyph_echo;
 
 /* Pointers to the thirty-six help lines displayed by the command-summary

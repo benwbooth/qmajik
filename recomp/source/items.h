@@ -21,8 +21,7 @@ typedef struct qmajik_item {
     qmajik_pool_record far *effects;
 } qmajik_item;
 
-/* Container and spellbook records reuse the effect-chain slot for contents. */
-#define QMAJIK_ITEM_CONTENTS(item) ((item)->effects)
+/* Container and spellbook contents use this same record-chain field. */
 
 /* One 33-byte item variant descriptor (NAMING-catalog.md section 7). */
 typedef struct qmajik_item_variant {

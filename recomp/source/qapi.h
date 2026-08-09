@@ -48,7 +48,5 @@
 
 #include "qplat.h"
 #include "itemcat.h"
-#include "actcat.h"
-#include "handcat.h"
 
 #endif

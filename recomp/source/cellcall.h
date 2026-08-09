@@ -58,7 +58,6 @@ int text_different QMAJIK_CALL_PARAMS((char far *left, char far *right));
 int unlink_and_recycle_record(qmajik_pool_record far *record);
 int unlink_cell_link(qmajik_effect_record far *record, int row, int column);
 int unlink_headed_node();
-int add_cell_payload();
 void add_object_to_cell();
 void delay();
 int moveto();

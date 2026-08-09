@@ -18,13 +18,6 @@ enum calendar_rule {
     CALENDAR_DISPLAY_BASE = 1
 };
 
-/* Keep the original near-data access while sharing one canonical layout. */
-#define calendar_state \
-    shared_game_state
-#define tell_time_state \
-    shared_game_state
-
 extern char far shared_message_buffer[];
-#define tell_time_buffer shared_message_buffer
 
 #endif

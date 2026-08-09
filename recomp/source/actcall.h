@@ -19,7 +19,7 @@ int apply_source_focus_action(qmajik_effect_record far *source,
 QMAJIK_ATTACH_EFFECT_RETURN attach_item_effect();
 int can_see_coordinate();
 int cell_accepts_object();
-void far *choose_related_record QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
+char far *choose_related_record QMAJIK_CALL_PARAMS((qmajik_actor far *owner));
 int clear_bytes();
 int clear_node_marks QMAJIK_CALL_PARAMS((qmajik_actor far *record));
 int collect_filter_nodes QMAJIK_CALL_PARAMS((qmajik_actor far *record, unsigned int mask));

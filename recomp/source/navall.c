@@ -13,10 +13,6 @@
 
 
 
-#define actor_status rest_actor_status
-#define effect_record rest_effect_record
-#define actor_record rest_actor_record
-#define shared_actor_state_record rest_shared_actor_state_record
 /* ===== Begin inlined source: rest.c ===== */
 #include "qapi.h"
 #include "records.h"
@@ -84,10 +80,6 @@ int update_actor_rest(qmajik_actor far *actor)
     return 1;
 }
 /* ===== End inlined source: rest.c ===== */
-#undef shared_actor_state_record
-#undef actor_record
-#undef effect_record
-#undef actor_status
 
 /* ===== Begin inlined source: alconf.c ===== */
 #include "qapi.h"
@@ -329,11 +321,7 @@ char still_webbed_message[] = "you are still stuck in the web";
 #endif
 
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
-#define selected_record \
-    shared_game_state.focus_actor
 /* The hero pointer (DGROUP+0x143, 0x406B3). */
-#define active_record \
-    shared_game_state.hero
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_EFFECT_ACTIONS
 /* Cursed-equipment message: play sound 0x13 and, when the acting
@@ -341,7 +329,7 @@ char still_webbed_message[] = "you are still stuck in the web";
 int show_if_selected_record(void)
 {
     play_sound_effect(QMAJIK_SOUND_PAIRS_REPEATED);
-    if (selected_record == active_record)
+    if (shared_game_state.focus_actor == shared_game_state.hero)
         write_message_line(cursed_item_weld_message);
     return 0;
 }
@@ -353,7 +341,7 @@ int show_if_selected_record(void)
 int update_active_record_value(qmajik_actor far *actor,
                                void far *unused_context)
 {
-    if (active_record == actor)
+    if (shared_game_state.hero == actor)
         write_message_line(still_webbed_message);
     actor->stored_moves += pace_after_effects(actor);
     return 1;
@@ -392,8 +380,6 @@ enum protection_temperament_rule {
 };
 
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
-#define selected_actor \
-    shared_game_state.focus_actor
 
 /* Effect-total callback: when the acting creature ranks wary or above
    (temperament >= 6), add the protection record's magnitude, telling
@@ -402,8 +388,8 @@ int add_high_level_value(void far *candidate,
                          qmajik_pool_record far *record,
                          int running_total)
 {
-    if (selected_actor->temperament >= PROTECTION_WARY_MINIMUM) {
-        if (active_record == candidate)
+    if (shared_game_state.focus_actor->temperament >= PROTECTION_WARY_MINIMUM) {
+        if (shared_game_state.hero == candidate)
             write_message_line(feel_protected_message);
         return record->magnitude + running_total;
     }
@@ -416,8 +402,8 @@ int add_low_level_value(void far *candidate,
                         qmajik_pool_record far *record,
                         int running_total)
 {
-    if (selected_actor->temperament <= PROTECTION_LOW_MAXIMUM) {
-        if (active_record == candidate)
+    if (shared_game_state.focus_actor->temperament <= PROTECTION_LOW_MAXIMUM) {
+        if (shared_game_state.hero == candidate)
             write_message_line(feel_protected_message);
         return record->magnitude + running_total;
     }
@@ -425,8 +411,6 @@ int add_low_level_value(void far *candidate,
 }
 #endif
 
-#undef active_record
-#undef selected_record
 /* ===== End inlined source: actutil.c ===== */
 #undef QMAJIK_SEGMENT
 
@@ -627,7 +611,6 @@ int clear_node_marks(qmajik_actor far *record)
 typedef qmajik_actor filter_record;
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ACTOR_SYSTEM
-#define collected_list bestiary_data.work_area.scratch.filter_results
 
 /* Collect up to twenty eligible records (kind bit 0x8000 set) whose
    quality bits cover the requested mask, zero-terminating the table.
@@ -644,15 +627,15 @@ int collect_filter_nodes(filter_record far *record, unsigned int mask)
     while (node != 0 && count < QMAJIK_BESTIARY_FILTER_CAPACITY) {
         if ((node->kind & QMAJIK_MASTER_VARIANT_MARK) != 0 &&
             ((unsigned int)node->strength & mask) == mask) {
-            collected_list[count].node = node;
-            collected_list[count].mark = 0;
+            bestiary_data.work_area.scratch.filter_results[count].node = node;
+            bestiary_data.work_area.scratch.filter_results[count].mark = 0;
             ++count;
         }
         node = node->next;
         ++visited;
     }
-    collected_list[count].node = 0;
-    collected_list[count].mark = 0;
+    bestiary_data.work_area.scratch.filter_results[count].node = 0;
+    bestiary_data.work_area.scratch.filter_results[count].mark = 0;
     return count;
 }
 #endif
@@ -673,10 +656,7 @@ enum shopkeeper_tracking_rule {
 };
 
 /* +0x143 is the hero pointer (0x4_06B3, catalog section 11). */
-#define current_actor shared_game_state.hero
 /* +0x13f is the live-creature chain head (0x4_06AF). */
-#define active_actor_head shared_game_state.creature_list
-#define repair_tracking_actor(actor) clear_node_marks(actor)
 extern char far shared_message_buffer[];
 
 /* Shopkeeper turn: while the hero is in sight and within four squares,
@@ -699,12 +679,12 @@ int shopkeeper_track_customer(qmajik_actor far *actor)
     actor->stored_moves += pace_after_effects(actor);
 
     if (find_visible_actor(actor->row, actor->column,
-                           current_actor->row, current_actor->column) != 0 &&
-        __abs__(actor->row - current_actor->row) <
+                           shared_game_state.hero->row, shared_game_state.hero->column) != 0 &&
+        __abs__(actor->row - shared_game_state.hero->row) <
             SHOPKEEPER_GREETING_DISTANCE_LIMIT &&
-        __abs__(actor->column - current_actor->column) <
+        __abs__(actor->column - shared_game_state.hero->column) <
             SHOPKEEPER_GREETING_DISTANCE_LIMIT) {
-        current_actor->modes |= QMAJIK_CREATURE_SHOP_RESTRICTED;
+        shared_game_state.hero->modes |= QMAJIK_CREATURE_SHOP_RESTRICTED;
         record = find_record_by_kind(
             actor->effects, QMAJIK_EFFECT_SHOPKEEPER_WATCH);
         if (record != 0)
@@ -719,7 +699,7 @@ int shopkeeper_track_customer(qmajik_actor far *actor)
         actor->effects, QMAJIK_EFFECT_SHOPKEEPER_WATCH);
     if (record != 0) {
         found = 0;
-        item = current_actor->inventory;
+        item = shared_game_state.hero->inventory;
         while (item != 0) {
             if ((item->flags & QMAJIK_ITEM_SHOP_STOCK) != 0) {
                 found = 1;
@@ -728,8 +708,8 @@ int shopkeeper_track_customer(qmajik_actor far *actor)
             item = item->next;
         }
 
-        if (found == 0 && current_actor->equipment_slots != 0) {
-            slot = current_actor->equipment_slots->items;
+        if (found == 0 && shared_game_state.hero->equipment_slots != 0) {
+            slot = shared_game_state.hero->equipment_slots->items;
             for (index = 0; index < QMAJIK_EQUIPMENT_SLOT_COUNT; ++index) {
                 item = *slot;
                 while (item != 0) {
@@ -746,40 +726,40 @@ int shopkeeper_track_customer(qmajik_actor far *actor)
         }
 
         if (found != 0) {
-            if (__abs__(actor->row - current_actor->row) <
+            if (__abs__(actor->row - shared_game_state.hero->row) <
                     SHOPKEEPER_WARNING_DISTANCE_LIMIT &&
-                __abs__(actor->column - current_actor->column) <
+                __abs__(actor->column - shared_game_state.hero->column) <
                     SHOPKEEPER_WARNING_DISTANCE_LIMIT) {
                 strcpy(shared_message_buffer, tracking_subject_prefix);
                 strcat(shared_message_buffer,
-                       describe_related_owner(current_actor));
+                       describe_related_owner(shared_game_state.hero));
                 strcat(shared_message_buffer, tracking_subject_suffix);
                 write_message_line(shared_message_buffer);
                 write_message_line(tracking_visible_message);
                 return 1;
             }
 
-            current_actor->modes &= QMAJIK_CLEAR_BYTE_BIT_2_MASK;
+            shared_game_state.hero->modes &= QMAJIK_CLEAR_BYTE_BIT_2_MASK;
             write_message_line(tracking_lost_message);
             actor->modes &= QMAJIK_CLEAR_BYTE_BIT_0_MASK;
             detach_and_free_effect(actor, record);
 
-            cursor = active_actor_head;
+            cursor = shared_game_state.creature_list;
             while (cursor != 0) {
                 if (cursor->kind_index == SHOPKEEPER_TOWNSFOLK_KIND &&
                     cursor->variant == SHOPKEEPER_GUARD_VARIANT) {
                     set_record_state(cursor, QMAJIK_CREATURE_HUNTING);
-                    cursor->quarry = current_actor;
+                    cursor->quarry = shared_game_state.hero;
                     cursor->modes &= QMAJIK_CLEAR_BYTE_BIT_0_MASK;
                 }
                 cursor = cursor->next;
             }
-            repair_tracking_actor(current_actor);
-        } else if (__abs__(actor->row - current_actor->row) >
+            clear_node_marks(shared_game_state.hero);
+        } else if (__abs__(actor->row - shared_game_state.hero->row) >
                        SHOPKEEPER_WARNING_DISTANCE_LIMIT ||
-                   __abs__(actor->column - current_actor->column) >
+                   __abs__(actor->column - shared_game_state.hero->column) >
                        SHOPKEEPER_WARNING_DISTANCE_LIMIT) {
-            current_actor->modes &= QMAJIK_CLEAR_BYTE_BIT_2_MASK;
+            shared_game_state.hero->modes &= QMAJIK_CLEAR_BYTE_BIT_2_MASK;
             if (record != 0)
                 detach_and_free_effect(actor, record);
         }
@@ -788,15 +768,11 @@ int shopkeeper_track_customer(qmajik_actor far *actor)
 }
 /* ===== End inlined source: track.c ===== */
 
-#define actor_record fallback_actor_record
-#define direction_neighbors fallback_direction_neighbors
-#define shared_direction_state_record fallback_shared_direction_state_record
 /* ===== Begin inlined source: dirtry.c ===== */
 #include "qapi.h"
 #include "gstate.h"
 /* Actor-direction fallback search recovered from MAJIK.EXE. */
 
-#define update_actor_state(actor) update_actor_rest(actor)
 
 /* Step ladder: try the wanted direction, then veer 45, 90 and 135
    degrees right and left of it in turn.  An actor boxed in on all
@@ -849,20 +825,14 @@ int try_actor_direction_fallbacks(qmajik_actor far *actor,
         }
     }
     if (step_result == 0)
-        update_actor_state(actor);
+        update_actor_rest(actor);
     return 1;
 }
 /* ===== End inlined source: dirtry.c ===== */
-#undef shared_direction_state_record
-#undef direction_neighbors
-#undef actor_record
 
 /* The first half's fragment macros must not leak into the parley half. */
-#undef current_actor
-#undef active_actor_head
 #undef selected_record
 #undef active_record
-#undef selected_actor
 #undef shared_actor_state
 #undef shared_direction_state
 #undef shared_navigation_state
@@ -984,16 +954,13 @@ int dispatch_acting_item_success_alt(void far *unused_target,
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_ITEM_SYSTEM
 /* The creature whose turn is being taken (DGROUP+0x135, 0x406A5). */
-#define acting_creature \
-    shared_game_state.focus_actor
 /* The zero-returning sibling of the wrappers above. */
 int dispatch_acting_item_failure(void far *unused_target,
                                  qmajik_item far *item)
 {
-    dispatch_item_action(acting_creature, item);
+    dispatch_item_action(shared_game_state.focus_actor, item);
     return 0;
 }
-#undef acting_creature
 #endif
 
 
@@ -1140,16 +1107,11 @@ typedef qmajik_effect_record parley_record;
  * anchored below the video-class byte the code calls video_class.
  */
 /* Per-class kind-table pointers in the semantic item catalog. */
-#define definition_groups item_catalog.class_tables
-#define spell_definitions type_catalog.action_definitions
 typedef qmajik_actor far * far *parley_actor_table;
 typedef parley_record far * far *parley_field_table;
 /* +4 / +8 are the creature and record list tables at 0x4_0ACE and
    0x4_0AD2 (catalog section 9). */
-#define message_buffer shared_message_buffer
 
-#define parley_hands(actor) \
-    (&(actor)->equipment_slots->hands)
 
 
 int parley_spell_endowment(qmajik_actor far *teacher,
@@ -1290,8 +1252,8 @@ parley_menu:
     clear_screen_rows(PARLEY_SCREEN_ROW_COUNT);
     moveto(step_across,
            step_down);
-    sprintf(message_buffer, parley_title);
-    draw_game_text(text_colour, message_buffer);
+    sprintf(shared_message_buffer, parley_title);
+    draw_game_text(text_colour, shared_message_buffer);
     play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
     show_splash_art(PARLEY_SPLASH_COLOUR);
     if (available_action_count > PARLEY_STANDARD_ACTION_COUNT)
@@ -1304,25 +1266,25 @@ parley_menu:
             (selection_index + PARLEY_FIRST_OPTION_ROW) *
                 step_down +
                 step_down);
-        sprintf(message_buffer, actions[selection_index]);
-        draw_game_text(text_colour, message_buffer);
+        sprintf(shared_message_buffer, actions[selection_index]);
+        draw_game_text(text_colour, shared_message_buffer);
         ++selection_index;
     }
 
-    strcpy(message_buffer, parley_mood_prefix);
-    strcat(message_buffer, moods[disposition]);
+    strcpy(shared_message_buffer, parley_mood_prefix);
+    strcat(shared_message_buffer, moods[disposition]);
     if (disposition < PARLEY_DISPOSITION_BREAKS_OFF) {
-        strcat(message_buffer, parley_breaks_off);
+        strcat(shared_message_buffer, parley_breaks_off);
         if (disposition < PARLEY_DISPOSITION_FREE_ATTACK) {
             target->modes &= QMAJIK_CREATURE_CAN_NOTICE_MASK;
             set_record_state(target, QMAJIK_CREATURE_HUNTING);
             target->quarry = actor;
-            strcat(message_buffer, parley_attacks);
+            strcat(shared_message_buffer, parley_attacks);
         }
         if (disposition_effect == 0)
             prepend_effect_record(target, QMAJIK_EFFECT_PARLEY_TEMPER,
                                   0, disposition, 0, 0);
-        write_message_line(message_buffer);
+        write_message_line(shared_message_buffer);
         write_message_line(parley_continue);
         read_and_echo_key();
         redraw_screen_rows(PARLEY_SCREEN_ROW_COUNT);
@@ -1334,8 +1296,8 @@ spend_turn:
     goto succeeded;
 
 continue_parley:
-    strcat(message_buffer, parley_prompt);
-    write_message_line(message_buffer);
+    strcat(shared_message_buffer, parley_prompt);
+    write_message_line(shared_message_buffer);
     input_or_charisma = read_key_code();
 
     switch (input_or_charisma) {
@@ -1462,7 +1424,7 @@ succeeded:
         goto parley_menu;
 
     case 'g':
-        if (parley_hands(actor) == 0 && actor->inventory == 0) {
+        if (actor->equipment_slots == 0 && actor->inventory == 0) {
             write_message_line(parley_nothing_to_give);
             goto parley_menu;
         }
@@ -1471,34 +1433,34 @@ succeeded:
             write_message_line(parley_nothing_chosen);
             goto parley_menu;
         }
-        if (parley_hands(actor)->right_hand == selected_item &&
-            any_effect_handles(parley_hands(actor)->right_hand->effects,
+        if (actor->equipment_slots->hands.right_hand == selected_item &&
+            any_effect_handles(actor->equipment_slots->hands.right_hand->effects,
                                QMAJIK_TAG_FASTENED_ITEM, actor) != 0)
             goto parley_menu;
-        if (parley_hands(actor)->left_hand == selected_item &&
-            any_effect_handles(parley_hands(actor)->left_hand->effects,
+        if (actor->equipment_slots->hands.left_hand == selected_item &&
+            any_effect_handles(actor->equipment_slots->hands.left_hand->effects,
                                QMAJIK_TAG_FASTENED_ITEM, actor) != 0)
             goto parley_menu;
 
-        if (parley_hands(actor)->right_hand != selected_item &&
-            parley_hands(actor)->left_hand != selected_item) {
+        if (actor->equipment_slots->hands.right_hand != selected_item &&
+            actor->equipment_slots->hands.left_hand != selected_item) {
             unlink_actor_node(actor, selected_item);
             selected_item->row = actor->row;
             selected_item->column = actor->column;
         }
-        if (parley_hands(actor)->right_hand == selected_item) {
-            parley_hands(actor)->right_hand = 0;
-            if (parley_hands(actor)->left_hand == selected_item)
-                parley_hands(actor)->left_hand = 0;
+        if (actor->equipment_slots->hands.right_hand == selected_item) {
+            actor->equipment_slots->hands.right_hand = 0;
+            if (actor->equipment_slots->hands.left_hand == selected_item)
+                actor->equipment_slots->hands.left_hand = 0;
         }
-        if (parley_hands(actor)->left_hand == selected_item)
-            parley_hands(actor)->left_hand = 0;
+        if (actor->equipment_slots->hands.left_hand == selected_item)
+            actor->equipment_slots->hands.left_hand = 0;
 
         add_object_chain_to_cell(target->row, target->column, selected_item);
         ++disposition;
         disposition = disposition > PARLEY_DISPOSITION_MAXIMUM ?
                       PARLEY_DISPOSITION_MAXIMUM : disposition;
-        item_definition = definition_groups[selected_item->item_class] + selected_item->kind;
+        item_definition = item_catalog.class_tables[selected_item->item_class] + selected_item->kind;
         item_descriptor = item_definition->variants + selected_item->variant;
         item_value += item_descriptor->base_value;
         if ((current_effect = find_record_by_kind(
@@ -1586,7 +1548,7 @@ parley_ungrateful_message:
             write_message_line(parley_not_stock);
             goto parley_menu;
         }
-        item_definition = definition_groups[selected_item->item_class] + selected_item->kind;
+        item_definition = item_catalog.class_tables[selected_item->item_class] + selected_item->kind;
         item_descriptor = item_definition->variants + selected_item->variant;
         item_value = 0;
         if ((selected_item->flags & QMAJIK_ITEM_IDENTIFIED) != 0) {
@@ -1607,11 +1569,11 @@ parley_ungrateful_message:
         }
 
 show_buy_price:
-        strcpy(message_buffer, parley_costs);
-        strcat(message_buffer,
+        strcpy(shared_message_buffer, parley_costs);
+        strcat(shared_message_buffer,
                itoa(item_value, number_buffer, PARLEY_DECIMAL_RADIX));
-        strcat(message_buffer, parley_pay);
-        write_message_line(message_buffer);
+        strcat(shared_message_buffer, parley_pay);
+        write_message_line(shared_message_buffer);
         purchase_answer = read_key_code();
         if (purchase_answer == 'n') {
             input_or_charisma =
@@ -1622,12 +1584,12 @@ show_buy_price:
                 item_value -=
                     ((input_or_charisma - QMAJIK_AVERAGE_CHARISMA) *
                      item_value) / QMAJIK_CHARISMA_PRICE_DIVISOR;
-                strcpy(message_buffer, parley_friend_price);
-                strcat(message_buffer,
+                strcpy(shared_message_buffer, parley_friend_price);
+                strcat(shared_message_buffer,
                        itoa(item_value, number_buffer,
                             PARLEY_DECIMAL_RADIX));
-                strcat(message_buffer, parley_pay);
-                write_message_line(message_buffer);
+                strcat(shared_message_buffer, parley_pay);
+                write_message_line(shared_message_buffer);
                 purchase_answer = read_key_code();
             }
         }
@@ -1654,7 +1616,7 @@ show_buy_price:
         selected_item = notify_matching_items(actor, 0, 0);
         if (selected_item == 0)
             goto parley_menu;
-        item_definition = definition_groups[selected_item->item_class] + selected_item->kind;
+        item_definition = item_catalog.class_tables[selected_item->item_class] + selected_item->kind;
         item_descriptor = item_definition->variants + selected_item->variant;
         item_value = 0;
         if ((int)actor->level - PARLEY_UNKNOWN_ITEM_LEVEL_MARGIN >
@@ -1686,12 +1648,12 @@ show_buy_price:
         }
 
 show_sell_price:
-        strcpy(message_buffer, parley_will_pay);
-        strcat(message_buffer,
+        strcpy(shared_message_buffer, parley_will_pay);
+        strcat(shared_message_buffer,
                itoa(item_value / PARLEY_SELL_PRICE_DIVISOR + 1,
                     number_buffer, PARLEY_DECIMAL_RADIX));
-        strcat(message_buffer, parley_sell_prompt);
-        write_message_line(message_buffer);
+        strcat(shared_message_buffer, parley_sell_prompt);
+        write_message_line(shared_message_buffer);
         purchase_answer = read_key_code();
         if (purchase_answer != 'y')
             goto parley_menu;
@@ -1706,10 +1668,10 @@ show_sell_price:
                 target, QMAJIK_EFFECT_SHOP_CREDIT, 0, 0, 0, 0);
         current_effect->magnitude +=
             item_value / PARLEY_SELL_PRICE_DIVISOR + 1;
-        if (parley_hands(actor)->right_hand == selected_item)
-            parley_hands(actor)->right_hand = 0;
-        else if (parley_hands(actor)->left_hand == selected_item)
-            parley_hands(actor)->left_hand = 0;
+        if (actor->equipment_slots->hands.right_hand == selected_item)
+            actor->equipment_slots->hands.right_hand = 0;
+        else if (actor->equipment_slots->hands.left_hand == selected_item)
+            actor->equipment_slots->hands.left_hand = 0;
         else
             unlink_actor_node(actor, selected_item);
         selected_item->flags |= QMAJIK_ITEM_SHOP_STOCK;
@@ -1730,12 +1692,12 @@ show_sell_price:
                 current_effect, QMAJIK_EFFECT_SHOP_CREDIT);
         }
         if (current_effect != 0) {
-            strcpy(message_buffer, parley_credit_prefix);
-            strcat(message_buffer,
+            strcpy(shared_message_buffer, parley_credit_prefix);
+            strcat(shared_message_buffer,
                    itoa(current_effect->magnitude, number_buffer,
                         PARLEY_DECIMAL_RADIX));
-            strcat(message_buffer, parley_credit_suffix);
-            write_message_line(message_buffer);
+            strcat(shared_message_buffer, parley_credit_suffix);
+            write_message_line(shared_message_buffer);
         } else {
             write_message_line(parley_no_credit);
         }
@@ -1812,7 +1774,7 @@ int parley_spell_endowment(qmajik_actor far *teacher,
 
     spell_limit = eligible_spells;
     count_or_level = 0;
-    while (spell_definitions[*spell_limit].definition_parameters[2] <
+    while (type_catalog.action_definitions[*spell_limit].requirements.spell_level <
                teacher->level / PARLEY_TEACHER_LEVEL_DIVISOR + 1 &&
            *spell_limit != QMAJIK_MASTER_VARIANT_LIST_END) {
         ++count_or_level;
@@ -1833,7 +1795,7 @@ int parley_spell_endowment(qmajik_actor far *teacher,
     goto missing_book;
 find_book:
     while (book_or_page != 0 &&
-           definition_groups[book_or_page->item_class] + book_or_page->kind !=
+           item_catalog.class_tables[book_or_page->item_class] + book_or_page->kind !=
                &item_catalog.general_item_kinds[11] &&
            book_or_page->variant != QMAJIK_SPELLBOOK_ANCHOR_VARIANT)
         book_or_page = book_or_page->next;
@@ -1844,14 +1806,14 @@ missing_book:
     }
 
     while (book_or_page != 0 &&
-           definition_groups[book_or_page->item_class] + book_or_page->kind !=
+           item_catalog.class_tables[book_or_page->item_class] + book_or_page->kind !=
                &item_catalog.general_item_kinds[10] &&
            book_or_page->variant != QMAJIK_SPELLBOOK_FOLLOWER_VARIANT)
         book_or_page = book_or_page->next;
 
     count_or_level = PARLEY_FIRST_SPELL_LEVEL;
     while (book_or_page != 0 &&
-           spell_definitions[*eligible_spells].definition_parameters[2] !=
+           type_catalog.action_definitions[*eligible_spells].requirements.spell_level !=
                count_or_level &&
            count_or_level < PARLEY_SPELL_LEVEL_END) {
         ++count_or_level;
@@ -1871,27 +1833,23 @@ missing_book:
     }
 
     write_message_line(endowed_spell);
-    strcpy(message_buffer, give_spell_prefix);
-    strcat(message_buffer, spell_definitions[*eligible_spells].name);
-    write_message_line(message_buffer);
+    strcpy(shared_message_buffer, give_spell_prefix);
+    strcat(shared_message_buffer, type_catalog.action_definitions[*eligible_spells].name);
+    write_message_line(shared_message_buffer);
     attach_item_effect(
         book_or_page, *eligible_spells | QMAJIK_MASTER_VARIANT_MARK,
-        spell_definitions[*eligible_spells].strength,
-        spell_definitions[*eligible_spells].definition_parameters[2],
+        type_catalog.action_definitions[*eligible_spells].strength,
+        type_catalog.action_definitions[*eligible_spells].requirements.spell_level,
         QMAJIK_TAG_TAUGHT_SPELL,
-        spell_definitions[*eligible_spells].handler);
+        type_catalog.action_definitions[*eligible_spells].handler);
     play_sound_effect(QMAJIK_SOUND_PAIRS_DESCENDING);
     write_message_line(trainer_disappears);
     remove_parley_actor(teacher);
     return 1;
 }
 
-#undef parley_hands
 
-#undef message_buffer
 #undef display_constants
-#undef spell_definitions
-#undef definition_groups
 /* ===== End inlined source: talkcmd.c ===== */
 /* ===== Begin inlined source: navdata.c ===== */
 #include "navdata.h"
@@ -1920,7 +1878,6 @@ int arcane_spells[] = {
 char less_tired_message[] = "you are less tired";
 
 char jump_prefix[] = "the ";
-#define navigation_actor_prefix jump_prefix
 char jump_towards_player[] = " jumps towards you";
 char jump_suffix[] = " jumps";
 
@@ -2048,11 +2005,7 @@ enum pool_immersion_rule {
 };
 
 /* +0x143 is the hero pointer (0x4_06B3, catalog section 11). */
-#define current_actor \
-    shared_game_state.hero
-#define wound_message_buffer shared_message_buffer
 
-#define wound_subject_prefix navigation_actor_prefix
 char wound_start_message[] = "you are in a pool!";
 char wound_zero_message[] = "your feet get wet";
 char wound_one_message[] = "your knees get wet";
@@ -2074,24 +2027,24 @@ char wound_blocked_player_message[] = "fortunately you can breathe liquids!";
 int apply_pool_immersion(qmajik_actor far *actor,
                            wound_source far *source)
 {
-    if (current_actor == actor) {
+    if (shared_game_state.hero == actor) {
         write_message_line(wound_start_message);
         play_sound_effect(QMAJIK_SOUND_HISS_TIMED);
     }
 
     switch (source->magnitude / POOL_DEPTH_TIER_DIVISOR) {
     case POOL_WET_FEET_TIER:
-        if (current_actor == actor)
+        if (shared_game_state.hero == actor)
             write_message_line(wound_zero_message);
         break;
 
     case POOL_WET_KNEES_TIER:
-        if (current_actor == actor)
+        if (shared_game_state.hero == actor)
             write_message_line(wound_one_message);
         break;
 
     case POOL_WADING_TIER:
-        if (current_actor == actor)
+        if (shared_game_state.hero == actor)
             write_message_line(wound_two_message);
 
         actor->stored_moves +=
@@ -2102,31 +2055,31 @@ int apply_pool_immersion(qmajik_actor far *actor,
                                actor->stats->base_stats[
                                    QMAJIK_AGILITY_BASE_STAT_INDEX]) *
                 POOL_SLIP_DEXTERITY_SCALE) {
-            if (current_actor == actor) {
+            if (shared_game_state.hero == actor) {
                 write_message_line(wound_two_player_message);
-            } else if (can_see_coordinate(current_actor, actor->row,
+            } else if (can_see_coordinate(shared_game_state.hero, actor->row,
                                                actor->column) != 0) {
-                strcpy(wound_message_buffer,
-                       (char far *)wound_subject_prefix);
-                strcat(wound_message_buffer,
+                strcpy(shared_message_buffer,
+                       jump_prefix);
+                strcat(shared_message_buffer,
                        describe_related_owner(actor));
-                strcat(wound_message_buffer,
+                strcat(shared_message_buffer,
                        wound_two_observer_message);
-                write_message_line(wound_message_buffer);
+                write_message_line(shared_message_buffer);
             }
         }
         break;
 
     default:
-        if (current_actor == actor) {
+        if (shared_game_state.hero == actor) {
             write_message_line(wound_large_player_message);
-        } else if (can_see_coordinate(current_actor, actor->row,
+        } else if (can_see_coordinate(shared_game_state.hero, actor->row,
                                            actor->column) != 0) {
-            strcpy(wound_message_buffer,
-                   (char far *)wound_subject_prefix);
-            strcat(wound_message_buffer, describe_related_owner(actor));
-            strcat(wound_message_buffer, wound_large_observer_message);
-            write_message_line(wound_message_buffer);
+            strcpy(shared_message_buffer,
+                   jump_prefix);
+            strcat(shared_message_buffer, describe_related_owner(actor));
+            strcat(shared_message_buffer, wound_large_observer_message);
+            write_message_line(shared_message_buffer);
         }
 
         actor->stored_moves += pace_after_effects(actor);
@@ -2136,22 +2089,22 @@ int apply_pool_immersion(qmajik_actor far *actor,
                 source->magnitude / POOL_DEPTH_TIER_DIVISOR +
                 POOL_IMMERSION_DAMAGE_BASE;
             if (actor->stats->hit_points < 0) {
-                if (current_actor == actor) {
+                if (shared_game_state.hero == actor) {
                     write_message_line(wound_death_player_message);
-                } else if (can_see_coordinate(current_actor, actor->row,
+                } else if (can_see_coordinate(shared_game_state.hero, actor->row,
                                                    actor->column) != 0) {
-                    strcpy(wound_message_buffer,
-                           (char far *)wound_subject_prefix);
-                    strcat(wound_message_buffer,
+                    strcpy(shared_message_buffer,
+                           jump_prefix);
+                    strcat(shared_message_buffer,
                            describe_related_owner(actor));
-                    strcat(wound_message_buffer,
+                    strcat(shared_message_buffer,
                            wound_death_observer_message);
-                    write_message_line(wound_message_buffer);
+                    write_message_line(shared_message_buffer);
                 }
                 destroy_actor(actor);
                 return 1;
             }
-        } else if (current_actor == actor) {
+        } else if (shared_game_state.hero == actor) {
             write_message_line(wound_blocked_player_message);
         }
         break;
@@ -2159,8 +2112,6 @@ int apply_pool_immersion(qmajik_actor far *actor,
     return 0;
 }
 
-#undef wound_message_buffer
-#undef current_actor
 /* ===== End inlined source: wound.c ===== */
 /* ===== Begin inlined source: steal.c ===== */
 #include "qapi.h"
@@ -2170,7 +2121,6 @@ int apply_pool_immersion(qmajik_actor far *actor,
 /* This call ABI carries the shared DGROUP buffer as a near offset. */
 extern char far shared_message_buffer[];
 
-#define theft_actor_prefix navigation_actor_prefix
 char theft_tug_message[] = "you feel a tug on your pack!";
 char theft_attempt_message[] = "you attempt to steal!";
 char theft_success_prefix[] = "you steal a";
@@ -2215,7 +2165,7 @@ int resolve_actor_theft(qmajik_actor far *victim)
                 shared_game_state.hero == victim) {
                 play_sound_effect(QMAJIK_SOUND_PAIRS_DESCENDING);
                 strcpy(shared_message_buffer,
-                       (char far *)theft_actor_prefix);
+                       jump_prefix);
                 strcat(shared_message_buffer,
                        describe_related_owner(shared_game_state.focus_actor));
                 strcat(shared_message_buffer,
@@ -2243,11 +2193,9 @@ int resolve_actor_theft(qmajik_actor far *victim)
 /* Noise-driven waking and retargeting recovered from MAJIK.EXE. */
 
 /* +8 is the record/field list table at 0x4_0AD2 (catalog section 9). */
-#define follow_message_buffer shared_message_buffer
 
 static char active_follow_prefix[] = "you hear a ";
 static char active_follow_suffix[] = " bellow!";
-#define actor_follow_prefix navigation_actor_prefix
 static char actor_follow_suffix[] = " wakes up!!";
 
 /* The acting creature's noise reaches this actor.  Only masterless
@@ -2274,11 +2222,11 @@ int wake_on_noise(qmajik_actor far *actor)
     if (shared_game_state.hero == actor &&
         shared_game_state.focus_actor != shared_game_state.hero) {
         play_sound_effect(QMAJIK_SOUND_SWEEPS_THREE);
-        strcpy(follow_message_buffer, active_follow_prefix);
-        strcat(follow_message_buffer,
+        strcpy(shared_message_buffer, active_follow_prefix);
+        strcat(shared_message_buffer,
                describe_related_owner(shared_game_state.focus_actor));
-        strcat(follow_message_buffer, active_follow_suffix);
-        write_message_line(follow_message_buffer);
+        strcat(shared_message_buffer, active_follow_suffix);
+        write_message_line(shared_message_buffer);
     }
 
     if ((actor->state_flags & 2) != 0) {
@@ -2286,12 +2234,12 @@ int wake_on_noise(qmajik_actor far *actor)
         if (find_visible_actor(shared_game_state.hero->row,
                                shared_game_state.hero->column,
                                actor->row, actor->column) != 0) {
-            sprintf(follow_message_buffer,
-                    (char far *)actor_follow_prefix);
-            strcat(follow_message_buffer,
+            sprintf(shared_message_buffer,
+                    jump_prefix);
+            strcat(shared_message_buffer,
                    describe_related_owner(actor));
-            strcat(follow_message_buffer, actor_follow_suffix);
-            write_message_line(follow_message_buffer);
+            strcat(shared_message_buffer, actor_follow_suffix);
+            write_message_line(shared_message_buffer);
         }
         if (shared_game_state.focus_actor == shared_game_state.hero)
             return 1;
@@ -2315,7 +2263,6 @@ int wake_on_noise(qmajik_actor far *actor)
     return 1;
 }
 
-#undef follow_message_buffer
 /* ===== End inlined source: follow.c ===== */
 /* ===== Begin inlined source: actslave.c ===== */
 #include "qapi.h"
@@ -2328,12 +2275,8 @@ int wake_on_noise(qmajik_actor far *actor)
 /* Item kind entry, 11 bytes (catalog section 7). */
 /* Per-class kind-table pointers (item_definition_data+16765; the class-tables region
    the catalog places at 0x4_4C67, section 7). */
-#define definition_groups \
-    item_catalog.class_tables
-#define message_buffer shared_message_buffer
 extern int far menu_list_count;
 /* How many entries the last inventory menu drew. */
-#define menu_list_count menu_display_data.entry_count
 
 
 int wear_selected_item(qmajik_actor far *actor,
@@ -2355,7 +2298,6 @@ static char takeoff_prompt[] = "Take off what?";
 static char nothing_to_fast[] = "there is nothing to fasten it to!";
 static char no_place_to_put[] = "no place to put it";
 /* Shared actor article from this navigation translation unit's text pool. */
-#define article navigation_actor_prefix
 static char puts_the[] = " puts the";
 static char in_pack[] = "in it's pack";
 static char puts_on[] = " puts on the";
@@ -2402,7 +2344,7 @@ int action_t_for_actor(qmajik_actor far *actor)
     }
     clear_screen_entries();
     draw_actor_inventory(actor, QMAJIK_ITEM_LOCATION_MASK);
-    if (menu_list_count == 0) {
+    if (menu_display_data.entry_count == 0) {
         write_message_line(nothing_worn);
         return 0;
     }
@@ -2430,7 +2372,7 @@ int wear_selected_item(qmajik_actor far *actor,
     register int index;
 
     equipment_cursor = actor->equipment_slots->items;
-    definition = &definition_groups[selected->item_class][selected->kind];
+    definition = &item_catalog.class_tables[selected->item_class][selected->kind];
     descriptor = &definition->variants[selected->variant];
     if ((descriptor->flags & QMAJIK_DESCRIPTOR_FASTENS_TO_ITEM) == 0)
         goto regular_item;
@@ -2466,35 +2408,35 @@ regular_item_selected:
         goto succeeded;
 
     if ((descriptor->categories & QMAJIK_CATEGORY_SHIELD_ARM) != 0) {
-        if (actor->equipment_slots->items[1] != 0) {
+        if (actor->equipment_slots->hands.left_hand != 0) {
             if (run_tag_items(
-                    actor->equipment_slots->items[1], QMAJIK_TAG_FASTENED_ITEM) != 0)
+                    actor->equipment_slots->hands.left_hand, QMAJIK_TAG_FASTENED_ITEM) != 0)
                 goto finished;
-            insert_inventory_chain(actor, actor->equipment_slots->items[1]);
-            strcpy(message_buffer, (char far *)article);
-            strcat(message_buffer, describe_related_owner(actor));
-            strcat(message_buffer, puts_the);
-            strcat(message_buffer,
+            insert_inventory_chain(actor, actor->equipment_slots->hands.left_hand);
+            strcpy(shared_message_buffer, jump_prefix);
+            strcat(shared_message_buffer, describe_related_owner(actor));
+            strcat(shared_message_buffer, puts_the);
+            strcat(shared_message_buffer,
                    format_item_display_name(
-                       actor->equipment_slots->items[1]));
-            strcat(message_buffer, in_pack);
-            write_message_line(message_buffer);
-            if (actor->equipment_slots->items[1] ==
-                actor->equipment_slots->items[0])
-                actor->equipment_slots->items[0] = 0;
+                       actor->equipment_slots->hands.left_hand));
+            strcat(shared_message_buffer, in_pack);
+            write_message_line(shared_message_buffer);
+            if (actor->equipment_slots->hands.left_hand ==
+                actor->equipment_slots->hands.right_hand)
+                actor->equipment_slots->hands.right_hand = 0;
         }
-        actor->equipment_slots->items[1] = selected;
+        actor->equipment_slots->hands.left_hand = selected;
     }
     equipment_cursor += index;
     *equipment_cursor = selected;
 
 equipped:
-    strcpy(message_buffer, (char far *)article);
-    strcat(message_buffer, describe_related_owner(actor));
-    strcat(message_buffer, puts_on);
-    strcat(message_buffer, format_item_display_name(selected));
+    strcpy(shared_message_buffer, jump_prefix);
+    strcat(shared_message_buffer, describe_related_owner(actor));
+    strcat(shared_message_buffer, puts_on);
+    strcat(shared_message_buffer, format_item_display_name(selected));
     play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
-    write_message_line(message_buffer);
+    write_message_line(shared_message_buffer);
     walk_mutating_effects(selected, QMAJIK_TAG_ON_WEAR);
 
 finished:
@@ -2509,17 +2451,17 @@ succeeded:
 int detach_selected_item(qmajik_actor far *actor,
                          qmajik_item far *selected)
 {
-    if (actor->equipment_slots->items[0] != selected &&
-        actor->equipment_slots->items[1] != selected) {
+    if (actor->equipment_slots->hands.right_hand != selected &&
+        actor->equipment_slots->hands.left_hand != selected) {
         unlink_actor_node(actor, selected);
         goto zero_return;
     }
-    if (actor->equipment_slots->items[0] == selected) {
+    if (actor->equipment_slots->hands.right_hand == selected) {
         if (run_tag_items(selected, QMAJIK_TAG_FASTENED_ITEM) != 0)
             goto finished;
-        actor->equipment_slots->items[0] = 0;
+        actor->equipment_slots->hands.right_hand = 0;
     }
-    if (actor->equipment_slots->items[1] != selected)
+    if (actor->equipment_slots->hands.left_hand != selected)
         goto zero_return;
     if (run_tag_items(selected, QMAJIK_TAG_FASTENED_ITEM) == 0)
         goto clear_secondary;
@@ -2529,7 +2471,7 @@ finished:
     return 1;
 
 clear_secondary:
-    actor->equipment_slots->items[1] = 0;
+    actor->equipment_slots->hands.left_hand = 0;
 zero_return:
     return 0;
 }
@@ -2548,7 +2490,7 @@ int takeoff_selected_item(qmajik_actor far *actor,
     qmajik_item_kind far *definition;
     register int index;
 
-    definition = &definition_groups[selected->item_class][selected->kind];
+    definition = &item_catalog.class_tables[selected->item_class][selected->kind];
     descriptor = &definition->variants[selected->variant];
     chain_cursor = selected;
     chain_cursor->row = actor->row;
@@ -2567,7 +2509,7 @@ int takeoff_selected_item(qmajik_actor far *actor,
     }
 
     equipment_cursor = actor->equipment_slots->items;
-    definition = &definition_groups[selected->item_class][selected->kind];
+    definition = &item_catalog.class_tables[selected->item_class][selected->kind];
     descriptor = &definition->variants[selected->variant];
     if ((descriptor->flags & QMAJIK_DESCRIPTOR_FASTENS_TO_ITEM) != 0) {
         if (any_effect_handles(selected->effects, QMAJIK_TAG_ON_TAKE_OFF,
@@ -2590,23 +2532,18 @@ int takeoff_selected_item(qmajik_actor far *actor,
     }
 
     insert_inventory_chain(actor, selected);
-    strcpy(message_buffer, (char far *)article);
-    strcat(message_buffer, describe_related_owner(actor));
-    strcat(message_buffer, takes_off);
-    strcat(message_buffer, format_item_display_name(selected));
+    strcpy(shared_message_buffer, jump_prefix);
+    strcat(shared_message_buffer, describe_related_owner(actor));
+    strcat(shared_message_buffer, takes_off);
+    strcat(shared_message_buffer, format_item_display_name(selected));
     play_sound_effect(QMAJIK_SOUND_BURST_DESCENDING);
-    write_message_line(message_buffer);
+    write_message_line(shared_message_buffer);
 
 finished:
     actor->stored_moves += pace_after_effects(actor);
     return 1;
 }
 
-#undef menu_list_count
-#undef message_buffer
-#undef definition_groups
-#undef article
-#undef navigation_actor_prefix
 /* ===== End inlined source: actslave.c ===== */
 /* ===== Begin inlined source: targdraw.c ===== */
 #include "qapi.h"

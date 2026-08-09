@@ -10,42 +10,42 @@
 
 bestiary_data_layout bestiary_data = {
     {
-        { (char far *)0, 0 },
-        { (char far *)bestiary_text_13884_brown, 1 },
-        { (char far *)bestiary_text_13890_grey, 1 },
-        { (char far *)bestiary_text_13895_black, 1 },
-        { (char far *)bestiary_text_13901_red, 1 },
-        { (char far *)bestiary_text_13905_fat, 1 },
-        { (char far *)bestiary_text_13909_fruit, 1 },
-        { (char far *)bestiary_text_13884_brown, 1 },
-        { (char far *)bestiary_text_13890_grey, 1 },
-        { (char far *)bestiary_text_13895_black, 1 },
-        { (char far *)bestiary_text_13915_white, 1 },
-        { (char far *)bestiary_text_13921_ugly, 1 },
-        { (char far *)bestiary_text_13926_mangy, 1 },
-        { (char far *)bestiary_text_13932_baby, 5 },
-        { (char far *)bestiary_text_13937_small, 10 },
-        { (char far *)bestiary_text_13943_adolesant, 15 },
-        { (char far *)bestiary_text_13953_mature, 20 },
-        { (char far *)bestiary_text_13960_old, 25 },
-        { (char far *)bestiary_text_13964_ancient, 28 },
-        { (char far *)bestiary_text_13901_red, 1 },
-        { (char far *)bestiary_text_13972_green, 1 },
-        { (char far *)bestiary_text_13978_blue, 1 },
-        { (char far *)bestiary_text_13895_black, 2 },
-        { (char far *)bestiary_text_13915_white, 4 },
-        { (char far *)bestiary_text_13983_silver, 6 },
-        { (char far *)bestiary_text_13990_gold, 8 },
-        { (char far *)bestiary_text_13995_platinum, 10 },
-        { (char far *)bestiary_text_14004_were, 1 },
-        { (char far *)bestiary_text_14009_common, 3 },
-        { (char far *)bestiary_text_14016_fighter, 10 },
-        { (char far *)bestiary_text_14024_warrior, 20 },
-        { (char far *)bestiary_text_14032_slayer, 30 },
-        { (char far *)bestiary_text_14039_decaying, 5 },
-        { (char far *)bestiary_text_14048_moldy, 10 },
-        { (char far *)bestiary_text_14054_rotted, 20 },
-        { (char far *)bestiary_text_14061_putrid, 30 },
+        { 0, 0 },
+        { bestiary_text_13884_brown, 1 },
+        { bestiary_text_13890_grey, 1 },
+        { bestiary_text_13895_black, 1 },
+        { bestiary_text_13901_red, 1 },
+        { bestiary_text_13905_fat, 1 },
+        { bestiary_text_13909_fruit, 1 },
+        { bestiary_text_13884_brown, 1 },
+        { bestiary_text_13890_grey, 1 },
+        { bestiary_text_13895_black, 1 },
+        { bestiary_text_13915_white, 1 },
+        { bestiary_text_13921_ugly, 1 },
+        { bestiary_text_13926_mangy, 1 },
+        { bestiary_text_13932_baby, 5 },
+        { bestiary_text_13937_small, 10 },
+        { bestiary_text_13943_adolesant, 15 },
+        { bestiary_text_13953_mature, 20 },
+        { bestiary_text_13960_old, 25 },
+        { bestiary_text_13964_ancient, 28 },
+        { bestiary_text_13901_red, 1 },
+        { bestiary_text_13972_green, 1 },
+        { bestiary_text_13978_blue, 1 },
+        { bestiary_text_13895_black, 2 },
+        { bestiary_text_13915_white, 4 },
+        { bestiary_text_13983_silver, 6 },
+        { bestiary_text_13990_gold, 8 },
+        { bestiary_text_13995_platinum, 10 },
+        { bestiary_text_14004_were, 1 },
+        { bestiary_text_14009_common, 3 },
+        { bestiary_text_14016_fighter, 10 },
+        { bestiary_text_14024_warrior, 20 },
+        { bestiary_text_14032_slayer, 30 },
+        { bestiary_text_14039_decaying, 5 },
+        { bestiary_text_14048_moldy, 10 },
+        { bestiary_text_14054_rotted, 20 },
+        { bestiary_text_14061_putrid, 30 },
     },
     {
         /* Each word indexes bestiary_data.name_entries. */
@@ -287,15 +287,15 @@ bestiary_data_layout bestiary_data = {
         }
     },
     {
-        (char far *)bestiary_text_16702_lawful_good, /* lawful good */
-        (char far *)bestiary_text_16714_neutral_good, /* neutral good */
-        (char far *)bestiary_text_16727_chaotic_good, /* chaotic good */
-        (char far *)bestiary_text_16740_lawful_neutral, /* lawful neutral */
-        (char far *)bestiary_text_16755_neutral_neutral, /* neutral neutral */
-        (char far *)bestiary_text_16771_chaotic_neutral, /* chaotic neutral */
-        (char far *)bestiary_text_16787_lawful_evil, /* lawful evil */
-        (char far *)bestiary_text_16799_neutral_evil, /* neutral evil */
-        (char far *)bestiary_text_16812_chaotic_evil /* chaotic evil */
+        bestiary_text_16702_lawful_good, /* lawful good */
+        bestiary_text_16714_neutral_good, /* neutral good */
+        bestiary_text_16727_chaotic_good, /* chaotic good */
+        bestiary_text_16740_lawful_neutral, /* lawful neutral */
+        bestiary_text_16755_neutral_neutral, /* neutral neutral */
+        bestiary_text_16771_chaotic_neutral, /* chaotic neutral */
+        bestiary_text_16787_lawful_evil, /* lawful evil */
+        bestiary_text_16799_neutral_evil, /* neutral evil */
+        bestiary_text_16812_chaotic_evil /* chaotic evil */
     },
     {
         1UL, /* class row 0 base experience */
@@ -322,13 +322,13 @@ bestiary_data_layout bestiary_data = {
         50UL /* class row 21 base experience */
     },
     {
-        (char far *)death_phrase_extreme_agony, /* death phrase 0 */
-        (char far *)death_phrase_falls_dead, /* death phrase 1 */
-        (char far *)death_phrase_convulsions, /* death phrase 2 */
-        (char far *)death_phrase_ichor, /* death phrase 3 */
-        (char far *)death_phrase_croaks, /* death phrase 4 */
-        (char far *)death_phrase_expires, /* death phrase 5 */
-        (char far *)death_phrase_ex_monster /* death phrase 6 */
+        death_phrase_extreme_agony, /* death phrase 0 */
+        death_phrase_falls_dead, /* death phrase 1 */
+        death_phrase_convulsions, /* death phrase 2 */
+        death_phrase_ichor, /* death phrase 3 */
+        death_phrase_croaks, /* death phrase 4 */
+        death_phrase_expires, /* death phrase 5 */
+        death_phrase_ex_monster /* death phrase 6 */
     },
     {
         {

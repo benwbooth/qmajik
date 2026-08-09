@@ -6,10 +6,6 @@
 #include "effects.h"
 #include "itemcat.h"
 
-#define spell_action_definitions type_catalog.action_definitions
-#define item_factory_level \
-    shared_game_state.dungeon_level
-
 extern int divine_spells[];
 extern int arcane_spells[];
 

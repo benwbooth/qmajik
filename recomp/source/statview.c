@@ -208,10 +208,6 @@ char get_aborted[] = "aborted";
 char get_taken_suffix[] = " is taken from the pack.";
 char get_nothing_removed[] = "nothing removed";
 
-#define shared_panel_record dungeon_level_panel_state
-#define display_constants_record dungeon_level_display_constants
-#define shared_panel dungeon_level_panel
-#define display_constants dungeon_level_display
 /* ===== Begin inlined source: dlevel.c ===== */
 #include "qapi.h"
 #include "viewdata.h"
@@ -228,7 +224,6 @@ enum dungeon_heading_layout {
 };
 
 extern char far shared_message_buffer[];
-#define shared_panel shared_game_state
 
 
 /* Draw the panel's first line: "Royal City" on level 1, "City Sewers"
@@ -236,32 +231,28 @@ extern char far shared_message_buffer[];
    the view height, scaled by the square step across. */
 int draw_dungeon_level_heading(void)
 {
-    draw_image_run(shared_panel.view_rows +
+    draw_image_run(shared_game_state.view_rows +
                          panel_gap,
                      DUNGEON_HEADING_IMAGE_RUN_LENGTH);
-    moveto((shared_panel.view_rows +
+    moveto((shared_game_state.view_rows +
                           panel_gap) *
                              step_across,
                          char_height /
                              DUNGEON_HEADING_HEIGHT_DIVISOR +
                          DUNGEON_HEADING_BASELINE_OFFSET);
-    if (shared_panel.dungeon_level == DUNGEON_HEADING_FIRST_LEVEL) {
+    if (shared_game_state.dungeon_level == DUNGEON_HEADING_FIRST_LEVEL) {
         draw_game_text(text_colour, royal_city_text);
-    } else if (shared_panel.dungeon_level ==
+    } else if (shared_game_state.dungeon_level ==
                DUNGEON_HEADING_SEWER_LEVEL) {
         draw_game_text(text_colour, city_sewers_text);
     } else {
         sprintf(shared_message_buffer, dungeon_level_format,
-                shared_panel.dungeon_level);
+                shared_game_state.dungeon_level);
         draw_game_text(text_colour, shared_message_buffer);
     }
     return 0;
 }
 /* ===== End inlined source: dlevel.c ===== */
-#undef display_constants
-#undef shared_panel
-#undef display_constants_record
-#undef shared_panel_record
 
 /* ===== Begin inlined source: statusui.c ===== */
 #include "qapi.h"
@@ -475,10 +466,10 @@ char far *read_text_input(char far *text)
         default:
             text[index] = (char)key;
             ++index;
-            shared_game_state.glyph_echo.bytes[0] = (char)key;
+            shared_game_state.glyph_echo.parts.character = (char)key;
             draw_game_text_at(text_colour,
                               cursor_x, cursor_y,
-                              &shared_game_state.glyph_echo.bytes[0]);
+                              shared_game_state.glyph_echo.text);
             moveto(character_pixel_width + cursor_x - 1,
                    cursor_y);
             ++map_runtime_data.last_message_length;
@@ -498,10 +489,10 @@ int read_and_echo_key(void)
     cursor_x = getx();
     key = read_key_code();
     if (key != STATUS_KEY_ESCAPE) {
-        shared_game_state.glyph_echo.bytes[0] = (char)key;
+        shared_game_state.glyph_echo.parts.character = (char)key;
         draw_game_text_at(text_colour,
                           cursor_x, cursor_y,
-                          &shared_game_state.glyph_echo.bytes[0]);
+                          shared_game_state.glyph_echo.text);
     }
     return key;
 }
@@ -630,7 +621,6 @@ int decode_rumor(char far *text)
 }
 /* ===== End inlined source: statusui.c ===== */
 
-#define status_record full_status_record
 /* ===== Begin inlined source: status.c ===== */
 #include "qapi.h"
 #include "bestdata.h"
@@ -638,7 +628,6 @@ int decode_rumor(char far *text)
 /* Full-screen monster status display and condition listing. */
 
 extern char far shared_message_buffer[];
-#define status_species_groups bestiary_data.species
 
 
 /* Draw the full-screen MONSTER STATUS sheet: the twelve stat rows as
@@ -800,7 +789,7 @@ summed_secondary_stat:
     moveto(message_x * STATUS_DETAIL_COLUMN,
            (char_height / 2 + line_pad) *
                STATUS_SPECIES_ROW);
-    template = status_species_groups[subject->kind_index].variants;
+    template = bestiary_data.species[subject->kind_index].variants;
     template += subject->variant;
 
 species_retry:
@@ -831,7 +820,7 @@ species_retry:
     } else {
         sprintf(
             shared_message_buffer, status_species_format,
-            status_species_groups[subject->kind_index].name);
+            bestiary_data.species[subject->kind_index].name);
         draw_game_text(text_colour, shared_message_buffer);
         moveto(
             message_x * STATUS_DETAIL_COLUMN,
@@ -967,7 +956,6 @@ wait_for_key:
     return 0;
 }
 /* ===== End inlined source: status.c ===== */
-#undef status_record
 
 /* ===== Begin inlined source: monstat.c ===== */
 #include "qapi.h"
@@ -1035,18 +1023,13 @@ typedef qmajik_item newgame_item;
 
 extern char far shared_message_buffer[];
 /* Display setup words (base 0x5_1940): message x, char height, text colour. */
-#define newgame_message_x message_x
-#define newgame_char_height char_height
-#define newgame_text_color text_colour
-#define hero \
-    shared_game_state.hero
 /* Show the title menu ((s)tart / escape to the exit panel), then build
-   the hero: kind zero with one of sixteen starting variants, hunting
+   the shared_game_state.hero: kind zero with one of sixteen starting variants, hunting
    (state bit 1) with ten turn credits, experience seeded at 50 doubled
    once per level past two (additions capped at 524288), and a pack of
    one class-2 item, four class-3 items, five random class-1 items and
    five class-1 items from the kind table - all marked identified.  The
-   hero lands in the hero pointer and the first party slot. */
+   shared_game_state.hero lands in the shared_game_state.hero pointer and the first party slot. */
 int setup_new_game(void)
 {
     uint32_t experience_points;
@@ -1059,14 +1042,14 @@ int setup_new_game(void)
     cleardevice();
     draw_layered_viewport_border();
 
-    moveto(newgame_message_x, newgame_char_height);
-    draw_game_text(newgame_text_color, newgame_first_line);
-    moveto(newgame_message_x,
-           newgame_char_height * QMAJIK_TITLE_SECOND_LINE);
-    draw_game_text(newgame_text_color, newgame_second_line);
-    moveto(newgame_message_x,
-           newgame_char_height * QMAJIK_TITLE_THIRD_LINE);
-    draw_game_text(newgame_text_color, newgame_third_line);
+    moveto(message_x, char_height);
+    draw_game_text(text_colour, newgame_first_line);
+    moveto(message_x,
+           char_height * QMAJIK_TITLE_SECOND_LINE);
+    draw_game_text(text_colour, newgame_second_line);
+    moveto(message_x,
+           char_height * QMAJIK_TITLE_THIRD_LINE);
+    draw_game_text(text_colour, newgame_third_line);
 
     for (;;) {
         strcpy(shared_message_buffer, newgame_prompt);
@@ -1156,9 +1139,9 @@ create_hero:
         pack_item = pack_item->next;
     }
 
-    hero = hero_actor;
-    parley_related_results[0] = hero;
-    parley_related_results[1] = 0;
+    shared_game_state.hero = hero_actor;
+    parley_party_slots.related_results[0] = shared_game_state.hero;
+    parley_party_slots.related_results[1] = 0;
     initialize_graphics_text_layout();
     return 0;
 }
@@ -1169,9 +1152,6 @@ create_hero:
 /* Six-line game-over/exit panel recovered from MAJIK.EXE. */
 
 /* Display setup words (base 0x5_1940): message x, char height, text colour. */
-#define panel_message_x message_x
-#define panel_char_height char_height
-#define panel_text_color text_colour
 
 
 
@@ -1183,18 +1163,18 @@ void draw_six_line_panel(void)
     cleardevice();
     draw_layered_viewport_border();
 
-    moveto(panel_message_x, panel_char_height);
-    draw_game_text(panel_text_color, panel_line_one);
-    moveto(panel_message_x, panel_char_height * 3);
-    draw_game_text(panel_text_color, panel_line_two);
-    moveto(panel_message_x, panel_char_height << 2);
-    draw_game_text(panel_text_color, panel_line_three);
-    moveto(panel_message_x, panel_char_height * 6);
-    draw_game_text(panel_text_color, panel_line_four);
-    moveto(panel_message_x, panel_char_height * 7);
-    draw_game_text(panel_text_color, panel_line_five);
-    moveto(panel_message_x, panel_char_height * 9);
-    draw_game_text(panel_text_color, panel_line_six);
+    moveto(message_x, char_height);
+    draw_game_text(text_colour, panel_line_one);
+    moveto(message_x, char_height * 3);
+    draw_game_text(text_colour, panel_line_two);
+    moveto(message_x, char_height << 2);
+    draw_game_text(text_colour, panel_line_three);
+    moveto(message_x, char_height * 6);
+    draw_game_text(text_colour, panel_line_four);
+    moveto(message_x, char_height * 7);
+    draw_game_text(text_colour, panel_line_five);
+    moveto(message_x, char_height * 9);
+    draw_game_text(text_colour, panel_line_six);
 
     read_key_code();
     cleardevice();
@@ -1250,14 +1230,10 @@ enum get_hand_state {
 /* 33-byte variant descriptor; the categories word carries the
    two-handed bit (0x800). */
 /* Eleven-byte kind entry from a class table (catalog 7). */
-#define definition_groups \
-    item_catalog.class_tables
 extern char far shared_message_buffer[];
 extern char far *pack_suffix;
 extern int far menu_list_count;
 /* The pack-placement suffix and the number of collected choices. */
-#define pack_suffix menu_display_data.pack_message_suffix
-#define menu_list_count menu_display_data.entry_count
 
 
 
@@ -1303,7 +1279,7 @@ int get_item_from_pack(qmajik_actor far *actor)
         if (selected != 0)
             selected = selected->next;
     }
-    if (menu_list_count == 0) {
+    if (menu_display_data.entry_count == 0) {
 nothing_in_pack:
         write_message_line(get_nothing_in_pack);
         return 0;
@@ -1331,7 +1307,7 @@ nothing_in_pack:
 
     hands = &actor->equipment_slots->hands;
     descriptor =
-        definition_groups[selected->item_class][selected->kind]
+        item_catalog.class_tables[selected->item_class][selected->kind]
             .variants;
     descriptor = descriptor + selected->variant;
 
@@ -1388,7 +1364,7 @@ nothing_in_pack:
             strcpy(shared_message_buffer, get_article);
             strcat(shared_message_buffer,
                         format_item_display_name(hands->right_hand));
-            strcat(shared_message_buffer, pack_suffix);
+            strcat(shared_message_buffer, menu_display_data.pack_message_suffix);
             write_message_line(shared_message_buffer);
         }
         if (hand_state == GET_HANDS_LEFT_OCCUPIED ||
@@ -1400,7 +1376,7 @@ nothing_in_pack:
             strcpy(shared_message_buffer, get_article);
             strcat(shared_message_buffer,
                         format_item_display_name(hands->left_hand));
-            strcat(shared_message_buffer, pack_suffix);
+            strcat(shared_message_buffer, menu_display_data.pack_message_suffix);
             write_message_line(shared_message_buffer);
         }
         if (hand_state == GET_HANDS_LEFT_OCCUPIED_SHIELD ||
@@ -1443,7 +1419,7 @@ nothing_in_pack:
         strcpy(shared_message_buffer, get_article);
         strcat(shared_message_buffer,
                     format_item_display_name(hands->right_hand));
-        strcat(shared_message_buffer, pack_suffix);
+        strcat(shared_message_buffer, menu_display_data.pack_message_suffix);
         write_message_line(shared_message_buffer);
         hands->right_hand = selected;
     }
@@ -1459,7 +1435,7 @@ nothing_in_pack:
             strcpy(shared_message_buffer, get_article);
             strcat(shared_message_buffer,
                         format_item_display_name(hands->right_hand));
-            strcat(shared_message_buffer, pack_suffix);
+            strcat(shared_message_buffer, menu_display_data.pack_message_suffix);
             write_message_line(shared_message_buffer);
             hands->right_hand = selected;
         } else if (hands->left_hand == copy) {
@@ -1470,7 +1446,7 @@ nothing_in_pack:
             strcpy(shared_message_buffer, get_article);
             strcat(shared_message_buffer,
                         format_item_display_name(hands->left_hand));
-            strcat(shared_message_buffer, pack_suffix);
+            strcat(shared_message_buffer, menu_display_data.pack_message_suffix);
             write_message_line(shared_message_buffer);
             hands->left_hand = selected;
         } else {
@@ -1490,7 +1466,7 @@ restore_selected:
         strcpy(shared_message_buffer, get_article);
         strcat(shared_message_buffer,
                     format_item_display_name(hands->left_hand));
-        strcat(shared_message_buffer, pack_suffix);
+        strcat(shared_message_buffer, menu_display_data.pack_message_suffix);
         write_message_line(shared_message_buffer);
         hands->right_hand = selected;
         hands->left_hand = 0;
@@ -1517,7 +1493,4 @@ nothing_removed:
 #undef selected
 }
 
-#undef pack_suffix
-#undef menu_list_count
-#undef definition_groups
 /* ===== End inlined source: getpack.c ===== */

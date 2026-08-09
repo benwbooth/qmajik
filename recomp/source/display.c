@@ -235,9 +235,6 @@ static char mode_unavailable_error[] = " graphics mode is unavailable!";
 static char supported_modes_error[] =
     " VGA STD (640x480), EGA HIRES and CGA only";
 extern char far shared_message_buffer[];
-#define shared_wipe_image (shared_game_state.view_wipe_image)
-#define shared_run_image (shared_game_state.view_run_image)
-#define shared_region_buffer (shared_game_state.view_region_buffer)
 
 /*
  * One-time display setup: time five fixed spin loops against clock()
@@ -460,19 +457,19 @@ int initialize_graphics_resources(void)
         tile_images[tile_index] = loaded_picture;
     }
     close(tile_file_handle);
-    shared_wipe_image = malloc(image_buffer_bytes);
+    (shared_game_state.view_wipe_image) = malloc(image_buffer_bytes);
 
     image_buffer_bytes = imagesize(
         GRAPHICS_IMAGE_ORIGIN, GRAPHICS_IMAGE_ORIGIN, message_x,
         char_height / GRAPHICS_MESSAGE_WIDTH_DIVISOR +
             GRAPHICS_MESSAGE_TOP_PADDING);
-    shared_run_image = malloc(image_buffer_bytes);
+    (shared_game_state.view_run_image) = malloc(image_buffer_bytes);
     getimage(GRAPHICS_IMAGE_INSET, GRAPHICS_IMAGE_INSET,
-             step_across, step_down, shared_wipe_image);
+             step_across, step_down, (shared_game_state.view_wipe_image));
     getimage(GRAPHICS_IMAGE_INSET, GRAPHICS_IMAGE_INSET, message_x,
              char_height / GRAPHICS_MESSAGE_WIDTH_DIVISOR +
                  GRAPHICS_MESSAGE_TOP_PADDING,
-             shared_run_image);
+             (shared_game_state.view_run_image));
     character_pixel_width =
         textwidth(cga_driver_text.parts.width_sample) + 1;
     if (video_class == GRAPHICS_CGA_MONO_CLASS)
@@ -488,7 +485,7 @@ int initialize_graphics_resources(void)
         (char_height / GRAPHICS_MESSAGE_WIDTH_DIVISOR +
          GRAPHICS_MESSAGE_TOP_PADDING) * GRAPHICS_MESSAGE_LINE_COUNT -
             GRAPHICS_REGION_BOTTOM_ADJUSTMENT);
-    shared_region_buffer = farmalloc((long)region_bytes);
+    (shared_game_state.view_region_buffer) = farmalloc((long)region_bytes);
     return 0;
 }
 /* ===== End inlined source: gfxinit.c ===== */
@@ -561,8 +558,6 @@ enum splash_placement {
 
 extern int near option_pictures_enabled;
 extern int near video_class;
-#define splash_graphics_ready option_pictures_enabled
-#define splash_display_type video_class
 
 /* This historical call shape is the ABI-compatible picture-loader entry. */
 
@@ -593,11 +588,11 @@ int show_splash_art(int picture)
 {
     register int graph_mode;
 
-    if (splash_graphics_ready == 0)
+    if (option_pictures_enabled == 0)
         return 0;
     switch (picture) {
     case SPLASH_TITLE_PICTURE:
-        if (splash_display_type == SPLASH_PLANAR_DISPLAY) {
+        if (video_class == SPLASH_PLANAR_DISPLAY) {
             if (text_different(getdrivername(), splash_hercules) == 0) {
                 load_reaction_resource(
                     splash_dragon_left, SPLASH_HERCULES_LEFT_X,
@@ -639,7 +634,7 @@ int show_splash_art(int picture)
                         SPLASH_PLANAR_LOGO_Y, SPLASH_FULL_PALETTE_STYLE, 0);
                 }
             }
-        } else if (splash_display_type == SPLASH_CGA_DISPLAY) {
+        } else if (video_class == SPLASH_CGA_DISPLAY) {
             load_reaction_resource(
                 splash_cga_dragon, SPLASH_CGA_DRAGON_X, 0,
                 SPLASH_CGA_DRAGON_STYLE, 0);
@@ -659,7 +654,7 @@ int show_splash_art(int picture)
         }
         break;
     case SPLASH_ILLUSTRATION_FOUR_PICTURE:
-        if (splash_display_type == SPLASH_PLANAR_DISPLAY)
+        if (video_class == SPLASH_PLANAR_DISPLAY)
             load_reaction_resource(
                 splash_illustration_four, SPLASH_PLANAR_ART_X,
                 SPLASH_ILLUSTRATION_FOUR_Y, SPLASH_FULL_PALETTE_STYLE, 0);
@@ -671,7 +666,7 @@ int show_splash_art(int picture)
                 SPLASH_FULL_PALETTE_STYLE, 0);
         break;
     case SPLASH_DEATH_PICTURE:
-        if (splash_display_type == SPLASH_PLANAR_DISPLAY)
+        if (video_class == SPLASH_PLANAR_DISPLAY)
             load_reaction_resource(
                 splash_death, SPLASH_PLANAR_ART_X, SPLASH_DEATH_Y,
                 SPLASH_FULL_PALETTE_STYLE, 0);
@@ -681,7 +676,7 @@ int show_splash_art(int picture)
                 SPLASH_FULL_PALETTE_STYLE, 0);
         break;
     case SPLASH_BACKGROUND_PICTURE:
-        if (splash_display_type == SPLASH_PLANAR_DISPLAY)
+        if (video_class == SPLASH_PLANAR_DISPLAY)
             load_reaction_resource(
                 splash_background, SPLASH_PLANAR_ART_X,
                 SPLASH_BACKGROUND_Y, SPLASH_FULL_PALETTE_STYLE, 0);
@@ -691,7 +686,7 @@ int show_splash_art(int picture)
                 SPLASH_CGA_BACKGROUND_Y, SPLASH_FULL_PALETTE_STYLE, 0);
         break;
     case SPLASH_ILLUSTRATION_ZERO_PICTURE:
-        if (splash_display_type == SPLASH_PLANAR_DISPLAY)
+        if (video_class == SPLASH_PLANAR_DISPLAY)
             load_reaction_resource(
                 splash_illustration_zero, SPLASH_PLANAR_ART_X,
                 SPLASH_ILLUSTRATION_ZERO_Y, SPLASH_FULL_PALETTE_STYLE, 0);
@@ -717,12 +712,8 @@ extern char near splash_hercules[];
 extern char near cga_tile_set[];
 extern char near ega_tile_set[];
 extern int near video_class;
-#define hercules_driver_name splash_hercules
 char hercules_extension[] = "hrc";
-#define reaction_second ega_tile_set
-#define reaction_third cga_tile_set
 char cga_mono_extension[] = "cgb";
-#define reaction_message_variant video_class
 
 /*
  * Load the full-screen picture "<name>.<ext>" for the current video
@@ -738,13 +729,13 @@ int load_reaction_resource(char far *name, int x, int y,
     register unsigned int size;
 
     sprintf(shared_message_buffer, reaction_format, name);
-    if (reaction_message_variant == 1) {
-        if (!text_different(getdrivername(), hercules_driver_name))
+    if (video_class == 1) {
+        if (!text_different(getdrivername(), splash_hercules))
             strcat(shared_message_buffer, hercules_extension);
         else
-            strcat(shared_message_buffer, reaction_second);
-    } else if (reaction_message_variant == 2) {
-        strcat(shared_message_buffer, reaction_third);
+            strcat(shared_message_buffer, ega_tile_set);
+    } else if (video_class == 2) {
+        strcat(shared_message_buffer, cga_tile_set);
     } else {
         strcat(shared_message_buffer, cga_mono_extension);
     }
@@ -931,13 +922,9 @@ enum map_text_draw_rule {
 
 /* The chosen rubble glyph as a word (CHOSEN_RUBBLE, GAME_DATA+0x0a,
    flat 0x4057A); it picks which rubble tile stands in for 0xfa. */
-#define chosen_rubble_word shared_game_state.chosen_rubble_glyph
 
 extern void far * near tile_images[MAP_TEXT_RUBBLE_TILE_COUNT + 1];
 extern int near text_colour;
-#define rubble_tiles tile_images
-#define wall_tile tile_images[MAP_TEXT_WALL_TILE_INDEX]
-#define graphics_text_color text_colour
 
 /*
  * Draw a string at the current pen position.  A colour equal to the
@@ -951,7 +938,7 @@ int draw_game_text(int color, char far *text)
     char code;
     unsigned char tile_index;
 
-    if (color == graphics_text_color)
+    if (color == text_colour)
         goto render_text;
 
     code = *text;
@@ -960,7 +947,7 @@ int draw_game_text(int color, char far *text)
         code == (char)MAP_TEXT_RUBBLE_VARIANT_TWO ||
         code == (char)MAP_TEXT_RUBBLE_VARIANT_THREE ||
         code == (char)MAP_TEXT_RUBBLE_VARIANT_FOUR) {
-        switch (chosen_rubble_word) {
+        switch (shared_game_state.chosen_rubble_glyph) {
         case MAP_TEXT_RUBBLE_VARIANT_ONE:
             tile_index = MAP_TEXT_FIRST_TILE_INDEX;
             break;
@@ -977,10 +964,10 @@ int draw_game_text(int color, char far *text)
             tile_index = MAP_TEXT_DEFAULT_TILE_INDEX;
             break;
         }
-        putimage(getx(), gety(), rubble_tiles[tile_index],
+        putimage(getx(), gety(), tile_images[tile_index],
                  MAP_TEXT_COPY_IMAGE_MODE);
     } else if (code == (char)MAP_TEXT_WALL_GLYPH) {
-        putimage(getx(), gety(), wall_tile, MAP_TEXT_COPY_IMAGE_MODE);
+        putimage(getx(), gety(), tile_images[MAP_TEXT_WALL_TILE_INDEX], MAP_TEXT_COPY_IMAGE_MODE);
     } else {
         draw_packed_glyph(getx(), gety(), (unsigned char)code);
     }
@@ -1000,7 +987,7 @@ int draw_game_text_at(int color, int x, int y, char far *text)
     char code;
     unsigned char tile_index;
 
-    if (color == graphics_text_color)
+    if (color == text_colour)
         goto render_text;
 
     code = *text;
@@ -1009,7 +996,7 @@ int draw_game_text_at(int color, int x, int y, char far *text)
         code == (char)MAP_TEXT_RUBBLE_VARIANT_TWO ||
         code == (char)MAP_TEXT_RUBBLE_VARIANT_THREE ||
         code == (char)MAP_TEXT_RUBBLE_VARIANT_FOUR) {
-        switch (chosen_rubble_word) {
+        switch (shared_game_state.chosen_rubble_glyph) {
         case MAP_TEXT_RUBBLE_VARIANT_ONE:
             tile_index = MAP_TEXT_FIRST_TILE_INDEX;
             break;
@@ -1026,9 +1013,9 @@ int draw_game_text_at(int color, int x, int y, char far *text)
             tile_index = MAP_TEXT_DEFAULT_TILE_INDEX;
             break;
         }
-        putimage(x, y, rubble_tiles[tile_index], MAP_TEXT_COPY_IMAGE_MODE);
+        putimage(x, y, tile_images[tile_index], MAP_TEXT_COPY_IMAGE_MODE);
     } else if (code == (char)MAP_TEXT_WALL_GLYPH) {
-        putimage(x, y, wall_tile, MAP_TEXT_COPY_IMAGE_MODE);
+        putimage(x, y, tile_images[MAP_TEXT_WALL_TILE_INDEX], MAP_TEXT_COPY_IMAGE_MODE);
     } else {
         draw_packed_glyph(x, y, (unsigned char)code);
     }
@@ -1062,10 +1049,6 @@ extern int near video_class;
 /* The four border colours live in the presentation context:
    TEXT/OUTER_COLOUR 0x522DD, SECOND_COLOUR 0x522E1, THIRD_COLOUR
    0x522ED, INNER_COLOUR 0x522DB. */
-#define outer_border_color text_colour
-#define inner_border_color inner_border_colour
-#define accent_border_color accent_border_colour
-#define deep_border_color deep_border_colour
 
 
 /*
@@ -1079,22 +1062,22 @@ int draw_layered_viewport_border(void)
 
     getviewsettings(&viewport);
 
-    setcolor(outer_border_color);
-    setfillstyle(1, outer_border_color);
+    setcolor(text_colour);
+    setfillstyle(1, text_colour);
     setlinestyle(0, 0, 1);
     rectangle(0, 0,
               viewport.right - viewport.left,
               viewport.bottom - viewport.top);
 
-    setcolor(inner_border_color);
-    setfillstyle(1, inner_border_color);
+    setcolor(inner_border_colour);
+    setfillstyle(1, inner_border_colour);
     rectangle(1, 1,
               viewport.right - viewport.left - 1,
               viewport.bottom - viewport.top - 1);
 
     if (video_class != 0 && video_class != 2) {
-        setcolor(accent_border_color);
-        setfillstyle(1, accent_border_color);
+        setcolor(accent_border_colour);
+        setfillstyle(1, accent_border_colour);
         rectangle(2, 2,
                   viewport.right - viewport.left - 2,
                   viewport.bottom - viewport.top - 2);
@@ -1102,8 +1085,8 @@ int draw_layered_viewport_border(void)
                   viewport.right - viewport.left - 3,
                   viewport.bottom - viewport.top - 3);
 
-        setcolor(deep_border_color);
-        setfillstyle(1, deep_border_color);
+        setcolor(deep_border_colour);
+        setfillstyle(1, deep_border_colour);
         rectangle(4, 4,
                   viewport.right - viewport.left - 4,
                   viewport.bottom - viewport.top - 4);
@@ -1145,12 +1128,7 @@ int run_modal_wait(void)
 extern int near message_x;
 extern int near text_colour;
 extern int near char_height;
-#define title_origin_x message_x
-#define title_text_color text_colour
-#define title_line_height char_height
 
-#define draw_title_art draw_layered_viewport_border
-#define draw_title_text draw_game_text
 
 static char video_mode_line[] = "VGA STD 640x480";
 static char alternate_mode_line[] = "CGA AND EGA HI ONLY";
@@ -1171,24 +1149,24 @@ qmajik_continue_text title_continue_text = {"HIT ANY KEY TO CONTINUE"};
 int show_title_information(void)
 {
     cleardevice();
-    draw_title_art();
+    draw_layered_viewport_border();
 
-    moveto(title_origin_x, title_line_height * 6);
-    draw_title_text(title_text_color, video_mode_line);
-    moveto(title_origin_x, title_line_height * 7);
-    draw_title_text(title_text_color, alternate_mode_line);
-    moveto(title_origin_x, title_line_height * 9);
-    draw_title_text(title_text_color, copyright_line);
-    moveto(title_origin_x, title_line_height * 10);
-    draw_title_text(title_text_color, rights_line);
-    moveto(title_origin_x, title_line_height * 11);
-    draw_title_text(title_text_color, company_line);
-    moveto(title_origin_x, title_line_height * 12);
-    draw_title_text(title_text_color, address_line);
-    moveto(title_origin_x, title_line_height * 13);
-    draw_title_text(title_text_color, city_line);
-    moveto(title_origin_x, title_line_height * 15);
-    draw_title_text(title_text_color, title_continue_text.full);
+    moveto(message_x, char_height * 6);
+    draw_game_text(text_colour, video_mode_line);
+    moveto(message_x, char_height * 7);
+    draw_game_text(text_colour, alternate_mode_line);
+    moveto(message_x, char_height * 9);
+    draw_game_text(text_colour, copyright_line);
+    moveto(message_x, char_height * 10);
+    draw_game_text(text_colour, rights_line);
+    moveto(message_x, char_height * 11);
+    draw_game_text(text_colour, company_line);
+    moveto(message_x, char_height * 12);
+    draw_game_text(text_colour, address_line);
+    moveto(message_x, char_height * 13);
+    draw_game_text(text_colour, city_line);
+    moveto(message_x, char_height * 15);
+    draw_game_text(text_colour, title_continue_text.full);
 
     while (bioskey(1) == 0)
         play_sound_effect(QMAJIK_SOUND_PATTERN_NOISE);
@@ -1330,8 +1308,6 @@ enum sound_tone_rule {
 
 extern int near option_sound_enabled;
 extern unsigned int near machine_pace;
-#define sound_enabled option_sound_enabled
-#define sound_speed_divisor machine_pace
 
 
 /*
@@ -1346,7 +1322,7 @@ int play_sound_effect(qmajik_sound_effect effect)
 
     QMAJIK_RETURN_IF_AUDIO_UNAVAILABLE();
 
-    if (sound_enabled == 0)
+    if (option_sound_enabled == 0)
         return 0;
 
     switch (effect) {
@@ -1519,7 +1495,7 @@ int play_sound_effect(qmajik_sound_effect effect)
         case QMAJIK_SOUND_HISS_TIMED:
             for (sequence_step = 0;
                  sequence_step <
-                     SOUND_TIMED_HISS_SAMPLES / sound_speed_divisor;
+                     SOUND_TIMED_HISS_SAMPLES / machine_pace;
                  ++sequence_step) {
                 sound(rand() % SOUND_WIDE_HISS_RANGE + SOUND_WIDE_HISS_BASE);
                 delay(SOUND_ONE_TICK_DELAY);
@@ -1529,7 +1505,7 @@ int play_sound_effect(qmajik_sound_effect effect)
         case QMAJIK_SOUND_HISS_CONTINUOUS:
             for (sequence_step = 0;
                  sequence_step <
-                     SOUND_CONTINUOUS_HISS_SAMPLES / sound_speed_divisor;
+                     SOUND_CONTINUOUS_HISS_SAMPLES / machine_pace;
                  ++sequence_step)
                 sound(rand() % SOUND_WIDE_HISS_RANGE + SOUND_WIDE_HISS_BASE);
             break;
@@ -1575,7 +1551,7 @@ int play_sound_effect(qmajik_sound_effect effect)
             }
             for (sequence_step = 0;
                  sequence_step <
-                     SOUND_DESCENDING_HISS_SAMPLES / sound_speed_divisor;
+                     SOUND_DESCENDING_HISS_SAMPLES / machine_pace;
                  ++sequence_step)
                 sound(rand() % SOUND_WIDE_HISS_RANGE + SOUND_WIDE_HISS_BASE);
             play_random_noise(SOUND_DESCENDING_CRASH_BASE,
@@ -1794,9 +1770,7 @@ int play_sound_effect(qmajik_sound_effect effect)
 #include "qconst.h"
 /* Random PC-speaker noise effect recovered from MAJIK.EXE. */
 
-#define NOISE_RANDOM() ((unsigned int)rand())
 extern unsigned int near machine_pace;
-#define tick_divisor machine_pace
 
 /*
  * Random speaker noise: duration/divisor samples drawn uniformly from
@@ -1809,8 +1783,8 @@ int play_random_noise(qmajik_speaker_frequency base,
 {
     register unsigned int count;
 
-    for (count = 0; count < duration / tick_divisor; ++count)
-        sound(NOISE_RANDOM() % width + base - (width >> 1));
+    for (count = 0; count < duration / machine_pace; ++count)
+        sound((unsigned int)rand() % width + base - (width >> 1));
     nosound();
     return 0;
 }
@@ -1966,19 +1940,16 @@ int position_in_bounds(int row, int column)
 #endif
 
 #if !defined(QMAJIK_SEGMENT) || QMAJIK_SEGMENT == QMAJIK_SEGMENT_CELL_LISTS
-#define core_map_grid \
-    shared_game_state.grid
 
 /* Set a square's kind word to 2 (image 0xB980; catalog MARK_SQUARE).  Every
    recovered caller also supplies a level/context word, which this operation
    does not need. */
 int mark_square(int row, int column, int ignored_level)
 {
-    core_map_grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
+    shared_game_state.grid[row].cells[column].terrain = QMAJIK_TERRAIN_OCCUPIED;
     return 0;
 }
 
-#undef core_map_grid
 #endif
 
 /* Creature-record view (catalog 3). */
@@ -2115,23 +2086,23 @@ int initialize_graphics_text_layout(void)
 {
     void far *image_to_swap;
 
-    if (layout_video_class == TEXT_LAYOUT_CGA_COLOUR_CLASS) {
+    if (video_class == TEXT_LAYOUT_CGA_COLOUR_CLASS) {
         setgraphmode(TEXT_LAYOUT_NORMAL_GRAPH_MODE);
         message_line_limit = TEXT_LAYOUT_NORMAL_LINE_LIMIT;
-        view_frame_left = TEXT_LAYOUT_NORMAL_FRAME_NUMERATOR;
-        view_frame_right = TEXT_LAYOUT_NORMAL_FRAME_DENOMINATOR;
+        viewport_left = TEXT_LAYOUT_NORMAL_FRAME_NUMERATOR;
+        viewport_right = TEXT_LAYOUT_NORMAL_FRAME_DENOMINATOR;
         settextjustify(TEXT_LAYOUT_LEFT_JUSTIFIED,
                        TEXT_LAYOUT_VERTICALLY_CENTRED);
         setusercharsize(TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT,
                         TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT);
         settextstyle(TEXT_LAYOUT_DEFAULT_FONT, TEXT_LAYOUT_HORIZONTAL_TEXT,
                      TEXT_LAYOUT_DEFAULT_TEXT_SIZE);
-        setusercharsize(view_frame_left, view_frame_right,
-                        view_frame_top, view_frame_bottom);
-        layout_step_down = TEXT_LAYOUT_FIXED_CELL_PIXELS;
-        layout_step_across = TEXT_LAYOUT_FIXED_CELL_PIXELS;
-        layout_character_height = textheight(text_height_sample) + 1;
-        layout_message_x = textwidth(text_width_sample) + 1;
+        setusercharsize(viewport_left, viewport_right,
+                        viewport_top, viewport_bottom);
+        step_down = TEXT_LAYOUT_FIXED_CELL_PIXELS;
+        step_across = TEXT_LAYOUT_FIXED_CELL_PIXELS;
+        char_height = textheight(title_continue_text.parts.height_sample) + 1;
+        message_x = textwidth(cga_driver_text.parts.width_sample) + 1;
 
         image_to_swap = shared_game_state.view_wipe_image;
         shared_game_state.view_wipe_image = mode_cell_wipe_image;
@@ -2145,8 +2116,8 @@ int initialize_graphics_text_layout(void)
         shared_game_state.view_region_buffer = mode_region_image;
         mode_region_image = image_to_swap;
 
-        layout_region_squares = TEXT_LAYOUT_NORMAL_REGION_SQUARES;
-        layout_run_limit = TEXT_LAYOUT_NORMAL_RUN_LIMIT;
+        region_squares = TEXT_LAYOUT_NORMAL_REGION_SQUARES;
+        run_limit = TEXT_LAYOUT_NORMAL_RUN_LIMIT;
     }
     return 0;
 }
@@ -2163,23 +2134,23 @@ int initialize_alternate_text_layout(void)
 {
     void far *image_to_swap;
 
-    if (layout_video_class == TEXT_LAYOUT_CGA_COLOUR_CLASS) {
+    if (video_class == TEXT_LAYOUT_CGA_COLOUR_CLASS) {
         setgraphmode(TEXT_LAYOUT_ALTERNATE_GRAPH_MODE);
         message_line_limit = TEXT_LAYOUT_ALTERNATE_LINE_LIMIT;
-        view_frame_left = TEXT_LAYOUT_ALTERNATE_FRAME_NUMERATOR;
-        view_frame_right = TEXT_LAYOUT_ALTERNATE_FRAME_DENOMINATOR;
+        viewport_left = TEXT_LAYOUT_ALTERNATE_FRAME_NUMERATOR;
+        viewport_right = TEXT_LAYOUT_ALTERNATE_FRAME_DENOMINATOR;
         settextjustify(TEXT_LAYOUT_LEFT_JUSTIFIED,
                        TEXT_LAYOUT_VERTICALLY_CENTRED);
         setusercharsize(TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT,
                         TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT);
         settextstyle(TEXT_LAYOUT_DEFAULT_FONT, TEXT_LAYOUT_HORIZONTAL_TEXT,
                      TEXT_LAYOUT_DEFAULT_TEXT_SIZE);
-        setusercharsize(view_frame_left, view_frame_right,
-                        view_frame_top, view_frame_bottom);
-        layout_step_down = textheight(text_height_sample) + 1;
-        layout_step_across = textwidth(text_width_sample) + 1;
-        layout_character_height = layout_step_down;
-        layout_message_x = layout_step_across;
+        setusercharsize(viewport_left, viewport_right,
+                        viewport_top, viewport_bottom);
+        step_down = textheight(title_continue_text.parts.height_sample) + 1;
+        step_across = textwidth(cga_driver_text.parts.width_sample) + 1;
+        char_height = step_down;
+        message_x = step_across;
 
         image_to_swap = shared_game_state.view_wipe_image;
         shared_game_state.view_wipe_image = mode_cell_wipe_image;
@@ -2193,8 +2164,8 @@ int initialize_alternate_text_layout(void)
         shared_game_state.view_region_buffer = mode_region_image;
         mode_region_image = image_to_swap;
 
-        layout_region_squares = TEXT_LAYOUT_ALTERNATE_REGION_SQUARES;
-        layout_run_limit = TEXT_LAYOUT_ALTERNATE_RUN_LIMIT;
+        region_squares = TEXT_LAYOUT_ALTERNATE_REGION_SQUARES;
+        run_limit = TEXT_LAYOUT_ALTERNATE_RUN_LIMIT;
         draw_layered_viewport_border();
     }
     return 0;
@@ -2221,23 +2192,23 @@ int initialize_graphics_text_layout(void)
 {
     void far *image_to_swap;
 
-    if (layout_video_class == TEXT_LAYOUT_CGA_COLOUR_CLASS) {
+    if (video_class == TEXT_LAYOUT_CGA_COLOUR_CLASS) {
         setgraphmode(TEXT_LAYOUT_NORMAL_GRAPH_MODE);
         message_line_limit = TEXT_LAYOUT_NORMAL_LINE_LIMIT;
-        view_frame_left = TEXT_LAYOUT_NORMAL_FRAME_NUMERATOR;
-        view_frame_right = TEXT_LAYOUT_NORMAL_FRAME_DENOMINATOR;
+        viewport_left = TEXT_LAYOUT_NORMAL_FRAME_NUMERATOR;
+        viewport_right = TEXT_LAYOUT_NORMAL_FRAME_DENOMINATOR;
         settextjustify(TEXT_LAYOUT_LEFT_JUSTIFIED,
                        TEXT_LAYOUT_VERTICALLY_CENTRED);
         setusercharsize(TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT,
                         TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT);
         settextstyle(TEXT_LAYOUT_DEFAULT_FONT, TEXT_LAYOUT_HORIZONTAL_TEXT,
                      TEXT_LAYOUT_DEFAULT_TEXT_SIZE);
-        setusercharsize(view_frame_left, view_frame_right,
-                        view_frame_top, view_frame_bottom);
-        layout_step_down = TEXT_LAYOUT_FIXED_CELL_PIXELS;
-        layout_step_across = TEXT_LAYOUT_FIXED_CELL_PIXELS;
-        layout_character_height = textheight(text_height_sample) + 1;
-        layout_message_x = textwidth(text_width_sample) + 1;
+        setusercharsize(viewport_left, viewport_right,
+                        viewport_top, viewport_bottom);
+        step_down = TEXT_LAYOUT_FIXED_CELL_PIXELS;
+        step_across = TEXT_LAYOUT_FIXED_CELL_PIXELS;
+        char_height = textheight(title_continue_text.parts.height_sample) + 1;
+        message_x = textwidth(cga_driver_text.parts.width_sample) + 1;
 
         image_to_swap = shared_game_state.view_wipe_image;
         shared_game_state.view_wipe_image = mode_cell_wipe_image;
@@ -2251,8 +2222,8 @@ int initialize_graphics_text_layout(void)
         shared_game_state.view_region_buffer = mode_region_image;
         mode_region_image = image_to_swap;
 
-        layout_region_squares = TEXT_LAYOUT_NORMAL_REGION_SQUARES;
-        layout_run_limit = TEXT_LAYOUT_NORMAL_RUN_LIMIT;
+        region_squares = TEXT_LAYOUT_NORMAL_REGION_SQUARES;
+        run_limit = TEXT_LAYOUT_NORMAL_RUN_LIMIT;
     }
     return 0;
 }
@@ -2269,23 +2240,23 @@ int initialize_alternate_text_layout(void)
 {
     void far *image_to_swap;
 
-    if (layout_video_class == TEXT_LAYOUT_CGA_COLOUR_CLASS) {
+    if (video_class == TEXT_LAYOUT_CGA_COLOUR_CLASS) {
         setgraphmode(TEXT_LAYOUT_ALTERNATE_GRAPH_MODE);
         message_line_limit = TEXT_LAYOUT_ALTERNATE_LINE_LIMIT;
-        view_frame_left = TEXT_LAYOUT_ALTERNATE_FRAME_NUMERATOR;
-        view_frame_right = TEXT_LAYOUT_ALTERNATE_FRAME_DENOMINATOR;
+        viewport_left = TEXT_LAYOUT_ALTERNATE_FRAME_NUMERATOR;
+        viewport_right = TEXT_LAYOUT_ALTERNATE_FRAME_DENOMINATOR;
         settextjustify(TEXT_LAYOUT_LEFT_JUSTIFIED,
                        TEXT_LAYOUT_VERTICALLY_CENTRED);
         setusercharsize(TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT,
                         TEXT_LAYOUT_SCALE_UNIT, TEXT_LAYOUT_SCALE_UNIT);
         settextstyle(TEXT_LAYOUT_DEFAULT_FONT, TEXT_LAYOUT_HORIZONTAL_TEXT,
                      TEXT_LAYOUT_DEFAULT_TEXT_SIZE);
-        setusercharsize(view_frame_left, view_frame_right,
-                        view_frame_top, view_frame_bottom);
-        layout_step_down = textheight(text_height_sample) + 1;
-        layout_step_across = textwidth(text_width_sample) + 1;
-        layout_character_height = layout_step_down;
-        layout_message_x = layout_step_across;
+        setusercharsize(viewport_left, viewport_right,
+                        viewport_top, viewport_bottom);
+        step_down = textheight(title_continue_text.parts.height_sample) + 1;
+        step_across = textwidth(cga_driver_text.parts.width_sample) + 1;
+        char_height = step_down;
+        message_x = step_across;
 
         image_to_swap = shared_game_state.view_wipe_image;
         shared_game_state.view_wipe_image = mode_cell_wipe_image;
@@ -2299,8 +2270,8 @@ int initialize_alternate_text_layout(void)
         shared_game_state.view_region_buffer = mode_region_image;
         mode_region_image = image_to_swap;
 
-        layout_region_squares = TEXT_LAYOUT_ALTERNATE_REGION_SQUARES;
-        layout_run_limit = TEXT_LAYOUT_ALTERNATE_RUN_LIMIT;
+        region_squares = TEXT_LAYOUT_ALTERNATE_REGION_SQUARES;
+        run_limit = TEXT_LAYOUT_ALTERNATE_RUN_LIMIT;
         draw_layered_viewport_border();
     }
     return 0;
@@ -2433,7 +2404,6 @@ int initialize_graph_backing_buffers(void)
 #include "gfxdata.h"
 /* Packed picture-record loading recovered from MAJIK.EXE. */
 
-#define continue_picture_loading video_class
 
 extern char far shared_message_buffer[];
 
@@ -2494,7 +2464,7 @@ int load_packed_pictures(void)
                      picture_records[kind][plane].bits,
                      size);
             }
-            if (continue_picture_loading == 0)
+            if (video_class == 0)
                 break;
         }
     }
@@ -2521,13 +2491,11 @@ enum packed_glyph_layout {
 #define PACKED_GLYPH_ODD_BYTE_MASK 0x01
 
 /* The per-character glyph remap (KIND_REMAP, 0x51964). */
-#define glyph_kind_remap (graphics_character_map)
 /* Video class zero (CGA mono) draws only the first glyph plane. */
-#define glyph_display_mode video_class
 
 /*
  * Draw one glyph at (current_x, y).  The character is first remapped
- * through glyph_kind_remap; each enabled plane is a 1-bit-per-pixel image
+ * through (graphics_character_map); each enabled plane is a 1-bit-per-pixel image
  * whose rows are padded to a word boundary, drawn pixel by pixel in
  * the plane's colour.  On video class 0 the first drawn plane ends it.
  */
@@ -2549,7 +2517,7 @@ unsigned char glyph;
     unsigned char far *bits;
     register int plane;
 
-    glyph = glyph_kind_remap[glyph];
+    glyph = (graphics_character_map)[glyph];
     original_y = y;
 
     for (plane = 0; plane < PACKED_GLYPH_PLANE_COUNT; ++plane) {
@@ -2601,7 +2569,7 @@ unsigned char glyph;
                 }
             }
             y = original_y;
-            if (glyph_display_mode == PACKED_GLYPH_MONO_VIDEO_CLASS)
+            if (video_class == PACKED_GLYPH_MONO_VIDEO_CLASS)
                 return 0;
         }
     }

@@ -46,8 +46,6 @@ typedef int (far *parley_effect_handler)(
     qmajik_effect_record far *effect, int running_to_hit);
 
 /* The handler table at 0x4_E121 (master_variant_table_end + 1584). */
-#define effect_handlers \
-    ((parley_effect_handler *)(qmajik_effect_handler_table))
 
 /* Let every kind-0x408 record on the owner's effect chain run its
    handler over the running value, then add a 1..2 roll (3 minus a d2). */
@@ -66,7 +64,7 @@ int run_to_hit_handlers(void far *record, qmajik_item far *owner,
         if (effect == 0)
             break;
         if (effect->handler != 0)
-            adjusted_to_hit = effect_handlers[effect->handler](
+            adjusted_to_hit = ((parley_effect_handler *)(type_catalog.effect_handlers))[effect->handler](
                 record, effect, adjusted_to_hit);
         if (effect != 0)
             effect = effect->next;
@@ -90,13 +88,7 @@ typedef qmajik_item attack_item;
 /* Effect record view; only the magnitude is read. */
 typedef qmajik_effect_record attack_effect;
 
-#define attack_groups \
-    item_catalog.class_tables
-#define hero \
-    shared_game_state.hero
 extern char far shared_message_buffer[];
-#define attack_hands(actor) \
-    (&(actor)->equipment_slots->hands)
 
 
 char attack_message_start[] = "you ";
@@ -111,7 +103,7 @@ char attack_message_end[] = "!";
    0x100), plus the attacker's effective dexterity minus the target's,
    plus the target's kind-0x411 modifier, +20 when the target cannot
    see the attacker, minus a kind-0x8f penalty and 10 more when the
-   target is airborne, clamped to 6..95.  The hero's swing prints its
+   target is airborne, clamped to 6..95.  The shared_game_state.hero's swing prints its
    message, a sleeping target wakes with banked move credit, and the
    target fixes on its attacker.  Returns 1 on a hit. */
 int resolve_actor_attack(qmajik_actor far *attacker,
@@ -136,11 +128,11 @@ int resolve_actor_attack(qmajik_actor far *attacker,
         chance = total_actor_effect(attacker, QMAJIK_TAG_TO_HIT_BONUS,
                                     attacker->stats->to_hit);
 
-        if (attack_hands(attacker) != 0) {
-            if (attack_hands(attacker)->right_hand != 0) {
-                item = attack_hands(attacker)->right_hand;
+        if (attacker->equipment_slots != 0) {
+            if (attacker->equipment_slots->hands.right_hand != 0) {
+                item = attacker->equipment_slots->hands.right_hand;
                 descriptors =
-                    (attack_groups[item->item_class] + item->kind)->variants;
+                    (item_catalog.class_tables[item->item_class] + item->kind)->variants;
                 descriptor = descriptors + item->variant;
                 if ((descriptor->flags &
                      QMAJIK_DESCRIPTOR_HAS_DAMAGE_DICE) != 0)
@@ -149,12 +141,12 @@ int resolve_actor_attack(qmajik_actor far *attacker,
                         descriptor->primary_dice_faces);
             }
 
-            if (attack_hands(attacker)->left_hand != 0 &&
-                attack_hands(attacker)->left_hand !=
-                    attack_hands(attacker)->right_hand) {
-                item = attack_hands(attacker)->left_hand;
+            if (attacker->equipment_slots->hands.left_hand != 0 &&
+                attacker->equipment_slots->hands.left_hand !=
+                    attacker->equipment_slots->hands.right_hand) {
+                item = attacker->equipment_slots->hands.left_hand;
                 descriptors =
-                    (attack_groups[item->item_class] + item->kind)->variants;
+                    (item_catalog.class_tables[item->item_class] + item->kind)->variants;
                 descriptor = descriptors + item->variant;
                 if ((descriptor->flags &
                      QMAJIK_DESCRIPTOR_HAS_DAMAGE_DICE) != 0)
@@ -199,14 +191,14 @@ int resolve_actor_attack(qmajik_actor far *attacker,
     else
         attack_hit = 0;
 
-    if (hero == attacker) {
+    if (shared_game_state.hero == attacker) {
         strcpy(shared_message_buffer, attack_message_start);
         if (attack_hit != 0)
             strcat(shared_message_buffer, attack_hit_message);
         else
             strcat(shared_message_buffer, attack_miss_message);
 
-        if (find_visible_actor(hero->row, hero->column,
+        if (find_visible_actor(shared_game_state.hero->row, shared_game_state.hero->column,
                                target->row, target->column) != 0)
             strcat(shared_message_buffer,
                    describe_related_owner(target));
@@ -227,9 +219,7 @@ int resolve_actor_attack(qmajik_actor far *attacker,
     return attack_hit;
 }
 
-#undef attack_hands
 /* ===== End inlined source: attack.c ===== */
-#undef hero
 
 /* ===== Begin inlined source: linktier.c ===== */
 #include "qapi.h"
@@ -265,16 +255,16 @@ int attack_speed_tier(qmajik_actor far *actor)
 
     held_grade = 0;
     if (actor->equipment_slots != 0) {
-        if (actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != 0) {
-            held = actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT];
+        if (actor->equipment_slots->hands.right_hand != 0) {
+            held = actor->equipment_slots->hands.right_hand;
             held_grade = held->grade;
             if (held_grade <= 0)
                 held_grade = QMAJIK_DEFAULT_HELD_ITEM_GRADE;
         }
-        if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != 0) {
-            if (actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] !=
-                actor->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT]) {
-                held = actor->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT];
+        if (actor->equipment_slots->hands.left_hand != 0) {
+            if (actor->equipment_slots->hands.left_hand !=
+                actor->equipment_slots->hands.right_hand) {
+                held = actor->equipment_slots->hands.left_hand;
                 held_grade = held->grade;
                 if (held_grade <= 0)
                     held_grade = QMAJIK_DEFAULT_HELD_ITEM_GRADE;
@@ -296,7 +286,6 @@ int attack_speed_tier(qmajik_actor far *actor)
 }
 /* ===== End inlined source: linktier.c ===== */
 
-#define actor_record parley_nearby_actor
 /* ===== Begin inlined source: nearpos.c ===== */
 #include "qapi.h"
 #include "actors.h"
@@ -343,7 +332,6 @@ int place_near_actor(qmajik_actor far *actor, qmajik_actor far *payload)
     return 1;
 }
 /* ===== End inlined source: nearpos.c ===== */
-#undef actor_record
 
 /* ===== Begin inlined source: gather.c ===== */
 #include "qapi.h"
@@ -429,11 +417,8 @@ typedef qmajik_effect_record appraisal_effect;
 /* 33-byte variant descriptor; the base value sits at +0x10. */
 /* Eleven-byte kind entry from a class table (catalog 7). */
 /* Item record view (recomp/NAMING.md item family). */
-#define value_class_tables \
-    item_catalog.class_tables
 /* The one variant table whose items are priced per unit: their value
    multiplies by the quantity effect (kind 10). */
-#define per_unit_descriptors item_catalog.coin_variants
 
 /* Appraise an item: start from its descriptor's base value; per-unit
    kinds multiply it by the quantity effect's magnitude; otherwise each
@@ -451,14 +436,14 @@ unsigned long appraise_item(
     unsigned long appraised_value;
     register int adjustment;
 
-    descriptor = &value_class_tables[object->item_class]
+    descriptor = &item_catalog.class_tables[object->item_class]
                  [object->kind]
                      .variants[object->variant];
     appraised_value = descriptor->base_value;
 
-    if (value_class_tables[object->item_class]
+    if (item_catalog.class_tables[object->item_class]
             [object->kind].variants ==
-        per_unit_descriptors) {
+        item_catalog.coin_variants) {
         while ((record = find_record_by_kind(
                     object->effects, QMAJIK_EFFECT_QUANTITY)) != 0) {
             appraised_value *= record->magnitude;
@@ -545,8 +530,6 @@ int give_parley_change(qmajik_actor far *actor, int amount)
 typedef qmajik_actor related_node;
 
 /* Head of the live-creature chain (0x4_06AF, catalog 11). */
-#define first_creature \
-    shared_game_state.creature_list
 
 
 /* Gather a creature and every live creature owned by it (its party)
@@ -558,13 +541,13 @@ int collect_party(related_node far *record)
     related_node far *node;
 
     count = 0;
-    parley_related_results[count] = record;
+    parley_party_slots.related_results[count] = record;
     ++count;
     record->quarry = 0L;
-    node = first_creature;
+    node = shared_game_state.creature_list;
     while (node != 0) {
         if (node->leader == record) {
-            parley_related_results[count] = node;
+            parley_party_slots.related_results[count] = node;
             ++count;
             node->quarry = 0L;
         }
@@ -572,7 +555,7 @@ int collect_party(related_node far *record)
             break;
         node = node->next;
     }
-    parley_related_results[count] = 0;
+    parley_party_slots.related_results[count] = 0;
     return count;
 }
 /* ===== End inlined source: partycol.c ===== */
@@ -586,11 +569,7 @@ typedef qmajik_actor source_node;
 
 
 /* Head of the holders/event list (0x4_06A1, catalog 11). */
-#define holders_head \
-    shared_game_state.event_queue
 /* Head of the live-creature chain (0x4_06AF, catalog 11). */
-#define creature_chain_head \
-    shared_game_state.creature_list
 
 /* Empty the collected party slots into the transit lists: each record
    is unlinked from the live-creature chain, detached from its square,
@@ -602,16 +581,16 @@ int detach_party_for_transit(void)
     register int index;
 
     index = 0;
-    record = parley_source_records[index++];
+    record = parley_party_slots.source_records[index++];
     second_source_head = 0;
     first_source_head = 0;
 
     while (record != 0) {
-        unlink_node_from(&creature_chain_head, record);
+        unlink_node_from(&shared_game_state.creature_list, record);
         detach_actor_from_cell(record);
         prepend_node(&second_source_head, record);
-        gather_square_records(&holders_head, &first_source_head, record);
-        record = parley_source_records[index++];
+        gather_square_records(&shared_game_state.event_queue, &first_source_head, record);
+        record = parley_party_slots.source_records[index++];
     }
     return 0;
 }
@@ -627,16 +606,16 @@ int replant_party(int row, int column)
     register int index;
 
     index = 0;
-    record = parley_source_records[index++];
+    record = parley_party_slots.source_records[index++];
     place_cell_payload(row, column, record);
     goto append_record;
 
 link_record:
-    place_near_actor(parley_source_records[0], record);
+    place_near_actor(parley_party_slots.source_records[0], record);
 
 append_record:
-    prepend_node(&creature_chain_head, record);
-    record = parley_source_records[index++];
+    prepend_node(&shared_game_state.creature_list, record);
+    record = parley_party_slots.source_records[index++];
     if (record != 0)
         goto link_record;
 
@@ -644,10 +623,10 @@ append_record:
         cursor = first_source_head;
         while (cursor->next != 0)
             cursor = cursor->next;
-        cursor->next = holders_head;
-        if (holders_head != 0)
+        cursor->next = shared_game_state.event_queue;
+        if (shared_game_state.event_queue != 0)
             cursor->next->previous = cursor;
-        holders_head = first_source_head;
+        shared_game_state.event_queue = first_source_head;
         first_source_head = 0;
     }
     return 0;
@@ -659,7 +638,6 @@ append_record:
 /* First-letter lookup in the name-template table. */
 
 extern char far * far command_text[];
-#define command_text menu_display_data.label_templates
 
 /* Return the index of the first of the fifty-two template strings whose
    first character matches; falls off the table (52) with no match. */
@@ -669,14 +647,13 @@ int find_name_template_by_letter(char command)
     register int index;
 
     for (index = 0; index < QMAJIK_NAME_TEMPLATE_COUNT; ++index) {
-        strcpy(text, command_text[index]);
+        strcpy(text, menu_display_data.label_templates[index]);
         if (command == text[0])
             break;
     }
     return index;
 }
 
-#undef command_text
 /* ===== End inlined source: namefind.c ===== */
 /* ===== Begin inlined source: exchange.c ===== */
 #include "qapi.h"
@@ -728,21 +705,21 @@ qmajik_item far *exchange_object(qmajik_actor far *source,
     }
 
     not_in_hands = 0;
-    if (source->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] == item &&
+    if (source->equipment_slots->hands.right_hand == item &&
         any_effect_handles(
-            source->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT]->effects,
+            source->equipment_slots->hands.right_hand->effects,
                            QMAJIK_TAG_FASTENED_ITEM, source) != 0)
         return 0;
 
-    if (source->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == item &&
-        source->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != item &&
+    if (source->equipment_slots->hands.left_hand == item &&
+        source->equipment_slots->hands.right_hand != item &&
         any_effect_handles(
-            source->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT]->effects,
+            source->equipment_slots->hands.left_hand->effects,
                            QMAJIK_TAG_FASTENED_ITEM, source) != 0)
         return 0;
 
-    if (source->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] != item &&
-        source->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] != item)
+    if (source->equipment_slots->hands.right_hand != item &&
+        source->equipment_slots->hands.left_hand != item)
         not_in_hands = 1;
 
     if (remainder != 0) {
@@ -758,10 +735,10 @@ qmajik_item far *exchange_object(qmajik_actor far *source,
     } else if (not_in_hands != 0) {
         unlink_actor_node(source, item);
     } else {
-        if (source->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] == item)
-            source->equipment_slots->items[QMAJIK_RIGHT_HAND_SLOT] = 0;
-        if (source->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] == item)
-            source->equipment_slots->items[QMAJIK_LEFT_HAND_SLOT] = 0;
+        if (source->equipment_slots->hands.right_hand == item)
+            source->equipment_slots->hands.right_hand = 0;
+        if (source->equipment_slots->hands.left_hand == item)
+            source->equipment_slots->hands.left_hand = 0;
     }
 
     if (insert_inventory_chain(recipient, item) != 0) {

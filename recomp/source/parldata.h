@@ -16,7 +16,4 @@ extern qmajik_holder_record far *first_source_head;
 extern qmajik_actor far *second_source_head;
 extern parley_party_slot_storage parley_party_slots;
 
-#define parley_source_records parley_party_slots.source_records
-#define parley_related_results parley_party_slots.related_results
-
 #endif

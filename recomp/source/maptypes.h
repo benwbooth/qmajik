@@ -32,4 +32,10 @@ typedef struct qmajik_display_grid_row {
     qmajik_display_cell cells[QMAJIK_MAP_COLUMNS];
 } qmajik_display_grid_row;
 
+/* Word-sized coordinates used by helpers that return a row/column pair. */
+typedef struct qmajik_map_position {
+    unsigned int row;
+    unsigned int column;
+} qmajik_map_position;
+
 #endif

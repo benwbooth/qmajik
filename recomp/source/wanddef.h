@@ -14,9 +14,4 @@ enum wandering_rule {
     WANDERING_DIRECTION_ATTEMPT_LIMIT = 10
 };
 
-#define wandering_grid \
-    shared_game_state.grid
-#define confusion_shared \
-    shared_game_state
-
 #endif
