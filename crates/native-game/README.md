@@ -29,7 +29,12 @@ Routine checks for the current translated slice are:
 cargo test -p qmajik-native
 cargo clippy -p qmajik-native --all-targets -- -D warnings
 nix develop path:.#modern64-c -c tools/test_native_worldsys_oracle.sh
+nix develop path:.#modern64-c -c tools/test_native_deitysys_oracle.sh
 ```
+
+Current checked-in coverage is deliberately reported by the audit rather than
+by prose. `deitysys.c` is the first fully translated source unit; `worldsys.c`
+is partially translated. The crate does not yet provide a game executable.
 
 Completion additionally requires the existing full modern-C gameplay/quit
 smokes, the exact DOS checksum gate, and replay comparisons between the native

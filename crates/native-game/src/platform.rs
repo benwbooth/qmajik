@@ -13,3 +13,22 @@ pub trait RandomSource {
 pub trait MessageSink {
     fn write_message_line(&mut self, text: &str);
 }
+
+/// Original PC-speaker selector. The semantic variants retain the recovered
+/// waveform names instead of leaking selector numbers through gameplay code.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SoundEffect {
+    AlternatingRise,
+    PairsDescending,
+    SweepsThree,
+}
+
+pub trait SoundSink {
+    fn play_sound_effect(&mut self, effect: SoundEffect);
+}
+
+/// Key input as used by command routines. A concrete SDL implementation maps
+/// host key events onto the original game's byte-valued command alphabet.
+pub trait KeyInput {
+    fn read_key_code(&mut self) -> u8;
+}

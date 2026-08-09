@@ -13,6 +13,21 @@ pub type Experience = u32;
 pub type EffectKind = u16;
 pub type EffectTag = u16;
 pub type EffectHandler = i16;
+pub type GameClock = i16;
+pub type StoredMoves = u16;
+pub type HitPoints = i16;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Position {
+    pub row: u8,
+    pub column: u8,
+}
+
+impl Position {
+    pub const fn new(row: u8, column: u8) -> Self {
+        Self { row, column }
+    }
+}
 
 /// Stable, typed identity for a record owned by an [`Arena`].
 #[derive(Debug, Eq, Hash, PartialEq)]
@@ -70,6 +85,53 @@ impl<T> Arena<T> {
 
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
+    }
+}
+
+impl Arena<EffectRecord> {
+    pub fn find_by_kind(
+        &self,
+        mut cursor: Option<Id<EffectRecord>>,
+        kind: EffectKind,
+    ) -> Option<Id<EffectRecord>> {
+        while let Some(record_id) = cursor {
+            let record = self.get(record_id);
+            if record.kind == kind {
+                return Some(record_id);
+            }
+            cursor = record.next;
+        }
+        None
+    }
+
+    pub fn prepend(
+        &mut self,
+        head: &mut Option<Id<EffectRecord>>,
+        mut record: EffectRecord,
+    ) -> Id<EffectRecord> {
+        record.previous = None;
+        record.next = *head;
+        let record_id = self.insert(record);
+        if let Some(old_head) = *head {
+            self.get_mut(old_head).previous = Some(record_id);
+        }
+        *head = Some(record_id);
+        record_id
+    }
+
+    pub fn detach(&mut self, head: &mut Option<Id<EffectRecord>>, record_id: Id<EffectRecord>) {
+        let record = self.get(record_id).clone();
+        if let Some(previous) = record.previous {
+            self.get_mut(previous).next = record.next;
+        } else if *head == Some(record_id) {
+            *head = record.next;
+        }
+        if let Some(next) = record.next {
+            self.get_mut(next).previous = record.previous;
+        }
+        let detached = self.get_mut(record_id);
+        detached.next = None;
+        detached.previous = None;
     }
 }
 
@@ -132,6 +194,257 @@ pub struct Item {
     pub kind: u8,
     pub item_class: u8,
     pub effects: Option<Id<EffectRecord>>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ActorStateFlags(pub u8);
+
+impl ActorStateFlags {
+    pub const HUNTING: u8 = 1;
+    pub const ASLEEP: u8 = 2;
+    pub const CASTING: u8 = 4;
+    pub const GONE: u8 = 128;
+
+    pub const fn contains(self, flags: u8) -> bool {
+        self.0 & flags != 0
+    }
+
+    pub fn replace(&mut self, flags: u8) {
+        self.0 = flags;
+    }
+
+    pub fn insert(&mut self, flags: u8) {
+        self.0 |= flags;
+    }
+
+    pub fn set_exclusive_mode(&mut self, mode: u8) {
+        match mode {
+            Self::HUNTING => self.0 = (self.0 | Self::HUNTING) & !Self::ASLEEP & !Self::CASTING,
+            Self::ASLEEP => self.0 = (self.0 | Self::ASLEEP) & !Self::HUNTING & !Self::CASTING,
+            Self::CASTING => self.0 = (self.0 | Self::CASTING) & !Self::HUNTING & !Self::ASLEEP,
+            _ => {}
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ActorModes(pub u8);
+
+impl ActorModes {
+    pub const NEVER_NOTICES: u8 = 1;
+    pub const REJECTS_RECRUITING: u8 = 2;
+    pub const CANNOT_SEE: u8 = 128;
+
+    pub const fn contains(self, flags: u8) -> bool {
+        self.0 & flags != 0
+    }
+
+    pub fn insert(&mut self, flags: u8) {
+        self.0 |= flags;
+    }
+
+    pub fn remove(&mut self, flags: u8) {
+        self.0 &= !flags;
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct CharacterClass(pub u8);
+
+impl CharacterClass {
+    pub const PRIESTLY: [u8; 7] = [6, 12, 14, 15, 20, 22, 23];
+
+    pub const fn is_priestly(self) -> bool {
+        matches!(self.0, 6 | 12 | 14 | 15 | 20 | 22 | 23)
+    }
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ActorStats {
+    pub working_stats: [u8; 6],
+    pub base_stats: [u8; 6],
+    pub to_hit: u8,
+    pub damage: u8,
+    pub maximum_hit_points: HitPoints,
+    pub hit_points: HitPoints,
+    pub maximum_mana: u8,
+    pub mana: u8,
+    pub experience: Experience,
+    pub working_pace: u8,
+    pub pace: u8,
+    pub stealth: u8,
+    pub armour_base: u8,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EquipmentSlots {
+    pub items: [Option<Id<Item>>; 16],
+}
+
+impl EquipmentSlots {
+    pub const RIGHT_HAND: usize = 0;
+    pub const LEFT_HAND: usize = 1;
+    pub const SHIELD_ARM: usize = 2;
+
+    pub fn right_hand(&self) -> Option<Id<Item>> {
+        self.items[Self::RIGHT_HAND]
+    }
+
+    pub fn left_hand(&self) -> Option<Id<Item>> {
+        self.items[Self::LEFT_HAND]
+    }
+
+    pub fn set_right_hand(&mut self, item: Option<Id<Item>>) {
+        self.items[Self::RIGHT_HAND] = item;
+    }
+
+    pub fn set_left_hand(&mut self, item: Option<Id<Item>>) {
+        self.items[Self::LEFT_HAND] = item;
+    }
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Actor {
+    pub next: Option<Id<Actor>>,
+    pub previous: Option<Id<Actor>>,
+    pub effects: Option<Id<EffectRecord>>,
+    pub leader: Option<Id<Actor>>,
+    pub quarry: Option<Id<Actor>>,
+    pub stats: ActorStats,
+    pub inventory: Option<Id<Item>>,
+    pub equipment: Option<EquipmentSlots>,
+    pub pending_action: Option<Id<EventRecord>>,
+    pub stored_moves: StoredMoves,
+    pub class: CharacterClass,
+    pub kind_index: u8,
+    pub level: u8,
+    pub armour: u8,
+    pub shield: u8,
+    pub position: Position,
+    pub state_flags: ActorStateFlags,
+    pub glyph: u8,
+    pub deity: Deity,
+    pub modes: ActorModes,
+    pub name: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u8)]
+pub enum Deity {
+    Odin = 0,
+    Zeus = 1,
+    Freya = 2,
+    Crom = 3,
+    #[default]
+    Gaia = 4,
+    Frigga = 5,
+    Apollo = 6,
+    Mars = 7,
+    Loki = 8,
+}
+
+impl Deity {
+    pub const ALL: [Self; 9] = [
+        Self::Odin,
+        Self::Zeus,
+        Self::Freya,
+        Self::Crom,
+        Self::Gaia,
+        Self::Frigga,
+        Self::Apollo,
+        Self::Mars,
+        Self::Loki,
+    ];
+
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    pub const fn from_roll(roll: GameInt) -> Self {
+        Self::ALL[(roll - 1) as usize]
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Odin => "Odin",
+            Self::Zeus => "Zeus",
+            Self::Freya => "Freya",
+            Self::Crom => "Crom",
+            Self::Gaia => "Gaia",
+            Self::Frigga => "Frigga",
+            Self::Apollo => "Apollo",
+            Self::Mars => "Mars",
+            Self::Loki => "Loki",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Calendar {
+    pub ticks: GameInt,
+    pub hour: GameInt,
+    pub day: GameInt,
+    pub month: GameInt,
+    pub year: GameInt,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EventCallback {
+    LevelPeriodic,
+    LevelDeep,
+    Other(GameInt),
+}
+
+impl Default for EventCallback {
+    fn default() -> Self {
+        Self::Other(0)
+    }
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EventRecord {
+    pub due_tick: GameClock,
+    pub repeat_period: GameInt,
+    pub callback: EventCallback,
+    pub integer_argument: GameInt,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct GameState {
+    pub actors: Arena<Actor>,
+    pub items: Arena<Item>,
+    pub effects: Arena<EffectRecord>,
+    pub event_records: Arena<EventRecord>,
+    pub event_queue: Vec<Id<EventRecord>>,
+    pub hero: Option<Id<Actor>>,
+    pub focus_actor: Option<Id<Actor>>,
+    pub creature_head: Option<Id<Actor>>,
+    pub game_clock: GameClock,
+    pub dungeon_level: GameInt,
+    pub calendar: Calendar,
+    pub item_catalog: ItemCatalog,
+}
+
+impl GameState {
+    pub fn prepend_creature(&mut self, actor: Id<Actor>) {
+        let old_head = self.creature_head;
+        self.actors.get_mut(actor).previous = None;
+        self.actors.get_mut(actor).next = old_head;
+        if let Some(old_head) = old_head {
+            self.actors.get_mut(old_head).previous = Some(actor);
+        }
+        self.creature_head = Some(actor);
+    }
+
+    pub fn creature_ids(&self) -> Vec<Id<Actor>> {
+        let mut ids = Vec::new();
+        let mut cursor = self.creature_head;
+        while let Some(actor_id) = cursor {
+            ids.push(actor_id);
+            cursor = self.actors.get(actor_id).next;
+        }
+        ids
+    }
 }
 
 /// Semantic identity of item definitions that C compared by table address.
