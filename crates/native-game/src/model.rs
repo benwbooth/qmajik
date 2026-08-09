@@ -735,6 +735,9 @@ pub enum ItemKindRole {
     LockTool,
     Throwable,
     SpecialActivator,
+    /// Definition entries that exist for map semantics but are deliberately
+    /// omitted from the topmost lying-object display pass.
+    UndrawnMapFeature,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

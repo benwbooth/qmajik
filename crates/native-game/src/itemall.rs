@@ -185,7 +185,7 @@ fn actor_visible_to_hero(
     })
 }
 
-fn prepend_actor_effect(
+pub(crate) fn prepend_actor_effect(
     pool: &mut PoolState,
     game: &mut GameState,
     actor: Id<Actor>,
@@ -203,7 +203,7 @@ fn prepend_actor_effect(
     id
 }
 
-fn insert_effect_after(
+pub(crate) fn insert_effect_after(
     pool: &mut PoolState,
     game: &mut GameState,
     previous: Id<EffectRecord>,
@@ -221,7 +221,7 @@ fn insert_effect_after(
     id
 }
 
-fn detach_actor_effect(
+pub(crate) fn detach_actor_effect(
     pool: &mut PoolState,
     game: &mut GameState,
     actor: Id<Actor>,
@@ -235,7 +235,7 @@ fn detach_actor_effect(
 
 /// Detach exactly one chained effect group. The continuation flag belongs to
 /// the record before the link, matching the recovered intrusive-list rule.
-fn detach_actor_effect_run(
+pub(crate) fn detach_actor_effect_run(
     pool: &mut PoolState,
     game: &mut GameState,
     actor: Id<Actor>,
@@ -263,7 +263,7 @@ fn detach_actor_effect_run(
     free_record_chain(pool, &mut game.effects, Some(first));
 }
 
-fn detach_item_effect_run(
+pub(crate) fn detach_item_effect_run(
     pool: &mut PoolState,
     game: &mut GameState,
     item: Id<Item>,
