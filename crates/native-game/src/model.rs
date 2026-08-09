@@ -252,6 +252,10 @@ impl ItemFlags {
         self.0 |= flags;
     }
 
+    pub fn remove(&mut self, flags: GameWord) {
+        self.0 &= !flags;
+    }
+
     pub fn replace(&mut self, flags: GameWord) {
         self.0 = flags;
     }
@@ -321,6 +325,7 @@ pub struct ActorModes(pub u8);
 impl ActorModes {
     pub const NEVER_NOTICES: u8 = 1;
     pub const REJECTS_RECRUITING: u8 = 2;
+    pub const SHOP_RESTRICTED: u8 = 4;
     pub const FLYING: u8 = 16;
     pub const LEVITATED: u8 = 32;
     pub const CANNOT_SEE: u8 = 128;
@@ -662,6 +667,8 @@ pub enum ItemKindRole {
     Ordinary,
     GemChainAnchor,
     GemChainFollower,
+    SpellbookAnchor,
+    SpellbookPage,
     Throne,
 }
 

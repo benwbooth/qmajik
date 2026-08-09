@@ -82,7 +82,7 @@ const RESTORED_VAMPIRE_GLYPH: u8 = b'V';
 const RESTORED_SPIRIT_GLYPH: u8 = 15;
 const RESTORED_SPECIAL_TOWNSPERSON_GLYPH: u8 = b'I';
 const RESTORED_TOWNSPERSON_GLYPH: u8 = b'F';
-const DESCRIPTION_PREFIX: &str = "the ";
+const DESCRIPTION_PREFIX: &str = "";
 const DESCRIPTION_SEPARATOR: &str = " ";
 const DESCRIPTION_FALLBACK: &str = "townsperson";
 const TRUE_SIGHT_ALERT: &str = "you see through the disguise!";
@@ -2234,7 +2234,7 @@ mod tests {
         game.focus_actor = Some(focus);
         assert_eq!(
             describe_related_owner(&mut pool, &mut game, &mut services, owner),
-            "the black goblin choice 4"
+            "black goblin choice 4"
         );
     }
 

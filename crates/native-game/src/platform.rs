@@ -19,7 +19,9 @@ pub trait MessageSink {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SoundEffect {
     AlternatingRise,
+    BurstDescending,
     CrashLayered,
+    HissTimed,
     PatternTones,
     PairsDescending,
     PairsRepeated,
