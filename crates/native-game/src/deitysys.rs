@@ -254,7 +254,7 @@ pub fn deity_favor_tick(
     let hero = game.hero.expect("deity tick requires the hero");
     let controlling = deities.controlling;
     let controlling_favor = deities.favor(controlling);
-    let hero_worships_controller = game.actors.get(hero).deity == controlling;
+    let hero_worships_controller = game.actors.get(hero).disposition.deity() == controlling;
 
     let omen_roll = services.random_below(OMEN_ROLL_FACES);
     if omen_roll < OMEN_ROLL_UNDER && game.actors.get(hero).class.is_priestly() {
@@ -280,7 +280,7 @@ pub fn deity_favor_tick(
             loop {
                 let deity = Deity::from_roll(services.random_below(DEITY_COUNT));
                 if deity != controlling {
-                    game.actors.get_mut(hero).deity = deity;
+                    game.actors.get_mut(hero).disposition.set_deity(deity);
                     break;
                 }
             }
@@ -431,7 +431,7 @@ pub fn pray_or_sacrifice(
     actor: Id<Actor>,
     services: &mut impl DeityGameServices,
 ) -> bool {
-    let actor_deity = game.actors.get(actor).deity;
+    let actor_deity = game.actors.get(actor).disposition.deity();
     services.write_message_line(&format!("you kneel and pray to {}", actor_deity.name()));
 
     let mut favor_increment = if game.actors.get(actor).class.is_priestly() {
@@ -571,9 +571,9 @@ pub fn update_deity_prayer(
     let focus = game
         .focus_actor
         .expect("deity prayer requires a focus actor");
-    deities.controlling = game.actors.get(focus).deity;
+    deities.controlling = game.actors.get(focus).disposition.deity();
     let hero = game.hero.expect("deity prayer requires the hero");
-    if game.actors.get(hero).deity == deities.controlling
+    if game.actors.get(hero).disposition.deity() == deities.controlling
         || services.random_below(DEITY_PRAYER_ROLL) < DEITY_PRAYER_SKIP_LIMIT
     {
         return false;
@@ -914,7 +914,7 @@ mod tests {
         let mut game = GameState::default();
         let hero = game.actors.insert(Actor {
             name: "hero".to_owned(),
-            deity: Deity::Gaia,
+            disposition: crate::model::ActorDisposition(Deity::Gaia as u8),
             position: Position::new(10, 20),
             ..Actor::default()
         });
@@ -1043,7 +1043,7 @@ mod tests {
         let (mut game, _) = game_with_hero();
         let priest = game.actors.insert(Actor {
             name: "priest".to_owned(),
-            deity: Deity::Odin,
+            disposition: crate::model::ActorDisposition(Deity::Odin as u8),
             class: CharacterClass(6),
             level: 25,
             ..Actor::default()

@@ -287,6 +287,7 @@ impl ActorStateFlags {
     pub const HUNTING: u8 = 1;
     pub const ASLEEP: u8 = 2;
     pub const CASTING: u8 = 4;
+    pub const SEES_THROUGH_WALLS: u8 = 8;
     pub const CONFUSED: u8 = 16;
     pub const HIDDEN: u8 = 32;
     pub const SEES_HIDDEN: u8 = 64;
@@ -412,9 +413,40 @@ pub struct Actor {
     pub position: Position,
     pub state_flags: ActorStateFlags,
     pub glyph: u8,
-    pub deity: Deity,
+    /// The original record uses one byte as a monster temperament or, for a
+    /// worshipper, a deity ordinal. Keeping that shared semantic value in one
+    /// field preserves the recovered alias without a C union or duplicated
+    /// state.
+    pub disposition: ActorDisposition,
     pub modes: ActorModes,
     pub name: String,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ActorDisposition(pub u8);
+
+impl Default for ActorDisposition {
+    fn default() -> Self {
+        Self(Deity::Gaia as u8)
+    }
+}
+
+impl ActorDisposition {
+    pub const fn temperament(self) -> u8 {
+        self.0
+    }
+
+    pub fn set_temperament(&mut self, temperament: u8) {
+        self.0 = temperament;
+    }
+
+    pub const fn deity(self) -> Deity {
+        Deity::from_ordinal(self.0)
+    }
+
+    pub fn set_deity(&mut self, deity: Deity) {
+        self.0 = deity as u8;
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -451,6 +483,10 @@ impl Deity {
 
     pub const fn from_roll(roll: GameInt) -> Self {
         Self::ALL[(roll - 1) as usize]
+    }
+
+    pub const fn from_ordinal(ordinal: u8) -> Self {
+        Self::ALL[ordinal as usize]
     }
 
     pub const fn name(self) -> &'static str {
@@ -513,11 +549,88 @@ pub struct GameState {
     pub creature_head: Option<Id<Actor>>,
     pub game_clock: GameClock,
     pub dungeon_level: GameInt,
+    pub floor_scatter_enabled: bool,
     pub map_showing: bool,
     pub calendar: Calendar,
     pub map: MapGrid,
     pub item_catalog: ItemCatalog,
     pub type_catalog: TypeCatalog,
+    pub bestiary: BestiaryCatalog,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct BestiaryNameEntry {
+    pub name: String,
+    pub rank: u8,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ActorTemplateHitDice {
+    pub dice: Dice,
+    pub experience: Experience,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ActorTemplateAttributes {
+    pub glyph: u8,
+    pub armour: u8,
+    pub shield: u8,
+    pub base_level: u8,
+    pub pace: u8,
+    pub strength: u8,
+    pub intelligence: u8,
+    pub agility: u8,
+    pub wisdom: u8,
+    pub constitution: u8,
+    pub charisma: u8,
+    pub to_hit: u8,
+    pub damage: u8,
+    pub armour_base: u8,
+    pub stealth_base: u8,
+    pub modes: u8,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ActorGrantMasks {
+    pub tables: [GameWord; 6],
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ActorTemplate {
+    pub name: String,
+    /// Indices into [`BestiaryCatalog::name_entries`]. The serialized zero
+    /// terminator is deliberately absent from this native representation.
+    pub form_name_indices: Vec<usize>,
+    pub hit_dice: ActorTemplateHitDice,
+    pub attributes: ActorTemplateAttributes,
+    pub grant_masks: ActorGrantMasks,
+    pub traits: GameWord,
+    pub flags: GameWord,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ActorSpecies {
+    pub name: String,
+    pub variants: Vec<ActorTemplate>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ActorGrant {
+    pub kind: EffectKind,
+    pub handler: EffectHandler,
+    pub tag: EffectTag,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct BestiaryCatalog {
+    pub name_entries: Vec<BestiaryNameEntry>,
+    pub species: Vec<ActorSpecies>,
+    /// Seven sixteen-entry grant tables followed by the six-entry flag table.
+    pub grant_tables: Vec<Vec<ActorGrant>>,
+    pub related_choices: Vec<String>,
+    pub experience_requirements: Vec<Experience>,
+    pub death_phrases: Vec<String>,
+    pub related_effect_kinds: Vec<EffectKind>,
 }
 
 impl GameState {

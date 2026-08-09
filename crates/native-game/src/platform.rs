@@ -20,8 +20,10 @@ pub trait MessageSink {
 pub enum SoundEffect {
     AlternatingRise,
     CrashLayered,
+    PatternTones,
     PairsDescending,
     PairsRepeated,
+    SweepDouble,
     SweepsThree,
 }
 

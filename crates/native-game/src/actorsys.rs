@@ -1,0 +1,2299 @@
+//! Direct translation of `recomp/source/actorsys.c`.
+//!
+//! The recovered C unit aggregates actor descriptions, creature construction,
+//! population, death, monster AI, and focused-actor spawning. Native Rust uses
+//! typed arena identities and structured catalogs; packed bestiary images and
+//! pointer tables do not cross this module boundary.
+
+use crate::cellrm::{
+    add_object_chain_to_cell, cell_accepts_object, detach_object_chain, place_cell_payload,
+    place_on_map, remove_creature_at, CellGameServices,
+};
+use crate::model::{
+    Actor, ActorGrant, ActorModes, ActorStateFlags, ActorTemplate, EffectKind, EffectRecord,
+    GameInt, GameState, GameWord, Id, Item, Position,
+};
+use crate::platform::{KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
+use crate::poolmem::{
+    allocate_creature_record, allocate_equipment_slots, allocate_pool_record, free_record_chain,
+    PoolState,
+};
+use crate::worldsys::{
+    attach_item_effect, drop_hoard, manufacture_item, manufacture_spell_library,
+    ItemManufactureRequest, WorldGameServices,
+};
+
+const RANDOM_CHOICE: GameInt = -1;
+const FACTORY_MAXIMUM_LEVEL: GameInt = 30;
+const MASTER_VARIANT_MARK: EffectKind = 32_768;
+const MASTER_VARIANT_INDEX_MASK: EffectKind = 32_767;
+
+const EFFECT_FORM_NAME: EffectKind = 28;
+const EFFECT_TRUE_SIGHT: EffectKind = 57;
+const EFFECT_HERO_FIRST_POWER: EffectKind = 80;
+const EFFECT_HERO_SECOND_POWER: EffectKind = 65;
+const EFFECT_HERO_THIRD_POWER: EffectKind = 9;
+const EFFECT_FOLLOWER_POSITION: EffectKind = 88;
+const EFFECT_FOLLOWER_DURATION: EffectKind = 89;
+const EFFECT_FOLLOWER_BOND: EffectKind = 129;
+const EFFECT_CORPSE_IDENTITY: EffectKind = 141;
+const EFFECT_NAME_SLOT: EffectKind = 149;
+const EFFECT_CONCEALED_ITEM: EffectKind = 85;
+const EFFECT_HAZARD: EffectKind = 86;
+const EFFECT_CREATURE_DISGUISE: EffectKind = 1_085;
+const DEFAULT_ACTION_INDEX: usize = 146;
+const DEFAULT_ACTION_EFFECT: EffectKind = MASTER_VARIANT_MARK | DEFAULT_ACTION_INDEX as EffectKind;
+const DEFAULT_ACTION_TAG: GameWord = 1_011;
+const OPTIONAL_SPAWN_ACTION_INDEX: usize = 149;
+const OPTIONAL_SPAWN_EFFECT: EffectKind =
+    MASTER_VARIANT_MARK | OPTIONAL_SPAWN_ACTION_INDEX as EffectKind;
+
+const STAT_STRENGTH: usize = 0;
+const STAT_AGILITY: usize = 1;
+const STAT_CONSTITUTION: usize = 2;
+const STAT_INTELLIGENCE: usize = 3;
+const STAT_WISDOM: usize = 4;
+
+const TEMPLATE_LEVELLED: GameWord = 0x0001;
+const TEMPLATE_SPECIAL_EQUIPMENT: GameWord = 0x0002;
+const TEMPLATE_EQUIPPED: GameWord = 0x0004;
+const TEMPLATE_DIVINE_LIBRARY: GameWord = 0x0008;
+const TEMPLATE_ARCANE_LIBRARY: GameWord = 0x0010;
+const TEMPLATE_EXTRA_COPY_MASK: GameWord = 0x0c00;
+const TEMPLATE_EXTRA_COPY_SHIFT: u32 = 10;
+const TEMPLATE_TEMPERAMENT_MASK: GameWord = 0xf000;
+const TEMPLATE_TEMPERAMENT_SHIFT: u32 = 12;
+const TEMPLATE_THIRD_GRANT_SEES_HIDDEN: GameWord = 0x0008;
+const TEMPLATE_THIRD_GRANT_HIDDEN: GameWord = 0x0010;
+const TEMPLATE_FOURTH_GRANT_THROUGH_WALLS: GameWord = 0x1000;
+const TEMPLATE_TRAIT_GRANT_FIRST_BIT: GameWord = 0x0800;
+const ITEM_TWO_HANDED: GameWord = 0x0800;
+const ITEM_AI_MARK: GameWord = 0x0004;
+
+const DESCRIPTION_CHOICE_COUNT: GameInt = 9;
+const GLOBAL_FORM_NAME_INDEX: usize = 27;
+const DISGUISED_HUMAN_KIND: u8 = 7;
+const DISGUISED_VAMPIRE_KIND: u8 = 8;
+const DISGUISED_SPIRIT_KIND: u8 = 16;
+const TOWNSPERSON_KIND: u8 = 0;
+const SPECIAL_TOWNSPERSON_VARIANT: u8 = 7;
+const RESTORED_HUMAN_GLYPH: u8 = b'H';
+const RESTORED_VAMPIRE_GLYPH: u8 = b'V';
+const RESTORED_SPIRIT_GLYPH: u8 = 15;
+const RESTORED_SPECIAL_TOWNSPERSON_GLYPH: u8 = b'I';
+const RESTORED_TOWNSPERSON_GLYPH: u8 = b'F';
+const DESCRIPTION_PREFIX: &str = "the ";
+const DESCRIPTION_SEPARATOR: &str = " ";
+const DESCRIPTION_FALLBACK: &str = "townsperson";
+const TRUE_SIGHT_ALERT: &str = "you see through the disguise!";
+const SECONDARY_DESCRIPTION_SEPARATOR: &str = " ";
+const CORPSE_SUFFIX: &str = " corpse";
+
+const FIRST_SEARCH_RADIUS: GameInt = 2;
+const SEARCH_RADIUS_GROWTH: GameInt = 2;
+const SEARCH_ATTEMPTS_PER_RADIUS: usize = 32;
+const SEARCH_RADIUS_LIMIT: GameInt = 65;
+const NEARBY_ATTEMPTS_PER_RADIUS: usize = 16;
+const NEARBY_RADIUS_LIMIT: GameInt = 16;
+
+const LEVEL_VARIATION_ROLL: GameInt = 4;
+const NONLEVELLED_LEVEL_ROLL: GameInt = 5;
+const LEVEL_SCALING_DIVISOR: u8 = 10;
+const DEFENCE_SCALING_DIVISOR: u16 = 4;
+const STAT_SCALING_DIVISOR: u8 = 5;
+const HERO_EXPERIENCE_PER_LEVEL: u32 = 250;
+const HERO_FIRST_POWER_LEVEL: u8 = 10;
+const HERO_SEE_HIDDEN_LEVEL: u8 = 16;
+const HERO_SECOND_POWER_LEVEL: u8 = 20;
+const HERO_THIRD_POWER_LEVEL: u8 = 25;
+const SHALLOW_DEPTH_LIMIT: GameInt = 20;
+const MIDDLE_DEPTH_LIMIT: GameInt = 50;
+const DEEP_DEPTH_LIMIT: GameInt = 70;
+const SHALLOW_PACE_ROLL: GameInt = 3;
+const SHALLOW_PACE_BASE: GameInt = 3;
+const MIDDLE_PACE_ROLL: GameInt = 2;
+const MIDDLE_PACE_BASE: GameInt = 2;
+const DEEP_PACE_ROLL: GameInt = 2;
+const MORALE_BASE: GameInt = 4;
+const MORALE_DIE_FACES: GameInt = 4;
+const CREATURE_KIND_ROLL: GameInt = 22;
+const GENERATION_LEVEL_DIVISOR: GameInt = 3;
+const GRANT_TABLE_BITS: usize = 16;
+const THIRD_GRANT_TABLE: usize = 2;
+const FOURTH_GRANT_TABLE: usize = 3;
+const SEVENTH_GRANT_TABLE: usize = 6;
+const EIGHTH_GRANT_TABLE: usize = 7;
+const TRAIT_GRANT_FIRST_INDEX: usize = 11;
+const TRAIT_GRANT_EXCLUDED_INDEX: usize = 12;
+const FLAG_GRANT_BITS: usize = 6;
+const SPECIAL_EQUIPMENT_GRANT_INDEX: usize = 1;
+const RANDOM_TEMPERAMENT_RANK: u8 = 9;
+const TIMID_TEMPERAMENT_RANK: u8 = 10;
+const RANDOM_TEMPERAMENT_ROLL: GameInt = 9;
+const TIMID_DISCARDED_ROLL: GameInt = 3;
+const TIMID_TEST_ROLL: GameInt = 10;
+const TIMID_TEST_LIMIT: GameInt = 6;
+const TIMID_TEMPERAMENT: u8 = 0;
+const WARY_TEMPERAMENT: u8 = 6;
+
+const SPECIAL_WEAPON_ROLL: GameInt = 20;
+const SPECIAL_WEAPON_THRESHOLD: GameInt = 11;
+const PERCENT_ROLL: GameInt = 100;
+const PREFERRED_CLASS_DIVISOR: GameInt = 5;
+const PREFERRED_CLASS_BASE: GameInt = 1;
+const PREFERRED_ITEM_CLASS: u8 = 2;
+const COMMON_ITEM_CLASS: u8 = 5;
+const SPECIAL_WEAPON_KIND: usize = 8;
+const GENERAL_WEAPON_THRESHOLD: GameInt = 51;
+const LIBRARY_LEVEL_DIVISOR: GameInt = 3;
+const LIBRARY_MINIMUM_LEVEL: GameInt = 1;
+const DIVINE_SPELL_TRADITION: GameWord = 1;
+const ARCANE_SPELL_TRADITION: GameWord = 2;
+
+const STATUS_BAND_COUNT: usize = 5;
+const FILTER_CAPACITY: usize = 20;
+const LEVEL_GROWTH_ROLL: GameInt = 20;
+const COMMON_GROWTH_LIMIT: GameInt = 6;
+const UNCOMMON_GROWTH_LIMIT: GameInt = 3;
+const LEVEL_STAT_DIVISOR: GameInt = 5;
+const ADVANCEMENT_BASE_GAIN: GameInt = 1;
+const EXPERIENCE_REQUIREMENT_INCREMENT: u32 = 262_144;
+
+const ESCAPE_KEY: u8 = 27;
+const DEATH_PHRASE_COUNT: GameInt = 7;
+const SPECIAL_DEATH_KIND: u8 = 0;
+const SPECIAL_DEATH_VARIANT: u8 = 17;
+const EQUIPMENT_SLOT_COUNT: usize = 16;
+const NEXT_EQUIPMENT_SLOT: usize = 2;
+const DEATH_LOOT_LEVEL_DIVISOR: GameInt = 9;
+const DEATH_LOOT_MINIMUM: GameInt = 1;
+const CORPSE_ROLL: GameInt = 20;
+const CORPSE_THRESHOLD: GameInt = 8;
+const TEMPLATE_WITHHOLDS_DEATH_LOOT: u8 = 4;
+
+const POPULATION_LEVEL_MULTIPLIER: GameInt = 2;
+const POPULATION_BASE_ACTORS: GameInt = 8;
+const POPULATION_NORMAL_LIMIT: GameInt = 30;
+const POPULATION_REDUCED_LIMIT: GameInt = 20;
+const POPULATION_EXCLUDED_KIND_ONE: usize = 1;
+const POPULATION_EXCLUDED_KIND_TWO: usize = 17;
+const POPULATION_HUNTING_THRESHOLD: GameInt = 11;
+const POPULATION_BAND_DEPTH_START: GameInt = 30;
+const POPULATION_BAND_DEPTH_DIVISOR: GameInt = 2;
+const POPULATION_MAXIMUM_BAND_SIZE: GameInt = 10;
+const POPULATION_BAND_DECAY_ROLL: GameInt = 10;
+const POPULATION_BAND_DECAY_THRESHOLD: GameInt = 5;
+const POPULATION_BAND_DECAY_DIVISOR: GameInt = 4;
+const POPULATION_FOLLOWER_HUNTING_THRESHOLD: GameInt = 7;
+const POPULATION_TURN_DELAY_ROLL: GameInt = 10;
+const POPULATION_TURN_DELAY_BASE: GameInt = 1;
+
+const AI_PICKUP_ROLL: GameInt = 20;
+const AI_PICKUP_THRESHOLD: GameInt = 11;
+const AI_PICKUP_APPEARANCE_LIMIT: u8 = 50;
+const AI_LOW_INTELLIGENCE_LIMIT: u8 = 10;
+const AI_LOW_INTELLIGENCE_DISTANCE: GameInt = 25;
+const AI_MIDDLE_INTELLIGENCE_LIMIT: u8 = 15;
+const AI_MIDDLE_INTELLIGENCE_DISTANCE: GameInt = 50;
+const AI_FAR_DISTANCE: GameInt = 5;
+const AI_ADJACENT_DISTANCE: GameInt = 2;
+const AI_REVEAL_THRESHOLD: GameInt = 80;
+const AI_PRIMARY_STRATEGY_PERCENT: GameInt = 75;
+const AI_FIRST_FLEEING_BAND: usize = 3;
+const AI_SITUATION_TARGET_VISIBLE: GameWord = 0x0001;
+const AI_SITUATION_TARGET_FAR: GameWord = 0x0004;
+const AI_SITUATION_TARGET_ADJACENT: GameWord = 0x0008;
+const AI_SITUATION_FLEEING: GameWord = 0x0040;
+const AI_SITUATION_TARGET_NOT_VISIBLE: GameWord = 0x0080;
+const AI_SITUATION_TARGET_MIDDLE_DISTANCE: GameWord = 0x0800;
+const AI_SITUATION_IDLE: GameWord = 0x8000;
+
+const CHAINED_CELL_ENTITY_KIND: usize = 22;
+const LEVEL_CELL_ENTITY_KIND: usize = 0;
+const LEVEL_CELL_ENTITY_VARIANT: usize = 17;
+const LEVEL_CELL_ENTITY_FORM: usize = 0;
+const ENTITY_TURN_DELAY: GameInt = 10;
+const FIRST_DUNGEON_LEVEL: GameInt = 1;
+const FIRST_DUNGEON_ENTITY_LEVEL: GameInt = 10;
+const DUNGEON_ENTITY_LEVEL_BONUS: GameInt = 10;
+const SPAWN_POPULATION_LIMIT: usize = 50;
+const SPAWN_STRENGTH_DIVISOR: GameInt = 6;
+const SPAWN_OPTIONAL_EFFECT_THRESHOLD: GameInt = 51;
+const SPAWN_FIRST_TURN_DELAY: GameInt = 2;
+const FOCUS_ACTION_ROLL: GameInt = 20;
+const RANDOM_FOCUS_SKIP_THRESHOLD: GameInt = 4;
+const RANDOM_FOCUS_RELEASE_THRESHOLD: GameInt = 14;
+const SOURCE_FOCUS_VARIANT_THRESHOLD: GameInt = 11;
+const SOURCE_FOCUS_RELEASE_THRESHOLD: GameInt = 5;
+const SOURCE_FOCUS_CREATURE_KIND: usize = 3;
+const UPDATED_FOCUS_CREATURE_KIND: usize = 2;
+const RELATED_EFFECT_KIND_COUNT: usize = 11;
+
+/// Calls owned by the other recovered translation units. The eventual game
+/// composition implements these with real translated modules and SDL I/O.
+pub trait ActorGameServices:
+    CellGameServices + WorldGameServices + SoundSink + MessageSink + KeyInput
+{
+    fn draw_level(&mut self, game: &GameState, actor: Id<Actor>);
+    fn draw_experience(&mut self, game: &GameState, actor: Id<Actor>);
+    fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>);
+    fn draw_six_line_panel(&mut self, game: &GameState);
+    fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> GameWord;
+    fn update_actor_rest(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn update_actor_awareness(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn run_ai_action(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+        action: Id<EffectRecord>,
+    ) -> bool;
+    fn pick_map_target(&mut self, game: &GameState, actor: Id<Actor>) -> Position;
+}
+
+fn prepend_actor_effect(
+    game: &mut GameState,
+    actor: Id<Actor>,
+    effect: EffectRecord,
+) -> Id<EffectRecord> {
+    let mut head = game.actors.get(actor).effects;
+    let id = game.effects.prepend(&mut head, effect);
+    game.actors.get_mut(actor).effects = head;
+    id
+}
+
+fn detach_and_free_actor_effect(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    actor: Id<Actor>,
+    effect: Id<EffectRecord>,
+) {
+    let mut head = game.actors.get(actor).effects;
+    game.effects.detach(&mut head, effect);
+    game.actors.get_mut(actor).effects = head;
+    free_record_chain(pool, &mut game.effects, Some(effect));
+}
+
+fn detach_and_free_item_effect(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    item: Id<Item>,
+    effect: Id<EffectRecord>,
+) {
+    let mut head = game.items.get(item).effects;
+    game.effects.detach(&mut head, effect);
+    game.items.get_mut(item).effects = head;
+    free_record_chain(pool, &mut game.effects, Some(effect));
+}
+
+fn set_actor_state(game: &mut GameState, actor: Id<Actor>, state: u8) {
+    game.actors
+        .get_mut(actor)
+        .state_flags
+        .set_exclusive_mode(state);
+}
+
+fn append_inventory_chain(game: &mut GameState, actor: Id<Actor>, chain: Id<Item>) {
+    let old_head = game.actors.get(actor).inventory;
+    let mut tail = chain;
+    while let Some(next) = game.items.get(tail).next {
+        tail = next;
+    }
+    game.items.get_mut(chain).previous = None;
+    game.items.get_mut(tail).next = old_head;
+    if let Some(old_head) = old_head {
+        game.items.get_mut(old_head).previous = Some(tail);
+    }
+    game.actors.get_mut(actor).inventory = Some(chain);
+}
+
+fn actor_variant(game: &GameState, actor: Id<Actor>) -> &ActorTemplate {
+    let actor = game.actors.get(actor);
+    &game.bestiary.species[usize::from(actor.kind_index)].variants[usize::from(actor.class.0)]
+}
+
+/// C: `actorsys.c::choose_related_record`.
+// @c-function choose_related_record
+pub fn choose_related_record(
+    game: &GameState,
+    random: &mut impl RandomSource,
+    owner: Id<Actor>,
+) -> String {
+    let actor = game.actors.get(owner);
+    let index = if game
+        .effects
+        .find_by_kind(actor.effects, EFFECT_CREATURE_DISGUISE)
+        .is_some()
+    {
+        (random.random_below(DESCRIPTION_CHOICE_COUNT) - 1) as usize
+    } else {
+        usize::from(actor.disposition.temperament())
+    };
+    game.bestiary.related_choices[index].clone()
+}
+
+/// C: `actorsys.c::describe_related_owner`.
+// @c-function describe_related_owner
+pub fn describe_related_owner(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    owner: Id<Actor>,
+) -> String {
+    let effects = game.actors.get(owner).effects;
+    if let Some(record) = game.effects.find_by_kind(effects, EFFECT_NAME_SLOT) {
+        return game.item_catalog.name_slots[game.effects.get(record).magnitude as usize].clone();
+    }
+
+    if let Some(disguise) = game.effects.find_by_kind(effects, EFFECT_CREATURE_DISGUISE) {
+        let hero_has_true_sight = game.hero.is_some_and(|hero| {
+            game.effects
+                .find_by_kind(game.actors.get(hero).effects, EFFECT_TRUE_SIGHT)
+                .is_some()
+        });
+        if !hero_has_true_sight {
+            return DESCRIPTION_FALLBACK.to_owned();
+        }
+        services.write_message_line(TRUE_SIGHT_ALERT);
+        detach_and_free_actor_effect(pool, game, owner, disguise);
+        let position = game.actors.get(owner).position;
+        game.map.cell_mut(position).screen.display_dirty = true;
+        let actor = game.actors.get_mut(owner);
+        actor.glyph = match actor.kind_index {
+            DISGUISED_HUMAN_KIND => RESTORED_HUMAN_GLYPH,
+            DISGUISED_VAMPIRE_KIND => RESTORED_VAMPIRE_GLYPH,
+            DISGUISED_SPIRIT_KIND => RESTORED_SPIRIT_GLYPH,
+            TOWNSPERSON_KIND if actor.class.0 == SPECIAL_TOWNSPERSON_VARIANT => {
+                RESTORED_SPECIAL_TOWNSPERSON_GLYPH
+            }
+            TOWNSPERSON_KIND => RESTORED_TOWNSPERSON_GLYPH,
+            _ => actor.glyph,
+        };
+    }
+
+    let actor = game.actors.get(owner).clone();
+    let template = actor_variant(game, owner).clone();
+    let mut text = String::from(DESCRIPTION_PREFIX);
+    let mut cursor = game.effects.find_by_kind(actor.effects, EFFECT_FORM_NAME);
+    while let Some(record) = cursor {
+        let magnitude = game.effects.get(record).magnitude as usize;
+        let name_index = if magnitude == GLOBAL_FORM_NAME_INDEX {
+            magnitude
+        } else {
+            template.form_name_indices[magnitude]
+        };
+        text.push_str(&game.bestiary.name_entries[name_index].name);
+        text.push_str(DESCRIPTION_SEPARATOR);
+        cursor = game
+            .effects
+            .find_by_kind(game.effects.get(record).next, EFFECT_FORM_NAME);
+    }
+    text.push_str(&template.name);
+
+    let focus_has_true_sight = game.focus_actor.is_some_and(|focus| {
+        game.effects
+            .find_by_kind(game.actors.get(focus).effects, EFFECT_TRUE_SIGHT)
+            .is_some()
+    });
+    if focus_has_true_sight {
+        text.push_str(SECONDARY_DESCRIPTION_SEPARATOR);
+        text.push_str(&choose_related_record(game, services, owner));
+    }
+    if game.hero.is_some_and(|hero| {
+        game.actors
+            .get(hero)
+            .state_flags
+            .contains(ActorStateFlags::CONFUSED)
+    }) {
+        let mut bytes = text.into_bytes();
+        crate::worldsys::randomize_text(services, &mut bytes);
+        text = String::from_utf8_lossy(&bytes).into_owned();
+    }
+    text
+}
+
+/// C: `actorsys.c::format_corpse_name`.
+// @c-function format_corpse_name
+pub fn format_corpse_name(game: &GameState, record: Id<EffectRecord>) -> String {
+    let identity = game.effects.get(record);
+    let template =
+        &game.bestiary.species[identity.strength as usize].variants[identity.magnitude as usize];
+    format!("{}{}", template.name, CORPSE_SUFFIX)
+}
+
+/// C: `actorsys.c::add_described_entry`.
+// @c-function add_described_entry
+pub fn add_described_entry(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    owner: Id<Actor>,
+    descriptor: ActorGrant,
+    magnitude: GameInt,
+) -> Id<EffectRecord> {
+    let entry = allocate_pool_record(pool, game);
+    let is_master = descriptor.kind & MASTER_VARIANT_MARK != 0;
+    let action = is_master.then(|| {
+        &game.type_catalog.actions[usize::from(descriptor.kind & MASTER_VARIANT_INDEX_MASK)]
+    });
+    *game.effects.get_mut(entry) = EffectRecord {
+        kind: descriptor.kind,
+        magnitude,
+        tag: descriptor.tag,
+        handler: if descriptor.handler != 0 {
+            descriptor.handler
+        } else {
+            action.map_or(0, |definition| definition.handler)
+        },
+        strength: action.map_or(0, |definition| definition.strength as GameInt),
+        ..EffectRecord::default()
+    };
+    game.effects.get_mut(entry).previous = None;
+    game.effects.get_mut(entry).next = game.actors.get(owner).effects;
+    if let Some(old_head) = game.actors.get(owner).effects {
+        game.effects.get_mut(old_head).previous = Some(entry);
+    }
+    game.actors.get_mut(owner).effects = Some(entry);
+    entry
+}
+
+/// C: `actorsys.c::add_default_entry`.
+// @c-function add_default_entry
+pub fn add_default_entry(pool: &mut PoolState, game: &mut GameState, owner: Id<Actor>) {
+    let level = GameInt::from(game.actors.get(owner).level);
+    let action = &game.type_catalog.actions[DEFAULT_ACTION_INDEX];
+    let grant = ActorGrant {
+        kind: DEFAULT_ACTION_EFFECT,
+        handler: action.handler,
+        tag: DEFAULT_ACTION_TAG,
+    };
+    add_described_entry(pool, game, owner, grant, level);
+    set_actor_state(game, owner, ActorStateFlags::HUNTING);
+}
+
+/// C: `actorsys.c::count_templates_within_level`.
+// @c-function count_templates_within_level
+pub fn count_templates_within_level(game: &GameState, group: usize, level: GameInt) -> usize {
+    game.bestiary.species[group]
+        .variants
+        .iter()
+        .take_while(|template| GameInt::from(template.attributes.base_level) <= level)
+        .count()
+}
+
+/// C: `actorsys.c::count_level_ids`.
+// @c-function count_level_ids
+pub fn count_level_ids(game: &GameState, template: &ActorTemplate, level: GameInt) -> usize {
+    template
+        .form_name_indices
+        .iter()
+        .take_while(|index| game.bestiary.name_entries[**index].rank as GameInt <= level)
+        .count()
+}
+
+/// C: `actorsys.c::find_open_position`.
+// @c-function find_open_position
+pub fn find_open_position(
+    game: &GameState,
+    services: &mut impl ActorGameServices,
+    origin: Position,
+) -> Option<Position> {
+    if cell_accepts_object(
+        game,
+        GameInt::from(origin.row),
+        GameInt::from(origin.column),
+    ) {
+        return Some(origin);
+    }
+    let mut radius = FIRST_SEARCH_RADIUS;
+    let mut attempts = 0;
+    let mut row = radius - services.random_below(radius * SEARCH_RADIUS_GROWTH - 1)
+        + GameInt::from(origin.row);
+    let mut column = radius - services.random_below(radius * SEARCH_RADIUS_GROWTH - 1)
+        + GameInt::from(origin.column);
+    while radius < SEARCH_RADIUS_LIMIT {
+        if cell_accepts_object(game, row, column) {
+            return Some(Position::new(row as u8, column as u8));
+        }
+        if attempts < SEARCH_ATTEMPTS_PER_RADIUS {
+            row = radius - services.random_below(radius * SEARCH_RADIUS_GROWTH - 1)
+                + GameInt::from(origin.row);
+            column = radius - services.random_below(radius * SEARCH_RADIUS_GROWTH - 1)
+                + GameInt::from(origin.column);
+            attempts += 1;
+        } else {
+            radius += SEARCH_RADIUS_GROWTH;
+            attempts = 0;
+        }
+    }
+    services.write_message_line("fnc1");
+    None
+}
+
+/// C: `actorsys.c::find_random_nearby_object`.
+// @c-function find_random_nearby_object
+pub fn find_random_nearby_object(
+    game: &GameState,
+    services: &mut impl ActorGameServices,
+    center: Position,
+) -> Option<Id<Item>> {
+    let mut radius = FIRST_SEARCH_RADIUS;
+    loop {
+        // C checks one initial dart, then permits sixteen retries before the
+        // radius grows. Preserve that RNG consumption order.
+        for _ in 0..=NEARBY_ATTEMPTS_PER_RADIUS {
+            let position = loop {
+                let row = radius - services.random_below(radius * SEARCH_RADIUS_GROWTH - 1)
+                    + GameInt::from(center.row);
+                let column = radius - services.random_below(radius * SEARCH_RADIUS_GROWTH - 1)
+                    + GameInt::from(center.column);
+                if (0..=u8::MAX as GameInt).contains(&row)
+                    && (0..=u8::MAX as GameInt).contains(&column)
+                {
+                    let position = Position::new(row as u8, column as u8);
+                    if services.position_in_bounds(game, position) {
+                        break position;
+                    }
+                }
+            };
+            if let Some(item) = game.map.cell(position).floor_items {
+                return Some(item);
+            }
+        }
+        radius += SEARCH_RADIUS_GROWTH;
+        if radius >= NEARBY_RADIUS_LIMIT {
+            return None;
+        }
+    }
+}
+
+fn initialize_actor_stats(
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    actor: Id<Actor>,
+    template: &ActorTemplate,
+    requested_level: GameInt,
+) {
+    let levelled = template.traits & TEMPLATE_LEVELLED != 0;
+    let actor_level = if levelled {
+        if game.actors.get(actor).kind_index == 0 {
+            requested_level
+        } else {
+            services.random_below(LEVEL_VARIATION_ROLL) + requested_level - 1
+        }
+    } else {
+        services.random_below(NONLEVELLED_LEVEL_ROLL)
+            + GameInt::from(template.attributes.base_level)
+            - 1
+    }
+    .min(FACTORY_MAXIMUM_LEVEL) as u8;
+    game.actors.get_mut(actor).level = actor_level;
+
+    let scaled_tenths = actor_level / LEVEL_SCALING_DIVISOR;
+    let scaled_fifths = actor_level / STAT_SCALING_DIVISOR;
+    let attributes = template.attributes;
+    let armour = if levelled {
+        u16::from(attributes.armour)
+            + u16::from(attributes.armour) * u16::from(scaled_tenths) / DEFENCE_SCALING_DIVISOR
+    } else {
+        u16::from(attributes.armour)
+    };
+    let shield = if levelled {
+        u16::from(attributes.shield)
+            + u16::from(attributes.shield) * u16::from(scaled_tenths) / DEFENCE_SCALING_DIVISOR
+    } else {
+        u16::from(attributes.shield)
+    };
+    let dice_count = template.hit_dice.dice.count
+        + if levelled {
+            GameInt::from(scaled_tenths)
+        } else {
+            0
+        };
+    let hit_points = services.roll_dice_total(
+        template.hit_dice.dice.base,
+        dice_count,
+        template.hit_dice.dice.faces,
+    );
+
+    let mut pace = attributes.pace;
+    let mut experience = template.hit_dice.experience;
+    if levelled && game.actors.get(actor).kind_index != 0 {
+        pace = attributes.pace.saturating_sub(scaled_tenths).max(1);
+    } else if levelled {
+        experience = experience.wrapping_add(u32::from(actor_level) * HERO_EXPERIENCE_PER_LEVEL);
+        if actor_level > HERO_FIRST_POWER_LEVEL {
+            prepend_actor_effect(
+                game,
+                actor,
+                EffectRecord {
+                    kind: EFFECT_HERO_FIRST_POWER,
+                    magnitude: actor_level.into(),
+                    ..EffectRecord::default()
+                },
+            );
+        }
+        if actor_level > HERO_SEE_HIDDEN_LEVEL {
+            game.actors
+                .get_mut(actor)
+                .state_flags
+                .insert(ActorStateFlags::SEES_HIDDEN);
+        }
+        if actor_level > HERO_SECOND_POWER_LEVEL {
+            prepend_actor_effect(
+                game,
+                actor,
+                EffectRecord {
+                    kind: EFFECT_HERO_SECOND_POWER,
+                    magnitude: actor_level.into(),
+                    ..EffectRecord::default()
+                },
+            );
+        }
+        if actor_level > HERO_THIRD_POWER_LEVEL {
+            prepend_actor_effect(
+                game,
+                actor,
+                EffectRecord {
+                    kind: EFFECT_HERO_THIRD_POWER,
+                    magnitude: actor_level.into(),
+                    ..EffectRecord::default()
+                },
+            );
+        }
+        pace = if game.dungeon_level < SHALLOW_DEPTH_LIMIT {
+            attributes.pace
+        } else if game.dungeon_level < MIDDLE_DEPTH_LIMIT {
+            (services.random_below(SHALLOW_PACE_ROLL) + SHALLOW_PACE_BASE) as u8
+        } else if game.dungeon_level < DEEP_DEPTH_LIMIT {
+            (services.random_below(MIDDLE_PACE_ROLL) + MIDDLE_PACE_BASE) as u8
+        } else {
+            services.random_below(DEEP_PACE_ROLL) as u8
+        };
+    }
+
+    let actor_record = game.actors.get_mut(actor);
+    actor_record.armour = armour as u8;
+    actor_record.shield = shield as u8;
+    actor_record.stats.maximum_hit_points = hit_points;
+    actor_record.stats.hit_points = hit_points;
+    actor_record.stats.experience = experience;
+    actor_record.stats.pace = pace;
+    actor_record.stats.working_pace = pace;
+    actor_record.stats.stealth = attributes.stealth_base + if levelled { actor_level } else { 0 };
+    actor_record.stats.armour_base = attributes.armour_base;
+    let scale = if levelled { scaled_fifths } else { 0 };
+    actor_record.stats.base_stats = [
+        attributes.strength + scale,
+        attributes.agility + scale,
+        attributes.constitution + scale,
+        attributes.intelligence + scale,
+        attributes.wisdom + scale,
+        attributes.charisma + scale,
+    ];
+    actor_record.stats.working_stats = actor_record.stats.base_stats;
+    actor_record.stats.to_hit = attributes.to_hit + if levelled { actor_level } else { 0 };
+    actor_record.stats.damage = attributes.damage + scale;
+    let morale = services.roll_dice_total(MORALE_BASE, requested_level, MORALE_DIE_FACES) as u8;
+    actor_record.stats.maximum_mana = morale;
+    actor_record.stats.mana = morale;
+}
+
+fn apply_template_grants(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    actor: Id<Actor>,
+    template: &ActorTemplate,
+) {
+    let level = GameInt::from(game.actors.get(actor).level);
+    for (table_index, mask) in template.grant_masks.tables.iter().enumerate() {
+        for bit_index in 0..GRANT_TABLE_BITS {
+            let bit = 1_u16 << bit_index;
+            if mask & bit == 0 {
+                continue;
+            }
+            if table_index == THIRD_GRANT_TABLE && bit == TEMPLATE_THIRD_GRANT_SEES_HIDDEN {
+                game.actors
+                    .get_mut(actor)
+                    .state_flags
+                    .insert(ActorStateFlags::SEES_HIDDEN);
+            } else if table_index == THIRD_GRANT_TABLE && bit == TEMPLATE_THIRD_GRANT_HIDDEN {
+                game.actors
+                    .get_mut(actor)
+                    .state_flags
+                    .insert(ActorStateFlags::HIDDEN);
+            } else if table_index == FOURTH_GRANT_TABLE
+                && bit == TEMPLATE_FOURTH_GRANT_THROUGH_WALLS
+            {
+                game.actors
+                    .get_mut(actor)
+                    .state_flags
+                    .insert(ActorStateFlags::SEES_THROUGH_WALLS);
+            } else {
+                let grant = game.bestiary.grant_tables[table_index][bit_index];
+                add_described_entry(pool, game, actor, grant, level);
+            }
+        }
+    }
+    let mut bit = TEMPLATE_TRAIT_GRANT_FIRST_BIT;
+    for bit_index in TRAIT_GRANT_FIRST_INDEX..GRANT_TABLE_BITS {
+        if bit_index != TRAIT_GRANT_EXCLUDED_INDEX && template.traits & bit != 0 {
+            let grant = game.bestiary.grant_tables[SEVENTH_GRANT_TABLE][bit_index];
+            add_described_entry(pool, game, actor, grant, level);
+        }
+        bit <<= 1;
+    }
+    for bit_index in 0..FLAG_GRANT_BITS {
+        if template.flags & (1_u16 << bit_index) != 0 {
+            let grant = game.bestiary.grant_tables[EIGHTH_GRANT_TABLE][bit_index];
+            add_described_entry(pool, game, actor, grant, level);
+        }
+    }
+}
+
+/// C: `actorsys.c::create_creature`.
+// @c-function create_creature
+pub fn create_creature(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    kind_index: Option<usize>,
+    variant: Option<usize>,
+    form: Option<usize>,
+    requested_level: GameInt,
+) -> Option<Id<Actor>> {
+    let level = if requested_level < 1 {
+        game.dungeon_level / GENERATION_LEVEL_DIVISOR + 1
+    } else {
+        requested_level
+    }
+    .min(FACTORY_MAXIMUM_LEVEL);
+    let kind_index =
+        kind_index.unwrap_or_else(|| (services.random_below(CREATURE_KIND_ROLL) - 1) as usize);
+    let variant = match variant {
+        Some(variant) => variant,
+        None => {
+            let available = count_templates_within_level(game, kind_index, level);
+            if available == 0 {
+                return None;
+            }
+            (services.random_below(available as GameInt) - 1) as usize
+        }
+    };
+    let template = game.bestiary.species[kind_index].variants[variant].clone();
+    let selected_form = match form {
+        Some(form) => Some(form),
+        None if !template.form_name_indices.is_empty() => {
+            let available = count_level_ids(game, &template, level);
+            Some(if available == 0 {
+                0
+            } else {
+                (services.random_below(available as GameInt) - 1) as usize
+            })
+        }
+        None => None,
+    };
+
+    let copies =
+        usize::from((template.flags & TEMPLATE_EXTRA_COPY_MASK) >> TEMPLATE_EXTRA_COPY_SHIFT) + 1;
+    let mut pack_leader = None;
+    for _ in 0..copies {
+        let actor = allocate_creature_record(pool, game);
+        if let Some(leader) = pack_leader {
+            let after_leader = game.actors.get(leader).next;
+            game.actors.get_mut(actor).previous = Some(leader);
+            game.actors.get_mut(actor).next = after_leader;
+            if let Some(after_leader) = after_leader {
+                game.actors.get_mut(after_leader).previous = Some(actor);
+            }
+            game.actors.get_mut(leader).next = Some(actor);
+        } else {
+            pack_leader = Some(actor);
+        }
+
+        {
+            let record = game.actors.get_mut(actor);
+            record.modes.0 = template.attributes.modes & !ITEM_AI_MARK as u8;
+            record.kind_index = kind_index as u8;
+            record.class.0 = variant as u8;
+            record.glyph = template.attributes.glyph;
+            let temperament_rank =
+                ((template.flags & TEMPLATE_TEMPERAMENT_MASK) >> TEMPLATE_TEMPERAMENT_SHIFT) as u8;
+            let temperament = if temperament_rank == TIMID_TEMPERAMENT_RANK {
+                let _discarded = services.random_below(TIMID_DISCARDED_ROLL);
+                if services.random_below(TIMID_TEST_ROLL) < TIMID_TEST_LIMIT {
+                    TIMID_TEMPERAMENT
+                } else {
+                    WARY_TEMPERAMENT
+                }
+            } else if temperament_rank == RANDOM_TEMPERAMENT_RANK {
+                (services.random_below(RANDOM_TEMPERAMENT_ROLL) - 1) as u8
+            } else {
+                temperament_rank
+            };
+            record.disposition.set_temperament(temperament);
+        }
+        if let Some(form) = selected_form {
+            prepend_actor_effect(
+                game,
+                actor,
+                EffectRecord {
+                    kind: EFFECT_FORM_NAME,
+                    magnitude: form as GameInt,
+                    ..EffectRecord::default()
+                },
+            );
+        }
+        initialize_actor_stats(game, services, actor, &template, level);
+        if template.traits & TEMPLATE_EQUIPPED != 0 {
+            game.actors.get_mut(actor).equipment = Some(allocate_equipment_slots(pool));
+            initialize_creature_extras(pool, game, services, actor, level);
+        }
+        apply_template_grants(pool, game, actor, &template);
+    }
+    pack_leader
+}
+
+/// C: `actorsys.c::initialize_creature_extras`.
+// @c-function initialize_creature_extras
+pub fn initialize_creature_extras(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    creature: Id<Actor>,
+    level: GameInt,
+) {
+    let template = actor_variant(game, creature).clone();
+    if template.traits & TEMPLATE_SPECIAL_EQUIPMENT != 0 {
+        let grant = game.bestiary.grant_tables[SEVENTH_GRANT_TABLE][SPECIAL_EQUIPMENT_GRANT_INDEX];
+        add_described_entry(pool, game, creature, grant, level);
+        if services.random_below(SPECIAL_WEAPON_ROLL) < SPECIAL_WEAPON_THRESHOLD {
+            let item_class = if services.random_below(PERCENT_ROLL)
+                < level / PREFERRED_CLASS_DIVISOR + PREFERRED_CLASS_BASE
+            {
+                PREFERRED_ITEM_CLASS
+            } else {
+                COMMON_ITEM_CLASS
+            };
+            let item = manufacture_item(
+                game,
+                services,
+                ItemManufactureRequest {
+                    item_class,
+                    kind: Some(SPECIAL_WEAPON_KIND),
+                    variant: None,
+                    level,
+                    enchantment: None,
+                    property_group: None,
+                },
+            );
+            if let Some(item) = item {
+                game.actors
+                    .get_mut(creature)
+                    .equipment
+                    .as_mut()
+                    .unwrap()
+                    .set_right_hand(Some(item));
+            }
+            return;
+        }
+    }
+
+    if services.random_below(PERCENT_ROLL) < GENERAL_WEAPON_THRESHOLD {
+        let item_class = if services.random_below(PERCENT_ROLL)
+            < level / PREFERRED_CLASS_DIVISOR + PREFERRED_CLASS_BASE
+        {
+            PREFERRED_ITEM_CLASS
+        } else {
+            COMMON_ITEM_CLASS
+        };
+        if let Some(item) = manufacture_item(
+            game,
+            services,
+            ItemManufactureRequest {
+                item_class,
+                kind: None,
+                variant: None,
+                level,
+                enchantment: None,
+                property_group: None,
+            },
+        ) {
+            let record = game.items.get(item);
+            let descriptor = &game
+                .item_catalog
+                .kind(record.item_class, record.kind)
+                .variants[usize::from(record.variant)];
+            let two_handed = descriptor.categories & ITEM_TWO_HANDED != 0;
+            let equipment = game.actors.get_mut(creature).equipment.as_mut().unwrap();
+            equipment.set_right_hand(Some(item));
+            if two_handed {
+                equipment.set_left_hand(Some(item));
+            }
+        }
+    }
+
+    for (trait_bit, tradition) in [
+        (TEMPLATE_DIVINE_LIBRARY, DIVINE_SPELL_TRADITION),
+        (TEMPLATE_ARCANE_LIBRARY, ARCANE_SPELL_TRADITION),
+    ] {
+        if template.traits & trait_bit != 0 {
+            if let Some(library) = manufacture_spell_library(
+                game,
+                services,
+                tradition,
+                (level / LIBRARY_LEVEL_DIVISOR + LIBRARY_MINIMUM_LEVEL) as usize,
+            ) {
+                append_inventory_chain(game, creature, library);
+            }
+            game.actors.get_mut(creature).level = level as u8;
+        }
+    }
+}
+
+/// C: `actorsys.c::value_band`.
+// @c-function value_band
+pub fn value_band(game: &GameState, actor: Id<Actor>) -> usize {
+    let stats = &game.actors.get(actor).stats;
+    let step = stats.maximum_hit_points / STATUS_BAND_COUNT as GameInt;
+    (0..STATUS_BAND_COUNT as GameInt)
+        .find(|band| {
+            stats.hit_points <= stats.maximum_hit_points - step * *band
+                && stats.maximum_hit_points - (*band + 1) * step <= stats.hit_points
+        })
+        .unwrap_or(0) as usize
+}
+
+/// C: `actorsys.c::collect_filter_nodes`.
+// @c-function collect_filter_nodes
+pub fn collect_filter_nodes(
+    game: &GameState,
+    actor: Id<Actor>,
+    mask: GameWord,
+) -> Vec<Id<EffectRecord>> {
+    let mut result = Vec::new();
+    let mut cursor = game.actors.get(actor).effects;
+    while let Some(effect) = cursor {
+        let record = game.effects.get(effect);
+        if record.kind & MASTER_VARIANT_MARK != 0 && (record.strength as GameWord & mask) == mask {
+            result.push(effect);
+            if result.len() == FILTER_CAPACITY {
+                break;
+            }
+        }
+        cursor = record.next;
+    }
+    result
+}
+
+/// C: `actorsys.c::intelligence_shortfall_band`.
+// @c-function intelligence_shortfall_band
+pub fn intelligence_shortfall_band(game: &GameState, creature: Id<Actor>) -> usize {
+    let Some(quarry) = game.actors.get(creature).quarry else {
+        return 0;
+    };
+    let intelligence = game.actors.get(creature).stats.base_stats[STAT_INTELLIGENCE];
+    let quarry_intelligence = game.actors.get(quarry).stats.base_stats[STAT_INTELLIGENCE];
+    if intelligence >= quarry_intelligence {
+        return 0;
+    }
+    let step = quarry_intelligence / STATUS_BAND_COUNT as u8;
+    (0..STATUS_BAND_COUNT as u8)
+        .find(|band| {
+            quarry_intelligence - step * *band >= intelligence
+                && quarry_intelligence - step * (*band + 1) <= intelligence
+        })
+        .unwrap_or(0) as usize
+}
+
+const STRENGTH_GROWTH_CLASSES: [u8; 8] = [1, 21, 4, 5, 3, 13, 15, 6];
+const INTELLIGENCE_GROWTH_CLASSES: [u8; 7] = [2, 7, 8, 9, 3, 21, 20];
+const WISDOM_GROWTH_CLASSES: [u8; 5] = [12, 14, 15, 6, 20];
+const AGILITY_GROWTH_CLASSES: [u8; 4] = [6, 11, 5, 13];
+
+fn grow_stat(
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    actor: Id<Actor>,
+    class: u8,
+    eligible_classes: &[u8],
+    stat: usize,
+    message: &str,
+) {
+    if eligible_classes.contains(&class)
+        && services.random_below(LEVEL_GROWTH_ROLL) < COMMON_GROWTH_LIMIT
+    {
+        services.write_message_line(message);
+        let stats = &mut game.actors.get_mut(actor).stats;
+        stats.working_stats[stat] = stats.working_stats[stat].wrapping_add(1);
+        stats.base_stats[stat] = stats.base_stats[stat].wrapping_add(1);
+    }
+}
+
+/// C: `actorsys.c::advance_actor_level`.
+// @c-function advance_actor_level
+pub fn advance_actor_level(
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    actor: Id<Actor>,
+) {
+    let character_class = game.actors.get(actor).class.0;
+    loop {
+        let mut requirement = game.bestiary.experience_requirements[usize::from(character_class)];
+        for _ in 0..game.actors.get(actor).level.saturating_sub(1) {
+            requirement = if requirement < EXPERIENCE_REQUIREMENT_INCREMENT {
+                requirement.wrapping_add(requirement)
+            } else {
+                requirement.wrapping_add(EXPERIENCE_REQUIREMENT_INCREMENT)
+            };
+        }
+        if requirement > game.actors.get(actor).stats.experience {
+            break;
+        }
+        if game.actors.get(actor).level >= FACTORY_MAXIMUM_LEVEL as u8 {
+            return;
+        }
+        game.actors.get_mut(actor).level += 1;
+        services.play_sound_effect(SoundEffect::SweepDouble);
+        services.write_message_line("You are a higher level!");
+        services.write_message_line("you get more mana!");
+
+        let mana_stat = if WISDOM_GROWTH_CLASSES.contains(&character_class) {
+            STAT_WISDOM
+        } else {
+            STAT_INTELLIGENCE
+        };
+        let mana_roll = GameInt::from(game.actors.get(actor).stats.working_stats[mana_stat]);
+        let mana_gain =
+            services.random_below(mana_roll) / LEVEL_STAT_DIVISOR + ADVANCEMENT_BASE_GAIN;
+        game.actors.get_mut(actor).stats.maximum_mana = game
+            .actors
+            .get(actor)
+            .stats
+            .maximum_mana
+            .wrapping_add(mana_gain as u8);
+
+        grow_stat(
+            game,
+            services,
+            actor,
+            character_class,
+            &STRENGTH_GROWTH_CLASSES,
+            STAT_STRENGTH,
+            "you feel stronger!",
+        );
+        grow_stat(
+            game,
+            services,
+            actor,
+            character_class,
+            &INTELLIGENCE_GROWTH_CLASSES,
+            STAT_INTELLIGENCE,
+            "you feel smarter!",
+        );
+        grow_stat(
+            game,
+            services,
+            actor,
+            character_class,
+            &WISDOM_GROWTH_CLASSES,
+            STAT_WISDOM,
+            "you feel wiser!",
+        );
+        grow_stat(
+            game,
+            services,
+            actor,
+            character_class,
+            &AGILITY_GROWTH_CLASSES,
+            STAT_AGILITY,
+            "you feel nimbler!",
+        );
+
+        let constitution =
+            GameInt::from(game.actors.get(actor).stats.working_stats[STAT_CONSTITUTION]);
+        let hit_point_gain =
+            services.random_below(constitution) / LEVEL_STAT_DIVISOR + ADVANCEMENT_BASE_GAIN;
+        game.actors.get_mut(actor).stats.maximum_hit_points = game
+            .actors
+            .get(actor)
+            .stats
+            .maximum_hit_points
+            .wrapping_add(hit_point_gain);
+        services.write_message_line("you get more hit points!");
+
+        let constitution_limit = if STRENGTH_GROWTH_CLASSES.contains(&character_class) {
+            COMMON_GROWTH_LIMIT
+        } else {
+            UNCOMMON_GROWTH_LIMIT
+        };
+        if services.random_below(LEVEL_GROWTH_ROLL) < constitution_limit {
+            services.write_message_line("you feel sturdier");
+            let stats = &mut game.actors.get_mut(actor).stats;
+            stats.working_stats[STAT_CONSTITUTION] =
+                stats.working_stats[STAT_CONSTITUTION].wrapping_add(1);
+            stats.base_stats[STAT_CONSTITUTION] =
+                stats.base_stats[STAT_CONSTITUTION].wrapping_add(1);
+        }
+        services.draw_level(game, actor);
+        services.refresh_creature_panel(game, actor);
+    }
+}
+
+fn clear_name_slot(game: &mut GameState, effect: Id<EffectRecord>) {
+    let slot = game.effects.get(effect).magnitude as usize;
+    game.item_catalog.name_slots[slot].clear();
+}
+
+/// C: `actorsys.c::release_name_slots`.
+// @c-function release_name_slots
+pub fn release_name_slots(pool: &mut PoolState, game: &mut GameState, actor: Id<Actor>) {
+    if let Some(effect) = game
+        .effects
+        .find_by_kind(game.actors.get(actor).effects, EFFECT_NAME_SLOT)
+    {
+        clear_name_slot(game, effect);
+        detach_and_free_actor_effect(pool, game, actor, effect);
+    }
+
+    let mut heads = Vec::new();
+    if let Some(equipment) = &game.actors.get(actor).equipment {
+        heads.extend(equipment.items);
+    }
+    heads.push(game.actors.get(actor).inventory);
+    for mut cursor in heads.into_iter().flatten().map(Some) {
+        while let Some(item) = cursor {
+            cursor = game.items.get(item).next;
+            if let Some(effect) = game
+                .effects
+                .find_by_kind(game.items.get(item).effects, EFFECT_NAME_SLOT)
+            {
+                clear_name_slot(game, effect);
+                detach_and_free_item_effect(pool, game, item, effect);
+            }
+        }
+    }
+}
+
+fn clear_actor_relationships(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    removed: Id<Actor>,
+    missing_message: &str,
+) {
+    for survivor in game.creature_ids() {
+        if game.actors.get(survivor).quarry == Some(removed) {
+            game.actors.get_mut(survivor).quarry = None;
+        }
+        if game.actors.get(survivor).leader != Some(removed) {
+            continue;
+        }
+        game.actors.get_mut(survivor).leader = None;
+        if let Some(effect) = game
+            .effects
+            .find_by_kind(game.actors.get(survivor).effects, EFFECT_FOLLOWER_POSITION)
+        {
+            detach_and_free_actor_effect(pool, game, survivor, effect);
+        } else {
+            services.write_message_line(missing_message);
+        }
+        for kind in [EFFECT_FOLLOWER_DURATION, EFFECT_FOLLOWER_BOND] {
+            if let Some(effect) = game
+                .effects
+                .find_by_kind(game.actors.get(survivor).effects, kind)
+            {
+                detach_and_free_actor_effect(pool, game, survivor, effect);
+            }
+        }
+    }
+}
+
+/// C: `actorsys.c::remove_parley_actor`.
+// @c-function remove_parley_actor
+pub fn remove_parley_actor(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    actor: Id<Actor>,
+) {
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::GONE)
+    {
+        return;
+    }
+    release_name_slots(pool, game, actor);
+    clear_actor_relationships(pool, game, services, actor, "dm1");
+    remove_creature_at(pool, game, services, game.actors.get(actor).position);
+}
+
+/// C: `actorsys.c::destroy_actor`.
+// @c-function destroy_actor
+pub fn destroy_actor(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    actor: Id<Actor>,
+) -> Option<Id<Item>> {
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::GONE)
+    {
+        return None;
+    }
+    if game.hero == Some(actor) {
+        services.write_message_line("you are dead, hit <esc> to exit game");
+        services.play_sound_effect(SoundEffect::PatternTones);
+        while services.read_key_code() != ESCAPE_KEY {
+            services.write_message_line("press escape key!");
+        }
+        services.draw_six_line_panel(game);
+    }
+
+    if game.focus_actor == game.hero && game.actors.get(actor).leader.is_none() {
+        let focus = game
+            .focus_actor
+            .expect("death experience requires a focused hero");
+        let reward = game.actors.get(actor).stats.experience;
+        game.actors.get_mut(focus).stats.experience =
+            game.actors.get(focus).stats.experience.wrapping_add(reward);
+        services.draw_experience(game, focus);
+        advance_actor_level(game, services, focus);
+    } else if game.focus_actor == game.hero && game.actors.get(actor).leader.is_some() {
+        services.write_message_line("some way to treat your pets!");
+    }
+
+    let description = describe_related_owner(pool, game, services, actor);
+    let phrase = (services.random_below(DEATH_PHRASE_COUNT) - 1) as usize;
+    let message = format!("The {}{}", description, game.bestiary.death_phrases[phrase]);
+    let hero = game.hero.expect("death visibility requires the hero");
+    if services.actor_is_visible_from(game, game.actors.get(hero).position, actor) {
+        services.write_message_line(&message);
+    }
+    services.draw_experience(game, hero);
+
+    if game.actors.get(actor).kind_index == SPECIAL_DEATH_KIND
+        && game.actors.get(actor).class.0 == SPECIAL_DEATH_VARIANT
+    {
+        game.actors
+            .get_mut(hero)
+            .modes
+            .remove(ActorModes::REJECTS_RECRUITING);
+    }
+    let position = game.actors.get(actor).position;
+    if let Some(inventory) = game.actors.get(actor).inventory {
+        add_object_chain_to_cell(game, services, position, Some(inventory));
+        game.actors.get_mut(actor).inventory = None;
+    }
+
+    if game.actors.get(actor).equipment.is_some() {
+        for index in 0..EQUIPMENT_SLOT_COUNT {
+            let dropped = game.actors.get(actor).equipment.as_ref().unwrap().items[index];
+            let Some(dropped) = dropped else { continue };
+            if index == 0
+                && game.actors.get(actor).equipment.as_ref().unwrap().items[1] == Some(dropped)
+            {
+                game.actors.get_mut(actor).equipment.as_mut().unwrap().items[1] = None;
+            }
+            if index == 1
+                && game.actors.get(actor).equipment.as_ref().unwrap().items[NEXT_EQUIPMENT_SLOT]
+                    == Some(dropped)
+            {
+                game.actors.get_mut(actor).equipment.as_mut().unwrap().items[NEXT_EQUIPMENT_SLOT] =
+                    None;
+            }
+            game.actors.get_mut(actor).equipment.as_mut().unwrap().items[index] = None;
+            add_object_chain_to_cell(game, services, position, Some(dropped));
+        }
+    }
+
+    if actor_variant(game, actor).attributes.modes & TEMPLATE_WITHHOLDS_DEATH_LOOT == 0 {
+        let level = GameInt::from(game.actors.get(actor).level);
+        drop_hoard(
+            game,
+            services,
+            level,
+            level / DEATH_LOOT_LEVEL_DIVISOR + DEATH_LOOT_MINIMUM,
+            position,
+        );
+    }
+    let corpse = if services.random_below(CORPSE_ROLL) < CORPSE_THRESHOLD {
+        let level = GameInt::from(game.actors.get(actor).level);
+        manufacture_item(
+            game,
+            services,
+            ItemManufactureRequest {
+                item_class: 0,
+                kind: Some(0),
+                variant: Some(0),
+                level,
+                enchantment: Some(0),
+                property_group: None,
+            },
+        )
+    } else {
+        None
+    };
+    if let Some(corpse) = corpse {
+        attach_item_effect(
+            game,
+            corpse,
+            EFFECT_CORPSE_IDENTITY,
+            GameInt::from(game.actors.get(actor).kind_index),
+            GameInt::from(game.actors.get(actor).class.0),
+            0,
+            0,
+        );
+        place_on_map(game, services, Some(position), Some(corpse));
+    }
+    clear_actor_relationships(pool, game, services, actor, "km1");
+    release_name_slots(pool, game, actor);
+    remove_creature_at(pool, game, services, position);
+    corpse
+}
+
+fn link_actor_chain_into_world(game: &mut GameState, leader: Id<Actor>) {
+    let mut tail = leader;
+    while let Some(next) = game.actors.get(tail).next {
+        tail = next;
+    }
+    let old_head = game.creature_head;
+    game.actors.get_mut(tail).next = old_head;
+    if let Some(old_head) = old_head {
+        game.actors.get_mut(old_head).previous = Some(tail);
+    }
+    game.creature_head = Some(leader);
+}
+
+/// C: `actorsys.c::populate_level_actors`.
+// @c-function populate_level_actors
+pub fn populate_level_actors(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    depth: GameInt,
+    reuse_one_random_kind: bool,
+) {
+    let mut population_limit =
+        (depth * POPULATION_LEVEL_MULTIPLIER + POPULATION_BASE_ACTORS).min(POPULATION_NORMAL_LIMIT);
+    if game.floor_scatter_enabled {
+        population_limit = population_limit.min(POPULATION_REDUCED_LIMIT);
+    }
+    let mut creature_kind = 0_usize;
+    if reuse_one_random_kind {
+        loop {
+            creature_kind = (services.random_below(CREATURE_KIND_ROLL) - 1) as usize;
+            if creature_kind != POPULATION_EXCLUDED_KIND_ONE
+                && creature_kind != POPULATION_EXCLUDED_KIND_TWO
+            {
+                break;
+            }
+        }
+    }
+
+    let mut band_remaining = 0;
+    let mut band_level = 0;
+    let mut band_leader = None;
+    let mut population_index = 0;
+    while population_index < population_limit {
+        let (new_actor, requested_position) = if band_remaining == 0 {
+            if !reuse_one_random_kind {
+                creature_kind = (services.random_below(CREATURE_KIND_ROLL) - 1) as usize;
+            }
+            let generation_level = depth / GENERATION_LEVEL_DIVISOR + 1;
+            let available = count_templates_within_level(game, creature_kind, generation_level);
+            let variant = (available != 0)
+                .then(|| (services.random_below(available as GameInt) - 1) as usize);
+            let Some(new_actor) = create_creature(
+                pool,
+                game,
+                services,
+                Some(creature_kind),
+                variant,
+                None,
+                generation_level,
+            ) else {
+                continue;
+            };
+            if services.random_below(LEVEL_GROWTH_ROLL) < POPULATION_HUNTING_THRESHOLD {
+                set_actor_state(game, new_actor, ActorStateFlags::HUNTING);
+            } else {
+                set_actor_state(game, new_actor, ActorStateFlags::ASLEEP);
+            }
+            if depth > POPULATION_BAND_DEPTH_START
+                && GameInt::from(game.actors.get(new_actor).level)
+                    > (depth - POPULATION_BAND_DEPTH_START) / POPULATION_BAND_DEPTH_DIVISOR
+            {
+                band_remaining = (services.random_below(depth - POPULATION_BAND_DEPTH_START) + 1)
+                    .min(POPULATION_MAXIMUM_BAND_SIZE);
+                band_level = GameInt::from(game.actors.get(new_actor).level);
+                band_leader = Some(new_actor);
+                set_actor_state(game, new_actor, ActorStateFlags::HUNTING);
+                add_default_entry(pool, game, new_actor);
+            }
+            (new_actor, None)
+        } else {
+            if services.random_below(POPULATION_BAND_DECAY_ROLL) < POPULATION_BAND_DECAY_THRESHOLD {
+                band_level = band_level - band_level / POPULATION_BAND_DECAY_DIVISOR + 1;
+            }
+            let variant =
+                count_templates_within_level(game, creature_kind, band_level).checked_sub(1);
+            let Some(new_actor) = create_creature(
+                pool,
+                game,
+                services,
+                Some(creature_kind),
+                variant,
+                None,
+                band_level,
+            ) else {
+                band_remaining = 0;
+                band_leader = None;
+                continue;
+            };
+            if services.random_below(LEVEL_GROWTH_ROLL) < POPULATION_FOLLOWER_HUNTING_THRESHOLD {
+                set_actor_state(game, new_actor, ActorStateFlags::HUNTING);
+            } else {
+                set_actor_state(game, new_actor, ActorStateFlags::ASLEEP);
+            }
+            band_remaining -= 1;
+            let leader = band_leader.expect("a generated band follower requires its leader");
+            if band_remaining == 0 {
+                let leader_record = game.actors.get(leader);
+                drop_hoard(
+                    game,
+                    services,
+                    GameInt::from(leader_record.level),
+                    GameInt::from(leader_record.level) / GENERATION_LEVEL_DIVISOR + 1,
+                    leader_record.position,
+                );
+            }
+            let position = find_open_position(game, services, game.actors.get(leader).position);
+            (new_actor, position)
+        };
+
+        let delay = services.random_below(POPULATION_TURN_DELAY_ROLL)
+            + game.game_clock
+            + POPULATION_TURN_DELAY_BASE;
+        game.actors.get_mut(new_actor).stored_moves = delay as GameWord;
+        place_cell_payload(game, services, requested_position, new_actor);
+        link_actor_chain_into_world(game, new_actor);
+        population_index += 1;
+    }
+}
+
+fn situation_distance(game: &GameState, actor: Id<Actor>) -> GameInt {
+    let Some(quarry) = game.actors.get(actor).quarry else {
+        return 0;
+    };
+    let actor_position = game.actors.get(actor).position;
+    let quarry_position = game.actors.get(quarry).position;
+    (GameInt::from(actor_position.row) - GameInt::from(quarry_position.row))
+        .abs()
+        .max((GameInt::from(actor_position.column) - GameInt::from(quarry_position.column)).abs())
+}
+
+fn distance_mask(distance: GameInt) -> GameWord {
+    if distance > AI_FAR_DISTANCE {
+        AI_SITUATION_TARGET_FAR
+    } else if distance < AI_ADJACENT_DISTANCE {
+        AI_SITUATION_TARGET_ADJACENT
+    } else {
+        AI_SITUATION_TARGET_MIDDLE_DISTANCE
+    }
+}
+
+fn try_ai_candidates(
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    actor: Id<Actor>,
+    candidates: &[Id<EffectRecord>],
+    missing_handler_message: &str,
+) -> bool {
+    let mut used = vec![false; candidates.len()];
+    let mut attempts = 0;
+    while attempts < candidates.len() {
+        if candidates.is_empty() {
+            return false;
+        }
+        let slot = loop {
+            let slot = (services.random_below(candidates.len() as GameInt) - 1) as usize;
+            if !used[slot] {
+                break slot;
+            }
+        };
+        let action = candidates[slot];
+        let acted = if game.effects.get(action).handler != 0 {
+            services.run_ai_action(game, actor, action)
+        } else {
+            services.write_message_line(missing_handler_message);
+            false
+        };
+        if acted {
+            return true;
+        }
+        if candidates.len() == 1 {
+            return false;
+        }
+        used[slot] = true;
+        attempts += 1;
+    }
+    false
+}
+
+/// C: `actorsys.c::object_ai_turn`.
+// @c-function object_ai_turn
+pub fn object_ai_turn(
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    actor: Id<Actor>,
+) {
+    if game
+        .actors
+        .get(actor)
+        .state_flags
+        .contains(ActorStateFlags::ASLEEP)
+    {
+        services.update_actor_rest(game, actor);
+        return;
+    }
+    if game.actors.get(actor).quarry.is_some_and(|quarry| {
+        game.actors
+            .get(quarry)
+            .state_flags
+            .contains(ActorStateFlags::GONE)
+    }) {
+        services.update_actor_awareness(game, actor);
+    }
+
+    if services.random_below(AI_PICKUP_ROLL) < AI_PICKUP_THRESHOLD
+        && game.actors.get(actor).equipment.is_some()
+    {
+        let position = game.actors.get(actor).position;
+        if let Some(floor_item) = game.map.cell(position).floor_items {
+            let item = game.items.get(floor_item);
+            let eligible = item.appearance < AI_PICKUP_APPEARANCE_LIMIT
+                && game
+                    .effects
+                    .find_by_kind(item.effects, EFFECT_CONCEALED_ITEM)
+                    .is_none()
+                && game
+                    .effects
+                    .find_by_kind(item.effects, EFFECT_HAZARD)
+                    .is_none()
+                && !game.actors.get(actor).modes.contains(ActorModes::LEVITATED)
+                && !game.actors.get(actor).modes.contains(ActorModes::FLYING);
+            if eligible {
+                detach_object_chain(game, services, floor_item);
+                append_inventory_chain(game, actor, floor_item);
+            }
+        }
+    }
+
+    let distance = situation_distance(game, actor);
+    let health_band = value_band(game, actor);
+    let quarry = game.actors.get(actor).quarry;
+    if quarry.is_some() {
+        let intelligence = game.actors.get(actor).stats.working_stats[STAT_INTELLIGENCE];
+        if (intelligence <= AI_LOW_INTELLIGENCE_LIMIT && distance > AI_LOW_INTELLIGENCE_DISTANCE)
+            || (intelligence <= AI_MIDDLE_INTELLIGENCE_LIMIT
+                && distance > AI_MIDDLE_INTELLIGENCE_DISTANCE)
+        {
+            services.update_actor_rest(game, actor);
+            return;
+        }
+    }
+
+    let (situation, missing_message) = if let Some(quarry) = quarry {
+        if health_band >= AI_FIRST_FLEEING_BAND
+            && services.random_below(PERCENT_ROLL) < AI_PRIMARY_STRATEGY_PERCENT
+        {
+            (AI_SITUATION_FLEEING | distance_mask(distance), "mm2")
+        } else {
+            let actor_position = game.actors.get(actor).position;
+            let mut situation = if services.actor_is_visible_from(game, actor_position, quarry) {
+                AI_SITUATION_TARGET_VISIBLE
+            } else {
+                AI_SITUATION_TARGET_NOT_VISIBLE
+            } | distance_mask(distance);
+            if situation & AI_SITUATION_TARGET_ADJACENT != 0
+                && services.random_below(PERCENT_ROLL) > AI_REVEAL_THRESHOLD
+                && situation & AI_SITUATION_TARGET_NOT_VISIBLE != 0
+            {
+                situation |= AI_SITUATION_TARGET_VISIBLE;
+                situation &= !AI_SITUATION_TARGET_NOT_VISIBLE;
+            }
+            (situation, "mm1")
+        }
+    } else if health_band >= AI_FIRST_FLEEING_BAND {
+        (AI_SITUATION_FLEEING | distance_mask(distance), "mm3")
+    } else {
+        (AI_SITUATION_IDLE, "mm3")
+    };
+
+    let candidates = collect_filter_nodes(game, actor, situation);
+    if candidates.is_empty() {
+        let pace = services.pace_after_effects(game, actor);
+        game.actors.get_mut(actor).stored_moves =
+            game.actors.get(actor).stored_moves.wrapping_add(pace);
+        return;
+    }
+    if !try_ai_candidates(game, services, actor, &candidates, missing_message) {
+        services.update_actor_rest(game, actor);
+    }
+}
+
+/// C: `actorsys.c::create_chained_cell_entity`.
+// @c-function create_chained_cell_entity
+pub fn create_chained_cell_entity(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    position: Position,
+) {
+    if game.map.cell(position).actor.is_some() {
+        return;
+    }
+    if let Some(entity) = create_creature(
+        pool,
+        game,
+        services,
+        Some(CHAINED_CELL_ENTITY_KIND),
+        None,
+        None,
+        RANDOM_CHOICE,
+    ) {
+        set_actor_state(game, entity, ActorStateFlags::HUNTING);
+        game.actors.get_mut(entity).stored_moves =
+            (game.game_clock + ENTITY_TURN_DELAY) as GameWord;
+        link_actor_chain_into_world(game, entity);
+        place_cell_payload(game, services, Some(position), entity);
+    }
+}
+
+/// C: `actorsys.c::create_level_cell_entity`.
+// @c-function create_level_cell_entity
+pub fn create_level_cell_entity(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    position: Position,
+) {
+    let level = if game.dungeon_level > FIRST_DUNGEON_LEVEL {
+        (game.dungeon_level + DUNGEON_ENTITY_LEVEL_BONUS).min(FACTORY_MAXIMUM_LEVEL)
+    } else {
+        FIRST_DUNGEON_ENTITY_LEVEL
+    };
+    if let Some(entity) = create_creature(
+        pool,
+        game,
+        services,
+        Some(LEVEL_CELL_ENTITY_KIND),
+        Some(LEVEL_CELL_ENTITY_VARIANT),
+        Some(LEVEL_CELL_ENTITY_FORM),
+        level,
+    ) {
+        set_actor_state(game, entity, ActorStateFlags::HUNTING);
+        game.actors.get_mut(entity).stored_moves =
+            (game.game_clock + ENTITY_TURN_DELAY) as GameWord;
+        place_cell_payload(game, services, Some(position), entity);
+        link_actor_chain_into_world(game, entity);
+    }
+}
+
+/// C: `actorsys.c::populate_actors`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ActorPopulationRequest {
+    pub kind: usize,
+    pub variant: Option<usize>,
+    pub strength: GameInt,
+    pub requested: Option<usize>,
+    pub origin: Position,
+}
+
+// @c-function populate_actors
+pub fn populate_actors(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    request: ActorPopulationRequest,
+) -> bool {
+    let mut position = request.origin;
+    let count = if let Some(requested) = request.requested {
+        requested
+    } else {
+        let available = SPAWN_POPULATION_LIMIT.saturating_sub(game.creature_ids().len());
+        let count = (request.strength / SPAWN_STRENGTH_DIVISOR).max(0) as usize;
+        let count = count.min(available);
+        if count == 0 {
+            return false;
+        }
+        if game.focus_actor == game.hero {
+            let hero = game
+                .hero
+                .expect("hero population targeting requires the hero");
+            position = services.pick_map_target(game, hero);
+            if let Some(target) = game.map.cell(position).actor {
+                game.actors.get_mut(hero).quarry = Some(target);
+            } else {
+                services.write_message_line("no monster ");
+                return false;
+            }
+        }
+        count
+    };
+
+    for _ in 0..count {
+        let Some(created) = create_creature(
+            pool,
+            game,
+            services,
+            Some(request.kind),
+            request.variant,
+            None,
+            request.strength,
+        ) else {
+            continue;
+        };
+        if services.random_below(PERCENT_ROLL) < SPAWN_OPTIONAL_EFFECT_THRESHOLD {
+            if let Some(effect) = game
+                .effects
+                .find_by_kind(game.actors.get(created).effects, OPTIONAL_SPAWN_EFFECT)
+            {
+                detach_and_free_actor_effect(pool, game, created, effect);
+            }
+        }
+        services.play_sound_effect(SoundEffect::PairsDescending);
+        set_actor_state(game, created, ActorStateFlags::HUNTING);
+        game.actors.get_mut(created).stored_moves =
+            (game.game_clock + SPAWN_FIRST_TURN_DELAY) as GameWord;
+        let focus = game
+            .focus_actor
+            .expect("actor population requires a focused actor");
+        game.actors.get_mut(created).quarry = game.actors.get(focus).quarry;
+        position = find_open_position(game, services, position).unwrap_or_default();
+        link_actor_chain_into_world(game, created);
+        place_cell_payload(game, services, Some(position), created);
+    }
+    true
+}
+
+/// C: `actorsys.c::apply_random_focus_action`.
+// @c-function apply_random_focus_action
+pub fn apply_random_focus_action(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    effect: Id<EffectRecord>,
+) -> bool {
+    if services.random_below(FOCUS_ACTION_ROLL) < RANDOM_FOCUS_SKIP_THRESHOLD {
+        return false;
+    }
+    let focus = game
+        .focus_actor
+        .expect("random focus action requires a focused actor");
+    let record = game.actors.get(focus);
+    populate_actors(
+        pool,
+        game,
+        services,
+        ActorPopulationRequest {
+            kind: usize::from(record.kind_index),
+            variant: Some(usize::from(record.class.0)),
+            strength: GameInt::from(record.level),
+            requested: Some(1),
+            origin: record.position,
+        },
+    );
+    if game.focus_actor != game.hero
+        && services.random_below(FOCUS_ACTION_ROLL) < RANDOM_FOCUS_RELEASE_THRESHOLD
+    {
+        detach_and_free_actor_effect(pool, game, focus, effect);
+    }
+    let pace = services.pace_after_effects(game, focus);
+    game.actors.get_mut(focus).stored_moves =
+        game.actors.get(focus).stored_moves.wrapping_add(pace);
+    true
+}
+
+/// C: `actorsys.c::apply_source_focus_action`.
+// @c-function apply_source_focus_action
+pub fn apply_source_focus_action(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    source: Id<EffectRecord>,
+    position: Position,
+) -> bool {
+    let variant = if services.random_below(FOCUS_ACTION_ROLL) < SOURCE_FOCUS_VARIANT_THRESHOLD {
+        0
+    } else {
+        1
+    };
+    let strength = game.effects.get(source).magnitude;
+    populate_actors(
+        pool,
+        game,
+        services,
+        ActorPopulationRequest {
+            kind: SOURCE_FOCUS_CREATURE_KIND,
+            variant: Some(variant),
+            strength,
+            requested: None,
+            origin: position,
+        },
+    );
+    let focus = game
+        .focus_actor
+        .expect("source focus action requires a focused actor");
+    if game.focus_actor != game.hero
+        && services.random_below(FOCUS_ACTION_ROLL) < SOURCE_FOCUS_RELEASE_THRESHOLD
+    {
+        detach_and_free_actor_effect(pool, game, focus, source);
+    }
+    if game.focus_actor != game.hero {
+        let pace = services.pace_after_effects(game, focus);
+        game.actors.get_mut(focus).stored_moves =
+            game.actors.get(focus).stored_moves.wrapping_add(pace);
+    }
+    true
+}
+
+/// C: `actorsys.c::update_focused_actor`.
+// @c-function update_focused_actor
+pub fn update_focused_actor(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl ActorGameServices,
+    record: Id<EffectRecord>,
+    position: Position,
+) -> bool {
+    let strength = game.effects.get(record).magnitude;
+    populate_actors(
+        pool,
+        game,
+        services,
+        ActorPopulationRequest {
+            kind: UPDATED_FOCUS_CREATURE_KIND,
+            variant: None,
+            strength,
+            requested: None,
+            origin: position,
+        },
+    );
+    let focus = game
+        .focus_actor
+        .expect("focused actor update requires a focused actor");
+    if game.focus_actor != game.hero {
+        let pace = services.pace_after_effects(game, focus);
+        game.actors.get_mut(focus).stored_moves =
+            game.actors.get(focus).stored_moves.wrapping_add(pace);
+        if services.random_below(FOCUS_ACTION_ROLL) < SOURCE_FOCUS_RELEASE_THRESHOLD {
+            detach_and_free_actor_effect(pool, game, focus, record);
+        }
+    }
+    true
+}
+
+/// C: `actorsys.c::apply_all_related_records`.
+// @c-function apply_all_related_records
+pub fn apply_all_related_records(pool: &mut PoolState, game: &mut GameState, owner: Id<Actor>) {
+    let related_kinds = game.bestiary.related_effect_kinds.clone();
+    for kind in related_kinds.into_iter().take(RELATED_EFFECT_KIND_COUNT) {
+        if let Some(effect) = game
+            .effects
+            .find_by_kind(game.actors.get(owner).effects, kind)
+        {
+            detach_and_free_actor_effect(pool, game, owner, effect);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cellrm::{ActorDisplayStyle, RenderedGlyph};
+    use crate::model::{
+        ActionDefinition, ActorSpecies, ActorTemplateAttributes, ActorTemplateHitDice,
+        BestiaryCatalog, BestiaryNameEntry, Dice, ItemCatalog, ItemKind, MapGrid, TerrainKind,
+        TypeCatalog,
+    };
+    use std::collections::VecDeque;
+
+    #[derive(Default)]
+    struct TestServices {
+        random: VecDeque<GameInt>,
+        messages: Vec<String>,
+        sounds: Vec<SoundEffect>,
+        keys: VecDeque<u8>,
+        rests: usize,
+        ai_result: bool,
+        visible: bool,
+        pace: GameWord,
+    }
+
+    impl RandomSource for TestServices {
+        fn random_below(&mut self, upper: GameInt) -> GameInt {
+            let value = self.random.pop_front().unwrap_or(1);
+            assert!((1..=upper).contains(&value), "{value} is outside d{upper}");
+            value
+        }
+    }
+
+    impl MessageSink for TestServices {
+        fn write_message_line(&mut self, text: &str) {
+            self.messages.push(text.to_owned());
+        }
+    }
+
+    impl SoundSink for TestServices {
+        fn play_sound_effect(&mut self, effect: SoundEffect) {
+            self.sounds.push(effect);
+        }
+    }
+
+    impl KeyInput for TestServices {
+        fn read_key_code(&mut self) -> u8 {
+            self.keys.pop_front().unwrap_or(27)
+        }
+    }
+
+    impl CellGameServices for TestServices {
+        fn run_item_tag(&mut self, _game: &mut GameState, _first_item: Id<Item>, _tag: u16) {}
+        fn run_actor_tag(&mut self, _game: &mut GameState, _actor: Id<Actor>, _tag: u16) {}
+        fn run_effect_tag(
+            &mut self,
+            _game: &mut GameState,
+            _effects: Option<Id<EffectRecord>>,
+            _tag: u16,
+            _actor: Id<Actor>,
+        ) {
+        }
+        fn actor_is_visible_from(
+            &mut self,
+            _game: &GameState,
+            _viewer_position: Position,
+            _actor: Id<Actor>,
+        ) -> bool {
+            self.visible
+        }
+        fn can_see_coordinate(
+            &mut self,
+            _game: &GameState,
+            _viewer: Id<Actor>,
+            _position: Position,
+        ) -> bool {
+            self.visible
+        }
+        fn position_is_in_view(&mut self, _game: &GameState, _position: Position) -> bool {
+            self.visible
+        }
+        fn map_cell_glyph(&mut self, _game: &GameState, _position: Position) -> RenderedGlyph {
+            RenderedGlyph::default()
+        }
+        fn draw_actor(
+            &mut self,
+            _game: &GameState,
+            _position: Position,
+            _glyph: u8,
+            _style: ActorDisplayStyle,
+        ) {
+        }
+        fn draw_map_cell(&mut self, _game: &GameState, _position: Position, _glyph: RenderedGlyph) {
+        }
+    }
+
+    impl WorldGameServices for TestServices {
+        fn position_in_bounds(&mut self, game: &GameState, position: Position) -> bool {
+            game.map.contains(position)
+        }
+        fn place_item(&mut self, game: &mut GameState, item: Id<Item>, position: Option<Position>) {
+            place_on_map(game, self, position, Some(item));
+        }
+        fn can_see_coordinate(
+            &mut self,
+            _game: &GameState,
+            _actor: Id<Actor>,
+            _position: Position,
+        ) -> bool {
+            self.visible
+        }
+        fn activate_special_object(&mut self, _game: &mut GameState, _actor: Id<Actor>) {}
+        fn format_corpse_name(
+            &mut self,
+            game: &GameState,
+            _item: Id<Item>,
+            effect: Id<EffectRecord>,
+        ) -> String {
+            super::format_corpse_name(game, effect)
+        }
+        fn describe_actor(&mut self, _game: &GameState, _actor: Id<Actor>) -> String {
+            "creature".to_owned()
+        }
+        fn apply_poison(
+            &mut self,
+            _game: &mut GameState,
+            _actor: Id<Actor>,
+            _effect: EffectRecord,
+        ) {
+        }
+        fn roll_dice_total(&mut self, base: GameInt, count: GameInt, faces: GameInt) -> GameInt {
+            let mut total = base;
+            for _ in 0..count {
+                total = total.wrapping_add(self.random_below(faces));
+            }
+            total
+        }
+    }
+
+    impl ActorGameServices for TestServices {
+        fn draw_level(&mut self, _game: &GameState, _actor: Id<Actor>) {}
+        fn draw_experience(&mut self, _game: &GameState, _actor: Id<Actor>) {}
+        fn refresh_creature_panel(&mut self, _game: &GameState, _actor: Id<Actor>) {}
+        fn draw_six_line_panel(&mut self, _game: &GameState) {}
+        fn pace_after_effects(&mut self, _game: &GameState, _actor: Id<Actor>) -> GameWord {
+            self.pace
+        }
+        fn update_actor_rest(&mut self, _game: &mut GameState, _actor: Id<Actor>) {
+            self.rests += 1;
+        }
+        fn update_actor_awareness(&mut self, game: &mut GameState, actor: Id<Actor>) {
+            game.actors.get_mut(actor).quarry = None;
+        }
+        fn run_ai_action(
+            &mut self,
+            _game: &mut GameState,
+            _actor: Id<Actor>,
+            _action: Id<EffectRecord>,
+        ) -> bool {
+            self.ai_result
+        }
+        fn pick_map_target(&mut self, _game: &GameState, _actor: Id<Actor>) -> Position {
+            Position::new(1, 1)
+        }
+    }
+
+    fn action_catalog() -> TypeCatalog {
+        TypeCatalog {
+            actions: vec![ActionDefinition::default(); 160],
+            ..TypeCatalog::default()
+        }
+    }
+
+    fn template(name: &str, base_level: u8) -> ActorTemplate {
+        ActorTemplate {
+            name: name.to_owned(),
+            hit_dice: ActorTemplateHitDice {
+                dice: Dice {
+                    count: 1,
+                    faces: 4,
+                    base: 4,
+                },
+                experience: 10,
+            },
+            attributes: ActorTemplateAttributes {
+                glyph: b'g',
+                base_level,
+                pace: 5,
+                strength: 10,
+                intelligence: 8,
+                agility: 9,
+                wisdom: 7,
+                constitution: 10,
+                charisma: 6,
+                ..ActorTemplateAttributes::default()
+            },
+            traits: TEMPLATE_LEVELLED,
+            ..ActorTemplate::default()
+        }
+    }
+
+    fn test_game() -> GameState {
+        let mut grants = vec![vec![ActorGrant::default(); 16]; 8];
+        grants[7].truncate(6);
+        let mut game = GameState {
+            map: MapGrid::new(100, 50),
+            item_catalog: ItemCatalog {
+                class_tables: vec![vec![ItemKind::default()]; 10],
+                name_slots: vec![String::new(); 32],
+                ..ItemCatalog::default()
+            },
+            type_catalog: action_catalog(),
+            bestiary: BestiaryCatalog {
+                name_entries: vec![BestiaryNameEntry::default(); 36],
+                species: vec![ActorSpecies {
+                    name: "goblins".to_owned(),
+                    variants: vec![template("goblin", 1), template("hobgoblin", 5)],
+                }],
+                grant_tables: grants,
+                related_choices: (0..9).map(|index| format!("choice {index}")).collect(),
+                experience_requirements: vec![100; 22],
+                death_phrases: vec![" dies".to_owned(); 7],
+                related_effect_kinds: vec![26; 11],
+            },
+            ..GameState::default()
+        };
+        for row in 0..100 {
+            for column in 0..50 {
+                game.map.cell_mut(Position::new(row, column)).terrain = TerrainKind::OCCUPIED;
+            }
+        }
+        game
+    }
+
+    #[test]
+    fn template_and_form_rank_counts_use_structured_catalogs() {
+        let mut game = test_game();
+        game.bestiary.name_entries[1].rank = 2;
+        game.bestiary.name_entries[2].rank = 5;
+        game.bestiary.species[0].variants[0].form_name_indices = vec![1, 2];
+        assert_eq!(count_templates_within_level(&game, 0, 4), 1);
+        assert_eq!(count_templates_within_level(&game, 0, 5), 2);
+        assert_eq!(
+            count_level_ids(&game, &game.bestiary.species[0].variants[0], 4),
+            1
+        );
+    }
+
+    #[test]
+    fn health_and_intelligence_bands_match_compiled_c_leaf_cases() {
+        let mut game = test_game();
+        let quarry = game.actors.insert(Actor::default());
+        game.actors.get_mut(quarry).stats.base_stats[STAT_INTELLIGENCE] = 20;
+        let actor = game.actors.insert(Actor {
+            quarry: Some(quarry),
+            ..Actor::default()
+        });
+        game.actors.get_mut(actor).stats.maximum_hit_points = 100;
+        game.actors.get_mut(actor).stats.hit_points = 55;
+        game.actors.get_mut(actor).stats.base_stats[STAT_INTELLIGENCE] = 12;
+        assert_eq!(value_band(&game, actor), 2);
+        assert_eq!(intelligence_shortfall_band(&game, actor), 1);
+    }
+
+    #[test]
+    fn creature_factory_sets_stats_form_and_typed_pack_links() {
+        let mut game = test_game();
+        let mut pool = PoolState::default();
+        let mut services = TestServices {
+            random: [1, 2, 1, 1, 1, 1].into(),
+            ..TestServices::default()
+        };
+        game.bestiary.name_entries[1].rank = 1;
+        game.bestiary.species[0].variants[0].form_name_indices = vec![1];
+        game.bestiary.species[0].variants[0].flags = TEMPLATE_EXTRA_COPY_MASK & (1 << 10);
+        let leader = create_creature(
+            &mut pool,
+            &mut game,
+            &mut services,
+            Some(0),
+            Some(0),
+            None,
+            3,
+        )
+        .unwrap();
+        let follower = game.actors.get(leader).next.unwrap();
+        assert_eq!(game.actors.get(follower).previous, Some(leader));
+        assert_eq!(game.actors.get(leader).stats.base_stats[STAT_STRENGTH], 10);
+        assert!(game
+            .effects
+            .find_by_kind(game.actors.get(leader).effects, EFFECT_FORM_NAME)
+            .is_some());
+        assert_eq!(pool.creature_allocated_count, 2);
+    }
+
+    #[test]
+    fn description_uses_form_name_and_true_sight_relationship() {
+        let mut game = test_game();
+        let mut pool = PoolState::default();
+        let mut services = TestServices::default();
+        game.bestiary.name_entries[1].name = "black".to_owned();
+        game.bestiary.species[0].variants[0].form_name_indices = vec![1];
+        let owner = game.actors.insert(Actor::default());
+        prepend_actor_effect(
+            &mut game,
+            owner,
+            EffectRecord {
+                kind: EFFECT_FORM_NAME,
+                magnitude: 0,
+                ..EffectRecord::default()
+            },
+        );
+        let focus = game.actors.insert(Actor::default());
+        prepend_actor_effect(
+            &mut game,
+            focus,
+            EffectRecord {
+                kind: EFFECT_TRUE_SIGHT,
+                ..EffectRecord::default()
+            },
+        );
+        game.focus_actor = Some(focus);
+        assert_eq!(
+            describe_related_owner(&mut pool, &mut game, &mut services, owner),
+            "the black goblin choice 4"
+        );
+    }
+
+    #[test]
+    fn filter_collection_preserves_chain_order_and_twenty_record_limit() {
+        let mut game = test_game();
+        let actor = game.actors.insert(Actor::default());
+        for index in 0..22 {
+            prepend_actor_effect(
+                &mut game,
+                actor,
+                EffectRecord {
+                    kind: MASTER_VARIANT_MARK | index,
+                    strength: 0x0005,
+                    ..EffectRecord::default()
+                },
+            );
+        }
+        let filtered = collect_filter_nodes(&game, actor, 0x0001);
+        assert_eq!(filtered.len(), 20);
+        assert_eq!(game.effects.get(filtered[0]).kind, MASTER_VARIANT_MARK | 21);
+    }
+
+    #[test]
+    fn ai_without_matching_action_banks_effective_pace() {
+        let mut game = test_game();
+        let actor = game.actors.insert(Actor {
+            position: Position::new(4, 4),
+            ..Actor::default()
+        });
+        game.actors.get_mut(actor).stats.maximum_hit_points = 20;
+        game.actors.get_mut(actor).stats.hit_points = 20;
+        let mut services = TestServices {
+            pace: 7,
+            ..TestServices::default()
+        };
+        object_ai_turn(&mut game, &mut services, actor);
+        assert_eq!(game.actors.get(actor).stored_moves, 7);
+        assert_eq!(services.rests, 0);
+    }
+
+    #[test]
+    fn related_effect_sweep_removes_each_catalogued_kind() {
+        let mut game = test_game();
+        let mut pool = PoolState::default();
+        game.bestiary.related_effect_kinds = (100..111).collect();
+        let actor = game.actors.insert(Actor::default());
+        for kind in 100..111 {
+            prepend_actor_effect(
+                &mut game,
+                actor,
+                EffectRecord {
+                    kind,
+                    ..EffectRecord::default()
+                },
+            );
+        }
+        apply_all_related_records(&mut pool, &mut game, actor);
+        assert!(game.actors.get(actor).effects.is_none());
+        assert_eq!(pool.freed_record_count(), 11);
+    }
+}

@@ -7,6 +7,7 @@
 //! translated behavior, so a compiling crate never implies that a pending
 //! translation unit has been implemented.
 
+pub mod actorsys;
 pub mod cellrm;
 pub mod deitysys;
 pub mod model;
