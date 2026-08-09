@@ -16,6 +16,7 @@ pub mod effacts;
 pub mod fightall;
 pub mod itemall;
 pub mod itemcmd;
+pub mod mapall;
 pub mod menuall;
 pub mod model;
 pub mod navall;
