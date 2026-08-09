@@ -344,9 +344,9 @@ impl ActorModes {
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct CharacterClass(pub u8);
+pub struct ActorVariant(pub u8);
 
-impl CharacterClass {
+impl ActorVariant {
     pub const PRIESTLY: [u8; 7] = [6, 12, 14, 15, 20, 22, 23];
 
     pub const fn is_priestly(self) -> bool {
@@ -410,7 +410,10 @@ pub struct Actor {
     pub equipment: Option<EquipmentSlots>,
     pub pending_action: Option<Id<EventRecord>>,
     pub stored_moves: StoredMoves,
-    pub class: CharacterClass,
+    /// Creature template variant. For the hero species this ordinal also
+    /// selects the character class, which is why class-specific helpers live
+    /// on [`ActorVariant`].
+    pub variant: ActorVariant,
     pub kind_index: u8,
     pub level: u8,
     pub armour: u8,
@@ -728,6 +731,9 @@ pub struct EnchantmentDefinition {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ActionDefinition {
     pub name: String,
+    /// Short condition phrase shown by the monster-status screen. This was
+    /// the recovered C definition's `gone_text` pointer.
+    pub condition_text: String,
     pub spell_level: u8,
     pub strength: GameWord,
     pub handler: GameInt,

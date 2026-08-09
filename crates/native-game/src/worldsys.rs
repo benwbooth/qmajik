@@ -2064,6 +2064,7 @@ mod tests {
         };
         game.type_catalog.actions = vec![ActionDefinition {
             name: "spark".to_owned(),
+            condition_text: String::new(),
             spell_level: 1,
             strength: 12,
             handler: 34,

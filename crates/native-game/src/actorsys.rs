@@ -247,7 +247,7 @@ pub trait ActorGameServices:
         actor: Id<Actor>,
         action: Id<EffectRecord>,
     ) -> bool;
-    fn pick_map_target(&mut self, game: &GameState, actor: Id<Actor>) -> Position;
+    fn pick_map_target(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Position>;
 }
 
 fn prepend_actor_effect(
@@ -308,7 +308,7 @@ fn append_inventory_chain(game: &mut GameState, actor: Id<Actor>, chain: Id<Item
 
 fn actor_variant(game: &GameState, actor: Id<Actor>) -> &ActorTemplate {
     let actor = game.actors.get(actor);
-    &game.bestiary.species[usize::from(actor.kind_index)].variants[usize::from(actor.class.0)]
+    &game.bestiary.species[usize::from(actor.kind_index)].variants[usize::from(actor.variant.0)]
 }
 
 /// C: `actorsys.c::choose_related_record`.
@@ -362,7 +362,7 @@ pub fn describe_related_owner(
             DISGUISED_HUMAN_KIND => RESTORED_HUMAN_GLYPH,
             DISGUISED_VAMPIRE_KIND => RESTORED_VAMPIRE_GLYPH,
             DISGUISED_SPIRIT_KIND => RESTORED_SPIRIT_GLYPH,
-            TOWNSPERSON_KIND if actor.class.0 == SPECIAL_TOWNSPERSON_VARIANT => {
+            TOWNSPERSON_KIND if actor.variant.0 == SPECIAL_TOWNSPERSON_VARIANT => {
                 RESTORED_SPECIAL_TOWNSPERSON_GLYPH
             }
             TOWNSPERSON_KIND => RESTORED_TOWNSPERSON_GLYPH,
@@ -813,7 +813,7 @@ pub fn create_creature(
             let record = game.actors.get_mut(actor);
             record.modes.0 = template.attributes.modes & !ITEM_AI_MARK as u8;
             record.kind_index = kind_index as u8;
-            record.class.0 = variant as u8;
+            record.variant.0 = variant as u8;
             record.glyph = template.attributes.glyph;
             let temperament_rank =
                 ((template.flags & TEMPLATE_TEMPERAMENT_MASK) >> TEMPLATE_TEMPERAMENT_SHIFT) as u8;
@@ -1035,7 +1035,7 @@ pub fn advance_actor_level(
     services: &mut impl ActorGameServices,
     actor: Id<Actor>,
 ) {
-    let character_class = game.actors.get(actor).class.0;
+    let character_class = game.actors.get(actor).variant.0;
     loop {
         let mut requirement = game.bestiary.experience_requirements[usize::from(character_class)];
         for _ in 0..game.actors.get(actor).level.saturating_sub(1) {
@@ -1276,7 +1276,7 @@ pub fn destroy_actor(
     services.draw_experience(game, hero);
 
     if game.actors.get(actor).kind_index == SPECIAL_DEATH_KIND
-        && game.actors.get(actor).class.0 == SPECIAL_DEATH_VARIANT
+        && game.actors.get(actor).variant.0 == SPECIAL_DEATH_VARIANT
     {
         game.actors
             .get_mut(hero)
@@ -1343,7 +1343,7 @@ pub fn destroy_actor(
             corpse,
             EFFECT_CORPSE_IDENTITY,
             GameInt::from(game.actors.get(actor).kind_index),
-            GameInt::from(game.actors.get(actor).class.0),
+            GameInt::from(game.actors.get(actor).variant.0),
             0,
             0,
         );
@@ -1735,7 +1735,10 @@ pub fn populate_actors(
             let hero = game
                 .hero
                 .expect("hero population targeting requires the hero");
-            position = services.pick_map_target(game, hero);
+            let Some(target_position) = services.pick_map_target(game, hero) else {
+                return false;
+            };
+            position = target_position;
             if let Some(target) = game.map.cell(position).actor {
                 game.actors.get_mut(hero).quarry = Some(target);
             } else {
@@ -1802,7 +1805,7 @@ pub fn apply_random_focus_action(
         services,
         ActorPopulationRequest {
             kind: usize::from(record.kind_index),
-            variant: Some(usize::from(record.class.0)),
+            variant: Some(usize::from(record.variant.0)),
             strength: GameInt::from(record.level),
             requested: Some(1),
             origin: record.position,
@@ -2071,8 +2074,8 @@ mod tests {
         ) -> bool {
             self.ai_result
         }
-        fn pick_map_target(&mut self, _game: &GameState, _actor: Id<Actor>) -> Position {
-            Position::new(1, 1)
+        fn pick_map_target(&mut self, _game: &GameState, _actor: Id<Actor>) -> Option<Position> {
+            Some(Position::new(1, 1))
         }
     }
 

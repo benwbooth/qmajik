@@ -875,7 +875,7 @@ pub fn shopkeeper_track_customer(
         detach_actor_effect(pool, game, shopkeeper, watch);
         for actor in game.creature_ids() {
             let record = game.actors.get(actor);
-            if record.kind_index == TOWNSFOLK_KIND && record.class.0 == GUARD_VARIANT {
+            if record.kind_index == TOWNSFOLK_KIND && record.variant.0 == GUARD_VARIANT {
                 let record = game.actors.get_mut(actor);
                 record
                     .state_flags
@@ -1461,8 +1461,8 @@ pub fn possibly_land(
 fn parley_spell_list(game: &GameState, teacher: Id<Actor>, student: Id<Actor>) -> Option<&[usize]> {
     const DIVINE_CLASSES: [u8; 7] = [6, 12, 14, 15, 20, 22, 23];
     const ARCANE_CLASSES: [u8; 7] = [2, 3, 7, 8, 9, 20, 21];
-    let teacher_class = game.actors.get(teacher).class.0;
-    let student_class = game.actors.get(student).class.0;
+    let teacher_class = game.actors.get(teacher).variant.0;
+    let student_class = game.actors.get(student).variant.0;
     if DIVINE_CLASSES.contains(&teacher_class) && DIVINE_CLASSES.contains(&student_class) {
         Some(&game.type_catalog.divine_spells)
     } else if ARCANE_CLASSES.contains(&teacher_class) && ARCANE_CLASSES.contains(&student_class) {
@@ -1770,7 +1770,9 @@ pub fn parley_with_monster(
     ];
 
     services.write_message_line("select monster to parley");
-    let target_position = ActorGameServices::pick_map_target(services, game, actor);
+    let Some(target_position) = ActorGameServices::pick_map_target(services, game, actor) else {
+        return false;
+    };
     let Some(target) = game.map.cell(target_position).actor else {
         services.write_message_line("no monster here");
         return false;
@@ -1815,7 +1817,7 @@ pub fn parley_with_monster(
     }
 
     let shopkeeper = game.actors.get(target).kind_index == TOWNSFOLK_KIND
-        && game.actors.get(target).class.0 == PARLEY_SHOPKEEPER_VARIANT;
+        && game.actors.get(target).variant.0 == PARLEY_SHOPKEEPER_VARIANT;
     let disposition_effect = actor_effect(game, target, EFFECT_PARLEY_TEMPER);
     let mut disposition = disposition_effect
         .map(|effect| game.effects.get(effect).magnitude)

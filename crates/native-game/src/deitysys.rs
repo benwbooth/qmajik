@@ -257,7 +257,7 @@ pub fn deity_favor_tick(
     let hero_worships_controller = game.actors.get(hero).disposition.deity() == controlling;
 
     let omen_roll = services.random_below(OMEN_ROLL_FACES);
-    if omen_roll < OMEN_ROLL_UNDER && game.actors.get(hero).class.is_priestly() {
+    if omen_roll < OMEN_ROLL_UNDER && game.actors.get(hero).variant.is_priestly() {
         services.write_message_line(if hero_worships_controller {
             "your god is in effect"
         } else {
@@ -434,7 +434,7 @@ pub fn pray_or_sacrifice(
     let actor_deity = game.actors.get(actor).disposition.deity();
     services.write_message_line(&format!("you kneel and pray to {}", actor_deity.name()));
 
-    let mut favor_increment = if game.actors.get(actor).class.is_priestly() {
+    let mut favor_increment = if game.actors.get(actor).variant.is_priestly() {
         let increment = GameInt::from(game.actors.get(actor).level) / PRIEST_FAVOR_LEVEL_DIVISOR
             + PRIEST_FAVOR_BASE;
         services.write_message_line(&format!(
@@ -589,7 +589,7 @@ pub fn update_deity_prayer(
         ));
     }
 
-    let increment = if game.actors.get(actor).class.is_priestly() {
+    let increment = if game.actors.get(actor).variant.is_priestly() {
         GameInt::from(game.actors.get(actor).level) / PRIEST_FAVOR_LEVEL_DIVISOR + PRIEST_FAVOR_BASE
     } else {
         PRIEST_FAVOR_BASE
@@ -771,7 +771,7 @@ pub fn put_matching_actors_to_sleep(game: &mut GameState, services: &mut impl De
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ActorStats, Calendar, CharacterClass, EquipmentSlots};
+    use crate::model::{ActorStats, ActorVariant, Calendar, EquipmentSlots};
     use std::collections::VecDeque;
 
     #[derive(Default)]
@@ -1044,7 +1044,7 @@ mod tests {
         let priest = game.actors.insert(Actor {
             name: "priest".to_owned(),
             disposition: crate::model::ActorDisposition(Deity::Odin as u8),
-            class: CharacterClass(6),
+            variant: ActorVariant(6),
             level: 25,
             ..Actor::default()
         });

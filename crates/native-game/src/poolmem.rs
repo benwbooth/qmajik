@@ -607,7 +607,7 @@ pub fn melee_apply_hit_damage(
     let dual_wield_gate = !weapon_rolled
         || (attacker_record.kind_index == HERO_ACTOR_KIND
             && strength > STRENGTH_DAMAGE_THRESHOLD
-            && DUAL_WIELDING_CLASSES.contains(&attacker_record.class.0));
+            && DUAL_WIELDING_CLASSES.contains(&attacker_record.variant.0));
     if dual_wield_gate {
         if let Some(item) = left_hand.filter(|left| Some(*left) != right_hand) {
             corrode_weapon(game, services, attacker, item, false);

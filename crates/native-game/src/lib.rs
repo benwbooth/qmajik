@@ -16,4 +16,5 @@ pub mod parley;
 pub mod platform;
 pub mod poolmem;
 pub mod source_units;
+pub mod statview;
 pub mod worldsys;
