@@ -18,18 +18,27 @@ pub trait MessageSink {
 /// waveform names instead of leaking selector numbers through gameplay code.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SoundEffect {
+    AlternatingNoise,
     AlternatingRise,
     BurstDescending,
+    CrackleDescending,
+    CrackleRising,
+    CrackleShort,
     CrashLayered,
+    CrashRepeated,
+    HissContinuous,
     HissHighRandom,
     HissTimed,
+    PatternNoise,
     PatternTones,
     PairsDescending,
     PairsRepeated,
+    PulsesRandom,
     SweepDouble,
     SweepsThree,
     PulsesThree,
     NoiseLong,
+    RisingComplex,
 }
 
 pub trait SoundSink {

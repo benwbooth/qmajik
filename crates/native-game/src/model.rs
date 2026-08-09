@@ -560,6 +560,10 @@ pub struct GameState {
     pub creature_head: Option<Id<Actor>>,
     pub game_clock: GameClock,
     pub dungeon_level: GameInt,
+    /// Whether casting asks for a level instead of using the hero's level.
+    pub prompt_for_spell_level: bool,
+    /// Terrain-art choice used for all five rubble character aliases.
+    pub chosen_rubble_glyph: u8,
     pub viewport: Viewport,
     pub floor_scatter_enabled: bool,
     pub map_showing: bool,

@@ -1271,6 +1271,10 @@ void qmajik_host_sound(unsigned frequency)
 {
     unsigned sample_count;
 
+    /* Turbo's sound() parameter is a 16-bit unsigned int.  Recovered
+       expressions must retain that wrap even though host C promotes their
+       16-bit operands to its 32-bit int before this boundary. */
+    frequency = (unsigned short)frequency;
     host_audio_frequency = frequency;
     host_audio_enabled = frequency != 0;
     if (host_audio_stream != 0)

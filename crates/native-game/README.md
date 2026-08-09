@@ -38,6 +38,7 @@ nix develop path:.#modern64-c -c tools/test_native_parley_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_statview_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_itemcmd_oracle.sh
 nix develop path:.#modern64-c -c tools/test_native_menuall_oracle.sh
+nix develop path:.#modern64-c -c tools/test_native_display_oracle.sh
 ```
 
 Current checked-in coverage is deliberately reported by the audit rather than

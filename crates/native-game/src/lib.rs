@@ -10,6 +10,7 @@
 pub mod actorsys;
 pub mod cellrm;
 pub mod deitysys;
+pub mod display;
 pub mod itemcmd;
 pub mod menuall;
 pub mod model;
