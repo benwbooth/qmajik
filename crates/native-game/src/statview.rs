@@ -415,13 +415,14 @@ pub fn read_text_input(services: &mut impl StatViewGameServices) -> String {
     loop {
         let key = services.read_key_code();
         match key {
-            KEY_RETURN | KEY_ESCAPE => break,
-            KEY_BACKSPACE => {
+            key if key == u16::from(KEY_RETURN) || key == u16::from(KEY_ESCAPE) => break,
+            key if key == u16::from(KEY_BACKSPACE) => {
                 if text.pop().is_some() {
                     services.erase_input_glyph();
                 }
             }
             glyph => {
+                let glyph = glyph as u8;
                 text.push(glyph);
                 services.echo_input_glyph(glyph);
             }
@@ -433,7 +434,7 @@ pub fn read_text_input(services: &mut impl StatViewGameServices) -> String {
 /// C: `statview.c::read_and_echo_key`.
 // @c-function read_and_echo_key
 pub fn read_and_echo_key(services: &mut impl StatViewGameServices) -> u8 {
-    let key = services.read_key_code();
+    let key = services.read_key_code() as u8;
     if key != KEY_ESCAPE {
         services.echo_input_glyph(key);
     }

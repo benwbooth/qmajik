@@ -933,8 +933,8 @@ mod tests {
     }
 
     impl KeyInput for TestServices {
-        fn read_key_code(&mut self) -> u8 {
-            b'\r'
+        fn read_key_code(&mut self) -> u16 {
+            u16::from(b'\r')
         }
     }
 

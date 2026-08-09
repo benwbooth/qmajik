@@ -335,7 +335,7 @@ fn actor_is_visible(
     crate::cellrm::CellGameServices::actor_is_visible_from(services, game, viewer, actor)
 }
 
-fn direction_from_delta(row_delta: i16, column_delta: i16) -> Option<Direction> {
+pub(crate) fn direction_from_delta(row_delta: i16, column_delta: i16) -> Option<Direction> {
     match (row_delta.signum(), column_delta.signum()) {
         (-1, 1) => Some(Direction::SouthWest),
         (0, 1) => Some(Direction::South),
@@ -349,7 +349,7 @@ fn direction_from_delta(row_delta: i16, column_delta: i16) -> Option<Direction> 
     }
 }
 
-fn direction_from_roll(value: i16) -> Option<Direction> {
+pub(crate) fn direction_from_roll(value: i16) -> Option<Direction> {
     match value {
         1 => Some(Direction::SouthWest),
         2 => Some(Direction::South),
@@ -363,7 +363,7 @@ fn direction_from_roll(value: i16) -> Option<Direction> {
     }
 }
 
-fn right_turn(direction: Direction) -> Direction {
+pub(crate) fn right_turn(direction: Direction) -> Direction {
     match direction {
         Direction::North => Direction::NorthEast,
         Direction::NorthEast => Direction::East,
@@ -376,7 +376,7 @@ fn right_turn(direction: Direction) -> Direction {
     }
 }
 
-fn left_turn(direction: Direction) -> Direction {
+pub(crate) fn left_turn(direction: Direction) -> Direction {
     match direction {
         Direction::North => Direction::NorthWest,
         Direction::NorthWest => Direction::West,
@@ -1907,7 +1907,7 @@ pub fn parley_with_monster(
         }
         services.write_message_line(&format!("Monster is {mood}. Select action or <esc> parley"));
 
-        match services.read_key_code() {
+        match services.read_key_code() as u8 {
             PARLEY_ESCAPE_KEY => {
                 services.restore_game_screen();
                 let pace = pace_after_effects(services, game, actor);
@@ -2186,7 +2186,7 @@ pub fn parley_with_monster(
                 }
                 let mut price = buy_price(game, selected);
                 services.write_message_line(&format!("that costs {price}. Pay? (y/n)"));
-                let mut answer = services.read_key_code();
+                let mut answer = services.read_key_code() as u8;
                 if answer == b'n' {
                     let charisma =
                         i16::from(game.actors.get(actor).stats.base_stats[STAT_CHARISMA]);
@@ -2198,7 +2198,7 @@ pub fn parley_with_monster(
                         services.write_message_line(&format!(
                             "Ok Buddy, since you're my friend only {price}. Pay? (y/n)"
                         ));
-                        answer = services.read_key_code();
+                        answer = services.read_key_code() as u8;
                     }
                 }
                 if answer != b'y' {
@@ -2226,7 +2226,7 @@ pub fn parley_with_monster(
                 let value = sell_price_basis(game, actor, selected);
                 let payment = value / PARLEY_SELL_PRICE_DIVISOR + 1;
                 services.write_message_line(&format!("I will pay {payment}. Sell? (y/n)"));
-                if services.read_key_code() != b'y' {
+                if services.read_key_code() != u16::from(b'y') {
                     continue;
                 }
                 if game

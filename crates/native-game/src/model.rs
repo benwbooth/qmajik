@@ -557,6 +557,7 @@ pub struct GameState {
     pub creature_head: Option<Id<Actor>>,
     pub game_clock: GameClock,
     pub dungeon_level: GameInt,
+    pub viewport: Viewport,
     pub floor_scatter_enabled: bool,
     pub map_showing: bool,
     pub calendar: Calendar,
@@ -573,6 +574,17 @@ pub struct GameState {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct MenuCatalog {
     pub label_templates: Vec<String>,
+}
+
+/// Map cells currently framed by the gameplay viewport. The DOS renderer
+/// stored these four values as unrelated globals; grouping them makes target
+/// cursor scrolling explicit and host-independent.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Viewport {
+    pub top: u8,
+    pub left: u8,
+    pub rows: u8,
+    pub columns: u8,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -683,6 +695,7 @@ pub enum ItemKindRole {
     SpellbookPage,
     Coin,
     Throne,
+    Fountain,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -734,6 +747,7 @@ pub struct ActionDefinition {
     /// Short condition phrase shown by the monster-status screen. This was
     /// the recovered C definition's `gone_text` pointer.
     pub condition_text: String,
+    pub mana_cost: u8,
     pub spell_level: u8,
     pub strength: GameWord,
     pub handler: GameInt,

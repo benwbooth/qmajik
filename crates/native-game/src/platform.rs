@@ -28,14 +28,19 @@ pub enum SoundEffect {
     PairsRepeated,
     SweepDouble,
     SweepsThree,
+    PulsesThree,
 }
 
 pub trait SoundSink {
     fn play_sound_effect(&mut self, effect: SoundEffect);
 }
 
+/// DOS/BIOS key code. Printable keys occupy the low byte; extended cursor
+/// keys use the recovered 327..339 values and therefore must not be truncated.
+pub type KeyCode = u16;
+
 /// Key input as used by command routines. A concrete SDL implementation maps
-/// host key events onto the original game's byte-valued command alphabet.
+/// host key events onto the original game's BIOS-valued command alphabet.
 pub trait KeyInput {
-    fn read_key_code(&mut self) -> u8;
+    fn read_key_code(&mut self) -> KeyCode;
 }

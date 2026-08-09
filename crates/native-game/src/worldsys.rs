@@ -1053,7 +1053,7 @@ pub fn inspect_current_cell(
             == ItemKindRole::Throne
     {
         services.write_message_line("sit on the throne? (y/n)");
-        if services.read_key_code() == b'y' {
+        if services.read_key_code() == u16::from(b'y') {
             services.activate_special_object(game, hero);
         }
     }
@@ -1567,8 +1567,8 @@ mod tests {
     }
 
     impl KeyInput for TestServices {
-        fn read_key_code(&mut self) -> u8 {
-            self.key
+        fn read_key_code(&mut self) -> u16 {
+            u16::from(self.key)
         }
     }
 
@@ -2065,6 +2065,7 @@ mod tests {
         game.type_catalog.actions = vec![ActionDefinition {
             name: "spark".to_owned(),
             condition_text: String::new(),
+            mana_cost: 0,
             spell_level: 1,
             strength: 12,
             handler: 34,

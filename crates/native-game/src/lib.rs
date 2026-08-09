@@ -10,6 +10,7 @@
 pub mod actorsys;
 pub mod cellrm;
 pub mod deitysys;
+pub mod itemcmd;
 pub mod model;
 pub mod navall;
 pub mod parley;

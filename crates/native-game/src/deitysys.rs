@@ -454,7 +454,7 @@ pub fn pray_or_sacrifice(
     let prompt = format!("sacrifice an item to {}? (y/n)", actor_deity.name());
     services.write_message_line(&prompt);
     let answer = loop {
-        let key = services.read_key_code();
+        let key = services.read_key_code() as u8;
         if key == b'y' || key == b'n' {
             break key;
         }
@@ -816,8 +816,8 @@ mod tests {
     }
 
     impl KeyInput for Services {
-        fn read_key_code(&mut self) -> u8 {
-            self.keys.pop_front().expect("missing deterministic key")
+        fn read_key_code(&mut self) -> u16 {
+            u16::from(self.keys.pop_front().expect("missing deterministic key"))
         }
     }
 

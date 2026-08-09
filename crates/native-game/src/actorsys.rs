@@ -240,7 +240,7 @@ pub trait ActorGameServices:
     fn draw_six_line_panel(&mut self, game: &GameState);
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> GameWord;
     fn update_actor_rest(&mut self, game: &mut GameState, actor: Id<Actor>);
-    fn update_actor_awareness(&mut self, game: &mut GameState, actor: Id<Actor>);
+    fn update_actor_awareness(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool;
     fn run_ai_action(
         &mut self,
         game: &mut GameState,
@@ -1247,7 +1247,7 @@ pub fn destroy_actor(
     if game.hero == Some(actor) {
         services.write_message_line("you are dead, hit <esc> to exit game");
         services.play_sound_effect(SoundEffect::PatternTones);
-        while services.read_key_code() != ESCAPE_KEY {
+        while services.read_key_code() != u16::from(ESCAPE_KEY) {
             services.write_message_line("press escape key!");
         }
         services.draw_six_line_panel(game);
@@ -1566,7 +1566,7 @@ pub fn object_ai_turn(
             .state_flags
             .contains(ActorStateFlags::GONE)
     }) {
-        services.update_actor_awareness(game, actor);
+        let _ = services.update_actor_awareness(game, actor);
     }
 
     if services.random_below(AI_PICKUP_ROLL) < AI_PICKUP_THRESHOLD
@@ -1959,8 +1959,8 @@ mod tests {
     }
 
     impl KeyInput for TestServices {
-        fn read_key_code(&mut self) -> u8 {
-            self.keys.pop_front().unwrap_or(27)
+        fn read_key_code(&mut self) -> u16 {
+            u16::from(self.keys.pop_front().unwrap_or(27))
         }
     }
 
@@ -2063,8 +2063,9 @@ mod tests {
         fn update_actor_rest(&mut self, _game: &mut GameState, _actor: Id<Actor>) {
             self.rests += 1;
         }
-        fn update_actor_awareness(&mut self, game: &mut GameState, actor: Id<Actor>) {
+        fn update_actor_awareness(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool {
             game.actors.get_mut(actor).quarry = None;
+            false
         }
         fn run_ai_action(
             &mut self,
