@@ -1538,7 +1538,7 @@ fn retask_follower_order(
 }
 
 fn targeted_actor(
-    game: &GameState,
+    game: &mut GameState,
     services: &mut impl EffectActionGameServices,
     actor: Id<Actor>,
 ) -> Option<(Position, Option<Id<Actor>>)> {

@@ -142,7 +142,7 @@ pub trait ParleyGameServices: CellGameServices + WorldGameServices + SoundSink {
         running_to_hit: GameInt,
     ) -> GameInt;
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> u16;
-    fn describe_related_owner(&mut self, game: &GameState, actor: Id<Actor>) -> String;
+    fn describe_related_owner(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
     fn select_applicable_object(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Id<Item>>;
     fn item_effects_handle(
         &mut self,
@@ -1025,7 +1025,7 @@ mod tests {
             "corpse".to_owned()
         }
 
-        fn describe_actor(&mut self, game: &GameState, actor: Id<Actor>) -> String {
+        fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String {
             game.actors.get(actor).name.clone()
         }
 
@@ -1067,7 +1067,7 @@ mod tests {
             self.pace
         }
 
-        fn describe_related_owner(&mut self, game: &GameState, actor: Id<Actor>) -> String {
+        fn describe_related_owner(&mut self, game: &mut GameState, actor: Id<Actor>) -> String {
             game.actors.get(actor).name.clone()
         }
 

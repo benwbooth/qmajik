@@ -239,7 +239,7 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn draw_time(&mut self, game: &GameState);
     fn pace_after_effects(&mut self, game: &mut GameState, actor: Id<Actor>) -> GameWord;
     fn effective_seeing(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt;
-    fn describe_actor(&mut self, game: &GameState, actor: Id<Actor>) -> String;
+    fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
     fn object_ai_turn(&mut self, game: &mut GameState, actor: Id<Actor>);
     fn dispatch_phase_effect(
         &mut self,
@@ -1919,7 +1919,7 @@ mod tests {
         fn effective_seeing(&mut self, _game: &GameState, _actor: Id<Actor>) -> GameInt {
             100
         }
-        fn describe_actor(&mut self, game: &GameState, actor: Id<Actor>) -> String {
+        fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String {
             game.actors.get(actor).name.clone()
         }
         fn object_ai_turn(&mut self, _game: &mut GameState, _actor: Id<Actor>) {}

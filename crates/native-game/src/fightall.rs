@@ -93,7 +93,7 @@ pub struct FightState {
 pub trait FightGameServices: ItemGameServices {
     fn dispatch_total_effect_handler(
         &mut self,
-        game: &mut GameState,
+        game: &GameState,
         actor: Id<Actor>,
         effect: Id<EffectRecord>,
         running_total: GameInt,
@@ -1492,7 +1492,7 @@ pub fn create_definition_field(
 /// C: `fightall.c::pace_after_effects`.
 // @c-function pace_after_effects
 pub fn pace_after_effects(
-    game: &mut GameState,
+    game: &GameState,
     services: &mut impl FightGameServices,
     actor: Id<Actor>,
 ) -> GameWord {
@@ -1513,7 +1513,7 @@ pub fn pace_after_effects(
 }
 
 fn apply_tagged_effect_chain(
-    game: &mut GameState,
+    game: &GameState,
     services: &mut impl FightGameServices,
     actor: Id<Actor>,
     mut effect: Option<Id<EffectRecord>>,
@@ -1537,7 +1537,7 @@ fn apply_tagged_effect_chain(
 /// C: `fightall.c::total_actor_effect`.
 // @c-function total_actor_effect
 pub fn total_actor_effect(
-    game: &mut GameState,
+    game: &GameState,
     services: &mut impl FightGameServices,
     actor: Id<Actor>,
     selected_tag: GameWord,

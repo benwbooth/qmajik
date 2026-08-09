@@ -5,6 +5,9 @@
 //! vectors whose end is the recovered list head. No pointer values or byte
 //! offsets participate in allocation or holder tracking.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use crate::model::{
     Actor, ActorStateFlags, Arena, EffectFlags, EffectRecord, EquipmentSlots, EventRecord, GameInt,
     GameState, Id, Item, ItemFlags, Position,
@@ -47,9 +50,20 @@ const HEALTH_MESSAGES: [&str; 6] = [
 /// State owned by the recovered `poolmem.c` data segment.
 #[derive(Clone, Debug, Default)]
 pub struct PoolState {
-    pub common_allocated_count: usize,
-    pub item_allocated_count: usize,
-    pub creature_allocated_count: usize,
+    data: Rc<RefCell<PoolData>>,
+}
+
+/// Canonical allocator bookkeeping shared by every translated unit.
+///
+/// The DOS program had one set of allocator globals. `PoolState` is a cheap
+/// semantic handle to that one state, allowing independently translated Rust
+/// units to retain their original local state structures without accidentally
+/// creating independent object pools.
+#[derive(Debug, Default)]
+struct PoolData {
+    common_allocated_count: usize,
+    item_allocated_count: usize,
+    creature_allocated_count: usize,
     released_effects: Vec<Id<EffectRecord>>,
     released_items: Vec<Id<Item>>,
     released_creatures: Vec<Id<Actor>>,
@@ -60,32 +74,44 @@ pub struct PoolState {
 }
 
 impl PoolState {
+    pub fn common_allocated_count(&self) -> usize {
+        self.data.borrow().common_allocated_count
+    }
+
+    pub fn item_allocated_count(&self) -> usize {
+        self.data.borrow().item_allocated_count
+    }
+
+    pub fn creature_allocated_count(&self) -> usize {
+        self.data.borrow().creature_allocated_count
+    }
+
     pub fn freed_record_count(&self) -> usize {
-        self.released_effects.len()
+        self.data.borrow().released_effects.len()
     }
 
     pub fn released_item_count(&self) -> usize {
-        self.released_items.len()
+        self.data.borrow().released_items.len()
     }
 
     pub fn released_creature_count(&self) -> usize {
-        self.released_creatures.len()
+        self.data.borrow().released_creatures.len()
     }
 
     pub fn spare_record_count(&self) -> usize {
-        self.spare_effects.len()
+        self.data.borrow().spare_effects.len()
     }
 
     pub fn spare_item_count(&self) -> usize {
-        self.spare_items.len()
+        self.data.borrow().spare_items.len()
     }
 
     pub fn spare_creature_count(&self) -> usize {
-        self.spare_creatures.len()
+        self.data.borrow().spare_creatures.len()
     }
 
     pub fn saved_bundle_count(&self) -> usize {
-        self.saved_equipment.len()
+        self.data.borrow().saved_equipment.len()
     }
 }
 
@@ -145,7 +171,7 @@ pub trait PoolGameServices: RandomSource + MessageSink + SoundSink {
         viewer_position: Position,
         actor: Id<Actor>,
     ) -> bool;
-    fn describe_actor(&mut self, game: &GameState, actor: Id<Actor>) -> String;
+    fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
     fn visible_actor_reaction(&mut self, game: &mut GameState, actor: Id<Actor>);
     fn create_actor_position_record(&mut self, game: &mut GameState, actor: Id<Actor>);
     fn destroy_actor(&mut self, game: &mut GameState, actor: Id<Actor>);
@@ -161,14 +187,15 @@ pub trait PoolGameServices: RandomSource + MessageSink + SoundSink {
 /// C: `poolmem.c::allocate_pool_record`.
 // @c-function allocate_pool_record
 pub fn allocate_pool_record(pool: &mut PoolState, game: &mut GameState) -> Id<EffectRecord> {
-    if pool.spare_effects.is_empty() {
+    if pool.data.borrow().spare_effects.is_empty() {
         reclaim_freed_records(pool, game);
     }
-    if let Some(record) = pool.spare_effects.pop() {
+    let reusable = pool.data.borrow_mut().spare_effects.pop();
+    if let Some(record) = reusable {
         *game.effects.get_mut(record) = EffectRecord::default();
         record
     } else {
-        pool.common_allocated_count += 1;
+        pool.data.borrow_mut().common_allocated_count += 1;
         game.effects.insert(EffectRecord::default())
     }
 }
@@ -176,10 +203,11 @@ pub fn allocate_pool_record(pool: &mut PoolState, game: &mut GameState) -> Id<Ef
 /// C: `poolmem.c::allocate_creature_record`.
 // @c-function allocate_creature_record
 pub fn allocate_creature_record(pool: &mut PoolState, game: &mut GameState) -> Id<Actor> {
-    if pool.spare_creatures.is_empty() {
+    if pool.data.borrow().spare_creatures.is_empty() {
         reclaim_released_creatures(pool, game);
     }
-    if let Some(actor) = pool.spare_creatures.pop() {
+    let reusable = pool.data.borrow_mut().spare_creatures.pop();
+    if let Some(actor) = reusable {
         let preserved_kind = game.actors.get(actor).kind_index;
         let preserved_shield = game.actors.get(actor).shield;
         *game.actors.get_mut(actor) = Actor {
@@ -189,7 +217,7 @@ pub fn allocate_creature_record(pool: &mut PoolState, game: &mut GameState) -> I
         };
         actor
     } else {
-        pool.creature_allocated_count += 1;
+        pool.data.borrow_mut().creature_allocated_count += 1;
         game.actors.insert(Actor::default())
     }
 }
@@ -197,14 +225,15 @@ pub fn allocate_creature_record(pool: &mut PoolState, game: &mut GameState) -> I
 /// C: `poolmem.c::allocate_item_record`.
 // @c-function allocate_item_record
 pub fn allocate_item_record(pool: &mut PoolState, game: &mut GameState) -> Id<Item> {
-    if pool.spare_items.is_empty() {
+    if pool.data.borrow().spare_items.is_empty() {
         reclaim_released_items(pool, game);
     }
-    if let Some(item) = pool.spare_items.pop() {
+    let reusable = pool.data.borrow_mut().spare_items.pop();
+    if let Some(item) = reusable {
         *game.items.get_mut(item) = Item::default();
         item
     } else {
-        pool.item_allocated_count += 1;
+        pool.data.borrow_mut().item_allocated_count += 1;
         game.items.insert(Item::default())
     }
 }
@@ -212,7 +241,8 @@ pub fn allocate_item_record(pool: &mut PoolState, game: &mut GameState) -> Id<It
 /// C: `poolmem.c::allocate_equipment_slots`.
 // @c-function allocate_equipment_slots
 pub fn allocate_equipment_slots(pool: &mut PoolState) -> EquipmentSlots {
-    if let Some(mut equipment) = pool.saved_equipment.pop() {
+    let reusable = pool.data.borrow_mut().saved_equipment.pop();
+    if let Some(mut equipment) = reusable {
         equipment.items.fill(None);
         equipment
     } else {
@@ -236,7 +266,7 @@ pub fn free_record_chain(
         released.flags.replace(EffectFlags::FREED);
         released.next = None;
         released.previous = None;
-        pool.released_effects.push(record);
+        pool.data.borrow_mut().released_effects.push(record);
     }
 }
 
@@ -255,7 +285,7 @@ pub fn release_item_chain(pool: &mut PoolState, game: &mut GameState, mut node: 
         released.flags.replace(ItemFlags::FREED);
         released.next = None;
         released.previous = None;
-        pool.released_items.push(item);
+        pool.data.borrow_mut().released_items.push(item);
     }
 }
 
@@ -273,10 +303,10 @@ pub fn release_pointer_bundle(
         release_item_chain(pool, game, item);
     }
     assert!(
-        pool.saved_equipment.len() < SAVED_BUNDLE_LIMIT,
+        pool.data.borrow().saved_equipment.len() < SAVED_BUNDLE_LIMIT,
         "released equipment bundle stack overflow"
     );
-    pool.saved_equipment.push(bundle);
+    pool.data.borrow_mut().saved_equipment.push(bundle);
 }
 
 /// C: `poolmem.c::release_creature_record`.
@@ -311,13 +341,13 @@ pub fn release_creature_record(
     released.state_flags.replace(ActorStateFlags::GONE);
     released.next = None;
     released.previous = None;
-    pool.released_creatures.push(actor);
+    pool.data.borrow_mut().released_creatures.push(actor);
 }
 
 /// C: `poolmem.c::reclaim_released_creatures`.
 // @c-function reclaim_released_creatures
 pub fn reclaim_released_creatures(pool: &mut PoolState, game: &GameState) {
-    let released = std::mem::take(&mut pool.released_creatures);
+    let released = std::mem::take(&mut pool.data.borrow_mut().released_creatures);
     let mut retained = Vec::new();
     for actor in released.into_iter().rev() {
         let referenced = game
@@ -327,17 +357,17 @@ pub fn reclaim_released_creatures(pool: &mut PoolState, game: &GameState) {
         if referenced {
             retained.push(actor);
         } else {
-            pool.spare_creatures.push(actor);
+            pool.data.borrow_mut().spare_creatures.push(actor);
         }
     }
     retained.reverse();
-    pool.released_creatures = retained;
+    pool.data.borrow_mut().released_creatures = retained;
 }
 
 /// C: `poolmem.c::reclaim_released_items`.
 // @c-function reclaim_released_items
 pub fn reclaim_released_items(pool: &mut PoolState, game: &GameState) {
-    let released = std::mem::take(&mut pool.released_items);
+    let released = std::mem::take(&mut pool.data.borrow_mut().released_items);
     let mut retained = Vec::new();
     for item in released.into_iter().rev() {
         let referenced = game
@@ -347,17 +377,17 @@ pub fn reclaim_released_items(pool: &mut PoolState, game: &GameState) {
         if referenced {
             retained.push(item);
         } else {
-            pool.spare_items.push(item);
+            pool.data.borrow_mut().spare_items.push(item);
         }
     }
     retained.reverse();
-    pool.released_items = retained;
+    pool.data.borrow_mut().released_items = retained;
 }
 
 /// C: `poolmem.c::reclaim_freed_records`.
 // @c-function reclaim_freed_records
 pub fn reclaim_freed_records(pool: &mut PoolState, game: &GameState) {
-    let released = std::mem::take(&mut pool.released_effects);
+    let released = std::mem::take(&mut pool.data.borrow_mut().released_effects);
     let mut retained = Vec::new();
     for effect in released.into_iter().rev() {
         let referenced = game
@@ -367,11 +397,11 @@ pub fn reclaim_freed_records(pool: &mut PoolState, game: &GameState) {
         if referenced {
             retained.push(effect);
         } else {
-            pool.spare_effects.push(effect);
+            pool.data.borrow_mut().spare_effects.push(effect);
         }
     }
     retained.reverse();
-    pool.released_effects = retained;
+    pool.data.borrow_mut().released_effects = retained;
 }
 
 /// C: `poolmem.c::rebuild_related_references`.
@@ -929,7 +959,7 @@ mod tests {
             self.visible
         }
 
-        fn describe_actor(&mut self, _game: &GameState, _actor: Id<Actor>) -> String {
+        fn describe_actor(&mut self, _game: &mut GameState, _actor: Id<Actor>) -> String {
             "goblin".to_owned()
         }
 
@@ -992,7 +1022,7 @@ mod tests {
         let reused_second = allocate_pool_record(&mut pool, &mut game);
         assert_eq!(reused_second, second);
         assert_eq!(game.effects.get(reused_second), &EffectRecord::default());
-        assert_eq!(pool.common_allocated_count, 2);
+        assert_eq!(pool.common_allocated_count(), 2);
 
         game.event_queue.clear();
         reclaim_freed_records(&mut pool, &game);

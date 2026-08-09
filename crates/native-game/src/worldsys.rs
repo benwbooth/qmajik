@@ -171,7 +171,7 @@ pub trait WorldGameServices: RandomSource + MessageSink + KeyInput {
         item: Id<Item>,
         effect: Id<EffectRecord>,
     ) -> String;
-    fn describe_actor(&mut self, game: &GameState, actor: Id<Actor>) -> String;
+    fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String;
     fn apply_poison(&mut self, game: &mut GameState, actor: Id<Actor>, effect: EffectRecord);
     fn roll_dice_total(&mut self, base: GameInt, count: GameInt, faces: GameInt) -> GameInt;
 }
@@ -1622,7 +1622,7 @@ mod tests {
             self.corpse_name.clone()
         }
 
-        fn describe_actor(&mut self, _game: &GameState, _actor: Id<Actor>) -> String {
+        fn describe_actor(&mut self, _game: &mut GameState, _actor: Id<Actor>) -> String {
             self.actor_name.clone()
         }
 

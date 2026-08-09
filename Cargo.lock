@@ -171,6 +171,15 @@ name = "qmajik-native"
 version = "0.1.0"
 
 [[package]]
+name = "qmajik-native-app"
+version = "0.1.0"
+dependencies = [
+ "dos",
+ "host",
+ "qmajik-native",
+]
+
+[[package]]
 name = "qmajik-recomp"
 version = "0.1.0"
 dependencies = [

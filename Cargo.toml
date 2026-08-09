@@ -8,6 +8,7 @@ members = [
     "crates/host",
     "crates/qmajik",
     "crates/native-game",
+    "crates/native-qmajik",
     "crates/recomp",
 ]
 

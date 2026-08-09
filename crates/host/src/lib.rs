@@ -36,6 +36,10 @@ pub struct Speaker {
     pub enabled: bool,
     /// Position within the current cycle, from zero to one.
     phase: f32,
+    /// Precomputed samples used for the original game's CPU-timed noise.
+    /// A tight run of DOS `sound()` calls changes pitch faster than an SDL
+    /// callback can observe shared state, so those changes must be queued.
+    queued: VecDeque<f32>,
 }
 
 struct SpeakerCallback {
@@ -52,12 +56,6 @@ impl AudioCallback for SpeakerCallback {
 
     fn callback(&mut self, out: &mut [f32]) {
         let mut speaker = self.state.lock().unwrap();
-        if !speaker.enabled || speaker.frequency < 20.0 {
-            for sample in out.iter_mut() {
-                *sample = 0.0;
-            }
-            return;
-        }
         // Square directly from the phase rather than through a sine. At the
         // frequencies this game uses there are only about four samples per
         // cycle, and taking the sign of a sine at that rate throws most of the
@@ -68,15 +66,22 @@ impl AudioCallback for SpeakerCallback {
         // game's ten-kilohertz effects an octave up and out of earshot.
         let step = speaker.frequency / self.sample_rate;
         for frame in out.chunks_mut(self.channels) {
-            let level = if speaker.phase < 0.5 {
+            let queued = speaker.queued.pop_front();
+            let level = if let Some(queued) = queued {
+                queued
+            } else if !speaker.enabled || speaker.frequency < 20.0 {
+                0.0
+            } else if speaker.phase < 0.5 {
                 SPEAKER_LEVEL
             } else {
                 -SPEAKER_LEVEL
             };
             frame.fill(level);
-            speaker.phase += step;
-            if speaker.phase >= 1.0 {
-                speaker.phase -= 1.0;
+            if queued.is_none() && speaker.enabled && speaker.frequency >= 20.0 {
+                speaker.phase += step;
+                if speaker.phase >= 1.0 {
+                    speaker.phase -= 1.0;
+                }
             }
         }
     }
@@ -88,6 +93,7 @@ pub struct Host {
     events: sdl2::EventPump,
     speaker: Arc<Mutex<Speaker>>,
     _audio: Option<AudioDevice<SpeakerCallback>>,
+    audio_sample_rate: f32,
     width: u32,
     height: u32,
     pending: VecDeque<HostEvent>,
@@ -106,6 +112,7 @@ impl Host {
         window_width: u32,
         window_height: u32,
     ) -> Result<Host, String> {
+        sdl2::hint::set("SDL_RENDER_SCALE_QUALITY", "nearest");
         let sdl = sdl2::init()?;
         let video = sdl.video()?;
         let window = video
@@ -114,7 +121,13 @@ impl Host {
             .resizable()
             .build()
             .map_err(|e| e.to_string())?;
-        let canvas = window.into_canvas().build().map_err(|e| e.to_string())?;
+        let mut canvas = window.into_canvas().build().map_err(|e| e.to_string())?;
+        canvas
+            .set_logical_size(width, height)
+            .map_err(|error| error.to_string())?;
+        canvas
+            .set_integer_scale(true)
+            .map_err(|error| error.to_string())?;
         let texture_creator = canvas.texture_creator();
         let events = sdl.event_pump()?;
 
@@ -122,6 +135,7 @@ impl Host {
             frequency: 0.0,
             enabled: false,
             phase: 0.0,
+            queued: VecDeque::new(),
         }));
 
         // Audio is a nicety: if the host has no working device, the game
@@ -165,12 +179,16 @@ impl Host {
             None => eprintln!("no audio device available; the speaker will be silent"),
         }
 
+        let audio_sample_rate = audio
+            .as_ref()
+            .map_or(44_100.0, |device| device.spec().freq as f32);
         Ok(Host {
             canvas,
             texture_creator,
             events,
             speaker,
             _audio: audio,
+            audio_sample_rate,
             width,
             height,
             pending: VecDeque::new(),
@@ -182,6 +200,9 @@ impl Host {
     pub fn resize(&mut self, width: u32, height: u32) -> Result<(), String> {
         self.width = width;
         self.height = height;
+        self.canvas
+            .set_logical_size(width, height)
+            .map_err(|error| error.to_string())?;
         Ok(())
     }
 
@@ -205,6 +226,46 @@ impl Host {
         let mut speaker = self.speaker.lock().unwrap();
         speaker.frequency = frequency;
         speaker.enabled = enabled;
+    }
+
+    /// Whether SDL opened a playback device for the PC-speaker stream.
+    pub fn audio_available(&self) -> bool {
+        self._audio.is_some()
+    }
+
+    /// Append a finite square-wave run to the playback timeline.
+    pub fn queue_tone_samples(&mut self, frequency: f32, sample_count: usize) {
+        if self._audio.is_none() || sample_count == 0 {
+            return;
+        }
+        let mut speaker = self.speaker.lock().unwrap();
+        let step = frequency / self.audio_sample_rate;
+        for _ in 0..sample_count {
+            let level = if frequency < 20.0 {
+                0.0
+            } else if speaker.phase < 0.5 {
+                SPEAKER_LEVEL
+            } else {
+                -SPEAKER_LEVEL
+            };
+            speaker.queued.push_back(level);
+            speaker.phase += step;
+            if speaker.phase >= 1.0 {
+                speaker.phase -= 1.0;
+            }
+        }
+    }
+
+    /// Append a tone with a wall-clock duration using the playback device's
+    /// actual sample rate rather than assuming SDL accepted the requested one.
+    pub fn queue_tone_milliseconds(&mut self, frequency: f32, duration_ms: u16) {
+        let sample_count =
+            (f32::from(duration_ms) * self.audio_sample_rate / 1_000.0).round() as usize;
+        self.queue_tone_samples(frequency, sample_count);
+    }
+
+    pub fn queued_sample_count(&self) -> usize {
+        self.speaker.lock().unwrap().queued.len()
     }
 
     /// Play a tone for a moment, to check the audio path independently of the
@@ -243,9 +304,17 @@ impl Host {
 /// no ASCII form leave it zero, which is how programs recognise them.
 fn translate(code: Keycode, modifiers: Mod) -> Option<BiosKey> {
     let shift = modifiers.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
+    let control = modifiers.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
 
     let letter = |scan: u8, lower: u8, upper: u8| {
-        Some(((scan as u16) << 8) | if shift { upper as u16 } else { lower as u16 })
+        let character = if control && lower.is_ascii_lowercase() {
+            u16::from(lower - b'a' + 1)
+        } else if shift {
+            u16::from(upper)
+        } else {
+            u16::from(lower)
+        };
+        Some((u16::from(scan) << 8) | character)
     };
 
     match code {
@@ -297,6 +366,12 @@ fn translate(code: Keycode, modifiers: Mod) -> Option<BiosKey> {
         Keycode::Slash => letter(0x35, b'/', b'?'),
         Keycode::Minus => letter(0x0C, b'-', b'_'),
         Keycode::Equals => letter(0x0D, b'=', b'+'),
+        Keycode::LeftBracket => letter(0x1A, b'[', b'{'),
+        Keycode::RightBracket => letter(0x1B, b']', b'}'),
+        Keycode::Backslash => letter(0x2B, b'\\', b'|'),
+        Keycode::Semicolon => letter(0x27, b';', b':'),
+        Keycode::Quote => letter(0x28, b'\'', b'"'),
+        Keycode::Backquote => letter(0x29, b'`', b'~'),
 
         // Extended keys carry a zero ASCII byte.
         Keycode::Up => Some(0x4800),
@@ -309,6 +384,16 @@ fn translate(code: Keycode, modifiers: Mod) -> Option<BiosKey> {
         Keycode::PageDown => Some(0x5100),
         Keycode::Insert => Some(0x5200),
         Keycode::Delete => Some(0x5300),
+        Keycode::Kp7 => Some(0x4700),
+        Keycode::Kp8 => Some(0x4800),
+        Keycode::Kp9 => Some(0x4900),
+        Keycode::Kp4 => Some(0x4B00),
+        Keycode::Kp6 => Some(0x4D00),
+        Keycode::Kp1 => Some(0x4F00),
+        Keycode::Kp2 => Some(0x5000),
+        Keycode::Kp3 => Some(0x5100),
+        Keycode::Kp0 => Some(0x5200),
+        Keycode::KpPeriod => Some(0x5300),
 
         Keycode::F1 => Some(0x3B00),
         Keycode::F2 => Some(0x3C00),

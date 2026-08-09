@@ -159,7 +159,7 @@ fn coordinate_visible(
 }
 
 fn describe_actor(
-    game: &GameState,
+    game: &mut GameState,
     services: &mut impl StatGameServices,
     actor: Id<Actor>,
 ) -> String {

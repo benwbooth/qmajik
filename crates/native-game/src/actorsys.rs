@@ -247,7 +247,7 @@ pub trait ActorGameServices:
         actor: Id<Actor>,
         action: Id<EffectRecord>,
     ) -> bool;
-    fn pick_map_target(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Position>;
+    fn pick_map_target(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Position>;
 }
 
 fn prepend_actor_effect(
@@ -2033,7 +2033,7 @@ mod tests {
         ) -> String {
             super::format_corpse_name(game, effect)
         }
-        fn describe_actor(&mut self, _game: &GameState, _actor: Id<Actor>) -> String {
+        fn describe_actor(&mut self, _game: &mut GameState, _actor: Id<Actor>) -> String {
             "creature".to_owned()
         }
         fn apply_poison(
@@ -2075,7 +2075,11 @@ mod tests {
         ) -> bool {
             self.ai_result
         }
-        fn pick_map_target(&mut self, _game: &GameState, _actor: Id<Actor>) -> Option<Position> {
+        fn pick_map_target(
+            &mut self,
+            _game: &mut GameState,
+            _actor: Id<Actor>,
+        ) -> Option<Position> {
             Some(Position::new(1, 1))
         }
     }
@@ -2206,7 +2210,7 @@ mod tests {
             .effects
             .find_by_kind(game.actors.get(leader).effects, EFFECT_FORM_NAME)
             .is_some());
-        assert_eq!(pool.creature_allocated_count, 2);
+        assert_eq!(pool.creature_allocated_count(), 2);
     }
 
     #[test]
