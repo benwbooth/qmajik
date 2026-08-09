@@ -21,7 +21,9 @@ const BGI_PLANE_COUNT: usize = 4;
 const BGI_PLANE_COLOUR_BITS: [u8; BGI_PLANE_COUNT] = [1, 4, 2, 8];
 const BIOS_ASCII_MASK: u16 = 255;
 const EXTENDED_KEY_BIAS: u16 = 255;
-const INPUT_POLL_INTERVAL: Duration = Duration::from_millis(4);
+const HOST_EVENT_WAIT_INTERVAL: Duration = Duration::from_millis(4);
+const SPIN_ITERATIONS_PER_MILLISECOND: u32 = 16;
+const MAXIMUM_SPIN_DELAY_MILLISECONDS: u32 = 500;
 const AUDIO_QUEUE_CHUNK: usize = 1_024;
 const AUDIO_QUEUE_HIGH_WATER: usize = 3_072;
 const AUDIO_QUEUE_LOW_WATER: usize = 2_048;
@@ -29,6 +31,12 @@ const AUDIO_WAIT_TIMEOUT: Duration = Duration::from_secs(5);
 const REFERENCE_AUDIO_SAMPLE_RATE: u64 = 48_000;
 const NOISE_SAMPLE_NUMERATOR: u64 = 15;
 const NOISE_SAMPLE_DENOMINATOR: u64 = 2;
+
+fn spin_delay_milliseconds(iterations: u16) -> u32 {
+    u32::from(iterations)
+        .div_ceil(SPIN_ITERATIONS_PER_MILLISECOND)
+        .min(MAXIMUM_SPIN_DELAY_MILLISECONDS)
+}
 
 const EGA_PALETTE: [[u8; 3]; 16] = [
     [0, 0, 0],
@@ -358,12 +366,43 @@ impl NativeBackend {
         self.dirty = true;
     }
 
-    fn pump_events(&mut self) {
-        for event in self.host.poll() {
+    fn process_events(&mut self, events: Vec<HostEvent>) {
+        let mut redraw_requested = false;
+        for event in events {
             match event {
                 HostEvent::Key(key) => self.keys.push_back(game_key_code(key)),
+                HostEvent::Redraw => redraw_requested = true,
                 HostEvent::Quit => self.quit_requested = true,
             }
+        }
+        if redraw_requested {
+            self.dirty = true;
+            self.present();
+        }
+    }
+
+    fn pump_events(&mut self) {
+        let events = self.host.poll();
+        self.process_events(events);
+    }
+
+    fn wait_for_events(&mut self, timeout: Duration) {
+        let events = self.host.wait(timeout);
+        self.process_events(events);
+    }
+
+    /// Pace a recovered empty CPU loop without treating its iteration count
+    /// as milliseconds. The wait is split into input-sized slices so a key
+    /// interrupts the cursor blink as promptly as it does in the DOS loop.
+    pub fn spin_delay(&mut self, iterations: u16) {
+        let mut milliseconds = spin_delay_milliseconds(iterations);
+        while milliseconds != 0 {
+            let interval = milliseconds.min(HOST_EVENT_WAIT_INTERVAL.as_millis() as u32) as u16;
+            self.delay_ms(interval);
+            if !self.keys.is_empty() || self.quit_requested {
+                return;
+            }
+            milliseconds -= u32::from(interval);
         }
     }
 
@@ -453,7 +492,7 @@ impl NativeBackend {
         while self.host.queued_sample_count() > target && Instant::now() < deadline {
             self.pump_events();
             self.present();
-            std::thread::sleep(Duration::from_millis(1));
+            self.wait_for_events(Duration::from_millis(1));
         }
     }
 
@@ -521,7 +560,7 @@ impl KeyInput for NativeBackend {
                 return 27;
             }
             self.present();
-            std::thread::sleep(INPUT_POLL_INTERVAL);
+            self.wait_for_events(HOST_EVENT_WAIT_INTERVAL);
         }
     }
 }
@@ -548,9 +587,7 @@ impl DisplayBackend for NativeBackend {
             | GraphicsMode::CgaAlternateText => (640, 200),
         };
         self.frame.resize(width, height);
-        self.host
-            .resize(width as u32, height as u32)
-            .expect("SDL must resize the native logical framebuffer");
+        self.host.resize_framebuffer(width as u32, height as u32);
         self.pen = PixelPoint::default();
         self.dirty = true;
     }
@@ -643,6 +680,9 @@ impl DisplayBackend for NativeBackend {
 
     fn key_ready(&mut self) -> bool {
         self.pump_events();
+        if self.keys.is_empty() && !self.quit_requested && !self.automated_fast {
+            self.wait_for_events(HOST_EVENT_WAIT_INTERVAL);
+        }
         if self.keys.is_empty() {
             self.dump_frame_once();
         }
@@ -687,8 +727,8 @@ impl DisplayBackend for NativeBackend {
         while Instant::now() < deadline {
             self.pump_events();
             self.present();
-            std::thread::sleep(
-                INPUT_POLL_INTERVAL.min(deadline.saturating_duration_since(Instant::now())),
+            self.wait_for_events(
+                HOST_EVENT_WAIT_INTERVAL.min(deadline.saturating_duration_since(Instant::now())),
             );
         }
     }
@@ -712,6 +752,13 @@ mod tests {
             VecDeque::from([120, 328, 333])
         );
         assert!(parse_scripted_key_codes("120,north").is_err());
+    }
+
+    #[test]
+    fn recovered_cursor_spin_counts_are_not_millisecond_delays() {
+        assert_eq!(spin_delay_milliseconds(0), 0);
+        assert_eq!(spin_delay_milliseconds(2_000), 125);
+        assert_eq!(spin_delay_milliseconds(u16::MAX), 500);
     }
 
     #[test]

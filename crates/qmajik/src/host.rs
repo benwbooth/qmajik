@@ -8,9 +8,10 @@
 use std::collections::VecDeque;
 use std::mem::MaybeUninit;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use sdl2::audio::{AudioCallback, AudioDevice, AudioSpecDesired};
-use sdl2::event::Event;
+use sdl2::event::{Event, WindowEvent};
 use sdl2::keyboard::{Keycode, Mod};
 use sdl2::pixels::{Color, PixelFormatEnum};
 use sdl2::rect::Rect;
@@ -22,6 +23,7 @@ pub type BiosKey = u16;
 /// What the host wants the machine to do next.
 pub enum HostEvent {
     Key(BiosKey),
+    Redraw,
     Quit,
 }
 
@@ -33,25 +35,33 @@ pub enum HostEvent {
 const SPEAKER_LEVEL: f32 = 0.12;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct IntegerViewport {
+struct AspectViewport {
     x: i32,
     y: i32,
     width: u32,
     height: u32,
 }
 
-fn integer_viewport(
+fn aspect_viewport(
     source_width: u32,
     source_height: u32,
     output_width: u32,
     output_height: u32,
-) -> IntegerViewport {
-    let horizontal_scale = output_width / source_width;
-    let vertical_scale = output_height / source_height;
-    let scale = horizontal_scale.min(vertical_scale).max(1);
-    let width = source_width * scale;
-    let height = source_height * scale;
-    IntegerViewport {
+) -> AspectViewport {
+    let (width, height) = if u64::from(output_width) * u64::from(source_height)
+        <= u64::from(output_height) * u64::from(source_width)
+    {
+        (
+            output_width,
+            (u64::from(output_width) * u64::from(source_height) / u64::from(source_width)) as u32,
+        )
+    } else {
+        (
+            (u64::from(output_height) * u64::from(source_width) / u64::from(source_height)) as u32,
+            output_height,
+        )
+    };
+    AspectViewport {
         x: (i64::from(output_width) - i64::from(width)) as i32 / 2,
         y: (i64::from(output_height) - i64::from(height)) as i32 / 2,
         width,
@@ -152,8 +162,8 @@ impl Host {
     /// Open a window showing a `width` by `height` display.
     ///
     /// The window size is given separately from the emulated framebuffer.
-    /// Presentation selects the largest whole-number scale that fits the
-    /// current output and centers the unfiltered result in black borders.
+    /// Presentation continuously fits the source aspect ratio to the current
+    /// output and centers the nearest-neighbour result in black borders.
     pub fn new(
         title: &str,
         width: u32,
@@ -164,15 +174,12 @@ impl Host {
         sdl2::hint::set("SDL_RENDER_SCALE_QUALITY", "nearest");
         let sdl = sdl2::init()?;
         let video = sdl.video()?;
-        let mut window = video
+        let window = video
             .window(title, window_width, window_height)
             .position_centered()
             .resizable()
             .build()
             .map_err(|e| e.to_string())?;
-        window
-            .set_minimum_size(width, height)
-            .map_err(|error| error.to_string())?;
         let mut canvas = window.into_canvas().build().map_err(|e| e.to_string())?;
         canvas.set_draw_color(Color::RGB(0, 0, 0));
         let texture_creator = canvas.texture_creator();
@@ -244,14 +251,9 @@ impl Host {
 
     /// Change the size of the picture being shown. The window itself keeps
     /// its shape; only the source dimensions change.
-    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), String> {
+    pub fn resize_framebuffer(&mut self, width: u32, height: u32) {
         self.width = width;
         self.height = height;
-        self.canvas
-            .window_mut()
-            .set_minimum_size(width, height)
-            .map_err(|error| error.to_string())?;
-        Ok(())
     }
 
     /// Present one frame. `rgb` is `width * height * 3` bytes.
@@ -264,7 +266,10 @@ impl Host {
             .update(None, rgb, self.width as usize * 3)
             .map_err(|e| e.to_string())?;
         let (output_width, output_height) = self.canvas.output_size()?;
-        let viewport = integer_viewport(self.width, self.height, output_width, output_height);
+        if output_width == 0 || output_height == 0 {
+            return Ok(());
+        }
+        let viewport = aspect_viewport(self.width, self.height, output_width, output_height);
         let destination = Rect::new(viewport.x, viewport.y, viewport.width, viewport.height);
         self.canvas.clear();
         self.canvas.copy(&texture, None, destination)?;
@@ -307,6 +312,36 @@ impl Host {
         self.speaker.lock().unwrap().queued.len()
     }
 
+    fn retain_game_event(&mut self, event: Event) {
+        match event {
+            Event::Quit { .. } => self.pending.push_back(HostEvent::Quit),
+            Event::Window {
+                win_event: WindowEvent::Close,
+                ..
+            } => self.pending.push_back(HostEvent::Quit),
+            Event::Window {
+                win_event:
+                    WindowEvent::Shown
+                    | WindowEvent::Exposed
+                    | WindowEvent::Resized(_, _)
+                    | WindowEvent::SizeChanged(_, _)
+                    | WindowEvent::Maximized
+                    | WindowEvent::Restored,
+                ..
+            } => self.pending.push_back(HostEvent::Redraw),
+            Event::KeyDown {
+                keycode: Some(code),
+                keymod,
+                ..
+            } => {
+                if let Some(key) = translate(code, keymod) {
+                    self.pending.push_back(HostEvent::Key(key));
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Drain input, translating it into BIOS keystrokes.
     pub fn poll(&mut self) -> Vec<HostEvent> {
         // Poll the C event union first and only ask rust-sdl2 to decode event
@@ -314,28 +349,35 @@ impl Host {
         // example, additional mouse events) whose numeric values predate the
         // rust-sdl2 0.37 EventType enum.  Its generic poll iterator attempts
         // to transmute every value into that enum and aborts on those newer
-        // values.  Ignoring unrelated host events here is also the faithful
-        // DOS behavior: the game only receives keyboard and quit requests.
+        // values. Window events are retained so static DOS frames are
+        // re-presented while the native window is resized or exposed.
         while let Some(event) = poll_game_event() {
-            match event {
-                Event::Quit { .. } => self.pending.push_back(HostEvent::Quit),
-                Event::KeyDown {
-                    keycode: Some(code),
-                    keymod,
-                    ..
-                } => {
-                    if let Some(key) = translate(code, keymod) {
-                        self.pending.push_back(HostEvent::Key(key));
-                    }
-                }
-                _ => {}
-            }
+            self.retain_game_event(event);
+        }
+        self.pending.drain(..).collect()
+    }
+
+    /// Sleep until a game-relevant SDL event arrives or the timeout expires.
+    /// This keeps input waits responsive without waking the CPU just to poll.
+    pub fn wait(&mut self, timeout: Duration) -> Vec<HostEvent> {
+        if let Some(event) = wait_for_game_event(timeout) {
+            self.retain_game_event(event);
+        }
+        while let Some(event) = poll_game_event() {
+            self.retain_game_event(event);
         }
         self.pending.drain(..).collect()
     }
 }
 
-/// Return the next keyboard or quit event, discarding all other SDL events.
+fn is_game_event(event_type: u32) -> bool {
+    event_type == sdl2::sys::SDL_EventType::SDL_QUIT as u32
+        || event_type == sdl2::sys::SDL_EventType::SDL_WINDOWEVENT as u32
+        || event_type == sdl2::sys::SDL_EventType::SDL_KEYDOWN as u32
+}
+
+/// Return the next keyboard, window, or quit event, discarding unrelated SDL
+/// events without asking rust-sdl2 to decode event kinds it does not know.
 fn poll_game_event() -> Option<Event> {
     loop {
         let mut raw = MaybeUninit::<sdl2::sys::SDL_Event>::uninit();
@@ -349,9 +391,33 @@ fn poll_game_event() -> Option<Event> {
         let raw = unsafe { raw.assume_init() };
         // SAFETY: `type_` is the common first field of every SDL_Event member.
         let event_type = unsafe { raw.type_ };
-        if event_type == sdl2::sys::SDL_EventType::SDL_QUIT as u32
-            || event_type == sdl2::sys::SDL_EventType::SDL_KEYDOWN as u32
-        {
+        if is_game_event(event_type) {
+            return Some(Event::from_ll(raw));
+        }
+    }
+}
+
+/// Wait for a keyboard, window, or quit event while safely discarding host
+/// event kinds unknown to this rust-sdl2 release.
+fn wait_for_game_event(timeout: Duration) -> Option<Event> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return None;
+        }
+        let timeout_ms = remaining.as_millis().max(1).min(i32::MAX as u128) as i32;
+        let mut raw = MaybeUninit::<sdl2::sys::SDL_Event>::uninit();
+        // SAFETY: SDL_WaitEventTimeout initializes the complete event union
+        // when it returns one. It blocks the calling thread without spinning.
+        if unsafe { sdl2::sys::SDL_WaitEventTimeout(raw.as_mut_ptr(), timeout_ms) } != 1 {
+            return None;
+        }
+        // SAFETY: established by SDL_WaitEventTimeout's successful return.
+        let raw = unsafe { raw.assume_init() };
+        // SAFETY: `type_` is the common first field of every SDL_Event member.
+        let event_type = unsafe { raw.type_ };
+        if is_game_event(event_type) {
             return Some(Event::from_ll(raw));
         }
     }
@@ -474,10 +540,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn integer_scaling_fills_the_largest_centered_aspect_correct_viewport() {
+    fn resizing_continuously_fills_a_centered_aspect_correct_viewport() {
         assert_eq!(
-            integer_viewport(640, 480, 1_280, 960),
-            IntegerViewport {
+            aspect_viewport(640, 480, 1_280, 960),
+            AspectViewport {
                 x: 0,
                 y: 0,
                 width: 1_280,
@@ -485,8 +551,8 @@ mod tests {
             }
         );
         assert_eq!(
-            integer_viewport(640, 350, 1_280, 960),
-            IntegerViewport {
+            aspect_viewport(640, 350, 1_280, 960),
+            AspectViewport {
                 x: 0,
                 y: 130,
                 width: 1_280,
@@ -494,12 +560,21 @@ mod tests {
             }
         );
         assert_eq!(
-            integer_viewport(640, 350, 1_920, 1_080),
-            IntegerViewport {
+            aspect_viewport(640, 350, 1_920, 1_080),
+            AspectViewport {
                 x: 0,
                 y: 15,
                 width: 1_920,
                 height: 1_050,
+            }
+        );
+        assert_eq!(
+            aspect_viewport(640, 480, 1_000, 800),
+            AspectViewport {
+                x: 0,
+                y: 25,
+                width: 1_000,
+                height: 750,
             }
         );
     }

@@ -3,5 +3,8 @@
   "files.associations": {
     "*.C": "c",
     "*.H": "c"
-  }
+  },
+  "rust-analyzer.linkedProjects": [
+    "./Cargo.toml"
+  ]
 }

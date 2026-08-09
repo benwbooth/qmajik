@@ -29,6 +29,8 @@
               )
             );
 
+            RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
+
             packages = with pkgs; [
               binutils
               curl
@@ -45,6 +47,7 @@
               rustc
               cargo
               clippy
+              rust-analyzer
               rustfmt
               unzip
               # SDL2 is the direct Rust game's window, input, timing, and

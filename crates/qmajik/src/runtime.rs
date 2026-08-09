@@ -216,7 +216,7 @@ impl NativeRuntime {
             .blit_bgi_image(pixel, &self.display.view_wipe_image);
         display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
         self.backend.present();
-        self.backend.delay_ms(self.display.flash_rate);
+        self.backend.spin_delay(self.display.flash_rate);
         let restored = game.map.cell(position).screen.glyph;
         self.backend
             .blit_bgi_image(pixel, &self.display.view_wipe_image);
@@ -1106,7 +1106,7 @@ impl FightGameServices for NativeRuntime {
             true_glyph.character,
         );
         self.backend.present();
-        self.backend.delay_ms(self.display.flash_rate);
+        self.backend.spin_delay(self.display.flash_rate);
         display::draw_game_glyph_at(
             &self.display,
             game,
@@ -1686,7 +1686,7 @@ impl ItemCommandGameServices for NativeRuntime {
 
     fn flash_target_cursor(&mut self, game: &GameState, position: Position) {
         self.flash_map_glyph(game, position, b'+', 0);
-        self.backend.delay_ms(self.display.dwell_rate);
+        self.backend.spin_delay(self.display.dwell_rate);
     }
 
     fn redraw_map_viewport(&mut self, game: &mut GameState) {
@@ -2336,13 +2336,13 @@ impl GameInitServices for NativeRuntime {
         self.backend
             .blit_bgi_image(pixel, &self.display.view_wipe_image);
         self.backend.present();
-        self.backend.delay_ms(self.display.flash_rate);
+        self.backend.spin_delay(self.display.flash_rate);
         let glyph = game.map.cell(position).screen.glyph;
         if glyph != b' ' {
             display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
             self.backend.present();
         }
-        self.backend.delay_ms(self.display.dwell_rate);
+        self.backend.spin_delay(self.display.dwell_rate);
     }
 
     fn present_completed_frame(&mut self) {
