@@ -4,11 +4,11 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use host::{Host, HostEvent};
-use qmajik_game::display::{
+use crate::display::{
     DisplayBackend, GraphicsAdapter, GraphicsMode, PictureBlit, PixelPoint, PixelRect,
 };
-use qmajik_game::platform::{KeyCode, KeyInput, MessageSink};
+use crate::host::{Host, HostEvent};
+use crate::platform::{KeyCode, KeyInput, MessageSink};
 
 const DEFAULT_WIDTH: usize = 640;
 const DEFAULT_HEIGHT: usize = 480;
@@ -22,11 +22,13 @@ const BGI_PLANE_COLOUR_BITS: [u8; BGI_PLANE_COUNT] = [1, 4, 2, 8];
 const BIOS_ASCII_MASK: u16 = 255;
 const EXTENDED_KEY_BIAS: u16 = 255;
 const INPUT_POLL_INTERVAL: Duration = Duration::from_millis(4);
+const AUDIO_QUEUE_CHUNK: usize = 1_024;
 const AUDIO_QUEUE_HIGH_WATER: usize = 3_072;
 const AUDIO_QUEUE_LOW_WATER: usize = 2_048;
 const AUDIO_WAIT_TIMEOUT: Duration = Duration::from_secs(5);
-const NOISE_SAMPLE_NUMERATOR: usize = 15;
-const NOISE_SAMPLE_DENOMINATOR: usize = 2;
+const REFERENCE_AUDIO_SAMPLE_RATE: u64 = 48_000;
+const NOISE_SAMPLE_NUMERATOR: u64 = 15;
+const NOISE_SAMPLE_DENOMINATOR: u64 = 2;
 
 const EGA_PALETTE: [[u8; 3]; 16] = [
     [0, 0, 0],
@@ -229,7 +231,8 @@ pub struct NativeBackend {
     message_run_limit: usize,
     random_state: u32,
     current_tone: u16,
-    sound_sample_remainder: usize,
+    sound_sample_remainder: u64,
+    audio_timeline_active: bool,
     automated_fast: bool,
     frame_dump_path: Option<PathBuf>,
     frame_dumped: bool,
@@ -261,6 +264,7 @@ impl NativeBackend {
             random_state: 1,
             current_tone: 0,
             sound_sample_remainder: 0,
+            audio_timeline_active: false,
             automated_fast: std::env::var_os("QMAJIK_AUTOMATED_FAST").is_some(),
             frame_dump_path: std::env::var_os("QMAJIK_FRAME_DUMP").map(PathBuf::from),
             frame_dumped: false,
@@ -414,15 +418,30 @@ impl NativeBackend {
     }
 
     fn queue_noise_sample_run(&mut self, frequency: u16) {
-        if self.automated_fast {
+        if self.automated_fast || !self.host.audio_available() {
             return;
         }
-        self.sound_sample_remainder += NOISE_SAMPLE_NUMERATOR;
-        let samples = self.sound_sample_remainder / NOISE_SAMPLE_DENOMINATOR;
-        self.sound_sample_remainder %= NOISE_SAMPLE_DENOMINATOR;
+        self.audio_timeline_active = true;
+        let denominator = NOISE_SAMPLE_DENOMINATOR * REFERENCE_AUDIO_SAMPLE_RATE;
+        self.sound_sample_remainder +=
+            NOISE_SAMPLE_NUMERATOR * u64::from(self.host.audio_sample_rate());
+        let samples = (self.sound_sample_remainder / denominator) as usize;
+        self.sound_sample_remainder %= denominator;
         self.host.queue_tone_samples(f32::from(frequency), samples);
         if self.host.queued_sample_count() > AUDIO_QUEUE_HIGH_WATER {
             self.wait_for_audio_below(AUDIO_QUEUE_LOW_WATER);
+        }
+    }
+
+    fn queue_tone_duration(&mut self, frequency: u16, duration_ms: u16) {
+        let mut samples = self.host.sample_count_for_milliseconds(duration_ms);
+        while samples != 0 {
+            let chunk = samples.min(AUDIO_QUEUE_CHUNK);
+            self.host.queue_tone_samples(f32::from(frequency), chunk);
+            samples -= chunk;
+            if self.host.queued_sample_count() > AUDIO_QUEUE_HIGH_WATER {
+                self.wait_for_audio_below(AUDIO_QUEUE_LOW_WATER);
+            }
         }
     }
 
@@ -645,7 +664,6 @@ impl DisplayBackend for NativeBackend {
     }
 
     fn silence(&mut self) {
-        self.wait_for_audio_below(0);
         self.current_tone = 0;
         self.host.set_tone(0.0, false);
     }
@@ -656,19 +674,22 @@ impl DisplayBackend for NativeBackend {
             self.present();
             return;
         }
-        if self.current_tone != 0 && self.host.audio_available() {
-            self.host
-                .queue_tone_milliseconds(f32::from(self.current_tone), duration_ms);
-            self.wait_for_audio_below(0);
-        } else {
-            let deadline = Instant::now() + Duration::from_millis(u64::from(duration_ms));
-            while Instant::now() < deadline {
+        if self.host.audio_available() && self.audio_timeline_active {
+            if self.current_tone != 0 || self.host.queued_sample_count() != 0 {
+                self.queue_tone_duration(self.current_tone, duration_ms);
                 self.pump_events();
                 self.present();
-                std::thread::sleep(
-                    INPUT_POLL_INTERVAL.min(deadline.saturating_duration_since(Instant::now())),
-                );
+                return;
             }
+            self.audio_timeline_active = false;
+        }
+        let deadline = Instant::now() + Duration::from_millis(u64::from(duration_ms));
+        while Instant::now() < deadline {
+            self.pump_events();
+            self.present();
+            std::thread::sleep(
+                INPUT_POLL_INTERVAL.min(deadline.saturating_duration_since(Instant::now())),
+            );
         }
     }
 }

@@ -1,7 +1,7 @@
 //! Composition of the translated game units with the native SDL backend.
 //!
-//! Gameplay remains in the file-for-file modules of `qmajik-game`; this
-//! type owns the former translation-unit globals and routes every recovered
+//! Gameplay remains in the file-for-file modules beside this one. This type
+//! owns the former translation-unit globals and routes every recovered
 //! cross-unit call to its semantic Rust implementation.
 
 mod dispatch;
@@ -9,32 +9,32 @@ mod dispatch;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use qmajik_game::actorsys::{self, ActorGameServices};
-use qmajik_game::cellrm::{ActorDisplayStyle, CellGameServices, RenderedGlyph};
-use qmajik_game::commands::{CommandGameServices, CommandState};
-use qmajik_game::deitysys::{DeityGameServices, DeityState};
-use qmajik_game::display::{self, DisplayBackend, DisplayState, PixelPoint};
-use qmajik_game::effacts::{EffectActionGameServices, EffectActionState};
-use qmajik_game::fightall::FightGameServices;
-use qmajik_game::gameinit::{
+use crate::actorsys::{self, ActorGameServices};
+use crate::cellrm::{ActorDisplayStyle, CellGameServices, RenderedGlyph};
+use crate::commands::{CommandGameServices, CommandState};
+use crate::deitysys::{DeityGameServices, DeityState};
+use crate::display::{self, DisplayBackend, DisplayState, PixelPoint};
+use crate::effacts::{EffectActionGameServices, EffectActionState};
+use crate::fightall::FightGameServices;
+use crate::gameinit::{
     self, EffectContext, GameInitServices, GameInitState, PlayerCommand, ViewportCell,
 };
-use qmajik_game::itemall::ItemGameServices;
-use qmajik_game::itemcmd::{self, ItemCommandGameServices, ItemCommandState, ObjectMenuPageEntry};
-use qmajik_game::mapall::{MapGameServices, MapState};
-use qmajik_game::menuall::{self, MenuGameServices, MenuTarget, RenderedMenuEntry};
-use qmajik_game::model::{
+use crate::itemall::ItemGameServices;
+use crate::itemcmd::{self, ItemCommandGameServices, ItemCommandState, ObjectMenuPageEntry};
+use crate::mapall::{MapGameServices, MapState};
+use crate::menuall::{self, MenuGameServices, MenuTarget, RenderedMenuEntry};
+use crate::model::{
     Actor, Direction, EffectRecord, EffectTag, EventCallback, EventRecord, GameInt, GameState,
     GameWord, Id, Item, Position,
 };
-use qmajik_game::navall::{NavigationEffectTarget, NavigationGameServices};
-use qmajik_game::parley::ParleyGameServices;
-use qmajik_game::platform::{KeyCode, KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
-use qmajik_game::poolmem::{allocate_pool_record, free_record_chain, PoolGameServices, PoolState};
-use qmajik_game::statall::{self, StatGameServices, StatState};
-use qmajik_game::statview::{MonsterStatusScreen, StatViewGameServices};
-use qmajik_game::typeall::ActionTarget;
-use qmajik_game::worldsys::{self, WorldGameServices};
+use crate::navall::{NavigationEffectTarget, NavigationGameServices};
+use crate::parley::ParleyGameServices;
+use crate::platform::{KeyCode, KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
+use crate::poolmem::{allocate_pool_record, free_record_chain, PoolGameServices, PoolState};
+use crate::statall::{self, StatGameServices, StatState};
+use crate::statview::{MonsterStatusScreen, StatViewGameServices};
+use crate::typeall::ActionTarget;
+use crate::worldsys::{self, WorldGameServices};
 
 use crate::backend::NativeBackend;
 
@@ -144,14 +144,14 @@ impl NativeRuntime {
 
     fn with_fight_state<T>(
         &mut self,
-        action: impl FnOnce(&mut qmajik_game::fightall::FightState, &mut Self) -> T,
+        action: impl FnOnce(&mut crate::fightall::FightState, &mut Self) -> T,
     ) -> T {
         self.with_stat_state(|state, services| action(&mut state.fight, services))
     }
 
     fn with_item_state<T>(
         &mut self,
-        action: impl FnOnce(&mut qmajik_game::itemall::ItemState, &mut Self) -> T,
+        action: impl FnOnce(&mut crate::itemall::ItemState, &mut Self) -> T,
     ) -> T {
         self.with_stat_state(|state, services| action(&mut state.fight.item, services))
     }
@@ -240,7 +240,7 @@ impl MessageSink for NativeRuntime {
         let line_limit = usize::from(self.display.message_line_limit);
         let scroll_early = self.display.scroll_early;
         self.with_game_init_state(|state, services| {
-            qmajik_game::mapall::write_message_line(
+            crate::mapall::write_message_line(
                 &mut state.map,
                 services,
                 text,
@@ -263,7 +263,7 @@ impl SoundSink for NativeRuntime {
     }
 }
 
-impl qmajik_game::display::OptionsBackend for NativeRuntime {
+impl crate::display::OptionsBackend for NativeRuntime {
     fn clear_options_message_area(&mut self) {
         self.backend.clear_message_area();
         self.backend.present();
@@ -286,7 +286,7 @@ impl PoolGameServices for NativeRuntime {
         collected: &mut Vec<Id<EventRecord>>,
         source: Id<Actor>,
     ) {
-        qmajik_game::parley::gather_square_records(game, collected, Some(source));
+        crate::parley::gather_square_records(game, collected, Some(source));
     }
 
     fn recycle_event(&mut self, game: &mut GameState, event: Id<EventRecord>) {
@@ -300,7 +300,7 @@ impl PoolGameServices for NativeRuntime {
         effect_or_tag: GameWord,
         base: GameInt,
     ) -> GameInt {
-        qmajik_game::fightall::total_actor_effect(game, self, actor, effect_or_tag, base)
+        crate::fightall::total_actor_effect(game, self, actor, effect_or_tag, base)
     }
 
     fn roll_dice_total(&mut self, base: GameInt, count: GameInt, faces: GameInt) -> GameInt {
@@ -330,7 +330,7 @@ impl PoolGameServices for NativeRuntime {
 
     fn remove_actor_item(&mut self, game: &mut GameState, item: Id<Item>, announce: bool) {
         self.with_fight_state(|state, services| {
-            qmajik_game::fightall::remove_actor_record(state, game, services, item, announce);
+            crate::fightall::remove_actor_record(state, game, services, item, announce);
         });
     }
 
@@ -340,7 +340,7 @@ impl PoolGameServices for NativeRuntime {
         attacker: Id<Actor>,
         defender: Id<Actor>,
     ) -> bool {
-        qmajik_game::parley::resolve_actor_attack(game, self, attacker, defender)
+        crate::parley::resolve_actor_attack(game, self, attacker, defender)
     }
 
     fn dispatch_damage_handler(
@@ -350,7 +350,7 @@ impl PoolGameServices for NativeRuntime {
         effect: Id<EffectRecord>,
     ) {
         let handler = game.effects.get(effect).handler;
-        let _ = qmajik_game::typeall::TypeGameServices::dispatch_definition_handler(
+        let _ = crate::typeall::TypeGameServices::dispatch_definition_handler(
             self,
             game,
             handler,
@@ -373,7 +373,7 @@ impl PoolGameServices for NativeRuntime {
                 ..CommandState::default()
             },
         );
-        let result = qmajik_game::commands::intercept_damage_with_shield(
+        let result = crate::commands::intercept_damage_with_shield(
             &mut command,
             game,
             self,
@@ -399,12 +399,12 @@ impl PoolGameServices for NativeRuntime {
 
     fn visible_actor_reaction(&mut self, game: &mut GameState, actor: Id<Actor>) {
         let mut allocator = self.allocator();
-        qmajik_game::typeall::visible_actor_reaction(&mut allocator, game, self, actor);
+        crate::typeall::visible_actor_reaction(&mut allocator, game, self, actor);
     }
 
     fn create_actor_position_record(&mut self, game: &mut GameState, actor: Id<Actor>) {
         let mut allocator = self.allocator();
-        qmajik_game::typeall::create_actor_position_record(&mut allocator, game, self, actor);
+        crate::typeall::create_actor_position_record(&mut allocator, game, self, actor);
     }
 
     fn destroy_actor(&mut self, game: &mut GameState, actor: Id<Actor>) {
@@ -525,7 +525,7 @@ impl StatViewGameServices for NativeRuntime {
         effect_or_tag: GameWord,
         base: GameInt,
     ) -> GameInt {
-        qmajik_game::fightall::total_actor_effect(game, self, actor, effect_or_tag, base)
+        crate::fightall::total_actor_effect(game, self, actor, effect_or_tag, base)
     }
 
     fn choose_related_record(&mut self, game: &GameState, actor: Id<Actor>) -> String {
@@ -635,7 +635,7 @@ impl StatViewGameServices for NativeRuntime {
     }
 
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: GameWord) {
-        let _ = qmajik_game::itemall::walk_mutating_effects(game, self, Some(item), tag);
+        let _ = crate::itemall::walk_mutating_effects(game, self, Some(item), tag);
     }
 
     fn select_held_item(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Id<Item>> {
@@ -666,7 +666,7 @@ impl ParleyGameServices for NativeRuntime {
         effect_or_tag: GameWord,
         base: GameInt,
     ) -> GameInt {
-        qmajik_game::fightall::total_actor_effect(game, self, actor, effect_or_tag, base)
+        crate::fightall::total_actor_effect(game, self, actor, effect_or_tag, base)
     }
 
     fn dispatch_to_hit_handler(
@@ -676,7 +676,7 @@ impl ParleyGameServices for NativeRuntime {
         effect: Id<EffectRecord>,
         running_to_hit: GameInt,
     ) -> GameInt {
-        qmajik_game::fightall::FightGameServices::dispatch_total_effect_handler(
+        crate::fightall::FightGameServices::dispatch_total_effect_handler(
             self,
             game,
             target,
@@ -686,7 +686,7 @@ impl ParleyGameServices for NativeRuntime {
     }
 
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> u16 {
-        qmajik_game::fightall::pace_after_effects(game, self, actor)
+        crate::fightall::pace_after_effects(game, self, actor)
     }
 
     fn describe_related_owner(&mut self, game: &mut GameState, actor: Id<Actor>) -> String {
@@ -735,7 +735,7 @@ impl ParleyGameServices for NativeRuntime {
     }
 
     fn read_text_input(&mut self) -> String {
-        qmajik_game::statview::read_text_input(self)
+        crate::statview::read_text_input(self)
     }
 
     fn try_allocate_shared_buffer(&mut self, size: usize) -> Option<Vec<u8>> {
@@ -766,7 +766,7 @@ impl CommandGameServices for NativeRuntime {
         master_variant: GameWord,
     ) {
         self.with_item_state(|state, services| {
-            let _ = qmajik_game::itemall::create_actor_attachment(
+            let _ = crate::itemall::create_actor_attachment(
                 state,
                 game,
                 services,
@@ -783,7 +783,7 @@ impl CommandGameServices for NativeRuntime {
         effect: Id<EffectRecord>,
     ) {
         let handler = game.effects.get(effect).handler;
-        let _ = qmajik_game::typeall::TypeGameServices::dispatch_definition_handler(
+        let _ = crate::typeall::TypeGameServices::dispatch_definition_handler(
             self,
             game,
             handler,
@@ -799,14 +799,13 @@ impl CommandGameServices for NativeRuntime {
         effect: Id<EffectRecord>,
     ) {
         self.with_item_state(|state, services| {
-            let _ =
-                qmajik_game::itemall::apply_definition_effect(state, game, services, actor, effect);
+            let _ = crate::itemall::apply_definition_effect(state, game, services, actor, effect);
         });
     }
 
     fn remove_item_record(&mut self, game: &mut GameState, item: Id<Item>, announce: bool) {
         self.with_fight_state(|state, services| {
-            qmajik_game::fightall::remove_actor_record(state, game, services, item, announce);
+            crate::fightall::remove_actor_record(state, game, services, item, announce);
         });
     }
 
@@ -817,17 +816,16 @@ impl CommandGameServices for NativeRuntime {
         movement: Id<EffectRecord>,
     ) {
         self.with_item_state(|state, services| {
-            let _ =
-                qmajik_game::itemall::move_actor_along_line(state, game, services, actor, movement);
+            let _ = crate::itemall::move_actor_along_line(state, game, services, actor, movement);
         });
     }
 
     fn blink_visible_actor(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::navall::blink_visible_target(game, self, actor);
+        crate::navall::blink_visible_target(game, self, actor);
     }
 
     fn is_cga_colour(&self) -> bool {
-        self.display.video_class == qmajik_game::display::VideoClass::CgaColour
+        self.display.video_class == crate::display::VideoClass::CgaColour
     }
 
     fn clear_message_area(&mut self) {
@@ -859,7 +857,7 @@ impl EffectActionGameServices for NativeRuntime {
                 None,
                 Some(effect),
                 delay,
-                qmajik_game::model::EventCallback::Other(callback),
+                crate::model::EventCallback::Other(callback),
                 0,
             );
         });
@@ -871,7 +869,7 @@ impl EffectActionGameServices for NativeRuntime {
         actor: Id<Actor>,
         action: Id<EffectRecord>,
     ) {
-        let _ = qmajik_game::typeall::dispatch_item_action(game, self, Some(actor), action);
+        let _ = crate::typeall::dispatch_item_action(game, self, Some(actor), action);
     }
 
     fn choose_random_action(
@@ -881,7 +879,7 @@ impl EffectActionGameServices for NativeRuntime {
         effect: Id<EffectRecord>,
     ) -> bool {
         let mut allocator = self.allocator();
-        qmajik_game::navall::choose_random_action(&mut allocator, game, self, actor, Some(effect))
+        crate::navall::choose_random_action(&mut allocator, game, self, actor, Some(effect))
     }
 
     fn run_actor_ai_turn(&mut self, game: &mut GameState, actor: Id<Actor>) {
@@ -895,18 +893,12 @@ impl EffectActionGameServices for NativeRuntime {
         direction: Direction,
     ) -> bool {
         let mut allocator = self.allocator();
-        qmajik_game::navall::try_actor_direction_fallbacks(
-            &mut allocator,
-            game,
-            self,
-            actor,
-            direction,
-        )
+        crate::navall::try_actor_direction_fallbacks(&mut allocator, game, self, actor, direction)
     }
 
     fn create_actor_position_record(&mut self, game: &mut GameState, actor: Id<Actor>) {
         let mut allocator = self.allocator();
-        qmajik_game::typeall::create_actor_position_record(&mut allocator, game, self, actor);
+        crate::typeall::create_actor_position_record(&mut allocator, game, self, actor);
     }
 
     fn exchange_object(
@@ -916,18 +908,18 @@ impl EffectActionGameServices for NativeRuntime {
         destination: Id<Actor>,
     ) -> Option<Id<Item>> {
         let mut allocator = self.allocator();
-        qmajik_game::parley::exchange_object(&mut allocator, game, self, source, destination)
+        crate::parley::exchange_object(&mut allocator, game, self, source, destination)
     }
 
     fn cast_spell_for(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool {
         self.with_command_state(|state, services| {
-            qmajik_game::commands::cast_spell(state, game, services, actor)
+            crate::commands::cast_spell(state, game, services, actor)
         })
     }
 
     fn get_item_from_pack(&mut self, game: &mut GameState, actor: Id<Actor>) {
         let mut allocator = self.allocator();
-        let _ = qmajik_game::statview::get_item_from_pack(&mut allocator, game, self, actor);
+        let _ = crate::statview::get_item_from_pack(&mut allocator, game, self, actor);
     }
 
     fn wear_item_for(&mut self, game: &mut GameState, actor: Id<Actor>) {
@@ -945,7 +937,7 @@ impl EffectActionGameServices for NativeRuntime {
     }
 
     fn draw_dungeon_level_heading(&mut self, game: &GameState) {
-        qmajik_game::statview::draw_dungeon_level_heading(game, self);
+        crate::statview::draw_dungeon_level_heading(game, self);
     }
 
     fn redraw_map_viewport(&mut self, game: &mut GameState, force: bool) {
@@ -963,7 +955,7 @@ impl EffectActionGameServices for NativeRuntime {
         position: Position,
         effect: Id<EffectRecord>,
     ) {
-        let _ = qmajik_game::typeall::execute_cell_position_callbacks(game, self, position, effect);
+        let _ = crate::typeall::execute_cell_position_callbacks(game, self, position, effect);
     }
 
     fn cure_poison(&mut self, game: &mut GameState, actor: Id<Actor>, effect: Id<EffectRecord>) {
@@ -980,7 +972,7 @@ impl ItemGameServices for NativeRuntime {
         actor: Id<Actor>,
         effect: Option<Id<EffectRecord>>,
         delay: GameInt,
-        callback: qmajik_game::model::EventCallback,
+        callback: crate::model::EventCallback,
         argument: GameInt,
     ) {
         self.with_game_init_state(|state, _services| {
@@ -1003,7 +995,7 @@ impl ItemGameServices for NativeRuntime {
     }
 
     fn draw_hit_points(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::statview::draw_hit_points(game, self, actor);
+        crate::statview::draw_hit_points(game, self, actor);
     }
 
     fn dispatch_mutating_item_handler(
@@ -1013,7 +1005,7 @@ impl ItemGameServices for NativeRuntime {
         owner: Id<Item>,
         effect: Id<EffectRecord>,
     ) -> GameInt {
-        qmajik_game::typeall::TypeGameServices::dispatch_definition_handler(
+        crate::typeall::TypeGameServices::dispatch_definition_handler(
             self,
             game,
             handler,
@@ -1045,16 +1037,14 @@ impl ItemGameServices for NativeRuntime {
         occupant: Id<Actor>,
     ) {
         self.with_fight_state(|state, services| {
-            let _ = qmajik_game::fightall::resolve_actor_collision(
-                state, game, services, moving, occupant,
-            );
+            let _ =
+                crate::fightall::resolve_actor_collision(state, game, services, moving, occupant);
         });
     }
 
     fn apply_position_damage(&mut self, game: &mut GameState, actor: Id<Actor>, feature: Id<Item>) {
         self.with_fight_state(|state, services| {
-            let _ =
-                qmajik_game::fightall::apply_position_damage(state, game, services, actor, feature);
+            let _ = crate::fightall::apply_position_damage(state, game, services, actor, feature);
         });
     }
 
@@ -1155,8 +1145,7 @@ impl StatGameServices for NativeRuntime {
         source: Id<EffectRecord>,
     ) {
         let mut allocator = self.allocator();
-        let _ =
-            qmajik_game::navall::apply_pool_immersion(&mut allocator, game, self, actor, source);
+        let _ = crate::navall::apply_pool_immersion(&mut allocator, game, self, actor, source);
     }
 
     fn run_leaving_handlers(
@@ -1173,15 +1162,15 @@ impl StatGameServices for NativeRuntime {
 
 impl NavigationGameServices for NativeRuntime {
     fn draw_hit_points(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::statview::draw_hit_points(game, self, actor);
+        crate::statview::draw_hit_points(game, self, actor);
     }
 
     fn draw_mana(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::statview::draw_mana(game, self, actor);
+        crate::statview::draw_mana(game, self, actor);
     }
 
     fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>) {
-        qmajik_game::typeall::refresh_actor_view_edges(game, self, actor);
+        crate::typeall::refresh_actor_view_edges(game, self, actor);
     }
 
     fn move_toward_linked_actor(
@@ -1201,8 +1190,7 @@ impl NavigationGameServices for NativeRuntime {
         movement: Id<EffectRecord>,
     ) {
         self.with_item_state(|state, services| {
-            let _ =
-                qmajik_game::itemall::move_actor_along_line(state, game, services, actor, movement);
+            let _ = crate::itemall::move_actor_along_line(state, game, services, actor, movement);
         });
     }
 
@@ -1239,7 +1227,7 @@ impl NavigationGameServices for NativeRuntime {
     }
 
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: EffectTag) {
-        let _ = qmajik_game::itemall::walk_mutating_effects(game, self, Some(item), tag);
+        let _ = crate::itemall::walk_mutating_effects(game, self, Some(item), tag);
     }
 
     fn choose_inventory_item(
@@ -1300,12 +1288,12 @@ impl NavigationGameServices for NativeRuntime {
     }
 
     fn show_random_rumor(&mut self) -> String {
-        qmajik_game::statview::show_random_rumor(self)
+        crate::statview::show_random_rumor(self)
     }
 
     fn give_parley_change(&mut self, game: &mut GameState, actor: Id<Actor>, amount: GameInt) {
         let mut allocator = self.allocator();
-        qmajik_game::parley::give_parley_change(&mut allocator, game, self, actor, amount);
+        crate::parley::give_parley_change(&mut allocator, game, self, actor, amount);
     }
 
     fn remove_item_record(
@@ -1316,14 +1304,14 @@ impl NavigationGameServices for NativeRuntime {
         announce: bool,
     ) {
         self.with_fight_state(|state, services| {
-            qmajik_game::fightall::remove_actor_record(state, game, services, item, announce);
+            crate::fightall::remove_actor_record(state, game, services, item, announce);
         });
     }
 }
 
 impl DeityGameServices for NativeRuntime {
     fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::statview::refresh_creature_panel(game, self, actor);
+        crate::statview::refresh_creature_panel(game, self, actor);
     }
 
     fn execute_cell_effect(
@@ -1335,7 +1323,7 @@ impl DeityGameServices for NativeRuntime {
         let mut allocator = self.allocator();
         let source = allocate_pool_record(&mut allocator, game);
         *game.effects.get_mut(source) = effect;
-        let _ = qmajik_game::typeall::execute_cell_position_callbacks(game, self, position, source);
+        let _ = crate::typeall::execute_cell_position_callbacks(game, self, position, source);
         free_record_chain(&mut allocator, &mut game.effects, Some(source));
     }
 
@@ -1359,8 +1347,7 @@ impl DeityGameServices for NativeRuntime {
         let source = allocate_pool_record(&mut allocator, game);
         *game.effects.get_mut(source) = effect;
         self.with_item_state(|state, services| {
-            let _ =
-                qmajik_game::itemall::resolve_strike_damage(state, game, services, actor, source);
+            let _ = crate::itemall::resolve_strike_damage(state, game, services, actor, source);
         });
         free_record_chain(&mut allocator, &mut game.effects, Some(source));
     }
@@ -1375,7 +1362,7 @@ impl DeityGameServices for NativeRuntime {
     }
 
     fn place_actor(&mut self, game: &mut GameState, actor: Id<Actor>, position: Position) {
-        qmajik_game::cellrm::add_actor_to_cell(game, self, position, actor);
+        crate::cellrm::add_actor_to_cell(game, self, position, actor);
     }
 
     fn actor_is_visible(&mut self, game: &GameState, actor: Id<Actor>) -> bool {
@@ -1408,17 +1395,17 @@ impl DeityGameServices for NativeRuntime {
     }
 
     fn place_item(&mut self, game: &mut GameState, item: Id<Item>, position: Position) {
-        qmajik_game::cellrm::place_on_map(game, self, Some(position), Some(item));
+        crate::cellrm::place_on_map(game, self, Some(position), Some(item));
     }
 
     fn remove_actor_record(&mut self, game: &mut GameState, item: Id<Item>, announce: bool) {
         self.with_fight_state(|state, services| {
-            qmajik_game::fightall::remove_actor_record(state, game, services, item, announce);
+            crate::fightall::remove_actor_record(state, game, services, item, announce);
         });
     }
 
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> u16 {
-        qmajik_game::fightall::pace_after_effects(game, self, actor)
+        crate::fightall::pace_after_effects(game, self, actor)
     }
 }
 
@@ -1504,14 +1491,14 @@ impl CellGameServices for NativeRuntime {
 
 impl WorldGameServices for NativeRuntime {
     fn position_in_bounds(&mut self, _game: &GameState, position: Position) -> bool {
-        qmajik_game::mapall::position_in_bounds(
+        crate::mapall::position_in_bounds(
             GameInt::from(position.row),
             GameInt::from(position.column),
         )
     }
 
     fn place_item(&mut self, game: &mut GameState, item: Id<Item>, position: Option<Position>) {
-        qmajik_game::cellrm::place_on_map(game, self, position, Some(item));
+        crate::cellrm::place_on_map(game, self, position, Some(item));
     }
 
     fn can_see_coordinate(
@@ -1532,7 +1519,7 @@ impl WorldGameServices for NativeRuntime {
                 ..EffectActionState::default()
             },
         );
-        let _ = qmajik_game::effacts::activate_special_object(&mut state, game, self, actor);
+        let _ = crate::effacts::activate_special_object(&mut state, game, self, actor);
         self.effects = state;
     }
 
@@ -1567,28 +1554,28 @@ impl WorldGameServices for NativeRuntime {
 
 impl ActorGameServices for NativeRuntime {
     fn draw_level(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::statview::draw_level(game, self, actor);
+        crate::statview::draw_level(game, self, actor);
     }
 
     fn draw_experience(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::statview::draw_experience(game, self, actor);
+        crate::statview::draw_experience(game, self, actor);
     }
 
     fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::statview::refresh_creature_panel(game, self, actor);
+        crate::statview::refresh_creature_panel(game, self, actor);
     }
 
     fn draw_six_line_panel(&mut self, _game: &GameState) {
-        qmajik_game::statview::draw_six_line_panel(self)
+        crate::statview::draw_six_line_panel(self)
     }
 
     fn pace_after_effects(&mut self, game: &GameState, actor: Id<Actor>) -> GameWord {
-        qmajik_game::fightall::pace_after_effects(game, self, actor)
+        crate::fightall::pace_after_effects(game, self, actor)
     }
 
     fn update_actor_rest(&mut self, game: &mut GameState, actor: Id<Actor>) {
         let mut allocator = self.allocator();
-        let _ = qmajik_game::navall::update_actor_rest(&mut allocator, game, self, actor);
+        let _ = crate::navall::update_actor_rest(&mut allocator, game, self, actor);
     }
 
     fn update_actor_awareness(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool {
@@ -1602,7 +1589,7 @@ impl ActorGameServices for NativeRuntime {
         action: Id<EffectRecord>,
     ) -> bool {
         let handler = game.effects.get(action).handler;
-        qmajik_game::typeall::TypeGameServices::dispatch_definition_handler(
+        crate::typeall::TypeGameServices::dispatch_definition_handler(
             self,
             game,
             handler,
@@ -1733,8 +1720,7 @@ impl ItemCommandGameServices for NativeRuntime {
                 ..EffectActionState::default()
             },
         );
-        let _ =
-            qmajik_game::effacts::release_bound_actor(&mut state, game, self, actor, Some(record));
+        let _ = crate::effacts::release_bound_actor(&mut state, game, self, actor, Some(record));
         self.effects = state;
     }
 
@@ -1749,7 +1735,7 @@ impl ItemCommandGameServices for NativeRuntime {
         effect_or_tag: GameWord,
         base: GameInt,
     ) -> GameInt {
-        qmajik_game::fightall::total_actor_effect(game, self, actor, effect_or_tag, base)
+        crate::fightall::total_actor_effect(game, self, actor, effect_or_tag, base)
     }
 
     fn object_attempt_step(
@@ -1768,7 +1754,7 @@ impl ItemCommandGameServices for NativeRuntime {
         effect: Id<EffectRecord>,
     ) {
         let handler = game.effects.get(effect).handler;
-        let _ = qmajik_game::typeall::TypeGameServices::dispatch_definition_handler(
+        let _ = crate::typeall::TypeGameServices::dispatch_definition_handler(
             self,
             game,
             handler,
@@ -1855,7 +1841,7 @@ impl MenuGameServices for NativeRuntime {
         attacker: Id<Actor>,
         defender: Id<Actor>,
     ) -> bool {
-        qmajik_game::parley::resolve_actor_attack(game, self, attacker, defender)
+        crate::parley::resolve_actor_attack(game, self, attacker, defender)
     }
 
     fn melee_apply_hit_damage(
@@ -1864,23 +1850,23 @@ impl MenuGameServices for NativeRuntime {
         attacker: Id<Actor>,
         defender: Id<Actor>,
     ) {
-        qmajik_game::poolmem::melee_apply_hit_damage(game, self, attacker, defender);
+        crate::poolmem::melee_apply_hit_damage(game, self, attacker, defender);
     }
 
     fn attack_speed_tier(&mut self, game: &GameState, actor: Id<Actor>) -> GameWord {
-        qmajik_game::parley::attack_speed_tier(game, self, actor) as GameWord
+        crate::parley::attack_speed_tier(game, self, actor) as GameWord
     }
 
     fn scan_actor_cell_objects(&mut self, game: &mut GameState, actor: Id<Actor>) -> bool {
-        qmajik_game::itemall::scan_actor_cell_objects(game, self, actor)
+        crate::itemall::scan_actor_cell_objects(game, self, actor)
     }
 
     fn trigger_cell_transition(&mut self, game: &mut GameState, position: Position) {
-        let _ = qmajik_game::itemall::trigger_cell_transition(game, self, position);
+        let _ = crate::itemall::trigger_cell_transition(game, self, position);
     }
 
     fn show_wall_collision_message(&mut self, _game: &GameState, _actor: Id<Actor>) {
-        qmajik_game::mapall::show_wall_collision_message(self);
+        crate::mapall::show_wall_collision_message(self);
     }
 
     fn inspect_current_cell(&mut self, game: &mut GameState, item: Id<Item>) {
@@ -1895,14 +1881,12 @@ impl MenuGameServices for NativeRuntime {
         target: Position,
     ) {
         self.with_fight_state(|state, services| {
-            let _ = qmajik_game::fightall::start_item_flight(
-                state, game, services, actor, item, target,
-            );
+            let _ = crate::fightall::start_item_flight(state, game, services, actor, item, target);
         });
     }
 
     fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>) {
-        qmajik_game::typeall::refresh_actor_view_edges(game, self, actor);
+        crate::typeall::refresh_actor_view_edges(game, self, actor);
     }
 
     fn noticing_roll(&mut self, game: &GameState, position: Position) -> GameInt {
@@ -1910,17 +1894,17 @@ impl MenuGameServices for NativeRuntime {
     }
 
     fn effective_seeing(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt {
-        qmajik_game::parley::effective_seeing(game, self, actor)
+        crate::parley::effective_seeing(game, self, actor)
     }
 
     fn read_text_input(&mut self, maximum_bytes: usize) -> String {
-        let mut text = qmajik_game::statview::read_text_input(self);
+        let mut text = crate::statview::read_text_input(self);
         text.truncate(maximum_bytes);
         text
     }
 
     fn walk_mutating_item_effects(&mut self, game: &mut GameState, item: Id<Item>, tag: GameWord) {
-        let _ = qmajik_game::itemall::walk_mutating_effects(game, self, Some(item), tag);
+        let _ = crate::itemall::walk_mutating_effects(game, self, Some(item), tag);
     }
 
     fn check_gem_win_condition(&mut self, game: &mut GameState, _actor: Id<Actor>, item: Id<Item>) {
@@ -1928,7 +1912,7 @@ impl MenuGameServices for NativeRuntime {
     }
 
     fn show_cursed_item_message(&mut self) {
-        let _ = qmajik_game::mapall::show_cursed_item_message(self);
+        let _ = crate::mapall::show_cursed_item_message(self);
     }
 
     fn apply_item_effect_to_actor(
@@ -1945,7 +1929,7 @@ impl MenuGameServices for NativeRuntime {
             return;
         };
         self.with_item_state(|state, services| {
-            let _ = qmajik_game::itemall::apply_actor_effect(state, game, services, item, effect);
+            let _ = crate::itemall::apply_actor_effect(state, game, services, item, effect);
         });
     }
 
@@ -1954,7 +1938,7 @@ impl MenuGameServices for NativeRuntime {
             MenuTarget::Item(owner) => owner,
             other => panic!("mode-four action requires an item, received {other:?}"),
         };
-        let _ = qmajik_game::commands::apply_mode_four_action(game, self, owner, item);
+        let _ = crate::commands::apply_mode_four_action(game, self, owner, item);
     }
 }
 
@@ -1967,7 +1951,7 @@ impl GameInitServices for NativeRuntime {
         display::initialize_graphics_resources(&mut self.display, &mut self.backend)
             .unwrap_or_else(|error| panic!("cannot initialize native graphics resources: {error}"));
         let line_height = usize::try_from(self.display.character_height / 2 + 5).unwrap_or(1);
-        let message_y = (qmajik_game::gameinit::VIEW_COLUMNS + 1) * self.display.step_down;
+        let message_y = (crate::gameinit::VIEW_COLUMNS + 1) * self.display.step_down;
         self.backend.configure_message_layout(
             PixelPoint::new(self.display.message_x, message_y),
             line_height,
@@ -2002,7 +1986,7 @@ impl GameInitServices for NativeRuntime {
         self.link_allocator(state);
         let pool = &mut state.map.stat.fight.item.command.pool;
         self.with_effect_state(|effects, services| {
-            qmajik_game::statview::setup_new_game(pool, game, &mut effects.parley, services);
+            crate::statview::setup_new_game(pool, game, &mut effects.parley, services);
         });
         // The new-game prompt is emitted through MessageSink while this
         // translated setup call owns `state`.  Carry its canonical message
@@ -2015,25 +1999,25 @@ impl GameInitServices for NativeRuntime {
     }
 
     fn advance_calendar_clock(&mut self, game: &mut GameState) {
-        qmajik_game::deitysys::advance_calendar_clock(game, self);
+        crate::deitysys::advance_calendar_clock(game, self);
     }
 
     fn draw_dungeon_level_heading(&mut self, game: &GameState) {
-        qmajik_game::statview::draw_dungeon_level_heading(game, self);
+        crate::statview::draw_dungeon_level_heading(game, self);
     }
 
     fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::statview::refresh_creature_panel(game, self, actor);
+        crate::statview::refresh_creature_panel(game, self, actor);
     }
 
     fn generate_level_map(&mut self, state: &mut MapState, game: &mut GameState) {
-        qmajik_game::mapall::generate_level_map(state, game, self);
+        crate::mapall::generate_level_map(state, game, self);
         Self::trace_runtime_marker("level-generated");
     }
 
     fn replant_party(&mut self, game: &mut GameState, offset: Position) {
         self.with_effect_state(|effects, services| {
-            qmajik_game::parley::replant_party(
+            crate::parley::replant_party(
                 &mut effects.parley,
                 game,
                 services,
@@ -2044,27 +2028,27 @@ impl GameInitServices for NativeRuntime {
     }
 
     fn refresh_actor_view_edges(&mut self, game: &mut GameState, actor: Id<Actor>) {
-        qmajik_game::typeall::refresh_actor_view_edges(game, self, actor);
+        crate::typeall::refresh_actor_view_edges(game, self, actor);
     }
 
     fn draw_hit_points(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::statview::draw_hit_points(game, self, actor);
+        crate::statview::draw_hit_points(game, self, actor);
     }
 
     fn draw_mana(&mut self, game: &GameState, actor: Id<Actor>) {
-        qmajik_game::statview::draw_mana(game, self, actor);
+        crate::statview::draw_mana(game, self, actor);
     }
 
     fn draw_time(&mut self, game: &GameState) {
-        qmajik_game::statview::draw_time(game, self);
+        crate::statview::draw_time(game, self);
     }
 
     fn pace_after_effects(&mut self, game: &mut GameState, actor: Id<Actor>) -> GameWord {
-        qmajik_game::fightall::pace_after_effects(game, self, actor)
+        crate::fightall::pace_after_effects(game, self, actor)
     }
 
     fn effective_seeing(&mut self, game: &GameState, actor: Id<Actor>) -> GameInt {
-        qmajik_game::parley::effective_seeing(game, self, actor)
+        crate::parley::effective_seeing(game, self, actor)
     }
 
     fn describe_actor(&mut self, game: &mut GameState, actor: Id<Actor>) -> String {
@@ -2072,7 +2056,7 @@ impl GameInitServices for NativeRuntime {
     }
 
     fn object_ai_turn(&mut self, game: &mut GameState, actor: Id<Actor>) {
-        qmajik_game::actorsys::object_ai_turn(game, self, actor);
+        crate::actorsys::object_ai_turn(game, self, actor);
     }
 
     fn dispatch_phase_effect(
@@ -2082,7 +2066,7 @@ impl GameInitServices for NativeRuntime {
         effect: Id<EffectRecord>,
     ) -> GameInt {
         let handler = game.effects.get(effect).handler;
-        qmajik_game::typeall::TypeGameServices::dispatch_definition_handler(
+        crate::typeall::TypeGameServices::dispatch_definition_handler(
             self,
             game,
             handler,
@@ -2092,7 +2076,7 @@ impl GameInitServices for NativeRuntime {
     }
 
     fn dispatch_pending_action(&mut self, game: &mut GameState, actor: Id<Actor>) -> GameInt {
-        GameInt::from(qmajik_game::commands::apply_entity_pending_command(
+        GameInt::from(crate::commands::apply_entity_pending_command(
             game, self, actor,
         ))
     }
@@ -2102,18 +2086,18 @@ impl GameInitServices for NativeRuntime {
         match record.callback {
             EventCallback::LevelPeriodic => {
                 self.with_deity_state(|deities, services| {
-                    qmajik_game::deitysys::deity_favor_tick(game, deities, services);
+                    crate::deitysys::deity_favor_tick(game, deities, services);
                 });
                 0
             }
             EventCallback::LevelDeep => GameInt::from(self.with_item_state(|state, services| {
-                qmajik_game::itemall::spawn_random_single_record(state, game, services)
+                crate::itemall::spawn_random_single_record(state, game, services)
             })),
             EventCallback::SpellCompletion => {
                 let actor = record
                     .held_actor
                     .expect("spell-completion event requires its casting actor");
-                GameInt::from(qmajik_game::commands::apply_entity_pending_command(
+                GameInt::from(crate::commands::apply_entity_pending_command(
                     game, self, actor,
                 ))
             }
@@ -2121,7 +2105,7 @@ impl GameInitServices for NativeRuntime {
                 let actor = record
                     .held_actor
                     .expect("release-flags event requires an actor");
-                GameInt::from(qmajik_game::itemall::clear_other_flags(
+                GameInt::from(crate::itemall::clear_other_flags(
                     game,
                     actor,
                     record.integer_argument as u8,
@@ -2132,7 +2116,7 @@ impl GameInitServices for NativeRuntime {
                     .held_effect
                     .expect("position-decay event requires an effect record");
                 GameInt::from(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::decay_position_record(state, game, services, effect)
+                    crate::fightall::decay_position_record(state, game, services, effect)
                 }))
             }
             EventCallback::Other(152) => {
@@ -2140,17 +2124,17 @@ impl GameInitServices for NativeRuntime {
                     .held_effect
                     .expect("field-upkeep event requires an effect record");
                 GameInt::from(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::update_decaying_record(state, game, services, effect)
+                    crate::fightall::update_decaying_record(state, game, services, effect)
                 }))
             }
             EventCallback::Other(155) => {
                 self.with_deity_state(|deities, services| {
-                    qmajik_game::deitysys::deity_favor_tick(game, deities, services);
+                    crate::deitysys::deity_favor_tick(game, deities, services);
                 });
                 0
             }
             EventCallback::Other(173) => GameInt::from(self.with_item_state(|state, services| {
-                qmajik_game::itemall::spawn_random_single_record(state, game, services)
+                crate::itemall::spawn_random_single_record(state, game, services)
             })),
             EventCallback::Other(174) => {
                 let actor = record
@@ -2160,7 +2144,7 @@ impl GameInitServices for NativeRuntime {
                     .held_effect
                     .expect("timed-effect event requires an effect record");
                 GameInt::from(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::update_timed_effect(
+                    crate::itemall::update_timed_effect(
                         state,
                         game,
                         services,
@@ -2184,7 +2168,7 @@ impl GameInitServices for NativeRuntime {
                         panic!("event handler {handler} requires a semantic owner")
                     }
                 };
-                qmajik_game::typeall::TypeGameServices::dispatch_definition_handler(
+                crate::typeall::TypeGameServices::dispatch_definition_handler(
                     self, game, handler, target, effect,
                 )
             }
@@ -2202,7 +2186,7 @@ impl GameInitServices for NativeRuntime {
             EffectContext::Actor(actor) => ActionTarget::Actor(actor),
             EffectContext::Item(item) => ActionTarget::Item(item),
         };
-        qmajik_game::typeall::TypeGameServices::dispatch_definition_handler(
+        crate::typeall::TypeGameServices::dispatch_definition_handler(
             self, game, handler, target, effect,
         )
     }
@@ -2217,79 +2201,68 @@ impl GameInitServices for NativeRuntime {
         let command_state = &mut state.map.stat.fight.item.command;
         match command {
             PlayerCommand::NameTarget => {
-                qmajik_game::commands::name_target(command_state, game, self, actor)
+                crate::commands::name_target(command_state, game, self, actor)
             }
             PlayerCommand::PickUp => {
-                qmajik_game::commands::pick_up_item(command_state, game, self, actor)
+                crate::commands::pick_up_item(command_state, game, self, actor)
             }
             PlayerCommand::Throw => {
                 let (pool, menu) = (&mut command_state.pool, &mut command_state.menu);
-                qmajik_game::menuall::throw_item(pool, menu, game, self, actor)
+                crate::menuall::throw_item(pool, menu, game, self, actor)
             }
             PlayerCommand::ReadScroll => {
                 let (pool, menu) = (&mut command_state.pool, &mut command_state.menu);
-                qmajik_game::menuall::read_scroll(pool, menu, game, self, actor)
+                crate::menuall::read_scroll(pool, menu, game, self, actor)
             }
-            PlayerCommand::Eat => qmajik_game::commands::eat_item(command_state, game, self, actor),
+            PlayerCommand::Eat => crate::commands::eat_item(command_state, game, self, actor),
             PlayerCommand::Bash => {
-                qmajik_game::commands::bash_direction(command_state, game, self, actor)
+                crate::commands::bash_direction(command_state, game, self, actor)
             }
             PlayerCommand::Kick => {
-                qmajik_game::commands::kick_direction(command_state, game, self, actor)
+                crate::commands::kick_direction(command_state, game, self, actor)
             }
-            PlayerCommand::Jump => {
-                qmajik_game::commands::jump_actor(command_state, game, self, actor)
-            }
-            PlayerCommand::Invoke => {
-                qmajik_game::itemcmd::invoke_item_or_ability(game, self, actor)
-            }
+            PlayerCommand::Jump => crate::commands::jump_actor(command_state, game, self, actor),
+            PlayerCommand::Invoke => crate::itemcmd::invoke_item_or_ability(game, self, actor),
             PlayerCommand::Wear => {
                 let (pool, menu) = (&mut command_state.pool, &mut command_state.menu);
-                qmajik_game::menuall::wear_item(pool, menu, game, self, actor)
+                crate::menuall::wear_item(pool, menu, game, self, actor)
             }
-            PlayerCommand::Appraise => qmajik_game::itemcmd::appraise_actor(game, self, actor),
+            PlayerCommand::Appraise => crate::itemcmd::appraise_actor(game, self, actor),
             PlayerCommand::TakeOff => {
                 let (pool, menu) = (&mut command_state.pool, &mut command_state.menu);
-                qmajik_game::menuall::take_off_item(pool, menu, game, self, actor)
+                crate::menuall::take_off_item(pool, menu, game, self, actor)
             }
             PlayerCommand::Yell => self.with_effect_state(|effects, services| {
                 let _ = effects;
-                qmajik_game::effacts::yell_at_tamed_monster(game, services, actor)
+                crate::effacts::yell_at_tamed_monster(game, services, actor)
             }),
             PlayerCommand::Zap => {
-                qmajik_game::menuall::zap_held_wand(&mut command_state.menu, game, self, actor)
+                crate::menuall::zap_held_wand(&mut command_state.menu, game, self, actor)
             }
             PlayerCommand::Operate => {
-                qmajik_game::commands::operate_adjacent_object(command_state, game, self, actor)
+                crate::commands::operate_adjacent_object(command_state, game, self, actor)
             }
             PlayerCommand::Quaff => {
-                qmajik_game::itemcmd::quaff_item(&mut command_state.pool, game, self, actor)
+                crate::itemcmd::quaff_item(&mut command_state.pool, game, self, actor)
             }
             PlayerCommand::ListPack => {
-                qmajik_game::menuall::list_pack(&mut command_state.menu, game, self, actor);
+                crate::menuall::list_pack(&mut command_state.menu, game, self, actor);
                 false
             }
             PlayerCommand::StowHeldItem => {
                 let (pool, menu) = (&mut command_state.pool, &mut command_state.menu);
-                qmajik_game::menuall::stow_held_item(pool, menu, game, self, actor)
+                crate::menuall::stow_held_item(pool, menu, game, self, actor)
             }
-            PlayerCommand::Cast => {
-                qmajik_game::commands::cast_spell(command_state, game, self, actor)
-            }
+            PlayerCommand::Cast => crate::commands::cast_spell(command_state, game, self, actor),
             PlayerCommand::PrayOrSacrifice => self.with_deity_state(|deities, services| {
-                qmajik_game::deitysys::pray_or_sacrifice(game, deities, actor, services)
+                crate::deitysys::pray_or_sacrifice(game, deities, actor, services)
             }),
-            PlayerCommand::Search => qmajik_game::commands::search_surroundings(game, self, actor),
+            PlayerCommand::Search => crate::commands::search_surroundings(game, self, actor),
             PlayerCommand::Examine => {
-                qmajik_game::commands::examine_map_cell(command_state, game, self, actor)
+                crate::commands::examine_map_cell(command_state, game, self, actor)
             }
             PlayerCommand::MonsterStatus => {
-                qmajik_game::statview::show_monster_status(
-                    &mut command_state.pool,
-                    game,
-                    self,
-                    actor,
-                );
+                crate::statview::show_monster_status(&mut command_state.pool, game, self, actor);
                 false
             }
             PlayerCommand::Options => {
@@ -2298,31 +2271,26 @@ impl GameInitServices for NativeRuntime {
                 self.display = display_state;
                 false
             }
-            PlayerCommand::GetFromPack => qmajik_game::statview::get_item_from_pack(
-                &mut command_state.pool,
-                game,
-                self,
-                actor,
-            ),
+            PlayerCommand::GetFromPack => {
+                crate::statview::get_item_from_pack(&mut command_state.pool, game, self, actor)
+            }
             PlayerCommand::ListEquipment => {
-                qmajik_game::menuall::list_equipment(&mut command_state.menu, game, self, actor);
+                crate::menuall::list_equipment(&mut command_state.menu, game, self, actor);
                 false
             }
             PlayerCommand::Drop => {
                 let (pool, menu) = (&mut command_state.pool, &mut command_state.menu);
-                qmajik_game::menuall::drop_item(pool, menu, game, self, actor)
+                crate::menuall::drop_item(pool, menu, game, self, actor)
             }
-            PlayerCommand::Disarm => {
-                qmajik_game::commands::disarm_trap(command_state, game, self, actor)
-            }
+            PlayerCommand::Disarm => crate::commands::disarm_trap(command_state, game, self, actor),
             PlayerCommand::Parley => {
-                qmajik_game::navall::parley_with_monster(&mut command_state.pool, game, self, actor)
+                crate::navall::parley_with_monster(&mut command_state.pool, game, self, actor)
             }
         }
     }
 
     fn choose_actor_direction(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Direction> {
-        qmajik_game::commands::choose_actor_direction(game, self, actor)
+        crate::commands::choose_actor_direction(game, self, actor)
     }
 
     fn update_actor_directed_walk(
@@ -2332,7 +2300,7 @@ impl GameInitServices for NativeRuntime {
         actor: Id<Actor>,
         effect: Id<EffectRecord>,
     ) {
-        let _ = qmajik_game::typeall::update_actor_directed_walk(
+        let _ = crate::typeall::update_actor_directed_walk(
             &mut state.map.stat.fight.item.command.pool,
             game,
             self,
@@ -2347,14 +2315,14 @@ impl GameInitServices for NativeRuntime {
         actor: Id<Actor>,
         direction: Direction,
     ) -> bool {
-        let moved = qmajik_game::menuall::object_attempt_step(game, self, actor, direction);
+        let moved = crate::menuall::object_attempt_step(game, self, actor, direction);
         Self::trace_runtime_marker("player-step-complete");
         moved
     }
 
     fn update_actor_rest(&mut self, game: &mut GameState, actor: Id<Actor>) {
         let mut pool = self.allocator();
-        let _ = qmajik_game::navall::update_actor_rest(&mut pool, game, self, actor);
+        let _ = crate::navall::update_actor_rest(&mut pool, game, self, actor);
         Self::trace_runtime_marker("player-rest-complete");
     }
 
@@ -2382,7 +2350,7 @@ impl GameInitServices for NativeRuntime {
     }
 
     fn clear_message_area(&mut self, state: &mut MapState) {
-        qmajik_game::mapall::clear_message_area(state, self);
+        crate::mapall::clear_message_area(state, self);
     }
 
     fn render_viewport_cell(
@@ -2449,7 +2417,7 @@ impl GameInitServices for NativeRuntime {
 
     fn terminate_game(&mut self, _game: &GameState) -> ! {
         Self::trace_runtime_marker("quit-confirmed");
-        qmajik_game::statview::draw_six_line_panel(self)
+        crate::statview::draw_six_line_panel(self)
     }
 
     fn out_of_memory(&mut self, message: &str) -> ! {

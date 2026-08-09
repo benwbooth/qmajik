@@ -93,7 +93,7 @@ tools/check_semantic_source_access.sh
 
 ## Rust correspondence
 
-The Rust gameplay translation is in `crates/game`. Its modules mirror these
+The Rust gameplay translation is in `crates/qmajik/src`. Its modules mirror these
 nineteen C units, and `tools/check_native_rust_port.py --require-complete`
 compares the `// @c-function` annotations against the symbols in freshly built
 64-bit C objects.

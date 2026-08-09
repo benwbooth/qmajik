@@ -1,7 +1,7 @@
-# Rust game translation
+# Native Rust game
 
-`qmajik-game` is the direct semantic translation of the checksum-exact C game
-in `recomp/source`.
+`qmajik` combines the direct semantic translation of the checksum-exact C
+game, the native runtime, and the SDL2 host in one crate.
 
 Each of the nineteen compiled C translation units has one same-named Rust
 module:
@@ -15,11 +15,9 @@ poolmem   parley   display   statview  deitysys
 `model.rs` contains the shared semantic structures and typed identities that
 replace 16-bit far pointers. `platform.rs` contains the small I/O traits used
 by translated code. `catalogs.rs` contains named, generated definitions from
-the recovered C data.
-
-The crate deliberately has no SDL, DOS, C, FFI, executable-parser, or emulator
-dependency. The composition in `../qmajik` owns runtime state and implements
-the platform and cross-unit service traits.
+the recovered C data. `runtime.rs` owns the former translation-unit globals
+and composes the translated modules. `backend.rs` and `host.rs` implement the
+native framebuffer, SDL2 window and input, timing, and PC-speaker audio.
 
 Every translated function carries a `// @c-function name` annotation. Check
 the one-to-one coverage against freshly compiled 64-bit C objects with:
@@ -32,8 +30,8 @@ tools/check_native_rust_port.py --require-complete
 Routine crate gates are:
 
 ```sh
-cargo test -p qmajik-game
-cargo clippy -p qmajik-game --all-targets -- -D warnings
+cargo test -p qmajik
+cargo clippy -p qmajik --all-targets -- -D warnings
 ```
 
 Behavioral acceptance additionally requires the native runtime smoke, all

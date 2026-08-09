@@ -12,8 +12,7 @@ name = "qmajik"
 path = "src/lib.rs"
 
 [dependencies]
-host = { path = "../host" }
-qmajik-game = { path = "../game" }
+sdl2 = { version = "0.37", default-features = false, features = ["use-pkgconfig"] }
 
 [build-dependencies]
 pkg-config = "0.3"

@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
+use qmajik::gameinit::{self, GameInitState};
 use qmajik::runtime::NativeRuntime;
-use qmajik_game::gameinit::{self, GameInitState};
 
 fn default_game_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../original/game/qmajik")

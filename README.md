@@ -18,9 +18,7 @@ forms built from the same recovered behavior:
 | `recomp/source/` | Nineteen checksum-exact Turbo C game translation units and shared headers |
 | `recomp/modern/` | Modern C compatibility, SDL3 I/O, timing, and 64-bit runtime state |
 | `recomp/manifests/` | Function-level reconstruction evidence |
-| `crates/game/` | Nineteen direct Rust gameplay modules plus semantic models |
-| `crates/qmajik/` | Native Rust executable and SDL runtime composition |
-| `crates/host/` | Small SDL2 window, keyboard, timing, and speaker-audio host |
+| `crates/qmajik/` | Nineteen direct Rust gameplay modules, semantic models, SDL2 host, and native executable |
 | `crates/recomp/` | Turbo C, OMF, TLINK, and executable-comparison tooling |
 | `analysis/` | Current executable call graph and entrypoint catalog |
 | `tools/` | Build, audit, parity, and checksum gates |
@@ -45,9 +43,10 @@ cargo run --release -p qmajik
 The executable finds `original/game/qmajik` by default. A different game-data
 directory may be supplied as the first argument.
 
-The gameplay crate has no SDL, DOS, segmented-address, or serialized-memory
-dependency. Ordinary Rust structures represent game state; explicit traits
-form the platform and cross-translation-unit boundaries.
+The translated gameplay modules use ordinary Rust structures rather than DOS
+segments or serialized-memory offsets. Explicit traits preserve the platform
+and cross-translation-unit boundaries while the crate's SDL2 host supplies
+the native window, keyboard, timing, and PC-speaker implementation.
 
 ## Build the modern C games
 

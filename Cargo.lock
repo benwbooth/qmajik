@@ -63,13 +63,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "host"
-version = "0.1.0"
-dependencies = [
- "sdl2",
-]
-
-[[package]]
 name = "itoa"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -112,14 +105,9 @@ dependencies = [
 name = "qmajik"
 version = "0.1.0"
 dependencies = [
- "host",
  "pkg-config",
- "qmajik-game",
+ "sdl2",
 ]
-
-[[package]]
-name = "qmajik-game"
-version = "0.1.0"
 
 [[package]]
 name = "qmajik-recomp"

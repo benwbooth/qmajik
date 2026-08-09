@@ -12,7 +12,8 @@ use std::sync::{Arc, Mutex};
 use sdl2::audio::{AudioCallback, AudioDevice, AudioSpecDesired};
 use sdl2::event::Event;
 use sdl2::keyboard::{Keycode, Mod};
-use sdl2::pixels::PixelFormatEnum;
+use sdl2::pixels::{Color, PixelFormatEnum};
+use sdl2::rect::Rect;
 
 /// A key press, already translated into the scan-code/ASCII word the BIOS
 /// keyboard buffer holds.
@@ -29,7 +30,34 @@ pub enum HostEvent {
 /// The real thing is a small cone driven square, and piercing. This is quiet
 /// enough not to hurt but loud enough to hear, which matters because the game
 /// asks for tones around ten kilohertz where hearing is least sensitive.
-const SPEAKER_LEVEL: f32 = 0.25;
+const SPEAKER_LEVEL: f32 = 0.12;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct IntegerViewport {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+}
+
+fn integer_viewport(
+    source_width: u32,
+    source_height: u32,
+    output_width: u32,
+    output_height: u32,
+) -> IntegerViewport {
+    let horizontal_scale = output_width / source_width;
+    let vertical_scale = output_height / source_height;
+    let scale = horizontal_scale.min(vertical_scale).max(1);
+    let width = source_width * scale;
+    let height = source_height * scale;
+    IntegerViewport {
+        x: (i64::from(output_width) - i64::from(width)) as i32 / 2,
+        y: (i64::from(output_height) - i64::from(height)) as i32 / 2,
+        width,
+        height,
+    }
+}
 
 /// The PC speaker: one square wave, on or off.
 pub struct Speaker {
@@ -41,6 +69,26 @@ pub struct Speaker {
     /// A tight run of DOS `sound()` calls changes pitch faster than an SDL
     /// callback can observe shared state, so those changes must be queued.
     queued: VecDeque<f32>,
+}
+
+impl Speaker {
+    fn queue_tone_samples(&mut self, frequency: f32, sample_rate: f32, sample_count: usize) {
+        let step = frequency / sample_rate;
+        for _ in 0..sample_count {
+            let level = if frequency < 20.0 {
+                0.0
+            } else if self.phase < 0.5 {
+                SPEAKER_LEVEL
+            } else {
+                -SPEAKER_LEVEL
+            };
+            self.queued.push_back(level);
+            self.phase += step;
+            if self.phase >= 1.0 {
+                self.phase -= 1.0;
+            }
+        }
+    }
 }
 
 struct SpeakerCallback {
@@ -94,7 +142,7 @@ pub struct Host {
     _events: sdl2::EventPump,
     speaker: Arc<Mutex<Speaker>>,
     _audio: Option<AudioDevice<SpeakerCallback>>,
-    audio_sample_rate: f32,
+    audio_sample_rate: u32,
     width: u32,
     height: u32,
     pending: VecDeque<HostEvent>,
@@ -103,9 +151,9 @@ pub struct Host {
 impl Host {
     /// Open a window showing a `width` by `height` display.
     ///
-    /// The window size is given separately because the source pixels are not
-    /// square: an EGA 640x350 picture was shown on a 4:3 screen, so scaling
-    /// both axes equally leaves it visibly squashed.
+    /// The window size is given separately from the emulated framebuffer.
+    /// Presentation selects the largest whole-number scale that fits the
+    /// current output and centers the unfiltered result in black borders.
     pub fn new(
         title: &str,
         width: u32,
@@ -116,19 +164,17 @@ impl Host {
         sdl2::hint::set("SDL_RENDER_SCALE_QUALITY", "nearest");
         let sdl = sdl2::init()?;
         let video = sdl.video()?;
-        let window = video
+        let mut window = video
             .window(title, window_width, window_height)
             .position_centered()
             .resizable()
             .build()
             .map_err(|e| e.to_string())?;
+        window
+            .set_minimum_size(width, height)
+            .map_err(|error| error.to_string())?;
         let mut canvas = window.into_canvas().build().map_err(|e| e.to_string())?;
-        canvas
-            .set_logical_size(width, height)
-            .map_err(|error| error.to_string())?;
-        canvas
-            .set_integer_scale(true)
-            .map_err(|error| error.to_string())?;
+        canvas.set_draw_color(Color::RGB(0, 0, 0));
         let texture_creator = canvas.texture_creator();
         let events = sdl.event_pump()?;
 
@@ -143,7 +189,7 @@ impl Host {
         // should still be playable.
         let audio = sdl.audio().ok().and_then(|audio| {
             let want = AudioSpecDesired {
-                freq: Some(44_100),
+                freq: Some(48_000),
                 channels: Some(1),
                 // A short buffer, because the tone is only sampled between
                 // buffers. The game's effects alternate between two pitches
@@ -182,7 +228,7 @@ impl Host {
 
         let audio_sample_rate = audio
             .as_ref()
-            .map_or(44_100.0, |device| device.spec().freq as f32);
+            .map_or(48_000, |device| device.spec().freq as u32);
         Ok(Host {
             canvas,
             texture_creator,
@@ -202,7 +248,8 @@ impl Host {
         self.width = width;
         self.height = height;
         self.canvas
-            .set_logical_size(width, height)
+            .window_mut()
+            .set_minimum_size(width, height)
             .map_err(|error| error.to_string())?;
         Ok(())
     }
@@ -216,8 +263,11 @@ impl Host {
         texture
             .update(None, rgb, self.width as usize * 3)
             .map_err(|e| e.to_string())?;
+        let (output_width, output_height) = self.canvas.output_size()?;
+        let viewport = integer_viewport(self.width, self.height, output_width, output_height);
+        let destination = Rect::new(viewport.x, viewport.y, viewport.width, viewport.height);
         self.canvas.clear();
-        self.canvas.copy(&texture, None, None)?;
+        self.canvas.copy(&texture, None, destination)?;
         self.canvas.present();
         Ok(())
     }
@@ -240,42 +290,21 @@ impl Host {
             return;
         }
         let mut speaker = self.speaker.lock().unwrap();
-        let step = frequency / self.audio_sample_rate;
-        for _ in 0..sample_count {
-            let level = if frequency < 20.0 {
-                0.0
-            } else if speaker.phase < 0.5 {
-                SPEAKER_LEVEL
-            } else {
-                -SPEAKER_LEVEL
-            };
-            speaker.queued.push_back(level);
-            speaker.phase += step;
-            if speaker.phase >= 1.0 {
-                speaker.phase -= 1.0;
-            }
-        }
+        speaker.queue_tone_samples(frequency, self.audio_sample_rate as f32, sample_count);
     }
 
-    /// Append a tone with a wall-clock duration using the playback device's
-    /// actual sample rate rather than assuming SDL accepted the requested one.
-    pub fn queue_tone_milliseconds(&mut self, frequency: f32, duration_ms: u16) {
-        let sample_count =
-            (f32::from(duration_ms) * self.audio_sample_rate / 1_000.0).round() as usize;
-        self.queue_tone_samples(frequency, sample_count);
+    /// Convert a wall-clock duration using the playback device's actual rate
+    /// rather than assuming SDL accepted the requested format unchanged.
+    pub fn sample_count_for_milliseconds(&self, duration_ms: u16) -> usize {
+        (u64::from(duration_ms) * u64::from(self.audio_sample_rate) / 1_000) as usize
+    }
+
+    pub fn audio_sample_rate(&self) -> u32 {
+        self.audio_sample_rate
     }
 
     pub fn queued_sample_count(&self) -> usize {
         self.speaker.lock().unwrap().queued.len()
-    }
-
-    /// Play a tone for a moment, to check the audio path independently of the
-    /// game. Useful because the game's own tones sit where hearing is worst,
-    /// so silence there does not distinguish a broken path from a faint one.
-    pub fn test_tone(&mut self, frequency: f32, seconds: f32) {
-        self.set_tone(frequency, true);
-        std::thread::sleep(std::time::Duration::from_secs_f32(seconds));
-        self.set_tone(0.0, false);
     }
 
     /// Drain input, translating it into BIOS keystrokes.
@@ -437,5 +466,60 @@ fn translate(code: Keycode, modifiers: Mod) -> Option<BiosKey> {
         Keycode::F10 => Some(0x4400),
 
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn integer_scaling_fills_the_largest_centered_aspect_correct_viewport() {
+        assert_eq!(
+            integer_viewport(640, 480, 1_280, 960),
+            IntegerViewport {
+                x: 0,
+                y: 0,
+                width: 1_280,
+                height: 960,
+            }
+        );
+        assert_eq!(
+            integer_viewport(640, 350, 1_280, 960),
+            IntegerViewport {
+                x: 0,
+                y: 130,
+                width: 1_280,
+                height: 700,
+            }
+        );
+        assert_eq!(
+            integer_viewport(640, 350, 1_920, 1_080),
+            IntegerViewport {
+                x: 0,
+                y: 15,
+                width: 1_920,
+                height: 1_050,
+            }
+        );
+    }
+
+    #[test]
+    fn queued_tone_runs_share_phase_without_implicit_silent_gaps() {
+        let mut speaker = Speaker {
+            frequency: 0.0,
+            enabled: false,
+            phase: 0.0,
+            queued: VecDeque::new(),
+        };
+        speaker.queue_tone_samples(12_000.0, 48_000.0, 4);
+        speaker.queue_tone_samples(6_000.0, 48_000.0, 4);
+
+        assert_eq!(speaker.queued.len(), 8);
+        assert!(speaker.queued.iter().all(|sample| *sample != 0.0));
+        assert_eq!(
+            speaker.queued.iter().copied().take(4).collect::<Vec<_>>(),
+            vec![SPEAKER_LEVEL, SPEAKER_LEVEL, -SPEAKER_LEVEL, -SPEAKER_LEVEL,]
+        );
     }
 }

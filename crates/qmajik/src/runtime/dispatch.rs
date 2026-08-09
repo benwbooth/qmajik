@@ -4,9 +4,9 @@
 //! several distinct call shapes. Native Rust keeps the selector identities
 //! but checks the semantic target before entering each translated function.
 
-use qmajik_game::display::DisplayBackend;
-use qmajik_game::model::{Actor, EffectRecord, GameInt, GameState, Id, Item, Position};
-use qmajik_game::typeall::{ActionTarget, TypeGameServices};
+use crate::display::DisplayBackend;
+use crate::model::{Actor, EffectRecord, GameInt, GameState, Id, Item, Position};
+use crate::typeall::{ActionTarget, TypeGameServices};
 
 use super::NativeRuntime;
 
@@ -48,7 +48,7 @@ impl NativeRuntime {
             61 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::navall::choose_random_action(
+                result(crate::navall::choose_random_action(
                     &mut pool,
                     game,
                     self,
@@ -56,91 +56,83 @@ impl NativeRuntime {
                     Some(source),
                 ))
             }
-            62 => result(qmajik_game::effacts::teleport_actor(
+            62 => result(crate::effacts::teleport_actor(
                 game,
                 self,
                 actor_target(target, handler),
             )),
             63 => result(self.with_effect_state(|state, services| {
-                qmajik_game::effacts::change_focus_glyph_b(state, game, services)
+                crate::effacts::change_focus_glyph_b(state, game, services)
             })),
             64 => result(self.with_effect_state(|state, services| {
-                qmajik_game::effacts::change_focus_glyph_v(state, game, services)
+                crate::effacts::change_focus_glyph_v(state, game, services)
             })),
             65 => result(self.with_effect_state(|state, services| {
-                qmajik_game::effacts::change_focus_glyph_a(state, game, services)
+                crate::effacts::change_focus_glyph_a(state, game, services)
             })),
-            66 => result(qmajik_game::statall::regenerate_focus_actor(game, self)),
+            66 => result(crate::statall::regenerate_focus_actor(game, self)),
             67 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::drain_experience_level(
-                        state, game, services, actor, source,
-                    )
+                    crate::effacts::drain_experience_level(state, game, services, actor, source)
                 }))
             }
             68 => {
                 let actor = actor_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::apply_age_displacement(
-                        state, game, services, actor, source,
-                    )
+                    crate::fightall::apply_age_displacement(state, game, services, actor, source)
                 }))
             }
             69 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::summon_monster_by_name(
-                        state, game, services, actor, source,
-                    )
+                    crate::effacts::summon_monster_by_name(state, game, services, actor, source)
                 }))
             }
             70 => {
                 let item = item_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::spawn_timed_context_effect(state, game, services, item)
+                    crate::effacts::spawn_timed_context_effect(state, game, services, item)
                 }))
             }
             71 => result(self.with_fight_state(|state, services| {
-                qmajik_game::fightall::move_selected_object(state, game, services)
+                crate::fightall::move_selected_object(state, game, services)
             })),
             72 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::drain_aura_bearer(state, game, services, actor, source)
+                    crate::effacts::drain_aura_bearer(state, game, services, actor, source)
                 }))
             }
-            73 => result(qmajik_game::itemall::identify_item_by_level(
+            73 => result(crate::itemall::identify_item_by_level(
                 game,
                 self,
                 item_target(target, handler),
                 source,
             )),
-            74 => result(qmajik_game::itemall::dispatch_acting_item_failure(
+            74 => result(crate::itemall::dispatch_acting_item_failure(
                 game, self, source,
             )),
             75 => {
                 let actor = actor_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::apply_pit_trap(state, game, services, actor, source)
+                    crate::itemall::apply_pit_trap(state, game, services, actor, source)
                 }))
             }
             76 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::navall::shopkeeper_track_customer(
+                result(crate::navall::shopkeeper_track_customer(
                     &mut pool, game, self, actor,
                 ))
             }
             77 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::apply_conditional_damage(
-                        state, game, services, actor, source,
-                    )
+                    crate::effacts::apply_conditional_damage(state, game, services, actor, source)
                 }))
             }
-            78 => result(qmajik_game::effacts::clear_blindness_status(
+            78 => result(crate::effacts::clear_blindness_status(
                 game,
                 self,
                 actor_target(target, handler),
@@ -148,11 +140,11 @@ impl NativeRuntime {
             79 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::navall::update_actor_jump(
+                result(crate::navall::update_actor_jump(
                     &mut pool, game, self, actor,
                 ))
             }
-            80 => result(qmajik_game::statall::object_confusion_effect_tick(
+            80 => result(crate::statall::object_confusion_effect_tick(
                 game,
                 self,
                 actor_target(target, handler),
@@ -160,63 +152,59 @@ impl NativeRuntime {
             81 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::remove_spirit(state, game, services, actor)
+                    crate::statall::remove_spirit(state, game, services, actor)
                 }))
             }
             82 => {
                 let actor = actor_target(target, handler);
                 result(self.with_deity_state(|deities, services| {
-                    qmajik_game::deitysys::update_deity_prayer(game, deities, actor, services)
+                    crate::deitysys::update_deity_prayer(game, deities, actor, services)
                 }))
             }
             83 => {
                 let actor = actor_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::craft_item_attachment(
-                        state, game, services, actor, source,
-                    )
+                    crate::itemall::craft_item_attachment(state, game, services, actor, source)
                 }))
             }
             84 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::navall::resolve_actor_theft(
+                result(crate::navall::resolve_actor_theft(
                     &mut pool, game, self, actor,
                 ))
             }
             85 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::navall::wake_on_noise(
-                    &mut pool, game, self, actor,
-                ))
+                result(crate::navall::wake_on_noise(&mut pool, game, self, actor))
             }
             86 => {
                 let item = item_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::apply_actor_boost(state, game, services, item, source)
+                    crate::itemall::apply_actor_boost(state, game, services, item, source)
                 }))
             }
             87 => {
                 let mut pool = self.allocator();
-                result(qmajik_game::actorsys::apply_random_focus_action(
+                result(crate::actorsys::apply_random_focus_action(
                     &mut pool, game, self, source,
                 ))
             }
             88 => {
                 let position = position_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::actorsys::apply_source_focus_action(
+                result(crate::actorsys::apply_source_focus_action(
                     &mut pool, game, self, source, position,
                 ))
             }
             89 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::create_sensitivity(state, game, services, actor, source)
+                    crate::statall::create_sensitivity(state, game, services, actor, source)
                 }))
             }
-            90 => result(qmajik_game::statall::apply_rank_gated_focus_link(
+            90 => result(crate::statall::apply_rank_gated_focus_link(
                 game,
                 self,
                 Some(actor_target(target, handler)),
@@ -225,10 +213,10 @@ impl NativeRuntime {
             91 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_protection(state, game, services, actor, source)
+                    crate::statall::apply_protection(state, game, services, actor, source)
                 }))
             }
-            92 => result(qmajik_game::itemall::trigger_cell_transition(
+            92 => result(crate::itemall::trigger_cell_transition(
                 game,
                 self,
                 position_target(target, handler),
@@ -236,7 +224,7 @@ impl NativeRuntime {
             93 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_fleeing_if_vulnerable(
+                    crate::statall::apply_fleeing_if_vulnerable(
                         state, game, services, actor, source,
                     )
                 }))
@@ -244,35 +232,33 @@ impl NativeRuntime {
             94 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::cure_poison(state, game, services, actor, source)
+                    crate::statall::cure_poison(state, game, services, actor, source)
                 }))
             }
             95 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_healing_or_pain(
-                        state, game, services, actor, source,
-                    )
+                    crate::statall::apply_healing_or_pain(state, game, services, actor, source)
                 }))
             }
-            96 => result(qmajik_game::fightall::refresh_object_glyph(
+            96 => result(crate::fightall::refresh_object_glyph(
                 game,
                 self,
                 position_target(target, handler),
             )),
-            97 => result(qmajik_game::itemall::add_scaled_charge(
+            97 => result(crate::itemall::add_scaled_charge(
                 game,
                 self,
                 actor_target(target, handler),
                 source,
             )),
-            98 => result(qmajik_game::itemall::process_charged_wand(
+            98 => result(crate::itemall::process_charged_wand(
                 game,
                 self,
                 item_target(target, handler),
                 source,
             )),
-            99 => result(qmajik_game::itemall::create_item_in_empty_cell(
+            99 => result(crate::itemall::create_item_in_empty_cell(
                 game,
                 self,
                 source,
@@ -281,7 +267,7 @@ impl NativeRuntime {
             100 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::apply_effect_if_type_matches(
+                    crate::effacts::apply_effect_if_type_matches(
                         state, game, services, actor, source,
                     )
                 }))
@@ -301,7 +287,7 @@ impl NativeRuntime {
         source: Id<EffectRecord>,
     ) -> GameInt {
         match handler {
-            141 => result(qmajik_game::statall::apply_random_intoxication(
+            141 => result(crate::statall::apply_random_intoxication(
                 game,
                 self,
                 actor_target(target, handler),
@@ -309,7 +295,7 @@ impl NativeRuntime {
             142 => {
                 let actor = actor_target(target, handler);
                 result(self.with_game_init_state(|state, services| {
-                    qmajik_game::gameinit::detach_and_free_effect(
+                    crate::gameinit::detach_and_free_effect(
                         state,
                         game,
                         services,
@@ -321,11 +307,11 @@ impl NativeRuntime {
             143 => {
                 let item = item_target(target, handler);
                 result(self.with_stat_state(|state, _services| {
-                    qmajik_game::statall::decay_record(state, game, item, source)
+                    crate::statall::decay_record(state, game, item, source)
                 }))
             }
             144 | 145 => panic!("handler {handler} requires the total-effect accumulator ABI"),
-            146 => result(qmajik_game::statall::report_visible_effect(
+            146 => result(crate::statall::report_visible_effect(
                 game,
                 self,
                 Some(item_target(target, handler)),
@@ -334,120 +320,108 @@ impl NativeRuntime {
             147 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::release_bound_actor(
-                        state,
-                        game,
-                        services,
-                        actor,
-                        Some(source),
-                    )
+                    crate::effacts::release_bound_actor(state, game, services, actor, Some(source))
                 }))
             }
             148 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::tamed_follower_turn(state, game, services, actor, source)
+                    crate::effacts::tamed_follower_turn(state, game, services, actor, source)
                 }))
             }
             149 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::npc_seek_wander_tick(state, game, services, actor, source)
+                    crate::effacts::npc_seek_wander_tick(state, game, services, actor, source)
                 }))
             }
-            150 => result(qmajik_game::itemall::clear_other_flags(
+            150 => result(crate::itemall::clear_other_flags(
                 game,
                 actor_target(target, handler),
                 game.effects.get(source).magnitude as u8,
             )),
             151 => result(self.with_fight_state(|state, services| {
-                qmajik_game::fightall::decay_position_record(state, game, services, source)
+                crate::fightall::decay_position_record(state, game, services, source)
             })),
             152 => result(self.with_fight_state(|state, services| {
-                qmajik_game::fightall::update_decaying_record(state, game, services, source)
+                crate::fightall::update_decaying_record(state, game, services, source)
             })),
-            153 => result(qmajik_game::itemall::accumulate_record_value(
+            153 => result(crate::itemall::accumulate_record_value(
                 game,
                 self,
                 actor_target(target, handler),
             )),
-            154 => result(qmajik_game::itemall::update_active_record_value(
+            154 => result(crate::itemall::update_active_record_value(
                 game,
                 self,
                 actor_target(target, handler),
             )),
             155 => {
                 self.with_deity_state(|deities, services| {
-                    qmajik_game::deitysys::deity_favor_tick(game, deities, services);
+                    crate::deitysys::deity_favor_tick(game, deities, services);
                 });
                 0
             }
             156 => {
                 let position = position_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_cell_silence(
-                        state, game, services, source, position,
-                    )
+                    crate::statall::apply_cell_silence(state, game, services, source, position)
                 }))
             }
             157 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::teleport_group_action(state, game, services, actor)
+                    crate::effacts::teleport_group_action(state, game, services, actor)
                 }))
             }
-            158 | 159 => qmajik_game::statview::draw_six_line_panel(self),
-            160 => result(qmajik_game::effacts::show_if_selected_record(game, self)),
+            158 | 159 => crate::statview::draw_six_line_panel(self),
+            160 => result(crate::effacts::show_if_selected_record(game, self)),
             161 => {
-                qmajik_game::statview::show_rumor_event(game, self, actor_target(target, handler));
+                crate::statview::show_rumor_event(game, self, actor_target(target, handler));
                 0
             }
             162 => {
                 let actor = actor_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::apply_potion_to_held_item(
-                        state, game, services, actor, source,
-                    )
+                    crate::itemall::apply_potion_to_held_item(state, game, services, actor, source)
                 }))
             }
             163 => {
                 let actor = actor_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::transfer_selected_item(state, game, services, actor)
+                    crate::itemall::transfer_selected_item(state, game, services, actor)
                 }))
             }
             164 => {
                 let item = item_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_action_at_position(
-                        state, game, services, item, source,
-                    )
+                    crate::statall::apply_action_at_position(state, game, services, item, source)
                 }))
             }
             165 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::itemcmd::update_actor_wandering(
+                result(crate::itemcmd::update_actor_wandering(
                     &mut pool, game, self, actor, source,
                 ))
             }
             166 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::itemcmd::move_toward_linked_actor(
+                result(crate::itemcmd::move_toward_linked_actor(
                     &mut pool, game, self, actor, source,
                 ))
             }
             167 => {
-                qmajik_game::deitysys::object_tell_time_effect(game, self);
+                crate::deitysys::object_tell_time_effect(game, self);
                 0
             }
-            168 => result(qmajik_game::navall::start_flying(
+            168 => result(crate::navall::start_flying(
                 game,
                 self,
                 actor_target(target, handler),
             )),
-            169 => result(qmajik_game::navall::possibly_land(
+            169 => result(crate::navall::possibly_land(
                 game,
                 self,
                 actor_target(target, handler),
@@ -455,43 +429,41 @@ impl NativeRuntime {
             170 => {
                 let position = position_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::actorsys::update_focused_actor(
+                result(crate::actorsys::update_focused_actor(
                     &mut pool, game, self, source, position,
                 ))
             }
             171 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::restore_actor_resources(
-                        state, game, services, actor, source,
-                    )
+                    crate::statall::restore_actor_resources(state, game, services, actor, source)
                 }))
             }
-            172 => qmajik_game::statview::draw_six_line_panel(self),
+            172 => crate::statview::draw_six_line_panel(self),
             173 => result(self.with_item_state(|state, services| {
-                qmajik_game::itemall::spawn_random_single_record(state, game, services)
+                crate::itemall::spawn_random_single_record(state, game, services)
             })),
             174 => {
                 let actor = actor_target(target, handler);
                 let amount = game.effects.get(source).magnitude;
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::update_timed_effect(
+                    crate::itemall::update_timed_effect(
                         state, game, services, actor, source, amount,
                     )
                 }))
             }
-            175 => result(qmajik_game::itemall::mark_wall_cell(
+            175 => result(crate::itemall::mark_wall_cell(
                 game,
                 self,
                 position_target(target, handler),
             )),
-            176 => result(qmajik_game::itemall::warn_about_fog(
+            176 => result(crate::itemall::warn_about_fog(
                 game,
                 self,
                 actor_target(target, handler),
                 source,
             )),
-            177 => qmajik_game::statview::draw_six_line_panel(self),
+            177 => crate::statview::draw_six_line_panel(self),
             _ => panic!("unknown recovered effect handler selector {handler}"),
         }
     }
@@ -510,27 +482,25 @@ impl NativeRuntime {
             101 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::mix_carried_potions(state, game, services, actor)
+                    crate::effacts::mix_carried_potions(state, game, services, actor)
                 }))
             }
             102 => {
                 let item = item_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::consume_eligible_effect(
-                        state, game, services, item, source,
-                    )
+                    crate::itemall::consume_eligible_effect(state, game, services, item, source)
                 }))
             }
             103 => {
                 let item = item_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::apply_visible_impact(state, game, services, item, source)
+                    crate::fightall::apply_visible_impact(state, game, services, item, source)
                 }))
             }
             104 => {
                 let actor = actor_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::apply_probabilistic_actor_damage(
+                    crate::fightall::apply_probabilistic_actor_damage(
                         state, game, services, actor, source,
                     )
                 }))
@@ -538,24 +508,24 @@ impl NativeRuntime {
             105 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::typeall::update_actor_directed_walk(
+                result(crate::typeall::update_actor_directed_walk(
                     &mut pool, game, self, actor, source,
                 ))
             }
             106 => {
                 let position = position_target(target, handler);
                 let radius = game.effects.get(source).magnitude;
-                qmajik_game::typeall::apply_bounded_area(game, self, source, radius, position);
+                crate::typeall::apply_bounded_area(game, self, source, radius, position);
                 0
             }
             107 => {
                 let position = position_target(target, handler);
                 let mut pool = self.allocator();
-                qmajik_game::typeall::spread_map_effect(&mut pool, game, source, position);
+                crate::typeall::spread_map_effect(&mut pool, game, source, position);
                 0
             }
             108 => {
-                qmajik_game::typeall::apply_effect_at_compact_position(
+                crate::typeall::apply_effect_at_compact_position(
                     game,
                     self,
                     item_target(target, handler),
@@ -565,7 +535,7 @@ impl NativeRuntime {
             }
             109 => {
                 let mut pool = self.allocator();
-                qmajik_game::typeall::apply_pair_at_compact_position(
+                crate::typeall::apply_pair_at_compact_position(
                     &mut pool,
                     game,
                     item_target(target, handler),
@@ -573,20 +543,20 @@ impl NativeRuntime {
                 );
                 0
             }
-            110 => qmajik_game::typeall::execute_position_callbacks(
+            110 => crate::typeall::execute_position_callbacks(
                 game,
                 self,
                 item_target(target, handler),
                 source,
             ),
-            111 => qmajik_game::typeall::execute_item_callbacks(
+            111 => crate::typeall::execute_item_callbacks(
                 game,
                 self,
                 actor_target(target, handler),
                 source,
             ),
             112 => {
-                qmajik_game::typeall::apply_positioned_chain(
+                crate::typeall::apply_positioned_chain(
                     game,
                     self,
                     item_target(target, handler),
@@ -594,16 +564,14 @@ impl NativeRuntime {
                 );
                 0
             }
-            113 => qmajik_game::typeall::execute_cell_position_callbacks(
+            113 => crate::typeall::execute_cell_position_callbacks(
                 game,
                 self,
                 position_target(target, handler),
                 source,
             ),
-            114 => result(qmajik_game::typeall::dispatch_kind_descriptor(
-                game, self, source,
-            )),
-            115 => result(qmajik_game::typeall::apply_effect_at_actor_position(
+            114 => result(crate::typeall::dispatch_kind_descriptor(game, self, source)),
+            115 => result(crate::typeall::apply_effect_at_actor_position(
                 game,
                 self,
                 actor_target(target, handler),
@@ -611,14 +579,14 @@ impl NativeRuntime {
             )),
             116 => {
                 let mut pool = self.allocator();
-                result(qmajik_game::typeall::apply_pair_at_actor_position(
+                result(crate::typeall::apply_pair_at_actor_position(
                     &mut pool,
                     game,
                     actor_target(target, handler),
                     source,
                 ))
             }
-            117 => qmajik_game::typeall::dispatch_item_action(
+            117 => crate::typeall::dispatch_item_action(
                 game,
                 self,
                 Some(actor_target(target, handler)),
@@ -627,21 +595,21 @@ impl NativeRuntime {
             118 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::itemcmd::hunger_progression_turn(
+                result(crate::itemcmd::hunger_progression_turn(
                     &mut pool, game, self, actor, source,
                 ))
             }
-            119 => qmajik_game::statview::draw_six_line_panel(self),
+            119 => crate::statview::draw_six_line_panel(self),
             120 => {
-                qmajik_game::mapall::show_wall_collision_message(self);
+                crate::mapall::show_wall_collision_message(self);
                 0
             }
             121 => {
-                qmajik_game::mapall::show_closed_door_message(self);
+                crate::mapall::show_closed_door_message(self);
                 0
             }
             122 => {
-                qmajik_game::worldsys::inspect_current_cell(
+                crate::worldsys::inspect_current_cell(
                     game,
                     self,
                     Some(item_target(target, handler)),
@@ -651,48 +619,46 @@ impl NativeRuntime {
             123 => {
                 let item = item_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::apply_actor_effect(state, game, services, item, source)
+                    crate::itemall::apply_actor_effect(state, game, services, item, source)
                 }))
             }
             124 => {
-                qmajik_game::mapall::show_triggered_trap_message(self);
+                crate::mapall::show_triggered_trap_message(self);
                 0
             }
-            125 => result(qmajik_game::mapall::show_cursed_item_message(self)),
-            126 => result(qmajik_game::statall::dispatch_acting_item_success(
+            125 => result(crate::mapall::show_cursed_item_message(self)),
+            126 => result(crate::statall::dispatch_acting_item_success(
                 game, self, source,
             )),
             127 => {
                 let item = item_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::apply_current_action_pair(state, game, services, item)
+                    crate::effacts::apply_current_action_pair(state, game, services, item)
                 }))
             }
             128 => {
                 let item = item_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::drain_positioned_actor(
-                        state, game, services, item, source,
-                    )
+                    crate::statall::drain_positioned_actor(state, game, services, item, source)
                 }))
             }
             129 => {
                 let item = item_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_two_operations(state, game, services, item, source)
+                    crate::statall::apply_two_operations(state, game, services, item, source)
                 }))
             }
-            130 => result(qmajik_game::itemall::apply_web_to_actor(
+            130 => result(crate::itemall::apply_web_to_actor(
                 game,
                 self,
                 actor_target(target, handler),
                 source,
             )),
             131 => panic!("handler 131 requires the total-effect accumulator ABI"),
-            132 => result(qmajik_game::effacts::dispatch_acting_item_success_alt(
+            132 => result(crate::effacts::dispatch_acting_item_success_alt(
                 game, self, source,
             )),
-            133 => result(qmajik_game::commands::apply_entity_pending_command(
+            133 => result(crate::commands::apply_entity_pending_command(
                 game,
                 self,
                 actor_target(target, handler),
@@ -700,35 +666,32 @@ impl NativeRuntime {
             134 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::itemcmd::clear_food_abuse(
+                result(crate::itemcmd::clear_food_abuse(
                     &mut pool, game, self, actor,
                 ))
             }
-            135 => qmajik_game::typeall::apply_actor_action(
+            135 => crate::typeall::apply_actor_action(
                 game,
                 self,
                 actor_target(target, handler),
                 source,
             ),
-            136 => result(qmajik_game::typeall::execute_selected_action(
+            136 => result(crate::typeall::execute_selected_action(
                 game,
                 self,
                 actor_target(target, handler),
                 Some(source),
             )),
-            137 => qmajik_game::typeall::begin_actor_touch(
-                game,
-                self,
-                actor_target(target, handler),
-                source,
-            ),
-            138 => result(qmajik_game::typeall::apply_actor_effect_chain(
+            137 => {
+                crate::typeall::begin_actor_touch(game, self, actor_target(target, handler), source)
+            }
+            138 => result(crate::typeall::apply_actor_effect_chain(
                 game,
                 self,
                 actor_target(target, handler),
                 Some(source),
             )),
-            139 => result(qmajik_game::statall::report_lingering_status(
+            139 => result(crate::statall::report_lingering_status(
                 game,
                 self,
                 actor_target(target, handler),
@@ -737,7 +700,7 @@ impl NativeRuntime {
             140 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::update_actor_fleeing(state, game, services, actor, source)
+                    crate::statall::update_actor_fleeing(state, game, services, actor, source)
                 }))
             }
             _ => self.dispatch_definition_handler_top(game, handler, target, source),
@@ -759,19 +722,19 @@ impl TypeGameServices for NativeRuntime {
             1 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_blessing(state, game, services, actor, source)
+                    crate::statall::apply_blessing(state, game, services, actor, source)
                 }))
             }
             2 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_actor_curse(state, game, services, actor, source)
+                    crate::statall::apply_actor_curse(state, game, services, actor, source)
                 }))
             }
             3 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::update_paralyzed_actor(
+                    crate::statall::update_paralyzed_actor(
                         state, game, services, actor, source,
                     )
                 }))
@@ -782,12 +745,12 @@ impl TypeGameServices for NativeRuntime {
             5 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_definition_spell(
+                    crate::statall::apply_definition_spell(
                         state, game, services, actor, source,
                     )
                 }))
             }
-            6 => result(qmajik_game::statall::process_flinch(
+            6 => result(crate::statall::process_flinch(
                 game,
                 self,
                 actor_target(target, handler),
@@ -796,7 +759,7 @@ impl TypeGameServices for NativeRuntime {
             7 => {
                 let position = position_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::create_map_field(
+                    crate::statall::create_map_field(
                         state, game, services, source, position,
                     )
                 }))
@@ -804,7 +767,7 @@ impl TypeGameServices for NativeRuntime {
             8 => {
                 let item = item_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::apply_range_gated_effect(
+                    crate::fightall::apply_range_gated_effect(
                         state, game, services, item, source,
                     )
                 }))
@@ -812,7 +775,7 @@ impl TypeGameServices for NativeRuntime {
             9 => {
                 let actor = actor_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::resolve_actor_cast(
+                    crate::itemall::resolve_actor_cast(
                         state, game, services, actor, source,
                     )
                 }))
@@ -820,13 +783,13 @@ impl TypeGameServices for NativeRuntime {
             10 => {
                 let actor = actor_target(target, handler);
                 result(self.with_command_state(|state, services| {
-                    qmajik_game::commands::throw_actor_item(state, game, services, actor)
+                    crate::commands::throw_actor_item(state, game, services, actor)
                 }))
             }
             11 => {
                 let actor = actor_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::process_target_interaction(
+                    crate::fightall::process_target_interaction(
                         state,
                         game,
                         services,
@@ -838,7 +801,7 @@ impl TypeGameServices for NativeRuntime {
             12 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::navall::confused_wander_or_pursue_tick(
+                result(crate::navall::confused_wander_or_pursue_tick(
                     &mut pool,
                     game,
                     self,
@@ -849,13 +812,13 @@ impl TypeGameServices for NativeRuntime {
             13 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_fear(state, game, services, actor, source)
+                    crate::statall::apply_fear(state, game, services, actor, source)
                 }))
             }
             14 => {
                 let item = item_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::create_poison_effects(
+                    crate::statall::create_poison_effects(
                         state, game, services, item, source,
                     )
                 }))
@@ -863,7 +826,7 @@ impl TypeGameServices for NativeRuntime {
             15 => {
                 let position = position_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::generate_map_field(
+                    crate::fightall::generate_map_field(
                         state, game, services, source, position,
                     )
                 }))
@@ -871,7 +834,7 @@ impl TypeGameServices for NativeRuntime {
             16 => {
                 let position = position_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::create_definition_field(
+                    crate::fightall::create_definition_field(
                         state, game, services, source, position,
                     )
                 }))
@@ -879,7 +842,7 @@ impl TypeGameServices for NativeRuntime {
             17 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                result(qmajik_game::navall::apply_pool_immersion(
+                result(crate::navall::apply_pool_immersion(
                     &mut pool,
                     game,
                     self,
@@ -890,7 +853,7 @@ impl TypeGameServices for NativeRuntime {
             18 => {
                 let actor = actor_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::update_actor_smoke_damage(
+                    crate::fightall::update_actor_smoke_damage(
                         state, game, services, actor, source,
                     )
                 }))
@@ -898,7 +861,7 @@ impl TypeGameServices for NativeRuntime {
             19 => {
                 let actor = actor_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::resolve_weapon_impact(
+                    crate::fightall::resolve_weapon_impact(
                         state, game, services, actor, source,
                     )
                 }))
@@ -906,7 +869,7 @@ impl TypeGameServices for NativeRuntime {
             20 => {
                 let actor = actor_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::apply_noxious_gas(
+                    crate::fightall::apply_noxious_gas(
                         state, game, services, actor, source,
                     )
                 }))
@@ -914,7 +877,7 @@ impl TypeGameServices for NativeRuntime {
             21 => {
                 let position = position_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_scaled_effect_one(
+                    crate::statall::apply_scaled_effect_one(
                         state, game, services, source, position,
                     )
                 }))
@@ -922,19 +885,19 @@ impl TypeGameServices for NativeRuntime {
             22 => {
                 let position = position_target(target, handler);
                 result(self.with_stat_state(|state, _services| {
-                    qmajik_game::statall::add_cell_light(state, game, source, position)
+                    crate::statall::add_cell_light(state, game, source, position)
                 }))
             }
             23 => {
                 let position = position_target(target, handler);
                 result(self.with_stat_state(|state, _services| {
-                    qmajik_game::statall::subtract_cell_light(state, game, source, position)
+                    crate::statall::subtract_cell_light(state, game, source, position)
                 }))
             }
             24 => {
                 let position = position_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_scaled_effect_two(
+                    crate::statall::apply_scaled_effect_two(
                         state, game, services, source, position,
                     )
                 }))
@@ -942,15 +905,15 @@ impl TypeGameServices for NativeRuntime {
             25 => {
                 let item = item_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_light(state, game, services, item, source)
+                    crate::statall::apply_light(state, game, services, item, source)
                 }))
             }
-            26 => result(qmajik_game::statall::relocate_actor(
+            26 => result(crate::statall::relocate_actor(
                 game,
                 self,
                 actor_target(target, handler),
             )),
-            27 => result(qmajik_game::statall::relocate_feature_distant(
+            27 => result(crate::statall::relocate_feature_distant(
                 game,
                 self,
                 item_target(target, handler),
@@ -958,19 +921,19 @@ impl TypeGameServices for NativeRuntime {
             28 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::reduce_fear(state, game, services, actor, source)
+                    crate::statall::reduce_fear(state, game, services, actor, source)
                 }))
             }
             29 => {
                 let item = item_target(target, handler);
                 result(self.with_stat_state(|state, _services| {
-                    qmajik_game::statall::finish_item_poisoning(state, game, item, source)
+                    crate::statall::finish_item_poisoning(state, game, item, source)
                 }))
             }
             30 => {
                 let item = item_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_actor_linked_effects(
+                    crate::statall::apply_actor_linked_effects(
                         state, game, services, item,
                     )
                 }))
@@ -978,10 +941,10 @@ impl TypeGameServices for NativeRuntime {
             31 => {
                 let item = item_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::poison_item(state, game, services, item, source)
+                    crate::statall::poison_item(state, game, services, item, source)
                 }))
             }
-            32 => result(qmajik_game::statall::create_record_effect(
+            32 => result(crate::statall::create_record_effect(
                 game,
                 item_target(target, handler),
                 source,
@@ -989,12 +952,12 @@ impl TypeGameServices for NativeRuntime {
             33 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::create_actor_touch_effect(
+                    crate::effacts::create_actor_touch_effect(
                         state, game, services, actor, source,
                     )
                 }))
             }
-            34 => result(qmajik_game::statall::phase_actor_away(
+            34 => result(crate::statall::phase_actor_away(
                 game,
                 self,
                 actor_target(target, handler),
@@ -1002,7 +965,7 @@ impl TypeGameServices for NativeRuntime {
             35 => {
                 let actor = actor_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::resolve_strike_damage(
+                    crate::itemall::resolve_strike_damage(
                         state, game, services, actor, source,
                     )
                 }))
@@ -1010,12 +973,12 @@ impl TypeGameServices for NativeRuntime {
             36 => {
                 let actor = actor_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::apply_definition_effect(
+                    crate::itemall::apply_definition_effect(
                         state, game, services, actor, source,
                     )
                 }))
             }
-            37 => result(qmajik_game::statall::possibly_escape_charm(
+            37 => result(crate::statall::possibly_escape_charm(
                 game,
                 self,
                 actor_target(target, handler),
@@ -1023,7 +986,7 @@ impl TypeGameServices for NativeRuntime {
             38 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_poison_damage(
+                    crate::statall::apply_poison_damage(
                         state, game, services, actor, source,
                     )
                 }))
@@ -1031,7 +994,7 @@ impl TypeGameServices for NativeRuntime {
             39 => {
                 let actor = actor_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::update_actor_revival(
+                    crate::fightall::update_actor_revival(
                         state, game, services, actor, source,
                     )
                 }))
@@ -1039,7 +1002,7 @@ impl TypeGameServices for NativeRuntime {
             40 => {
                 let item = item_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::remove_item_curse(
+                    crate::effacts::remove_item_curse(
                         state, game, services, item, source,
                     )
                 }))
@@ -1047,13 +1010,13 @@ impl TypeGameServices for NativeRuntime {
             41 => {
                 let item = item_target(target, handler);
                 result(self.with_effect_state(|state, _services| {
-                    qmajik_game::effacts::create_curse_effects(state, game, item, source)
+                    crate::effacts::create_curse_effects(state, game, item, source)
                 }))
             }
             42 => {
                 let actor = actor_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::apply_actor_impact(
+                    crate::fightall::apply_actor_impact(
                         state, game, services, actor, source,
                     )
                 }))
@@ -1061,7 +1024,7 @@ impl TypeGameServices for NativeRuntime {
             43 => {
                 let item = item_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::process_collision_effect(
+                    crate::fightall::process_collision_effect(
                         state, game, services, item, source,
                     )
                 }))
@@ -1069,7 +1032,7 @@ impl TypeGameServices for NativeRuntime {
             44 => {
                 let item = item_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::halve_target_record(
+                    crate::fightall::halve_target_record(
                         state, game, services, item, source,
                     )
                 }))
@@ -1077,12 +1040,12 @@ impl TypeGameServices for NativeRuntime {
             45 => {
                 let actor = actor_target(target, handler);
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::apply_actor_resource_drain(
+                    crate::fightall::apply_actor_resource_drain(
                         state, game, services, actor, source,
                     )
                 }))
             }
-            46 => result(qmajik_game::fightall::attach_scheduled_item_effect(
+            46 => result(crate::fightall::attach_scheduled_item_effect(
                 game,
                 item_target(target, handler),
                 source,
@@ -1090,15 +1053,15 @@ impl TypeGameServices for NativeRuntime {
             47 => {
                 let actor = actor_target(target, handler);
                 result(self.with_fight_state(|state, _services| {
-                    qmajik_game::fightall::apply_guarded_effect(state, game, actor, source)
+                    crate::fightall::apply_guarded_effect(state, game, actor, source)
                 }))
             }
-            48 => result(qmajik_game::fightall::update_map_display_cell(
+            48 => result(crate::fightall::update_map_display_cell(
                 game,
                 self,
                 position_target(target, handler),
             )),
-            49 => result(qmajik_game::fightall::refresh_empty_mapchar(
+            49 => result(crate::fightall::refresh_empty_mapchar(
                 game,
                 self,
                 position_target(target, handler),
@@ -1107,7 +1070,7 @@ impl TypeGameServices for NativeRuntime {
                 let position = position_target(target, handler);
                 let perception = game.effects.get(source).magnitude;
                 result(self.with_fight_state(|state, services| {
-                    qmajik_game::fightall::refresh_object_cell(
+                    crate::fightall::refresh_object_cell(
                         state,
                         game,
                         services,
@@ -1119,13 +1082,13 @@ impl TypeGameServices for NativeRuntime {
             51 => {
                 let actor = actor_target(target, handler);
                 let mut pool = self.allocator();
-                qmajik_game::navall::choose_retreat_direction(&mut pool, game, self, actor);
+                crate::navall::choose_retreat_direction(&mut pool, game, self, actor);
                 0
             }
             52 => {
                 let actor = actor_target(target, handler);
                 result(self.with_effect_state(|state, services| {
-                    qmajik_game::effacts::tame_monster(
+                    crate::effacts::tame_monster(
                         state,
                         game,
                         services,
@@ -1136,20 +1099,20 @@ impl TypeGameServices for NativeRuntime {
             }
             53 => {
                 let mut pool = self.allocator();
-                result(qmajik_game::itemcmd::feed_actor(
+                result(crate::itemcmd::feed_actor(
                     &mut pool,
                     game,
                     self,
                     item_target(target, handler),
                 ))
             }
-            54 => result(qmajik_game::itemall::reveal_hidden_hazard(
+            54 => result(crate::itemall::reveal_hidden_hazard(
                 game,
                 self,
                 position_target(target, handler),
             )),
-            55 => result(qmajik_game::effacts::select_mode_six_and_show_text(self)),
-            56 => result(qmajik_game::itemall::clear_map_hazard(
+            55 => result(crate::effacts::select_mode_six_and_show_text(self)),
+            56 => result(crate::itemall::clear_map_hazard(
                 game,
                 self,
                 position_target(target, handler),
@@ -1157,13 +1120,13 @@ impl TypeGameServices for NativeRuntime {
             57 => {
                 let actor = actor_target(target, handler);
                 result(self.with_stat_state(|state, services| {
-                    qmajik_game::statall::apply_poison(state, game, services, actor, source)
+                    crate::statall::apply_poison(state, game, services, actor, source)
                 }))
             }
             58..=60 => {
                 let position = position_target(target, handler);
                 result(self.with_item_state(|state, services| {
-                    qmajik_game::itemall::split_source_records(
+                    crate::itemall::split_source_records(
                         state, game, services, source, position,
                     )
                 }))
@@ -1181,7 +1144,7 @@ impl TypeGameServices for NativeRuntime {
         game: &mut GameState,
         actor: Id<Actor>,
     ) -> Option<Position> {
-        let (accepted, position) = qmajik_game::menuall::resolve_record_position(game, self, actor);
+        let (accepted, position) = crate::menuall::resolve_record_position(game, self, actor);
         accepted.then_some(position)
     }
 
@@ -1193,20 +1156,20 @@ impl TypeGameServices for NativeRuntime {
         &mut self,
         game: &mut GameState,
         actor: Id<Actor>,
-        direction: Option<qmajik_game::model::Direction>,
+        direction: Option<crate::model::Direction>,
         mode: GameInt,
     ) -> bool {
         let key = direction.map_or(0, |direction| match direction {
-            qmajik_game::model::Direction::SouthWest => 1,
-            qmajik_game::model::Direction::South => 2,
-            qmajik_game::model::Direction::SouthEast => 3,
-            qmajik_game::model::Direction::West => 4,
-            qmajik_game::model::Direction::East => 6,
-            qmajik_game::model::Direction::NorthWest => 7,
-            qmajik_game::model::Direction::North => 8,
-            qmajik_game::model::Direction::NorthEast => 9,
+            crate::model::Direction::SouthWest => 1,
+            crate::model::Direction::South => 2,
+            crate::model::Direction::SouthEast => 3,
+            crate::model::Direction::West => 4,
+            crate::model::Direction::East => 6,
+            crate::model::Direction::NorthWest => 7,
+            crate::model::Direction::North => 8,
+            crate::model::Direction::NorthEast => 9,
         });
-        qmajik_game::gameinit::adjust_scrolling_view(
+        crate::gameinit::adjust_scrolling_view(
             game,
             self,
             game.actors.get(actor).position,

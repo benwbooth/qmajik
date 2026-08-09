@@ -19,7 +19,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OBJECTS = ROOT / "recomp" / "build" / "modern64-game" / "objects"
-RUST_SOURCE = ROOT / "crates" / "game" / "src"
+RUST_SOURCE = ROOT / "crates" / "qmajik" / "src"
 UNITS = [
     "gameinit", "mapall", "cellrm", "worldsys", "actorsys", "menuall",
     "commands", "itemcmd", "typeall", "statall", "effacts", "navall",
