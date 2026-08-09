@@ -9,6 +9,7 @@
 
 pub mod actorsys;
 pub mod cellrm;
+pub mod commands;
 pub mod deitysys;
 pub mod display;
 pub mod itemcmd;

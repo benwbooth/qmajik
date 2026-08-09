@@ -204,6 +204,8 @@ pub struct Dice {
 pub struct EffectFlags(pub GameWord);
 
 impl EffectFlags {
+    /// The following record belongs to the same logical effect run.
+    pub const CHAINED: GameWord = 1;
     pub const FREED: GameWord = 128;
 
     pub const fn contains(self, flags: GameWord) -> bool {
@@ -240,6 +242,10 @@ impl ItemFlags {
     pub const SHOP_STOCK: GameWord = 4;
     pub const APPRAISED: GameWord = 8;
     pub const IN_PILE: GameWord = 16;
+    pub const SPELL_WOVEN: GameWord = 32;
+    pub const FIRST_SPELL_TRADITION: GameWord = 64;
+    pub const SECOND_SPELL_TRADITION: GameWord = 128;
+    pub const IMPACT_PROTECTED: GameWord = 128;
     pub const BLESSED: GameWord = 256;
     pub const CURSED: GameWord = 512;
     pub const FREED: GameWord = 128;
@@ -266,6 +272,7 @@ pub struct Item {
     pub next: Option<Id<Item>>,
     pub previous: Option<Id<Item>>,
     pub level: GameInt,
+    /// Durability/craftsmanship byte from the original item record.
     pub quality: u8,
     pub appearance: u8,
     pub grade: u8,
@@ -326,6 +333,8 @@ impl ActorModes {
     pub const NEVER_NOTICES: u8 = 1;
     pub const REJECTS_RECRUITING: u8 = 2;
     pub const SHOP_RESTRICTED: u8 = 4;
+    /// The same recovered bit means that player commands are unavailable.
+    pub const ACTION_BLOCKED: u8 = 4;
     pub const FLYING: u8 = 16;
     pub const LEVITATED: u8 = 32;
     /// Recovered alias: the same mode byte means wall-clinging to movement.
@@ -528,6 +537,7 @@ pub struct Calendar {
 pub enum EventCallback {
     LevelPeriodic,
     LevelDeep,
+    SpellCompletion,
     Other(GameInt),
 }
 
@@ -713,6 +723,9 @@ pub enum ItemKindRole {
     Throne,
     Fountain,
     DiggingTool,
+    Door,
+    LockTool,
+    Throwable,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -764,6 +777,7 @@ pub struct ActionDefinition {
     /// Short condition phrase shown by the monster-status screen. This was
     /// the recovered C definition's `gone_text` pointer.
     pub condition_text: String,
+    pub action_cost: u8,
     pub mana_cost: u8,
     pub spell_level: u8,
     pub strength: GameWord,
