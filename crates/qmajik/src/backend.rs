@@ -372,7 +372,11 @@ impl NativeBackend {
             match event {
                 HostEvent::Key(key) => self.keys.push_back(game_key_code(key)),
                 HostEvent::Redraw => redraw_requested = true,
-                HostEvent::Quit => self.quit_requested = true,
+                HostEvent::Quit => {
+                    self.quit_requested = true;
+                    self.host.set_tone(0.0, false);
+                    std::process::exit(0);
+                }
             }
         }
         if redraw_requested {

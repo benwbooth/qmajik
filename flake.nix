@@ -58,8 +58,8 @@
             ];
 
             shellHook = ''
-              echo "qmajik dev shell: cargo run --release -p qmajik"
-              echo "verification: cargo test --workspace"
+              echo "qmajik dev shell: cargo run --release -p qmajik" >&2
+              echo "verification: cargo test --workspace" >&2
             '';
           };
 

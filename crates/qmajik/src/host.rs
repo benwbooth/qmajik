@@ -35,33 +35,25 @@ pub enum HostEvent {
 const SPEAKER_LEVEL: f32 = 0.12;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct AspectViewport {
+struct IntegerViewport {
     x: i32,
     y: i32,
     width: u32,
     height: u32,
 }
 
-fn aspect_viewport(
+fn integer_viewport(
     source_width: u32,
     source_height: u32,
     output_width: u32,
     output_height: u32,
-) -> AspectViewport {
-    let (width, height) = if u64::from(output_width) * u64::from(source_height)
-        <= u64::from(output_height) * u64::from(source_width)
-    {
-        (
-            output_width,
-            (u64::from(output_width) * u64::from(source_height) / u64::from(source_width)) as u32,
-        )
-    } else {
-        (
-            (u64::from(output_height) * u64::from(source_width) / u64::from(source_height)) as u32,
-            output_height,
-        )
-    };
-    AspectViewport {
+) -> IntegerViewport {
+    let horizontal_scale = output_width / source_width;
+    let vertical_scale = output_height / source_height;
+    let scale = horizontal_scale.min(vertical_scale).max(1);
+    let width = source_width * scale;
+    let height = source_height * scale;
+    IntegerViewport {
         x: (i64::from(output_width) - i64::from(width)) as i32 / 2,
         y: (i64::from(output_height) - i64::from(height)) as i32 / 2,
         width,
@@ -162,8 +154,8 @@ impl Host {
     /// Open a window showing a `width` by `height` display.
     ///
     /// The window size is given separately from the emulated framebuffer.
-    /// Presentation continuously fits the source aspect ratio to the current
-    /// output and centers the nearest-neighbour result in black borders.
+    /// Presentation selects the largest whole-number scale that fits the
+    /// current output and centers the unfiltered result in black borders.
     pub fn new(
         title: &str,
         width: u32,
@@ -269,7 +261,7 @@ impl Host {
         if output_width == 0 || output_height == 0 {
             return Ok(());
         }
-        let viewport = aspect_viewport(self.width, self.height, output_width, output_height);
+        let viewport = integer_viewport(self.width, self.height, output_width, output_height);
         let destination = Rect::new(viewport.x, viewport.y, viewport.width, viewport.height);
         self.canvas.clear();
         self.canvas.copy(&texture, None, destination)?;
@@ -313,32 +305,8 @@ impl Host {
     }
 
     fn retain_game_event(&mut self, event: Event) {
-        match event {
-            Event::Quit { .. } => self.pending.push_back(HostEvent::Quit),
-            Event::Window {
-                win_event: WindowEvent::Close,
-                ..
-            } => self.pending.push_back(HostEvent::Quit),
-            Event::Window {
-                win_event:
-                    WindowEvent::Shown
-                    | WindowEvent::Exposed
-                    | WindowEvent::Resized(_, _)
-                    | WindowEvent::SizeChanged(_, _)
-                    | WindowEvent::Maximized
-                    | WindowEvent::Restored,
-                ..
-            } => self.pending.push_back(HostEvent::Redraw),
-            Event::KeyDown {
-                keycode: Some(code),
-                keymod,
-                ..
-            } => {
-                if let Some(key) = translate(code, keymod) {
-                    self.pending.push_back(HostEvent::Key(key));
-                }
-            }
-            _ => {}
+        if let Some(event) = translate_event(event) {
+            self.pending.push_back(event);
         }
     }
 
@@ -367,6 +335,32 @@ impl Host {
             self.retain_game_event(event);
         }
         self.pending.drain(..).collect()
+    }
+}
+
+fn translate_event(event: Event) -> Option<HostEvent> {
+    match event {
+        Event::Quit { .. } => Some(HostEvent::Quit),
+        Event::Window {
+            win_event: WindowEvent::Close,
+            ..
+        } => Some(HostEvent::Quit),
+        Event::Window {
+            win_event:
+                WindowEvent::Shown
+                | WindowEvent::Exposed
+                | WindowEvent::Resized(_, _)
+                | WindowEvent::SizeChanged(_, _)
+                | WindowEvent::Maximized
+                | WindowEvent::Restored,
+            ..
+        } => Some(HostEvent::Redraw),
+        Event::KeyDown {
+            keycode: Some(code),
+            keymod,
+            ..
+        } => translate(code, keymod).map(HostEvent::Key),
+        _ => None,
     }
 }
 
@@ -540,10 +534,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn resizing_continuously_fills_a_centered_aspect_correct_viewport() {
+    fn integer_scaling_fills_the_largest_centered_aspect_correct_viewport() {
         assert_eq!(
-            aspect_viewport(640, 480, 1_280, 960),
-            AspectViewport {
+            integer_viewport(640, 480, 1_280, 960),
+            IntegerViewport {
                 x: 0,
                 y: 0,
                 width: 1_280,
@@ -551,8 +545,8 @@ mod tests {
             }
         );
         assert_eq!(
-            aspect_viewport(640, 350, 1_280, 960),
-            AspectViewport {
+            integer_viewport(640, 350, 1_280, 960),
+            IntegerViewport {
                 x: 0,
                 y: 130,
                 width: 1_280,
@@ -560,8 +554,8 @@ mod tests {
             }
         );
         assert_eq!(
-            aspect_viewport(640, 350, 1_920, 1_080),
-            AspectViewport {
+            integer_viewport(640, 350, 1_920, 1_080),
+            IntegerViewport {
                 x: 0,
                 y: 15,
                 width: 1_920,
@@ -569,14 +563,30 @@ mod tests {
             }
         );
         assert_eq!(
-            aspect_viewport(640, 480, 1_000, 800),
-            AspectViewport {
-                x: 0,
-                y: 25,
-                width: 1_000,
-                height: 750,
+            integer_viewport(640, 480, 1_000, 800),
+            IntegerViewport {
+                x: 180,
+                y: 160,
+                width: 640,
+                height: 480,
             }
         );
+    }
+
+    #[test]
+    fn sdl_quit_and_window_close_events_request_immediate_shutdown() {
+        assert!(matches!(
+            translate_event(Event::Quit { timestamp: 0 }),
+            Some(HostEvent::Quit)
+        ));
+        assert!(matches!(
+            translate_event(Event::Window {
+                timestamp: 0,
+                window_id: 1,
+                win_event: WindowEvent::Close,
+            }),
+            Some(HostEvent::Quit)
+        ));
     }
 
     #[test]

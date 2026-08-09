@@ -6,5 +6,7 @@
   },
   "rust-analyzer.linkedProjects": [
     "./Cargo.toml"
-  ]
+  ],
+  "rust-analyzer.server.path": "~/src/qmajik/tools/rust-analyzer",
+  "rust-analyzer.restartServerOnConfigChange": true
 }
