@@ -64,12 +64,22 @@ const POINTER_TOOLTIP_MAX_COLUMNS: usize = 44;
 const POINTER_TOOLTIP_MAX_ROWS: usize = 10;
 const POINTER_TOOLTIP_MORE_TEXT: &str = "...more details";
 /// Require an intentional hover before covering the map with inspection text.
-const POINTER_TOOLTIP_DELAY: Duration = Duration::from_millis(1_500);
+const POINTER_TOOLTIP_DELAY: Duration = Duration::from_millis(2_500);
 const ADJACENT_CELL_DISTANCE: u8 = 1;
 const POINTER_DELAY_SLICE_MILLISECONDS: u16 = 4;
 const PATH_GRID_AXIS: usize = u8::MAX as usize + 1;
 const ORTHOGONAL_PATH_COST: u16 = 10;
 const DIAGONAL_PATH_COST: u16 = 14;
+
+// Exact recovered new-game menu positions. Native-only choices follow below
+// the three DOS lines instead of collapsing their intentionally sparse rows.
+const TITLE_MENU_HEADING_ROW: i16 = 1;
+const TITLE_MENU_START_ROW: i16 = 3;
+const TITLE_MENU_EXIT_ROW: i16 = 5;
+const TITLE_MENU_DIFFICULTY_ROW: i16 = 7;
+const TITLE_MENU_LOAD_ROW: i16 = 9;
+const TITLE_MENU_NOTICE_ROW: i16 = 11;
+const TITLE_MENU_PROMPT: &str = "Choose one > ";
 
 /// Tooltips are useful only for explored cells containing more than ordinary
 /// empty floor. The highlight remains available for every map cell so aiming
@@ -84,6 +94,10 @@ fn pointer_cell_can_show_tooltip(cell: &MapCell) -> bool {
 
 fn pointer_tooltip_is_due(deadline: Option<Instant>, now: Instant) -> bool {
     deadline.is_some_and(|deadline| now >= deadline)
+}
+
+fn pointer_tooltip_deadline(moved_at: Option<Instant>, now: Instant) -> Instant {
+    moved_at.filter(|moved_at| *moved_at <= now).unwrap_or(now) + POINTER_TOOLTIP_DELAY
 }
 
 fn path_index(position: Position) -> usize {
@@ -247,6 +261,10 @@ struct PointerTooltip {
 /// or the checksum-exact DOS representation.
 struct PointerUiState {
     hovered_cell: Option<Position>,
+    /// Most recent SDL motion already considered by the hover timer. Keeping
+    /// this separate from the cell means motion within one tile does not make
+    /// its tooltip perpetually restart.
+    observed_motion_at: Option<Instant>,
     /// Wall-clock deadline after which the current cell may show details.
     /// Empty floor and unexplored cells never receive a deadline.
     tooltip_deadline: Option<Instant>,
@@ -922,25 +940,39 @@ impl NativeRuntime {
             .set_pointer_tooltip(bounds, self.display.text_colour, text_rows);
     }
 
-    fn update_pointer_hover(&mut self, game: &GameState, position: Option<Position>) {
+    /// Build and present the current cell's tooltip once its host-time delay
+    /// has elapsed. Returns whether a pending deadline was consumed.
+    fn present_due_pointer_tooltip(&mut self, game: &GameState, position: Position) -> bool {
+        if !pointer_tooltip_is_due(self.pointer.tooltip_deadline, Instant::now()) {
+            return false;
+        }
+        // Consume the deadline even when the cell resolves to ordinary floor,
+        // so an intentionally suppressed tooltip is not rebuilt on every
+        // four-millisecond pointer poll.
+        self.pointer.tooltip_deadline = None;
+        if let Some(semantic_lines) = Self::pointer_inspection_lines(game, position) {
+            let (bounds, lines) = self.pointer_tooltip_layout(game, position, semantic_lines);
+            self.pointer.tooltip = Some(PointerTooltip { bounds, lines });
+            self.draw_pointer_tooltip();
+            self.backend.present();
+        }
+        true
+    }
+
+    fn update_pointer_hover(
+        &mut self,
+        game: &GameState,
+        position: Option<Position>,
+        moved_at: Option<Instant>,
+    ) {
+        let new_motion =
+            moved_at.filter(|moved_at| self.pointer.observed_motion_at != Some(*moved_at));
+        if let Some(moved_at) = moved_at {
+            self.pointer.observed_motion_at = Some(moved_at);
+        }
         if self.pointer.hovered_cell == position {
-            let tooltip_is_due =
-                pointer_tooltip_is_due(self.pointer.tooltip_deadline, Instant::now());
-            if !tooltip_is_due {
-                return;
-            }
-            // Consume the deadline even when the cell resolves to ordinary
-            // floor, so an intentionally suppressed tooltip is not rebuilt on
-            // every four-millisecond pointer poll.
-            self.pointer.tooltip_deadline = None;
-            let Some(position) = position else {
-                return;
-            };
-            if let Some(semantic_lines) = Self::pointer_inspection_lines(game, position) {
-                let (bounds, lines) = self.pointer_tooltip_layout(game, position, semantic_lines);
-                self.pointer.tooltip = Some(PointerTooltip { bounds, lines });
-                self.draw_pointer_tooltip();
-                self.backend.present();
+            if let Some(position) = position {
+                self.present_due_pointer_tooltip(game, position);
             }
             return;
         }
@@ -954,10 +986,17 @@ impl NativeRuntime {
             self.draw_pointer_hover(game, position);
             let cell = game.map.cell(position);
             if pointer_cell_can_show_tooltip(cell) {
-                self.pointer.tooltip_deadline = Some(Instant::now() + POINTER_TOOLTIP_DELAY);
+                // SDL may have observed the movement while monsters were
+                // acting. Count from that host event so translated turn
+                // scheduling cannot turn 2.5 seconds into a 5-10 second wait.
+                let now = Instant::now();
+                self.pointer.tooltip_deadline = Some(pointer_tooltip_deadline(new_motion, now));
             }
         }
         self.backend.present();
+        if let Some(position) = position {
+            self.present_due_pointer_tooltip(game, position);
+        }
     }
 
     fn pointer_responsive_spin_delay(&mut self, game: &GameState, iterations: u16) {
@@ -969,7 +1008,8 @@ impl NativeRuntime {
                 .backend
                 .pointer_position()
                 .and_then(|point| self.map_position_at_pixel(game, point));
-            self.update_pointer_hover(game, hovered);
+            let moved_at = self.backend.pointer_moved_at();
+            self.update_pointer_hover(game, hovered, moved_at);
             if self.backend.pointer_click_ready() {
                 return;
             }
@@ -1141,7 +1181,7 @@ impl NativeRuntime {
         anchor: PixelPoint,
     ) {
         self.close_pointer_menu();
-        self.update_pointer_hover(game, None);
+        self.update_pointer_hover(game, None, None);
         self.pointer.walk_path.clear();
         let entries = Self::pointer_menu_entries(game.actors.get(actor).position, target);
         let bounds = self.pointer_menu_bounds(game, anchor, entries.len());
@@ -1174,7 +1214,7 @@ impl NativeRuntime {
             self.pointer.walk_path.clear();
         }
         if let Some(direction) = direction {
-            self.update_pointer_hover(game, None);
+            self.update_pointer_hover(game, None, None);
             Some(PlayerPointerAction::Step(direction))
         } else {
             None
@@ -1187,7 +1227,7 @@ impl NativeRuntime {
         actor: Id<Actor>,
         target: Position,
     ) -> Option<PlayerPointerAction> {
-        self.update_pointer_hover(game, None);
+        self.update_pointer_hover(game, None, None);
         let origin = game.actors.get(actor).position;
         let Some(path) = find_pointer_path(game, origin, target) else {
             self.pointer.walk_path.clear();
@@ -1285,7 +1325,7 @@ impl NativeRuntime {
         let hovered = input
             .position
             .and_then(|point| self.map_position_at_pixel(game, point));
-        self.update_pointer_hover(game, hovered);
+        self.update_pointer_hover(game, hovered, input.moved_at);
         if let Some(click) = input.click {
             let target = click
                 .position
@@ -1331,6 +1371,45 @@ impl NativeRuntime {
             );
             y += self.display.step_down;
         }
+        self.backend.present();
+    }
+
+    /// Compose the recovered title menu without moving its original three
+    /// lines. Difficulty and loading are native additions placed beneath it.
+    fn new_game_menu_lines(difficulty: Difficulty, notice: Option<&str>) -> Vec<(i16, String)> {
+        let mut lines = vec![
+            (TITLE_MENU_HEADING_ROW, "QUICK MAJIK".to_owned()),
+            (TITLE_MENU_START_ROW, "(s)tart the game".to_owned()),
+            (TITLE_MENU_EXIT_ROW, "<ESC> out of game".to_owned()),
+            (
+                TITLE_MENU_DIFFICULTY_ROW,
+                format!("(d)ifficulty: {}", difficulty.label()),
+            ),
+            (TITLE_MENU_LOAD_ROW, "(l)oad saved game".to_owned()),
+        ];
+        if let Some(notice) = notice {
+            lines.push((TITLE_MENU_NOTICE_ROW, notice.to_owned()));
+        }
+        lines
+    }
+
+    /// Draw the title selector using `statview.c::setup_new_game` geometry.
+    /// The prompt goes through the recovered message origin so key echo starts
+    /// immediately after `Choose one > `, as it does in DOS.
+    fn draw_new_game_menu(&mut self, difficulty: Difficulty, notice: Option<&str>) {
+        self.backend.clear_screen();
+        display::draw_layered_viewport_border(&self.display, &mut self.backend);
+        for (row, text) in Self::new_game_menu_lines(difficulty, notice) {
+            display::draw_game_text_at(
+                &self.display,
+                &GameState::default(),
+                &mut self.backend,
+                self.display.text_colour,
+                PixelPoint::new(self.display.message_x, self.display.character_height * row),
+                &text,
+            );
+        }
+        self.backend.render_message_line(0, TITLE_MENU_PROMPT);
         self.backend.present();
     }
 
@@ -2814,7 +2893,7 @@ impl ItemCommandGameServices for NativeRuntime {
     fn begin_map_target_pointer(&mut self, game: &GameState) {
         self.pointer.target_pointer_cell = None;
         self.pointer.walk_path.clear();
-        self.update_pointer_hover(game, None);
+        self.update_pointer_hover(game, None, None);
     }
 
     fn poll_map_target_pointer(&mut self, game: &GameState) -> Option<MapTargetPointerAction> {
@@ -2822,7 +2901,7 @@ impl ItemCommandGameServices for NativeRuntime {
         let hovered = input
             .position
             .and_then(|point| self.map_position_at_pixel(game, point));
-        self.update_pointer_hover(game, hovered);
+        self.update_pointer_hover(game, hovered, input.moved_at);
         if let Some(click) = input.click {
             match click.button {
                 PointerButton::Left => {
@@ -2846,7 +2925,7 @@ impl ItemCommandGameServices for NativeRuntime {
 
     fn end_map_target_pointer(&mut self, game: &GameState) {
         self.pointer.target_pointer_cell = None;
-        self.update_pointer_hover(game, None);
+        self.update_pointer_hover(game, None, None);
     }
 
     fn flash_target_cursor(&mut self, game: &GameState, position: Position) {
@@ -3157,18 +3236,14 @@ impl GameInitServices for NativeRuntime {
         let mut notice = None;
         display::initialize_alternate_text_layout(&mut self.display, &mut self.backend);
         loop {
-            let mut entries = vec![
-                "(s)tart a new quest".to_owned(),
-                format!("(d)ifficulty: {}", difficulty.label()),
-                "(l)oad saved quest".to_owned(),
-                "<ESC> out of game".to_owned(),
-            ];
-            if let Some(notice) = notice.take() {
-                entries.push(String::new());
-                entries.push(notice);
+            let displayed_notice = notice.take();
+            self.draw_new_game_menu(difficulty, displayed_notice.as_deref());
+            let key = self.read_key_code() as u8;
+            if key != GameKey::Escape.code() as u8 {
+                self.backend.echo_key(key);
+                self.backend.present();
             }
-            self.draw_text_page("QUIK MAJIK", entries);
-            match self.read_key_code() as u8 {
+            match key {
                 b'd' => difficulty = difficulty.next(),
                 b'l' => match self.load_game_from_disk(state, game) {
                     Ok(_) => {
@@ -3615,7 +3690,7 @@ impl GameInitServices for NativeRuntime {
         self.pointer.pending_direction = None;
         self.pointer.pending_map_target = None;
         self.close_pointer_menu();
-        self.update_pointer_hover(game, None);
+        self.update_pointer_hover(game, None, None);
     }
 
     fn finish_player_pointer_step(&mut self, moved: bool) {
@@ -3829,13 +3904,38 @@ mod tests {
         let hover_started = Instant::now();
         let deadline = hover_started + POINTER_TOOLTIP_DELAY;
 
-        assert_eq!(POINTER_TOOLTIP_DELAY, Duration::from_millis(1_500));
+        assert_eq!(POINTER_TOOLTIP_DELAY, Duration::from_millis(2_500));
         assert!(!pointer_tooltip_is_due(None, deadline));
         assert!(!pointer_tooltip_is_due(
             Some(deadline),
             deadline - Duration::from_millis(1)
         ));
         assert!(pointer_tooltip_is_due(Some(deadline), deadline));
+    }
+
+    #[test]
+    fn pointer_tooltip_delay_counts_from_the_observed_sdl_motion() {
+        let now = Instant::now();
+        let moved_during_monster_turn = now - Duration::from_secs(4);
+        let deadline = pointer_tooltip_deadline(Some(moved_during_monster_turn), now);
+
+        assert!(pointer_tooltip_is_due(Some(deadline), now));
+        assert_eq!(
+            pointer_tooltip_deadline(None, now),
+            now + POINTER_TOOLTIP_DELAY
+        );
+    }
+
+    #[test]
+    fn new_game_menu_preserves_the_recovered_dos_lines_and_rows() {
+        let lines = NativeRuntime::new_game_menu_lines(Difficulty::Balanced, None);
+
+        assert_eq!(lines[0], (1, "QUICK MAJIK".to_owned()));
+        assert_eq!(lines[1], (3, "(s)tart the game".to_owned()));
+        assert_eq!(lines[2], (5, "<ESC> out of game".to_owned()));
+        assert_eq!(TITLE_MENU_PROMPT, "Choose one > ");
+        assert_eq!(lines[3], (7, "(d)ifficulty: Balanced".to_owned()));
+        assert_eq!(lines[4], (9, "(l)oad saved game".to_owned()));
     }
 
     #[test]

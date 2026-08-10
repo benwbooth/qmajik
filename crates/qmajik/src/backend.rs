@@ -79,6 +79,9 @@ pub struct PointerClick {
 pub struct PointerInput {
     /// Current source pixel, absent outside the scaled game image.
     pub position: Option<PixelPoint>,
+    /// Wall-clock time when the backend most recently observed the pointer
+    /// enter a different source pixel.
+    pub moved_at: Option<Instant>,
     /// Oldest click waiting for gameplay.
     pub click: Option<PointerClick>,
 }
@@ -344,6 +347,10 @@ pub struct NativeBackend {
     keys: VecDeque<KeyCode>,
     /// Latest pointer position in unscaled framebuffer pixels.
     pointer_position: Option<PixelPoint>,
+    /// Time at which SDL most recently reported a different pointer pixel.
+    /// Runtime hover timers use the event time rather than the later player
+    /// turn on which translated gameplay happens to inspect it.
+    pointer_moved_at: Option<Instant>,
     /// Mouse presses waiting for the native gameplay UI.
     pointer_clicks: VecDeque<PointerClick>,
     /// Native hover text composited only while presenting an SDL frame.
@@ -403,6 +410,7 @@ impl NativeBackend {
             resource_override,
             keys,
             pointer_position: None,
+            pointer_moved_at: None,
             pointer_clicks: VecDeque::new(),
             pointer_tooltip: None,
             quit_requested: false,
@@ -469,6 +477,7 @@ impl NativeBackend {
         self.pump_events();
         PointerInput {
             position: self.pointer_position,
+            moved_at: self.pointer_moved_at,
             click: self.pointer_clicks.pop_front(),
         }
     }
@@ -478,6 +487,12 @@ impl NativeBackend {
     /// repaint hover feedback without stealing a press from gameplay.
     pub fn pointer_position(&self) -> Option<PixelPoint> {
         self.pointer_position
+    }
+
+    /// Return when SDL most recently moved the pointer to another source
+    /// pixel. This remains stable while the pointer is stationary.
+    pub fn pointer_moved_at(&self) -> Option<Instant> {
+        self.pointer_moved_at
     }
 
     /// Report whether a mouse press is waiting for gameplay. Native cursor
@@ -563,7 +578,8 @@ impl NativeBackend {
             usize::try_from(self.message_origin.y).unwrap_or(0) + line * self.message_line_height;
         let bottom = (top + self.message_line_height).min(self.frame.height);
         for y in top..bottom {
-            self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right].fill(0);
+            self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right]
+                .fill(self.background_colour);
         }
         self.dirty = true;
         self.present();
@@ -600,16 +616,24 @@ impl NativeBackend {
             match event {
                 HostEvent::Key(key) => self.keys.push_back(game_key_code(key)),
                 HostEvent::PointerMoved(position) => {
-                    self.pointer_position = position.and_then(pixel_point);
+                    let position = position.and_then(pixel_point);
+                    if self.pointer_position != position {
+                        self.pointer_position = position;
+                        self.pointer_moved_at = Some(Instant::now());
+                    }
                 }
                 HostEvent::PointerPressed { button, position } => {
-                    self.pointer_position = position.and_then(pixel_point);
+                    let position = position.and_then(pixel_point);
+                    if self.pointer_position != position {
+                        self.pointer_position = position;
+                        self.pointer_moved_at = Some(Instant::now());
+                    }
                     self.pointer_clicks.push_back(PointerClick {
                         button: match button {
                             HostMouseButton::Left => PointerButton::Left,
                             HostMouseButton::Right => PointerButton::Right,
                         },
-                        position: position.and_then(pixel_point),
+                        position,
                     });
                 }
                 HostEvent::Redraw => redraw_requested = true,
@@ -816,6 +840,10 @@ impl KeyInput for NativeBackend {
             if self.quit_requested {
                 return 27;
             }
+            // Permit parity captures at any modal input screen, including the
+            // recovered new-game selector. Scripted gameplay captures still
+            // occur only after their queued keys have all been consumed.
+            self.dump_frame_once();
             self.present();
             self.wait_for_events(HOST_EVENT_WAIT_INTERVAL);
         }

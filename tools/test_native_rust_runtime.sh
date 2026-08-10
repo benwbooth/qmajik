@@ -2,12 +2,15 @@
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
+title_frame=$(mktemp)
+title_log=$(mktemp)
 gameplay_log=$(mktemp)
 load_log=$(mktemp)
 quit_log=$(mktemp)
 save_dir=$(mktemp -d)
 save_path="$save_dir/savegame.json"
 gameplay_pid=
+title_pid=
 rest_turn_count=4
 movement_turn_count=8
 scripted_keys=120,120,115,118
@@ -24,17 +27,51 @@ done
 scripted_keys+=,76
 
 cleanup() {
+    if [[ -n "$title_pid" ]] && kill -0 "$title_pid" 2>/dev/null; then
+        kill -KILL "$title_pid" 2>/dev/null || true
+        wait "$title_pid" 2>/dev/null || true
+    fi
     if [[ -n "$gameplay_pid" ]] && kill -0 "$gameplay_pid" 2>/dev/null; then
         kill -KILL "$gameplay_pid" 2>/dev/null || true
         wait "$gameplay_pid" 2>/dev/null || true
     fi
-    rm -f "$gameplay_log" "$load_log" "$quit_log"
+    rm -f "$title_frame" "$title_log" "$gameplay_log" "$load_log" "$quit_log"
     rm -rf "$save_dir"
 }
 trap cleanup EXIT INT TERM
 
 cargo build --release -p qmajik
 game="$repo_root/target/release/qmajik"
+
+# Stop at the title selector and lock its complete indexed framebuffer. This
+# catches regressions in the recovered rows, border, and bright-blue prompt
+# background while still allowing the native difficulty/load lines below.
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+QMAJIK_AUTOMATED_INPUT=xx QMAJIK_AUTOMATED_FAST=1 \
+QMAJIK_FRAME_DUMP="$title_frame" \
+    "$game" >"$title_log" 2>&1 &
+title_pid=$!
+for _ in $(seq 1 100); do
+    if [[ -s "$title_frame" ]]; then
+        break
+    fi
+    if ! kill -0 "$title_pid" 2>/dev/null; then
+        wait "$title_pid" 2>/dev/null || true
+        cat "$title_log" >&2
+        echo "native Rust title smoke exited before capturing the menu" >&2
+        exit 1
+    fi
+    sleep 0.1
+done
+test -s "$title_frame"
+title_hash=$(sha256sum "$title_frame" | cut -d' ' -f1)
+if [[ "$title_hash" != f864bf5b3fe9ae9425c5d1090b5851c4f3485ec05a4d24ccbad4c31e61b1ccbb ]]; then
+    echo "native Rust title frame changed: $title_hash" >&2
+    exit 1
+fi
+kill -KILL "$title_pid" 2>/dev/null || true
+wait "$title_pid" 2>/dev/null || true
+title_pid=
 
 # Cross both intro waits, start a new game, generate the dungeon, and spend a
 # deterministic sequence of player turns by moving and resting.  The trace
