@@ -29,8 +29,8 @@ For a vertical tour through one player turn, read these files in order:
 1. `main.rs` accepts an optional resource-override directory and enters the
    native host. Normal runs use the original VGA resources embedded with
    `include_bytes!`.
-2. `host.rs` owns the SDL event loop, continuously zoomable window, keyboard mapping,
-   monotonic waiting, and audio callback.
+2. `host.rs` owns the SDL event loop, fixed-2x UI plus map-only camera
+   compositor, keyboard mapping, monotonic waiting, and audio callback.
 3. `runtime.rs` composes persistent game state with the service traits and
    dispatches recovered action/effect identifiers to semantic Rust functions.
 4. `gameinit.rs` loads resources, presents the title sequence, initializes a
@@ -50,7 +50,7 @@ The most useful shared files are:
 | `platform.rs` | Narrow host-independent input, message, randomness, and sound contracts. |
 | `catalogs.rs` | Readable item, actor, action, string, and grant definitions recovered from the DOS data. |
 | `backend.rs` | Indexed framebuffer, drawing primitives, resource decoding, and queued keyboard/pointer host events. |
-| `host.rs` | SDL2 window/audio ownership, continuous presentation zoom, wheel/pinch input, and exact reverse mapping from window coordinates to source-framebuffer mouse pixels. |
+| `host.rs` | SDL2 window/audio ownership, fixed-2x UI and map-only crop composition, wheel/pinch input, and exact reverse mapping from window coordinates to transformed source-framebuffer mouse pixels. |
 | `source_units.rs` | Authoritative mapping of the nineteen C units to Rust modules. |
 | `embedded_resources.rs` | Six immutable DOS graphics, terrain, logo, and rumor resources compiled into the native executable. |
 | `rumors.rs` | All 135 tavern rumors decoded from `RUMORS.H` into readable static Rust data. |
@@ -235,16 +235,17 @@ save/load both in one process and from the title menu in a fresh process.
 ## Rendering and timing
 
 Gameplay renders into a dynamically sized indexed logical framebuffer using
-the original 16-color palette and recovered BGI/VGA algorithms. It begins with
-the recovered 24-by-16-cell map at 2x presentation zoom. Window growth adds
-complete dungeon cells while retaining the status and message panels; wheel
-input pans the semantic map origin, and trackpad pinch changes zoom at a
-continuous, non-integer scale. SDL uploads the indexed result to a texture,
-centers it with any necessary letterboxing, and uses nearest-neighbor sampling
-to keep the DOS pixels crisp.
+the original 16-color palette and recovered BGI/VGA algorithms. Text, status,
+and message pixels always use a fixed 2x presentation scale. Window growth
+adds map area; trackpad pinch continuously magnifies only the dungeon between
+1x and 4x. Wheel deltas move a fractional source-pixel camera immediately, and
+one extra row and column of cells provide overdraw so a semantic redraw is
+needed only after crossing a cell boundary. SDL reuses one streaming texture
+and nearest-neighbour sampling keeps every indexed pixel crisp.
 
-The main loop blocks until input, a redraw deadline, or an audio deadline. The
-cursor blink advances from monotonic elapsed time. PC-speaker patterns are
+The main loop waits in four-millisecond host slices while idle. Cursor blinking
+advances from monotonic elapsed time without sleeping inside the input loop,
+so camera events are never held behind DOS-era blink pacing. PC-speaker patterns are
 semantic tone/noise sequences; the SDL callback produces samples continuously
 without asking the gameplay thread to busy-wait.
 

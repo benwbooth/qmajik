@@ -95,9 +95,9 @@ The native Rust edition adds mouse controls without changing the preserved DOS g
 | Click outside the menu or choose Cancel | Closes the menu without spending a turn. Right-clicking another cell moves the open menu to that cell. |
 | Vertical two-finger scroll / mouse wheel | Pans the dungeon map vertically without moving the hero or spending a turn. |
 | Horizontal two-finger scroll / mouse wheel | Pans the dungeon map horizontally without moving the hero or spending a turn. |
-| Trackpad pinch | Zooms continuously in or out. Ctrl+wheel is the desktop fallback when the window system reports a pinch as wheel input. |
+| Trackpad pinch | Zooms only the dungeon map continuously between 1x and 4x. The DOS font, status panel, and messages stay at their crisp 2x size. Ctrl+wheel is the desktop fallback when the window system reports a pinch as wheel input. |
 
-The native window starts at 2x zoom. Making the window larger reveals additional complete map cells instead of merely enlarging the same 24-by-16-cell view. Pinch zoom can use non-integer scales; nearest-neighbor sampling keeps the original indexed pixels sharp.
+The native UI starts and remains at 2x. Making the window larger reveals more dungeon area instead of enlarging the font. Map panning follows high-resolution wheel input pixel by pixel, while pinch zoom accepts non-integer map scales; nearest-neighbor sampling keeps the original indexed pixels sharp.
 
 ## Keyboard reference
 

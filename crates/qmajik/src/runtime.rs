@@ -47,7 +47,9 @@ use crate::worldsys::{self, WorldGameServices};
 
 use crate::backend::{spin_delay_milliseconds, NativeBackend, NativeViewInput, PointerButton};
 use crate::catalog_symbols::{EffectKindId, EffectTagId};
+use crate::host::MapPresentation;
 use dispatch::DefinitionHandler;
+use sdl2::rect::Rect;
 
 /// Compact context-menu geometry in unscaled framebuffer pixels.
 const POINTER_MENU_WIDTH: i16 = 144;
@@ -77,14 +79,30 @@ const NATIVE_STATUS_PANEL_WIDTH: u32 = 140;
 const NATIVE_MESSAGE_PANEL_HEIGHT: u32 = 140;
 const MINIMUM_NATIVE_VIEW_ROWS: u8 = 8;
 const MINIMUM_NATIVE_VIEW_COLUMNS: u8 = 4;
+/// Map zoom is independent of the fixed 2x text and panel presentation.
+const MINIMUM_NATIVE_MAP_ZOOM: f32 = 1.0;
+const MAXIMUM_NATIVE_MAP_ZOOM: f32 = 4.0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Cell-quantized gameplay surface selected from window size and camera zoom.
 struct NativeGameplayGeometry {
+    logical_width: u32,
+    logical_height: u32,
     frame_width: u32,
     frame_height: u32,
+    /// Semantic cells rendered into the overdraw layer. The last cell on
+    /// each axis is available to a sub-cell crop and is not always visible.
     view_rows: u8,
     view_columns: u8,
+    /// Number of source map pixels shown before map-only magnification.
+    source_map_width: u32,
+    source_map_height: u32,
+    /// Fixed logical screen rectangle occupied by the magnified map.
+    destination_map_width: u32,
+    destination_map_height: u32,
+    /// Source locations of UI regions relocated by the compositor.
+    status_source_x: u32,
+    message_source_y: u32,
 }
 
 fn native_gameplay_geometry(
@@ -92,24 +110,58 @@ fn native_gameplay_geometry(
     desired_height: u32,
     cell_width: i16,
     cell_height: i16,
+    map_zoom: f32,
 ) -> NativeGameplayGeometry {
     let cell_width = u32::try_from(cell_width.max(1)).unwrap_or(1);
     let cell_height = u32::try_from(cell_height.max(1)).unwrap_or(1);
-    let available_columns = desired_width.saturating_sub(NATIVE_STATUS_PANEL_WIDTH) / cell_width;
-    let available_rows = desired_height.saturating_sub(NATIVE_MESSAGE_PANEL_HEIGHT) / cell_height;
-    let view_rows = available_columns.saturating_sub(1).clamp(
-        u32::from(MINIMUM_NATIVE_VIEW_ROWS),
-        gameinit::MAP_ROWS as u32,
-    ) as u8;
-    let view_columns = available_rows.saturating_sub(1).clamp(
-        u32::from(MINIMUM_NATIVE_VIEW_COLUMNS),
-        gameinit::MAP_COLUMNS as u32,
-    ) as u8;
+    let map_zoom = map_zoom.clamp(MINIMUM_NATIVE_MAP_ZOOM, MAXIMUM_NATIVE_MAP_ZOOM);
+    let destination_map_width = desired_width
+        .saturating_sub(NATIVE_STATUS_PANEL_WIDTH + cell_width)
+        .max(u32::from(MINIMUM_NATIVE_VIEW_ROWS) * cell_width);
+    let destination_map_height = desired_height
+        .saturating_sub(NATIVE_MESSAGE_PANEL_HEIGHT + cell_height)
+        .max(u32::from(MINIMUM_NATIVE_VIEW_COLUMNS) * cell_height);
+    let source_map_width = ((destination_map_width as f32 / map_zoom).ceil() as u32)
+        .clamp(cell_width, gameinit::MAP_ROWS as u32 * cell_width);
+    let source_map_height = ((destination_map_height as f32 / map_zoom).ceil() as u32)
+        .clamp(cell_height, gameinit::MAP_COLUMNS as u32 * cell_height);
+    let view_rows = source_map_width
+        .div_ceil(cell_width)
+        .saturating_add(1)
+        .clamp(
+            u32::from(MINIMUM_NATIVE_VIEW_ROWS),
+            gameinit::MAP_ROWS as u32,
+        ) as u8;
+    let view_columns = source_map_height
+        .div_ceil(cell_height)
+        .saturating_add(1)
+        .clamp(
+            u32::from(MINIMUM_NATIVE_VIEW_COLUMNS),
+            gameinit::MAP_COLUMNS as u32,
+        ) as u8;
+    let status_source_x = (u32::from(view_rows) + 1) * cell_width;
+    let message_source_y = (u32::from(view_columns) + 1) * cell_height;
     NativeGameplayGeometry {
-        frame_width: (u32::from(view_rows) + 1) * cell_width + NATIVE_STATUS_PANEL_WIDTH,
-        frame_height: (u32::from(view_columns) + 1) * cell_height + NATIVE_MESSAGE_PANEL_HEIGHT,
+        logical_width: desired_width,
+        logical_height: desired_height,
+        frame_width: desired_width.max(status_source_x + NATIVE_STATUS_PANEL_WIDTH),
+        frame_height: desired_height.max(message_source_y + NATIVE_MESSAGE_PANEL_HEIGHT),
         view_rows,
         view_columns,
+        source_map_width,
+        source_map_height,
+        destination_map_width,
+        destination_map_height,
+        status_source_x,
+        message_source_y,
+    }
+}
+
+fn adjusted_map_zoom(current: f32, factor: f32) -> f32 {
+    if !factor.is_finite() || factor <= 0.0 {
+        current
+    } else {
+        (current * factor).clamp(MINIMUM_NATIVE_MAP_ZOOM, MAXIMUM_NATIVE_MAP_ZOOM)
     }
 }
 
@@ -371,7 +423,6 @@ struct CharacterMenuEntry {
 
 const CHARACTER_TAB_KEY_BASE: KeyCode = 4_096;
 
-#[derive(Default)]
 /// Native-only pointer interaction state. None of it enters saved game state
 /// or the checksum-exact DOS representation.
 struct PointerUiState {
@@ -396,9 +447,40 @@ struct PointerUiState {
     target_pointer_cell: Option<Position>,
     /// Native-only floating description of the currently hovered map cell.
     tooltip: Option<PointerTooltip>,
-    /// Sub-cell high-resolution wheel motion retained between SDL events.
-    horizontal_pan_remainder: f32,
-    vertical_pan_remainder: f32,
+    /// Continuous camera origin in unscaled map-source pixels.
+    camera_x: f32,
+    camera_y: f32,
+    /// Map-only magnification. Text, panels, and messages remain fixed at 2x.
+    map_zoom: f32,
+    /// Last computed crop geometry, used to preserve the camera center while
+    /// a resize or pinch changes how much of the dungeon is visible.
+    camera_geometry: Option<NativeGameplayGeometry>,
+    /// Wall-clock cursor blink state. It never blocks the native input loop.
+    player_cursor_visible: bool,
+    player_cursor_toggle_at: Option<Instant>,
+}
+
+impl Default for PointerUiState {
+    fn default() -> Self {
+        Self {
+            hovered_cell: None,
+            observed_motion_at: None,
+            tooltip_deadline: None,
+            walk_path: VecDeque::new(),
+            menu: None,
+            modal_menu: None,
+            pending_direction: None,
+            pending_map_target: None,
+            target_pointer_cell: None,
+            tooltip: None,
+            camera_x: 0.0,
+            camera_y: 0.0,
+            map_zoom: MINIMUM_NATIVE_MAP_ZOOM,
+            camera_geometry: None,
+            player_cursor_visible: true,
+            player_cursor_toggle_at: None,
+        }
+    }
 }
 
 /// The one native process state. The allocator handles embedded in the
@@ -688,75 +770,135 @@ impl NativeRuntime {
         );
     }
 
-    /// Reflow the native-only map camera after a window resize, wheel pan, or
-    /// pinch. The recovered map remains cell based; only the number of cells
-    /// presented and their origin change.
-    fn apply_native_view_input(&mut self, game: &mut GameState, input: NativeViewInput) {
-        self.pointer.horizontal_pan_remainder += input.horizontal_pan;
-        self.pointer.vertical_pan_remainder += input.vertical_pan;
-        let horizontal_steps = self.pointer.horizontal_pan_remainder.trunc() as GameInt;
-        let vertical_steps = self.pointer.vertical_pan_remainder.trunc() as GameInt;
-        self.pointer.horizontal_pan_remainder -= f32::from(horizontal_steps);
-        self.pointer.vertical_pan_remainder -= f32::from(vertical_steps);
+    fn map_presentation(
+        &self,
+        game: &GameState,
+        geometry: NativeGameplayGeometry,
+    ) -> MapPresentation {
+        let cell_width = u32::try_from(self.display.step_across.max(1)).unwrap_or(1);
+        let cell_height = u32::try_from(self.display.step_down.max(1)).unwrap_or(1);
+        let row_pixel = f32::from(game.viewport.top) * cell_width as f32;
+        let column_pixel = f32::from(game.viewport.left) * cell_height as f32;
+        let offset_x = (self.pointer.camera_x - row_pixel)
+            .floor()
+            .clamp(0.0, cell_width.saturating_sub(1) as f32) as i32;
+        let offset_y = (self.pointer.camera_y - column_pixel)
+            .floor()
+            .clamp(0.0, cell_height.saturating_sub(1) as f32) as i32;
+        MapPresentation {
+            map_source: Rect::new(
+                cell_width as i32 + offset_x,
+                cell_height as i32 + offset_y,
+                geometry.source_map_width,
+                geometry.source_map_height,
+            ),
+            map_destination: Rect::new(
+                cell_width as i32,
+                cell_height as i32,
+                geometry.destination_map_width,
+                geometry.destination_map_height,
+            ),
+            status_source_x: geometry.status_source_x as i32,
+            status_width: NATIVE_STATUS_PANEL_WIDTH,
+            message_source_y: geometry.message_source_y as i32,
+            message_height: NATIVE_MESSAGE_PANEL_HEIGHT,
+        }
+    }
 
-        let mut full_redraw = false;
-        if let Some((desired_width, desired_height)) = input.frame_size {
-            let geometry = native_gameplay_geometry(
-                desired_width,
-                desired_height,
-                self.display.step_across,
-                self.display.step_down,
-            );
-            let current_frame = self.backend.current_viewport();
-            let current_width = u32::from(current_frame.left.abs_diff(current_frame.right)) + 1;
-            let current_height = u32::from(current_frame.top.abs_diff(current_frame.bottom)) + 1;
-            if current_width != geometry.frame_width
-                || current_height != geometry.frame_height
-                || game.viewport.rows != geometry.view_rows
-                || game.viewport.columns != geometry.view_columns
-            {
-                let center_row =
-                    GameInt::from(game.viewport.top) + GameInt::from(game.viewport.rows) / 2;
-                let center_column =
-                    GameInt::from(game.viewport.left) + GameInt::from(game.viewport.columns) / 2;
-                game.viewport.rows = geometry.view_rows;
-                game.viewport.columns = geometry.view_columns;
-                game.viewport.top = gameinit::clamp_view_top_for(
-                    game,
-                    center_row - GameInt::from(geometry.view_rows) / 2,
-                ) as u8;
-                game.viewport.left = gameinit::clamp_view_left_for(
-                    game,
-                    center_column - GameInt::from(geometry.view_columns) / 2,
-                ) as u8;
-                self.backend
-                    .resize_native_framebuffer(geometry.frame_width, geometry.frame_height);
-                self.configure_native_message_layout(geometry.view_columns, geometry.frame_width);
-                full_redraw = true;
+    /// Reflow the native-only camera after a window resize, pixel pan, or
+    /// pinch. SDL crops sub-cell pixels immediately; semantic cells are
+    /// redrawn only when the crop crosses a cell boundary or needs more
+    /// overdraw, keeping the event path independent of recovered DOS pacing.
+    fn apply_native_view_input(&mut self, game: &mut GameState, input: NativeViewInput) {
+        let cell_width = f32::from(self.display.step_across.max(1));
+        let cell_height = f32::from(self.display.step_down.max(1));
+        let previous_geometry = self.pointer.camera_geometry;
+
+        // Recovered movement and recenter commands may move the semantic
+        // viewport between host events. Adopt that origin before applying a
+        // native fractional delta instead of snapping it back afterward.
+        if previous_geometry.is_some() {
+            let expected_top = (self.pointer.camera_x / cell_width).floor() as u8;
+            let expected_left = (self.pointer.camera_y / cell_height).floor() as u8;
+            if game.viewport.top != expected_top {
+                self.pointer.camera_x = f32::from(game.viewport.top) * cell_width;
+            }
+            if game.viewport.left != expected_left {
+                self.pointer.camera_y = f32::from(game.viewport.left) * cell_height;
+            }
+        } else {
+            self.pointer.camera_x = f32::from(game.viewport.top) * cell_width;
+            self.pointer.camera_y = f32::from(game.viewport.left) * cell_height;
+        }
+
+        let old_zoom = self.pointer.map_zoom;
+        self.pointer.map_zoom = adjusted_map_zoom(old_zoom, input.zoom_factor);
+        let desired_size = input.frame_size.or_else(|| {
+            previous_geometry.map(|geometry| (geometry.logical_width, geometry.logical_height))
+        });
+        let Some((desired_width, desired_height)) = desired_size else {
+            return;
+        };
+        let geometry = native_gameplay_geometry(
+            desired_width,
+            desired_height,
+            self.display.step_across,
+            self.display.step_down,
+            self.pointer.map_zoom,
+        );
+
+        // Preserve the source-space center while zooming or resizing. Panning
+        // is measured in destination pixels, then divided by zoom so the
+        // on-screen travel remains equally responsive at every scale.
+        if let Some(previous) = previous_geometry {
+            if previous.source_map_width != geometry.source_map_width {
+                self.pointer.camera_x +=
+                    (previous.source_map_width as f32 - geometry.source_map_width as f32) / 2.0;
+            }
+            if previous.source_map_height != geometry.source_map_height {
+                self.pointer.camera_y +=
+                    (previous.source_map_height as f32 - geometry.source_map_height as f32) / 2.0;
             }
         }
+        self.pointer.camera_x += input.horizontal_pan / self.pointer.map_zoom;
+        self.pointer.camera_y -= input.vertical_pan / self.pointer.map_zoom;
+        let maximum_x =
+            (gameinit::MAP_ROWS as f32 * cell_width - geometry.source_map_width as f32).max(0.0);
+        let maximum_y = (gameinit::MAP_COLUMNS as f32 * cell_height
+            - geometry.source_map_height as f32)
+            .max(0.0);
+        self.pointer.camera_x = self.pointer.camera_x.clamp(0.0, maximum_x);
+        self.pointer.camera_y = self.pointer.camera_y.clamp(0.0, maximum_y);
 
         let previous_origin = (game.viewport.top, game.viewport.left);
-        if horizontal_steps != 0 {
-            game.viewport.top = gameinit::clamp_view_top_for(
-                game,
-                GameInt::from(game.viewport.top) + horizontal_steps,
-            ) as u8;
+        game.viewport.top = (self.pointer.camera_x / cell_width).floor() as u8;
+        game.viewport.left = (self.pointer.camera_y / cell_height).floor() as u8;
+        let origin_changed = previous_origin != (game.viewport.top, game.viewport.left);
+        let full_redraw = previous_geometry.is_none_or(|previous| {
+            previous.frame_width != geometry.frame_width
+                || previous.frame_height != geometry.frame_height
+                || previous.view_rows != geometry.view_rows
+                || previous.view_columns != geometry.view_columns
+        });
+        game.viewport.rows = geometry.view_rows;
+        game.viewport.columns = geometry.view_columns;
+        self.pointer.camera_geometry = Some(geometry);
+
+        if full_redraw {
+            self.backend
+                .resize_native_framebuffer(geometry.frame_width, geometry.frame_height);
+            self.backend.clear_native_frame();
+            self.configure_native_message_layout(geometry.view_columns, geometry.logical_width);
         }
-        if vertical_steps != 0 {
-            game.viewport.left = gameinit::clamp_view_left_for(
-                game,
-                GameInt::from(game.viewport.left) - vertical_steps,
-            ) as u8;
-        }
-        let panned = previous_origin != (game.viewport.top, game.viewport.left);
-        if !full_redraw && !panned {
+        self.backend
+            .set_map_presentation(Some(self.map_presentation(game, geometry)));
+        if !full_redraw && !origin_changed {
+            self.backend.present();
             return;
         }
 
         self.update_pointer_hover(game, None, None);
         if full_redraw {
-            self.backend.clear_screen();
             crate::statview::draw_dungeon_level_heading(game, self);
             if let Some(focus) = game.focus_actor.or(game.hero) {
                 crate::statview::refresh_creature_panel(game, self, focus);
@@ -775,6 +917,8 @@ impl NativeRuntime {
             }
             crate::statview::draw_time(game, self);
         }
+        self.pointer.player_cursor_visible = true;
+        self.pointer.player_cursor_toggle_at = None;
         self.backend.present();
     }
 
@@ -4477,24 +4621,41 @@ impl GameInitServices for NativeRuntime {
     }
 
     fn blink_player_cursor(&mut self, game: &GameState, actor: Id<Actor>) {
+        let now = Instant::now();
+        let Some(toggle_at) = self.pointer.player_cursor_toggle_at else {
+            self.pointer.player_cursor_visible = true;
+            self.pointer.player_cursor_toggle_at = Some(
+                now + Duration::from_millis(u64::from(spin_delay_milliseconds(
+                    self.display.dwell_rate,
+                ))),
+            );
+            return;
+        };
+        if now < toggle_at {
+            return;
+        }
+
         let position = game.actors.get(actor).position;
         let pixel = self.map_pixel(game, position);
-        self.backend
-            .blit_bgi_image(pixel, &self.display.view_wipe_image);
+        let delay = if self.pointer.player_cursor_visible {
+            self.backend
+                .blit_bgi_image(pixel, &self.display.view_wipe_image);
+            self.pointer.player_cursor_visible = false;
+            self.display.flash_rate
+        } else {
+            let glyph = game.map.cell(position).screen.glyph;
+            if glyph != b' ' {
+                display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
+            }
+            self.pointer.player_cursor_visible = true;
+            self.display.dwell_rate
+        };
         if self.pointer.hovered_cell == Some(position) {
             self.draw_pointer_hover(game, position);
         }
         self.backend.present();
-        self.pointer_responsive_spin_delay(game, self.display.flash_rate);
-        let glyph = game.map.cell(position).screen.glyph;
-        if glyph != b' ' {
-            display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
-        }
-        if self.pointer.hovered_cell == Some(position) {
-            self.draw_pointer_hover(game, position);
-        }
-        self.backend.present();
-        self.pointer_responsive_spin_delay(game, self.display.dwell_rate);
+        self.pointer.player_cursor_toggle_at =
+            Some(now + Duration::from_millis(u64::from(spin_delay_milliseconds(delay))));
     }
 
     fn present_completed_frame(&mut self) {
@@ -4512,6 +4673,10 @@ impl GameInitServices for NativeRuntime {
         map_position: Option<Position>,
         glyph: Option<u8>,
     ) {
+        if let Some(geometry) = self.pointer.camera_geometry {
+            self.backend
+                .set_map_presentation(Some(self.map_presentation(game, geometry)));
+        }
         let pixel = PixelPoint::new(
             (i16::from(screen.across) + 1) * self.display.step_across,
             (i16::from(screen.down) + 1) * self.display.step_down,
@@ -4613,46 +4778,61 @@ mod tests {
 
     #[test]
     fn native_camera_reveals_complete_cells_as_the_window_grows() {
+        let initial = native_gameplay_geometry(640, 481, 20, 20, 1.0);
+        assert_eq!((initial.logical_width, initial.logical_height), (640, 481));
+        assert_eq!((initial.frame_width, initial.frame_height), (660, 520));
+        assert_eq!((initial.view_rows, initial.view_columns), (25, 18));
         assert_eq!(
-            native_gameplay_geometry(640, 481, 20, 20),
-            NativeGameplayGeometry {
-                frame_width: 640,
-                frame_height: 480,
-                view_rows: 24,
-                view_columns: 16,
-            }
+            (initial.source_map_width, initial.source_map_height),
+            (480, 321)
         );
+
+        let larger = native_gameplay_geometry(800, 500, 20, 20, 1.0);
+        assert_eq!((larger.frame_width, larger.frame_height), (820, 520));
+        assert_eq!((larger.view_rows, larger.view_columns), (33, 18));
         assert_eq!(
-            native_gameplay_geometry(800, 500, 20, 20),
-            NativeGameplayGeometry {
-                frame_width: 800,
-                frame_height: 500,
-                view_rows: 32,
-                view_columns: 17,
-            }
+            (larger.source_map_width, larger.source_map_height),
+            (640, 340)
         );
     }
 
     #[test]
     fn native_camera_keeps_panels_and_clamps_to_the_complete_map() {
+        let minimum = native_gameplay_geometry(200, 100, 20, 20, 1.0);
+        assert_eq!((minimum.frame_width, minimum.frame_height), (340, 260));
+        assert_eq!((minimum.view_rows, minimum.view_columns), (9, 5));
+
+        let complete = native_gameplay_geometry(4_000, 3_000, 20, 20, 1.0);
         assert_eq!(
-            native_gameplay_geometry(200, 100, 20, 20),
-            NativeGameplayGeometry {
-                frame_width: 320,
-                frame_height: 240,
-                view_rows: MINIMUM_NATIVE_VIEW_ROWS,
-                view_columns: MINIMUM_NATIVE_VIEW_COLUMNS,
-            }
+            (complete.frame_width, complete.frame_height),
+            (4_000, 3_000)
         );
         assert_eq!(
-            native_gameplay_geometry(4_000, 3_000, 20, 20),
-            NativeGameplayGeometry {
-                frame_width: 2_160,
-                frame_height: 1_160,
-                view_rows: gameinit::MAP_ROWS as u8,
-                view_columns: gameinit::MAP_COLUMNS as u8,
-            }
+            (complete.view_rows, complete.view_columns),
+            (gameinit::MAP_ROWS as u8, gameinit::MAP_COLUMNS as u8)
         );
+        assert_eq!(
+            (complete.source_map_width, complete.source_map_height),
+            (2_000, 1_000)
+        );
+    }
+
+    #[test]
+    fn map_zoom_changes_only_the_map_crop_and_never_drops_below_one_x() {
+        let one_x = native_gameplay_geometry(640, 480, 20, 20, 1.0);
+        let two_x = native_gameplay_geometry(640, 480, 20, 20, 2.0);
+        assert_eq!(
+            (one_x.logical_width, one_x.logical_height),
+            (two_x.logical_width, two_x.logical_height)
+        );
+        assert_eq!(
+            (two_x.destination_map_width, two_x.destination_map_height),
+            (one_x.destination_map_width, one_x.destination_map_height)
+        );
+        assert_eq!(two_x.source_map_width, one_x.source_map_width / 2);
+        assert_eq!(adjusted_map_zoom(1.0, 0.01), MINIMUM_NATIVE_MAP_ZOOM);
+        assert_eq!(adjusted_map_zoom(2.0, 1.125), 2.25);
+        assert_eq!(adjusted_map_zoom(4.0, 2.0), MAXIMUM_NATIVE_MAP_ZOOM);
     }
 
     #[test]

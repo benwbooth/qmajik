@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use crate::display::{
     DisplayBackend, DosColour, GraphicsAdapter, GraphicsMode, PictureBlit, PixelPoint, PixelRect,
 };
-use crate::host::{FramePoint, Host, HostEvent, HostMouseButton};
+use crate::host::{FramePoint, Host, HostEvent, HostMouseButton, MapPresentation};
 use crate::platform::{GameKey, KeyCode, KeyInput, MessageSink};
 
 // Recovered EGA framebuffer and the native window's initial 2x presentation.
@@ -88,7 +88,7 @@ pub struct PointerInput {
 }
 
 /// Native window-camera changes waiting for the map-aware runtime.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NativeViewInput {
     /// New logical framebuffer size after a resize or pinch, when changed.
     pub frame_size: Option<(u32, u32)>,
@@ -96,6 +96,19 @@ pub struct NativeViewInput {
     pub horizontal_pan: f32,
     /// Accumulated vertical wheel motion.
     pub vertical_pan: f32,
+    /// Product of all incremental pinch factors received since the last poll.
+    pub zoom_factor: f32,
+}
+
+impl Default for NativeViewInput {
+    fn default() -> Self {
+        Self {
+            frame_size: None,
+            horizontal_pan: 0.0,
+            vertical_pan: 0.0,
+            zoom_factor: 1.0,
+        }
+    }
 }
 
 /// Presentation-only native tooltip. It is composited onto a temporary copy
@@ -320,12 +333,11 @@ impl IndexedFrame {
         }
     }
 
-    fn rgb(&self) -> Vec<u8> {
-        let mut rgb = Vec::with_capacity(self.pixels.len() * 3);
-        for colour in &self.pixels {
-            rgb.extend_from_slice(&EGA_PALETTE[usize::from(*colour & 15)]);
+    fn write_rgb(&self, rgb: &mut Vec<u8>) {
+        rgb.resize(self.pixels.len() * 3, 0);
+        for (colour, destination) in self.pixels.iter().zip(rgb.chunks_exact_mut(3)) {
+            destination.copy_from_slice(&EGA_PALETTE[usize::from(*colour & 15)]);
         }
-        rgb
     }
 
     fn scroll_rows(&mut self, top: usize, line_height: usize, lines: usize, width: usize) {
@@ -353,6 +365,8 @@ pub struct NativeBackend {
     host: Host,
     /// Authoritative indexed game framebuffer.
     frame: IndexedFrame,
+    /// Reused palette-expanded upload buffer for allocation-free refreshes.
+    rgb_frame: Vec<u8>,
     /// Optional directory consulted before embedded resources.
     resource_override: Option<PathBuf>,
     /// Scripted and host key presses waiting for the game loop.
@@ -370,6 +384,8 @@ pub struct NativeBackend {
     /// Wheel motion retained until the map-aware runtime can pan semantic cells.
     horizontal_pan: f32,
     vertical_pan: f32,
+    /// Pinch updates coalesced without quantizing their multiplicative scale.
+    zoom_factor: f32,
     /// Native hover text composited only while presenting an SDL frame.
     pointer_tooltip: Option<PointerTooltipOverlay>,
     /// Latch set by the SDL close event or an explicit quit command.
@@ -424,6 +440,7 @@ impl NativeBackend {
         Ok(Self {
             host,
             frame: IndexedFrame::new(DEFAULT_WIDTH, DEFAULT_HEIGHT),
+            rgb_frame: Vec::with_capacity(DEFAULT_WIDTH * DEFAULT_HEIGHT * 3),
             resource_override,
             keys,
             pointer_position: None,
@@ -432,6 +449,7 @@ impl NativeBackend {
             view_changed: true,
             horizontal_pan: 0.0,
             vertical_pan: 0.0,
+            zoom_factor: 1.0,
             pointer_tooltip: None,
             quit_requested: false,
             dirty: true,
@@ -461,15 +479,15 @@ impl NativeBackend {
     /// Present the indexed framebuffer if any drawing operation made it dirty.
     pub fn present(&mut self) {
         if self.dirty {
-            let rgb = if let Some(tooltip) = &self.pointer_tooltip {
+            if let Some(tooltip) = &self.pointer_tooltip {
                 let mut composited = self.frame.clone();
                 tooltip.draw(&mut composited, self.text_scale);
-                composited.rgb()
+                composited.write_rgb(&mut self.rgb_frame);
             } else {
-                self.frame.rgb()
-            };
+                self.frame.write_rgb(&mut self.rgb_frame);
+            }
             self.host
-                .present(&rgb)
+                .present(&self.rgb_frame)
                 .expect("SDL must present the native game framebuffer");
             self.dirty = false;
         }
@@ -512,7 +530,21 @@ impl NativeBackend {
             frame_size,
             horizontal_pan: std::mem::take(&mut self.horizontal_pan),
             vertical_pan: std::mem::take(&mut self.vertical_pan),
+            zoom_factor: std::mem::replace(&mut self.zoom_factor, 1.0),
         }
+    }
+
+    /// Configure the presentation-only crop used for smooth native map
+    /// panning and map-only zoom. Changing it dirties presentation pixels but
+    /// does not redraw the semantic dungeon cells.
+    pub fn set_map_presentation(&mut self, presentation: Option<MapPresentation>) {
+        self.host.set_map_presentation(presentation);
+        let pointer_position = self.host.current_pointer_position().and_then(pixel_point);
+        if self.pointer_position != pointer_position {
+            self.pointer_position = pointer_position;
+            self.pointer_moved_at = Some(Instant::now());
+        }
+        self.dirty = true;
     }
 
     /// Replace the indexed gameplay surface after a native camera reflow.
@@ -528,6 +560,16 @@ impl NativeBackend {
         self.pointer_position = None;
         self.pointer_moved_at = Some(Instant::now());
         self.pointer_clicks.clear();
+        self.pointer_tooltip = None;
+        self.pen = PixelPoint::default();
+        self.dirty = true;
+    }
+
+    /// Clear a resized gameplay surface without presenting the intermediate
+    /// blank frame. Camera reflow redraws cells and panels before submitting
+    /// one completed frame, avoiding a visible and expensive double refresh.
+    pub fn clear_native_frame(&mut self) {
+        self.frame.clear(self.background_colour);
         self.pointer_tooltip = None;
         self.pen = PixelPoint::default();
         self.dirty = true;
@@ -721,9 +763,13 @@ impl NativeBackend {
                     self.horizontal_pan += horizontal;
                     self.vertical_pan += vertical;
                 }
+                HostEvent::Zoom { factor } => {
+                    if factor.is_finite() && factor > 0.0 {
+                        self.zoom_factor *= factor;
+                    }
+                }
                 HostEvent::ViewChanged => {
                     self.view_changed = true;
-                    redraw_requested = true;
                 }
                 HostEvent::Redraw => redraw_requested = true,
                 HostEvent::Quit => {
@@ -967,6 +1013,7 @@ impl DisplayBackend for NativeBackend {
     }
 
     fn clear_screen(&mut self) {
+        self.host.set_map_presentation(None);
         self.frame.clear(self.background_colour);
         self.pen = PixelPoint::default();
         self.dirty = true;

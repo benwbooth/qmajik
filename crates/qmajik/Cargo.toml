@@ -12,7 +12,7 @@ name = "qmajik"
 path = "src/lib.rs"
 
 [dependencies]
-sdl2 = { version = "0.37", default-features = false, features = ["use-pkgconfig"] }
+sdl2 = { version = "0.37", default-features = false, features = ["unsafe_textures", "use-pkgconfig"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 

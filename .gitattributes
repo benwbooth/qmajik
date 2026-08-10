@@ -5,3 +5,4 @@
 /recomp/probes/*.c text eol=crlf
 /recomp/candidates/*.c text eol=crlf
 /recomp/drafts/** -whitespace
+*.pdf binary

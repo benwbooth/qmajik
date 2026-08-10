@@ -62,9 +62,15 @@ pub enum HostEvent {
     /// Wheel or two-finger scroll distance in native SDL units.
     Pan {
         /// Positive values move the camera toward larger screen-x map rows.
+        /// Distances are logical presentation pixels, not dungeon cells.
         horizontal: f32,
         /// Positive values are SDL's conventional upward wheel motion.
         vertical: f32,
+    },
+    /// Incremental map-camera magnification requested by a pinch gesture.
+    Zoom {
+        /// Multiplicative scale change; values above one zoom in.
+        factor: f32,
     },
     /// Window size or presentation zoom changed the usable logical surface.
     ViewChanged,
@@ -81,20 +87,16 @@ pub enum HostEvent {
 /// asks for tones around ten kilohertz where hearing is least sensitive.
 const SPEAKER_LEVEL: f32 = 0.12;
 
-/// Native presentation begins at two physical pixels per recovered pixel.
-const INITIAL_PRESENTATION_ZOOM: f32 = 2.0;
-/// Useful camera limits: 75% still keeps glyphs legible, while 4x leaves a
-/// small but playable map beside the fixed-width status panel.
-const MINIMUM_PRESENTATION_ZOOM: f32 = 0.75;
-const MAXIMUM_PRESENTATION_ZOOM: f32 = 4.0;
+/// Text and non-map UI always use two physical pixels per recovered pixel.
+const FIXED_PRESENTATION_SCALE: f32 = 2.0;
 /// SDL reports multi-touch distance as a small normalized delta.
 const MULTI_GESTURE_ZOOM_SENSITIVITY: f32 = 8.0;
 /// Desktop environments commonly encode trackpad pinch as Ctrl+wheel.
 const CONTROL_WHEEL_ZOOM_SENSITIVITY: f32 = 0.08;
-/// One wheel unit should move far enough to make browsing a 100-by-50-cell
-/// dungeon practical. Fractional high-resolution trackpad motion is retained
-/// by the runtime, so this acceleration does not discard smooth input.
-const WHEEL_PAN_CELLS_PER_UNIT: f32 = 4.0;
+/// Convert SDL's device-dependent wheel unit into logical screen pixels. A
+/// high-resolution trackpad commonly sends small fractions, which remain
+/// fractional until the map compositor consumes them.
+const WHEEL_PAN_PIXELS_PER_UNIT: f32 = 64.0;
 
 /// SDL3 gesture types that SDL2-compat currently leaves in the SDL2 queue.
 ///
@@ -139,6 +141,27 @@ struct ScaledViewport {
     width: u32,
     /// Scaled height after applying the current continuous zoom factor.
     height: u32,
+}
+
+/// Source and destination rectangles for the native map-only camera.
+///
+/// The dungeon is cropped and nearest-neighbour scaled independently. The
+/// recovered status column and message rows are copied at the fixed 2x UI
+/// scale, so camera zoom never changes the DOS font size.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MapPresentation {
+    /// Cropped dungeon pixels in the recovered framebuffer.
+    pub map_source: Rect,
+    /// Dungeon area in logical 2x-presentation coordinates.
+    pub map_destination: Rect,
+    /// First source pixel of the fixed-width status-and-gap column.
+    pub status_source_x: i32,
+    /// Width of the status-and-gap column in recovered pixels.
+    pub status_width: u32,
+    /// First source row of the fixed-height message panel.
+    pub message_source_y: i32,
+    /// Height of the message panel in recovered pixels.
+    pub message_height: u32,
 }
 
 fn scaled_viewport(
@@ -210,6 +233,76 @@ fn framebuffer_point(
     })
 }
 
+fn point_in_rect(x: i64, y: i64, rect: Rect) -> bool {
+    x >= i64::from(rect.x())
+        && y >= i64::from(rect.y())
+        && x < i64::from(rect.x()) + i64::from(rect.width())
+        && y < i64::from(rect.y()) + i64::from(rect.height())
+}
+
+/// Reverse the map compositor so pointer hit testing follows the cropped map
+/// and the relocated fixed-scale panels rather than the uncomposited frame.
+fn presented_framebuffer_point(
+    x: i32,
+    y: i32,
+    window_size: (u32, u32),
+    output_size: (u32, u32),
+    frame_size: (u32, u32),
+    layout: MapPresentation,
+) -> Option<FramePoint> {
+    let (window_width, window_height) = window_size;
+    let (output_width, output_height) = output_size;
+    if x < 0 || y < 0 || window_width == 0 || window_height == 0 {
+        return None;
+    }
+    let output_x = i64::from(x) * i64::from(output_width) / i64::from(window_width);
+    let output_y = i64::from(y) * i64::from(output_height) / i64::from(window_height);
+    let map_destination = Host::fixed_destination(layout.map_destination);
+    if point_in_rect(output_x, output_y, map_destination) {
+        let local_x = output_x - i64::from(map_destination.x());
+        let local_y = output_y - i64::from(map_destination.y());
+        return Some(FramePoint {
+            x: layout.map_source.x() as u32
+                + (local_x * i64::from(layout.map_source.width())
+                    / i64::from(map_destination.width())) as u32,
+            y: layout.map_source.y() as u32
+                + (local_y * i64::from(layout.map_source.height())
+                    / i64::from(map_destination.height())) as u32,
+        });
+    }
+
+    let status_height = u32::try_from(layout.message_source_y.max(0))
+        .unwrap_or(0)
+        .min(frame_size.1);
+    let status_destination = Rect::new(
+        map_destination.right(),
+        0,
+        layout.status_width * FIXED_PRESENTATION_SCALE as u32,
+        status_height * FIXED_PRESENTATION_SCALE as u32,
+    );
+    if point_in_rect(output_x, output_y, status_destination) {
+        return Some(FramePoint {
+            x: layout.status_source_x as u32
+                + ((output_x - i64::from(status_destination.x())) / FIXED_PRESENTATION_SCALE as i64)
+                    as u32,
+            y: (output_y / FIXED_PRESENTATION_SCALE as i64) as u32,
+        });
+    }
+
+    let message_destination = Rect::new(
+        0,
+        map_destination.bottom(),
+        frame_size.0 * FIXED_PRESENTATION_SCALE as u32,
+        layout.message_height * FIXED_PRESENTATION_SCALE as u32,
+    );
+    point_in_rect(output_x, output_y, message_destination).then_some(FramePoint {
+        x: (output_x / FIXED_PRESENTATION_SCALE as i64) as u32,
+        y: layout.message_source_y as u32
+            + ((output_y - i64::from(message_destination.y())) / FIXED_PRESENTATION_SCALE as i64)
+                as u32,
+    })
+}
+
 fn logical_frame_size(output_width: u32, output_height: u32, zoom: f32) -> (u32, u32) {
     (
         ((output_width as f32 / zoom).floor() as u32).max(1),
@@ -217,14 +310,10 @@ fn logical_frame_size(output_width: u32, output_height: u32, zoom: f32) -> (u32,
     )
 }
 
-fn adjusted_zoom(current: f32, logarithmic_delta: f32) -> f32 {
-    (current * logarithmic_delta.exp()).clamp(MINIMUM_PRESENTATION_ZOOM, MAXIMUM_PRESENTATION_ZOOM)
-}
-
 fn accelerated_wheel_pan(horizontal: f32, vertical: f32) -> (f32, f32) {
     (
-        horizontal * WHEEL_PAN_CELLS_PER_UNIT,
-        vertical * WHEEL_PAN_CELLS_PER_UNIT,
+        horizontal * WHEEL_PAN_PIXELS_PER_UNIT,
+        vertical * WHEEL_PAN_PIXELS_PER_UNIT,
     )
 }
 
@@ -321,10 +410,11 @@ impl AudioCallback for SpeakerCallback {
 /// state. The higher-level backend retains the indexed framebuffer and all
 /// recovered I/O conventions.
 pub struct Host {
+    /// Reused streaming texture. It is declared before `canvas` so SDL drops
+    /// it while its renderer is still alive.
+    texture: Option<sdl2::render::Texture>,
     /// Accelerated renderer for the resizable application window.
     canvas: sdl2::render::Canvas<sdl2::video::Window>,
-    /// Factory used to create an RGB streaming texture for each presentation.
-    texture_creator: sdl2::render::TextureCreator<sdl2::video::WindowContext>,
     /// Keeps SDL's process event subsystem alive for the lifetime of the host.
     _events: sdl2::EventPump,
     /// Keeps SDL's tick clock alive so queued pointer timestamps can be mapped
@@ -340,8 +430,9 @@ pub struct Host {
     width: u32,
     /// Height of the source framebuffer currently presented.
     height: u32,
-    /// Physical-output pixels used for each logical framebuffer pixel.
-    zoom: f32,
+    /// Optional map-only crop. Full-screen pages leave this unset and use the
+    /// ordinary fixed 2x presentation path.
+    map_presentation: Option<MapPresentation>,
     /// Translated events not yet drained by the backend.
     pending: VecDeque<HostEvent>,
 }
@@ -370,7 +461,9 @@ impl Host {
             .map_err(|e| e.to_string())?;
         let mut canvas = window.into_canvas().build().map_err(|e| e.to_string())?;
         canvas.set_draw_color(Color::RGB(0, 0, 0));
-        let texture_creator = canvas.texture_creator();
+        let texture = canvas
+            .create_texture_streaming(PixelFormatEnum::RGB24, width, height)
+            .map_err(|e| e.to_string())?;
         let events = sdl.event_pump()?;
         let timer = sdl.timer()?;
 
@@ -426,8 +519,8 @@ impl Host {
             .as_ref()
             .map_or(48_000, |device| device.spec().freq as u32);
         Ok(Host {
+            texture: Some(texture),
             canvas,
-            texture_creator,
             _events: events,
             timer,
             speaker,
@@ -435,7 +528,7 @@ impl Host {
             audio_sample_rate,
             width,
             height,
-            zoom: INITIAL_PRESENTATION_ZOOM,
+            map_presentation: None,
             pending: VecDeque::new(),
         })
     }
@@ -443,16 +536,48 @@ impl Host {
     /// Change the size of the picture being shown. The window itself keeps
     /// its shape; only the source dimensions change.
     pub fn resize_framebuffer(&mut self, width: u32, height: u32) {
+        if self.width != width || self.height != height {
+            self.texture = None;
+        }
         self.width = width;
         self.height = height;
     }
 
+    /// Select a map-only camera crop, or restore ordinary full-frame output.
+    pub fn set_map_presentation(&mut self, presentation: Option<MapPresentation>) {
+        self.map_presentation = presentation;
+    }
+
+    /// Re-evaluate the live pointer after a presentation-only camera change;
+    /// SDL does not emit motion when the world moves beneath a stationary
+    /// cursor.
+    pub fn current_pointer_position(&self) -> Option<FramePoint> {
+        let mouse = self._events.mouse_state();
+        self.pointer_position(mouse.x(), mouse.y())
+    }
+
+    fn fixed_destination(rect: Rect) -> Rect {
+        Rect::new(
+            (rect.x() as f32 * FIXED_PRESENTATION_SCALE).round() as i32,
+            (rect.y() as f32 * FIXED_PRESENTATION_SCALE).round() as i32,
+            (rect.width() as f32 * FIXED_PRESENTATION_SCALE).round() as u32,
+            (rect.height() as f32 * FIXED_PRESENTATION_SCALE).round() as u32,
+        )
+    }
+
     /// Present one frame. `rgb` is `width * height * 3` bytes.
     pub fn present(&mut self, rgb: &[u8]) -> Result<(), String> {
-        let mut texture = self
-            .texture_creator
-            .create_texture_streaming(PixelFormatEnum::RGB24, self.width, self.height)
-            .map_err(|e| e.to_string())?;
+        if self.texture.is_none() {
+            self.texture = Some(
+                self.canvas
+                    .create_texture_streaming(PixelFormatEnum::RGB24, self.width, self.height)
+                    .map_err(|e| e.to_string())?,
+            );
+        }
+        let texture = self
+            .texture
+            .as_mut()
+            .expect("streaming texture was created above");
         texture
             .update(None, rgb, self.width as usize * 3)
             .map_err(|e| e.to_string())?;
@@ -460,16 +585,73 @@ impl Host {
         if output_width == 0 || output_height == 0 {
             return Ok(());
         }
-        let viewport = scaled_viewport(
-            self.width,
-            self.height,
-            output_width,
-            output_height,
-            self.zoom,
-        );
-        let destination = Rect::new(viewport.x, viewport.y, viewport.width, viewport.height);
         self.canvas.clear();
-        self.canvas.copy(&texture, None, destination)?;
+        if let Some(layout) = self.map_presentation {
+            // Lay down the fixed-scale recovered frame first. The transformed
+            // map, status, and message copies below cover its dynamic regions;
+            // the untouched top and left margins retain the original layered
+            // border instead of becoming featureless letterbox black.
+            self.canvas.copy(
+                texture,
+                None,
+                Rect::new(
+                    0,
+                    0,
+                    self.width * FIXED_PRESENTATION_SCALE as u32,
+                    self.height * FIXED_PRESENTATION_SCALE as u32,
+                ),
+            )?;
+            let map_destination = Self::fixed_destination(layout.map_destination);
+            self.canvas
+                .copy(texture, layout.map_source, map_destination)?;
+
+            let status_height = u32::try_from(layout.message_source_y.max(0))
+                .unwrap_or(0)
+                .min(self.height);
+            if layout.status_width != 0 && status_height != 0 {
+                let status_source = Rect::new(
+                    layout.status_source_x,
+                    0,
+                    layout.status_width.min(self.width),
+                    status_height,
+                );
+                let status_destination = Rect::new(
+                    map_destination.right(),
+                    0,
+                    layout.status_width * FIXED_PRESENTATION_SCALE as u32,
+                    status_height * FIXED_PRESENTATION_SCALE as u32,
+                );
+                self.canvas
+                    .copy(texture, status_source, status_destination)?;
+            }
+
+            let message_source_y = u32::try_from(layout.message_source_y.max(0)).unwrap_or(0);
+            let message_height = layout
+                .message_height
+                .min(self.height.saturating_sub(message_source_y));
+            if message_height != 0 {
+                let message_source =
+                    Rect::new(0, layout.message_source_y, self.width, message_height);
+                let message_destination = Rect::new(
+                    0,
+                    map_destination.bottom(),
+                    self.width * FIXED_PRESENTATION_SCALE as u32,
+                    message_height * FIXED_PRESENTATION_SCALE as u32,
+                );
+                self.canvas
+                    .copy(texture, message_source, message_destination)?;
+            }
+        } else {
+            let viewport = scaled_viewport(
+                self.width,
+                self.height,
+                output_width,
+                output_height,
+                FIXED_PRESENTATION_SCALE,
+            );
+            let destination = Rect::new(viewport.x, viewport.y, viewport.width, viewport.height);
+            self.canvas.copy(texture, None, destination)?;
+        }
         self.canvas.present();
         Ok(())
     }
@@ -514,13 +696,23 @@ impl Host {
     fn pointer_position(&self, x: i32, y: i32) -> Option<FramePoint> {
         let window_size = self.canvas.window().size();
         let output_size = self.canvas.output_size().ok()?;
+        if let Some(layout) = self.map_presentation {
+            return presented_framebuffer_point(
+                x,
+                y,
+                window_size,
+                output_size,
+                (self.width, self.height),
+                layout,
+            );
+        }
         framebuffer_point(
             x,
             y,
             window_size,
             output_size,
             (self.width, self.height),
-            self.zoom,
+            FIXED_PRESENTATION_SCALE,
         )
     }
 
@@ -531,16 +723,7 @@ impl Host {
             .canvas
             .output_size()
             .unwrap_or_else(|_| self.canvas.window().size());
-        logical_frame_size(output.0, output.1, self.zoom)
-    }
-
-    fn change_zoom(&mut self, logarithmic_delta: f32) -> bool {
-        let zoom = adjusted_zoom(self.zoom, logarithmic_delta);
-        if (zoom - self.zoom).abs() <= f32::EPSILON {
-            return false;
-        }
-        self.zoom = zoom;
-        true
+        logical_frame_size(output.0, output.1, FIXED_PRESENTATION_SCALE)
     }
 
     fn retain_game_event(&mut self, event: PolledHostEvent) {
@@ -548,12 +731,8 @@ impl Host {
             PolledHostEvent::Sdl2(event) => event,
             PolledHostEvent::Sdl3PinchUpdate { scale, window_id } => {
                 let belongs_to_window = window_id == 0 || window_id == self.canvas.window().id();
-                if belongs_to_window
-                    && scale.is_finite()
-                    && scale > 0.0
-                    && self.change_zoom(scale.ln())
-                {
-                    self.pending.push_back(HostEvent::ViewChanged);
+                if belongs_to_window && scale.is_finite() && scale > 0.0 {
+                    self.pending.push_back(HostEvent::Zoom { factor: scale });
                 }
                 return;
             }
@@ -610,8 +789,9 @@ impl Host {
                 let modifiers =
                     unsafe { Mod::from_bits_truncate(sdl2::sys::SDL_GetModState() as u16) };
                 if modifiers.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD) {
-                    self.change_zoom(vertical * CONTROL_WHEEL_ZOOM_SENSITIVITY)
-                        .then_some(HostEvent::ViewChanged)
+                    Some(HostEvent::Zoom {
+                        factor: (vertical * CONTROL_WHEEL_ZOOM_SENSITIVITY).exp(),
+                    })
                 } else {
                     let (horizontal, vertical) = accelerated_wheel_pan(horizontal, vertical);
                     Some(HostEvent::Pan {
@@ -620,9 +800,9 @@ impl Host {
                     })
                 }
             }
-            Event::MultiGesture { d_dist, .. } => self
-                .change_zoom(d_dist * MULTI_GESTURE_ZOOM_SENSITIVITY)
-                .then_some(HostEvent::ViewChanged),
+            Event::MultiGesture { d_dist, .. } => Some(HostEvent::Zoom {
+                factor: (d_dist * MULTI_GESTURE_ZOOM_SENSITIVITY).exp(),
+            }),
             Event::Window {
                 timestamp,
                 win_event: WindowEvent::Leave,
@@ -640,7 +820,7 @@ impl Host {
                 ..
             } => {
                 self.pending.push_back(HostEvent::ViewChanged);
-                Some(HostEvent::Redraw)
+                None
             }
             event => translate_event(event),
         };
@@ -970,16 +1150,28 @@ mod tests {
     }
 
     #[test]
-    fn pinch_zoom_is_continuous_and_bounded() {
-        assert!((adjusted_zoom(2.0, 0.1) - 2.210_342).abs() < 0.000_01);
-        assert!((adjusted_zoom(2.0, 1.125_f32.ln()) - 2.25).abs() < f32::EPSILON);
-        assert_eq!(adjusted_zoom(2.0, -100.0), MINIMUM_PRESENTATION_ZOOM);
-        assert_eq!(adjusted_zoom(2.0, 100.0), MAXIMUM_PRESENTATION_ZOOM);
+    fn high_resolution_wheel_motion_is_accelerated_without_losing_fractions() {
+        assert_eq!(accelerated_wheel_pan(0.25, -0.5), (16.0, -32.0));
     }
 
     #[test]
-    fn high_resolution_wheel_motion_is_accelerated_without_losing_fractions() {
-        assert_eq!(accelerated_wheel_pan(0.25, -0.5), (1.0, -2.0));
+    fn pointer_coordinates_reverse_the_map_crop_and_fixed_panels() {
+        let layout = MapPresentation {
+            map_source: Rect::new(25, 30, 240, 160),
+            map_destination: Rect::new(20, 23, 480, 320),
+            status_source_x: 280,
+            status_width: 140,
+            message_source_y: 200,
+            message_height: 140,
+        };
+        assert_eq!(
+            presented_framebuffer_point(40, 46, (1_280, 960), (1_280, 960), (640, 480), layout,),
+            Some(FramePoint { x: 25, y: 30 })
+        );
+        assert_eq!(
+            presented_framebuffer_point(1_000, 100, (1_280, 960), (1_280, 960), (640, 480), layout,),
+            Some(FramePoint { x: 280, y: 50 })
+        );
     }
 
     #[test]
