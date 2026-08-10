@@ -75,6 +75,12 @@ pub struct RenderedMenuEntry {
 
 /// Cross-unit and host operations used by `menuall.c`.
 pub trait MenuGameServices: ItemCommandGameServices {
+    /// Native pointer frontends can request the visible list immediately so
+    /// every choice has a mouse hit box; recovered keyboard-only frontends
+    /// retain the compact `?` prompt first.
+    fn prefer_visible_menu_page(&self) -> bool {
+        false
+    }
     /// Clear menu rows.
     fn clear_menu_rows(&mut self, rows: usize);
     /// Render menu page.
@@ -278,7 +284,7 @@ pub fn select_menu_list_record(
         return None;
     }
     let mut full_page_opened = false;
-    let mut key = if open_full_page_immediately {
+    let mut key = if open_full_page_immediately || services.prefer_visible_menu_page() {
         GameKey::QuestionMark.code()
     } else {
         services.write_message_line(&format!(
@@ -383,7 +389,11 @@ pub fn select_ability_from_menu(
         char::from(state.entries[0].key),
         char::from(state.entries[state.entries.len() - 1].key)
     ));
-    let mut key = services.read_key_code();
+    let mut key = if services.prefer_visible_menu_page() {
+        GameKey::QuestionMark.code()
+    } else {
+        services.read_key_code()
+    };
     let page_rows = if state.entries.len() > 15 {
         16
     } else {

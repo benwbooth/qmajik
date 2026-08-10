@@ -44,13 +44,20 @@ pub enum HostEvent {
     /// A key translated to the BIOS scan-code/ASCII word expected by gameplay.
     Key(BiosKey),
     /// The pointer moved, with `None` representing a letterbox or window exit.
-    PointerMoved(Option<FramePoint>),
+    PointerMoved {
+        /// Source-framebuffer coordinate, when the pointer is over the image.
+        position: Option<FramePoint>,
+        /// Wall-clock instant represented by SDL's event timestamp.
+        occurred_at: Instant,
+    },
     /// A supported mouse button was pressed at an optional source coordinate.
     PointerPressed {
         /// Which semantic mouse button was pressed.
         button: HostMouseButton,
         /// Source coordinate, or `None` when the click fell in a black border.
         position: Option<FramePoint>,
+        /// Wall-clock instant represented by SDL's event timestamp.
+        occurred_at: Instant,
     },
     /// The existing framebuffer must be presented again after a window event.
     Redraw,
@@ -140,6 +147,11 @@ fn framebuffer_point(
         x: (local_x * i64::from(source_width) / i64::from(viewport.width)) as u32,
         y: (local_y * i64::from(source_height) / i64::from(viewport.height)) as u32,
     })
+}
+
+/// Age of a queued SDL event in its wrapping 32-bit millisecond clock.
+const fn event_age_milliseconds(current_ticks: u32, event_ticks: u32) -> u32 {
+    current_ticks.wrapping_sub(event_ticks)
 }
 
 /// The PC speaker: one square wave, on or off.
@@ -236,6 +248,9 @@ pub struct Host {
     texture_creator: sdl2::render::TextureCreator<sdl2::video::WindowContext>,
     /// Keeps SDL's process event subsystem alive for the lifetime of the host.
     _events: sdl2::EventPump,
+    /// Keeps SDL's tick clock alive so queued pointer timestamps can be mapped
+    /// back to the instant at which the movement actually happened.
+    timer: sdl2::TimerSubsystem,
     /// Audio state written by gameplay and consumed by SDL's callback thread.
     speaker: Arc<Mutex<Speaker>>,
     /// Playback device; retaining it keeps callback delivery active.
@@ -276,6 +291,7 @@ impl Host {
         canvas.set_draw_color(Color::RGB(0, 0, 0));
         let texture_creator = canvas.texture_creator();
         let events = sdl.event_pump()?;
+        let timer = sdl.timer()?;
 
         let speaker = Arc::new(Mutex::new(Speaker {
             frequency: 0.0,
@@ -332,6 +348,7 @@ impl Host {
             canvas,
             texture_creator,
             _events: events,
+            timer,
             speaker,
             _audio: audio,
             audio_sample_rate,
@@ -414,11 +431,18 @@ impl Host {
 
     fn retain_game_event(&mut self, event: Event) {
         let translated = match event {
-            Event::MouseMotion { x, y, .. } => {
-                Some(HostEvent::PointerMoved(self.pointer_position(x, y)))
-            }
+            Event::MouseMotion {
+                timestamp, x, y, ..
+            } => Some(HostEvent::PointerMoved {
+                position: self.pointer_position(x, y),
+                occurred_at: self.event_instant(timestamp),
+            }),
             Event::MouseButtonDown {
-                mouse_btn, x, y, ..
+                timestamp,
+                mouse_btn,
+                x,
+                y,
+                ..
             } => {
                 let button = match mouse_btn {
                     MouseButton::Left => HostMouseButton::Left,
@@ -428,17 +452,31 @@ impl Host {
                 Some(HostEvent::PointerPressed {
                     button,
                     position: self.pointer_position(x, y),
+                    occurred_at: self.event_instant(timestamp),
                 })
             }
             Event::Window {
+                timestamp,
                 win_event: WindowEvent::Leave,
                 ..
-            } => Some(HostEvent::PointerMoved(None)),
+            } => Some(HostEvent::PointerMoved {
+                position: None,
+                occurred_at: self.event_instant(timestamp),
+            }),
             event => translate_event(event),
         };
         if let Some(event) = translated {
             self.pending.push_back(event);
         }
+    }
+
+    /// Convert SDL's wrapping millisecond tick into a Rust wall-clock instant.
+    /// SDL retains the original timestamp while an event waits in its queue.
+    fn event_instant(&self, timestamp: u32) -> Instant {
+        let age = event_age_milliseconds(self.timer.ticks(), timestamp);
+        let now = Instant::now();
+        now.checked_sub(Duration::from_millis(u64::from(age)))
+            .unwrap_or(now)
     }
 
     /// Drain keyboard, pointer, window, and quit input.
@@ -724,6 +762,12 @@ mod tests {
             framebuffer_point(900, 400, (1_000, 800), (1_000, 800), (640, 480)),
             None
         );
+    }
+
+    #[test]
+    fn queued_event_age_survives_the_sdl_tick_wrap() {
+        assert_eq!(event_age_milliseconds(5_000, 4_125), 875);
+        assert_eq!(event_age_milliseconds(100, u32::MAX - 49), 150);
     }
 
     #[test]

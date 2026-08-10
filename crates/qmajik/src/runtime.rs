@@ -17,7 +17,7 @@ use crate::commands::{self, CommandGameServices, CommandState};
 use crate::deitysys::{DeityGameServices, DeityState};
 use crate::display::{self, DisplayBackend, DisplayState, DosColour, PixelPoint, PixelRect};
 use crate::effacts::{EffectActionGameServices, EffectActionState};
-use crate::fightall::FightGameServices;
+use crate::fightall::{self, FightGameServices};
 use crate::gameinit::{
     self, EffectContext, GameInitServices, GameInitState, PlayerCommand, PlayerPointerAction,
     ViewportCell,
@@ -46,7 +46,7 @@ use crate::typeall::ActionTarget;
 use crate::worldsys::{self, WorldGameServices};
 
 use crate::backend::{spin_delay_milliseconds, NativeBackend, PointerButton};
-use crate::catalog_symbols::EffectKindId;
+use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use dispatch::DefinitionHandler;
 
 /// Compact context-menu geometry in unscaled framebuffer pixels.
@@ -64,7 +64,7 @@ const POINTER_TOOLTIP_MAX_COLUMNS: usize = 44;
 const POINTER_TOOLTIP_MAX_ROWS: usize = 10;
 const POINTER_TOOLTIP_MORE_TEXT: &str = "...more details";
 /// Require an intentional hover before covering the map with inspection text.
-const POINTER_TOOLTIP_DELAY: Duration = Duration::from_millis(2_500);
+const POINTER_TOOLTIP_DELAY: Duration = Duration::from_millis(1_000);
 const ADJACENT_CELL_DISTANCE: u8 = 1;
 const POINTER_DELAY_SLICE_MILLISECONDS: u16 = 4;
 const PATH_GRID_AXIS: usize = u8::MAX as usize + 1;
@@ -256,6 +256,79 @@ struct PointerTooltip {
     lines: Vec<String>,
 }
 
+#[derive(Clone, Debug)]
+/// One keyboard-compatible choice in a full-page translated text menu.
+struct ModalMenuRow {
+    key: KeyCode,
+    text: String,
+    text_origin: PixelPoint,
+    bounds: PixelRect,
+}
+
+#[derive(Clone, Debug, Default)]
+/// Mouse and arrow-key state layered over the recovered keyed menu pages.
+struct ModalMenu {
+    rows: Vec<ModalMenuRow>,
+    selected_row: Option<usize>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Tabs in the native player-focused character menu.
+enum CharacterMenuTab {
+    #[default]
+    Overview,
+    Inventory,
+    Equipment,
+    Magic,
+    Game,
+}
+
+impl CharacterMenuTab {
+    const ALL: [Self; 5] = [
+        Self::Overview,
+        Self::Inventory,
+        Self::Equipment,
+        Self::Magic,
+        Self::Game,
+    ];
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Overview => "Overview",
+            Self::Inventory => "Inventory",
+            Self::Equipment => "Equipment",
+            Self::Magic => "Magic",
+            Self::Game => "Game",
+        }
+    }
+
+    const fn menu_key(self) -> KeyCode {
+        CHARACTER_TAB_KEY_BASE + self as KeyCode
+    }
+
+    fn from_menu_key(key: KeyCode) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|candidate| candidate.menu_key() == key)
+    }
+
+    fn shifted(self, delta: isize) -> Self {
+        let index = Self::ALL.iter().position(|tab| *tab == self).unwrap_or(0);
+        let count = Self::ALL.len() as isize;
+        Self::ALL[((index as isize + delta).rem_euclid(count)) as usize]
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// One action in a character-menu tab, dispatched through its original key.
+struct CharacterMenuEntry {
+    label: &'static str,
+    key: KeyCode,
+    target_player: bool,
+}
+
+const CHARACTER_TAB_KEY_BASE: KeyCode = 4_096;
+
 #[derive(Default)]
 /// Native-only pointer interaction state. None of it enters saved game state
 /// or the checksum-exact DOS representation.
@@ -272,6 +345,9 @@ struct PointerUiState {
     /// recovered one-step command, so path following does not bypass gameplay.
     walk_path: VecDeque<Position>,
     menu: Option<PointerMenu>,
+    /// Active translated full-page menu. Each row still resolves to the
+    /// original key, keeping one gameplay selection path for mouse and keys.
+    modal_menu: Option<ModalMenu>,
     pending_direction: Option<Direction>,
     pending_map_target: Option<Position>,
     /// Last cell reported to the modal map-target picker.
@@ -1331,6 +1407,11 @@ impl NativeRuntime {
                 .position
                 .and_then(|point| self.map_position_at_pixel(game, point));
             match (click.button, click.position, target) {
+                (PointerButton::Left, _, Some(target))
+                    if target == game.actors.get(actor).position =>
+                {
+                    return self.open_character_menu(game, actor);
+                }
                 (PointerButton::Left, _, Some(target)) => {
                     return self.start_pointer_walk(game, actor, target);
                 }
@@ -1346,7 +1427,525 @@ impl NativeRuntime {
         self.next_pointer_step(game, actor)
     }
 
+    /// Extract the recovered keyboard accelerator from a rendered menu row.
+    /// Supported forms cover the game's `(s)tart`, `a: item`, and
+    /// `a - action` conventions.
+    fn text_menu_key(text: &str) -> Option<KeyCode> {
+        let text = text.trim_start();
+        if text.starts_with("<ESC>") {
+            return Some(GameKey::Escape.code());
+        }
+        let bytes = text.as_bytes();
+        if bytes.first() == Some(&b'(') && bytes.get(2) == Some(&b')') {
+            return bytes.get(1).copied().map(KeyCode::from);
+        }
+        let selectable_prefix = bytes.get(1) == Some(&b':') || bytes.get(1..4) == Some(b" - ");
+        selectable_prefix
+            .then(|| bytes.first().copied())
+            .flatten()
+            .map(KeyCode::from)
+    }
+
+    /// Install hit boxes over a translated text page. Selection always
+    /// returns the row's original key, so mouse support cannot fork gameplay.
+    fn set_modal_menu_rows(
+        &mut self,
+        rows: impl IntoIterator<Item = (KeyCode, String, PixelPoint)>,
+        row_height: i16,
+    ) {
+        let rows = rows
+            .into_iter()
+            .map(|(key, text, text_origin)| {
+                let text_width = i16::try_from(text.chars().count())
+                    .unwrap_or(i16::MAX)
+                    .saturating_mul(self.display.character_pixel_width);
+                ModalMenuRow {
+                    key,
+                    text,
+                    text_origin,
+                    bounds: PixelRect::new(
+                        text_origin.x,
+                        text_origin.y,
+                        text_origin.x.saturating_add(text_width.max(1)),
+                        text_origin.y.saturating_add(row_height.max(1) - 1),
+                    ),
+                }
+            })
+            .collect::<Vec<_>>();
+        self.pointer.modal_menu = (!rows.is_empty()).then_some(ModalMenu {
+            rows,
+            selected_row: None,
+        });
+    }
+
+    fn modal_menu_row_at(&self, point: PixelPoint) -> Option<usize> {
+        self.pointer
+            .modal_menu
+            .as_ref()?
+            .rows
+            .iter()
+            .position(|row| {
+                point.x >= row.bounds.left
+                    && point.x <= row.bounds.right
+                    && point.y >= row.bounds.top
+                    && point.y <= row.bounds.bottom
+            })
+    }
+
+    fn draw_modal_menu_selection(&mut self, selected_row: Option<usize>) {
+        let Some(menu) = self.pointer.modal_menu.as_ref() else {
+            return;
+        };
+        let rows = menu.rows.clone();
+        let background = self.backend.background_colour();
+        let highlight = if background == DosColour::BrightBlue as u8 {
+            DosColour::Blue as u8
+        } else {
+            DosColour::BrightBlue as u8
+        };
+        for (index, row) in rows.iter().enumerate() {
+            self.backend.fill_rectangle(
+                row.bounds,
+                if selected_row == Some(index) {
+                    highlight
+                } else {
+                    background
+                },
+            );
+            display::draw_game_text_at(
+                &self.display,
+                &GameState::default(),
+                &mut self.backend,
+                self.display.text_colour,
+                row.text_origin,
+                &row.text,
+            );
+        }
+        self.pointer.modal_menu.as_mut().unwrap().selected_row = selected_row;
+        self.backend.present();
+    }
+
+    /// Wait for one translated menu key while adding mouse hover/click and
+    /// Up/Down/Enter navigation to the original single-letter selectors.
+    fn read_modal_menu_key(&mut self) -> KeyCode {
+        loop {
+            if let Some(key) = self.backend.poll_key_code() {
+                match GameKey::from_code(key) {
+                    Some(GameKey::Up | GameKey::Down)
+                        if !self
+                            .pointer
+                            .modal_menu
+                            .as_ref()
+                            .unwrap()
+                            .rows
+                            .iter()
+                            .any(|row| row.key == key) =>
+                    {
+                        let menu = self.pointer.modal_menu.as_ref().unwrap();
+                        let count = menu.rows.len();
+                        let current = menu.selected_row.unwrap_or_else(|| {
+                            if key == GameKey::Up.code() {
+                                0
+                            } else {
+                                count - 1
+                            }
+                        });
+                        let selected = if key == GameKey::Up.code() {
+                            (current + count - 1) % count
+                        } else {
+                            (current + 1) % count
+                        };
+                        self.draw_modal_menu_selection(Some(selected));
+                        continue;
+                    }
+                    Some(GameKey::Enter) => {
+                        if let Some(row) = self
+                            .pointer
+                            .modal_menu
+                            .as_ref()
+                            .and_then(|menu| menu.selected_row)
+                        {
+                            let key = self.pointer.modal_menu.as_ref().unwrap().rows[row].key;
+                            self.pointer.modal_menu = None;
+                            return key;
+                        }
+                        continue;
+                    }
+                    _ => {
+                        self.pointer.modal_menu = None;
+                        return key;
+                    }
+                }
+            }
+
+            let input = self.backend.poll_pointer_input();
+            let hovered = input
+                .position
+                .and_then(|point| self.modal_menu_row_at(point));
+            if self
+                .pointer
+                .modal_menu
+                .as_ref()
+                .is_some_and(|menu| menu.selected_row != hovered)
+            {
+                self.draw_modal_menu_selection(hovered);
+            }
+            if let Some(click) = input.click {
+                if click.button == PointerButton::Right {
+                    self.pointer.modal_menu = None;
+                    return GameKey::Escape.code();
+                }
+                if let Some(row) = click
+                    .position
+                    .and_then(|point| self.modal_menu_row_at(point))
+                {
+                    let key = self.pointer.modal_menu.as_ref().unwrap().rows[row].key;
+                    self.pointer.modal_menu = None;
+                    return key;
+                }
+            }
+            self.backend.present_waiting_frame();
+            self.backend.delay_ms(POINTER_DELAY_SLICE_MILLISECONDS);
+        }
+    }
+
+    /// Make the original inline `(y/n)` prompts clickable without replacing
+    /// their recovered message text or response keys.
+    fn set_inline_prompt_menu(&mut self, line: usize, text: &str) {
+        let lowercase = text.to_ascii_lowercase();
+        let line_height = self.display.character_height / 2 + 5;
+        let message_y = (crate::gameinit::VIEW_COLUMNS + 1) * self.display.step_down;
+        let choice = |column: usize, key: KeyCode, label: &str| {
+            let column = i16::try_from(column).unwrap_or(i16::MAX);
+            (
+                key,
+                label.to_owned(),
+                PixelPoint::new(
+                    self.display.message_x
+                        + column.saturating_mul(self.display.character_pixel_width),
+                    message_y + i16::try_from(line).unwrap_or(i16::MAX) * line_height,
+                ),
+            )
+        };
+        if let Some(marker) = lowercase.find("(y/n") {
+            self.set_modal_menu_rows(
+                [
+                    choice(marker + 1, KeyCode::from(b'y'), "y"),
+                    choice(marker + 3, KeyCode::from(b'n'), "n"),
+                ],
+                line_height.max(1),
+            );
+        } else if let (Some(up), Some(down)) = (lowercase.find("upkey"), lowercase.find("downkey"))
+        {
+            self.set_modal_menu_rows(
+                [
+                    choice(up, GameKey::Up.code(), "upkey"),
+                    choice(down, GameKey::Down.code(), "downkey"),
+                ],
+                line_height.max(1),
+            );
+        }
+    }
+
+    /// Modal pages that accept any key also accept a primary click; secondary
+    /// click remains the universal native cancel gesture.
+    fn read_pointer_aware_key(&mut self) -> KeyCode {
+        loop {
+            if let Some(key) = self.backend.poll_key_code() {
+                return key;
+            }
+            let input = self.backend.poll_pointer_input();
+            if let Some(click) = input.click {
+                return match click.button {
+                    PointerButton::Left => GameKey::Enter.code(),
+                    PointerButton::Right => GameKey::Escape.code(),
+                };
+            }
+            self.backend.present_waiting_frame();
+            self.backend.delay_ms(POINTER_DELAY_SLICE_MILLISECONDS);
+        }
+    }
+
+    fn character_menu_entries(tab: CharacterMenuTab) -> &'static [CharacterMenuEntry] {
+        const OVERVIEW: &[CharacterMenuEntry] = &[
+            CharacterMenuEntry {
+                label: "Character status",
+                key: b'S' as KeyCode,
+                target_player: true,
+            },
+            CharacterMenuEntry {
+                label: "Examine player tile",
+                key: b'x' as KeyCode,
+                target_player: true,
+            },
+        ];
+        const INVENTORY: &[CharacterMenuEntry] = &[
+            CharacterMenuEntry {
+                label: "View pack",
+                key: b'i' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Get item from pack",
+                key: b'g' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Pick up from floor",
+                key: b'p' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Stow held item",
+                key: b'P' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Drop held item",
+                key: b'd' as KeyCode,
+                target_player: false,
+            },
+        ];
+        const EQUIPMENT: &[CharacterMenuEntry] = &[
+            CharacterMenuEntry {
+                label: "View equipment",
+                key: b'e' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Wear item",
+                key: b'w' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Take off item",
+                key: b'T' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Appraise held item",
+                key: b'W' as KeyCode,
+                target_player: false,
+            },
+        ];
+        const MAGIC: &[CharacterMenuEntry] = &[
+            CharacterMenuEntry {
+                label: "Cast spell",
+                key: b'c' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Invoke item or ability",
+                key: b'I' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Read scroll",
+                key: b'R' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Zap wand",
+                key: b'z' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Quaff potion",
+                key: b'q' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Pray or sacrifice",
+                key: b'C' as KeyCode,
+                target_player: false,
+            },
+        ];
+        const GAME: &[CharacterMenuEntry] = &[
+            CharacterMenuEntry {
+                label: "Options",
+                key: b'O' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Save game",
+                key: b'v' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Load game",
+                key: b'L' as KeyCode,
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Help",
+                key: GameKey::QuestionMark.code(),
+                target_player: false,
+            },
+            CharacterMenuEntry {
+                label: "Close menu",
+                key: GameKey::Escape.code(),
+                target_player: false,
+            },
+        ];
+        match tab {
+            CharacterMenuTab::Overview => OVERVIEW,
+            CharacterMenuTab::Inventory => INVENTORY,
+            CharacterMenuTab::Equipment => EQUIPMENT,
+            CharacterMenuTab::Magic => MAGIC,
+            CharacterMenuTab::Game => GAME,
+        }
+    }
+
+    /// Draw a native player sheet whose tabs dispatch the existing recovered
+    /// status, inventory, equipment, magic, and game commands.
+    fn draw_character_menu_page(
+        &mut self,
+        game: &GameState,
+        actor: Id<Actor>,
+        selected_tab: CharacterMenuTab,
+    ) {
+        self.backend.clear_screen();
+        display::draw_layered_viewport_border(&self.display, &mut self.backend);
+        let actor_record = game.actors.get(actor);
+        let name = if actor_record.name.is_empty() {
+            "Player"
+        } else {
+            &actor_record.name
+        };
+        let armour = fightall::total_actor_effect(
+            game,
+            self,
+            actor,
+            EffectTagId::ArmourOrPower.id(),
+            GameInt::from(actor_record.stats.armour_base),
+        );
+        let x = self.display.step_across;
+        let line_height = self.display.step_down;
+        let summary = [
+            format!("CHARACTER: {name}"),
+            format!(
+                "Level {}   HP {}/{}   Mana {}/{}",
+                actor_record.level,
+                actor_record.stats.hit_points,
+                actor_record.stats.maximum_hit_points,
+                actor_record.stats.mana,
+                actor_record.stats.maximum_mana
+            ),
+            format!(
+                "Armor Class (AC) {armour}   Experience (EPS) {}",
+                actor_record.stats.experience
+            ),
+        ];
+        for (index, text) in summary.iter().enumerate() {
+            display::draw_game_text_at(
+                &self.display,
+                game,
+                &mut self.backend,
+                self.display.text_colour,
+                PixelPoint::new(x, line_height * (index as i16 + 1)),
+                text,
+            );
+        }
+
+        let mut modal_rows = Vec::new();
+        let mut tab_x = x;
+        let tab_y = line_height * 5;
+        for tab in CharacterMenuTab::ALL {
+            let text = format!(" {} ", tab.label());
+            let width = i16::try_from(text.chars().count())
+                .unwrap_or(i16::MAX)
+                .saturating_mul(self.display.character_pixel_width);
+            let origin = PixelPoint::new(tab_x, tab_y);
+            if tab == selected_tab {
+                self.backend.fill_rectangle(
+                    PixelRect::new(tab_x, tab_y, tab_x + width, tab_y + line_height - 1),
+                    DosColour::Blue as u8,
+                );
+            }
+            display::draw_game_text_at(
+                &self.display,
+                game,
+                &mut self.backend,
+                self.display.text_colour,
+                origin,
+                &text,
+            );
+            modal_rows.push((tab.menu_key(), text, origin));
+            tab_x = tab_x.saturating_add(width + self.display.character_pixel_width);
+        }
+
+        let entries = Self::character_menu_entries(selected_tab);
+        for (index, entry) in entries.iter().enumerate() {
+            let text = format!("{}: {}", char::from(entry.key as u8), entry.label);
+            let origin = PixelPoint::new(x, line_height * (index as i16 + 7));
+            display::draw_game_text_at(
+                &self.display,
+                game,
+                &mut self.backend,
+                self.display.text_colour,
+                origin,
+                &text,
+            );
+            modal_rows.push((entry.key, text, origin));
+        }
+        display::draw_game_text_at(
+            &self.display,
+            game,
+            &mut self.backend,
+            self.display.text_colour,
+            PixelPoint::new(x, line_height * 15),
+            "Mouse or arrows + Enter; right click/Esc closes",
+        );
+        self.set_modal_menu_rows(modal_rows, line_height);
+        self.backend.present();
+    }
+
+    fn open_character_menu(
+        &mut self,
+        game: &GameState,
+        actor: Id<Actor>,
+    ) -> Option<PlayerPointerAction> {
+        self.update_pointer_hover(game, None, None);
+        self.pointer.walk_path.clear();
+        let frame_bounds = self.backend.current_viewport();
+        let backing = self.backend.capture_image(frame_bounds);
+        let mut tab = CharacterMenuTab::Overview;
+        loop {
+            self.draw_character_menu_page(game, actor, tab);
+            let key = self.read_modal_menu_key();
+            if let Some(selected_tab) = CharacterMenuTab::from_menu_key(key) {
+                tab = selected_tab;
+                continue;
+            }
+            match GameKey::from_code(key) {
+                Some(GameKey::Left) => {
+                    tab = tab.shifted(-1);
+                    continue;
+                }
+                Some(GameKey::Right) => {
+                    tab = tab.shifted(1);
+                    continue;
+                }
+                _ => {}
+            }
+            self.backend.blit_bgi_image(
+                PixelPoint::new(frame_bounds.left, frame_bounds.top),
+                &backing,
+            );
+            self.backend.present();
+            let entry = Self::character_menu_entries(tab)
+                .iter()
+                .find(|entry| entry.key == key)?;
+            if entry.target_player {
+                self.pointer.pending_map_target = Some(game.actors.get(actor).position);
+            }
+            return (entry.key != GameKey::Escape.code())
+                .then_some(PlayerPointerAction::Key(entry.key));
+        }
+    }
+
     fn draw_text_page(&mut self, prompt: &str, entries: impl IntoIterator<Item = String>) {
+        let entries = entries.into_iter().collect::<Vec<_>>();
         self.backend.clear_screen();
         display::draw_layered_viewport_border(&self.display, &mut self.backend);
         let x = self.display.step_across;
@@ -1360,17 +1959,23 @@ impl NativeRuntime {
             prompt,
         );
         y += self.display.step_down;
+        let mut modal_rows = Vec::new();
         for entry in entries {
+            let origin = PixelPoint::new(x, y);
             display::draw_game_text_at(
                 &self.display,
                 &GameState::default(),
                 &mut self.backend,
                 self.display.text_colour,
-                PixelPoint::new(x, y),
+                origin,
                 &entry,
             );
+            if let Some(key) = Self::text_menu_key(&entry) {
+                modal_rows.push((key, entry, origin));
+            }
             y += self.display.step_down;
         }
+        self.set_modal_menu_rows(modal_rows, self.display.step_down);
         self.backend.present();
     }
 
@@ -1399,16 +2004,23 @@ impl NativeRuntime {
     fn draw_new_game_menu(&mut self, difficulty: Difficulty, notice: Option<&str>) {
         self.backend.clear_screen();
         display::draw_layered_viewport_border(&self.display, &mut self.backend);
+        let mut modal_rows = Vec::new();
         for (row, text) in Self::new_game_menu_lines(difficulty, notice) {
+            let origin =
+                PixelPoint::new(self.display.message_x, self.display.character_height * row);
             display::draw_game_text_at(
                 &self.display,
                 &GameState::default(),
                 &mut self.backend,
                 self.display.text_colour,
-                PixelPoint::new(self.display.message_x, self.display.character_height * row),
+                origin,
                 &text,
             );
+            if let Some(key) = Self::text_menu_key(&text) {
+                modal_rows.push((key, text, origin));
+            }
         }
+        self.set_modal_menu_rows(modal_rows, self.display.character_height);
         self.backend.render_message_line(0, TITLE_MENU_PROMPT);
         self.backend.present();
     }
@@ -1456,11 +2068,14 @@ impl MessageSink for NativeRuntime {
 
 impl KeyInput for NativeRuntime {
     fn read_key_code(&mut self) -> KeyCode {
-        self.pointer
-            .pending_direction
-            .take()
-            .map(gameinit::direction_key)
-            .unwrap_or_else(|| self.backend.read_key_code())
+        if let Some(direction) = self.pointer.pending_direction.take() {
+            return gameinit::direction_key(direction);
+        }
+        if self.pointer.modal_menu.is_some() {
+            self.read_modal_menu_key()
+        } else {
+            self.read_pointer_aware_key()
+        }
     }
 }
 
@@ -1662,6 +2277,7 @@ impl MapGameServices for NativeRuntime {
 
     fn render_message_line(&mut self, line: usize, text: &str) {
         self.backend.render_message_line(line, text);
+        self.set_inline_prompt_menu(line, text);
     }
 
     fn report_map_generation_failure(&mut self, marker: &str) -> ! {
@@ -3013,6 +3629,10 @@ impl ItemCommandGameServices for NativeRuntime {
 }
 
 impl MenuGameServices for NativeRuntime {
+    fn prefer_visible_menu_page(&self) -> bool {
+        true
+    }
+
     fn clear_menu_rows(&mut self, rows: usize) {
         for row in 1..=rows {
             for column in 0..24 {
@@ -3030,20 +3650,25 @@ impl MenuGameServices for NativeRuntime {
 
     fn render_menu_page(&mut self, prompt: &str, entries: &[RenderedMenuEntry]) {
         let line_height = self.display.character_height / 2 + 5;
+        let mut modal_rows = Vec::new();
         for (index, entry) in entries.iter().enumerate() {
+            let text = format!("{}{}", entry.caption, entry.detail);
+            let origin = PixelPoint::new(
+                self.display.step_across,
+                self.display.step_down + line_height * (index as i16 + 1),
+            );
             display::draw_game_text_at(
                 &self.display,
                 &GameState::default(),
                 &mut self.backend,
                 self.display.text_colour,
-                PixelPoint::new(
-                    self.display.step_across,
-                    self.display.step_down + line_height * (index as i16 + 1),
-                ),
-                &format!("{}{}", entry.caption, entry.detail),
+                origin,
+                &text,
             );
+            modal_rows.push((KeyCode::from(entry.key), text, origin));
         }
         MessageSink::write_message_line(self, prompt);
+        self.set_modal_menu_rows(modal_rows, line_height);
         self.backend.present();
     }
 
@@ -3904,7 +4529,7 @@ mod tests {
         let hover_started = Instant::now();
         let deadline = hover_started + POINTER_TOOLTIP_DELAY;
 
-        assert_eq!(POINTER_TOOLTIP_DELAY, Duration::from_millis(2_500));
+        assert_eq!(POINTER_TOOLTIP_DELAY, Duration::from_millis(1_000));
         assert!(!pointer_tooltip_is_due(None, deadline));
         assert!(!pointer_tooltip_is_due(
             Some(deadline),
@@ -3936,6 +4561,38 @@ mod tests {
         assert_eq!(TITLE_MENU_PROMPT, "Choose one > ");
         assert_eq!(lines[3], (7, "(d)ifficulty: Balanced".to_owned()));
         assert_eq!(lines[4], (9, "(l)oad saved game".to_owned()));
+    }
+
+    #[test]
+    fn native_text_menus_recognize_every_recovered_accelerator_style() {
+        assert_eq!(NativeRuntime::text_menu_key("(s)tart"), Some(b's'.into()));
+        assert_eq!(NativeRuntime::text_menu_key("a: sword"), Some(b'a'.into()));
+        assert_eq!(NativeRuntime::text_menu_key("g - give"), Some(b'g'.into()));
+        assert_eq!(
+            NativeRuntime::text_menu_key("<ESC> out of game"),
+            Some(GameKey::Escape.code())
+        );
+        assert_eq!(NativeRuntime::text_menu_key("A story line"), None);
+    }
+
+    #[test]
+    fn player_character_menu_tabs_dispatch_existing_game_commands() {
+        for tab in CharacterMenuTab::ALL {
+            assert!(!NativeRuntime::character_menu_entries(tab).is_empty());
+            assert_eq!(CharacterMenuTab::from_menu_key(tab.menu_key()), Some(tab));
+        }
+        let overview = NativeRuntime::character_menu_entries(CharacterMenuTab::Overview);
+        assert!(overview
+            .iter()
+            .any(|entry| entry.key == KeyCode::from(b'S') && entry.target_player));
+        let inventory = NativeRuntime::character_menu_entries(CharacterMenuTab::Inventory);
+        assert!(inventory
+            .iter()
+            .any(|entry| entry.key == KeyCode::from(b'i')));
+        let equipment = NativeRuntime::character_menu_entries(CharacterMenuTab::Equipment);
+        assert!(equipment
+            .iter()
+            .any(|entry| entry.key == KeyCode::from(b'e')));
     }
 
     #[test]

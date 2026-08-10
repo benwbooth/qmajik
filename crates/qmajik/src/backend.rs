@@ -14,7 +14,7 @@ use crate::display::{
     DisplayBackend, DosColour, GraphicsAdapter, GraphicsMode, PictureBlit, PixelPoint, PixelRect,
 };
 use crate::host::{FramePoint, Host, HostEvent, HostMouseButton};
-use crate::platform::{KeyCode, KeyInput, MessageSink};
+use crate::platform::{GameKey, KeyCode, KeyInput, MessageSink};
 
 // Recovered EGA framebuffer and the native window's initial 2x presentation.
 const DEFAULT_WIDTH: usize = 640;
@@ -501,6 +501,21 @@ impl NativeBackend {
         !self.pointer_clicks.is_empty()
     }
 
+    /// Pump host input and remove the oldest translated key without blocking.
+    pub fn poll_key_code(&mut self) -> Option<KeyCode> {
+        self.pump_events();
+        self.keys
+            .pop_front()
+            .or_else(|| self.quit_requested.then_some(GameKey::Escape.code()))
+    }
+
+    /// Present a modal frame and honor the one-shot parity capture hook used
+    /// by headless native smoke tests.
+    pub fn present_waiting_frame(&mut self) {
+        self.dump_frame_once();
+        self.present();
+    }
+
     /// Replace the native floating tooltip shown above the next SDL frame.
     /// Text positions are already resolved by the runtime's map-aware layout.
     pub fn set_pointer_tooltip(
@@ -533,6 +548,11 @@ impl NativeBackend {
     /// Set background colour.
     pub fn set_background_colour(&mut self, colour: u8) {
         self.background_colour = colour & 15;
+    }
+
+    /// Current indexed background used when modal text rows are repainted.
+    pub const fn background_colour(&self) -> u8 {
+        self.background_colour
     }
 
     /// Render message line.
@@ -615,18 +635,25 @@ impl NativeBackend {
         for event in events {
             match event {
                 HostEvent::Key(key) => self.keys.push_back(game_key_code(key)),
-                HostEvent::PointerMoved(position) => {
+                HostEvent::PointerMoved {
+                    position,
+                    occurred_at,
+                } => {
                     let position = position.and_then(pixel_point);
                     if self.pointer_position != position {
                         self.pointer_position = position;
-                        self.pointer_moved_at = Some(Instant::now());
+                        self.pointer_moved_at = Some(occurred_at);
                     }
                 }
-                HostEvent::PointerPressed { button, position } => {
+                HostEvent::PointerPressed {
+                    button,
+                    position,
+                    occurred_at,
+                } => {
                     let position = position.and_then(pixel_point);
                     if self.pointer_position != position {
                         self.pointer_position = position;
-                        self.pointer_moved_at = Some(Instant::now());
+                        self.pointer_moved_at = Some(occurred_at);
                     }
                     self.pointer_clicks.push_back(PointerClick {
                         button: match button {

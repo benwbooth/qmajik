@@ -1,5 +1,27 @@
 {
   "C_Cpp.errorSquiggles": "enabled",
+  "workbench.colorTheme": "MS-DOS Editor Theme",
+  "editor.fontFamily": "'Ac437 IBM VGA 9x16', 'UbuntuMono Nerd Font Mono', 'Hack', 'Droid Sans Mono', monospace",
+  "editor.fontSize": 18,
+  "editor.tokenColorCustomizations": {
+    "textMateRules": [
+      {
+        "scope": [
+          "comment",
+          "punctuation.definition.comment"
+        ],
+        "settings": {
+          "foreground": "#AAAAAA"
+        }
+      }
+    ]
+  },
+  "workbench.colorCustomizations": {
+    "tab.inactiveBackground": "#555555",
+    "tab.inactiveForeground": "#FFFFFF",
+    "list.inactiveSelectionBackground": "#555555",
+    "list.inactiveSelectionForeground": "#FFFFFF"
+  },
   "files.associations": {
     "*.C": "c",
     "*.H": "c"

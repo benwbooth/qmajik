@@ -273,6 +273,15 @@ impl StairTravel {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// One staircase endpoint in a generated level. Pairing by row-major ordinal
+/// keeps both recovered stair pairs reversible instead of routing every stair
+/// through the first fixture of the opposite kind.
+struct StairArrival {
+    kind: TerrainFixtureKind,
+    ordinal: usize,
+}
+
 /// Cross-unit calls and host presentation used by the recovered entry unit.
 /// Integer handler selectors remain data; the final composition dispatches
 /// them to the matching translated Rust function.
@@ -533,7 +542,7 @@ fn initialize_level_at_fixture(
     state: &mut GameInitState,
     game: &mut GameState,
     services: &mut impl GameInitServices,
-    arrival_fixture: Option<TerrainFixtureKind>,
+    arrival: Option<StairArrival>,
 ) {
     services.clear_screen();
     services.draw_dungeon_level_heading(game);
@@ -544,8 +553,11 @@ fn initialize_level_at_fixture(
     clear_level_events(state, game);
     clear_terrain_grid(game);
     services.generate_level_map(&mut state.map, game);
-    let entry = arrival_fixture
-        .and_then(|fixture| find_fixture_position(game, fixture))
+    let entry = arrival
+        .and_then(|arrival| {
+            find_fixture_position(game, arrival.kind, arrival.ordinal)
+                .or_else(|| find_fixture_position(game, arrival.kind, 0))
+        })
         .unwrap_or_default();
     services.replant_party(game, entry);
     services.draw_dungeon_level_heading(game);
@@ -591,8 +603,13 @@ fn clear_level_events(state: &mut GameInitState, game: &mut GameState) {
     }
 }
 
-/// Locate the first fixture of `kind` in row-major map order.
-fn find_fixture_position(game: &GameState, kind: TerrainFixtureKind) -> Option<Position> {
+/// Locate one fixture of `kind` by row-major ordinal.
+fn find_fixture_position(
+    game: &GameState,
+    kind: TerrainFixtureKind,
+    wanted_ordinal: usize,
+) -> Option<Position> {
+    let mut ordinal = 0;
     for row in 0..MAP_ROWS as u8 {
         for column in 0..MAP_COLUMNS as u8 {
             let position = Position::new(row, column);
@@ -602,13 +619,27 @@ fn find_fixture_position(game: &GameState, kind: TerrainFixtureKind) -> Option<P
                 if record.item_class == crate::model::ItemClass::TerrainAndFixtures as u8
                     && record.kind == kind as u8
                 {
-                    return Some(position);
+                    if ordinal == wanted_ordinal {
+                        return Some(position);
+                    }
+                    ordinal += 1;
                 }
                 item = record.next;
             }
         }
     }
     None
+}
+
+/// Return the row-major ordinal of the fixture under one exact square.
+fn fixture_ordinal_at(
+    game: &GameState,
+    position: Position,
+    kind: TerrainFixtureKind,
+) -> Option<usize> {
+    (0..)
+        .map_while(|ordinal| find_fixture_position(game, kind, ordinal))
+        .position(|candidate| candidate == position)
 }
 
 /// Use the staircase beneath the hero and rebuild the adjacent dungeon level.
@@ -636,6 +667,9 @@ fn travel_by_stairs(
         return false;
     }
 
+    let departure_ordinal = fixture_ordinal_at(game, position, travel.departure_fixture())
+        .expect("the validated departure staircase has a row-major ordinal");
+
     let pace = services.pace_after_effects(game, hero);
     game.actors.get_mut(hero).stored_moves = game.actors.get(hero).stored_moves.wrapping_add(pace);
     services.prepare_party_for_level_transition(game, hero);
@@ -643,7 +677,15 @@ fn travel_by_stairs(
         StairTravel::Up => game.dungeon_level -= 1,
         StairTravel::Down => game.dungeon_level += 1,
     }
-    initialize_level_at_fixture(state, game, services, Some(travel.arrival_fixture()));
+    initialize_level_at_fixture(
+        state,
+        game,
+        services,
+        Some(StairArrival {
+            kind: travel.arrival_fixture(),
+            ordinal: departure_ordinal,
+        }),
+    );
     true
 }
 
@@ -2382,6 +2424,8 @@ mod tests {
         viewport_draws: Vec<(ViewportCell, Option<Position>, Option<u8>)>,
         event_result: GameInt,
         effect_result: GameInt,
+        generated_fixtures: Vec<(TerrainFixtureKind, Position)>,
+        replanted_at: Option<Position>,
     }
 
     impl RandomSource for Services {
@@ -2419,9 +2463,22 @@ mod tests {
         fn advance_calendar_clock(&mut self, _game: &mut GameState) {}
         fn draw_dungeon_level_heading(&mut self, _game: &GameState) {}
         fn refresh_creature_panel(&mut self, _game: &GameState, _actor: Id<Actor>) {}
-        fn generate_level_map(&mut self, _state: &mut MapState, _game: &mut GameState) {}
+        fn generate_level_map(&mut self, _state: &mut MapState, game: &mut GameState) {
+            for (kind, position) in self.generated_fixtures.iter().copied() {
+                let fixture = game.items.insert(Item {
+                    item_class: crate::model::ItemClass::TerrainAndFixtures as u8,
+                    kind: kind as u8,
+                    row: position.row,
+                    column: position.column,
+                    ..Item::default()
+                });
+                game.map.cell_mut(position).floor_items = Some(fixture);
+            }
+        }
         fn prepare_party_for_level_transition(&mut self, _game: &mut GameState, _hero: Id<Actor>) {}
-        fn replant_party(&mut self, _game: &mut GameState, _offset: Position) {}
+        fn replant_party(&mut self, _game: &mut GameState, offset: Position) {
+            self.replanted_at = Some(offset);
+        }
         fn refresh_actor_view_edges(&mut self, _game: &mut GameState, _actor: Id<Actor>) {}
         fn draw_hit_points(&mut self, _game: &GameState, _actor: Id<Actor>) {}
         fn draw_mana(&mut self, _game: &GameState, _actor: Id<Actor>) {}
@@ -2554,10 +2611,31 @@ mod tests {
             ..Item::default()
         });
         game.map.cell_mut(stairs_position).floor_items = Some(stairs);
+        let second_position = Position::new(30, 19);
+        let second_stairs = game.items.insert(Item {
+            item_class: crate::model::ItemClass::TerrainAndFixtures as u8,
+            kind: TerrainFixtureKind::Downstairs as u8,
+            row: second_position.row,
+            column: second_position.column,
+            ..Item::default()
+        });
+        game.map.cell_mut(second_position).floor_items = Some(second_stairs);
 
         assert_eq!(
-            find_fixture_position(&game, TerrainFixtureKind::Downstairs),
+            find_fixture_position(&game, TerrainFixtureKind::Downstairs, 0),
             Some(stairs_position)
+        );
+        assert_eq!(
+            fixture_ordinal_at(&game, stairs_position, TerrainFixtureKind::Downstairs),
+            Some(0)
+        );
+        assert_eq!(
+            find_fixture_position(&game, TerrainFixtureKind::Downstairs, 1),
+            Some(second_position)
+        );
+        assert_eq!(
+            fixture_ordinal_at(&game, second_position, TerrainFixtureKind::Downstairs),
+            Some(1)
         );
         assert_eq!(
             find_fixture_position_at(&game, stairs_position, TerrainFixtureKind::Downstairs),
@@ -2609,6 +2687,50 @@ mod tests {
             .messages
             .iter()
             .any(|message| message.contains("sapphire hums")));
+    }
+
+    #[test]
+    fn each_stair_arrives_on_its_matching_return_stair() {
+        let mut state = GameInitState::default();
+        let mut game = map_game();
+        let first_departure = Position::new(8, 5);
+        let second_departure = Position::new(24, 17);
+        let hero = game.actors.insert(Actor {
+            position: second_departure,
+            ..Actor::default()
+        });
+        game.hero = Some(hero);
+        game.focus_actor = Some(hero);
+        game.dungeon_level = STARTING_DUNGEON_LEVEL;
+        game.map.cell_mut(second_departure).actor = Some(hero);
+        for position in [first_departure, second_departure] {
+            let stairs = game.items.insert(Item {
+                item_class: crate::model::ItemClass::TerrainAndFixtures as u8,
+                kind: TerrainFixtureKind::Downstairs as u8,
+                row: position.row,
+                column: position.column,
+                ..Item::default()
+            });
+            game.map.cell_mut(position).floor_items = Some(stairs);
+        }
+        let first_return = Position::new(12, 9);
+        let second_return = Position::new(36, 21);
+        let mut services = Services {
+            generated_fixtures: vec![
+                (TerrainFixtureKind::Upstairs, first_return),
+                (TerrainFixtureKind::Upstairs, second_return),
+            ],
+            ..Services::default()
+        };
+
+        assert!(travel_by_stairs(
+            &mut state,
+            &mut game,
+            &mut services,
+            hero,
+            StairTravel::Down,
+        ));
+        assert_eq!(services.replanted_at, Some(second_return));
     }
 
     #[test]
