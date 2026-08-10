@@ -4,7 +4,8 @@
 //! indexes, PC-speaker tones, and the recovered pseudo-random sequence. This
 //! module implements those contracts semantically; the private `host` module is the
 //! smaller layer that owns actual SDL objects. Keeping the indexed frame until
-//! presentation preserves the DOS drawing rules and crisp integer scaling.
+//! presentation preserves the DOS drawing rules while allowing the native map
+//! camera to resize and zoom without changing indexed drawing semantics.
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -84,6 +85,17 @@ pub struct PointerInput {
     pub moved_at: Option<Instant>,
     /// Oldest click waiting for gameplay.
     pub click: Option<PointerClick>,
+}
+
+/// Native window-camera changes waiting for the map-aware runtime.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NativeViewInput {
+    /// New logical framebuffer size after a resize or pinch, when changed.
+    pub frame_size: Option<(u32, u32)>,
+    /// Accumulated horizontal wheel motion.
+    pub horizontal_pan: f32,
+    /// Accumulated vertical wheel motion.
+    pub vertical_pan: f32,
 }
 
 /// Presentation-only native tooltip. It is composited onto a temporary copy
@@ -353,6 +365,11 @@ pub struct NativeBackend {
     pointer_moved_at: Option<Instant>,
     /// Mouse presses waiting for the native gameplay UI.
     pointer_clicks: VecDeque<PointerClick>,
+    /// Whether window size or zoom changed since gameplay last reflowed.
+    view_changed: bool,
+    /// Wheel motion retained until the map-aware runtime can pan semantic cells.
+    horizontal_pan: f32,
+    vertical_pan: f32,
     /// Native hover text composited only while presenting an SDL frame.
     pointer_tooltip: Option<PointerTooltipOverlay>,
     /// Latch set by the SDL close event or an explicit quit command.
@@ -412,6 +429,9 @@ impl NativeBackend {
             pointer_position: None,
             pointer_moved_at: None,
             pointer_clicks: VecDeque::new(),
+            view_changed: true,
+            horizontal_pan: 0.0,
+            vertical_pan: 0.0,
             pointer_tooltip: None,
             quit_requested: false,
             dirty: true,
@@ -480,6 +500,37 @@ impl NativeBackend {
             moved_at: self.pointer_moved_at,
             click: self.pointer_clicks.pop_front(),
         }
+    }
+
+    /// Pump SDL and drain camera changes. The backend transports pixels and
+    /// deltas; only the runtime knows how many complete dungeon cells fit.
+    pub fn poll_native_view_input(&mut self) -> NativeViewInput {
+        self.pump_events();
+        let frame_size = self.view_changed.then(|| self.host.desired_frame_size());
+        self.view_changed = false;
+        NativeViewInput {
+            frame_size,
+            horizontal_pan: std::mem::take(&mut self.horizontal_pan),
+            vertical_pan: std::mem::take(&mut self.vertical_pan),
+        }
+    }
+
+    /// Replace the indexed gameplay surface after a native camera reflow.
+    /// The caller redraws every semantic cell and panel immediately afterward.
+    pub fn resize_native_framebuffer(&mut self, width: u32, height: u32) {
+        let width = usize::try_from(width).expect("native framebuffer width fits usize");
+        let height = usize::try_from(height).expect("native framebuffer height fits usize");
+        if self.frame.width == width && self.frame.height == height {
+            return;
+        }
+        self.frame.resize(width, height);
+        self.host.resize_framebuffer(width as u32, height as u32);
+        self.pointer_position = None;
+        self.pointer_moved_at = Some(Instant::now());
+        self.pointer_clicks.clear();
+        self.pointer_tooltip = None;
+        self.pen = PixelPoint::default();
+        self.dirty = true;
     }
 
     /// Return the latest pointer position without consuming a queued click.
@@ -662,6 +713,17 @@ impl NativeBackend {
                         },
                         position,
                     });
+                }
+                HostEvent::Pan {
+                    horizontal,
+                    vertical,
+                } => {
+                    self.horizontal_pan += horizontal;
+                    self.vertical_pan += vertical;
+                }
+                HostEvent::ViewChanged => {
+                    self.view_changed = true;
+                    redraw_requested = true;
                 }
                 HostEvent::Redraw => redraw_requested = true,
                 HostEvent::Quit => {

@@ -29,7 +29,7 @@ For a vertical tour through one player turn, read these files in order:
 1. `main.rs` accepts an optional resource-override directory and enters the
    native host. Normal runs use the original VGA resources embedded with
    `include_bytes!`.
-2. `host.rs` owns the SDL event loop, integer-scaled window, keyboard mapping,
+2. `host.rs` owns the SDL event loop, continuously zoomable window, keyboard mapping,
    monotonic waiting, and audio callback.
 3. `runtime.rs` composes persistent game state with the service traits and
    dispatches recovered action/effect identifiers to semantic Rust functions.
@@ -50,7 +50,7 @@ The most useful shared files are:
 | `platform.rs` | Narrow host-independent input, message, randomness, and sound contracts. |
 | `catalogs.rs` | Readable item, actor, action, string, and grant definitions recovered from the DOS data. |
 | `backend.rs` | Indexed framebuffer, drawing primitives, resource decoding, and queued keyboard/pointer host events. |
-| `host.rs` | SDL2 window/audio ownership and exact reverse mapping from integer-scaled window coordinates to source-framebuffer mouse pixels. |
+| `host.rs` | SDL2 window/audio ownership, continuous presentation zoom, wheel/pinch input, and exact reverse mapping from window coordinates to source-framebuffer mouse pixels. |
 | `source_units.rs` | Authoritative mapping of the nineteen C units to Rust modules. |
 | `embedded_resources.rs` | Six immutable DOS graphics, terrain, logo, and rumor resources compiled into the native executable. |
 | `rumors.rs` | All 135 tavern rumors decoded from `RUMORS.H` into readable static Rust data. |
@@ -234,11 +234,14 @@ save/load both in one process and from the title menu in a fresh process.
 
 ## Rendering and timing
 
-Gameplay renders into an indexed 640-by-350 logical framebuffer using the
-original 16-color palette and recovered BGI/VGA algorithms. SDL uploads that
-frame to a texture and presents it at the largest integer scale that fits the
-resizable window, letterboxing the remainder. Nearest-neighbor sampling keeps
-the DOS pixels crisp.
+Gameplay renders into a dynamically sized indexed logical framebuffer using
+the original 16-color palette and recovered BGI/VGA algorithms. It begins with
+the recovered 24-by-16-cell map at 2x presentation zoom. Window growth adds
+complete dungeon cells while retaining the status and message panels; wheel
+input pans the semantic map origin, and trackpad pinch changes zoom at a
+continuous, non-integer scale. SDL uploads the indexed result to a texture,
+centers it with any necessary letterboxing, and uses nearest-neighbor sampling
+to keep the DOS pixels crisp.
 
 The main loop blocks until input, a redraw deadline, or an audio deadline. The
 cursor blink advances from monotonic elapsed time. PC-speaker patterns are

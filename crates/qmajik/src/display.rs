@@ -14,7 +14,8 @@ const GLYPH_KIND_COUNT: usize = 70;
 const GLYPH_PLANE_COUNT: usize = 3;
 const TILE_IMAGE_COUNT: usize = 6;
 
-const DEFAULT_MESSAGE_LINE_LIMIT: u16 = 60;
+/// Recovered maximum message width for the standard 640-pixel display.
+pub const DEFAULT_MESSAGE_LINE_LIMIT: u16 = 60;
 const DEFAULT_PANEL_GAP: u16 = 2;
 const DEFAULT_OPTION_DELAY: u16 = 2_000;
 const DEFAULT_GLYPH_PLANE_COLOURS: [u8; GLYPH_PLANE_COUNT] = [
@@ -26,7 +27,8 @@ const CGA_COLOUR_MESSAGE_LINE_LIMIT: u16 = 35;
 const CGA_COLOUR_VIEWPORT: PixelRect = PixelRect::new(17, 10, 114, 44);
 const CGA_MONOCHROME_VIEWPORT: PixelRect = PixelRect::new(18, 10, 48, 44);
 const CGA_COLOUR_RUN_LIMIT: u16 = 78;
-const CGA_OTHER_RUN_LIMIT: u16 = 53;
+/// Recovered backing-image text run for the standard 640-pixel display.
+pub const STANDARD_RUN_LIMIT: u16 = 53;
 const CGA_COLOUR_REGION_SQUARES: u16 = 35;
 const CGA_MONOCHROME_REGION_SQUARES: u16 = 30;
 const PLANAR_REGION_SQUARES: u16 = 31;
@@ -621,7 +623,7 @@ fn configure_cga_colour(
         state.glyph_plane_colours = CGA_COLOUR_GLYPH_PLANE_COLOURS;
     } else {
         state.viewport_scale = CGA_MONOCHROME_VIEWPORT;
-        state.run_limit = CGA_OTHER_RUN_LIMIT;
+        state.run_limit = STANDARD_RUN_LIMIT;
         state.region_squares = CGA_MONOCHROME_REGION_SQUARES;
         state.step_down = CGA_CELL_PIXELS;
         state.step_across = CGA_MONOCHROME_STEP_ACROSS;
@@ -663,7 +665,7 @@ fn configure_planar(state: &mut DisplayState, backend: &mut impl DisplayBackend)
             state.tile_set_name = "vga".to_owned();
         }
     }
-    state.run_limit = CGA_OTHER_RUN_LIMIT;
+    state.run_limit = STANDARD_RUN_LIMIT;
     state.region_squares = PLANAR_REGION_SQUARES;
 }
 
@@ -1069,7 +1071,7 @@ pub fn initialize_alternate_text_layout(
     state.message_x = state.step_across;
     swap_graphics_buffers(state);
     state.region_squares = CGA_MONOCHROME_REGION_SQUARES;
-    state.run_limit = CGA_OTHER_RUN_LIMIT;
+    state.run_limit = STANDARD_RUN_LIMIT;
     draw_layered_viewport_border(state, backend);
 }
 

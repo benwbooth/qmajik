@@ -45,7 +45,7 @@ use crate::statview::{MonsterStatusScreen, StatViewGameServices};
 use crate::typeall::ActionTarget;
 use crate::worldsys::{self, WorldGameServices};
 
-use crate::backend::{spin_delay_milliseconds, NativeBackend, PointerButton};
+use crate::backend::{spin_delay_milliseconds, NativeBackend, NativeViewInput, PointerButton};
 use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use dispatch::DefinitionHandler;
 
@@ -70,6 +70,48 @@ const POINTER_DELAY_SLICE_MILLISECONDS: u16 = 4;
 const PATH_GRID_AXIS: usize = u8::MAX as usize + 1;
 const ORTHOGONAL_PATH_COST: u16 = 10;
 const DIAGONAL_PATH_COST: u16 = 14;
+
+/// Space retained beside and below a dynamically sized map for the recovered
+/// status and five-line message panels.
+const NATIVE_STATUS_PANEL_WIDTH: u32 = 140;
+const NATIVE_MESSAGE_PANEL_HEIGHT: u32 = 140;
+const MINIMUM_NATIVE_VIEW_ROWS: u8 = 8;
+const MINIMUM_NATIVE_VIEW_COLUMNS: u8 = 4;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Cell-quantized gameplay surface selected from window size and camera zoom.
+struct NativeGameplayGeometry {
+    frame_width: u32,
+    frame_height: u32,
+    view_rows: u8,
+    view_columns: u8,
+}
+
+fn native_gameplay_geometry(
+    desired_width: u32,
+    desired_height: u32,
+    cell_width: i16,
+    cell_height: i16,
+) -> NativeGameplayGeometry {
+    let cell_width = u32::try_from(cell_width.max(1)).unwrap_or(1);
+    let cell_height = u32::try_from(cell_height.max(1)).unwrap_or(1);
+    let available_columns = desired_width.saturating_sub(NATIVE_STATUS_PANEL_WIDTH) / cell_width;
+    let available_rows = desired_height.saturating_sub(NATIVE_MESSAGE_PANEL_HEIGHT) / cell_height;
+    let view_rows = available_columns.saturating_sub(1).clamp(
+        u32::from(MINIMUM_NATIVE_VIEW_ROWS),
+        gameinit::MAP_ROWS as u32,
+    ) as u8;
+    let view_columns = available_rows.saturating_sub(1).clamp(
+        u32::from(MINIMUM_NATIVE_VIEW_COLUMNS),
+        gameinit::MAP_COLUMNS as u32,
+    ) as u8;
+    NativeGameplayGeometry {
+        frame_width: (u32::from(view_rows) + 1) * cell_width + NATIVE_STATUS_PANEL_WIDTH,
+        frame_height: (u32::from(view_columns) + 1) * cell_height + NATIVE_MESSAGE_PANEL_HEIGHT,
+        view_rows,
+        view_columns,
+    }
+}
 
 // Exact recovered new-game menu positions. Native-only choices follow below
 // the three DOS lines instead of collapsing their intentionally sparse rows.
@@ -354,6 +396,9 @@ struct PointerUiState {
     target_pointer_cell: Option<Position>,
     /// Native-only floating description of the currently hovered map cell.
     tooltip: Option<PointerTooltip>,
+    /// Sub-cell high-resolution wheel motion retained between SDL events.
+    horizontal_pan_remainder: f32,
+    vertical_pan_remainder: f32,
 }
 
 /// The one native process state. The allocator handles embedded in the
@@ -377,6 +422,8 @@ pub struct NativeRuntime {
     game_init: GameInitState,
     /// Hover, click-to-walk, and right-click-menu state for SDL input.
     pointer: PointerUiState,
+    /// Dynamic top edge of the recovered five-line message panel.
+    message_panel_y: i16,
 }
 
 impl NativeRuntime {
@@ -395,6 +442,7 @@ impl NativeRuntime {
             stat: StatState::default(),
             game_init: GameInitState::default(),
             pointer: PointerUiState::default(),
+            message_panel_y: 0,
         })
     }
 
@@ -619,6 +667,115 @@ impl NativeRuntime {
         }
         let position = Position::new(row as u8, column as u8);
         game.map.contains(position).then_some(position)
+    }
+
+    fn configure_native_message_layout(&mut self, view_columns: u8, frame_width: u32) {
+        let baseline_width = 640_i32;
+        let character_width = i32::from(self.display.character_pixel_width.max(1));
+        let extra_characters = (frame_width as i32 - baseline_width) / character_width;
+        let adjusted_limit = |baseline: u16| {
+            (i32::from(baseline) + extra_characters).clamp(20, i32::from(u16::MAX)) as u16
+        };
+        self.display.message_line_limit = adjusted_limit(display::DEFAULT_MESSAGE_LINE_LIMIT);
+        self.display.run_limit = adjusted_limit(display::STANDARD_RUN_LIMIT);
+        self.message_panel_y = (i16::from(view_columns) + 1) * self.display.step_down;
+        let line_height = usize::try_from(self.display.character_height / 2 + 5).unwrap_or(1);
+        self.backend.configure_message_layout(
+            PixelPoint::new(self.display.message_x, self.message_panel_y),
+            line_height,
+            usize::try_from(self.display.message_x).unwrap_or(1),
+            usize::from(self.display.run_limit),
+        );
+    }
+
+    /// Reflow the native-only map camera after a window resize, wheel pan, or
+    /// pinch. The recovered map remains cell based; only the number of cells
+    /// presented and their origin change.
+    fn apply_native_view_input(&mut self, game: &mut GameState, input: NativeViewInput) {
+        self.pointer.horizontal_pan_remainder += input.horizontal_pan;
+        self.pointer.vertical_pan_remainder += input.vertical_pan;
+        let horizontal_steps = self.pointer.horizontal_pan_remainder.trunc() as GameInt;
+        let vertical_steps = self.pointer.vertical_pan_remainder.trunc() as GameInt;
+        self.pointer.horizontal_pan_remainder -= f32::from(horizontal_steps);
+        self.pointer.vertical_pan_remainder -= f32::from(vertical_steps);
+
+        let mut full_redraw = false;
+        if let Some((desired_width, desired_height)) = input.frame_size {
+            let geometry = native_gameplay_geometry(
+                desired_width,
+                desired_height,
+                self.display.step_across,
+                self.display.step_down,
+            );
+            let current_frame = self.backend.current_viewport();
+            let current_width = u32::from(current_frame.left.abs_diff(current_frame.right)) + 1;
+            let current_height = u32::from(current_frame.top.abs_diff(current_frame.bottom)) + 1;
+            if current_width != geometry.frame_width
+                || current_height != geometry.frame_height
+                || game.viewport.rows != geometry.view_rows
+                || game.viewport.columns != geometry.view_columns
+            {
+                let center_row =
+                    GameInt::from(game.viewport.top) + GameInt::from(game.viewport.rows) / 2;
+                let center_column =
+                    GameInt::from(game.viewport.left) + GameInt::from(game.viewport.columns) / 2;
+                game.viewport.rows = geometry.view_rows;
+                game.viewport.columns = geometry.view_columns;
+                game.viewport.top = gameinit::clamp_view_top_for(
+                    game,
+                    center_row - GameInt::from(geometry.view_rows) / 2,
+                ) as u8;
+                game.viewport.left = gameinit::clamp_view_left_for(
+                    game,
+                    center_column - GameInt::from(geometry.view_columns) / 2,
+                ) as u8;
+                self.backend
+                    .resize_native_framebuffer(geometry.frame_width, geometry.frame_height);
+                self.configure_native_message_layout(geometry.view_columns, geometry.frame_width);
+                full_redraw = true;
+            }
+        }
+
+        let previous_origin = (game.viewport.top, game.viewport.left);
+        if horizontal_steps != 0 {
+            game.viewport.top = gameinit::clamp_view_top_for(
+                game,
+                GameInt::from(game.viewport.top) + horizontal_steps,
+            ) as u8;
+        }
+        if vertical_steps != 0 {
+            game.viewport.left = gameinit::clamp_view_left_for(
+                game,
+                GameInt::from(game.viewport.left) - vertical_steps,
+            ) as u8;
+        }
+        let panned = previous_origin != (game.viewport.top, game.viewport.left);
+        if !full_redraw && !panned {
+            return;
+        }
+
+        self.update_pointer_hover(game, None, None);
+        if full_redraw {
+            self.backend.clear_screen();
+            crate::statview::draw_dungeon_level_heading(game, self);
+            if let Some(focus) = game.focus_actor.or(game.hero) {
+                crate::statview::refresh_creature_panel(game, self, focus);
+            }
+        }
+        gameinit::redraw_map_viewport(
+            game,
+            self,
+            game.viewport.top,
+            game.viewport.left,
+            full_redraw,
+        );
+        if full_redraw {
+            if let Some(hero) = game.hero {
+                crate::typeall::refresh_actor_view_edges(game, self, hero);
+            }
+            crate::statview::draw_time(game, self);
+        }
+        self.backend.present();
     }
 
     fn redraw_map_position(&mut self, game: &GameState, position: Position) {
@@ -1366,6 +1523,8 @@ impl NativeRuntime {
         game: &mut GameState,
         actor: Id<Actor>,
     ) -> Option<PlayerPointerAction> {
+        let view_input = self.backend.poll_native_view_input();
+        self.apply_native_view_input(game, view_input);
         let input = self.backend.poll_pointer_input();
         if self.pointer.menu.is_some() {
             let hovered_row = input.position.and_then(|point| {
@@ -1614,7 +1773,7 @@ impl NativeRuntime {
     fn set_inline_prompt_menu(&mut self, line: usize, text: &str) {
         let lowercase = text.to_ascii_lowercase();
         let line_height = self.display.character_height / 2 + 5;
-        let message_y = (crate::gameinit::VIEW_COLUMNS + 1) * self.display.step_down;
+        let message_y = self.message_panel_y;
         let choice = |column: usize, key: KeyCode, label: &str| {
             let column = i16::try_from(column).unwrap_or(i16::MAX);
             (
@@ -2287,25 +2446,22 @@ impl MapGameServices for NativeRuntime {
 
 impl StatViewGameServices for NativeRuntime {
     fn render_status_panel_line(&mut self, game: &GameState, line: u8, text: &str) {
-        const STANDARD_RUN_LIMIT: usize = 53;
-        const EXPANDED_RUN_LIMIT: usize = 62;
-        const RUN_COLUMN_SCALE: usize = 2;
         let panel_column = usize::from(game.viewport.rows) + usize::from(self.display.panel_gap);
         let x = panel_column as i16 * self.display.step_across;
         let line_height = self.display.character_height / 2 + 5;
         let y = i16::from(line) * line_height;
-        let mut run_limit = usize::from(self.display.run_limit);
-        if usize::from(game.viewport.rows) <= panel_column && run_limit == STANDARD_RUN_LIMIT {
-            run_limit = EXPANDED_RUN_LIMIT;
-        }
-        let clear_left = usize::try_from(x + self.display.message_x).unwrap_or(0);
-        let clear_width = run_limit.saturating_sub(panel_column * RUN_COLUMN_SCALE)
-            * usize::try_from(self.display.message_x).unwrap_or(0);
+        let clear_left = usize::try_from(x).unwrap_or(0);
+        let frame_width = usize::from(
+            self.backend
+                .current_viewport()
+                .left
+                .abs_diff(self.backend.current_viewport().right),
+        ) + 1;
         self.backend.clear_pixel_region(
             usize::try_from(y).unwrap_or(0),
             usize::try_from(y + line_height).unwrap_or(0),
             clear_left,
-            clear_left + clear_width,
+            frame_width,
         );
         display::draw_game_text_at(
             &self.display,
@@ -3819,13 +3975,9 @@ impl GameInitServices for NativeRuntime {
     fn initialize_graphics_resources(&mut self) {
         display::initialize_graphics_resources(&mut self.display, &mut self.backend)
             .unwrap_or_else(|error| panic!("cannot initialize native graphics resources: {error}"));
-        let line_height = usize::try_from(self.display.character_height / 2 + 5).unwrap_or(1);
-        let message_y = (crate::gameinit::VIEW_COLUMNS + 1) * self.display.step_down;
-        self.backend.configure_message_layout(
-            PixelPoint::new(self.display.message_x, message_y),
-            line_height,
-            usize::try_from(self.display.message_x).unwrap_or(1),
-            usize::from(self.display.run_limit),
+        self.configure_native_message_layout(
+            gameinit::VIEW_COLUMNS as u8,
+            self.backend.current_viewport().width() as u32 + 1,
         );
     }
 
@@ -4457,6 +4609,50 @@ mod tests {
             }
         }
         game
+    }
+
+    #[test]
+    fn native_camera_reveals_complete_cells_as_the_window_grows() {
+        assert_eq!(
+            native_gameplay_geometry(640, 481, 20, 20),
+            NativeGameplayGeometry {
+                frame_width: 640,
+                frame_height: 480,
+                view_rows: 24,
+                view_columns: 16,
+            }
+        );
+        assert_eq!(
+            native_gameplay_geometry(800, 500, 20, 20),
+            NativeGameplayGeometry {
+                frame_width: 800,
+                frame_height: 500,
+                view_rows: 32,
+                view_columns: 17,
+            }
+        );
+    }
+
+    #[test]
+    fn native_camera_keeps_panels_and_clamps_to_the_complete_map() {
+        assert_eq!(
+            native_gameplay_geometry(200, 100, 20, 20),
+            NativeGameplayGeometry {
+                frame_width: 320,
+                frame_height: 240,
+                view_rows: MINIMUM_NATIVE_VIEW_ROWS,
+                view_columns: MINIMUM_NATIVE_VIEW_COLUMNS,
+            }
+        );
+        assert_eq!(
+            native_gameplay_geometry(4_000, 3_000, 20, 20),
+            NativeGameplayGeometry {
+                frame_width: 2_160,
+                frame_height: 1_160,
+                view_rows: gameinit::MAP_ROWS as u8,
+                view_columns: gameinit::MAP_COLUMNS as u8,
+            }
+        );
     }
 
     #[test]

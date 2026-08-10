@@ -1521,8 +1521,9 @@ pub fn populate_level_actors(
     reuse_one_random_kind: bool,
 ) {
     let rules = population_rules(game.difficulty);
-    let mut population_limit =
-        (depth * rules.level_multiplier + rules.base_actors).min(rules.normal_limit);
+    let scaled_depth =
+        depth * rules.level_multiplier_numerator / rules.level_multiplier_denominator;
+    let mut population_limit = (scaled_depth + rules.base_actors).min(rules.normal_limit);
     if game.floor_scatter_enabled {
         population_limit = population_limit.min(rules.reduced_limit);
     }

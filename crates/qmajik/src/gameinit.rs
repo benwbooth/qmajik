@@ -30,8 +30,10 @@ use crate::poolmem::{allocate_pool_record, free_record_chain, PoolState};
 use crate::runtime::dispatch::DefinitionHandler;
 use crate::statall::noticing_roll;
 
-const MAP_ROWS: usize = 100;
-const MAP_COLUMNS: usize = 50;
+/// Complete dungeon-map extent along the axis drawn horizontally.
+pub const MAP_ROWS: usize = 100;
+/// Complete dungeon-map extent along the axis drawn vertically.
+pub const MAP_COLUMNS: usize = 50;
 const LAST_MAP_ROW: GameInt = 99;
 const LAST_MAP_COLUMN: GameInt = 49;
 /// View rows.
@@ -68,8 +70,6 @@ const WARY_HERO_MINIMUM: u8 = 3;
 
 const VIEW_CENTER_DIVISOR: GameInt = 2;
 const SCROLL_STEP: GameInt = 3;
-const LEVEL_VIEW_ROW_MARGIN: GameInt = 12;
-const LEVEL_VIEW_COLUMN_MARGIN: GameInt = 8;
 
 const EVENT_HAS_FIRST_ARGUMENT: GameWord = 1;
 const EVENT_HAS_SECOND_ARGUMENT: GameWord = 16;
@@ -233,9 +233,9 @@ pub enum PlayerPointerAction {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// One cell prepared for viewport rendering.
 pub struct ViewportCell {
-    /// Zero-based column inside the visible 16-column viewport.
+    /// Zero-based column inside the currently visible viewport.
     pub across: u8,
-    /// Zero-based row inside the visible 24-row viewport.
+    /// Zero-based row inside the currently visible viewport.
     pub down: u8,
 }
 
@@ -569,11 +569,15 @@ fn initialize_level_at_fixture(
         services.write_message_line("you enter another dungeon level");
     }
 
-    game.viewport.top =
-        clamp_view_top(GameInt::from(game.actors.get(hero).position.row) - LEVEL_VIEW_ROW_MARGIN)
-            as u8;
-    game.viewport.left = clamp_view_left(
-        GameInt::from(game.actors.get(hero).position.column) - LEVEL_VIEW_COLUMN_MARGIN,
+    game.viewport.top = clamp_view_top_for(
+        game,
+        GameInt::from(game.actors.get(hero).position.row)
+            - GameInt::from(game.viewport.rows) / VIEW_CENTER_DIVISOR,
+    ) as u8;
+    game.viewport.left = clamp_view_left_for(
+        game,
+        GameInt::from(game.actors.get(hero).position.column)
+            - GameInt::from(game.viewport.columns) / VIEW_CENTER_DIVISOR,
     ) as u8;
     redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, true);
     crate::deitysys::ensure_level_events(game);
@@ -1408,6 +1412,18 @@ pub fn clamp_view_top(view_top: GameInt) -> GameInt {
     clamp_panel_column(view_top)
 }
 
+/// Clamp a native viewport left edge using its current dynamic height.
+pub fn clamp_view_left_for(game: &GameState, view_left: GameInt) -> GameInt {
+    let maximum = MAP_COLUMNS as GameInt - GameInt::from(game.viewport.columns);
+    view_left.clamp(0, maximum.max(0))
+}
+
+/// Clamp a native viewport top edge using its current dynamic width.
+pub fn clamp_view_top_for(game: &GameState, view_top: GameInt) -> GameInt {
+    let maximum = MAP_ROWS as GameInt - GameInt::from(game.viewport.rows);
+    view_top.clamp(0, maximum.max(0))
+}
+
 /// Roll `rolls` dice of `sides` faces onto a base (image 0x5923;
 /// catalog ROLL_DICE_POOL); zero faces returns the base alone.
 /// C: `gameinit.c::roll_dice_total`.
@@ -1496,10 +1512,15 @@ pub fn adjust_scrolling_view(
     };
     if !record_is_in_view(game, focus_creature) {
         let focus = game.actors.get(focus_creature).position;
-        game.viewport.top =
-            clamp_view_top(GameInt::from(focus.row) - VIEW_ROWS / VIEW_CENTER_DIVISOR) as u8;
-        game.viewport.left =
-            clamp_view_left(GameInt::from(focus.column) - VIEW_COLUMNS / VIEW_CENTER_DIVISOR) as u8;
+        game.viewport.top = clamp_view_top_for(
+            game,
+            GameInt::from(focus.row) - GameInt::from(game.viewport.rows) / VIEW_CENTER_DIVISOR,
+        ) as u8;
+        game.viewport.left = clamp_view_left_for(
+            game,
+            GameInt::from(focus.column)
+                - GameInt::from(game.viewport.columns) / VIEW_CENTER_DIVISOR,
+        ) as u8;
         redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, false);
         return true;
     }
@@ -1513,20 +1534,20 @@ pub fn adjust_scrolling_view(
     let mut redraw = false;
     if column >= left + columns - margin && key_scrolls_toward_far_column(key) {
         let next = left + columns - margin * SCROLL_STEP;
-        game.viewport.left = next.min(MAP_COLUMNS as GameInt - columns / VIEW_CENTER_DIVISOR) as u8;
+        game.viewport.left = clamp_view_left_for(game, next) as u8;
         redraw = game.viewport.drawn_left != game.viewport.left;
     }
     if !redraw && column <= left + margin && key_scrolls_toward_near_column(key) {
-        game.viewport.left = clamp_view_left(margin * SCROLL_STEP + left - columns) as u8;
+        game.viewport.left = clamp_view_left_for(game, margin * SCROLL_STEP + left - columns) as u8;
         redraw = game.viewport.drawn_left != game.viewport.left;
     }
     if !redraw && row >= top + rows - margin && key_scrolls_toward_far_row(key) {
         let next = top + rows - margin * SCROLL_STEP;
-        game.viewport.top = next.min(MAP_ROWS as GameInt - rows / VIEW_CENTER_DIVISOR) as u8;
+        game.viewport.top = clamp_view_top_for(game, next) as u8;
         redraw = game.viewport.drawn_top != game.viewport.top;
     }
     if !redraw && row <= top + margin && key_scrolls_toward_near_row(key) {
-        game.viewport.top = clamp_view_top(margin * SCROLL_STEP + top - rows) as u8;
+        game.viewport.top = clamp_view_top_for(game, margin * SCROLL_STEP + top - rows) as u8;
         redraw = game.viewport.drawn_top != game.viewport.top;
     }
     if redraw {
@@ -1765,8 +1786,8 @@ fn pan_viewport(game: &mut GameState, key: KeyCode) -> bool {
         b'2' => (top, left + VIEW_COLUMN_PAN),
         _ => return false,
     };
-    game.viewport.top = clamp_view_top(next_top) as u8;
-    game.viewport.left = clamp_view_left(next_left) as u8;
+    game.viewport.top = clamp_view_top_for(game, next_top) as u8;
+    game.viewport.left = clamp_view_left_for(game, next_left) as u8;
     true
 }
 
@@ -1895,10 +1916,14 @@ pub fn player_input_loop(
             turn_spent = travel_by_stairs(state, game, services, actor, StairTravel::Down);
         } else if key == GameKey::Insert.code() {
             let position = game.actors.get(actor).position;
-            game.viewport.top =
-                clamp_view_top(GameInt::from(position.row) - LEVEL_VIEW_ROW_MARGIN) as u8;
-            game.viewport.left =
-                clamp_view_left(GameInt::from(position.column) - LEVEL_VIEW_COLUMN_MARGIN) as u8;
+            game.viewport.top = clamp_view_top_for(
+                game,
+                GameInt::from(position.row) - GameInt::from(game.viewport.rows) / 2,
+            ) as u8;
+            game.viewport.left = clamp_view_left_for(
+                game,
+                GameInt::from(position.column) - GameInt::from(game.viewport.columns) / 2,
+            ) as u8;
             redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, false);
         } else if key == b'?' as KeyCode {
             help_screen(game, services);

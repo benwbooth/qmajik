@@ -88,11 +88,16 @@ The native Rust edition adds mouse controls without changing the preserved DOS g
 
 | Gesture | What it does |
 |---|---|
-| Hover over a map cell | Outlines the exact dungeon cell under the pointer. The hit test follows the crisp integer-scaled image, so black letterbox borders are never part of the map. |
+| Hover over a map cell | Outlines the exact dungeon cell under the pointer. The hit test follows the crisp nearest-neighbor image, so black letterbox borders are never part of the map. |
 | Left-click a map cell | Walks toward that cell one game turn at a time. A keyboard command interrupts the walk immediately, and a blocked step ends it instead of repeatedly walking into the obstacle. |
 | Right-click a map cell | Opens a clickable context menu. Every entry calls the same movement, examination, door, combat, inventory, status, save/load, options, or help routine as its keyboard equivalent. |
 | Left-click a context-menu row | Chooses that action. Examine receives the clicked map cell directly; Operate, Kick, Bash, and Jump receive the clicked adjacent direction. |
 | Click outside the menu or choose Cancel | Closes the menu without spending a turn. Right-clicking another cell moves the open menu to that cell. |
+| Vertical two-finger scroll / mouse wheel | Pans the dungeon map vertically without moving the hero or spending a turn. |
+| Horizontal two-finger scroll / mouse wheel | Pans the dungeon map horizontally without moving the hero or spending a turn. |
+| Trackpad pinch | Zooms continuously in or out. Ctrl+wheel is the desktop fallback when the window system reports a pinch as wheel input. |
+
+The native window starts at 2x zoom. Making the window larger reveals additional complete map cells instead of merely enlarging the same 24-by-16-cell view. Pinch zoom can use non-integer scales; nearest-neighbor sampling keeps the original indexed pixels sharp.
 
 ## Keyboard reference
 
@@ -508,10 +513,10 @@ Creature and item generation use rank/depth data. Deeper levels admit stronger d
 | Difficulty | Population target | Caps (normal / scattered) | Ordinary hunters | Generation rank | Bands begin after | Band followers hunting | Hero HP/MP regeneration |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Story | `depth + 5` | 24 / 16 | 30% | `depth / 4 + 1` | depth 18 | 20% | 20% per due tick |
-| Balanced | `depth + 7` | 27 / 18 | 40% | `depth / 3 + 1` | depth 24 | 25% | 10% per due tick |
+| Balanced | `floor(depth * 3 / 2) + 8` | 29 / 19 | 45% | `depth / 3 + 1` | depth 27 | 30% | 10% per due tick |
 | Original | `depth * 2 + 8` | 30 / 20 | 50% | `depth / 3 + 1` | depth 30 | 30% | 10% per due tick |
 
-Monsters use the recovered 10% regeneration check on every preset. Original restores the exact recovered constants but retains the completed campaign content; Story preserves the gentler curve first used by the restored edition; Balanced is a midpoint designed for level-one progression.
+Monsters use the recovered 10% regeneration check on every preset. Original restores the exact recovered constants but retains the completed campaign content; Story preserves the gentler curve first used by the restored edition. Balanced now uses a 1.5x depth curve and near-original caps and aggression, placing its generated population strictly between Story and Original throughout the first 30 dungeon depths without returning to the original opening difficulty spike.
 
 Every generated floor has two upstairs and two downstairs fixtures. Stair travel regenerates the destination floor, carries the party across, and places it on a fixture leading back the way it came. A revisited quest depth replaces a missing Sapphire only when the number still in the world is below the cumulative allowance for the depth reached. This prevents a destroyed, abandoned, or already-saved-as-missing gem from making a campaign unwinnable without allowing stair cycling to duplicate rewards.
 

@@ -13,8 +13,10 @@ use crate::model::{Difficulty, GameInt, QuestItemRole};
 /// Generation and aggression values controlled by campaign difficulty.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PopulationRules {
-    /// Dungeon-depth multiplier in the level population target.
-    pub level_multiplier: GameInt,
+    /// Numerator of the dungeon-depth multiplier in the population target.
+    pub level_multiplier_numerator: GameInt,
+    /// Denominator of the dungeon-depth multiplier in the population target.
+    pub level_multiplier_denominator: GameInt,
     /// Creatures added before applying the depth multiplier.
     pub base_actors: GameInt,
     /// Normal maximum population.
@@ -35,7 +37,8 @@ pub struct PopulationRules {
 pub const fn population_rules(difficulty: Difficulty) -> PopulationRules {
     match difficulty {
         Difficulty::Story => PopulationRules {
-            level_multiplier: 1,
+            level_multiplier_numerator: 1,
+            level_multiplier_denominator: 1,
             base_actors: 5,
             normal_limit: 24,
             reduced_limit: 16,
@@ -45,17 +48,19 @@ pub const fn population_rules(difficulty: Difficulty) -> PopulationRules {
             follower_hunting_threshold: 5,
         },
         Difficulty::Balanced => PopulationRules {
-            level_multiplier: 1,
-            base_actors: 7,
-            normal_limit: 27,
-            reduced_limit: 18,
-            hunting_threshold: 9,
+            level_multiplier_numerator: 3,
+            level_multiplier_denominator: 2,
+            base_actors: 8,
+            normal_limit: 29,
+            reduced_limit: 19,
+            hunting_threshold: 10,
             generation_level_divisor: 3,
-            band_depth_start: 24,
-            follower_hunting_threshold: 6,
+            band_depth_start: 27,
+            follower_hunting_threshold: 7,
         },
         Difficulty::Original => PopulationRules {
-            level_multiplier: 2,
+            level_multiplier_numerator: 2,
+            level_multiplier_denominator: 1,
             base_actors: 8,
             normal_limit: 30,
             reduced_limit: 20,
@@ -161,7 +166,8 @@ mod tests {
         assert_eq!(
             population_rules(Difficulty::Original),
             PopulationRules {
-                level_multiplier: 2,
+                level_multiplier_numerator: 2,
+                level_multiplier_denominator: 1,
                 base_actors: 8,
                 normal_limit: 30,
                 reduced_limit: 20,
@@ -172,5 +178,19 @@ mod tests {
             }
         );
         assert_eq!(hero_regeneration_threshold(Difficulty::Original), 2);
+    }
+
+    #[test]
+    fn balanced_population_curve_stays_between_story_and_original() {
+        for depth in 1..=30 {
+            let target = |difficulty| {
+                let rules = population_rules(difficulty);
+                (depth * rules.level_multiplier_numerator / rules.level_multiplier_denominator
+                    + rules.base_actors)
+                    .min(rules.normal_limit)
+            };
+            assert!(target(Difficulty::Story) < target(Difficulty::Balanced));
+            assert!(target(Difficulty::Balanced) < target(Difficulty::Original));
+        }
     }
 }

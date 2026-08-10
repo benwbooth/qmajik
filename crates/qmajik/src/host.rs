@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use sdl2::audio::{AudioCallback, AudioDevice, AudioSpecDesired};
 use sdl2::event::{Event, WindowEvent};
 use sdl2::keyboard::{Keycode, Mod};
-use sdl2::mouse::MouseButton;
+use sdl2::mouse::{MouseButton, MouseWheelDirection};
 use sdl2::pixels::{Color, PixelFormatEnum};
 use sdl2::rect::Rect;
 
@@ -59,6 +59,15 @@ pub enum HostEvent {
         /// Wall-clock instant represented by SDL's event timestamp.
         occurred_at: Instant,
     },
+    /// Wheel or two-finger scroll distance in native SDL units.
+    Pan {
+        /// Positive values move the camera toward larger screen-x map rows.
+        horizontal: f32,
+        /// Positive values are SDL's conventional upward wheel motion.
+        vertical: f32,
+    },
+    /// Window size or presentation zoom changed the usable logical surface.
+    ViewChanged,
     /// The existing framebuffer must be presented again after a window event.
     Redraw,
     /// The operating system or player requested that the process close.
@@ -72,31 +81,40 @@ pub enum HostEvent {
 /// asks for tones around ten kilohertz where hearing is least sensitive.
 const SPEAKER_LEVEL: f32 = 0.12;
 
+/// Native presentation begins at two physical pixels per recovered pixel.
+const INITIAL_PRESENTATION_ZOOM: f32 = 2.0;
+/// Useful camera limits: 75% still keeps glyphs legible, while 4x leaves a
+/// small but playable map beside the fixed-width status panel.
+const MINIMUM_PRESENTATION_ZOOM: f32 = 0.75;
+const MAXIMUM_PRESENTATION_ZOOM: f32 = 4.0;
+/// SDL reports multi-touch distance as a small normalized delta.
+const MULTI_GESTURE_ZOOM_SENSITIVITY: f32 = 8.0;
+/// Desktop environments commonly encode trackpad pinch as Ctrl+wheel.
+const CONTROL_WHEEL_ZOOM_SENSITIVITY: f32 = 0.08;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-/// Largest whole-number source scale centered inside the drawable window.
-struct IntegerViewport {
+/// Arbitrarily scaled source rectangle centered inside the drawable window.
+struct ScaledViewport {
     /// Left edge of the centered destination rectangle.
     x: i32,
     /// Top edge of the centered destination rectangle.
     y: i32,
-    /// Scaled width, always an integer multiple of the source width.
+    /// Scaled width after applying the current continuous zoom factor.
     width: u32,
-    /// Scaled height, always an integer multiple of the source height.
+    /// Scaled height after applying the current continuous zoom factor.
     height: u32,
 }
 
-fn integer_viewport(
+fn scaled_viewport(
     source_width: u32,
     source_height: u32,
     output_width: u32,
     output_height: u32,
-) -> IntegerViewport {
-    let horizontal_scale = output_width / source_width;
-    let vertical_scale = output_height / source_height;
-    let scale = horizontal_scale.min(vertical_scale).max(1);
-    let width = source_width * scale;
-    let height = source_height * scale;
-    IntegerViewport {
+    zoom: f32,
+) -> ScaledViewport {
+    let width = ((source_width as f32 * zoom).round() as u32).max(1);
+    let height = ((source_height as f32 * zoom).round() as u32).max(1);
+    ScaledViewport {
         x: (i64::from(output_width) - i64::from(width)) as i32 / 2,
         y: (i64::from(output_height) - i64::from(height)) as i32 / 2,
         width,
@@ -104,7 +122,7 @@ fn integer_viewport(
     }
 }
 
-/// Convert an SDL window coordinate through renderer and integer-scaling
+/// Convert an SDL window coordinate through renderer and presentation-zoom
 /// space into a pixel of the source framebuffer. SDL mouse positions use
 /// logical window coordinates, while a high-DPI renderer can report a larger
 /// output surface, so both conversions are explicit.
@@ -114,6 +132,7 @@ fn framebuffer_point(
     window_size: (u32, u32),
     output_size: (u32, u32),
     source_size: (u32, u32),
+    zoom: f32,
 ) -> Option<FramePoint> {
     let (window_width, window_height) = window_size;
     let (output_width, output_height) = output_size;
@@ -132,7 +151,13 @@ fn framebuffer_point(
 
     let output_x = i64::from(x) * i64::from(output_width) / i64::from(window_width);
     let output_y = i64::from(y) * i64::from(output_height) / i64::from(window_height);
-    let viewport = integer_viewport(source_width, source_height, output_width, output_height);
+    let viewport = scaled_viewport(
+        source_width,
+        source_height,
+        output_width,
+        output_height,
+        zoom,
+    );
     let local_x = output_x - i64::from(viewport.x);
     let local_y = output_y - i64::from(viewport.y);
     if local_x < 0
@@ -147,6 +172,17 @@ fn framebuffer_point(
         x: (local_x * i64::from(source_width) / i64::from(viewport.width)) as u32,
         y: (local_y * i64::from(source_height) / i64::from(viewport.height)) as u32,
     })
+}
+
+fn logical_frame_size(output_width: u32, output_height: u32, zoom: f32) -> (u32, u32) {
+    (
+        ((output_width as f32 / zoom).floor() as u32).max(1),
+        ((output_height as f32 / zoom).floor() as u32).max(1),
+    )
+}
+
+fn adjusted_zoom(current: f32, logarithmic_delta: f32) -> f32 {
+    (current * logarithmic_delta.exp()).clamp(MINIMUM_PRESENTATION_ZOOM, MAXIMUM_PRESENTATION_ZOOM)
 }
 
 /// Age of a queued SDL event in its wrapping 32-bit millisecond clock.
@@ -261,6 +297,8 @@ pub struct Host {
     width: u32,
     /// Height of the source framebuffer currently presented.
     height: u32,
+    /// Physical-output pixels used for each logical framebuffer pixel.
+    zoom: f32,
     /// Translated events not yet drained by the backend.
     pending: VecDeque<HostEvent>,
 }
@@ -269,8 +307,8 @@ impl Host {
     /// Open a window showing a `width` by `height` display.
     ///
     /// The window size is given separately from the emulated framebuffer.
-    /// Presentation selects the largest whole-number scale that fits the
-    /// current output and centers the unfiltered result in black borders.
+    /// Presentation starts at 2x, accepts continuous trackpad zoom, and
+    /// centers the nearest-neighbor result in black borders.
     pub fn new(
         title: &str,
         width: u32,
@@ -354,6 +392,7 @@ impl Host {
             audio_sample_rate,
             width,
             height,
+            zoom: INITIAL_PRESENTATION_ZOOM,
             pending: VecDeque::new(),
         })
     }
@@ -378,7 +417,13 @@ impl Host {
         if output_width == 0 || output_height == 0 {
             return Ok(());
         }
-        let viewport = integer_viewport(self.width, self.height, output_width, output_height);
+        let viewport = scaled_viewport(
+            self.width,
+            self.height,
+            output_width,
+            output_height,
+            self.zoom,
+        );
         let destination = Rect::new(viewport.x, viewport.y, viewport.width, viewport.height);
         self.canvas.clear();
         self.canvas.copy(&texture, None, destination)?;
@@ -426,7 +471,33 @@ impl Host {
     fn pointer_position(&self, x: i32, y: i32) -> Option<FramePoint> {
         let window_size = self.canvas.window().size();
         let output_size = self.canvas.output_size().ok()?;
-        framebuffer_point(x, y, window_size, output_size, (self.width, self.height))
+        framebuffer_point(
+            x,
+            y,
+            window_size,
+            output_size,
+            (self.width, self.height),
+            self.zoom,
+        )
+    }
+
+    /// Logical framebuffer that fills the current drawable output at the
+    /// selected zoom. Gameplay quantizes the map portion to complete cells.
+    pub fn desired_frame_size(&self) -> (u32, u32) {
+        let output = self
+            .canvas
+            .output_size()
+            .unwrap_or_else(|_| self.canvas.window().size());
+        logical_frame_size(output.0, output.1, self.zoom)
+    }
+
+    fn change_zoom(&mut self, logarithmic_delta: f32) -> bool {
+        let zoom = adjusted_zoom(self.zoom, logarithmic_delta);
+        if (zoom - self.zoom).abs() <= f32::EPSILON {
+            return false;
+        }
+        self.zoom = zoom;
+        true
     }
 
     fn retain_game_event(&mut self, event: Event) {
@@ -455,6 +526,45 @@ impl Host {
                     occurred_at: self.event_instant(timestamp),
                 })
             }
+            Event::MouseWheel {
+                x,
+                y,
+                direction,
+                precise_x,
+                precise_y,
+                ..
+            } => {
+                let mut horizontal = if precise_x == 0.0 {
+                    x as f32
+                } else {
+                    precise_x
+                };
+                let mut vertical = if precise_y == 0.0 {
+                    y as f32
+                } else {
+                    precise_y
+                };
+                if direction == MouseWheelDirection::Flipped {
+                    horizontal = -horizontal;
+                    vertical = -vertical;
+                }
+                // SAFETY: SDL_GetModState reads process-global input state and
+                // requires no pointer, initialization, or lifetime contract.
+                let modifiers =
+                    unsafe { Mod::from_bits_truncate(sdl2::sys::SDL_GetModState() as u16) };
+                if modifiers.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD) {
+                    self.change_zoom(vertical * CONTROL_WHEEL_ZOOM_SENSITIVITY)
+                        .then_some(HostEvent::ViewChanged)
+                } else {
+                    Some(HostEvent::Pan {
+                        horizontal,
+                        vertical,
+                    })
+                }
+            }
+            Event::MultiGesture { d_dist, .. } => self
+                .change_zoom(d_dist * MULTI_GESTURE_ZOOM_SENSITIVITY)
+                .then_some(HostEvent::ViewChanged),
             Event::Window {
                 timestamp,
                 win_event: WindowEvent::Leave,
@@ -463,6 +573,17 @@ impl Host {
                 position: None,
                 occurred_at: self.event_instant(timestamp),
             }),
+            Event::Window {
+                win_event:
+                    WindowEvent::Resized(_, _)
+                    | WindowEvent::SizeChanged(_, _)
+                    | WindowEvent::Maximized
+                    | WindowEvent::Restored,
+                ..
+            } => {
+                self.pending.push_back(HostEvent::ViewChanged);
+                Some(HostEvent::Redraw)
+            }
             event => translate_event(event),
         };
         if let Some(event) = translated {
@@ -515,13 +636,7 @@ fn translate_event(event: Event) -> Option<HostEvent> {
             ..
         } => Some(HostEvent::Quit),
         Event::Window {
-            win_event:
-                WindowEvent::Shown
-                | WindowEvent::Exposed
-                | WindowEvent::Resized(_, _)
-                | WindowEvent::SizeChanged(_, _)
-                | WindowEvent::Maximized
-                | WindowEvent::Restored,
+            win_event: WindowEvent::Shown | WindowEvent::Exposed,
             ..
         } => Some(HostEvent::Redraw),
         Event::KeyDown {
@@ -539,6 +654,8 @@ fn is_game_event(event_type: u32) -> bool {
         || event_type == sdl2::sys::SDL_EventType::SDL_KEYDOWN as u32
         || event_type == sdl2::sys::SDL_EventType::SDL_MOUSEMOTION as u32
         || event_type == sdl2::sys::SDL_EventType::SDL_MOUSEBUTTONDOWN as u32
+        || event_type == sdl2::sys::SDL_EventType::SDL_MOUSEWHEEL as u32
+        || event_type == sdl2::sys::SDL_EventType::SDL_MULTIGESTURE as u32
 }
 
 /// Return the next keyboard, pointer, window, or quit event, discarding unrelated SDL
@@ -705,10 +822,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn integer_scaling_fills_the_largest_centered_aspect_correct_viewport() {
+    fn arbitrary_scaling_centers_the_source_at_the_selected_zoom() {
         assert_eq!(
-            integer_viewport(640, 480, 1_280, 960),
-            IntegerViewport {
+            scaled_viewport(640, 480, 1_280, 960, 2.0),
+            ScaledViewport {
                 x: 0,
                 y: 0,
                 width: 1_280,
@@ -716,8 +833,8 @@ mod tests {
             }
         );
         assert_eq!(
-            integer_viewport(640, 350, 1_280, 960),
-            IntegerViewport {
+            scaled_viewport(640, 350, 1_280, 960, 2.0),
+            ScaledViewport {
                 x: 0,
                 y: 130,
                 width: 1_280,
@@ -725,43 +842,56 @@ mod tests {
             }
         );
         assert_eq!(
-            integer_viewport(640, 350, 1_920, 1_080),
-            IntegerViewport {
-                x: 0,
-                y: 15,
-                width: 1_920,
-                height: 1_050,
+            scaled_viewport(640, 350, 1_920, 1_080, 1.5),
+            ScaledViewport {
+                x: 480,
+                y: 277,
+                width: 960,
+                height: 525,
             }
         );
         assert_eq!(
-            integer_viewport(640, 480, 1_000, 800),
-            IntegerViewport {
-                x: 180,
-                y: 160,
-                width: 640,
-                height: 480,
+            scaled_viewport(640, 480, 1_000, 800, 1.25),
+            ScaledViewport {
+                x: 100,
+                y: 100,
+                width: 800,
+                height: 600,
             }
         );
     }
 
     #[test]
-    fn mouse_coordinates_reverse_integer_scaling_and_reject_letterboxes() {
+    fn mouse_coordinates_reverse_arbitrary_scaling_and_reject_letterboxes() {
         assert_eq!(
-            framebuffer_point(40, 46, (1_280, 960), (1_280, 960), (640, 480)),
+            framebuffer_point(40, 46, (1_280, 960), (1_280, 960), (640, 480), 2.0),
             Some(FramePoint { x: 20, y: 23 })
         );
         assert_eq!(
-            framebuffer_point(0, 130, (1_280, 960), (1_280, 960), (640, 350)),
+            framebuffer_point(0, 130, (1_280, 960), (1_280, 960), (640, 350), 2.0),
             Some(FramePoint { x: 0, y: 0 })
         );
         assert_eq!(
-            framebuffer_point(639, 129, (1_280, 960), (1_280, 960), (640, 350)),
+            framebuffer_point(639, 129, (1_280, 960), (1_280, 960), (640, 350), 2.0),
             None
         );
         assert_eq!(
-            framebuffer_point(900, 400, (1_000, 800), (1_000, 800), (640, 480)),
+            framebuffer_point(900, 400, (1_000, 800), (1_000, 800), (640, 480), 1.25),
             None
         );
+    }
+
+    #[test]
+    fn two_x_output_size_becomes_the_logical_framebuffer_size() {
+        assert_eq!(logical_frame_size(1_280, 962, 2.0), (640, 481));
+        assert_eq!(logical_frame_size(1_600, 1_000, 2.0), (800, 500));
+    }
+
+    #[test]
+    fn pinch_zoom_is_continuous_and_bounded() {
+        assert!((adjusted_zoom(2.0, 0.1) - 2.210_342).abs() < 0.000_01);
+        assert_eq!(adjusted_zoom(2.0, -100.0), MINIMUM_PRESENTATION_ZOOM);
+        assert_eq!(adjusted_zoom(2.0, 100.0), MAXIMUM_PRESENTATION_ZOOM);
     }
 
     #[test]
